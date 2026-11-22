@@ -9,7 +9,8 @@ const { createGameBridge } = require("../game/gameBridge");
  */
 
 const Enquirer = require("enquirer");
-const { exec, execFile } = require("child_process");
+const { execFile } = require("child_process");
+const { openUrl } = require("../utils/openUrl");
 const { getInjectorConfig, getCheatConfig, pullGameConfig } = require("../config/configManager");
 const { createLogger, setActivePrompt } = require("../utils/logger");
 const { broadcastCheatStates } = require("../server/wsServer");
@@ -19,11 +20,6 @@ const log = createLogger("CLI");
 
 const commandHistory = [];
 let historyIndex = -1;
-
-const platformOpenCommands = {
-    win32: (url) => `start "" "${url}"`,
-    darwin: (url) => `open "${url}"`,
-};
 
 /**
  * Add command to history if it differs from the last entry
@@ -219,8 +215,7 @@ async function startCliInterface(context, client, options = {}) {
                     // Pass the URL as one argument; executable paths are not shell commands.
                     execFile(browserPath, [url], { windowsHide: true }, onOpened);
                 } else {
-                    const getCommand = platformOpenCommands[process.platform] || ((u) => `xdg-open "${u}"`);
-                    exec(getCommand(url), onOpened);
+                    openUrl(url, onOpened);
                 }
             } else {
                 const cheatResponse = await gameBridge.executeCheat(action);
