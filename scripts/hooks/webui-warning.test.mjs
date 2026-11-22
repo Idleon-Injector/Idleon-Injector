@@ -26,7 +26,7 @@ test("the WebUI shows failed game hooks in the status line until they install", 
 
     // The real WebSocket server, reading the fake game over (fake) CDP.
     const server = createServer();
-    wsServer.initWebSocket(server, game.runtime, "context");
+    wsServer.initWebSocket(server, game.runtime, "context", () => true);
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const client = Object.assign(new EventEmitter(), { Runtime: game.runtime });
     const router = new TinyRouter();

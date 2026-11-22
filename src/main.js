@@ -116,9 +116,9 @@ async function initializeCheatContext(Runtime, context) {
     return false;
 }
 
-async function startWebServer(app, webPort, wsConfig = null) {
+async function startWebServer(app, webPort, wsConfig, options) {
     try {
-        await startServer(app, webPort, wsConfig);
+        await startServer(app, webPort, wsConfig, options);
     } catch (err) {
         log.error("Failed to start web server:", err);
     }
@@ -139,10 +139,15 @@ async function handlePageLoad(gameContext, config, app) {
             cdpPort: config.cdpPort,
         });
 
-        await startWebServer(app, config.webPort, {
-            runtime: Runtime,
-            context: context,
-        });
+        await startWebServer(
+            app,
+            config.webPort,
+            {
+                runtime: Runtime,
+                context: context,
+            },
+            { lan: !!config.injectorConfig.webUiOnNetwork }
+        );
     }
 
     const cheatsReady = await initializeCheatContext(Runtime, context);

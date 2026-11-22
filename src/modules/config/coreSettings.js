@@ -38,6 +38,11 @@ module.exports = {
         interceptPattern: { default: "*N.js", description: "Script filename pattern to intercept (N.js)" },
         enableUI: { default: true, description: "Enable/disable the webui" },
         webPort: { default: 8080, description: "Port for the webui" },
+        webUiOnNetwork: {
+            default: false,
+            description:
+                "Let phones and other devices on your network open the webui. Anyone on that network can then control the injector and your PC.",
+        },
         onLinuxTimeout: { default: 60000, description: "Timeout in milliseconds for Linux-specific operations" },
         target: { default: "web", description: "Injection target platform (steam or web)" },
         webUrl: {

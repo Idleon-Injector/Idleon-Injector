@@ -7,7 +7,7 @@
 
 // Runtime-injected globals (defined by cheatInjection.js before this runs)
 
-/* global startupCheats, cheatConfig, webPort */
+/* global startupCheats, cheatConfig, webPort, webKey */
 if (!startupCheats || !cheatConfig || !webPort || !window) {
     throw new Error("cheatConfig, startupCheats, webPort and window must be defined!");
 }
@@ -52,7 +52,7 @@ import "virtual:automations";
 // Sets the config, startup and webport from glob to internal state
 setCheatConfig(cheatConfig);
 setStartupCheats(startupCheats);
-setWebPort(webPort);
+setWebPort(webPort, webKey);
 installEarlyHooks();
 
 // Wrapper functions for global context binding

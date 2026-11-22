@@ -1022,6 +1022,7 @@ exports.injectorConfig = {
     interceptPattern: "*N.js", // Script filename pattern to intercept (N.js)
     enableUI: true, // Enable/disable the webui
     webPort: 8080, // Port for the webui
+    webUiOnNetwork: false, // Let phones and other devices on your network open the webui. Anyone on that network can then control the injector and your PC.
     onLinuxTimeout: 60000, // Timeout in milliseconds for Linux-specific operations
     target: "web", // Injection target platform (steam or web)
     webUrl: "https://www.legendsofidleon.com/ytGl5oc/", // Idleon web URL when using browser injection
