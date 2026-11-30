@@ -221,6 +221,19 @@ test("a changed value saves when its field is left, once; Escape and moving to �
     await until(() => !field(), "the editor to close once written");
     assert.deepEqual(writes.slice(count), [8], "leaving a changed value writes it once");
     assert.equal(text(byClass(row(), "result-value")[0]), "8");
+
+    // CodeRabbit on #330: ✓ counts as the save, so leaving while its write runs doesn't write the same text again.
+    await edit();
+    count = writes.length;
+    const release = holdWrites();
+    field().listeners.input({ target: { value: "6" } });
+    click(byClass(row(), "save-btn")[0]);
+    await until(() => writes.length > count, "✓'s write to start");
+    leave();
+    release();
+    await until(() => !field(), "the editor to close once written");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.deepEqual(writes.slice(count), [6], "✓ then leaving writes once");
 });
 
 test("New scan asks Click again before it drops the results", async () => {

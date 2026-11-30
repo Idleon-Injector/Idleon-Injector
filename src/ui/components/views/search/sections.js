@@ -139,14 +139,15 @@ const EditButtons = (onSave, onCancel) =>
 /**
  * The field a value is typed into, in the row's own well, where the value was; Edit puts the cursor in it. It saves on
  * Enter or on leaving the field with a changed value, once; Escape and × put it away without a write, and moving to
- * the row's own ✓ or × keeps it open. `busy` says while its value is written (aria-busy).
+ * the row's own ✓ or × keeps it open. `busy` says while its value is written (aria-busy). `sent.text` is the last text
+ * saved, by Enter, ✓ or leaving, or the value it opened with, so leaving after ✓ doesn't write the same text again.
  */
-const EditField = ({ path, editState, fieldProps, onSave, onCancel, busy }) => {
-    // The last text saved, or the value it opened with: read after this render, so typing doesn't rebuild the field.
-    let submitted = null;
+const EditField = ({ path, editState, fieldProps, onSave, onCancel, busy, sent }) => {
+    // Read after this render, so typing doesn't rebuild the field.
+    sent.text = null;
     let putAway = false;
     const save = () => {
-        submitted = editState.draft;
+        sent.text = editState.draft;
         onSave();
     };
     const field = input({
@@ -169,14 +170,14 @@ const EditField = ({ path, editState, fieldProps, onSave, onCancel, busy }) => {
             }
         },
         onfocusout: (e) => {
-            if (putAway || submitted === null || editState.path !== path || editState.draft === submitted) return;
+            if (putAway || sent.text === null || editState.path !== path || editState.draft === sent.text) return;
             if (e.relatedTarget?.closest?.(".result-action-group.is-editing")) return;
             save();
         },
     });
     // Once it is on the page: Enter or a click on Edit goes straight on to typing.
     setTimeout(() => {
-        if (submitted === null) submitted = editState.draft;
+        if (sent.text === null) sent.text = editState.draft;
         if (field.isConnected) field.focus?.({ preventScroll: true });
     }, 0);
     return field;
@@ -218,6 +219,7 @@ const ResultItem = ({ result: initialResult, ui, handlers }) => {
 
     const isEditing = () => ui.edit.path === path;
     let wasEditing = false;
+    const sent = { text: null }; // what the editor saved last (EditField)
     const editError = EditError(isEditing, ui.edit);
     const isInSavedList = () => ui.savedResults.some((entry) => entry.path === path);
 
@@ -247,6 +249,7 @@ const ResultItem = ({ result: initialResult, ui, handlers }) => {
 
     const handleSave = (e) => {
         e?.stopPropagation?.();
+        sent.text = ui.edit.draft;
         handlers.saveEdit();
     };
 
@@ -279,6 +282,7 @@ const ResultItem = ({ result: initialResult, ui, handlers }) => {
                 onSave: () => handlers.saveEdit(),
                 onCancel: () => handlers.cancelEdit(),
                 busy: () => ui.isSettingValue,
+                sent,
             });
         }),
 
@@ -760,6 +764,7 @@ const SavedResultItem = ({ entry: initialEntry, ui, handlers }) => {
 
     const isEditing = () => ui.savedEdit.path === path;
     let wasEditing = false;
+    const sent = { text: null }; // what the editor saved last (EditField)
     const editError = EditError(isEditing, ui.savedEdit);
 
     const monitorData = () => store.monitors.get(path);
@@ -807,6 +812,7 @@ const SavedResultItem = ({ entry: initialEntry, ui, handlers }) => {
 
     const handleSave = (e) => {
         e?.stopPropagation?.();
+        sent.text = ui.savedEdit.draft;
         handlers.saveSavedEdit();
     };
 
@@ -838,6 +844,7 @@ const SavedResultItem = ({ entry: initialEntry, ui, handlers }) => {
                         onSave: () => handlers.saveSavedEdit(),
                         onCancel: () => handlers.cancelSavedEdit(),
                         busy: () => ui.isSettingValue,
+                        sent,
                     })
                 );
             }
