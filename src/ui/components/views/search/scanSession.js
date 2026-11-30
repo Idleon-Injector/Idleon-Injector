@@ -42,18 +42,16 @@ export const createScanSession = ({ search, state }) => {
         const allowedScanTypes = isNext ? NEXT_SCAN_TYPES : NEW_SCAN_TYPES;
         if (!allowedScanTypes.includes(scanType)) {
             return {
-                validationError: isNext
-                    ? "This scan type is only available for NEW scans"
-                    : "This scan type is only available for NEXT scans",
+                validationError: isNext ? "Only for a first scan." : "Only for a next scan.",
             };
         }
 
         if (isNext) {
             if (scopePaths.length === 0) {
-                return { validationError: "Run a NEW search first to build a list for NEXT search" };
+                return { validationError: "Run a first scan first." };
             }
         } else if (keys.length === 0) {
-            return { validationError: "Select at least one key to search in" };
+            return { validationError: "Pick something to search in." };
         }
 
         query = String(query ?? "");
@@ -63,24 +61,24 @@ export const createScanSession = ({ search, state }) => {
         const inputless = isInputlessScanType(scanType);
 
         if (scanType === "exact_value" && queryTrimmed === "") {
-            return { validationError: "Enter a value for FIND VALUE, or choose UNKNOWN INITIAL VALUE" };
+            return { validationError: "Type a value, or pick Unknown initial value." };
         }
         if (!inputless && scanType !== "exact_value" && queryTrimmed === "") {
-            return { validationError: "Enter a value for this scan type" };
+            return { validationError: "Type a value." };
         }
         if (requiresNumericInput(scanType) && (queryTrimmed === "" || Number.isNaN(Number(queryTrimmed)))) {
-            return { validationError: "This scan type requires a numeric value" };
+            return { validationError: "Needs a number." };
         }
         if (requiresSecondaryInput(scanType)) {
             if (queryTrimmed === "" || query2Trimmed === "") {
-                return { validationError: "Enter both values for VALUE BETWEEN" };
+                return { validationError: "Type both values." };
             }
             if (Number.isNaN(Number(queryTrimmed)) || Number.isNaN(Number(query2Trimmed))) {
-                return { validationError: "VALUE BETWEEN requires numeric bounds" };
+                return { validationError: "Both values need to be numbers." };
             }
         }
         if (isNext && needsPreviousSnapshot(scanType) && Object.keys(previousSnapshot).length === 0) {
-            return { validationError: "This NEXT scan type needs a previous result baseline" };
+            return { validationError: "Run a scan first, to compare with." };
         }
 
         state.hasSearched = true;
@@ -125,7 +123,7 @@ export const createScanSession = ({ search, state }) => {
             state.active = true;
             return { truncated: Boolean(data.truncated) };
         } catch (err) {
-            state.error = err.message || "Search failed";
+            state.error = err.message || "Try again.";
             if (!isNext) {
                 scopePaths = [];
                 previousSnapshot = {};

@@ -505,4 +505,37 @@ const SYSTEM_ICONS = {
     Tesseract: ["M4.5 4.5h15v15h-15z", "M9 9h6v6H9z", "M4.5 4.5 9 9M19.5 4.5 15 9M4.5 19.5 9 15M19.5 19.5 15 15"],
     // The Royal Armory: a knight's helm with its visor and crest.
     "Royal Armory": ["M6 20.5v-7.5a6 6 0 0 1 12 0v7.5z", "M6 13.5h12", "M9.5 16.5h5", "M12 7V3.5"],
+    // Automation's own pages (3.0).
+    // Overview: every automation's switch in one list, one on and one off.
+    Overview: [
+        "M7.5 4.5h9a3 3 0 0 1 0 6h-9a3 3 0 0 1 0-6z",
+        [16.5, 7.5, 1.5],
+        "M7.5 13.5h9a3 3 0 0 1 0 6h-9a3 3 0 0 1 0-6z",
+        [7.5, 16.5, 1.5],
+    ],
+    // Masterclasses: a graduation cap and its tassel.
+    Masterclasses: ["M12 5 21 9.5 12 14 3 9.5z", "M7 11.8V16c0 1.4 2.2 2.6 5 2.6s5-1.2 5-2.6v-4.2", "M21 9.5V14"],
+    // Shops: a shopping bag with its handle.
+    Shops: ["M5.5 8.5h13l-.9 10.6a1.5 1.5 0 0 1-1.5 1.4H7.9a1.5 1.5 0 0 1-1.5-1.4z", "M9 8.5V7a3 3 0 0 1 6 0v1.5"],
+    // The injector's own places (3.0).
+    // Settings: the two sliders of the settings mark, drawn at the places' weight.
+    Settings: ["M4.5 8h2.3M12 8h7.5M4.5 16h7.9M17.6 16h1.9", [9.4, 8, 2.6], [15, 16, 2.6]],
+    // Account Options: the account's slots as a table, a number in each.
+    "Account Options": [
+        "M6 4.5h12A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5z",
+        "M4.5 9.5h15M4.5 14.5h15",
+        "M10 4.5v15",
+    ],
+    // Value search: a lens over an equals sign, a value found.
+    "Value Search": [[10.5, 10.5, 6.5], "M15.3 15.3 20 20", "M8 9.3h5M8 11.7h5"],
+    // DevTools: code brackets around a slash, their corners soft.
+    DevTools: ["M8 7.5 4.6 10.9Q3.5 12 4.6 13.1L8 16.5", "M16 7.5l3.4 3.4q1.1 1.1 0 2.2L16 16.5", "M13.5 5.5l-3 13"],
+    // History's Changes: a timeline, each change a dot with its line.
+    Changes: [
+        [6.5, 6.5, 1.8],
+        [6.5, 12, 1.8],
+        [6.5, 17.5, 1.8],
+        "M6.5 8.3v1.9M6.5 13.8v1.9",
+        "M11 6.5h8.5M11 12h8.5M11 17.5h5.5",
+    ],
 };

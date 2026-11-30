@@ -54,12 +54,12 @@ const holdWrites = () => {
 
 const { Search } = await importRepo("src/ui/components/views/Search.js");
 const page = Search();
-await until(() => elements(page).some((n) => n.nodeName === "select"), "the search page");
-elements(page)
-    .find((n) => n.nodeName === "select")
-    .listeners.change({ target: { value: "unknown_initial_value" } });
-const scanButton = () => byClass(page, "search-btn")[0];
 const click = (btn) => btn.listeners.click({ stopPropagation() {}, currentTarget: btn });
+// The first scan takes every value: New scan's pick opens in place, and Unknown initial value is picked from its list.
+await until(() => byClass(page, "scan-type-pick").length, "the search page");
+click(byClass(page, "scan-type-pick")[0]);
+click(elements(page).find((n) => n.attributes["data-id"] === "unknown_initial_value"));
+const scanButton = () => byClass(page, "search-btn")[0];
 const resultRows = () => byClass(page, "search-result-item").filter((r) => !classes(r).includes("saved-result-item"));
 const pathOf = (row) => text(byClass(row, "result-path")[0]);
 const isNumber = (row) => elements(row).some((n) => classes(n).includes("type-number"));

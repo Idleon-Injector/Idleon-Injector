@@ -15,9 +15,30 @@ import {
 } from "./scanUtils.js";
 import { formatDisplayValue, getMonitorHistory } from "./valueUtils.js";
 import { createStaticRowReconciler } from "../account/accountShared.js";
+import { PickInPlace } from "../account/components/PickInPlace.js";
 import { Said, clickAgain, useSaid } from "../../inPlace.js";
 
-const { div, input, button, span, label, details, summary, select, option } = van.tags;
+const { div, input, button, span, label, details, summary } = van.tags;
+
+/**
+ * A group of the page's one panel (the keys, the scan, the results, the saved list): its name in the panel's group
+ * style, a quiet count after it, and its own buttons at the right end.
+ */
+const GroupHead = (title, { meta = null, actions = [] } = {}) =>
+    div(
+        { class: "search-group__head" },
+        span({ class: "search-group__title" }, title),
+        meta ? span({ class: "search-group__meta" }, meta) : null,
+        actions.length ? div({ class: "search-group__actions" }, ...actions) : null
+    );
+
+/** A field in the shared search look: the lens, then the words; `props` go on the input. */
+const SearchField = (props, { lens = true } = {}) =>
+    div(
+        { class: `search-field${lens ? "" : " search-field--bare"}` },
+        lens ? Icons.Search({ class: "search-field__icon" }) : null,
+        input({ type: "text", ...props })
+    );
 
 const KeyCheckbox = ({ keyName, selectedKeys, onChange, isFavorite, onToggleFavorite }) => {
     const isChecked = () => selectedKeys.includes(keyName);
@@ -36,7 +57,7 @@ const KeyCheckbox = ({ keyName, selectedKeys, onChange, isFavorite, onToggleFavo
                 type: "button",
                 class: () => `key-favorite-btn ${favorite() ? "active" : ""}`,
                 "aria-pressed": () => String(favorite()),
-                title: () => (favorite() ? "Remove from favorites" : "Add to favorites"),
+                "aria-label": () => (favorite() ? `Remove ${keyName} from favorites` : `Add ${keyName} to favorites`),
                 onclick: (e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -89,6 +110,82 @@ const Note = (text) =>
         text() ? span({ class: "search-note__body" }, Icons.Warning({ class: "said__icon" }), text()) : span()
     );
 
+/** The row's own buttons while its value is typed: write it (Enter) or put it away (Escape). */
+const EditButtons = (onSave, onCancel) =>
+    div(
+        { class: "result-action-group account-row__controls is-editing" },
+        button(
+            {
+                type: "button",
+                class: "btn-quiet btn-icon btn-sm result-action-btn save-btn",
+                title: "Save",
+                "aria-label": "Save",
+                onclick: onSave,
+            },
+            Icons.Check()
+        ),
+        button(
+            {
+                type: "button",
+                class: "btn-quiet btn-icon btn-sm result-action-btn cancel-btn",
+                title: "Cancel",
+                "aria-label": "Cancel",
+                onclick: onCancel,
+            },
+            Icons.Close()
+        )
+    );
+
+/** The field a value is typed into, in the row's own well, where the value was; Edit puts the cursor in it. */
+const EditField = ({ path, editState, fieldProps, onSave, onCancel }) => {
+    const field = input({
+        class: "result-edit-input",
+        value: () => editState.draft,
+        "aria-label": `New value for ${path}`,
+        ...fieldProps,
+        oninput: (e) => {
+            editState.draft = e.target.value;
+            editState.error = "";
+        },
+        onclick: (e) => e.stopPropagation(),
+        onkeydown: (e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") onSave();
+            if (e.key === "Escape") onCancel();
+        },
+    });
+    // Once it is on the page: Enter or a click on Edit goes straight on to typing.
+    setTimeout(() => field.isConnected && field.focus?.({ preventScroll: true }), 0);
+    return field;
+};
+
+/**
+ * The row's buttons, back after its editor closed (Enter, Escape, ✓ or ×). The editor took focus with it, so focus goes
+ * to the row's Edit, and the keyboard carries on from the row it was on.
+ */
+const backToEdit = (closed, group) => {
+    if (closed)
+        setTimeout(() => {
+            const at = document.activeElement;
+            if ((!at || at === document.body) && group.isConnected) group.querySelector(".edit-btn")?.focus?.();
+        }, 0);
+    return group;
+};
+
+const CopyButton = (copyFeedback, handleCopy) =>
+    button(
+        {
+            type: "button",
+            class: () =>
+                "btn-quiet btn-icon btn-sm result-action-btn copy-btn " +
+                (copyFeedback.val === "success" ? "copied" : ""),
+            title: "Copy full access path",
+            "aria-label": "Copy full access path",
+            onclick: handleCopy,
+        },
+        () => (copyFeedback.val === "success" ? Icons.Check() : Icons.Copy())
+    );
+
 // Returns { node, sync } like SavedResultItem: a written value reaches the row through sync(result), so an
 // editor left open after a write keeps its field (and focus).
 const ResultItem = ({ result: initialResult, ui, handlers }) => {
@@ -97,6 +194,7 @@ const ResultItem = ({ result: initialResult, ui, handlers }) => {
     const { copyFeedback, handleCopy, copySaid } = useCopy(path);
 
     const isEditing = () => ui.edit.path === path;
+    let wasEditing = false;
     const editError = EditError(isEditing, ui.edit);
     const isInSavedList = () => ui.savedResults.some((entry) => entry.path === path);
 
@@ -120,12 +218,12 @@ const ResultItem = ({ result: initialResult, ui, handlers }) => {
     };
 
     const handleCancel = (e) => {
-        e.stopPropagation();
+        e?.stopPropagation?.();
         handlers.cancelEdit();
     };
 
     const handleSave = (e) => {
-        e.stopPropagation();
+        e?.stopPropagation?.();
         handlers.saveEdit();
     };
 
@@ -137,95 +235,61 @@ const ResultItem = ({ result: initialResult, ui, handlers }) => {
                 (copyFeedback.val === "success" ? "copied " : "") +
                 (ui.writtenPath === path ? "is-confirmed" : ""),
         },
-        span({ class: "result-path" }, path),
-        span({ class: "result-equals" }, "="),
+        span({ class: "result-path", title: path }, path),
 
-        () => {
+        // The value and its field take one column, so nothing moves when the field opens.
+        div({ class: "result-value-cell" }, () => {
             if (!isEditing()) {
                 return span(
-                    { class: () => "result-value type-" + resultState.val.type },
+                    {
+                        class: () => "result-value type-" + resultState.val.type,
+                        title: () => resultState.val.formattedValue,
+                    },
                     () => resultState.val.formattedValue
                 );
             }
 
-            return input({
-                class: "result-edit-input",
-                value: () => ui.edit.draft,
-                "aria-label": `New value for ${path}`,
-                ...editError.fieldProps,
-                oninput: (e) => {
-                    ui.edit.draft = e.target.value;
-                    ui.edit.error = "";
-                },
-                onclick: (e) => e.stopPropagation(),
-                onkeydown: (e) => {
-                    e.stopPropagation();
-                    if (e.key === "Enter") handlers.saveEdit();
-                    if (e.key === "Escape") handlers.cancelEdit();
-                },
+            return EditField({
+                path,
+                editState: ui.edit,
+                fieldProps: editError.fieldProps,
+                onSave: () => handlers.saveEdit(),
+                onCancel: () => handlers.cancelEdit(),
             });
-        },
+        }),
 
         copySaid,
         div({ class: "result-actions" }, () => {
-            if (isEditing()) {
-                return div(
-                    { class: "result-action-group" },
-                    button(
-                        {
-                            type: "button",
-                            class: "btn-quiet btn-icon btn-sm result-action-btn save-btn",
-                            title: "Save",
-                            "aria-label": "Save",
-                            onclick: handleSave,
-                        },
-                        Icons.Check()
-                    ),
-                    button(
-                        {
-                            type: "button",
-                            class: "btn-quiet btn-icon btn-sm result-action-btn cancel-btn",
-                            title: "Cancel",
-                            "aria-label": "Cancel",
-                            onclick: handleCancel,
-                        },
-                        Icons.Close()
-                    )
-                );
-            }
+            const editing = isEditing();
+            const closed = wasEditing && !editing;
+            wasEditing = editing;
+            if (editing) return EditButtons(handleSave, handleCancel);
 
-            return div(
-                { class: "result-action-group" },
-                button(
-                    {
-                        type: "button",
-                        class: "btn-quiet btn-sm result-action-btn edit-btn",
-                        onclick: handleStartEdit,
-                    },
-                    "Edit"
-                ),
-                button(
-                    {
-                        type: "button",
-                        class: () =>
-                            "btn-quiet btn-icon btn-sm result-action-btn copy-btn " +
-                            (copyFeedback.val === "success" ? "copied" : ""),
-                        title: "Copy full access path",
-                        "aria-label": "Copy full access path",
-                        onclick: handleCopy,
-                    },
-                    () => (copyFeedback.val === "success" ? Icons.Check() : Icons.Copy())
-                ),
-                button(
-                    {
-                        type: "button",
-                        class: () =>
-                            "btn-quiet btn-sm result-action-btn save-to-list-btn " + (isInSavedList() ? "active" : ""),
-                        "aria-pressed": () => String(isInSavedList()),
-                        title: () => (isInSavedList() ? "Remove from saved list" : "Add to saved list"),
-                        onclick: handleAddToList,
-                    },
-                    () => (isInSavedList() ? "Saved" : "Save")
+            return backToEdit(
+                closed,
+                div(
+                    { class: "result-action-group account-row__controls" },
+                    button(
+                        {
+                            type: "button",
+                            class: "account-btn btn-quiet btn-sm result-action-btn edit-btn",
+                            onclick: handleStartEdit,
+                        },
+                        "Edit"
+                    ),
+                    CopyButton(copyFeedback, handleCopy),
+                    button(
+                        {
+                            type: "button",
+                            class: () =>
+                                "account-btn btn-quiet btn-sm result-action-btn row-toggle__button save-to-list-btn " +
+                                (isInSavedList() ? "active" : ""),
+                            "aria-pressed": () => String(isInSavedList()),
+                            title: () => (isInSavedList() ? "Remove from saved list" : "Add to saved list"),
+                            onclick: handleAddToList,
+                        },
+                        () => (isInSavedList() ? "Saved" : "Save")
+                    )
                 )
             );
         })
@@ -257,64 +321,60 @@ const SearchButton = ({
         () => (isSearching() ? "Scanning" : typeof label === "function" ? label() : label)
     );
 
+const keyRows = (keys, ui, handlers) =>
+    div(
+        { class: "keys-grid" },
+        ...keys.map((key) =>
+            KeyCheckbox({
+                keyName: key,
+                selectedKeys: ui.selectedKeys,
+                onChange: handlers.handleKeyChange,
+                isFavorite: handlers.isFavoriteKey,
+                onToggleFavorite: handlers.toggleFavoriteKey,
+            })
+        )
+    );
+
 export const KeysSection = ({ ui, handlers }) =>
     div(
-        { class: "search-keys-section" },
+        { class: "search-keys-section search-group" },
+        GroupHead("Search in"),
         div(
-            { class: "section-header" },
-            span({ class: "section-title" }, "SEARCH IN KEYS"),
-            div(
-                { class: "section-actions" },
-                button(
-                    {
-                        type: "button",
-                        class: "btn-quiet btn-sm",
-                        onclick: handlers.toggleAll,
-                        title: () => (handlers.areAllSelected() ? "Deselect all keys" : "Select all keys"),
-                    },
-                    () => (handlers.areAllSelected() ? "None" : "All")
-                ),
-                button(
-                    {
-                        type: "button",
-                        class: "btn-quiet btn-sm",
-                        onclick: () => handlers.selectKeys(handlers.getValidFavorites()),
-                    },
-                    "Favorites"
-                ),
-                button(
-                    {
-                        type: "button",
-                        class: "btn-quiet btn-sm",
-                        onclick: handlers.clearSelection,
-                        "aria-label": "Clear selection",
-                    },
-                    "Clear"
-                )
+            { class: "search-keys-tools" },
+            button(
+                {
+                    type: "button",
+                    class: "account-btn btn-quiet btn-sm",
+                    onclick: handlers.toggleAll,
+                    "aria-label": () => (handlers.areAllSelected() ? "Pick none" : "Pick all"),
+                },
+                () => (handlers.areAllSelected() ? "None" : "All")
+            ),
+            button(
+                {
+                    type: "button",
+                    class: "account-btn btn-quiet btn-sm",
+                    onclick: () => handlers.selectKeys(handlers.getValidFavorites()),
+                },
+                "Favorites"
+            ),
+            button(
+                {
+                    type: "button",
+                    class: "account-btn btn-quiet btn-sm",
+                    onclick: handlers.clearSelection,
+                    "aria-label": "Clear what's picked",
+                },
+                "Clear"
             )
         ),
         div(
-            { class: "keys-content scroll-container" },
-            div({ class: "keys-group" }, div({ class: "keys-group-header" }, "* FAVORITES"), () => {
-                if (ui.isLoading) {
-                    return div({ class: "keys-loading" }, "Loading");
-                }
+            { class: "keys-content tabbed-list__body" },
+            div({ class: "keys-group" }, div({ class: "keys-group-header" }, "Favorites"), () => {
+                if (ui.isLoading) return div({ class: "keys-loading" }, "Reading the save");
                 const validFavorites = handlers.getValidFavorites();
-                if (validFavorites.length === 0) {
-                    return div({ class: "keys-loading" }, "No keys available");
-                }
-                return div(
-                    { class: "keys-grid" },
-                    ...validFavorites.map((key) =>
-                        KeyCheckbox({
-                            keyName: key,
-                            selectedKeys: ui.selectedKeys,
-                            onChange: handlers.handleKeyChange,
-                            isFavorite: handlers.isFavoriteKey,
-                            onToggleFavorite: handlers.toggleFavoriteKey,
-                        })
-                    )
-                );
+                if (validFavorites.length === 0) return div({ class: "keys-loading" }, "No favorites yet");
+                return keyRows(validFavorites, ui, handlers);
             }),
             details(
                 {
@@ -325,78 +385,104 @@ export const KeysSection = ({ ui, handlers }) =>
                 summary(
                     { class: "keys-group-header" },
                     Icons.Chevron({ dir: "right", class: "group-chevron" }),
-                    () => `ALL KEYS (${handlers.getOtherKeys().length} MORE)`
+                    "Everything else",
+                    span({ class: "keys-group-count" }, () => String(handlers.getOtherKeys().length))
                 ),
                 div(
                     { class: "keys-expand-content" },
                     div(
                         { class: "keys-filter" },
-                        input({
-                            type: "text",
+                        SearchField({
                             class: "keys-filter-input",
-                            placeholder: "FILTER KEYS",
+                            placeholder: "Filter",
+                            "aria-label": "Filter the list",
                             value: () => ui.allKeysFilter,
                             oninput: (e) => (ui.allKeysFilter = e.target.value),
                         })
                     ),
-                    () => {
-                        const otherKeys = handlers.getOtherKeys();
-                        return div(
-                            { class: "keys-grid" },
-                            ...otherKeys.map((key) =>
-                                KeyCheckbox({
-                                    keyName: key,
-                                    selectedKeys: ui.selectedKeys,
-                                    onChange: handlers.handleKeyChange,
-                                    isFavorite: handlers.isFavoriteKey,
-                                    onToggleFavorite: handlers.toggleFavoriteKey,
-                                })
-                            )
-                        );
-                    }
+                    () => keyRows(handlers.getOtherKeys(), ui, handlers)
                 )
             )
         ),
-        div({ class: "keys-footer" }, () =>
-            span({ class: "selected-count" }, `${ui.selectedKeys.length} keys selected`)
-        )
+        div({ class: "keys-footer" }, () => span({ class: "selected-count" }, `${ui.selectedKeys.length} picked`))
     );
+
+/** The scan's line: what a first scan looks for, and what a next scan does with the results. */
+const ScanTypePicks = ({ ui, handlers }) => {
+    const options = (types) => () => types.map((id) => ({ id, label: getScanTypeLabel(id) }));
+    const pick = (name, types, current, onPick, disabled) =>
+        PickInPlace({
+            opener: () => getScanTypeLabel(current()),
+            label: () => getScanTypeLabel(current()),
+            options: options(types),
+            picked: current,
+            onPick,
+            name,
+            disabled,
+            openerClass: "scan-type-pick",
+            panelClass: "scan-type-list pick-in-place--columns",
+        });
+    const newPick = pick(
+        "New scan",
+        NEW_SCAN_TYPES,
+        () => ui.scanTypeNew,
+        (id) => handlers.handleNewScanTypeChange({ target: { value: id } }),
+        () => ui.scan.active
+    );
+    const nextPick = pick(
+        "Next scan",
+        NEXT_SCAN_TYPES,
+        () => ui.scanTypeNext,
+        (id) => handlers.handleNextScanTypeChange({ target: { value: id } }),
+        () => !ui.scan.active
+    );
+    // A scan that starts or a reset switches which pick is open to change; a list left open closes with it.
+    van.derive(() => {
+        void ui.scan.active;
+        newPick.close();
+        nextPick.close();
+    });
+    return div(
+        { class: "character-picker scan-type-picker" },
+        div(
+            { class: "character-picker__line" },
+            span({ class: "scan-type-group" }, span({ class: "character-picker__label" }, "New scan"), newPick.opener),
+            span({ class: "scan-type-group" }, span({ class: "character-picker__label" }, "Next scan"), nextPick.opener)
+        ),
+        newPick.panel,
+        nextPick.panel
+    );
+};
+
+/** What the scan will look for, in a few plain words under the field. */
+const scanHint = (ui) => {
+    const activeScanType = ui.scan.active ? ui.scanTypeNext : ui.scanTypeNew;
+    if (activeScanType === "unknown_initial_value") return "Takes every value, to narrow down with next scans.";
+    if (activeScanType === "changed_value" || activeScanType === "unchanged_value")
+        return "Compares with the last results.";
+    if (isInputlessScanType(activeScanType)) return "Numbers only. Compares with the last results.";
+    if (activeScanType === "increased_value_by" || activeScanType === "decreased_value_by")
+        return "Numbers only. Compares with the last results.";
+    if (activeScanType !== "exact_value") return "Numbers only. Text is skipped.";
+    return (
+        {
+            number: "Finds this number, and decimals close to it.",
+            range: "Finds the numbers in this range.",
+            string: "Finds text that contains this.",
+            boolean: "Finds true or false.",
+            null: "Finds empty values.",
+            undefined: "Finds values that aren't set.",
+        }[ui.detectedType] ?? "A number, some text, or true or false."
+    );
+};
 
 export const SearchInputSection = ({ ui, handlers }) =>
     div(
-        { class: "search-input-section" },
-        div({ class: "section-header" }, span({ class: "section-title" }, "SEARCH VALUE")),
+        { class: "search-input-section search-group" },
+        GroupHead("Look for"),
         div(
             { class: "search-input-content" },
-            div(
-                { class: "scan-type-row" },
-                div(
-                    { class: "scan-type-group" },
-                    span({ class: "type-label" }, "NEW SCAN TYPE"),
-                    select(
-                        {
-                            class: "scan-type-select",
-                            value: () => ui.scanTypeNew,
-                            onchange: handlers.handleNewScanTypeChange,
-                            disabled: () => ui.scan.active,
-                        },
-                        ...NEW_SCAN_TYPES.map((scanType) => option({ value: scanType }, getScanTypeLabel(scanType)))
-                    )
-                ),
-                div(
-                    { class: "scan-type-group" },
-                    span({ class: "type-label" }, "NEXT SCAN TYPE"),
-                    select(
-                        {
-                            class: "scan-type-select",
-                            value: () => ui.scanTypeNext,
-                            onchange: handlers.handleNextScanTypeChange,
-                            disabled: () => !ui.scan.active,
-                        },
-                        ...NEXT_SCAN_TYPES.map((scanType) => option({ value: scanType }, getScanTypeLabel(scanType)))
-                    )
-                )
-            ),
+            ScanTypePicks({ ui, handlers }),
             () => {
                 const activeScanType = ui.scan.active ? ui.scanTypeNext : ui.scanTypeNew;
                 const showPrimaryInput = !isInputlessScanType(activeScanType);
@@ -409,27 +495,27 @@ export const SearchInputSection = ({ ui, handlers }) =>
                             class: () => `scan-value-inputs ${showSecondaryInput ? "has-secondary" : ""}`.trim(),
                         },
                         showPrimaryInput
-                            ? input({
-                                  type: "text",
+                            ? SearchField({
                                   class: "search-query-input",
                                   placeholder: getScanTypePlaceholder(activeScanType),
+                                  "aria-label": getScanTypePlaceholder(activeScanType),
                                   value: () => ui.searchQuery,
                                   oninput: handlers.handleQueryInput,
                                   onkeydown: handlers.handleKeyDown,
                               })
-                            : div(
-                                  { class: "scan-inputless-note" },
-                                  "No input needed for " + getScanTypeLabel(activeScanType).toUpperCase()
-                              ),
+                            : div({ class: "scan-inputless-note" }, "No value needed"),
                         showSecondaryInput
-                            ? input({
-                                  type: "text",
-                                  class: "search-query-input secondary-query-input",
-                                  placeholder: "SECOND VALUE",
-                                  value: () => ui.searchQuery2,
-                                  oninput: handlers.handleQuery2Input,
-                                  onkeydown: handlers.handleKeyDown,
-                              })
+                            ? SearchField(
+                                  {
+                                      class: "search-query-input secondary-query-input",
+                                      placeholder: "To",
+                                      "aria-label": "To",
+                                      value: () => ui.searchQuery2,
+                                      oninput: handlers.handleQuery2Input,
+                                      onkeydown: handlers.handleKeyDown,
+                                  },
+                                  { lens: false }
+                              )
                             : null
                     ),
                     div(
@@ -449,12 +535,9 @@ export const SearchInputSection = ({ ui, handlers }) =>
                                     handlers.startNewScan();
                             },
                             label: () => (ui.scan.active ? "New scan" : "First scan"),
-                            // The area's one blue button: First scan until a scan runs, then Next scan.
+                            // The area's one main button: First scan until a scan runs, then Next scan.
                             main: () => !ui.scan.active,
-                            title: () =>
-                                ui.scan.active
-                                    ? "Reset and prepare a fresh first scan"
-                                    : "First scan (search all selected keys)",
+                            title: () => (ui.scan.active ? "Start over with a first scan" : "Scan what's picked"),
                         }),
                         SearchButton({
                             isSearching: () => ui.scan.isSearching,
@@ -465,117 +548,95 @@ export const SearchInputSection = ({ ui, handlers }) =>
                             main: () => ui.scan.active,
                             title: () =>
                                 ui.scan.scopeCount
-                                    ? `Next search (search inside ${ui.scan.scopeCount} current results)`
-                                    : "Next search (run a new search first)",
+                                    ? `Scan the ${ui.scan.scopeCount} results again`
+                                    : "Run a first scan first",
                         })
                     )
                 );
             },
-            // The scan's hint line: the mode, or why the scan didn't run (it pulses, #77).
-            div({ class: "search-type-hint", role: "status" }, () => {
-                if (ui.searchRefusal)
-                    return span(
-                        { class: "search-refusal", "data-refusal": ui.refusals },
-                        Icons.Warning({ class: "said__icon" }),
-                        ui.searchRefusal
-                    );
-                const activeScanType = ui.scan.active ? ui.scanTypeNext : ui.scanTypeNew;
-
-                if (isInputlessScanType(activeScanType)) {
-                    if (activeScanType === "unknown_initial_value") {
-                        return span(
-                            { class: "type-label" },
-                            "MODE: " + getScanTypeLabel(activeScanType).toUpperCase() + " (SEARCHES FOR ANY VALUE)"
-                        );
-                    }
-
-                    const suffix =
-                        activeScanType === "changed_value" || activeScanType === "unchanged_value"
-                            ? "(COMPARES AGAINST PREVIOUS RESULT LIST)"
-                            : "(NUMBERS ONLY; COMPARES AGAINST PREVIOUS RESULT LIST)";
-
-                    return span(
-                        { class: "type-label" },
-                        "MODE: " + getScanTypeLabel(activeScanType).toUpperCase() + " " + suffix
-                    );
-                }
-
-                if (activeScanType !== "exact_value") {
-                    return span(
-                        { class: "type-label" },
-                        "MODE: " +
-                            getScanTypeLabel(activeScanType).toUpperCase() +
-                            " (NUMBERS ONLY; STRINGS ARE IGNORED)"
-                    );
-                }
-
-                return span(
-                    span({ class: "type-label" }, "DETECTED TYPE: "),
-                    span({ class: () => `type-value type-${ui.detectedType}` }, () => ui.detectedType.toUpperCase())
-                );
-            })
+            // The scan's hint line: what it looks for, or why the scan didn't run (it pulses, #77).
+            div({ class: "search-type-hint", role: "status" }, () =>
+                ui.searchRefusal
+                    ? span(
+                          { class: "search-refusal", "data-refusal": ui.refusals },
+                          Icons.Warning({ class: "said__icon" }),
+                          ui.searchRefusal
+                      )
+                    : span({ class: "type-label" }, scanHint(ui))
+            )
         )
+    );
+
+const formatCount = (n) => n.toLocaleString("en-US");
+const countLine = (shown, total, applied) =>
+    applied ? `${formatCount(shown)} of ${formatCount(total)}` : formatCount(total);
+
+/** A list's filter, in the shared search look, with Clear while it holds words; hidden while the list is empty. */
+const FilterRow = ({ value, onInput, onClear, hidden, label: name }) =>
+    div(
+        { class: "list-filter-row", hidden },
+        SearchField({
+            class: "list-filter-input",
+            placeholder: "Filter by path or value",
+            "aria-label": name,
+            value,
+            oninput: onInput,
+        }),
+        () =>
+            value()
+                ? button(
+                      {
+                          type: "button",
+                          class: "account-btn btn-quiet btn-sm",
+                          onclick: onClear,
+                          "aria-label": `Clear ${name.toLowerCase()}`,
+                      },
+                      "Clear"
+                  )
+                : span()
     );
 
 export const ResultsSection = ({ ui, handlers }) =>
     div(
-        { class: "search-results-section" },
+        { class: "search-results-section search-group" },
+        GroupHead("Results", {
+            meta: () =>
+                ui.scan.hasSearched && !ui.scan.isSearching
+                    ? countLine(handlers.getFilteredResults().length, ui.scan.results.length, ui.resultsFilterApplied)
+                    : "",
+            actions: [
+                button(
+                    {
+                        type: "button",
+                        class: "account-btn btn-quiet btn-sm refresh-btn",
+                        onclick: () => handlers.handleSearch(ui.scan.lastSearchMode),
+                        disabled: () =>
+                            ui.scan.isSearching ||
+                            !ui.scan.hasSearched ||
+                            (ui.scan.lastSearchMode === "next"
+                                ? ui.scan.scopeCount === 0
+                                : ui.selectedKeys.length === 0),
+                        title: () =>
+                            ui.scan.lastSearchMode === "next" ? "Run the next scan again" : "Run the first scan again",
+                    },
+                    "Refresh"
+                ),
+            ],
+        }),
         div(
-            { class: "section-header" },
-            span({ class: "section-title" }, "RESULTS"),
-            button(
-                {
-                    type: "button",
-                    class: "btn-quiet btn-sm refresh-btn",
-                    onclick: () => handlers.handleSearch(ui.scan.lastSearchMode),
-                    disabled: () =>
-                        ui.scan.isSearching ||
-                        !ui.scan.hasSearched ||
-                        (ui.scan.lastSearchMode === "next" ? ui.scan.scopeCount === 0 : ui.selectedKeys.length === 0),
-                    title: () =>
-                        ui.scan.lastSearchMode === "next" ? "Run the next scan again" : "Run the first scan again",
-                },
-                "Refresh"
-            ),
-            span({ class: "results-scope-badge" }, () => {
-                const filteredCount = handlers.getFilteredResults().length;
-                const totalCount = ui.scan.results.length;
-                if (!ui.resultsFilterApplied) {
-                    return `${totalCount} RESULT${totalCount === 1 ? "" : "S"}`;
-                }
-                return `${filteredCount} / ${totalCount} SHOWN`;
-            })
-        ),
-        div(
-            { class: "results-content scroll-container" },
+            { class: "results-content tabbed-list__body" },
             Note(() =>
                 ui.truncated && !ui.scan.isSearching
-                    ? "The scan stopped at its result limit, so some matches are missing. Narrow your keys or value."
+                    ? "The scan stopped at its limit, so some matches are missing. Pick less or look for a closer value."
                     : ""
             ),
-            div(
-                { class: "list-filter-row" },
-                input({
-                    type: "text",
-                    class: "list-filter-input",
-                    placeholder: "FILTER RESULTS (PATH OR VALUE)",
-                    value: () => ui.resultsFilter,
-                    oninput: handlers.handleResultsFilterInput,
-                    disabled: () => ui.scan.isSearching || ui.scan.results.length === 0,
-                }),
-                () =>
-                    ui.resultsFilter
-                        ? button(
-                              {
-                                  type: "button",
-                                  class: "btn-quiet btn-sm",
-                                  onclick: handlers.clearResultsFilter,
-                                  "aria-label": "Clear results filter",
-                              },
-                              "Clear"
-                          )
-                        : null
-            ),
+            FilterRow({
+                value: () => ui.resultsFilter,
+                onInput: handlers.handleResultsFilterInput,
+                onClear: handlers.clearResultsFilter,
+                hidden: () => ui.scan.isSearching || ui.scan.results.length === 0,
+                label: "Filter results",
+            }),
             ResultsList({ ui, handlers })
         )
     );
@@ -594,14 +655,14 @@ const ResultsList = ({ ui, handlers }) => {
     return () => {
         if (ui.scan.isSearching) {
             forget();
-            return Loader({ text: "Searching" });
+            return Loader({ text: "Scanning" });
         }
 
         if (ui.scan.error || ui.error) {
             forget();
             return EmptyState({
                 failed: true,
-                title: "SEARCH ERROR",
+                title: ui.scan.error ? "Couldn't scan" : "Couldn't read the save",
                 subtitle: ui.scan.error || ui.error,
             });
         }
@@ -610,13 +671,13 @@ const ResultsList = ({ ui, handlers }) => {
             forget();
             if (ui.scan.hasSearched) {
                 return EmptyState({
-                    title: "NO RESULTS",
-                    subtitle: "Try a different search value or select more keys",
+                    title: "No matches",
+                    subtitle: "Try another value, or pick more to search in.",
                 });
             }
             return EmptyState({
-                title: "SEARCH GGA",
-                subtitle: "Enter a value and press First scan, or use UNKNOWN INITIAL VALUE to scan all values",
+                title: "Search the save",
+                subtitle: "Type a value and press First scan. Don't know it yet? Pick Unknown initial value.",
             });
         }
 
@@ -640,20 +701,17 @@ const ResultsList = ({ ui, handlers }) => {
         list = div(
             { class: "results-list" },
             filteredResults.length === 0
-                ? EmptyState({
-                      title: "NO FILTER MATCH",
-                      subtitle: "Try a different path/value filter",
-                  })
+                ? EmptyState({ title: "Nothing here matches", subtitle: "Try another filter." })
                 : null,
             ...[...shown.values()].map((row) => row.node),
             hasMore
                 ? button(
                       {
                           type: "button",
-                          class: "btn-quiet load-more-btn",
+                          class: "account-btn btn-quiet btn-sm load-more-btn",
                           onclick: () => (ui.displayLimit += 50),
                       },
-                      `Load more (${remaining} remaining)`
+                      `Show more · ${formatCount(remaining)} left`
                   )
                 : null
         );
@@ -670,6 +728,7 @@ const SavedResultItem = ({ entry: initialEntry, ui, handlers }) => {
     const { copyFeedback, handleCopy, copySaid } = useCopy(path);
 
     const isEditing = () => ui.savedEdit.path === path;
+    let wasEditing = false;
     const editError = EditError(isEditing, ui.savedEdit);
 
     const monitorData = () => store.monitors.get(path);
@@ -711,12 +770,12 @@ const SavedResultItem = ({ entry: initialEntry, ui, handlers }) => {
     };
 
     const handleCancel = (e) => {
-        e.stopPropagation();
+        e?.stopPropagation?.();
         handlers.cancelSavedEdit();
     };
 
     const handleSave = (e) => {
-        e.stopPropagation();
+        e?.stopPropagation?.();
         handlers.saveSavedEdit();
     };
 
@@ -735,144 +794,105 @@ const SavedResultItem = ({ entry: initialEntry, ui, handlers }) => {
                 (ui.writtenPath === path ? "is-confirmed " : "") +
                 (isEditing() && ui.savedEdit.error ? "has-said" : ""),
         },
-        span({ class: "result-path" }, path),
-        span({ class: "result-equals" }, "="),
+        span({ class: "result-path", title: path }, path),
 
-        () => {
-            if (!isEditing()) {
+        div({ class: "saved-result-body" }, () => {
+            if (isEditing()) {
                 return div(
-                    { class: "saved-result-body" },
-                    div(
-                        { class: "saved-live-wrap" },
-                        span(
-                            {
-                                class: () => "result-value saved-live-value " + liveStatusClass(),
-                                title: () => monitorError() || "",
-                            },
-                            liveDisplayValue
-                        )
-                    ),
-                    div({ class: "saved-history" }, () => {
-                        const history = monitorHistory();
-
-                        if (!isMonitorEnabled() || history.length === 0) {
-                            return null;
-                        }
-
-                        if (canGraph(history)) {
-                            return div(
-                                { class: "saved-history-content" },
-                                Sparkline({ data: history, width: 136, height: 26 })
-                            );
-                        }
-
-                        return div(
-                            { class: "saved-history-list" },
-                            ...history.slice(0, 10).map((h) =>
-                                span(
-                                    {
-                                        class: "saved-history-item",
-                                        title: new Date(h.ts).toLocaleTimeString(),
-                                    },
-                                    formatDisplayValue(h.value)
-                                )
-                            )
-                        );
+                    { class: "result-value-cell" },
+                    EditField({
+                        path,
+                        editState: ui.savedEdit,
+                        fieldProps: editError.fieldProps,
+                        onSave: () => handlers.saveSavedEdit(),
+                        onCancel: () => handlers.cancelSavedEdit(),
                     })
                 );
             }
+            return div(
+                { class: "saved-result-line" },
+                span(
+                    {
+                        class: () => "result-value saved-live-value " + liveStatusClass(),
+                        title: () => monitorError() || "",
+                    },
+                    liveDisplayValue
+                ),
+                div({ class: "saved-history" }, () => {
+                    const history = monitorHistory();
 
-            return input({
-                class: "result-edit-input",
-                value: () => ui.savedEdit.draft,
-                "aria-label": `New value for ${path}`,
-                ...editError.fieldProps,
-                oninput: (e) => {
-                    ui.savedEdit.draft = e.target.value;
-                    ui.savedEdit.error = "";
-                },
-                onclick: (e) => e.stopPropagation(),
-                onkeydown: (e) => {
-                    e.stopPropagation();
-                    if (e.key === "Enter") handlers.saveSavedEdit();
-                    if (e.key === "Escape") handlers.cancelSavedEdit();
-                },
-            });
-        },
+                    if (!isMonitorEnabled() || history.length === 0) {
+                        return span();
+                    }
+
+                    if (canGraph(history)) {
+                        return div(
+                            { class: "saved-history-content" },
+                            Sparkline({ data: history, width: 136, height: 26 })
+                        );
+                    }
+
+                    return div(
+                        { class: "saved-history-list" },
+                        ...history.slice(0, 10).map((h) =>
+                            span(
+                                {
+                                    class: "saved-history-item",
+                                    title: new Date(h.ts).toLocaleTimeString(),
+                                },
+                                formatDisplayValue(h.value)
+                            )
+                        )
+                    );
+                })
+            );
+        }),
 
         copySaid,
         div({ class: "result-actions" }, () => {
-            if (isEditing()) {
-                return div(
-                    { class: "result-action-group" },
+            const editing = isEditing();
+            const closed = wasEditing && !editing;
+            wasEditing = editing;
+            if (editing) return EditButtons(handleSave, handleCancel);
+
+            return backToEdit(
+                closed,
+                div(
+                    { class: "result-action-group account-row__controls" },
                     button(
                         {
                             type: "button",
-                            class: "btn-quiet btn-icon btn-sm result-action-btn save-btn",
-                            title: "Save",
-                            "aria-label": "Save",
-                            onclick: handleSave,
+                            class: "account-btn btn-quiet btn-sm result-action-btn edit-btn",
+                            onclick: handleStartEdit,
                         },
-                        Icons.Check()
+                        "Edit"
                     ),
                     button(
                         {
                             type: "button",
-                            class: "btn-quiet btn-icon btn-sm result-action-btn cancel-btn",
-                            title: "Cancel",
-                            "aria-label": "Cancel",
-                            onclick: handleCancel,
+                            class: () =>
+                                "account-btn btn-quiet btn-sm result-action-btn row-toggle__button monitor-btn " +
+                                (isMonitorEnabled() ? "active" : ""),
+                            "aria-pressed": () => String(isMonitorEnabled()),
+                            title: () =>
+                                monitorError()
+                                    ? "Couldn't watch: " + monitorError()
+                                    : isMonitorEnabled()
+                                      ? "Stop watching"
+                                      : "Watch the value change",
+                            onclick: handleMonitor,
                         },
-                        Icons.Close()
+                        () => (isMonitorEnabled() ? "Watching" : "Watch")
+                    ),
+                    CopyButton(copyFeedback, handleCopy),
+                    button(
+                        {
+                            type: "button",
+                            class: "account-btn btn-danger btn-sm result-action-btn remove-btn",
+                            onclick: handleRemove,
+                        },
+                        "Remove"
                     )
-                );
-            }
-
-            return div(
-                { class: "result-action-group" },
-                button(
-                    {
-                        type: "button",
-                        class: "btn-quiet btn-sm result-action-btn edit-btn",
-                        onclick: handleStartEdit,
-                    },
-                    "Edit"
-                ),
-                button(
-                    {
-                        type: "button",
-                        class: () =>
-                            "btn-quiet btn-sm result-action-btn monitor-btn " + (isMonitorEnabled() ? "active" : ""),
-                        "aria-pressed": () => String(isMonitorEnabled()),
-                        title: () =>
-                            monitorError()
-                                ? "Watcher failed: " + monitorError()
-                                : isMonitorEnabled()
-                                  ? "Stop Watcher"
-                                  : "Enable Watcher",
-                        onclick: handleMonitor,
-                    },
-                    () => (isMonitorEnabled() ? "Watching" : "Watch")
-                ),
-                button(
-                    {
-                        type: "button",
-                        class: () =>
-                            "btn-quiet btn-icon btn-sm result-action-btn copy-btn " +
-                            (copyFeedback.val === "success" ? "copied" : ""),
-                        title: "Copy full access path",
-                        "aria-label": "Copy full access path",
-                        onclick: handleCopy,
-                    },
-                    () => (copyFeedback.val === "success" ? Icons.Check() : Icons.Copy())
-                ),
-                button(
-                    {
-                        type: "button",
-                        class: "btn-danger btn-sm result-action-btn remove-btn",
-                        onclick: handleRemove,
-                    },
-                    "Remove"
                 )
             );
         }),
@@ -908,8 +928,8 @@ export const SavedResultsSection = ({ ui, handlers }) => {
         if (ui.savedResults.length === 0) {
             reconcile("empty", [
                 EmptyState({
-                    title: "NO SAVED RESULTS",
-                    subtitle: "Press Save on a search result to keep it here",
+                    title: "Nothing saved yet",
+                    subtitle: "Press Save on a result to keep it here and watch it change.",
                 }),
             ]);
             return;
@@ -917,12 +937,7 @@ export const SavedResultsSection = ({ ui, handlers }) => {
 
         const filtered = handlers.getFilteredSavedResults();
         if (filtered.length === 0) {
-            reconcile("no-match", [
-                EmptyState({
-                    title: "NO FILTER MATCH",
-                    subtitle: "Try a different path/value filter",
-                }),
-            ]);
+            reconcile("no-match", [EmptyState({ title: "Nothing here matches", subtitle: "Try another filter." })]);
             return;
         }
 
@@ -939,33 +954,30 @@ export const SavedResultsSection = ({ ui, handlers }) => {
     });
 
     return div(
-        { class: "saved-results-section" },
-        div(
-            { class: "section-header" },
-            span({ class: "section-title" }, "SAVED LIST"),
-            button(
-                {
-                    type: "button",
-                    class: "btn-quiet btn-sm refresh-btn",
-                    onclick: handlers.refreshSavedResults,
-                    disabled: () => ui.isRefreshingSavedResults || ui.savedResults.length === 0,
-                },
-                "Refresh"
-            ),
-            span({ class: "results-count" }, () => {
-                const filteredCount = handlers.getFilteredSavedResults().length;
-                const totalCount = ui.savedResults.length;
-                if (!ui.savedFilterApplied) {
-                    return totalCount + " ITEM" + (totalCount === 1 ? "" : "S");
-                }
-                return `${filteredCount} / ${totalCount} SHOWN`;
-            }),
-            div(
-                { class: "section-actions" },
+        { class: "saved-results-section search-group" },
+        GroupHead("Saved list", {
+            meta: () =>
+                ui.savedResults.length
+                    ? countLine(
+                          handlers.getFilteredSavedResults().length,
+                          ui.savedResults.length,
+                          ui.savedFilterApplied
+                      )
+                    : "",
+            actions: [
                 button(
                     {
                         type: "button",
-                        class: "btn-danger btn-sm",
+                        class: "account-btn btn-quiet btn-sm refresh-btn",
+                        onclick: handlers.refreshSavedResults,
+                        disabled: () => ui.isRefreshingSavedResults || ui.savedResults.length === 0,
+                    },
+                    "Refresh"
+                ),
+                button(
+                    {
+                        type: "button",
+                        class: "account-btn btn-danger btn-sm",
                         // Clearing the list is a removal: it asks in place first (#25).
                         onclick: (e) => {
                             const count = ui.savedResults.length;
@@ -979,35 +991,19 @@ export const SavedResultsSection = ({ ui, handlers }) => {
                         "aria-label": "Clear saved list",
                     },
                     "Clear"
-                )
-            )
-        ),
+                ),
+            ],
+        }),
         div(
-            { class: "saved-results-content scroll-container" },
+            { class: "saved-results-content tabbed-list__body" },
             Note(() => ui.savedRefreshError),
-            div(
-                { class: "list-filter-row" },
-                input({
-                    type: "text",
-                    class: "list-filter-input",
-                    placeholder: "FILTER SAVED (PATH OR VALUE)",
-                    value: () => ui.savedFilter,
-                    oninput: handlers.handleSavedFilterInput,
-                    disabled: () => ui.savedResults.length === 0,
-                }),
-                () =>
-                    ui.savedFilter
-                        ? button(
-                              {
-                                  type: "button",
-                                  class: "btn-quiet btn-sm",
-                                  onclick: handlers.clearSavedFilter,
-                                  "aria-label": "Clear saved filter",
-                              },
-                              "Clear"
-                          )
-                        : null
-            ),
+            FilterRow({
+                value: () => ui.savedFilter,
+                onInput: handlers.handleSavedFilterInput,
+                onClear: handlers.clearSavedFilter,
+                hidden: () => ui.savedResults.length === 0,
+                label: "Filter saved list",
+            }),
             listNode
         )
     );
