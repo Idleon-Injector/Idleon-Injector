@@ -518,8 +518,6 @@ const SYSTEM_ICONS = {
     // Shops: a shopping bag with its handle.
     Shops: ["M5.5 8.5h13l-.9 10.6a1.5 1.5 0 0 1-1.5 1.4H7.9a1.5 1.5 0 0 1-1.5-1.4z", "M9 8.5V7a3 3 0 0 1 6 0v1.5"],
     // The injector's own places (3.0).
-    // Settings: the two sliders of the settings mark, drawn at the places' weight.
-    Settings: ["M4.5 8h2.3M12 8h7.5M4.5 16h7.9M17.6 16h1.9", [9.4, 8, 2.6], [15, 16, 2.6]],
     // Account Options: the account's slots as a table, a number in each.
     "Account Options": [
         "M6 4.5h12A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5z",
