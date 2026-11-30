@@ -152,6 +152,9 @@ export const SettingRow = ({ part, path, label, warning = "", config }) => {
 
     const { status, reason, save, run, handlers, undo } = useAutoSave({
         prepare: () => {
+            // A switch or a word pick saves itself when used; leaving it has nothing to save (its text draft would
+            // save "false" as words).
+            if (kind === "switch" || kind === "words") return { unchanged: true };
             const value = next();
             return same(value, stored()) ? { unchanged: true } : { write: () => write(value) };
         },

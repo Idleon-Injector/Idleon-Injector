@@ -118,3 +118,19 @@ test("a value typed while Reset waits its turn stays in the field", async () => 
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(field().attributes.value, "6", "the newer typing is kept");
 });
+
+// Found live on 2026-11-30: leaving a switch after flipping it saved its text draft, so the game got "false" (words,
+// which read as on) instead of false.
+test("leaving a switch after a flip saves nothing more, and the setting stays a boolean", async () => {
+    const key = "cheatConfig.steamachieve";
+    const box = elements(row(key)).find((n) => n.nodeName === "input");
+    const controls = elements(row(key)).find((n) => String(n.attributes.class).includes("account-row__controls"));
+    const before = arrived;
+    box.listeners.change({ target: { checked: false } });
+    await until(() => arrived > before, "the flip to save");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    controls.listeners.focusout({ target: box, relatedTarget: null, currentTarget: controls });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(arrived, before + 1, "leaving it saves nothing");
+    assert.equal((await fetchConfig()).cheatConfig.steamachieve, false);
+});
