@@ -29,7 +29,7 @@ const cheatOf = (action) => {
 /** `{ command, value, cheat }`: the value is split off only for a cheat that takes one. */
 const parse = (action) => {
     // A hand-edited config.custom.js can hold something else than a command: it shows as written, and Remove takes it.
-    if (typeof action !== "string") return { command: String(action), value: null, cheat: null };
+    if (typeof action !== "string") return { command: JSON.stringify(action), value: null, cheat: null };
     const cheat = cheatOf(action);
     if (!cheat?.needsParam) return { command: action, value: null, cheat };
     return { command: cheat.value, value: action.slice(cheat.value.length + 1), cheat };
@@ -41,7 +41,9 @@ const parse = (action) => {
  */
 const changedAt = (index, action, change) => (file) => {
     const list = file.startupCheats ?? [];
-    if (list[index] !== action) throw new Error("The list changed elsewhere. Try again.");
+    // By value: a hand-edited entry can be an object, read back as a new one each time.
+    if (JSON.stringify(list[index]) !== JSON.stringify(action))
+        throw new Error("The list changed elsewhere. Try again.");
     return { startupCheats: change(list) };
 };
 
