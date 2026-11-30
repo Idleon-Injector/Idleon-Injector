@@ -77,17 +77,6 @@ export const App = () => {
                 document.querySelector(".menu-search-input");
             searchInput?.focus();
         }
-
-        if (e.ctrlKey && e.key === "s") {
-            e.preventDefault();
-            const isConfigActive =
-                store.app.activeTab === VIEWS.CONFIG.id ||
-                (store.app.activeTab === VIEWS.CHEATS.id && store.app.configDrawerOpen);
-
-            if (isConfigActive) {
-                document.getElementById("save-config-button")?.click();
-            }
-        }
     });
 
     van.derive(store.saveMenuPlace);

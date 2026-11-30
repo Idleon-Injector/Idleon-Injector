@@ -4,8 +4,7 @@ export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
-    "cheatConfig.chng_enabled":
-        "⚠ DANGER: If true, 'chng' command becomes available. ONLY enable if you know what you are doing!",
+    "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
     "cheatConfig.maxval.bones": "Maximum limit for bones to prevent save corruption",
     "cheatConfig.maxval.totalbones": "Maximum limit for total bones across all characters",
     "cheatConfig.maxval.dust": "Maximum limit for dust to prevent save corruption",

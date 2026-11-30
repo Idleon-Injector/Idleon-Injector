@@ -70,7 +70,8 @@
 
 /* Each row: its short label leads; the command it runs sits under it, small and grey in the code font, the voice the
    search gives commands (Lumi's pick, 2026-11-27: the one place besides commands typed that isn't Fira Sans). */
-.viewport .system-cheats__row .account-row__titles .account-row__name {
+.viewport .system-cheats__row .account-row__titles .account-row__name,
+.viewport .settings-row .account-row__titles .account-row__name {
     margin-top: 3px;
     font-family: var(--font-mono);
     font-size: 0.75rem;
@@ -305,7 +306,8 @@
 .viewport.pages-frame .menu-top,
 .viewport.pages-frame #tab-content > #pages-tab,
 .viewport.pages-frame #tab-content > #home-tab,
-.viewport.pages-frame #tab-content > #cheats-tab {
+.viewport.pages-frame #tab-content > #cheats-tab,
+.viewport.pages-frame #tab-content > #config-tab {
     padding-left: calc(var(--page-pad) + var(--page-inset, 0px));
 }
 .viewport.pages-frame .menu-bar {

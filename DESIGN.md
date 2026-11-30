@@ -678,3 +678,29 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **Account's six systems have drawings:** a head and shoulders for Player, a safe with its dial for the Upgrade Vault,
   a card in front of another for Cards, a gift box for Bundles, a board with two ticks for the Task Board and a
   torn ticket for the Event Shop.
+
+### Settings on the same pieces (draft, 2026-11-30)
+
+Settings is the Cheats page's sibling (`views/Config.js`): the same top, frame and 60rem list, its rows the shared value
+rows. The old Apply and Save settings bar is gone.
+
+- **Each setting saves on its own,** on Enter or on leaving its field, a switch or a pick at once, to config.custom.js
+  and then the running game (`saveConfigPart`), and shows what reads back. A value that can't be saved is refused beside
+  its field ("Not a number", "Above 0"); Escape puts the saved one back.
+- **Its groups are the menu's places,** as tabs in one row: General, World 1 to 7, Automation, then Startup and
+  Injector. Inside a tab a system's settings sit under its name, the name their descriptions give ("Owl", "Lab Chip").
+  The top bar searches every tab, with each tab's count; the page has no search box of its own.
+- **A row is a cheat row's shape:** the setting's plain name (its description cut down, as the cheats panel names it),
+  its key small under it in the code font, then its value. On/off is the switch alone. Reset shows only on a setting
+  that differs from config.js, before the value, and keeps its room otherwise, so the values stand in one column.
+- **A formula on the game's value** is a pick of what it does, Off | × | ÷ | = | At least | At most | Code, and its
+  number. At rest the pick shows only its step ("÷ 4"); "Code" takes the row's own line under its name. Where the row
+  is too narrow to show the pick in place (the drawer, a phone) it always shows, on its own line, as Sigils' tiers do.
+- **Words and lists** sit in a wider field in the code font; a setting with a few known words (the log level, the
+  target) is a step pick.
+- **Startup** lists the cheats that run at each start: a cheat's name with its command under it, its value field when
+  it takes one, and Remove. Add cheat in the tray picks one in place, found by its name or command.
+- **Injector** says once, in amber, that its settings need a restart.
+- **The Config drawer** beside Cheats is the same view with a Close button; a cheat's "Settings in Config" opens it on
+  that cheat's settings only ("Settings of w4 mealspeed", Show all).
+- **Its drawing** is two sliders.

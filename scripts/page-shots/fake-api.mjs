@@ -30,7 +30,8 @@ export async function createFakeApi(fixture, { saveCopiesDir } = {}) {
     setupApiRoutes(router, "ctx", client, {
         // The server's session config is its own copy: saves change it, and config.js's defaults stay as they are.
         cheatConfig: deepClone(config.cheatConfig),
-        defaultConfig: config.cheatConfig,
+        // The whole of config.js, as the real server has it (main.js).
+        defaultConfig: config,
         startupCheats: [...config.startupCheats],
         injectorConfig: { ...config.injectorConfig },
         cdpPort: 0,

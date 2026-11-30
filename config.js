@@ -8,7 +8,7 @@ exports.cheatConfig = {
     unban: true, // Prevents accounts from being banned. May not work due to multiple ban methods
     ingameUI: true, // Enables the in-game UI overlay
     steamachieve: true, // Allows unlocking Steam achievements
-    chng_enabled: false, // ⚠ DANGER: If true, 'chng' command becomes available. ONLY enable if you know what you are doing!
+    chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
     maxval: {
         bones: 1e21, // Maximum limit for bones to prevent save corruption
         totalbones: 1e22, // Maximum limit for total bones across all characters

@@ -1,12 +1,13 @@
-// Save settings writes config.custom.js and also sends the settings to the running game (docs/config.md), and the
-// Config page says so on the page, not in a hover label (no hover label explains a button: DESIGN.md).
+// Settings saves each setting on its own, to config.custom.js and the running game, and says so on the page: no Apply
+// or Save settings bar. A formula's pick saves at once; the save sends only that setting, never the read's gameRead
+// (#112).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router } = await createFakeApi();
-await loadUi(router);
+const { store } = await loadUi(router);
 globalThis.requestAnimationFrame = () => {};
 
 const text = (node) =>
@@ -26,27 +27,22 @@ async function until(check, what) {
     assert.fail(`timed out waiting for ${what}`);
 }
 
-test("Config says Save settings also sends the settings to the running game", async () => {
-    const { Config } = await importRepo("src/ui/components/views/Config.js");
-    const root = Config();
+const { VIEWS } = await importRepo("src/ui/state/constants.js");
+const { Config } = await importRepo("src/ui/components/views/Config.js");
+store.app.activeTab = VIEWS.CONFIG.id;
+const root = Config();
+const row = (key) => elements(root).find((n) => n.attributes?.["data-config-key"] === key);
+await until(() => row("cheatConfig.w4.fasteggs"), "the settings");
 
-    await until(
-        () =>
-            text(root).includes(
-                "Apply uses them for this session only; Save settings keeps them in your config file and sends them to the running game."
-            ),
-        "the help line above the cheat settings"
-    );
-    const save = elements(root).find((node) => node.attributes.id === "save-config-button");
-    assert.equal(save.listeners.mouseenter, undefined, "Save settings has no hover label");
+test("Settings says a change saves to the file and the running game, and has no Apply or Save", () => {
+    assert.match(text(root), /A change saves to your config file and the running game\./);
+    const words = elements(root)
+        .filter((n) => n.nodeName === "button")
+        .map((n) => text(n).trim());
+    assert.ok(!words.includes("Apply") && !words.includes("Save settings"), "no Apply or Save settings");
 });
 
-// #112: the config read says whether it reached the game (`gameRead`); the save sends the settings without it.
-test("Apply and Save settings send the settings, not the read's gameRead", async () => {
-    const { Config } = await importRepo("src/ui/components/views/Config.js");
-    const root = Config();
-    const button = (id) => elements(root).find((node) => node.attributes.id === id);
-    await until(() => button("save-config-button"), "the Config page");
+test("a formula's pick saves that setting alone, without the read's gameRead", async () => {
     const realFetch = globalThis.fetch;
     const sent = [];
     globalThis.fetch = (url, options) => {
@@ -54,16 +50,14 @@ test("Apply and Save settings send the settings, not the read's gameRead", async
         return realFetch(url, options);
     };
     try {
-        for (const id of ["update-config-button", "save-config-button"]) {
-            const node = button(id);
-            await node.listeners.click({ currentTarget: node, target: node });
-        }
+        const times = elements(row("cheatConfig.w4.fasteggs")).find(
+            (n) => n.attributes?.role === "radio" && text(n) === "×"
+        );
+        times.listeners.click({ target: times });
+        await until(() => sent.length === 1, "the save");
     } finally {
         globalThis.fetch = realFetch;
     }
-    assert.equal(sent.length, 2, "both saves reached the server");
-    for (const body of sent) {
-        assert.ok(body.cheatConfig, "the settings are sent");
-        assert.equal("gameRead" in body, false, "the read's gameRead isn't");
-    }
+    assert.deepEqual(sent[0], { cheatConfig: { w4: { fasteggs: "(t) => t * 4" } } }, "÷ 4 became × 4, alone");
+    assert.equal("gameRead" in sent[0], false);
 });

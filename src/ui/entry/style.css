@@ -17,18 +17,15 @@
 /* COMPONENTS */
 @import url("../styles/sidebar.css");
 @import url("../styles/cheats.css");
-@import url("../styles/config.css");
 @import url("../styles/_world-tabs.css");
 @import url("../styles/_account-pages.css");
 @import url("../styles/_masterclasses.css");
 @import url("../styles/_item-registration.css");
 @import url("../styles/account.css");
 @import url("../styles/devtools.css");
-@import url("../styles/startup-cheats.css");
 @import url("../styles/modal.css");
 @import url("../styles/tooltip.css");
 @import url("../styles/number-input.css");
-@import url("../styles/function-input.css");
 @import url("../styles/empty-state.css");
 @import url("../styles/_search.css");
 @import url("../styles/menu.css");
@@ -37,3 +34,5 @@
 
 @import url("../styles/tabbed-list.css");
 @import url("../styles/system-cheats.css");
+/* Settings builds on the shared rows above. */
+@import url("../styles/config.css");

@@ -16,8 +16,7 @@ module.exports = {
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
         chng_enabled: {
             default: false,
-            description:
-                "⚠ DANGER: If true, 'chng' command becomes available. ONLY enable if you know what you are doing!",
+            description: "Makes the risky chng command available. Leave it off unless you know what chng does",
         },
         maxval: {
             bones: { default: 1e21, description: "Maximum limit for bones to prevent save corruption" },

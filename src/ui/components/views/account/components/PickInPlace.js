@@ -44,7 +44,10 @@ export const PickInPlace = ({
     const words = () => query.val.trim().toLowerCase();
     const shown = () => {
         const all = options();
-        const matching = words() ? all.filter((option) => option.label.toLowerCase().includes(words())) : all;
+        // An option is found by its quiet line too (a cheat by its command).
+        const matching = words()
+            ? all.filter((option) => `${option.label} ${option.note ?? ""}`.toLowerCase().includes(words()))
+            : all;
         return matching.slice(0, search ? limit : matching.length);
     };
     let openerNode = null;

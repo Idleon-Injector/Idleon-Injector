@@ -44,7 +44,7 @@ const nest = (path, value) => path.reduceRight((inner, key) => ({ [key]: inner }
  * A setting's name in the panel: its short name (`short` in its cheat row), or its description cut down,
  * "Breeding: Egg incubation speed. (lower is better)" -> "Egg incubation speed".
  */
-const settingLabel = (key, description) => {
+export const settingLabel = (key, description) => {
     if (configShortNames[key]) return configShortNames[key];
     const words = description
         .replace(/^[^:]{1,30}:\s*/, "")

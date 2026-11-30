@@ -1,436 +1,230 @@
+/**
+ * Settings: every cheat's settings and the injector's own, in the Cheats page's pieces. The settings are grouped as the
+ * menu groups its pages (General, World 1 to 7, Automation), then Startup and Injector, as the tabs of one list
+ * (`TabbedList`); inside a tab, a system's settings sit under its name, as their descriptions name it ("Owl",
+ * "Mainframe"). Each row is a `SettingRow`: its plain name, its key small under it, and its value, saved on its own
+ * to config.custom.js and the running game. The top bar searches every tab ("This page | Everywhere").
+ *
+ * The same view is the Config drawer beside the Cheats page. A cheat's "Settings in Config" (or a setting found by the
+ * menu's search) opens it on that cheat's settings only, until "Show all".
+ */
 import van from "../../vendor/van-1.6.0.js";
-import vanX from "../../vendor/van-x-0.6.3.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
 import { fetchConfig, inConfigTurn } from "../../services/api.js";
-import { applyConfigEdits } from "../../utils/index.js";
+import { configDescriptions } from "../../config/configDescriptions.js";
+import { Icons } from "../../assets/icons.js";
 import { Loader } from "../Loader.js";
 import { EmptyState } from "../EmptyState.js";
-import { ConfigNode } from "../config/ConfigNode.js";
-import { StartupCheats, AddCheatSearchBar } from "../config/StartupCheats.js";
-import { SearchBar } from "../SearchBar.js";
-import { Icons } from "../../assets/icons.js";
-import { Said, replay, useSaid } from "../inPlace.js";
+import { settingLabel } from "../SystemCheats.js";
+import { SettingRow } from "../config/SettingRow.js";
+import { StartupCheats } from "../config/StartupCheats.js";
+import { TabbedList, toolsPerTab } from "./account/tabShared.js";
+import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
+import { AccountSection } from "./account/components/AccountSection.js";
+import { balanceFrame } from "./Pages.js";
 
-const { div, button, h3, p, select, option, label, span } = van.tags;
+const { button, div, p, span } = van.tags;
 
-const toPlain = (value) => JSON.parse(JSON.stringify(value));
+const WORLDS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: `w${n}`, label: `World ${n}` }));
+const TABS = [
+    { id: "general", label: "General" },
+    ...WORLDS,
+    { id: "automation", label: "Automation" },
+    { id: "startup", label: "Startup" },
+    { id: "injector", label: "Injector" },
+];
+const tabOf = (top) => (TABS.some((tab) => tab.id === top) ? top : "general");
+// General's groups whose descriptions don't name them.
+const GROUP_NAMES = { maxval: "Caps", wide: "Account-wide", godlike: "Godlike", unlock: "Unlocks" };
+const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** The page top (#26) of a settings tab: its title and description, then its search and filters. */
-const SettingsTop = ({ title, description, toolbar = null }) =>
-    div(
-        { class: "account-page-top config-page-top" },
-        div(
-            { class: "account-header account-tab-header" },
-            div(
-                { class: "account-tab-header__main" },
-                h3({ class: "account-tab-header__title" }, title),
-                p({ class: "account-tab-header__desc" }, description)
-            )
-        ),
-        toolbar ? div({ class: "account-page-toolbar" }, toolbar) : null
+/** Every setting's path under `node` (["w1", "owl", "FeatherGen"]), in the config's order. */
+const leaves = (node, path = []) =>
+    Object.entries(node ?? {}).flatMap(([key, value]) =>
+        value && typeof value === "object" && !Array.isArray(value) ? leaves(value, [...path, key]) : [[...path, key]]
     );
 
+/** The heading a cheat setting sits under: the system its description names ("Owl: ..."), or its group's name. */
+const headingOf = (path, description) => {
+    const named = description.match(/^([A-Za-z][^:]{0,29}):\s/)?.[1];
+    if (named) return named;
+    if (GROUP_NAMES[path[0]]) return GROUP_NAMES[path[0]];
+    return path.length > 2 ? capital(path[1]) : "";
+};
+
+/**
+ * A tab's rows under their headings, in the order they first come; a heading that repeats the tab's name is left out.
+ * Each group is `{ node, entries }`.
+ */
+const sections = (tabLabel, entries) => {
+    const groups = new Map();
+    for (const entry of entries) {
+        const title = entry.heading === tabLabel ? "" : entry.heading;
+        if (!groups.has(title)) groups.set(title, []);
+        groups.get(title).push(entry);
+    }
+    return [...groups].map(([title, inGroup]) => {
+        const rows = inGroup.map((entry) => entry.row);
+        const node = title ? AccountSection({ title, rootClass: "settings-section", body: rows }) : div(...rows);
+        return { node, entries: inGroup };
+    });
+};
+
+/** An injector setting's plain name: its description up to its first stop ("Log verbosity level"). */
+const injectorLabel = (key, description) => capital(description.split(/:\s|\.\s|\s\(/)[0].trim() || key);
+
 export const Config = () => {
-    const activeSubTab = van.state("cheatconfig");
-    const categoryFilter = van.state("all");
-    const configSearchTerm = van.state("");
-    const isAddingCheat = van.state(false);
-    const draftReady = van.state(false);
-
-    // Draft will be a vanX.reactive object, but we store it in a regular variable to avoid reactivity cascade
-    let draft = null;
-    // Settings the draft was last synced with; what differs from it is the user's unsaved edits
-    let baseline = null;
-    let addCheatFn = null;
-
+    const config = van.state(store.app.config);
+    const readFailed = van.state("");
     if (!store.app.config) store.loadConfig();
-
     van.derive(() => {
-        if (store.app.config && !draft) {
-            baseline = toPlain(store.app.config);
-            draft = vanX.reactive(toPlain(baseline));
-            draftReady.val = true;
+        if (!config.rawVal && store.app.config) config.val = store.app.config;
+    });
+    // Read again each time the page or the drawer shows: another page, or the game, may have changed a setting.
+    van.derive(() => {
+        if (store.app.activeTab !== VIEWS.CONFIG.id && !store.app.configDrawerOpen) return;
+        inConfigTurn(fetchConfig).then(
+            (read) => {
+                config.val = read;
+                readFailed.val = "";
+            },
+            // Before the first read the page says it in place of the list (store.loadConfig's error).
+            (error) => (readFailed.val = config.rawVal ? error.message : "")
+        );
+    });
+
+    const activeId = van.state(TABS[0].id);
+    const forced = () => store.app.configForcedPath;
+
+    const buildList = () => {
+        const first = config.rawVal;
+        const byTab = new Map(TABS.map((tab) => [tab.id, []]));
+        for (const path of leaves(first.cheatConfig)) {
+            const key = `cheatConfig.${path.join(".")}`;
+            const description = configDescriptions[key] ?? "";
+            byTab.get(tabOf(path[0])).push({
+                key,
+                heading: headingOf(path, description),
+                row: SettingRow({
+                    part: "cheatConfig",
+                    path,
+                    label: settingLabel(key, description) || path[path.length - 1],
+                    config,
+                }),
+            });
         }
+        const injector = leaves(first.injectorConfig).map((path) => {
+            const key = `injectorConfig.${path.join(".")}`;
+            return SettingRow({
+                part: "injectorConfig",
+                path,
+                label: injectorLabel(path[path.length - 1], configDescriptions[key] ?? ""),
+                config,
+            });
+        });
+        const startup = StartupCheats(config);
+
+        const groups = new Map(TABS.map((tab) => [tab.id, sections(tab.label, byTab.get(tab.id))]));
+        const content = {
+            ...Object.fromEntries(
+                TABS.map((tab) => [
+                    tab.id,
+                    div({ class: "settings-rows" }, ...groups.get(tab.id).map((group) => group.node)),
+                ])
+            ),
+            startup: startup.content,
+            injector: div(
+                { class: "settings-rows" },
+                // Read once, at start: the warning holds only that.
+                p({ class: "account-row__warning settings-warning" }, "Restart the injector to use these."),
+                ...injector
+            ),
+        };
+        const list = TabbedList({
+            name: "Settings",
+            wrap: true,
+            activeId,
+            tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: content[tab.id] })),
+            tools: toolsPerTab({ startup: startup.tools }),
+            toolsOn: (id) => id === "startup",
+            toolsLabel: (id) => (id.val === "startup" ? startup.label() : ""),
+        });
+
+        // A cheat's settings only, while one is asked for: its tab opens, and every other row and heading steps aside.
+        van.derive(() => {
+            const path = forced();
+            const prefix = path?.length ? `cheatConfig.${path.join(".")}` : null;
+            if (prefix) activeId.val = tabOf(path[0]);
+            const shows = (key) => !prefix || key === prefix || key.startsWith(`${prefix}.`);
+            for (const group of [...groups.values()].flat()) {
+                for (const { row, key } of group.entries) row.hidden = !shows(key);
+                group.node.hidden = !group.entries.some(({ key }) => shows(key));
+            }
+        });
+        return list;
+    };
+
+    // Built once, when the config is first read: each row then follows the config as it is read again, so nothing
+    // the player is typing is dropped.
+    const ready = van.derive(() => Boolean(config.val));
+    let built = null;
+    const list = div({ class: "settings-list" }, () => {
+        if (ready.val) return (built ??= buildList());
+        if (store.app.configError)
+            return EmptyState({ failed: true, title: "Couldn't read the settings", subtitle: store.app.configError });
+        return div({ class: "account-loader" }, Loader({ text: "Reading the settings" }));
     });
 
-    // Other tabs save config too, so pull in their changes while keeping unsaved edits
-    const syncDraft = async () => {
-        const latest = await fetchConfig();
-        const merged = applyConfigEdits(toPlain(latest), baseline, toPlain(draft));
-        vanX.replace(draft, merged);
-        baseline = latest;
-        return merged;
-    };
-
-    // What Apply and Save did, said beside them (#77): a ✓ with where it went, or the reason in warm.
-    const { said, say } = useSaid(5000);
-
-    van.derive(() => {
-        const isOpen = store.app.activeTab === VIEWS.CONFIG.id || store.app.configDrawerOpen;
-        if (isOpen && draftReady.val)
-            inConfigTurn(syncDraft).catch((e) => say("failed", `The latest settings didn't load: ${e.message}`));
-    });
-
-    // Handle forced config path navigation from Cheats tab
-    van.derive(() => {
-        const forcedPath = store.app.configForcedPath;
-        if (forcedPath && forcedPath.length > 0) {
-            activeSubTab.val = "cheatconfig";
-            // Reset filters to defaults when navigating to a specific cheat config
-            categoryFilter.val = "all";
-            configSearchTerm.val = "";
-        }
-    });
-
-    /**
-     * Clear forced path when user manually interacts with filters.
-     */
-    const handleCategoryChange = (e) => {
-        store.clearForcedConfigPath();
-        categoryFilter.val = e.target.value;
-    };
-
-    const handleSearchInput = (val) => {
-        store.clearForcedConfigPath();
-        configSearchTerm.val = val;
-    };
-
-    /**
-     * Clear forced path button handler.
-     */
-    const handleClearForcedPath = () => {
-        store.clearForcedConfigPath();
-    };
-
-    const handleCloseDrawer = () => {
+    const close = () => {
         store.closeConfigDrawer();
         store.clearForcedConfigPath();
     };
 
-    // The server's plain successes; anything else it answers (the game didn't take it, a broken file kept aside)
-    // is said in warm.
-    const SAVED = /^Configuration (successfully saved to config\.custom\.js|updated successfully)$/;
-
-    const save = (isPersistent, e) => {
-        if (!draft) return;
-        const saveButton = e?.currentTarget;
-
-        // Syncs and saves run in the menu's config turn, so an older fetch can't land after a newer save.
-        return inConfigTurn(async () => {
-            try {
-                const merged = await syncDraft();
-                const toSave = toPlain(merged);
-                delete toSave.defaultConfig;
-                delete toSave.gameRead; // the read's answer, not a setting
-
-                const message = await store.saveConfig(toSave, isPersistent);
-                baseline = merged;
-                if (message && !SAVED.test(message)) return say("failed", message);
-                replay(saveButton, "confirmed");
-                say("done", isPersistent ? "Saved to config.custom.js" : "Applied until the injector restarts");
-            } catch (error) {
-                say("failed", error.message);
-            }
-        });
-    };
-
-    const handleAddCheat = (val) => {
-        if (addCheatFn) {
-            addCheatFn(val);
-            isAddingCheat.val = false;
-        }
-    };
-
-    /**
-     * Wraps only the first path level, keeping reactive references intact for edits.
-     * @param {object} root - Reactive config object
-     * @param {string[]} pathParts - Path segments
-     * @returns {object}
-     */
-    const getForcedPathData = (root, pathParts) => {
-        if (!pathParts?.length || !root) return root;
-        const first = pathParts[0];
-        return first in root ? { [first]: root[first] } : {};
-    };
-
-    /**
-     * Builds a filtered template with only the specified path for display.
-     * @param {object} root - Template object
-     * @param {string[]} pathParts - Path segments (e.g., ["w1", "owl"])
-     * @returns {object} Filtered structure (e.g., { w1: { owl: {...} } })
-     */
-    const buildForcedPathTemplate = (root, pathParts) => {
-        if (!pathParts?.length || !root) return root;
-
-        let current = root;
-        const result = {};
-        let node = result;
-
-        for (let i = 0; i < pathParts.length; i++) {
-            const part = pathParts[i];
-            if (!(part in current)) return {};
-
-            const isLast = i === pathParts.length - 1;
-            node[part] = isLast ? current[part] : {};
-            node = node[part];
-            current = current[part];
-        }
-
-        return result;
-    };
-
-    const buildContent = () => {
-        const config = draft;
-
-        const startupCheatsResult = StartupCheats(config.startupCheats);
-        addCheatFn = startupCheatsResult.addItem;
-
-        const root = config.cheatConfig || {};
-        const rootTemplate = store.app.config.cheatConfig || {};
-
-        const cheatConfigNode = div({ id: "cheatconfig-options" }, () => {
-            const forcedPath = store.app.configForcedPath;
-            const filter = categoryFilter.val;
-            const search = configSearchTerm.val;
-
-            let data, template;
-
-            if (forcedPath && forcedPath.length > 0) {
-                // Forced path mode: show only the specific config entry
-                data = getForcedPathData(root, forcedPath);
-                template = buildForcedPathTemplate(rootTemplate, forcedPath);
-            } else {
-                // Normal filtering mode
-                data = filter === "all" ? root : { [filter]: root[filter] };
-                template = filter === "all" ? rootTemplate : { [filter]: rootTemplate[filter] };
-            }
-
-            const nodes = ConfigNode({
-                data,
-                path: "cheatConfig",
-                template,
-                searchTerm: forcedPath ? "" : search, // Ignore search term when in forced path mode
-                forceOpen: !!forcedPath,
-            });
-
-            const hasMatches = nodes.some((node) => node !== null);
-            if ((search || forcedPath) && !hasMatches) {
-                return EmptyState({
-                    title: "NO CONFIG FOUND",
-                    subtitle: forcedPath
-                        ? `Config path "${forcedPath.join(" ")}" not found`
-                        : "Try a different search term or category",
-                });
-            }
-
-            return div(nodes);
-        });
-
-        const injectorConfigNode = div(
-            ConfigNode({
-                data: config.injectorConfig || {},
-                path: "injectorConfig",
-                template: store.app.config.injectorConfig || {},
-            })
-        );
-
-        return div(
-            { id: "config-sub-tab-content", class: "scroll-container" },
-
+    const root = div(
+        { id: "config-tab", class: "tab-pane", "data-page": "settings" },
+        div(
+            { class: "settings-view" },
             div(
-                {
-                    class: () => `config-drawer-header ${store.app.configDrawerOpen ? "" : "hidden"}`,
-                },
-                span({ class: "config-drawer-title" }, () =>
-                    store.app.configForcedPath?.length
-                        ? `EDITING: ${store.app.configForcedPath.join(" ").toUpperCase()}`
-                        : "CONFIG DRAWER"
-                ),
-                button(
+                { class: "account-page-top" },
+                AccountTabHeader({
+                    title: "Settings",
+                    description:
+                        "Cheat and injector settings. A change saves to your config file and the running game.",
+                    actions: button(
+                        {
+                            type: "button",
+                            class: "btn-quiet btn-icon settings-close",
+                            hidden: () => !store.app.configDrawerOpen,
+                            "aria-label": "Close settings",
+                            onclick: close,
+                        },
+                        Icons.Close()
+                    ),
+                }),
+                div(
                     {
-                        type: "button",
-                        class: "btn-quiet btn-icon config-drawer-close",
-                        onclick: handleCloseDrawer,
-                        title: "Close config drawer",
-                        "aria-label": "Close config drawer",
+                        class: "account-page-toolbar settings-toolbar",
+                        hidden: () => !forced()?.length && !readFailed.val,
                     },
-                    Icons.Close()
+                    p({ class: "account-row__warning", hidden: () => !readFailed.val }, () =>
+                        readFailed.val ? `Couldn't read the latest settings: ${readFailed.val}` : ""
+                    ),
+                    div(
+                        { class: "settings-only", hidden: () => !forced()?.length },
+                        span("Settings of"),
+                        span({ class: "settings-only__command" }, () => forced()?.join(" ") ?? ""),
+                        button(
+                            { type: "button", class: "btn-quiet btn-sm", onclick: () => store.clearForcedConfigPath() },
+                            "Show all"
+                        )
+                    )
                 )
             ),
-
-            div(
-                { class: "sub-nav" },
-                ["Cheat Config", "Startup", "Injector"].map((name) => {
-                    let id = name.toLowerCase().replace(" ", "");
-                    if (name === "Startup") id += "cheats";
-                    if (name === "Injector") id += "config";
-
-                    return button(
-                        {
-                            class: () => `config-sub-tab-button ${activeSubTab.val === id ? "active" : ""}`,
-                            onclick: () => {
-                                activeSubTab.val = id;
-                                isAddingCheat.val = false;
-                            },
-                        },
-                        name.toUpperCase()
-                    );
-                })
-            ),
-
-            div(
-                {
-                    class: () => `config-sub-tab-pane ${activeSubTab.val === "cheatconfig" ? "active" : ""}`,
-                },
-
-                SettingsTop({
-                    title: "CHEAT CONFIG",
-                    description:
-                        "Each cheat's own settings. Apply uses them for this session only; Save settings keeps them in your config file and sends them to the running game.",
-                    toolbar:
-                        // Switch between forced path indicator and normal filters
-                        () => {
-                            const forcedPath = store.app.configForcedPath;
-                            if (forcedPath && forcedPath.length > 0) {
-                                return div(
-                                    { class: "forced-path-indicator" },
-                                    span(
-                                        { class: "forced-path-text" },
-                                        `SHOWING: ${[...forcedPath].join(" ").toUpperCase()}`
-                                    ),
-                                    button(
-                                        {
-                                            type: "button",
-                                            class: "btn-quiet btn-icon btn-sm forced-path-clear",
-                                            onclick: handleClearForcedPath,
-                                            title: "Clear filter and show all",
-                                            "aria-label": "Clear filter and show all",
-                                        },
-                                        Icons.Close()
-                                    )
-                                );
-                            }
-
-                            return div(
-                                { class: "config-filter-contents" },
-                                div(
-                                    { class: "config-filter-group" },
-                                    label({ class: "config-filter-label" }, "CATEGORY FILTER"),
-
-                                    select(
-                                        {
-                                            value: categoryFilter,
-                                            onchange: handleCategoryChange,
-                                        },
-                                        option({ value: "all" }, "ALL SECTORS"),
-                                        Object.keys(config.cheatConfig || {})
-                                            .sort()
-                                            .map((k) => option({ value: k }, k.toUpperCase()))
-                                    )
-                                ),
-                                div(
-                                    { class: "config-filter-search" },
-                                    SearchBar({
-                                        placeholder: "SEARCH_CONFIG",
-                                        onInput: handleSearchInput,
-                                        debounceMs: 0,
-                                        value: configSearchTerm,
-                                    })
-                                )
-                            );
-                        },
-                }),
-                cheatConfigNode
-            ),
-
-            div(
-                {
-                    class: () => `config-sub-tab-pane ${activeSubTab.val === "startupcheats" ? "active" : ""}`,
-                },
-
-                SettingsTop({
-                    title: "STARTUP CHEATS",
-                    description: "Cheats that run by themselves each time the injector attaches to the game.",
-                }),
-                startupCheatsResult.element
-            ),
-
-            div(
-                {
-                    class: () => `config-sub-tab-pane ${activeSubTab.val === "injectorconfig" ? "active" : ""}`,
-                },
-
-                SettingsTop({
-                    title: "INJECTOR",
-                    description: "How the injector itself runs: where it attaches, its ports, logging and the web UI.",
-                }),
-                div({ class: "warning-banner mb-20" }, Icons.Warning(), " RESTART REQUIRED FOR CHANGES TO APPLY"),
-                injectorConfigNode
-            )
-        );
-    };
-
-    return div(
-        { id: "config-tab", class: "tab-pane config-layout" },
-
-        () => {
-            if (store.app.configError && !draftReady.val) {
-                return EmptyState({
-                    failed: true,
-                    title: "THE SETTINGS DIDN'T LOAD",
-                    subtitle: store.app.configError,
-                });
-            }
-            if (store.app.isLoading || !draftReady.val) {
-                return Loader({ text: "LOADING CONFIG" });
-            }
-            return buildContent();
-        },
-
-        div(
-            { class: "action-bar" },
-            button(
-                {
-                    type: "button",
-                    class: () =>
-                        `btn-quiet add-cheat-button ${
-                            activeSubTab.val === "startupcheats" && !isAddingCheat.val ? "" : "hidden"
-                        }`,
-                    onclick: () => (isAddingCheat.val = true),
-                },
-                "Add cheat"
-            ),
-
-            div(
-                {
-                    class: () =>
-                        `add-cheat-search-container ${
-                            activeSubTab.val === "startupcheats" && isAddingCheat.val ? "" : "hidden"
-                        }`,
-                },
-
-                () =>
-                    isAddingCheat.val
-                        ? AddCheatSearchBar(
-                              handleAddCheat,
-                              () => (isAddingCheat.val = false),
-                              draft?.startupCheats || []
-                          )
-                        : div()
-            ),
-
-            div({ class: () => `spacer ${activeSubTab.val === "startupcheats" && isAddingCheat.val ? "hidden" : ""}` }),
-            Said({ said, className: "said--inline said--config" }),
-
-            button(
-                { id: "update-config-button", type: "button", class: "btn-quiet", onclick: (e) => save(false, e) },
-                "Apply"
-            ),
-            button(
-                { id: "save-config-button", type: "button", class: "btn-main", onclick: (e) => save(true, e) },
-                "Save settings"
-            )
+            list
         )
     );
+    // Where it stands: as the Cheats page does, beside nothing.
+    balanceFrame(root);
+    return root;
 };

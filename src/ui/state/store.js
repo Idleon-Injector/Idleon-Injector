@@ -334,16 +334,6 @@ const ConfigService = {
             appState.isLoading = false;
         }
     },
-
-    /** Save or apply the settings; resolves with the server's words, rejects with why it failed. */
-    saveConfig: async (newConfig, isPersistent) => {
-        // Strip Proxies via JSON cycle to prevent reactive leaks
-        const cleanConfig = JSON.parse(JSON.stringify(newConfig));
-        const result = isPersistent
-            ? await API.saveConfigFile(cleanConfig)
-            : await API.updateSessionConfig(cleanConfig);
-        return result?.message || "";
-    },
 };
 
 const AccountService = {
@@ -413,7 +403,6 @@ const store = {
     getActiveCheats: () => getActiveCheats(dataState.activeCheatStates),
 
     loadConfig: ConfigService.loadConfig,
-    saveConfig: ConfigService.saveConfig,
 
     loadAccountOptions: AccountService.loadAccountOptions,
 
