@@ -1,281 +1,300 @@
-/**
- * Config Component
- * Sub-navigation, config items, diff highlighting, action bar
+/*
+ * Settings (views/Config.js), and the Config drawer beside Cheats: the Cheats page's frame (cheats.css) with the
+ * shared value rows (tabbed-list.css). The page top, then one list whose tabs are the groups, at a table page's width so
+ * its eleven tabs stand in one row on a wide window; only the rows scroll.
  */
-
-/* --- SUB NAVIGATION --- */
-.sub-nav {
-    display: flex;
-    gap: 5px;
-    margin-bottom: 20px;
-    border-bottom: 1px solid var(--c-border);
-    padding-bottom: 10px;
-    position: sticky;
-    top: 0;
-    background: var(--c-panel);
-    z-index: 1001;
-    padding-top: 10px;
-    margin-top: -10px;
+#config-tab {
+    --page-measure: 60rem;
 }
 
-.config-sub-tab-button {
-    background: transparent;
-    border: none;
-    color: var(--c-text-dim);
-    padding: 8px 16px;
-    font-size: 0.9rem;
-    position: relative;
-}
-
-.config-sub-tab-button.active {
-    color: var(--c-text-main);
-}
-
-.config-sub-tab-button:hover {
-    color: var(--c-text-main);
-    background: var(--c-white-03);
-}
-
-.config-sub-tab-button.active::after {
-    content: "";
-    position: absolute;
-    bottom: -11px;
-    left: 0;
-    width: 100%;
-    height: 2px;
-    background: var(--c-accent);
-    box-shadow: 0 -2px 5px var(--c-accent);
-}
-
-.config-sub-tab-pane {
-    display: none;
-}
-
-.config-sub-tab-pane.active {
-    display: block;
-    animation: slideIn 0.2s;
-}
-
-/* --- PAGE TOP (#26) --- */
-/* No panel around a settings tab, so its top lines up with the rows under it. */
-.config-page-top > .account-header,
-.config-page-top > .account-page-toolbar {
-    padding-left: 0;
-    padding-right: 0;
-}
-
-.config-page-top {
-    margin-bottom: 16px;
-}
-
-.config-page-top .account-page-toolbar {
-    align-items: flex-end;
-}
-
-/* In the drawer beside Cheats, the drawer's own header names the page. */
-#config-tab.drawer-open .config-page-top > .account-header {
-    display: none;
-}
-
-/* --- FILTER BAR --- */
-.config-filter-contents {
-    display: contents;
-}
-
-.panel-section {
-    display: flex;
-    gap: 15px;
-    align-items: flex-end;
-}
-
-.config-filter-group {
-    flex: 0 0 auto;
-}
-
-.config-filter-label {
-    font-size: 0.875rem;
-    color: var(--c-text-dim);
-    display: block;
-    margin-bottom: 5px;
-}
-
-.config-filter-search {
-    flex: 1 1 16rem;
-    max-width: 36rem;
-}
-
-/* --- ACTION BAR HELPERS --- */
-.add-cheat-search-container {
-    display: flex;
-    flex: 1;
-    position: relative;
-}
-
-.spacer {
-    flex: 1;
-}
-
-/* --- CONFIG ITEM --- */
-/* A setting is a rounded row (#26), like the value rows on the pages: name and description left, control right. */
-.config-item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px 16px;
-    background: var(--c-panel);
-    border: 1px solid var(--c-border);
-    border-radius: 10px;
-    padding: 9px 12px;
-    margin-bottom: 6px;
-    position: relative;
-    transition:
-        z-index 0s,
-        border-color 0.2s;
-}
-
-.config-item--wide {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.config-item-control {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    min-width: 0;
-}
-
-.config-item-control > input[type="text"] {
-    width: 220px;
-    border-radius: 9px;
-}
-
-.config-item-control .number-input-wrapper {
-    width: 180px;
-    border-radius: 9px;
-}
-
-.config-item--wide .config-item-control {
-    flex-direction: column-reverse;
-    align-items: stretch;
-}
-
-.config-item--wide .config-reset-btn {
-    align-self: flex-end;
-}
-
-@media (max-width: 600px) {
-    .config-item {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .config-item-control > input[type="text"] {
-        flex: 1;
-        width: auto;
-    }
-}
-
-.config-item:hover {
-    z-index: 100;
-}
-
-.config-item-header > label {
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    color: var(--c-text-main);
-    letter-spacing: 0.05em;
-}
-
-.config-item-header {
+.viewport .settings-view,
+.viewport .settings-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+.viewport .settings-list {
+    max-width: var(--page-measure);
+}
+.viewport .settings-list > .tabbed-list {
+    flex: 0 1 auto;
+    min-height: 0;
+}
+/* The tabs share the row, so each still fits on it with a search's count after its name. */
+.viewport .settings-list .tabbed-list .tabbed-list__tab {
+    flex: 1 1 auto;
+    padding: 0 6px;
+}
+
+/*
+ * A row: the name takes the line; the value's controls end at its right edge. Where the line has no room for both (the
+ * drawer, a phone) the controls go under the name. A formula's controls keep the room they take when shown (its whole
+ * pick, its field, Reset), so showing them never moves the row.
+ */
+.viewport .tabbed-list__body .settings-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 14px;
+    row-gap: 6px;
+}
+.viewport .settings-row > .account-row__info {
+    flex: 9999 1 14rem;
     min-width: 0;
 }
-
-.config-description {
-    font-size: 0.875rem;
-    color: var(--c-text-muted);
+.viewport .settings-row > .account-row__controls {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+    min-width: 0;
+    margin-left: auto;
+}
+.viewport .settings-row--formula > .account-row__controls {
+    min-width: min(38rem, 100%);
+}
+/* A formula's pick takes the room its words need: "At least" is wider than "×". */
+.viewport .settings-row .step-picker__step {
+    flex: 0 0 auto;
+    min-width: 34px;
+    padding: 0 10px;
 }
 
-/* --- DIFF HIGHLIGHTING --- */
-.config-item.modified-config {
-    border-color: var(--c-accent);
-    background: var(--c-accent-dim-solid);
+/* Too narrow to show a formula's pick in place (the drawer, a phone): it always shows, on its own line, as Sigils' tiers
+   do, its steps sharing the line; the field and Reset take the line under it. */
+#config-tab.drawer-open .settings-row--formula .step-picker {
+    order: -1;
+    flex: 1 1 100%;
+}
+#config-tab.drawer-open .settings-row--formula .step-picker__step {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 6px;
+}
+#config-tab.drawer-open
+    .tabbed-list__body
+    .account-row.settings-row--formula:not(:hover):not(:focus-within)
+    .step-picker {
+    background: var(--c-panel-dim);
+    box-shadow: var(--shadow-tool);
+}
+#config-tab.drawer-open
+    .tabbed-list__body
+    .account-row.settings-row--formula:not(:hover):not(:focus-within)
+    .step-picker__step:not(.is-picked) {
+    display: block;
+}
+#config-tab.drawer-open
+    .tabbed-list__body
+    .account-row.settings-row--formula:not(:hover):not(:focus-within)
+    .step-picker__step.is-picked {
+    flex: 1 1 auto;
+    padding: 0 6px;
+    border-left: 2px solid var(--c-tray);
+    background: var(--c-well-hover);
+}
+/* Stacked, code needs no room kept for the number: Reset ends the line. */
+#config-tab.drawer-open .settings-row__value.is-code,
+#config-tab.drawer-open .settings-row .settings-row__reset.is-off {
+    display: none;
+}
+@media (max-width: 760px) {
+    .viewport .settings-row__value.is-code,
+    .viewport .settings-row .settings-row__reset.is-off {
+        display: none;
+    }
+    /* The name takes what the switch leaves; a field goes under it. */
+    .viewport .settings-row > .account-row__info {
+        flex: 1 1 8rem;
+    }
+    .viewport .settings-row--number > .account-row__controls,
+    .viewport .settings-row--text > .account-row__controls,
+    .viewport .settings-row--list > .account-row__controls,
+    .viewport .settings-row--formula > .account-row__controls {
+        flex: 1 1 100%;
+    }
+    .viewport .tabbed-list__body .account-row .account-row__controls .settings-row__text {
+        flex: 1 1 auto;
+        width: auto;
+    }
+    .viewport.viewport .settings-row--formula .step-picker {
+        order: -1;
+        flex: 1 1 100%;
+    }
+    .viewport.viewport .settings-row--formula .step-picker__step {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0 4px;
+        font-size: 0.8125rem;
+    }
+    .viewport.viewport
+        .tabbed-list__body
+        .account-row.settings-row--formula:not(:hover):not(:focus-within)
+        .step-picker {
+        background: var(--c-panel-dim);
+        box-shadow: var(--shadow-tool);
+    }
+    .viewport.viewport
+        .tabbed-list__body
+        .account-row.settings-row--formula:not(:hover):not(:focus-within)
+        .step-picker__step:not(.is-picked) {
+        display: block;
+    }
+    .viewport.viewport
+        .tabbed-list__body
+        .account-row.settings-row--formula:not(:hover):not(:focus-within)
+        .step-picker__step.is-picked {
+        flex: 1 1 auto;
+        padding: 0 4px;
+        border-left: 2px solid var(--c-tray);
+        background: var(--c-well-hover);
+    }
+    .viewport.viewport
+        .tabbed-list__body
+        .account-row.settings-row--formula:not(:hover):not(:focus-within)
+        .step-picker__step.is-picked:first-child {
+        border-left: 0;
+    }
 }
 
-.default-value-hint {
-    font-size: 0.875rem;
-    color: var(--c-text-muted);
+/* A system's settings under its name: the section heading set on the panel, as on Anvil. */
+.viewport .settings-rows > .settings-section + .settings-section,
+.viewport .settings-rows > div + .settings-section {
+    margin-top: 10px;
+}
+
+/* The switch alone says on or off, as on the Cheats page; a failure is said by the row's save state. */
+.viewport .settings-row .state-switch__words {
+    display: none;
+}
+
+/* Reset keeps its room on a setting at its default, so the values stand in one column down the list. */
+.viewport .settings-row .settings-row__reset.is-off {
+    visibility: hidden;
+}
+
+/* A formula's number keeps its room while Off; as code, the code takes the row's own line under its name. */
+.viewport .settings-row__value {
+    display: flex;
+    flex: none;
+}
+/* Its field keeps the shared field's width: in a box that only holds it, it would shrink to its digits. */
+.viewport.viewport .settings-row__value > .number-input-wrapper {
+    flex: none;
+    width: 9.5rem;
+}
+@media (max-width: 760px) {
+    .viewport.viewport .settings-row__value > .number-input-wrapper {
+        width: 8rem;
+    }
+}
+.viewport .settings-row__value.is-off,
+.viewport .settings-row__value.is-code {
+    visibility: hidden;
+}
+.viewport .settings-row--code {
+    flex-wrap: wrap;
+}
+.viewport .settings-row__code {
+    flex: 1 0 100%;
+    display: flex;
+    padding-top: 6px;
+}
+.viewport .settings-row__code[hidden] {
+    display: none;
+}
+
+/* Words, lists and code sit in the number field's shape without − / +, a wider one, their text at its start in the code
+   font (a path, a pattern, a list of ids): the voice keys and commands have. */
+.viewport .tabbed-list__body .account-row .account-row__controls .settings-row__text {
+    width: 16rem;
+}
+/* No − / + after words: the fill-in line runs the field's width. */
+.viewport .tabbed-list__body .account-row .number-input-wrapper.settings-row__text::after {
+    right: 4px;
+}
+.viewport.viewport .tabbed-list__body .settings-row.account-row .number-input-wrapper.settings-row__text input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 10px;
+    text-align: left;
     font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    /* "=>" stays two characters: the code font would draw it as one arrow. */
+    font-variant-ligatures: none;
 }
-
-.modified-category > summary {
-    color: var(--c-accent);
-}
-
-/* --- ACTION BAR (Fixed Footer for Config) --- */
-.action-bar {
-    margin-top: auto;
-    padding: 20px;
-    background: var(--c-panel);
-    border: 1px solid var(--c-border);
-    display: flex;
-    gap: 15px;
-    flex-shrink: 0;
-    z-index: 5;
-    box-shadow: 0 -10px 20px var(--c-black-50);
-}
-
-/* --- CONFIG DRAWER --- */
-.config-drawer-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    position: sticky;
-    top: 0;
-    z-index: 1002;
-    padding: 8px 12px;
-    margin-bottom: 12px;
-    background: var(--c-panel-95);
-    border: 1px solid var(--c-border);
-}
-
-.config-drawer-title {
-    flex: 1;
-    font-size: 0.875rem;
-    letter-spacing: 0.08em;
-    color: var(--c-text-main);
-    font-weight: 700;
-}
-
-#config-tab.drawer-open .sub-nav {
-    top: 52px;
-}
-
-#config-tab.drawer-open .action-bar {
-    padding: 14px;
-    gap: 10px;
-}
-
-/* --- FORCED PATH INDICATOR --- */
-.forced-path-indicator {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px;
-    background: var(--c-accent-dim-solid);
-    border: 1px solid var(--c-accent);
-    border-radius: 4px;
-    margin-bottom: 15px;
+.viewport.viewport .tabbed-list__body .settings-row__code .number-input-wrapper.settings-row__text {
     width: 100%;
+    max-width: none;
 }
 
-.forced-path-text {
-    flex: 1;
-    font-size: 0.875rem;
-    font-weight: 600;
+/* Lines set on the panel: the Injector tab's restart note, and a tab with no rows yet. */
+.viewport .settings-rows > .settings-warning,
+.viewport .settings-startup > .settings-empty {
+    margin: 0;
+    padding: 12px 16px;
+}
+.viewport .settings-startup > .settings-empty {
+    color: var(--c-text-muted);
+    font-family: var(--font-display);
+}
+
+/* One cheat's settings, while one is asked for: its command in the code font, and the way back to all of them. */
+.viewport .settings-toolbar[hidden],
+.viewport .settings-only[hidden] {
+    display: none;
+}
+.viewport .settings-only {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    color: var(--c-text-body);
+}
+.viewport .settings-only__command {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
     color: var(--c-text-main);
-    letter-spacing: 0.05em;
+}
+
+/* In the drawer beside Cheats the page keeps its own top; Close sits where a page's buttons do. */
+.viewport .settings-close[hidden] {
+    display: none;
+}
+#config-tab.drawer-open .settings-list {
+    max-width: none;
+}
+
+/* A cheat's settings only: the rows and headings of the others step aside (a row's own display would keep them). */
+.viewport #config-tab .settings-row[hidden],
+.viewport #config-tab .settings-section[hidden] {
+    display: none;
+}
+
+/* Add cheat: its pick opens in place under the tray's tools, across the tray, as Give everyone's does. */
+.viewport .tabbed-list__tools-row .settings-add__list {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-top: 0;
+}
+.viewport .settings-add__list .pick-in-place__search {
+    min-width: 0;
+}
+.viewport .settings-add__list .pick-in-place__option-label,
+.viewport .settings-add__list .pick-in-place__option-note {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.viewport .settings-add__list .pick-in-place__option-note {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+.viewport .settings-add__list .pick-in-place__option {
+    padding-top: 5px;
+    padding-bottom: 5px;
 }

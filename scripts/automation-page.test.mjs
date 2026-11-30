@@ -1822,7 +1822,10 @@ test("local review: a picks save changes the server's settings, not config.js's 
     try {
         const { cheatConfig, defaultConfig } = await fetchConfig();
         assert.ok(cheatConfig.automation.shops.some(({ id, stopAt }) => id === "0:item1" && stopAt === 3));
-        assert.ok(!defaultConfig.automation.shops.some(({ id }) => id === "0:item1"), "the defaults stay as they are");
+        assert.ok(
+            !defaultConfig.cheatConfig.automation.shops.some(({ id }) => id === "0:item1"),
+            "the defaults stay as they are"
+        );
     } finally {
         await picks.set("0:item1", { stopAt: null });
     }

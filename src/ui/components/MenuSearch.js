@@ -47,6 +47,7 @@ const inGroups = (hits) => {
 const VIEW_PAGES = {
     [VIEWS.CHEATS.id]: { id: "cheats", system: "Cheats" },
     [VIEWS.ACCOUNT_OPTIONS.id]: { id: "account-options", system: "Account Options" },
+    [VIEWS.CONFIG.id]: { id: "settings", system: "Settings" },
 };
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);

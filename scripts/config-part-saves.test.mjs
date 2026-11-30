@@ -150,25 +150,3 @@ test("a failed save is the asker's alone: the save asked after it still runs and
     assert.deepEqual(listOf(file), ["next"]);
     assert.deepEqual(listOf(config), ["next"]);
 });
-
-test("Save settings on the Config page waits for a page's save, then saves what that save left", async () => {
-    await reset();
-    const { Config } = await importRepo("src/ui/components/views/Config.js");
-    const view = Config();
-    const elements = (node, out = []) => {
-        if (node?.nodeType !== 1) return out;
-        out.push(node);
-        for (const child of node.childNodes) elements(child, out);
-        return out;
-    };
-    const saveButton = () => elements(view).find((node) => node.attributes.id === "save-config-button");
-    while (!saveButton()) await new Promise(setImmediate);
-    const held = holdSave();
-    const page = saveConfigPart(add("page"));
-    await held.arrived;
-    const whole = saveButton().listeners.click({ currentTarget: saveButton() });
-    held.release();
-    await Promise.all([page, whole]);
-    assert.deepEqual(log.slice(0, 3), ["save page", "saved", "save whole"]);
-    assert.deepEqual(listOf(file), ["page"], "the Config page's save keeps the page's loadout");
-});

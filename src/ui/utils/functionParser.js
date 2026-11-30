@@ -19,32 +19,6 @@ export const FUNCTION_TYPES = {
 };
 
 /**
- * Display labels for each function type (simple symbols)
- */
-export const FUNCTION_TYPE_LABELS = {
-    [FUNCTION_TYPES.MULTIPLY]: "×",
-    [FUNCTION_TYPES.DIVIDE]: "÷",
-    [FUNCTION_TYPES.FIXED]: "=",
-    [FUNCTION_TYPES.PASSTHROUGH]: "t",
-    [FUNCTION_TYPES.MIN]: "Min(t,n)",
-    [FUNCTION_TYPES.MAX]: "Max(t,n)",
-    [FUNCTION_TYPES.COMPLEX]: "fn",
-};
-
-/**
- * Full display names for tooltips
- */
-export const FUNCTION_TYPE_NAMES = {
-    [FUNCTION_TYPES.MULTIPLY]: "Multiply",
-    [FUNCTION_TYPES.DIVIDE]: "Divide",
-    [FUNCTION_TYPES.FIXED]: "Fixed",
-    [FUNCTION_TYPES.PASSTHROUGH]: "Pass-through",
-    [FUNCTION_TYPES.MIN]: "",
-    [FUNCTION_TYPES.MAX]: "",
-    [FUNCTION_TYPES.COMPLEX]: "Custom",
-};
-
-/**
  * Regex patterns for detecting function types
  * Order matters - more specific patterns should come first
  */
@@ -144,23 +118,6 @@ export const generateFunctionString = (type, value) => {
 };
 
 /**
- * Convert a function string to an actual executable function
- *
- * @param {string} fnString - The function string
- * @returns {Function|null} The executable function, or null if invalid
- */
-export const stringToFunction = (fnString) => {
-    try {
-        // Use Function constructor to create the function
-        // This is safe since we control the input and it runs client-side only
-        return new Function("return " + fnString)();
-    } catch (e) {
-        console.warn("Failed to parse function string:", fnString, e);
-        return null;
-    }
-};
-
-/**
  * Check if a value is a function (either actual function or function string)
  *
  * @param {any} value - The value to check
@@ -173,43 +130,4 @@ export const isFunction = (value) => {
         return /^\s*\(?[\w,\s]*\)?\s*=>/.test(value);
     }
     return false;
-};
-
-/**
- * Get default slider range for a function type
- *
- * @param {string} type - The function type
- * @returns {{ min: number, max: number, step: number }} Slider configuration
- */
-export const getSliderConfig = (type) => {
-    switch (type) {
-        case FUNCTION_TYPES.MULTIPLY:
-            return { min: 1, max: 20, step: 0.5 };
-        case FUNCTION_TYPES.DIVIDE:
-            return { min: 1, max: 20, step: 0.5 };
-        case FUNCTION_TYPES.FIXED:
-        case FUNCTION_TYPES.MIN:
-        case FUNCTION_TYPES.MAX:
-            // These use NumberInput, not slider
-            return null;
-        default:
-            return null;
-    }
-};
-
-/**
- * Get preset values for slider quick-select buttons
- *
- * @param {string} type - The function type
- * @returns {number[]} Array of preset values
- */
-export const getPresetValues = (type) => {
-    switch (type) {
-        case FUNCTION_TYPES.MULTIPLY:
-            return [1, 2, 4, 5, 10, 20];
-        case FUNCTION_TYPES.DIVIDE:
-            return [1, 2, 4, 5, 10, 20];
-        default:
-            return [];
-    }
 };

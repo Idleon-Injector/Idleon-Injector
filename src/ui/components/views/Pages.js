@@ -98,20 +98,23 @@ export const balanceFrame = (root) => {
         const list = 48 * rem;
         const room = viewport.clientWidth - 2 * pad;
         const onPages = store.app.activeTab === VIEWS.PAGES.id;
-        // The Cheats area too, unless the Config drawer takes the window's right side. Home lays itself out across the
-        // whole width (Home.js).
-        const inFrame = onPages || (store.app.activeTab === VIEWS.CHEATS.id && !store.app.configDrawerOpen);
+        // The Cheats area too, unless the Config drawer takes the window's right side, and Settings like it. Home
+        // lays itself out across the whole width (Home.js).
+        const inFrame =
+            onPages ||
+            store.app.activeTab === VIEWS.CONFIG.id ||
+            (store.app.activeTab === VIEWS.CHEATS.id && !store.app.configDrawerOpen);
         const fits = inFrame && room - list - SIDE.gap >= SIDE.min;
         viewport.classList.toggle("pages-frame", fits);
         framed.val = fits;
         if (!fits) return;
         const inset = Math.max(0, (room - list - SIDE.gap - SIDE.max) / 2);
         // The open page's own measure: a table page's search is as wide as its column and cheats column. The Cheats
-        // area has no column beside it.
-        const onCheats = store.app.activeTab === VIEWS.CHEATS.id;
+        // area and Settings have no column beside them.
+        const onCheats = store.app.activeTab === VIEWS.CHEATS.id || store.app.activeTab === VIEWS.CONFIG.id;
         const open = onPages
             ? document.querySelector("#pages-tab .world-sub-pane.active > .tab-container")
-            : onCheats && document.getElementById(VIEWS.CHEATS.id);
+            : onCheats && document.getElementById(store.app.activeTab);
         const measure = open ? parseFloat(getComputedStyle(open).getPropertyValue("--page-measure")) * rem : list;
         const column = onCheats ? 0 : Math.min(SIDE.max, room - inset - measure - SIDE.gap);
         viewport.style.setProperty("--page-inset", `${inset}px`);

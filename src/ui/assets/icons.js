@@ -200,6 +200,8 @@ export const Icons = {
 const ELLIPSE = "M3 12a9 3.6 0 1 0 18 0 9 3.6 0 1 0-18 0z";
 const SYSTEM_ICONS = {
     Home: ["M4 10.5 12 4l8 6.5", "M6 9v10.5h4.5V15h3v4.5H18V9"],
+    // The settings: two sliders, each at its own place.
+    Settings: ["M4.5 8h2.3M12 8h7.5M4.5 16h7.9M17.6 16h1.9", [9.4, 8, 2.6], [15, 16, 2.6]],
     // Every cheat not on a page: a game controller, its cross and two buttons.
     Cheats: [
         "M8 7h8a5 5 0 0 1 4.9 4l.8 4.4a2.35 2.35 0 0 1-4.1 2L15.4 15H8.6l-2.2 2.4a2.35 2.35 0 0 1-4.1-2L3.1 11A5 5 0 0 1 8 7z",

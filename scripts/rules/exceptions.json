@@ -32,12 +32,6 @@
             "reason": "The config formula parser: turns a formula like (t) => t * 2 from the config file into a function."
         },
         {
-            "rule": "eval",
-            "file": "src/ui/utils/functionParser.js",
-            "count": 1,
-            "reason": "The config page's half of the formula parser: turns the (t) => ... formulas the player edits into functions."
-        },
-        {
             "rule": "network",
             "file": "src/cheats/core/valueMonitor.js",
             "count": 1,

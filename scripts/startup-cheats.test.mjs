@@ -1,5 +1,6 @@
-// Settings › Startup: leaving one field keeps every row's fields, so the field the player tabbed or clicked into
-// keeps focus; the rows still show changes from elsewhere and add, remove and change kind.
+// Settings › Startup: each change saves the list to the config file on its own (no Save button). A value saves on
+// Enter and keeps its field, Remove takes out only its own entry (the row that took its place keeps its value), and
+// the rows follow changes made elsewhere.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi } from "./known-bugs/index.mjs";
@@ -8,8 +9,9 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 const { router } = await createFakeApi();
 const { store } = await loadUi(router);
 await store.loadCheats();
+globalThis.requestAnimationFrame = () => {};
 const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
-const vanX = (await importRepo("src/ui/vendor/van-x-0.6.3.js")).default;
+const { fetchConfig, saveConfigPart } = await importRepo("src/ui/services/api.js");
 const { StartupCheats } = await importRepo("src/ui/components/config/StartupCheats.js");
 
 const elements = (node, out = []) => {
@@ -18,6 +20,12 @@ const elements = (node, out = []) => {
     for (const child of node.childNodes) elements(child, out);
     return out;
 };
+const byClass = (root, name) =>
+    elements(root).filter((node) =>
+        String(node.attributes.class ?? "")
+            .split(" ")
+            .includes(name)
+    );
 
 async function until(check, what) {
     for (let i = 0; i < 500; i++) {
@@ -29,53 +37,85 @@ async function until(check, what) {
 
 const PARAM = "w7 sushitools knowledge";
 const open = async (cheats) => {
-    const draft = vanX.reactive({ startupCheats: cheats });
-    const holder = van.tags.div(StartupCheats(draft.startupCheats).element);
-    const inputs = () => elements(holder).filter((n) => n.nodeName === "input");
-    await until(() => inputs().length > 0, "the rows");
-    return { list: draft.startupCheats, inputs, draft, holder };
+    await saveConfigPart(() => ({ startupCheats: cheats }));
+    const config = van.state(await fetchConfig());
+    const { content } = StartupCheats(config);
+    const holder = van.tags.div(content);
+    const rows = () => byClass(holder, "settings-row");
+    await until(() => rows().length === cheats.length, "the rows");
+    return { config, rows };
 };
-// VanJS draws on its next tick; a field's value binding shows as its attribute on the fake DOM.
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-const shown = (inputs) => inputs().map((n) => n.attributes.value);
+const inputOf = (row) => elements(row).find((node) => node.nodeName === "input");
+const controlsOf = (row) => byClass(row, "account-row__controls")[0];
+const fileList = async () => (await fetchConfig()).startupCheats;
 
-test("leaving a field keeps every row's fields, including the one tabbed into", async () => {
+test("a value saves on Enter, on its own, and keeps its field", async () => {
     assert.ok(
         store.data.cheats.some((c) => c.value === PARAM && c.needsParam),
         `${PARAM} takes a value`
     );
-    const { list, inputs } = await open(["godlike", `${PARAM} 3 500`, "godlike reach"]);
-    const before = inputs();
-    assert.deepEqual(shown(inputs), ["godlike", PARAM, "3 500", "godlike reach"]);
-
-    before[0].listeners.change({ target: { value: "godlike crit" } });
-    before[2].listeners.change({ target: { value: "4 600" } });
-    await tick();
-    await tick();
-    assert.deepEqual([...list], ["godlike crit", `${PARAM} 4 600`, "godlike reach"]);
-    assert.deepEqual(
-        inputs().map((n, i) => n === before[i]),
-        [true, true, true, true],
-        "no field was replaced"
-    );
+    const { rows } = await open(["godlike", `${PARAM} 3 500`, "godlike reach"]);
+    const field = inputOf(rows()[1]);
+    assert.equal(field.attributes.value ?? field.value, "3 500");
+    field.value = "4 600";
+    field.listeners.input({ target: field });
+    controlsOf(rows()[1]).listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
+    const state = () => String(byClass(rows()[1], "save-state")[0].attributes.class);
+    await until(() => state().includes("save-state--success"), "the value to save");
+    assert.deepEqual(await fileList(), ["godlike", `${PARAM} 4 600`, "godlike reach"]);
+    assert.equal(inputOf(rows()[1]), field, "the field is kept");
 });
 
-test("rows show changes made elsewhere, change kind, and add and remove", async () => {
-    const { list, inputs, draft } = await open(["godlike", "godlike reach"]);
-    // Another tab saved the settings: the draft takes the new values in place.
-    vanX.replace(draft, { startupCheats: ["godlike", "godlike crit"] });
-    await until(() => shown(inputs)[1] === "godlike crit", "the change from elsewhere to show");
+test("Remove takes out its own entry only, and the next row keeps its value", async () => {
+    const { rows, config } = await open(["godlike reach", `${PARAM} 1 2`]);
+    const kept = rows()[1];
+    const remove = byClass(rows()[0], "settings-row__reset")[0];
+    // The first press asks in place; the second takes it out.
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    assert.equal(rows().length, 2, "one press removes nothing");
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    await until(() => rows().length === 1, "the removed row to go");
+    assert.deepEqual(await fileList(), [`${PARAM} 1 2`]);
+    assert.equal(rows()[0], kept, "the other row is kept");
+    assert.deepEqual(config.val.startupCheats, [`${PARAM} 1 2`]);
+});
 
-    // A row that now takes a value gets its value field.
-    const keep = inputs()[0];
-    inputs()[1].listeners.change({ target: { value: `${PARAM} 1 2` } });
-    await until(() => inputs().length === 3, "the value field");
-    assert.deepEqual(shown(inputs), ["godlike", PARAM, "1 2"]);
-    assert.equal(inputs()[0], keep, "the other row is kept");
+test("rows follow a change made elsewhere", async () => {
+    const { rows, config } = await open(["godlike", `${PARAM} 1 2`]);
+    const field = inputOf(rows()[1]);
+    config.val = { ...config.val, startupCheats: ["godlike", `${PARAM} 7 8`, "godlike reach"] };
+    await until(() => rows().length === 3, "the added row");
+    assert.equal(inputOf(rows()[1]), field, "the value row is kept");
+    await until(() => (field.attributes.value ?? field.value) === "7 8", "the new value to show");
+});
 
-    list.push("godlike reach");
-    await until(() => inputs().length === 4, "the added row");
-    list.splice(0, 1);
-    await until(() => inputs().length === 3, "the removed row");
-    assert.deepEqual(shown(inputs), [PARAM, "1 2", "godlike reach"]);
+// Two entries can be the same action: a row changes and removes its own place, never the first match.
+test("of two same entries, a row edits and removes only its own", async () => {
+    const { rows } = await open([`${PARAM} 1 2`, `${PARAM} 1 2`]);
+    const second = rows()[1];
+    const field = inputOf(second);
+    field.value = "3 4";
+    field.listeners.input({ target: field });
+    controlsOf(second).listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
+    await until(() => String(byClass(second, "save-state")[0].attributes.class).includes("success"), "the save");
+    assert.deepEqual(await fileList(), [`${PARAM} 1 2`, `${PARAM} 3 4`]);
+
+    await saveConfigPart(() => ({ startupCheats: [`${PARAM} 1 2`, `${PARAM} 1 2`] }));
+    const again = await open([`${PARAM} 1 2`, `${PARAM} 1 2`]);
+    const remove = byClass(again.rows()[1], "settings-row__reset")[0];
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    await until(() => again.rows().length === 1, "the second row to go");
+    assert.deepEqual(await fileList(), [`${PARAM} 1 2`], "the first stays");
+});
+
+test("an entry that isn't a command shows as written, and Remove takes it", async () => {
+    const { rows } = await open([5, { odd: true }, "godlike reach"]);
+    for (const left of [2, 1]) {
+        const remove = byClass(rows()[0], "settings-row__reset")[0];
+        await remove.listeners.click({ detail: 1, currentTarget: remove });
+        await remove.listeners.click({ detail: 1, currentTarget: remove });
+        await until(() => rows().length === left, "the odd entry to go");
+    }
+    assert.deepEqual(await fileList(), ["godlike reach"]);
 });
