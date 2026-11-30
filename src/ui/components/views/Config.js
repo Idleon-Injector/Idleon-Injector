@@ -110,6 +110,8 @@ export const Config = () => {
                     part: "cheatConfig",
                     path,
                     label: settingLabel(key, description) || path[path.length - 1],
+                    // The label is cut short; a warning in the description stays ("too high may break cloud saves").
+                    warning: description.match(/\(Warning: ([^)]+)\)/)?.[1].replace(/^./, (c) => c.toUpperCase()) ?? "",
                     config,
                 }),
             });

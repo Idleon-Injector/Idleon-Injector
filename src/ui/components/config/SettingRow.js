@@ -64,9 +64,10 @@ const numberFrom = (raw) => {
  * @param {"cheatConfig"|"injectorConfig"} opts.part
  * @param {string[]} opts.path the setting's place in its part (["w1", "owl", "FeatherGen"])
  * @param {string} opts.label its plain name
+ * @param {string} [opts.warning] what the setting can break, said in amber under its name
  * @param {{val: object}} opts.config the config as last read; a save puts the one read after it here
  */
-export const SettingRow = ({ part, path, label, config }) => {
+export const SettingRow = ({ part, path, label, warning = "", config }) => {
     const key = `${part}.${path.join(".")}`;
     const stored = () => at(config.val?.[part], path);
     // The real server's defaults are the whole config.js; a test's may be only its cheat settings.
@@ -138,8 +139,8 @@ export const SettingRow = ({ part, path, label, config }) => {
         return generateFunctionString(type, n);
     };
 
-    const write = async (value) => {
-        const sent = { text: draft.rawVal, type: formula.rawVal };
+    // `sent`: the drafts as they were when the change was asked for (a Reset waiting its turn asks before it writes).
+    const write = async (value, sent = { text: draft.rawVal, type: formula.rawVal }) => {
         const { result, config: read } = await saveConfigPart(() => ({ [part]: nest(path, value) }));
         // The field shows what reads back, unless the player typed on meanwhile (that saves next).
         if (draft.rawVal === sent.text && formula.rawVal === sent.type) fill(at(read?.[part], path));
@@ -194,6 +195,7 @@ export const SettingRow = ({ part, path, label, config }) => {
         void save();
     };
 
+    const picking = van.state(null);
     const control = () => {
         if (kind === "switch")
             return StateSwitch({
@@ -208,8 +210,13 @@ export const SettingRow = ({ part, path, label, config }) => {
             return StepPicker({
                 name: label,
                 steps: WORDS[key].map((word) => ({ value: word, label: word.charAt(0).toUpperCase() + word.slice(1) })),
-                picked: () => stored(),
-                onPick: (word) => run(() => write(word), "toggle"),
+                // The newest pick shows while saves run, so picking back before one lands still saves it.
+                picked: () => picking.val ?? stored(),
+                onPick: async (word) => {
+                    picking.val = word;
+                    await run(() => write(word), "toggle");
+                    if (picking.rawVal === word) picking.val = null;
+                },
             });
         if (kind !== "formula") return textField(kind === "list" ? "settings-row__list" : "");
         return [
@@ -245,7 +252,9 @@ export const SettingRow = ({ part, path, label, config }) => {
             tabindex: () => (differs() ? "0" : "-1"),
             "aria-hidden": () => String(!differs()),
             onclick: () => {
-                if (differs()) void run(() => write(fallback()));
+                if (!differs()) return;
+                const asked = { text: draft.rawVal, type: formula.rawVal };
+                void run(() => write(fallback(), asked));
             },
         },
         "Reset"
@@ -263,7 +272,10 @@ export const SettingRow = ({ part, path, label, config }) => {
             "data-config-key": key,
             "data-change-label": label,
         },
-        div({ class: "account-row__info" }, RowTitles({ bonus: label, name: path.join(".") })),
+        div(
+            { class: "account-row__info" },
+            RowTitles({ bonus: label, name: path.join("."), warning: warning ? () => warning : null })
+        ),
         div(
             { class: "account-row__controls", ...handlers },
             SaveState({ status, reason, undo }),

@@ -12,6 +12,7 @@ import { RowTitles } from "../views/account/components/AccountRow.js";
 import { PickInPlace } from "../views/account/components/PickInPlace.js";
 import { SaveState, saveStateClass, useAutoSave } from "../views/account/autoSave.js";
 import { createStaticRowReconciler, joinClasses } from "../views/account/accountShared.js";
+import { clickAgain } from "../inPlace.js";
 
 const { button, div, input, p } = van.tags;
 
@@ -32,12 +33,14 @@ const parse = (action) => {
     return { command: cheat.value, value: action.slice(cheat.value.length + 1), cheat };
 };
 
-/** The list as the file holds it now, with the entry `action` changed by `change(list, index)`. */
-const changed = (action, change) => (file) => {
+/**
+ * The list as the file holds it now, with its entry at `index` changed by `change(list)`. Two entries can be the same
+ * action, so the row's own place is checked, never the first match; a list changed elsewhere is refused.
+ */
+const changedAt = (index, action, change) => (file) => {
     const list = file.startupCheats ?? [];
-    const index = list.indexOf(action);
-    if (index < 0) throw new Error("Not in the list anymore");
-    return { startupCheats: change(list, index) };
+    if (list[index] !== action) throw new Error("The list changed elsewhere. Try again.");
+    return { startupCheats: change(list) };
 };
 
 /**
@@ -77,10 +80,14 @@ export const StartupCheats = (config) => {
                 if (!value) throw new Error("Needs a value");
                 const next = `${command} ${value}`;
                 if (next === action()) return { unchanged: true };
+                const at = entry.index;
+                const was = action();
+                const typed = draft.val;
                 return {
                     write: async () => {
-                        await save(changed(action(), (all, at) => all.map((entry, i) => (i === at ? next : entry))));
-                        filled = draft.val = parse(action()).value ?? "";
+                        await save(changedAt(at, was, (all) => all.map((item, i) => (i === at ? next : item))));
+                        // What reads back, unless the player typed on meanwhile (that saves next).
+                        if (draft.rawVal === typed) filled = draft.val = parse(action()).value ?? "";
                     },
                 };
             },
@@ -118,12 +125,12 @@ export const StartupCheats = (config) => {
                         "aria-label": `Remove ${name}`,
                         onclick: (e) => {
                             const fromKeys = e.detail === 0;
+                            // Taking it out asks in place first.
+                            if (!clickAgain(e.currentTarget, `remove ${name}`)) return;
+                            const at = entry.index;
+                            const was = action();
                             void run(async () => {
-                                await save((file) => {
-                                    const all = file.startupCheats ?? [];
-                                    // Already gone (removed elsewhere): the list stays as it is.
-                                    return { startupCheats: all.filter((entry) => entry !== action()) };
-                                });
+                                await save(changedAt(at, was, (all) => all.filter((_, i) => i !== at)));
                                 // From the keyboard, focus goes on to the row that took this one's place.
                                 // After the list has redrawn without it.
                                 if (fromKeys) setTimeout(() => focusAfter(entry.index), 50);
@@ -176,7 +183,8 @@ export const StartupCheats = (config) => {
     let opener = null;
     const focusAfter = (index) => {
         const rows = rowsNode.querySelectorAll(".settings-row");
-        (rows[index] ?? rows[index - 1])?.querySelector(".settings-row__reset")?.focus() ?? opener?.focus();
+        const next = (rows[index] ?? rows[index - 1])?.querySelector(".settings-row__reset") ?? opener;
+        next?.focus();
     };
 
     const tools = () => {

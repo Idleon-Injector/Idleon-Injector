@@ -61,3 +61,60 @@ test("a formula's pick saves that setting alone, without the read's gameRead", a
     assert.deepEqual(sent[0], { cheatConfig: { w4: { fasteggs: "(t) => t * 4" } } }, "÷ 4 became × 4, alone");
     assert.equal("gameRead" in sent[0], false);
 });
+
+// Hold the next file save until release(), so a test can act while a setting saves.
+const realSave = router.routes.POST.get("/api/config/save");
+let gate = null;
+let arrived = 0;
+router.routes.POST.set("/api/config/save", async (req, res) => {
+    arrived++;
+    if (gate) await gate;
+    return realSave(req, res);
+});
+const hold = () => {
+    let release;
+    gate = new Promise((resolve) => (release = resolve));
+    return () => {
+        gate = null;
+        release();
+    };
+};
+const { fetchConfig } = await importRepo("src/ui/services/api.js");
+const radio = (key, label) => elements(row(key)).find((n) => n.attributes?.role === "radio" && text(n) === label);
+
+test("a word picked back while the first pick saves is saved last", async () => {
+    const before = arrived;
+    const release = hold();
+    radio("injectorConfig.logLevel", "Debug").listeners.click({});
+    await until(() => arrived > before, "the first save to arrive");
+    radio("injectorConfig.logLevel", "Info").listeners.click({});
+    release();
+    await until(() => arrived > before + 1, "the second pick to save");
+    for (let i = 0; i < 100 && (await fetchConfig()).injectorConfig.logLevel !== "info"; i++)
+        await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal((await fetchConfig()).injectorConfig.logLevel, "info");
+});
+
+test("a value typed while Reset waits its turn stays in the field", async () => {
+    const key = "cheatConfig.w4.fasteggs";
+    const field = () => elements(row(key)).find((n) => n.nodeName === "input");
+    const controls = elements(row(key)).find((n) => String(n.attributes.class).includes("account-row__controls"));
+    const type = (value) => {
+        const input = field();
+        input.value = value;
+        input.listeners.input({ target: input });
+        delete input.value;
+    };
+    const before = arrived;
+    const release = hold();
+    type("5");
+    controls.listeners.keydown({ key: "Enter", target: field(), preventDefault() {} });
+    await until(() => arrived > before, "the typed value's save");
+    const reset = elements(row(key)).find((n) => String(n.attributes.class).includes("settings-row__reset"));
+    reset.listeners.click({});
+    type("6");
+    release();
+    await until(() => arrived > before + 1, "Reset's save");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(field().attributes.value, "6", "the newer typing is kept");
+});

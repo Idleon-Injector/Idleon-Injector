@@ -70,7 +70,10 @@ test("Remove takes out its own entry only, and the next row keeps its value", as
     const { rows, config } = await open(["godlike reach", `${PARAM} 1 2`]);
     const kept = rows()[1];
     const remove = byClass(rows()[0], "settings-row__reset")[0];
-    await remove.listeners.click({ detail: 1 });
+    // The first press asks in place; the second takes it out.
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    assert.equal(rows().length, 2, "one press removes nothing");
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
     await until(() => rows().length === 1, "the removed row to go");
     assert.deepEqual(await fileList(), [`${PARAM} 1 2`]);
     assert.equal(rows()[0], kept, "the other row is kept");
@@ -84,4 +87,24 @@ test("rows follow a change made elsewhere", async () => {
     await until(() => rows().length === 3, "the added row");
     assert.equal(inputOf(rows()[1]), field, "the value row is kept");
     await until(() => (field.attributes.value ?? field.value) === "7 8", "the new value to show");
+});
+
+// Two entries can be the same action: a row changes and removes its own place, never the first match.
+test("of two same entries, a row edits and removes only its own", async () => {
+    const { rows } = await open([`${PARAM} 1 2`, `${PARAM} 1 2`]);
+    const second = rows()[1];
+    const field = inputOf(second);
+    field.value = "3 4";
+    field.listeners.input({ target: field });
+    controlsOf(second).listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
+    await until(() => String(byClass(second, "save-state")[0].attributes.class).includes("success"), "the save");
+    assert.deepEqual(await fileList(), [`${PARAM} 1 2`, `${PARAM} 3 4`]);
+
+    await saveConfigPart(() => ({ startupCheats: [`${PARAM} 1 2`, `${PARAM} 1 2`] }));
+    const again = await open([`${PARAM} 1 2`, `${PARAM} 1 2`]);
+    const remove = byClass(again.rows()[1], "settings-row__reset")[0];
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    await until(() => again.rows().length === 1, "the second row to go");
+    assert.deepEqual(await fileList(), [`${PARAM} 1 2`], "the first stays");
 });
