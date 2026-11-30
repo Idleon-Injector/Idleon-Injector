@@ -12,7 +12,7 @@
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
-import { fetchConfig, saveConfigPart, startupWith } from "../services/api.js";
+import { fetchConfig, inConfigTurn, saveConfigPart, startupWith } from "../services/api.js";
 import { pageRowOf, withNewNames } from "../menu/pageCheats.js";
 import { cheatName } from "../menu/cheatNames.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
@@ -27,7 +27,7 @@ const { aside, button, div, p, span } = van.tags;
 const startup = van.state(null);
 const config = van.state(null);
 const loadStartup = () =>
-    fetchConfig()
+    inConfigTurn(fetchConfig)
         .then((file) => {
             config.val = file;
             startup.val = withNewNames(file.startupCheats ?? []);

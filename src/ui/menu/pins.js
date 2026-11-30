@@ -8,7 +8,7 @@
  * rows can't undo each other. Once the last save answers, the pins are the file's again.
  */
 import van from "../vendor/van-1.6.0.js";
-import { fetchConfig, saveConfigPart } from "../services/api.js";
+import { fetchConfig, inConfigTurn, saveConfigPart } from "../services/api.js";
 
 const pinsOf = (file) => {
     const list = file?.injectorConfig?.pinnedCheats;
@@ -27,8 +27,9 @@ export const takePins = (file) => {
     confirmed = pinsOf(file);
     if (!saving) pins.val = confirmed;
 };
+// In the config turn, so a read can't answer with a list older than a save sent before it.
 const loadPins = () =>
-    fetchConfig()
+    inConfigTurn(fetchConfig)
         .then(takePins)
         .catch(() => {});
 loadPins();
