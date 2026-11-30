@@ -188,6 +188,41 @@ test("text typed while a value is written stays in the editor when no Enter foll
     assert.equal(text(byClass(row(), "result-value")[0]), "7", "the row shows the value written");
 });
 
+// CodeRabbit on #330: a value saves on leaving its field too, once; Escape, × and an unchanged value write nothing.
+test("a changed value saves when its field is left, once; Escape and moving to × write nothing", async () => {
+    if (!resultRows().length) await firstScan();
+    const p = pathOf(resultRows().filter(isNumber)[0]);
+    const row = () => resultRows().find((r) => pathOf(r) === p);
+    const field = () => byClass(row(), "result-edit-input")[0];
+    const edit = async () => {
+        click(elements(row()).find((n) => n.nodeName === "button" && text(n).trim() === "Edit"));
+        await until(field, "the editor");
+    };
+    const leave = (relatedTarget = null) => field().listeners.focusout({ relatedTarget });
+
+    await edit();
+    let count = writes.length;
+    leave();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(writes.length, count, "leaving an unchanged value writes nothing");
+
+    field().listeners.input({ target: { value: "9" } });
+    leave({ closest: (selector) => (selector === ".result-action-group.is-editing" ? {} : null) });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(writes.length, count, "moving to the row's own ✓ or × keeps it open");
+    field().listeners.keydown({ key: "Escape", stopPropagation() {} });
+    await until(() => !field(), "Escape to close the editor");
+    assert.equal(writes.length, count, "Escape writes nothing");
+
+    await edit();
+    count = writes.length;
+    field().listeners.input({ target: { value: "8" } });
+    leave();
+    await until(() => !field(), "the editor to close once written");
+    assert.deepEqual(writes.slice(count), [8], "leaving a changed value writes it once");
+    assert.equal(text(byClass(row(), "result-value")[0]), "8");
+});
+
 test("New scan asks Click again before it drops the results", async () => {
     if (!resultRows().length) await firstScan();
     const count = resultRows().length;

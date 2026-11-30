@@ -5,6 +5,12 @@
  * code, so it keeps the code font, small and muted, and everything a player reads is in Fira Sans.
  */
 
+/* The Cheats page's frame and measure (Pages.js, cheats.css): the results take the room, so a path, its value and its
+   buttons share one line. */
+#search-tab {
+    --page-measure: 60rem;
+}
+
 /* Under the page top (#26) the panel takes the rest of the window; only its lists scroll. */
 .search-page-top {
     flex: none;
@@ -263,6 +269,15 @@
     outline: 2px solid var(--c-accent);
     outline-offset: -2px;
     border-radius: 8px;
+}
+
+/* The whole list, when there are no favorites: a plain label, nothing to open or close. */
+.keys-group.expandable.is-whole > summary {
+    cursor: default;
+}
+
+.keys-group.is-whole .group-chevron {
+    display: none;
 }
 
 .keys-group .group-chevron {
@@ -833,7 +848,7 @@
         justify-content: flex-start;
     }
 
-    .search-result-item > .said--copy {
+    .search-result-item > .said--copy:not(.said--empty) {
         top: auto;
         bottom: 10px;
         right: auto;

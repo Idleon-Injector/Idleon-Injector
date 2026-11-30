@@ -136,12 +136,24 @@ const EditButtons = (onSave, onCancel) =>
         )
     );
 
-/** The field a value is typed into, in the row's own well, where the value was; Edit puts the cursor in it. */
-const EditField = ({ path, editState, fieldProps, onSave, onCancel }) => {
+/**
+ * The field a value is typed into, in the row's own well, where the value was; Edit puts the cursor in it. It saves on
+ * Enter or on leaving the field with a changed value, once; Escape and × put it away without a write, and moving to
+ * the row's own ✓ or × keeps it open. `busy` says while its value is written (aria-busy).
+ */
+const EditField = ({ path, editState, fieldProps, onSave, onCancel, busy }) => {
+    // The last text saved, or the value it opened with: read after this render, so typing doesn't rebuild the field.
+    let submitted = null;
+    let putAway = false;
+    const save = () => {
+        submitted = editState.draft;
+        onSave();
+    };
     const field = input({
         class: "result-edit-input",
         value: () => editState.draft,
         "aria-label": `New value for ${path}`,
+        "aria-busy": () => String(busy()),
         ...fieldProps,
         oninput: (e) => {
             editState.draft = e.target.value;
@@ -150,12 +162,23 @@ const EditField = ({ path, editState, fieldProps, onSave, onCancel }) => {
         onclick: (e) => e.stopPropagation(),
         onkeydown: (e) => {
             e.stopPropagation();
-            if (e.key === "Enter") onSave();
-            if (e.key === "Escape") onCancel();
+            if (e.key === "Enter") save();
+            if (e.key === "Escape") {
+                putAway = true;
+                onCancel();
+            }
+        },
+        onfocusout: (e) => {
+            if (putAway || submitted === null || editState.path !== path || editState.draft === submitted) return;
+            if (e.relatedTarget?.closest?.(".result-action-group.is-editing")) return;
+            save();
         },
     });
     // Once it is on the page: Enter or a click on Edit goes straight on to typing.
-    setTimeout(() => field.isConnected && field.focus?.({ preventScroll: true }), 0);
+    setTimeout(() => {
+        if (submitted === null) submitted = editState.draft;
+        if (field.isConnected) field.focus?.({ preventScroll: true });
+    }, 0);
     return field;
 };
 
@@ -255,6 +278,7 @@ const ResultItem = ({ result: initialResult, ui, handlers }) => {
                 fieldProps: editError.fieldProps,
                 onSave: () => handlers.saveEdit(),
                 onCancel: () => handlers.cancelEdit(),
+                busy: () => ui.isSettingValue,
             });
         }),
 
@@ -335,8 +359,10 @@ const keyRows = (keys, ui, handlers) =>
         )
     );
 
-export const KeysSection = ({ ui, handlers }) =>
-    div(
+// Without favorites (a new player has none) the rest of the list is the whole save: it stays open, named "All keys".
+export const KeysSection = ({ ui, handlers }) => {
+    const noFavorites = () => !ui.isLoading && handlers.getValidFavorites().length === 0;
+    return div(
         { class: "search-keys-section search-group" },
         GroupHead("Search in"),
         div(
@@ -373,19 +399,23 @@ export const KeysSection = ({ ui, handlers }) =>
             div({ class: "keys-group" }, div({ class: "keys-group-header" }, "Favorites"), () => {
                 if (ui.isLoading) return div({ class: "keys-loading" }, "Reading the save");
                 const validFavorites = handlers.getValidFavorites();
-                if (validFavorites.length === 0) return div({ class: "keys-loading" }, "No favorites yet");
+                if (validFavorites.length === 0) return div({ class: "keys-loading" }, "Star a key to keep it here.");
                 return keyRows(validFavorites, ui, handlers);
             }),
             details(
                 {
-                    class: "keys-group expandable",
-                    open: ui.allKeysExpanded,
+                    class: () => `keys-group expandable ${noFavorites() ? "is-whole" : ""}`,
+                    open: () => ui.allKeysExpanded || noFavorites(),
                     ontoggle: (e) => (ui.allKeysExpanded = e.target.open),
                 },
                 summary(
-                    { class: "keys-group-header" },
+                    {
+                        class: "keys-group-header",
+                        tabindex: () => (noFavorites() ? "-1" : "0"),
+                        onclick: (e) => noFavorites() && e.preventDefault(),
+                    },
                     Icons.Chevron({ dir: "right", class: "group-chevron" }),
-                    "Everything else",
+                    () => (noFavorites() ? "All keys" : "Everything else"),
                     span({ class: "keys-group-count" }, () => String(handlers.getOtherKeys().length))
                 ),
                 div(
@@ -406,6 +436,7 @@ export const KeysSection = ({ ui, handlers }) =>
         ),
         div({ class: "keys-footer" }, () => span({ class: "selected-count" }, `${ui.selectedKeys.length} picked`))
     );
+};
 
 /** The scan's line: what a first scan looks for, and what a next scan does with the results. */
 const ScanTypePicks = ({ ui, handlers }) => {
@@ -806,6 +837,7 @@ const SavedResultItem = ({ entry: initialEntry, ui, handlers }) => {
                         fieldProps: editError.fieldProps,
                         onSave: () => handlers.saveSavedEdit(),
                         onCancel: () => handlers.cancelSavedEdit(),
+                        busy: () => ui.isSettingValue,
                     })
                 );
             }

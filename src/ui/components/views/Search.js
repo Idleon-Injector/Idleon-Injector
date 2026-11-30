@@ -2,7 +2,6 @@ import van from "../../vendor/van-1.6.0.js";
 import vanX from "../../vendor/van-x-0.6.3.js";
 import store from "../../state/store.js";
 import { detectQueryType } from "../../utils/index.js";
-import { FAVORITE_KEYS } from "../../state/constants.js";
 import { createScanSession } from "./search/scanSession.js";
 import {
     seedEditValue,
@@ -26,6 +25,7 @@ import {
     normalizeFilterText,
     matchesEntryFilter,
 } from "./search/workspaceUtils.js";
+import { announce } from "../inPlace.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { KeysSection, SearchInputSection, ResultsSection, SavedResultsSection } from "./search/sections.js";
 
@@ -33,15 +33,12 @@ const { div } = van.tags;
 
 export const Search = () => {
     const restoredWorkspace = loadSearchWorkspace() || {};
-    // loadLocalFavoriteKeys returns null only when the user has never set
-    // favorites; fall back to the curated defaults in that case, but honor a
-    // deliberately emptied list.
-    const localFavoriteKeys = loadLocalFavoriteKeys();
     const initialSearchQuery = "";
 
     const ui = vanX.reactive({
         allKeys: [],
-        favoriteKeys: uniqueStrings(localFavoriteKeys ?? FAVORITE_KEYS),
+        // Only the keys the player starred: there are no built-in favorites.
+        favoriteKeys: loadLocalFavoriteKeys(),
         selectedKeys: uniqueStrings(restoredWorkspace.selectedKeys),
         searchQuery: initialSearchQuery,
         searchQuery2: "",
@@ -163,7 +160,8 @@ export const Search = () => {
             updateValueInUi(path, resp);
             // Text typed while the value was written stays in the open editor, and so does a save queued behind this one.
             if (editState.path === path && editState.draft === sent && askedMidWrite?.editState !== editState) cancel();
-            // The new value shows in the row; the row confirms in place.
+            // The new value shows in the row; the row confirms in place, and screen readers hear it.
+            announce("Saved");
             ui.writtenPath = path;
             setTimeout(() => {
                 if (ui.writtenPath === path) ui.writtenPath = "";
