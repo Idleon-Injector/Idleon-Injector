@@ -254,6 +254,7 @@ export const SettingRow = ({ part, path, label, warning = "", config }) => {
             class: () => joinClasses("account-btn btn-danger btn-sm settings-row__reset", !differs() && "is-off"),
             tabindex: () => (differs() ? "0" : "-1"),
             "aria-hidden": () => String(!differs()),
+            "aria-label": `Reset ${label}`,
             onclick: () => {
                 if (!differs()) return;
                 const asked = { text: draft.rawVal, type: formula.rawVal };

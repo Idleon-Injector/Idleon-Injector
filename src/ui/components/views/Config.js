@@ -39,11 +39,18 @@ const tabOf = (top) => (TABS.some((tab) => tab.id === top) ? top : "general");
 const GROUP_NAMES = { maxval: "Caps", wide: "Account-wide", godlike: "Godlike", unlock: "Unlocks" };
 const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** Every setting's path under `node` (["w1", "owl", "FeatherGen"]), in the config's order. */
-const leaves = (node, path = []) =>
-    Object.entries(node ?? {}).flatMap(([key, value]) =>
-        value && typeof value === "object" && !Array.isArray(value) ? leaves(value, [...path, key]) : [[...path, key]]
-    );
+const isMap = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+/**
+ * Every setting's path under `node` (["w1", "owl", "FeatherGen"]), in the config's order. A map a page fills (its
+ * default is {}, like the Wardrobe's golden food per character) belongs to that page and is left out.
+ */
+const leaves = (node, defaults, path = []) =>
+    Object.entries(node ?? {}).flatMap(([key, value]) => {
+        if (!isMap(value)) return [[...path, key]];
+        const fallback = defaults?.[key];
+        if (isMap(fallback) && !Object.keys(fallback).length) return [];
+        return leaves(value, fallback, [...path, key]);
+    });
 
 /** The heading a cheat setting sits under: the system its description names ("Owl: ..."), or its group's name. */
 const headingOf = (path, description) => {
@@ -100,7 +107,7 @@ export const Config = () => {
     const buildList = () => {
         const first = config.rawVal;
         const byTab = new Map(TABS.map((tab) => [tab.id, []]));
-        for (const path of leaves(first.cheatConfig)) {
+        for (const path of leaves(first.cheatConfig, first.defaultConfig?.cheatConfig)) {
             const key = `cheatConfig.${path.join(".")}`;
             const description = configDescriptions[key] ?? "";
             byTab.get(tabOf(path[0])).push({
@@ -116,7 +123,7 @@ export const Config = () => {
                 }),
             });
         }
-        const injector = leaves(first.injectorConfig).map((path) => {
+        const injector = leaves(first.injectorConfig, first.defaultConfig?.injectorConfig).map((path) => {
             const key = `injectorConfig.${path.join(".")}`;
             return SettingRow({
                 part: "injectorConfig",

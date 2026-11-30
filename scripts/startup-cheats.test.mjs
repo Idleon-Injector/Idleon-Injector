@@ -108,3 +108,13 @@ test("of two same entries, a row edits and removes only its own", async () => {
     await until(() => again.rows().length === 1, "the second row to go");
     assert.deepEqual(await fileList(), [`${PARAM} 1 2`], "the first stays");
 });
+
+test("an entry that isn't a command shows as written, and Remove takes it", async () => {
+    const { rows } = await open([5, "godlike reach"]);
+    const odd = rows()[0];
+    const remove = byClass(odd, "settings-row__reset")[0];
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    await until(() => rows().length === 1, "the odd entry to go");
+    assert.deepEqual(await fileList(), ["godlike reach"]);
+});
