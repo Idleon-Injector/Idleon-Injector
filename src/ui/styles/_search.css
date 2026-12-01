@@ -5,10 +5,10 @@
  * code, so it keeps the code font, small and muted, and everything a player reads is in Fira Sans.
  */
 
-/* The Cheats page's frame and measure (Pages.js, cheats.css): the results take the room, so a path, its value and its
-   buttons share one line. */
+/* Nothing stands beside Value search, so it takes the whole width (Pages.js): a path, its value and its buttons share
+   one line. */
 #search-tab {
-    --page-measure: 60rem;
+    --page-measure: none;
 }
 
 /* Under the page top (#26) the panel takes the rest of the window; only its lists scroll. */
