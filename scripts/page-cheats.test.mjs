@@ -14,7 +14,8 @@ const require = createRequire(import.meta.url);
 const game = await loadGame();
 const { cheats } = await importRepo("src/cheats/core/registration.js");
 const { cheatState } = await importRepo("src/cheats/core/state.js");
-const { PAGE_CHEATS, PAGE_RUNS, isPageCheat, cheatsOfPage } = await importRepo("src/ui/menu/pageCheats.js");
+const { PAGE_CHEATS, PAGE_RUNS, isPageCheat, cheatsOfPage, startupEntry } =
+    await importRepo("src/ui/menu/pageCheats.js");
 const { CATEGORY_ORDER } = await importRepo("src/ui/state/constants.js");
 const { WORLDS, buildMenuTree, cheatSearchEntries, searchMenu } = await importRepo("src/ui/menu/menuModel.js");
 
@@ -221,4 +222,22 @@ test("a command that takes a value from a list is one row: names, codes, and sea
     assert.deepEqual(slug.target, { view: "CHEATS", cheat: "spawn", fill: "Rift Slug" });
     const chips = entries.find((entry) => entry.command === "w4 chips all");
     assert.deepEqual(chips.target, { world: 4, page: "w4.lab.chips", cheat: "w4 chips", fill: "all" });
+});
+
+test("a startup entry with a value is its cheat's command (Home's Autostart and Settings › Startup)", () => {
+    const list = [
+        { value: "multiply", needsParam: true },
+        { value: "multiply damage", needsParam: true },
+        { value: "w4", needsParam: false },
+        { value: "w4 chips", needsParam: true },
+    ];
+    const entry = (action) => {
+        const { command, value } = startupEntry(action, list);
+        return { command, value };
+    };
+    assert.deepEqual(entry("multiply damage 3"), { command: "multiply damage", value: "3" }, "the 2.5.3 form");
+    assert.deepEqual(entry("multiply damage"), { command: "multiply damage", value: "" });
+    assert.deepEqual(entry("w4"), { command: "w4", value: null }, "a cheat without a value is as written");
+    assert.deepEqual(entry("not a cheat 3"), { command: "not a cheat 3", value: null });
+    assert.deepEqual(entry({ hand: "edited" }), { command: '{"hand":"edited"}', value: null });
 });

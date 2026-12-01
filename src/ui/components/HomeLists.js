@@ -16,7 +16,7 @@
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { fetchConfig, inConfigTurn, saveConfigPart, startupWith } from "../services/api.js";
-import { pageRowOf, withNewNames } from "../menu/pageCheats.js";
+import { pageRowOf, startupEntry, withNewNames } from "../menu/pageCheats.js";
 import { cheatName } from "../menu/cheatNames.js";
 import { VALUE_COMMANDS, valueCommandOf } from "../menu/valueCommands.js";
 import { pins, isPinned, setPinned, takePins } from "../menu/pins.js";
@@ -48,10 +48,16 @@ const loadStartup = () =>
 // browser both show the menu).
 window.addEventListener("focus", loadStartup);
 
+// The startup entries as commands with their values split off ("multiply damage 3": "multiply damage" with "3"), the
+// way Settings › Startup reads them: a row is a command.
+const entries = () => (startup.val ?? []).map((action) => startupEntry(action, store.data.cheats));
+const startCommands = () => entries().map((entry) => entry.command);
+const startValueOf = (cheat) => entries().find((entry) => entry.command === cheat)?.value ?? "";
+
 const groupOf = (cheat) => cheat.split(" ")[0];
 // "w4" in the startup cheats starts every W4 cheat: only "w4"'s own row can change that.
-const throughGroup = (cheat) => groupOf(cheat) !== cheat && (startup.val ?? []).includes(groupOf(cheat));
-const autostarts = (cheat) => (startup.val ?? []).includes(cheat) || throughGroup(cheat);
+const throughGroup = (cheat) => groupOf(cheat) !== cheat && startCommands().includes(groupOf(cheat));
+const autostarts = (cheat) => startCommands().includes(cheat) || throughGroup(cheat);
 
 /** A command as the cheat rows take it: its short name, a hint when it takes a value, and whether it's dangerous. */
 const rowOf = (command) => {
@@ -95,14 +101,27 @@ const AutostartBox = (command, linger) => (row) => {
     const isAuto = () => want.val ?? autostarts(command);
     let queue = Promise.resolve();
     let runs = 0;
+    // The value its startup entry last had: a row without a plain field (a pick, like "w4 chips") starts with it again.
+    let kept = "";
     const flip = (next) => {
+        kept = startValueOf(command) || kept;
+        // The value the field shows at the press.
+        const value = row.value ? row.value() : kept;
         want.val = next;
         runs++;
         queue = queue.then(async () => {
             try {
-                const { config: file } = await saveConfigPart((current) => ({
-                    startupCheats: startupWith(withNewNames(current.startupCheats ?? []), command, next),
-                }));
+                const { config: file } = await saveConfigPart((current) => {
+                    // Off takes the cheat with any value; on starts it with the row's value ("multiply damage 3").
+                    const others = withNewNames(current.startupCheats ?? []).filter(
+                        (action) => startupEntry(action, store.data.cheats).command !== command
+                    );
+                    return {
+                        startupCheats: next
+                            ? startupWith(others, value ? `${command} ${value}` : command, true)
+                            : others,
+                    };
+                });
                 startup.val = withNewNames(file.startupCheats ?? []);
                 if (row.said.val?.text === AUTOSTART_FAILED) row.clear();
             } catch {
@@ -123,7 +142,8 @@ const AutostartBox = (command, linger) => (row) => {
         input({
             type: "checkbox",
             checked: isAuto,
-            disabled: () => startup.val === null || throughGroup(command),
+            // Not before the cheat list: without it a value can't be told from a command.
+            disabled: () => startup.val === null || !store.data.cheats.length || throughGroup(command),
             onchange: (e) => flip(e.target.checked),
         }),
         span({ class: "key-checkbox-label" }, "Autostart")
@@ -232,6 +252,7 @@ const CheatList = ({
                         pin,
                         onPin: linger,
                         extra: tag && tag(name, linger),
+                        fill: () => startValueOf(name),
                         rowClass: () => `my-cheat${store.getActiveCheats().includes(name) ? "" : " is-off"}`,
                     });
                     rows.set(name, el);
@@ -324,8 +345,10 @@ const PinACheat = () => {
 
 /** Home's Active and Pinned lists, in one frame that puts them side by side where they fit (menu.css). */
 export const HomeLists = () => {
-    // Read now, and again when the player moves on: Settings › Startup may have changed the file.
+    // Read now, and again when the player moves on: Settings › Startup may have changed the file. Again when the cheat
+    // list comes in too: opened while the game loaded, the settings the game's cheats set weren't in yet.
     van.derive(() => {
+        store.data.cheats;
         store.app.activeTab;
         store.app.menuPage;
         loadStartup();
@@ -355,7 +378,7 @@ export const HomeLists = () => {
             {
                 key: "off",
                 title: "Autostart, off now",
-                wanted: () => (startup.val ?? []).filter((cheat) => !inPinnedList(cheat)),
+                wanted: () => startCommands().filter((cheat) => !inPinnedList(cheat)),
             },
         ],
         tag: AutostartBox,
