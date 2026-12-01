@@ -18,7 +18,10 @@ export const PAGE_CHEATS = {
         { cheat: "wide eventspins", label: "Unlimited event spins" },
     ],
     "account:Task Board": [{ cheat: "wide task", label: "Free tasks" }],
-    "account:Bundles": [{ cheat: "buy", label: "Buy a gem shop pack" }],
+    "account:Bundles": [
+        { cheat: "buy", label: "Buy a gem shop pack" },
+        { cheat: "unbuy", label: "Un-buy a gem shop pack" },
+    ],
     "account:Clickers": [
         { cheat: "w1 owl", label: "Orion boosts", tab: "Orion" },
         { cheat: "w2 roo", label: "Poppy boosts", tab: "Poppy" },

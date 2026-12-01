@@ -36,6 +36,9 @@ const base = () => ({
         ItemDefinitionsGET: { h: {} },
         MonsterDefinitionsGET: { h: {} },
         BundlesReceived: { h: { bun_a: 1 } },
+        // The storage chest, empty, and the storage items used (each adds chest slots): the Bundles catalog's sizes.
+        ChestOrder: [],
+        InvStorageUsed: { h: {} },
         // Lists of lists that pages of several worlds index into.
         CustomLists: {
             h: {

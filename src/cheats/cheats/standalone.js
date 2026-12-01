@@ -3,7 +3,7 @@
  *
  * Simple one-off cheats that don't fit into other categories:
  * - drop, spawn, daily, noob, jackpot, cloudz, chromedebug
- * - qnty, nomore, multiplestacks, buy
+ * - qnty, nomore, multiplestacks, buy, unbuy
  * - fix_save, fix_write
  * - upstones, keychain, unlock
  */
@@ -14,7 +14,7 @@ import { firebase, itemDefs, monsterDefs, events, gga, cList } from "../core/glo
 import { deepCopy } from "../utils/deepCopy.js";
 import { dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
-import { bundleSlots, freeInventorySlots, outfitBundles } from "../helpers/bundles.js";
+import { bundleSlots, freeInventorySlots, outfitBundles, unbuyBundle } from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
 
 // The OG-drop function that we all love
@@ -474,5 +474,23 @@ defineCheat({
 
         firebase.addToMessageQueue("SERVER_CODE", "SERVER_ITEM_BUNDLE", code);
         return `${code} has been sent!`;
+    },
+});
+
+// Un-buy a gem shop pack (see unbuyBundle)
+defineCheat({
+    name: "unbuy",
+    category: "buy",
+    message: "Un-buy a gem shop pack. Its items stay; the chest and inventory slots it gave go away as if never bought",
+    needsParam: true,
+    fn: function (params) {
+        const code = params[0];
+        if (!code) {
+            return "No code was given, provide a code";
+        }
+        const { waiting } = unbuyBundle(code);
+        return waiting
+            ? `${code} un-bought. ${waiting === 1 ? "1 item waits" : `${waiting} items wait`} in its slots.`
+            : `${code} un-bought.`;
     },
 });
