@@ -23,8 +23,9 @@ Pick the file for your computer and unzip it into its own folder.
 once:
 
 1. Download the latest release and unzip it into a new folder.
-2. Copy `config.custom.js` from your old injector folder into the new one. Your settings, startup cheats and pins
-   come with it.
+2. Copy `config.custom.js` from your old injector folder into the new one. Your settings and startup cheats come with
+   it. Cheats you starred in 2.5.3 come back as pins when you open the menu the same way as before (same browser, or
+   in the game).
 
 After that, the injector offers new versions itself.
 
@@ -33,9 +34,11 @@ After that, the injector offers new versions itself.
 1. Start the injector: `InjectCheatsUI.exe` on Windows, `InjectCheatsUI-linux` on Linux, `InjectCheatsUI-macos-arm64`
    or `InjectCheatsUI-macos-x64` on a Mac.
 2. The first time, it asks two things in its window: Steam or web, and whether you want the menu inside the game.
-   Your answers are saved in `config.custom.js`.
+   Your answers are saved in `config.custom.js`. If you copied that file from an older version, it skips the questions
+   and uses your settings.
 3. It starts the game for you, through Steam or in a browser such as Chrome, Edge or Brave.
-4. Open the menu at [http://localhost:8080](http://localhost:8080), or with the Cheats button inside the game.
+4. Open the menu at [http://localhost:8080](http://localhost:8080) (or the port you set as `webPort`), or with the
+   Cheats button inside the game.
 
 Ctrl+K searches pages, cheats and settings. Values save when you press Enter.
 
