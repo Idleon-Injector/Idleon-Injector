@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { UNDER_THE_HOOD } from "./release-notes.mjs";
 
 const DESCRIPTION_LIMIT = 4096; // Discord's limit for an embed description
+const MESSAGE_LIMIT = 6000; // and for all of a message's embeds together
 
 // The bullet lines under each heading of notes from scripts/release-notes.mjs, or null for notes written another way.
 function sections(body) {
@@ -33,14 +34,23 @@ function sections(body) {
 
 const count = (n, one, many) => (n ? `${n} ${n === 1 ? one : many}` : "");
 
+/** Text cut to `limit` characters, ending in a link to the full notes when it was cut. */
+const fit = (text, limit, url) => {
+    if (text.length <= limit) return text;
+    const more = `\n\n... [Read the full notes](${url})`;
+    return text.slice(0, limit - more.length) + more;
+};
+
 /**
- * The webhook body for a release, as one embed with nobody pinged: an intro written above the notes, every New line
- * without its PR numbers, then "Plus N improvements and M fixes", then a link to the full notes. Notes written
- * another way are posted whole.
+ * The webhook body for a release, with nobody pinged: every New line without its PR numbers, then "Plus N
+ * improvements and M fixes", then a link to the full notes. Notes written another way are posted whole. A written
+ * intro above generated notes (3.0's) gets an embed of its own on top, so both fit Discord's limits.
  */
 export function releaseMessage({ name, tagName, url, body }) {
     const found = sections(body);
+    const title = (name || tagName).slice(0, 256);
     let notes;
+    let intro = "";
     if (found) {
         const news = (found.New ?? []).map((line) => `- ${line.replace(/\s*\(#\d+(?:,\s*#\d+)*\)$/, "")}`);
         const more = [
@@ -48,9 +58,8 @@ export function releaseMessage({ name, tagName, url, body }) {
             count(found.Fixed?.length, "fix", "fixes"),
         ].filter(Boolean);
         const plus = more.length ? `${news.length ? "Plus " : ""}${more.join(" and ")}.` : "";
-        // Text above the first heading is a written intro (3.0's): it goes on top, whole.
-        const intro = (body || "").split(/^(?:#{1,6}\s|<details>|<summary>)/m)[0].trim();
-        notes = [intro, news.join("\n"), plus, `[Full notes on GitHub](${url})`].filter(Boolean).join("\n\n");
+        intro = fit((body || "").split(/^(?:#{1,6}\s|<details>|<summary>)/m)[0].trim(), DESCRIPTION_LIMIT, url);
+        notes = [news.join("\n"), plus, `[Full notes on GitHub](${url})`].filter(Boolean).join("\n\n");
     } else {
         // Headings become bold lines, as the old post's reduce_headings did, so long notes stay compact.
         notes = (body || "")
@@ -59,21 +68,14 @@ export function releaseMessage({ name, tagName, url, body }) {
             .join("\n")
             .trim();
     }
-    if (notes.length > DESCRIPTION_LIMIT) {
-        const more = `\n\n... [Read the full notes](${url})`;
-        notes = notes.slice(0, DESCRIPTION_LIMIT - more.length) + more;
-    }
+    // One message's embeds hold MESSAGE_LIMIT characters together (titles and footers count).
+    notes = fit(notes, Math.min(DESCRIPTION_LIMIT, MESSAGE_LIMIT - title.length - intro.length - 9), url);
+    const changelog = { description: notes || undefined, color: 2105893, footer: { text: "Changelog" } };
     return {
         allowed_mentions: { parse: [] },
-        embeds: [
-            {
-                title: (name || tagName).slice(0, 256),
-                url,
-                description: notes || undefined,
-                color: 2105893,
-                footer: { text: "Changelog" },
-            },
-        ],
+        embeds: intro
+            ? [{ title, url, description: intro, color: 2105893 }, changelog]
+            : [{ title, url, ...changelog }],
     };
 }
 
