@@ -772,6 +772,8 @@
     font-weight: 600;
     color: var(--c-text-faint);
     white-space: nowrap;
+    /* A touch lower (Lumi): off the switch, its word on the command's line. */
+    transform: translateY(2px);
 }
 .viewport .home-list .my-cheat > .my-auto:hover,
 .viewport .home-list .my-cheat > .my-auto:focus-within {
