@@ -150,26 +150,28 @@ export function unbuyBundle(code) {
     const all = storages();
     const before = all.map((storage) => storage.size());
     gga.BundlesReceived.h[code] = 0;
-    const after = all.map((storage) => storage.size());
-    const shrunk = all.filter((storage, index) => after[index] < before[index]);
-    if (!shrunk.length) return { waiting: 0 };
-
-    const chest = all[all.length - 1];
-    const sizeOf = (storage) => after[all.indexOf(storage)];
-    const chestFree = freeSlots(chest, sizeOf(chest));
+    // Until the items move, any failure puts the mark back: nothing has changed yet.
+    let after, shrunk, chest, sizeOf;
     const moves = [];
-    let homeless = 0;
-    for (const storage of shrunk) {
-        const size = sizeOf(storage);
-        const free = storage === chest ? chestFree : freeSlots(storage, size);
-        for (let slot = size; slot < storage.order.length; slot++) {
-            if (!isItem(storage.order[slot])) continue;
-            if (free.length) moves.push([storage, slot, storage, free.shift()]);
-            else if (storage !== chest && chestFree.length) moves.push([storage, slot, chest, chestFree.shift()]);
-            else if (storage !== chest) homeless++;
-        }
-    }
     try {
+        after = all.map((storage) => storage.size());
+        shrunk = all.filter((storage, index) => after[index] < before[index]);
+        if (!shrunk.length) return { waiting: 0 };
+
+        chest = all[all.length - 1];
+        sizeOf = (storage) => after[all.indexOf(storage)];
+        const chestFree = freeSlots(chest, sizeOf(chest));
+        let homeless = 0;
+        for (const storage of shrunk) {
+            const size = sizeOf(storage);
+            const free = storage === chest ? chestFree : freeSlots(storage, size);
+            for (let slot = size; slot < storage.order.length; slot++) {
+                if (!isItem(storage.order[slot])) continue;
+                if (free.length) moves.push([storage, slot, storage, free.shift()]);
+                else if (storage !== chest && chestFree.length) moves.push([storage, slot, chest, chestFree.shift()]);
+                else if (storage !== chest) homeless++;
+            }
+        }
         // The items go to the character in play's inventory too; at character select it isn't loaded yet.
         characterInPlay();
         if (homeless) throw new Error(`Needs room for ${homeless} item${homeless === 1 ? "" : "s"} first.`);

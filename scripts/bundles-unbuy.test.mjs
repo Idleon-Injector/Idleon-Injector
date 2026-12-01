@@ -233,3 +233,20 @@ test("unbuy: the cheat says what happened", async () => {
         plain();
     }
 });
+
+// CodeRabbit on #358: a failure after the mark comes off, before anything moved, puts it back.
+test("unbuy: a failure while it works the new sizes out leaves the pack bought", () => {
+    const restore = account();
+    const sizes = fixture.computed._customBlock_Thingies.ExtraStorage;
+    fixture.computed._customBlock_Thingies.ExtraStorage = () => {
+        if (!received("bon_x")) throw new Error("the game broke");
+        return sizes();
+    };
+    try {
+        assert.throws(() => unbuyBundle("bon_x"), { message: "the game broke" });
+        assert.equal(gga.BundlesReceived.h.bon_x, 1, "still bought, so it can be tried again");
+    } finally {
+        fixture.computed._customBlock_Thingies.ExtraStorage = sizes;
+        restore();
+    }
+});
