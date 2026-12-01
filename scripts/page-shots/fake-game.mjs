@@ -105,6 +105,12 @@ export async function createFakeGame(fixture = fakeGameData()) {
         // board is closed, as the game would. A switch is remembered ("godlike food" on), so the menu shows it as left.
         cheat: (action, on) => {
             if (action === "w7 sushitools status") return runCheat(action, {});
+            // Un-buy a pack as the game does: its received mark goes (the game also tidies the slots it gave).
+            if (action.startsWith("unbuy ")) {
+                const code = action.slice("unbuy ".length);
+                gga.BundlesReceived.h[code] = 0;
+                return { ok: true, message: `${code} un-bought.` };
+            }
             const [group, name] = action.split(" ");
             if (typeof on === "boolean" && name) ((fixture.cheatStates ??= {})[group] ??= {})[name] = on;
             return { ok: true, message: `${action} (fake game)` };

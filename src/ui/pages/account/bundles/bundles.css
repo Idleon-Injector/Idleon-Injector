@@ -1,3 +1,20 @@
+/* Items an Unbuy couldn't move, waiting in the pack's chest slots: a quiet line under its name. */
+.bundle-row__waiting {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--c-text-muted);
+}
+
+.bundle-row__waiting[hidden] {
+    display: none;
+}
+
+/* On a starter card it takes its own line under the name and switch. */
+.bundle-card .bundle-row__waiting {
+    flex-basis: 100%;
+    order: 1;
+}
+
 /* Why a Buy all left a bundle without it, under its name. Empty, it takes no room. */
 .bundle-row__said.said--empty {
     position: absolute;

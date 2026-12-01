@@ -14,14 +14,12 @@ import {
     createStaticRowReconciler,
     readCharacterInPlay,
     useWriteStatus,
-    writeVerified,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { Said, useSaid } from "../../../components/inPlace.js";
 
 const { div, img, span } = van.tags;
 
-const BUNDLES_RECEIVED_PATH = "BundlesReceived.h";
 const BUY_POLL_INTERVAL_MS = 1000;
 const BUY_POLL_ATTEMPTS = 10;
 const BUY_ALL_WARNING = "Free up inventory space first, or items may be lost.";
@@ -50,7 +48,6 @@ const notReceived = (bundle) =>
     );
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const isOwned = (owned) => Number(owned) === 1;
-const bundlePath = (code) => `${BUNDLES_RECEIVED_PATH}.${code}`;
 const createDeferred = () => {
     let resolve;
     let reject;
@@ -62,11 +59,13 @@ const createDeferred = () => {
 };
 
 // A bundle: its picture and name, and a switch like every has-or-hasn't list (Lumi, 2026-11-27). On buys it (the game's
-// cheat, then a few seconds until the game shows it received), off marks it not received; its items stay. The switch's
-// word says "Buying" while a buy waits on the game and "Owned" once it has it. A single flip's failure is said on the
-// switch; a Buy all's on the row's line under the name, which the tray's line points to.
+// cheat, then a few seconds until the game shows it received), off un-buys it (the game's unbuy): its items stay, and
+// the slots it gave go as if never bought. The switch's word says "Buying" while a buy waits on the game and "Owned"
+// once it has it. A single flip's failure is said on the switch; a Buy all's on the row's line under the name, which
+// the tray's line points to.
 // A pack the game lists but doesn't sell yet (the catalog's `notOutYet`: no picture in its files) can't be bought.
 const notOutYet = (bundle, state) => bundle.notOutYet && !isOwned(state.owned.val);
+const waitingWords = (n) => (n === 1 ? "1 item waits in its slots." : `${n} items wait in its slots.`);
 
 // The pack's picture from the running game, the gem shop's banner, with its name small underneath (Lumi, 2026-11-27).
 // One that doesn't load goes away and leaves the name as it was. The name stays for search and screen readers.
@@ -98,6 +97,14 @@ const BundleRow = ({ bundle, state, buyAllStatus, onBuy, onUnbuy }) =>
             { class: "account-row__name-group" },
             bundle.picture ? BundlePicture(bundle) : null,
             span({ class: "account-row__name" }, bundle.name),
+            // Items an Unbuy couldn't move wait in the chest slots the pack gives (the catalog's `waiting`).
+            span(
+                {
+                    class: "bundle-row__waiting",
+                    hidden: () => isOwned(state.owned.val) || !state.waiting.val,
+                },
+                () => `${waitingWords(state.waiting.val)} Buy it again to get them.`
+            ),
             Said({ said: state.said.said, className: "said--line bundle-row__said", kinds: ["failed"] })
         ),
         controls: StateSwitch({
@@ -138,6 +145,7 @@ const BundlesTab = () => {
             bundleStates.set(code, {
                 owned: van.state(isOwned(owned) ? 1 : 0),
                 pending: van.state(false),
+                waiting: van.state(0),
                 status,
                 run,
                 said: useSaid(),
@@ -219,6 +227,7 @@ const BundlesTab = () => {
         for (const bundle of catalogCache) {
             const state = getBundleState(bundle.code, bundle.owned);
             state.owned.val = bundle.owned;
+            state.waiting.val = bundle.waiting ?? 0;
             if (bundle.owned === 1) state.pending.val = false;
         }
 
@@ -404,12 +413,14 @@ const BundlesTab = () => {
         state.said.clear();
         return state.run(
             async () => {
-                // Unbuy is deliberately the only direct ownership write, and it can
-                // only write 0. writeVerified reads the flag back before this updates.
-                await writeVerified(bundlePath(bundle.code), 0);
+                // The game's unbuy: the received mark goes, and the chest and inventory slots the pack gave go back
+                // as if never bought, their items moved in. It refuses (thrown) when it changed nothing.
+                await executeCheatAction(`unbuy ${bundle.code}`);
                 unbuysLanded++;
                 state.owned.val = 0;
                 state.pending.val = false;
+                // Read the game again: items that couldn't move wait in the pack's slots (`waiting`).
+                await refreshCatalog().catch(() => {}); // ponytail: the row shows it un-bought; Refresh reads the rest
             },
             { onError: (caughtError) => failed(state, `Unbuy failed for ${bundle.code}`, caughtError) }
         );
