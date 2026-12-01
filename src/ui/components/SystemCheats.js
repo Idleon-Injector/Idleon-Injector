@@ -477,10 +477,11 @@ export const SystemCheats = (page, content) => {
         const pane = content.parentElement;
         const header = content.querySelector(".account-tab-header");
         if (!pane || !header || !pane.clientWidth) return false;
-        // The page's first box (a list panel), else the first thing its body shows.
+        // The page's first box on screen (a list panel), else the first thing its body shows. A body hidden while the
+        // page reads, or after a failed read, measures 0 and put the panel under the search; then it goes under the title.
         const body = content.querySelector(".account-page-shell__body");
         const box =
-            body && (body.querySelector(".tabbed-list") ?? [...body.children].find((child) => child.offsetHeight));
+            body && [...body.querySelectorAll(".tabbed-list"), ...body.children].find((child) => child.offsetHeight);
         watcher.observe(pane);
         watcher.observe(header.closest(".account-page-top") ?? header);
         if (body) watcher.observe(body);
