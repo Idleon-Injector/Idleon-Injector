@@ -354,7 +354,7 @@
 }
 
 /*
- * The pin on every cheat row (a page's panel, the Cheats area): keeps the cheat in Home's My cheats. Bare until pointed
+ * The pin on every cheat row (a page's panel, the Cheats area): keeps the cheat in Home's Pinned list. Bare until pointed
  * at, in its own room before the controls so nothing moves when it shows; it shows while the row is pointed at or it has
  * keyboard focus, and stays, lavender and filled, once pinned.
  */

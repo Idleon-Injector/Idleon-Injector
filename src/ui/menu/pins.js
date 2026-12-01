@@ -1,6 +1,6 @@
 /**
- * Pinned cheats: the ones a player keeps in Home's My cheats whether they are on or not. A pin is set from any cheat
- * row (a page's cheats panel, the Cheats area) or from the row's Pin tag in My cheats.
+ * Pinned cheats: the ones a player keeps in Home's Pinned list whether they are on or not. A pin is set from any cheat
+ * row (a page's cheats panel, the Cheats area) or from the row's Pin tag on Home.
  *
  * They are saved in the config file (injectorConfig.pinnedCheats), like the startup cheats, so the in-game menu and a
  * browser show the same pins and they survive a restart. A press shows at once; its save waits its turn with the
@@ -22,7 +22,7 @@ export const isPinned = (cheat) => pins.val.includes(cheat);
 let saving = 0;
 // The pins as the file last said, to go back to when a save fails and the file can't be read either.
 let confirmed = [];
-/** Take the pins from a config read (My cheats reads the file for the startup cheats too). */
+/** Take the pins from a config read (Home reads the file for the startup cheats too). */
 export const takePins = (file) => {
     confirmed = pinsOf(file);
     if (!saving) pins.val = confirmed;

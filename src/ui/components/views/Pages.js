@@ -79,8 +79,8 @@ export const framed = van.state(false);
  * The page column and the cheats column beside it read as one layout (#23). Where the window holds both, the pair is
  * balanced in it, and the search above spans both. The balance is worked out from a list page (48rem) and a full
  * cheats column on every page, a page with no cheats included, so the page column never moves between pages; a wider
- * table page that doesn't fit beside its cheats at that place folds them under its title instead. Home stands in the
- * same frame, with My cheats as its column. Started once, by whichever of the two views is made first.
+ * table page that doesn't fit beside its cheats at that place folds them under its title instead. Home, the Cheats area
+ * and Settings stand in the same frame at their own width. Started once, by whichever view is made first.
  */
 let balancing = false;
 export const balanceFrame = (root) => {
@@ -98,11 +98,12 @@ export const balanceFrame = (root) => {
         const list = 48 * rem;
         const room = viewport.clientWidth - 2 * pad;
         const onPages = store.app.activeTab === VIEWS.PAGES.id;
-        // The Cheats area too, unless the Config drawer takes the window's right side, and Settings like it. Home and Value
-        // search lay themselves out across the whole width (Home.js, _search.css).
+        // The Cheats area too, unless the Config drawer takes the window's right side, and Settings and Home like it.
+        // Value search lays itself out across the whole width (_search.css).
         const inFrame =
             onPages ||
             store.app.activeTab === VIEWS.CONFIG.id ||
+            store.app.activeTab === VIEWS.HOME.id ||
             (store.app.activeTab === VIEWS.CHEATS.id && !store.app.configDrawerOpen);
         const fits = inFrame && room - list - SIDE.gap >= SIDE.min;
         viewport.classList.toggle("pages-frame", fits);
@@ -110,8 +111,8 @@ export const balanceFrame = (root) => {
         if (!fits) return;
         const inset = Math.max(0, (room - list - SIDE.gap - SIDE.max) / 2);
         // The open page's own measure: a table page's search is as wide as its column and cheats column. The Cheats
-        // area and Settings have no column beside them.
-        const onCheats = [VIEWS.CHEATS.id, VIEWS.CONFIG.id].includes(store.app.activeTab);
+        // area, Settings and Home have no column beside them.
+        const onCheats = [VIEWS.CHEATS.id, VIEWS.CONFIG.id, VIEWS.HOME.id].includes(store.app.activeTab);
         const open = onPages
             ? document.querySelector("#pages-tab .world-sub-pane.active > .tab-container")
             : onCheats && document.getElementById(store.app.activeTab);

@@ -100,9 +100,13 @@ export async function createFakeGame(fixture = fakeGameData()) {
         takeSaveCopy,
         cheatStateList: () => structuredClone(fixture.cheatStates ?? {}),
         // Cheats answer without running, but for the ones that only read, which a page shows: Sushi's status says its
-        // board is closed, as the game would.
-        cheat: (action) =>
-            action === "w7 sushitools status" ? runCheat(action, {}) : { ok: true, message: `${action} (fake game)` },
+        // board is closed, as the game would. A switch is remembered ("godlike food" on), so the menu shows it as left.
+        cheat: (action, on) => {
+            if (action === "w7 sushitools status") return runCheat(action, {});
+            const [group, name] = action.split(" ");
+            if (typeof on === "boolean" && name) ((fixture.cheatStates ??= {})[group] ??= {})[name] = on;
+            return { ok: true, message: `${action} (fake game)` };
+        },
         readCheatConfig: state.readCheatConfig,
         updateCheatConfig: state.updateCheatConfig,
         monitorWrap: () => ({ ok: true }),

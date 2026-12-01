@@ -151,8 +151,8 @@ test("a cheat that takes a value turns off from its own row without one", async 
     assert.deepEqual(sent, [], "off, it still needs a value to turn on");
 });
 
-// My cheats is Home's right column: a cheat row per cheat, with its real switch.
-test("My cheats lists the cheats that are on, and its switch turns exactly that cheat off", async () => {
+// Home lists the cheats that are on in Active: a cheat row per cheat, with its real switch.
+test("Home lists the cheats that are on, and a switch there turns exactly that cheat off", async () => {
     await game.cheat("godlike crit", true);
     await store.loadCheatStates();
     const home = Home();

@@ -127,7 +127,7 @@ cauldrons, liquids, brews, signs).
 - **Surfaces:** page `#08070e`, sidebar `#121120`, a group of rows (and the search, a panel) `#161526`, every other
   row `#121122`, row hover `#211e38`, a value's well `#211f3a`, edge `#252340`, strong edge `#36325a`, the hairline
   `#252340`. Set into a panel, a step above the page: the tray, the open tab, a table's head, a board, a picker's list
-  and a world's tile on Home (`#0d0c18`, `--c-tray`).
+  (`#0d0c18`, `--c-tray`).
 - **Depth without lighter fills** (Lumi, 2026-11-27: "nothing ever harder to read than today"): the page sits deep, a
   panel, the top search bar and the header's tile get one soft drop (`--shadow-panel`), a tool or step picker a faint
   lit top edge (`--shadow-tool`). No surface a word sits on is made lighter, so no text loses contrast; no glow, no
@@ -249,19 +249,18 @@ game's.
   the field, so no ring.
 - **Where you are in the sidebar** takes the panels' material: its fill, a faint edge and the soft drop (a sub-entry
   stays plain words). The sidebar is otherwise as it was.
-- **Home is world cards** (Lumi picked concept B, 2026-11-28): each world is its own card, its code on the header's
-  tile in its world's colour and its colour on the card's edge, its name a step bigger with the world's own name under
-  it, and its systems as a darker list set into the card (the tray's ground). The cards flow into as many columns as the
-  width holds and the whole page scrolls. My cheats stays in view on the right beside the cards wherever it fits (a
-  card's column and its own 18rem) and folds into one line under the title only when the window is too narrow for both.
-- **My cheats** is the cheats panel's group and rows, one list A to Z by name, under the line "Pin a cheat on any page
-  to keep it here." A cheat is in it while it is on, pinned, or set to start with the injector; off with neither tag it
-  leaves, but not while the pointer or focus is in the list. Each row is the shared cheat row with its real switch, and
-  two tags the player clicks at the end of its command line, **Pin** (the pin drawing, filled when pinned) and
-  **Autostart**: on, lavender words on the well's fill; off, faint words in a faint outline. The command keeps the tags'
-  room and wraps before it reaches them, so a row is two lines. A cheat that takes a value has its field and switch on a
-  line of their own under it, the field from the text's edge to the switch. Empty, it says "Nothing here yet.", how
-  cheats get here, and Open Cheats. A failed save is said under the list ("Couldn't save. Try again.").
+- **Home is the player's cheats** (Lumi, 2026-12-01; the world cards went, the sidebar lists every world and page):
+  two lists side by side at the Cheats area's width, in the pages' frame, stacked (Active first) when each can't keep
+  22rem. **Active** holds every cheat that is on, however it was turned on, and the ones set to start with the injector
+  even while off; **Pinned** the pinned cheats, to turn on now and then. A pinned cheat that is on is in both. Each is
+  the cheats panel's group and rows, A to Z by name. A row is two lines: the short name with the switch at the row's
+  right edge, the command under it with one tag, a plain word at the end of its line (no outline, no fill; lavender
+  when set): **Autostart** in Active, **Pin** in Pinned. A cheat that takes one value has its field before the switch
+  (on its own line under the command on a phone); one that takes a pick has its fields on a line under the command. A
+  row that loses its reason to be listed stays while the pointer or focus is in its list; stacked, Active waits while
+  the player is in Pinned, so nothing moves under the hand. Empty, Active says "Nothing on yet." with Open Cheats, and
+  Pinned "Nothing pinned yet." and "Pin a cheat on any page to keep it here." A tag's failed save is said on its row
+  ("Couldn't save Autostart. Try again.").
 - **Every cheat row has a pin** (a page's cheats panel, the Cheats area): its room is always kept before the controls,
   it shows while the row is pointed at or the pin has keyboard focus, and stays, lavender and filled, once pinned. Pins
   are saved in the config file (`injectorConfig.pinnedCheats`), so the in-game menu and a browser show the same ones. A
@@ -613,8 +612,7 @@ Every cheat that isn't on a system's page, in the same pieces (`views/Cheats.js`
   moves.
 - **Dangerous starts with its warning as one plain amber line,** no box. Its commands ask "Click again", and another tab
   drops the question.
-- **No Quick access:** no favorites, no recents, no stars (Lumi). Cheats that are on, pinned or set to start are in Home's
-  My cheats.
+- **No Quick access:** no favorites, no recents, no stars (Lumi). Cheats that are on, pinned or set to start are on Home.
 - **Its drawing** is a game controller.
 
 ### World 7 on the same pieces (decided 2026-11-26)
