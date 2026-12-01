@@ -3,7 +3,16 @@ const { objToString } = require("../utils/helpers");
 /** Own argument encoding, context binding, and CDP result decoding for game helpers. */
 function createGameBridge(runtime, context) {
     const evaluate = async (expression, options) => {
-        const response = await runtime.evaluate({ expression, ...options });
+        let response;
+        try {
+            response = await runtime.evaluate({ expression, ...options });
+        } catch (error) {
+            // The game's connection is gone (CDP says "WebSocket is not open: readyState 3 (CLOSED)"): every page
+            // shows this instead, as the console does (main.js).
+            if (/WebSocket is not open: readyState [23]/.test(error.message))
+                throw new Error("The game closed. Restart the injector.");
+            throw error;
+        }
         const exception = response?.exceptionDetails;
         if (!exception && (!response?.result || typeof response.result !== "object")) {
             throw new Error("Game evaluation returned no result");
