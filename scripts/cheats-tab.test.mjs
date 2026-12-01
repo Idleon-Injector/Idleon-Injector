@@ -50,10 +50,10 @@ test("the nine groups are the shared list's tabs, in their order, with Dangerous
     assert.equal(page.attributes["data-page"], "cheats", "the top bar's This page finds it");
 });
 
-test("each group's cheats are sorted A-Z by their short name", async () => {
+test("each group's cheats are sorted A-Z by their command", async () => {
     const { cheatGroups } = await importRepo("src/ui/components/views/Cheats.js");
     for (const [group, rows] of cheatGroups(store.data.cheats)) {
-        const labels = rows.map((row) => row.label);
+        const labels = rows.map((row) => row.cheat);
         assert.deepEqual(
             labels,
             [...labels].sort((a, b) => a.localeCompare(b)),
