@@ -176,7 +176,7 @@ export const PIN_FAILED = "Couldn't save the pin. Try again.";
 /**
  * The pin that keeps a cheat in Home's Pinned list (menu/pins.js). It rests hidden in its own room before the controls
  * (nothing moves when it shows), shows while the row is pointed at or the pin has keyboard focus, and stays once pinned.
- * A save that fails is said on the row (`say`). `onPin` hears a press first (Home's Pinned keeps an unpinned row in place).
+ * A save that fails is said on the row (`say`). `onPin` hears a press and its save (Home's Pinned keeps the row in place until the save answers).
  */
 const PinButton = (command, label, { said, say, clear }, onPin) =>
     withTooltip(
@@ -187,11 +187,11 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
                 "aria-pressed": () => String(isPinned(command)),
                 "aria-label": `Pin ${label} to Home`,
                 onclick: () => {
-                    onPin?.(command);
-                    setPinned(command, !isPinned(command)).then(
+                    const saved = setPinned(command, !isPinned(command)).then(
                         () => said.val?.text === PIN_FAILED && clear(),
                         () => say("failed", PIN_FAILED)
                     );
+                    onPin?.(command, saved);
                 },
             },
             Icons.Pin()

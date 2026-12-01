@@ -937,6 +937,10 @@
 .home-list__part[hidden] {
     display: none;
 }
+/* Active's first part has the body's 2px at its top too while the read-failure line above it is hidden. */
+.viewport .home-list__body > .system-cheats__failed[hidden] + .home-list__part {
+    padding-top: 2px;
+}
 .viewport .home-list__line {
     margin: 0;
     padding: 12px 16px 2px;

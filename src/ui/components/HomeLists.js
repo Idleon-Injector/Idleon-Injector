@@ -33,14 +33,17 @@ export const AUTOSTART_FAILED = "Couldn't save Autostart. Try again.";
 // The startup cheats as the config file holds them; null until read. The same read gives the rows their settings.
 const startup = van.state(null);
 const config = van.state(null);
+// True when the last read of the file failed: Active says so at its top, with Try again.
+const readFailed = van.state(false);
 const loadStartup = () =>
     inConfigTurn(fetchConfig)
         .then((file) => {
             config.val = file;
             startup.val = withNewNames(file.startupCheats ?? []);
             takePins(file);
+            readFailed.val = false;
         })
-        .catch(() => {});
+        .catch(() => (readFailed.val = true));
 // Read again when the window comes back: the file may have changed in the other window (the in-game overlay and a
 // browser both show the menu).
 window.addEventListener("focus", loadStartup);
@@ -93,7 +96,6 @@ const AutostartBox = (command, linger) => (row) => {
     let queue = Promise.resolve();
     let runs = 0;
     const flip = (next) => {
-        linger(command);
         want.val = next;
         runs++;
         queue = queue.then(async () => {
@@ -109,6 +111,8 @@ const AutostartBox = (command, linger) => (row) => {
             }
             if (--runs === 0) want.val = null;
         });
+        // The row stays where it is until this save answers, so a failure is said on it.
+        linger(command, queue);
     };
     return label(
         {
@@ -131,7 +135,7 @@ const AutostartBox = (command, linger) => (row) => {
  * (none for the first) and the cheats it holds now; a cheat sits in the first section that holds it. `tag` is the row's
  * extra (Active's Autostart); `pin` keeps the row's own pin (Pinned's unpin). A row that loses its reason to be where it
  * is (switched off, unpinned, Autostart off) stays in its place while the pointer or keyboard focus is in the list.
- * `waits` holds the rows as they are; `inside`, when given, is kept true while the player is in the list. The list's
+ * `waits` holds the rows as they are; `inside` is kept true while the player (pointer or keyboard focus) is in the list. The list's
  * `held` says which cheats it shows only because the player is in it.
  */
 const CheatList = ({
@@ -143,20 +147,33 @@ const CheatList = ({
     pin = false,
     empty,
     waits = () => false,
-    inside,
+    inside = van.state(false),
+    top = null,
     foot = null,
 }) => {
-    // Cheat -> the section it stays in while the player works in the list; they go when the pointer (or focus) leaves.
+    // Cheat -> the section it stays in while the player works in the list; they go when the pointer (or focus) leaves,
+    // but not before the saves sent from their row answer (`saving`), so a failure is said on the row the player used.
     const lingering = van.state(new Map());
+    const saving = new Map();
     const sectionNow = (cheat) => sections.find((section) => section.wanted().includes(cheat))?.key ?? null;
-    const linger = (cheat) => {
-        if (!cheat || lingering.val.has(cheat)) return;
-        lingering.val = new Map([
-            ...lingering.val,
-            [cheat, lingering.val.get(cheat) ?? sectionNow(cheat) ?? sections[0].key],
-        ]);
+    const letGo = () => {
+        const kept = [...lingering.val].filter(([cheat]) => saving.has(cheat));
+        if (kept.length !== lingering.val.size) lingering.val = new Map(kept);
     };
-    const letGo = () => lingering.val.size && (lingering.val = new Map());
+    const linger = (cheat, save = null) => {
+        if (!cheat) return;
+        if (!lingering.val.has(cheat))
+            lingering.val = new Map([...lingering.val, [cheat, sectionNow(cheat) ?? sections[0].key]]);
+        if (!save) return;
+        saving.set(cheat, (saving.get(cheat) ?? 0) + 1);
+        const answered = () => {
+            const left = saving.get(cheat) - 1;
+            if (left) return saving.set(cheat, left);
+            saving.delete(cheat);
+            if (!inside.val) letGo();
+        };
+        save.then(answered, answered);
+    };
     /** Each section's cheats, by command A to Z. */
     const placed = () => {
         const where = new Map();
@@ -236,14 +253,14 @@ const CheatList = ({
             id,
             class: `system-cheats home-list ${id}`,
             "aria-label": title,
-            onpointerenter: () => inside && (inside.val = true),
+            onpointerenter: () => (inside.val = true),
             // Not while a control in it has keyboard focus: its row would go with the focus (focus-out lets it go).
             onpointerleave: () => {
                 const keyboard = keyboardIn();
                 if (!keyboard) letGo();
-                if (inside) inside.val = keyboard;
+                inside.val = keyboard;
             },
-            onfocusin: () => inside && (inside.val = true),
+            onfocusin: () => (inside.val = true),
             // A switch flipped here keeps its row in place until the player leaves the list (a pin pressed too: `onPin`).
             onchange: (e) =>
                 e.target.matches("[role=switch]") && linger(e.target.closest("[data-cheat]")?.dataset.cheat),
@@ -251,7 +268,7 @@ const CheatList = ({
             // the game).
             onfocusout: (e) => {
                 const stays = panel.matches(":hover") || panel.contains(e.relatedTarget);
-                if (inside) inside.val = stays;
+                inside.val = stays;
                 if (document.hasFocus() && !stays) letGo();
             },
         },
@@ -264,6 +281,7 @@ const CheatList = ({
             ),
             div(
                 { class: "tabbed-list__body system-cheats__rows home-list__body" },
+                top,
                 ...parts.map((part) => part.node),
                 div({ class: "home-list__empty", hidden: () => hasRows.val }, ...empty),
                 foot
@@ -341,6 +359,12 @@ export const HomeLists = () => {
             },
         ],
         tag: AutostartBox,
+        // Without the file, Autostart and the pins aren't known: said here, as a page's cheats panel says it.
+        top: div(
+            { class: "system-cheats__failed", hidden: () => !readFailed.val, role: "status" },
+            span("Couldn't read the settings."),
+            button({ type: "button", class: "btn-quiet btn-sm", onclick: loadStartup }, "Try again")
+        ),
         // Stacked (Active's top above Pinned's), rows added or taken here would move Pinned under the player's hand.
         waits: () => inPinned.val && active.offsetTop < pinned.offsetTop,
         empty: [

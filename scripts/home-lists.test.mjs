@@ -164,6 +164,7 @@ test("Autostart saves the startup cheats, on and then off; an off cheat then lea
     await saveConfigPart(() => ({ startupCheats: [OFF] }));
     moveOn();
     await until(() => partsOf(active)[1]?.includes(OFF), "the off cheat that autostarts, under its line");
+    active.listeners.pointerenter();
     tick(OFF, false);
     await until(async () => !(await file()).startup.length, "its autostart to be taken out");
     assert.ok(listed(active).includes(OFF), "nothing moves under the player's hand");
@@ -190,6 +191,7 @@ test("an unpin whose save fails goes back to the file's state and says so on its
     await reset();
     await setPinned(OFF, true);
     await until(() => listed(pinned).includes(OFF), "the pinned cheat");
+    pinned.listeners.pointerenter();
     failSaves = 1;
     press(pinOf(OFF));
     await until(() => said(pinned, OFF) === PIN_FAILED, "the failure on the row");
@@ -301,4 +303,29 @@ test("a page's cheat row pins from its own pin, and a failed pin is said on that
     await until(() => pin.attributes["aria-pressed"] === "true" && line() === "", "the retry to save and clear it");
     assert.deepEqual((await file()).pins, [OFF]);
     await until(() => listed(pinned).includes(OFF), "Home's Pinned list to list it");
+});
+
+test("a read of the settings that fails is said at the top of Active, and Try again reads them again", async () => {
+    await reset();
+    const line = find(active, (node) => /system-cheats__failed/.test(classOf(node)))[0];
+    failReads = 1;
+    moveOn();
+    await until(() => line.attributes.hidden === false, "the failure at the top of Active");
+    assert.match(text(line), /Couldn't read the settings\./);
+    press(find(line, (node) => node.attributes?.type === "button")[0]);
+    await until(() => line.attributes.hidden === true, "the read again to clear it");
+});
+
+test("an unpin that fails after the pointer left keeps its row, and the failure is said on it", async () => {
+    await reset();
+    await setPinned(OFF, true);
+    await until(() => listed(pinned).includes(OFF), "the pinned cheat");
+    const row = rowIn(pinned, OFF);
+    pinned.listeners.pointerenter();
+    failSaves = 1;
+    press(pinOf(OFF));
+    pinned.listeners.pointerleave(); // gone before the save answers
+    await until(() => said(pinned, OFF) === PIN_FAILED, "the failure on the row");
+    assert.equal(rowIn(pinned, OFF), row, "the same row, not a new one");
+    assert.equal(pinShows(OFF), "true", "still pinned, as the file says");
 });
