@@ -7,7 +7,7 @@ import { loadPages } from "../menu/pageRegistry.js";
 import { Sidebar } from "./Sidebar.js";
 import { MenuSearch } from "./MenuSearch.js";
 import { SystemBar } from "./MenuLevels.js";
-import { TooltipContainer } from "./Tooltip.js";
+import { TooltipContainer, withTooltip } from "./Tooltip.js";
 import { UpdateModal } from "./UpdateModal.js";
 import { Home } from "./views/Home.js";
 import { Pages } from "./views/Pages.js";
@@ -20,8 +20,30 @@ import { History } from "./views/History.js";
 import { SaveCopies } from "./views/SaveCopies.js";
 import { startChangeLog } from "../services/changeLog.js";
 import { mountAnnouncer } from "./inPlace.js";
+import { Icons } from "../assets/icons.js";
 
-const { div, main } = van.tags;
+const { div, main, button, span } = van.tags;
+
+/**
+ * In the game the menu is the overlay's frame (src/cheats/ui/overlay.js; `in-overlay`, set in index.html), and its
+ * Close sits at the end of the search's row, so it never covers the menu. The frame can't reach the game page, so Close
+ * asks it to slide the menu away. Narrow, only the cross shows, with its word as a hover label.
+ */
+const CloseMenu = () =>
+    withTooltip(
+        button(
+            {
+                type: "button",
+                class: "btn-quiet menu-close",
+                onclick: () => window.parent.postMessage("idleon-injector:close", "*"),
+            },
+            Icons.Close(),
+            span({ class: "menu-close__word" }, "Close")
+        ),
+        "Close",
+        "bottom",
+        () => window.matchMedia("(max-width: 760px)").matches
+    );
 
 const viewFactories = {
     [VIEWS.HOME.id]: Home,
@@ -81,6 +103,10 @@ export const App = () => {
 
     van.derive(store.saveMenuPlace);
 
+    // In the game: the menu has started, so the game page puts away its stand-in Close (overlay.js).
+    const inOverlay = document.documentElement.classList.contains("in-overlay");
+    if (inOverlay) window.parent.postMessage("idleon-injector:ready", "*");
+
     const viewInstances = {};
     const tabContent = div({ id: "tab-content" });
 
@@ -121,7 +147,11 @@ export const App = () => {
         main(
             { class: "viewport" },
             // An area's views are its list in the sidebar, so the page area has no tab row.
-            div({ class: "menu-top" }, MenuSearch(), SystemBar()),
+            div(
+                { class: "menu-top" },
+                div({ class: "menu-top__row" }, MenuSearch(), inOverlay ? CloseMenu() : null),
+                SystemBar()
+            ),
             tabContent
         ),
         UpdateModal(),

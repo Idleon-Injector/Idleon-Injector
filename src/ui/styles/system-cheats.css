@@ -311,7 +311,7 @@
 .viewport.pages-frame #tab-content > #search-tab {
     padding-left: calc(var(--page-pad) + var(--page-inset, 0px));
 }
-.viewport.pages-frame .menu-bar {
+.viewport.pages-frame .menu-top__row {
     max-width: var(--frame-width, var(--page-measure));
 }
 

@@ -274,6 +274,10 @@ game's.
 - **Hover labels** only where there are no words: the icon rail's codes and drawings, an icon-only button, the Keys
   list, and a question or refusal said at the control ("Click again to …"). A small rounded surface one step up, in
   normal case, no edge. A label the pointer gets also shows on keyboard focus.
+- **In the game** the menu opens from a small ink tab hanging from the top of the game, "Cheats" with a chevron down,
+  in the panel's fill and strong edge with the soft drop; pointed at, it takes a quiet button's hover. Close is not on
+  the game: it is a quiet button at the end of the search's row (only the cross on a narrow window, its word as the
+  hover label), so it never covers the menu.
 
 ## Page layout
 
