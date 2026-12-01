@@ -1,148 +1,65 @@
 # Idleon Injector
 
-Node.js + CDP runtime injector for **Legends of Idleon**. It targets
-the Steam or web client and exposes a local [VanJS](https://vanjs.org/)
-dashboard plus CLI for debugging, modding, and account management.
+A cheat menu for Legends of Idleon. It runs next to the game, on Steam or in a browser, and opens its menu in your
+browser and inside the game.
 
-Need help or want to share feedback? Join the community on Discord:
-[https://discord.gg/ySH2Rfk7SN](https://discord.gg/ySH2Rfk7SN)
+![The injector's menu on the Stamps page, with the stamp cheats beside it](docs/menu.png)
 
-## Features
+## Download
 
-- **Steam/Web Injection**: Injects JavaScript into the Steam client or web
-  session using a configurable Chromium-based browser profile.
-- **Web Dashboard ([VanJS](https://vanjs.org/))**: Local UI at
-  `http://localhost:8080` with views for cheats, account editing,
-  configuration, Search, and DevTools.
-- **Live State Sync**: WebSocket updates keep cheat state in sync without
-  polling.
-- **Value Monitor**: Track in-game values with history in the Web UI.
-- **Account Management**: Update account parameters and game attributes in
-  real time.
-- **Config Editor**: Edit `cheatConfig`, `startupCheats`, and injector options
-  with safe defaults and function helpers.
-- **Cross-Platform**: Windows, Linux (Steam Proton), and macOS (web mode only).
-- **Portable**: Runs from any directory; no game files modified.
+Get the newest version from the [latest release](https://github.com/Idleon-Injector/Idleon-Injector/releases/latest).
+Pick the file for your computer and unzip it into its own folder.
 
-## Installation
+| Computer        | File                                |
+| --------------- | ----------------------------------- |
+| Windows         | `InjectCheatsUI-Windows.zip`        |
+| Linux           | `InjectCheatsUI-Linux.tar.gz`       |
+| Mac, Apple chip | `InjectCheatsUI-macOS-arm64.tar.gz` |
+| Mac, Intel chip | `InjectCheatsUI-macOS-x64.tar.gz`   |
 
-### Prerequisites
+## Updating from 2.5.3
 
-- **Steam (Steam mode)**: The Steam client must be running.
-- **Legends of Idleon**: Installed via Steam or accessible in the web client.
-- **Chromium-based browser (Web mode)**
+2.5.3 and older won't offer new versions. They still look for updates on the old GitHub page, so update by hand this
+once:
 
-### Steps
+1. Download the latest release and unzip it into a new folder.
+2. Copy `config.custom.js` from your old injector folder into the new one. Your settings, startup cheats and pins
+   come with it.
 
-1. **Download**: Get the latest release from the [releases page](https://github.com/Idleon-Injector/Idleon-Injector/releases).
-2. **Extract**: Unzip to any folder.
-3. **Run**: Execute `InjectCheatsUI.exe`.
-4. **Setup**: On first run, a CLI wizard guides you through:
-    - Platform choice (Steam or Web).
-    - Path setup (if needed).
-    - In-Game UI Overlay toggle.
-    - Creates `config.custom.js` automatically.
+After that, the injector offers new versions itself.
 
-## Usage
+## How to use it
 
-1. Launch `InjectCheatsUI.exe`
-2. Steam mode auto-launches the game; web mode launches the configured browser
-   profile.
-3. Once the game loads, you can interact via the **Web UI** or the **Console**.
+1. Start the injector: `InjectCheatsUI.exe` on Windows, `InjectCheatsUI-linux` on Linux, `InjectCheatsUI-macos-arm64`
+   or `InjectCheatsUI-macos-x64` on a Mac.
+2. The first time, it asks two things in its window: Steam or web, and whether you want the menu inside the game.
+   Your answers are saved in `config.custom.js`.
+3. It starts the game for you, through Steam or in a browser such as Chrome, Edge or Brave.
+4. Open the menu at [http://localhost:8080](http://localhost:8080), or with the Cheats button inside the game.
 
-## Cheat List
+Ctrl+K searches pages, cheats and settings. Values save when you press Enter.
 
-- [Project Wiki Cheat List](https://github.com/Idleon-Injector/Idleon-Injector/wiki) - Full cheat command list for quick lookup.
+Steam works on Windows, and on Linux through Proton. On a Mac, use web. More in [Platforms](docs/platforms.md).
 
-### Web Interface
+## Questions and problems
 
-The recommended way to interact is via the [VanJS](https://vanjs.org/)-powered Web UI.
+Ask on Discord: [https://discord.gg/ySH2Rfk7SN](https://discord.gg/ySH2Rfk7SN)
 
-<img src="docs/UI.png" alt="Web UI Screenshot" width="600">
+Something broke? Tell us on Discord or [open an issue](https://github.com/Idleon-Injector/Idleon-Injector/issues/new/choose).
 
-- **URL**: [http://localhost:8080](http://localhost:8080)
-- **Capabilities**:
-    - Toggle cheats on/off.
-    - View active cheat status.
-    - Modify account configs.
-    - Save and monitor game values from Search.
-    - Review success/error activity without leaving the active view.
-    - Access Chrome DevTools.
-    - Change settings: each change saves to the config file and the running game.
+## Helping out
 
-### Command Line
+Start with the [Contributing Guide](CONTRIBUTING.md). New cheats and new game hooks need an approved issue first.
+To build and run it from source, see [Build and release](docs/build.md).
 
-Type commands directly into the console window. Autocomplete is provided by the game runtime.
-
-- Type `chromedebug` to open the DevTools URL.
-
-## Configuration
-
-The injector uses a hierarchical configuration system:
-
-- `config.js`: Default settings (do not modify).
-- `config.custom.js`: User overrides (optional).
-
-The injector validates `config.custom.js` for type errors (e.g., string where a function is expected). Invalid settings are logged and reverted to defaults.
-
-## Development
-
-Tech stack: Node.js + CDP backend, [VanJS](https://vanjs.org/) + VanX web UI,
-packaged with `@yao-pkg/pkg` (Node 24).
-
-To build the injector from source:
-
-```bash
-# Install dependencies
-npm install
-
-# Build cheats bundle (required for start/build)
-npm run build:cheats
-
-# Run from source
-npm run start
-
-# Build for Windows
-npm run build
-
-# Build for Linux (output: InjectCheatsUI-linux)
-npm run build-unix
-
-# Build for macOS (Intel output: InjectCheatsUI-macos-x64)
-npm run build-macos-x64
-
-# Build for macOS (Apple Silicon output: InjectCheatsUI-macos-arm64)
-npm run build-macos-arm64
-```
-
-The check runs formatting, validation and all tests (the same command runs on every pull request):
-
-```bash
-npm run check
-```
-
-## Documentation
-
-- [Architecture Map](docs/architecture.md) - Runtime boundaries and source entry points.
-- [Domain Language](docs/glossary.md) - Shared project terminology.
-- [Design Decisions](docs/decisions.md) - Choices, alternatives, and trade-offs.
-- [Build Guide](docs/build.md) - Building from source for all platforms.
-- [Cheats Guide](docs/cheats.md) - Usage safety and contributor entry points.
-- [CLI Reference](docs/cli.md) - Console commands and autocomplete.
-- [Configuration](docs/config.md) - Applying settings, saving overrides, and safety.
-- [Platforms](docs/platforms.md) - Steam, web, and OS-specific setup.
-
-## Contributing
-
-Want to contribute? Check out the [Contributing Guide](CONTRIBUTING.md).
-
-## Troubleshooting
-
-- **Game doesn't start**: Ensure Steam is running.
-- **Web target fails**: Verify `webUrl` and that a Chromium-based browser is available.
-- **Linux users**: If auto-launch fails, use the launch options provided in the
-  terminal output:
-  `PROTON_LOG=1 PROTON_NO_ESYNC=1 WINEDBG=fixme %command% --remote-debugging-port=32123`
+- [Architecture](docs/architecture.md): where things live.
+- [Domain language](docs/glossary.md): the project's words.
+- [Design decisions](docs/decisions.md): choices and why.
+- [Build and release](docs/build.md): building for every platform.
+- [Cheats](docs/cheats.md): using cheats safely, and adding one.
+- [Console](docs/cli.md): commands in the injector's window.
+- [Configuration](docs/config.md): settings and `config.custom.js`.
+- [Platforms](docs/platforms.md): Steam, web, and each system.
 
 ## License
 
