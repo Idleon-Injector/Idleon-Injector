@@ -167,6 +167,7 @@
             "getPartyMembers",
             "getServerVarLoad",
             "guildPointAdjust",
+            "messageQueue",
             "playButton",
             "setCompanionFollower",
             "swapCompanionOrder"

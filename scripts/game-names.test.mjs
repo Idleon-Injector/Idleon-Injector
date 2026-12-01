@@ -75,6 +75,7 @@ const GAME = [
     'm._customBlock_Gallery=\nfunction(d,b){if("GalleryBonusSystemON"==d)return b.h.Cards;return "}"}',
     "c.runLater=function(e,t){return e+t};",
     'q.h.OptionsListAccount=[];var z="SlabItemSort";',
+    "u.messageQueue=[];u.CAP=32;",
 ].join("");
 
 test("game lookup: each kind, including a line break between = and function", () => {
@@ -84,11 +85,13 @@ test("game lookup: each kind, including a line break between = and function", ()
         "behavior:runLater",
         "gga:OptionsListAccount",
         "clist:SlabItemSort",
+        "firebase:messageQueue",
     ]) {
         assert.ok(inGame(GAME, n), n);
     }
     assert.equal(inGame(GAME, "method:_customBlock_Missing"), false);
     assert.equal(inGame(GAME, "class:scripts.ActorEvents_1"), false);
+    assert.equal(inGame(GAME, "firebase:CAP"), false, "a number it keeps isn't a list");
 });
 
 test("fingerprint: the whole function, braces inside strings skipped", () => {

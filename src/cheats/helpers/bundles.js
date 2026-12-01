@@ -6,6 +6,7 @@
 
 import { gameContext, gga } from "../core/globals.js";
 import { knownBundles } from "../constants.js";
+import { getPetSprite } from "./petPictures.js";
 
 /**
  * The free inventory slots a pack needs. The game drops a pack without them: no items, and it isn't received
@@ -42,6 +43,11 @@ export const bundleSlots = {
     bon_l: 1,
     bon_s: 1,
     bon_v: 1,
+    // The starter packs ask for none, but with the cape slot taken and no free slot their cape replaces whatever
+    // sits in inventory slot 16 (ItemQuantity[15]=1, InventoryOrder[15]=cape). One free slot keeps that item.
+    bon_w: 1,
+    bon_x: 1,
+    bon_y: 1,
     ban_b: 2,
     ban_c: 2,
     ban_g: 1,
@@ -52,6 +58,12 @@ export const bundleSlots = {
     ban_o: 1,
 };
 
+/**
+ * The packs that put an outfit on the character in play: the game writes it over the worn one
+ * (EquipmentOrder[0][15]="EquipmentGown5"), which is lost.
+ */
+export const outfitBundles = new Set(["bon_x", "bon_y"]);
+
 /** The character in play's free inventory slots, counted as the game's OpenInvSpace does. */
 export function freeInventorySlots() {
     let free = 0;
@@ -61,8 +73,54 @@ export function freeInventorySlots() {
     return free;
 }
 
-// Where the game keeps a pack's picture (the gem shop's banner) in its files.
-const picturePath = (code) => `assets/data/${code}.png`;
+// The starter packs have no banner: their picture is their card in the game's offers menu, by its place there.
+const offerCards = { bon_w: 0, bon_x: 1, bon_y: 2 };
+
+// Where the game keeps a pack's picture (the gem shop's banner, or the offers menu's card) in its files.
+const picturePath = (code) =>
+    code in offerCards ? `assets/data/OffersBG${offerCards[code]}.png` : `assets/data/${code}.png`;
+
+// The offers menu (N.js, MenuType2 104) puts card n at 109+289n,27 with each pack's pet (CompanionDB 128, 38, 49):
+// grown 3x around its feet, which stand at 273, 270, 263 + its height, and at 1x by the items, at 270,404 / 540,390 /
+// 828,395. Below, those places are less the card's.
+const OFFER_PETS = [128, 38, 49];
+const OFFER_BIG_PET_FEET_Y = [296, 347, 306];
+const OFFER_SMALL_PET_AT = [
+    [161, 377],
+    [142, 363],
+    [141, 368],
+];
+
+/**
+ * A starter pack's card as the game's offers menu shows it: the card, its glow (the menu pulses it at 50 to 80%), its
+ * words, its pet big in the middle and small by the items, and the discount badge of the first two. The Buy button is
+ * left out, and the big pet, which walks about the card, stands in its middle. Before the game has loaded its monsters
+ * (character select), the card has no pets.
+ */
+function drawOfferCard(n, source) {
+    const glow = source(`assets/data/OffersBGb${n}.png`);
+    const canvas = document.createElement("canvas");
+    canvas.width = glow.width; // the card, without the room the menu leaves beside it
+    canvas.height = glow.height;
+    const pen = canvas.getContext("2d");
+    pen.imageSmoothingEnabled = false; // pixel art, grown like the game grows it
+    pen.drawImage(source(`assets/data/OffersBG${n}.png`), 0, 0);
+    pen.globalAlpha = 0.6;
+    pen.drawImage(glow, 0, 0);
+    pen.globalAlpha = 1;
+    pen.drawImage(source(`assets/data/OffersBGc${n}.png`), 0, 0);
+    const pet = getPetSprite(OFFER_PETS[n]);
+    if (pet) {
+        const [frame] = pet.canvases;
+        const { bounds, feet } = pet;
+        const middle = ((bounds.left + bounds.right) / 2) * 3;
+        const bigTop = OFFER_BIG_PET_FEET_Y[n] - feet.y * 3;
+        pen.drawImage(frame, canvas.width / 2 - middle, bigTop, frame.width * 3, frame.height * 3);
+        pen.drawImage(frame, ...OFFER_SMALL_PET_AT[n]);
+    }
+    if (n < 2) pen.drawImage(source(`assets/data/OffersD${n}.png`), 209, 66);
+    return canvas;
+}
 
 const getBundleMessages = () => {
     return gameContext["scripts.CustomMapsREAL"].GemPopupBundleMessages().h || {};
@@ -97,9 +155,9 @@ export function getAllBundles() {
  *
  * `picture`: the game has the pack's picture loaded, so getBundlePicture can hand it over. `notOutYet`: the game's
  * files have no picture for the pack (Robot Pack, game of 2026-11-21): the game lists it but doesn't sell it yet, and
- * buying it gives nothing but the received mark.
+ * buying it gives nothing but the received mark. `starter`: one of the offers menu's starter packs (its own tab).
  *
- * @returns {Array<{ code: string, name: string, owned: 0 | 1, slots: number, picture: boolean, notOutYet: boolean }>}
+ * @returns {Array<{ code: string, name: string, owned: 0 | 1, slots: number, picture: boolean, notOutYet: boolean, starter: boolean }>}
  *   `slots`: see bundleSlots
  */
 export function getBundleCatalog() {
@@ -114,13 +172,15 @@ export function getBundleCatalog() {
         slots: bundleSlots[code] ?? 0,
         picture: Boolean(loaded[picturePath(code)]),
         notOutYet: !assets.exists(picturePath(code)),
+        starter: code in offerCards,
     }));
 }
 
 /**
- * A pack's picture, read from the running game: the gem shop's banner for it (711x130 for most), as a PNG data URL.
- * Nothing is saved: the server hands it to the menu. The game loads every pack's banner with its other pictures at
- * start (checked 2026-11-27, character select and in play), so nothing has to open the gem shop.
+ * A pack's picture, read from the running game: the gem shop's banner for it (711x130 for most), or for a starter pack
+ * its offers menu card (268x446, see drawOfferCard), as a PNG data URL. Nothing is saved: the server hands it to the
+ * menu. The game loads every pack's banner and the offers menu's pictures with its other pictures at start (checked
+ * 2026-11-27 and 2026-12-01, character select and in play), so nothing has to open the gem shop.
  * Null for a code that isn't a known pack, a pack without a loaded picture, or an image the browser won't read back.
  * About 8 ms a picture (they're big), so the server hands them out one at a time.
  *
@@ -129,16 +189,20 @@ export function getBundleCatalog() {
  */
 export function getBundlePicture(code) {
     if (!knownBundles.some(([, known]) => known === code)) return null;
-    const image = gameContext["lime.utils.Assets"].getLibrary("default").cachedImages.h[picturePath(code)];
-    if (!image) return null;
+    const loaded = gameContext["lime.utils.Assets"].getLibrary("default").cachedImages.h;
+    const source = (path) => loaded[path].buffer.__srcCanvas ?? loaded[path].buffer.__srcImage;
+    if (!loaded[picturePath(code)]) return null;
     try {
+        if (code in offerCards) return drawOfferCard(offerCards[code], source).toDataURL("image/png");
+        const image = loaded[picturePath(code)];
         const canvas = document.createElement("canvas");
         canvas.width = image.width;
         canvas.height = image.height;
-        canvas.getContext("2d").drawImage(image.buffer.__srcCanvas ?? image.buffer.__srcImage, 0, 0);
+        canvas.getContext("2d").drawImage(source(picturePath(code)), 0, 0);
         return canvas.toDataURL("image/png");
     } catch {
-        // A disposed or tainted image (Steam's file:// page, if it ever taints one) shows the name instead.
+        // A disposed or tainted image (Steam's file:// page, if it ever taints one), or an offers picture the game
+        // hasn't loaded, shows the name instead.
         return null;
     }
 }

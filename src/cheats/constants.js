@@ -216,6 +216,10 @@ export const knownBundles = [
     ["Sweet And Lovely Pack", "bon_t"],
     ["Pot Of Gold Pack", "bon_u"],
     ["Kelp N Roll Pack", "bon_v"],
+    // The gem shop's three starter packs (its offers menu buys "bon_w", "bon_x", "bon_y").
+    ["Baby Troll Pack", "bon_w"],
+    ["Balloonfish Pack", "bon_x"],
+    ["Bubba the Seal Pack", "bon_y"],
     ["5th Birthday Bundle", "ban_a"],
     ["Time Traveler Pack", "ban_b"],
     ["Yolkmaster Pack", "ban_c"],

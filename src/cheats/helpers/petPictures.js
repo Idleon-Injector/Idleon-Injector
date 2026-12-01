@@ -44,7 +44,25 @@ function readIdle(key) {
         }
     }
     if (bounds.right <= bounds.left) return null;
-    return { canvases, bounds, durations: anim.durations.slice(0, count).map(Number) };
+    // `feet`: the point the game grows the pet around (its animation's origin, bottom middle).
+    const feet = { x: Number(anim.originX), y: Number(anim.originY) };
+    return { canvases, bounds, feet, durations: anim.durations.slice(0, count).map(Number) };
+}
+
+/**
+ * A pet's idle frames, the box they fill and its feet (see readIdle), read once per game session. Null for a pet with
+ * no picture; undefined while the game hasn't loaded its monsters yet.
+ *
+ * @param {number} id - the pet's index in CompanionDB
+ */
+export function getPetSprite(id) {
+    const key = String(cList.CompanionDB[id]?.[0]);
+    let pet = idleOf.get(key);
+    if (pet === undefined) {
+        pet = readIdle(key);
+        if (pet !== undefined) idleOf.set(key, pet);
+    }
+    return pet;
 }
 
 /**
@@ -60,13 +78,8 @@ function readIdle(key) {
  * @returns {{ png: string, width: number, height: number, durations: number[] } | null}
  */
 export function getPetPicture(id, idle = false) {
-    const key = String(cList.CompanionDB[id]?.[0]);
     try {
-        let pet = idleOf.get(key);
-        if (pet === undefined) {
-            pet = readIdle(key);
-            if (pet !== undefined) idleOf.set(key, pet);
-        }
+        const pet = getPetSprite(id);
         if (!pet) return null;
         const { left, top, right, bottom } = pet.bounds;
         const width = right - left;
