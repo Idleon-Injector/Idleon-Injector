@@ -127,29 +127,21 @@ const getBundleMessages = () => {
 };
 
 /**
- * Get all available bundles, merging known bundles with game data.
+ * Every pack the game has, in the order it added them: its gem shop popup's list (bun_a..bun_z, then bon_a.., then
+ * ban_a..), which is release order, then the offers menu's starter packs, which that list leaves out. A pack the game
+ * adds later is in it, named by its code until knownBundles has its name (the game keeps names only in its pictures).
  *
  * @returns {Array<[string, string]>} Array of [displayName, bundleCode] tuples
  */
 export function getAllBundles() {
-    const bundleMessages = getBundleMessages();
-    const allBundles = [...knownBundles];
-
-    for (const [key] of Object.entries(bundleMessages)) {
-        if (key === "Blank") continue;
-        if (!allBundles.some((bundle) => bundle[1] === key)) {
-            allBundles.push(["Unknown", key]);
-        }
-    }
-
-    return allBundles;
+    const names = new Map(knownBundles.map(([name, code]) => [code, name]));
+    const codes = Object.keys(getBundleMessages()).filter((code) => code !== "Blank");
+    for (const code of Object.keys(offerCards)) if (!codes.includes(code)) codes.push(code);
+    return codes.map((code) => [names.get(code) ?? `New pack (${code})`, code]);
 }
 
 /**
- * Return the current bundle catalog with live ownership flags.
- *
- * The page intentionally displays only manually named entries from knownBundles.
- * Live discovery remains available through getAllBundles() for autocomplete.
+ * Return the current bundle catalog with live ownership flags, in getAllBundles' order.
  * Ownership is intentionally read-only here: buying is handled by the existing
  * game/Firebase cheat flow.
  *
@@ -165,7 +157,7 @@ export function getBundleCatalog() {
     const assets = gameContext["lime.utils.Assets"];
     const loaded = assets.getLibrary("default").cachedImages.h;
 
-    return knownBundles.map(([name, code]) => ({
+    return getAllBundles().map(([name, code]) => ({
         code,
         name,
         owned: Number(bundlesReceived[code]) === 1 ? 1 : 0,
@@ -188,7 +180,7 @@ export function getBundleCatalog() {
  * @returns {string | null}
  */
 export function getBundlePicture(code) {
-    if (!knownBundles.some(([, known]) => known === code)) return null;
+    if (!getAllBundles().some(([, known]) => known === code)) return null;
     const loaded = gameContext["lime.utils.Assets"].getLibrary("default").cachedImages.h;
     const source = (path) => loaded[path].buffer.__srcCanvas ?? loaded[path].buffer.__srcImage;
     if (!loaded[picturePath(code)]) return null;

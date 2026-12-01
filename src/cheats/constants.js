@@ -167,7 +167,8 @@ export const blacklist_gga = new Set([
     "dummyMonsterTYPE",
 ]);
 
-// Known gem shop bundles: [displayName, bundleCode]
+// The gem shop packs' names: [displayName, bundleCode]. The game keeps them only in its pictures; which packs exist,
+// and their order, come from the game (getAllBundles in helpers/bundles.js).
 export const knownBundles = [
     ["Lava Supporter Pack", "bun_a"],
     ["New Year Supporter Pack", "bun_b"],
@@ -233,6 +234,8 @@ export const knownBundles = [
     ["Alpha Omega Pack", "ban_k"],
     ["Imperial Power Pack", "ban_l"],
     ["Pack of Magnificence", "ban_m"],
+    ["Halloween Pack", "ban_n"],
+    ["Cathie's Big Day Pack", "ban_o"],
 ];
 
 // Item types to exclude from bulk commands (invalid or problematic types)
