@@ -105,7 +105,8 @@ const IN_GAME = {
     class: (g, x) => g.includes(`["${x}"]=`),
     method: (g, x) => functionAt(g, x) >= 0,
     behavior: (g, x) => functionAt(g, x) >= 0,
-    firebase: (g, x) => functionAt(g, x) >= 0 || functionAt(g, x, ":") >= 0,
+    // A function, or a list it keeps (u.messageQueue=[]).
+    firebase: (g, x) => functionAt(g, x) >= 0 || functionAt(g, x, ":") >= 0 || g.includes(`.${x}=[]`),
     clist: (g, x) => g.includes(`"${x}"`) || includesName(g, `.${x}`),
     gga: (g, x) => g.includes(`"${x}"`) || includesName(g, `.h.${x}`),
 };

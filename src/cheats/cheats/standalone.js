@@ -14,7 +14,7 @@ import { firebase, itemDefs, monsterDefs, events, gga, cList } from "../core/glo
 import { deepCopy } from "../utils/deepCopy.js";
 import { dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
-import { bundleSlots, freeInventorySlots } from "../helpers/bundles.js";
+import { bundleSlots, freeInventorySlots, outfitBundles } from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
 
 // The OG-drop function that we all love
@@ -456,10 +456,21 @@ defineCheat({
         // The pack's items go to the character in play; at character select there is none (each command of a Buy
         // all asks again, as the page only checks once before it starts).
         characterInPlay();
+        // Packs sent but not given yet (the game takes its message queue on its next frame, later while it's
+        // paused, so a Buy all can send several first) will take their slots and put their outfit on before this one.
+        const queued = firebase.messageQueue
+            .filter(([, kind]) => kind === "SERVER_ITEM_BUNDLE")
+            .map(([, , sent]) => sent);
         // Without the free slots it needs, the game drops the pack (see bundleSlots).
         const slots = bundleSlots[code];
-        if (slots && freeInventorySlots() < slots)
-            throw new Error(`Needs ${slots} free inventory slot${slots === 1 ? "" : "s"}.`);
+        const taken = queued.reduce((sum, sent) => sum + (bundleSlots[sent] ?? 0), 0);
+        if (slots && freeInventorySlots() - taken < slots)
+            throw new Error(`Needs ${slots + taken} free inventory slot${slots + taken === 1 ? "" : "s"}.`);
+        if (
+            outfitBundles.has(code) &&
+            (gga.EquipmentOrder[0][15] !== "Blank" || queued.some((sent) => outfitBundles.has(sent)))
+        )
+            throw new Error("Take off the outfit first, or it's lost.");
 
         firebase.addToMessageQueue("SERVER_CODE", "SERVER_ITEM_BUNDLE", code);
         return `${code} has been sent!`;

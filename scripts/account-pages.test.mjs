@@ -598,6 +598,62 @@ test("bundles: a buy is refused without the free inventory slots the game needs"
     }
 });
 
+// The gem shop's starter packs (Baby Troll, Balloonfish, Bubba the Seal) weren't listed. Two of them put an outfit on
+// over the worn one, and with the cape slot taken and no free slot the cape replaces inventory slot 16's item.
+test("bundles: the starter packs are listed; a buy is refused over a worn outfit or without a free slot", async () => {
+    const { getBundleCatalog } = await importRepo("src/cheats/helpers/bundles.js");
+    const { firebase } = await importRepo("src/cheats/core/globals.js");
+    await importRepo("src/cheats/cheats/standalone.js");
+    const { cheats } = await importRepo("src/cheats/core/registration.js");
+    const listed = getBundleCatalog().filter(({ code }) => ["bon_w", "bon_x", "bon_y"].includes(code));
+    assert.deepEqual(
+        listed.map(({ code, name, slots, notOutYet }) => [code, name, slots, notOutYet]),
+        [
+            // No banner: the offers menu card is its picture, so it is on sale.
+            ["bon_w", "Baby Troll Pack", 1, false],
+            ["bon_x", "Balloonfish Pack", 1, false],
+            ["bon_y", "Bubba the Seal Pack", 1, false],
+        ]
+    );
+    const sent = [];
+    firebase.addToMessageQueue = (...args) => sent.push(args);
+    const keys = ["InventorySlotsOwned", "InventoryOrder", "ItemQuantity", "EquipmentOrder"];
+    const saved = keys.map((key) => [key, gga[key]]);
+    const equipment = Array(16).fill("Blank");
+    gga.EquipmentOrder = [equipment];
+    gga.InventorySlotsOwned = 2;
+    gga.InventoryOrder = ["Copper", "Copper"];
+    gga.ItemQuantity = [5, 5];
+    try {
+        assert.throws(() => cheats.buy.fn(["bon_w"]), { message: "Needs 1 free inventory slot." });
+        gga.InventoryOrder = ["Copper", "Blank"];
+        gga.ItemQuantity = [5, 0];
+        equipment[15] = "EquipmentGown2";
+        assert.throws(() => cheats.buy.fn(["bon_x"]), { message: "Take off the outfit first, or it's lost." });
+        assert.throws(() => cheats.buy.fn(["bon_y"]), { message: "Take off the outfit first, or it's lost." });
+        assert.deepEqual(sent, [], "nothing was sent");
+        cheats.buy.fn(["bon_w"]); // no outfit in it
+        equipment[15] = "Blank";
+        cheats.buy.fn(["bon_y"]);
+        assert.deepEqual(sent, [
+            ["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bon_w"],
+            ["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bon_y"],
+        ]);
+        // Balloonfish sent, not given yet (the game paused): it takes the free slot and puts its outfit on first.
+        firebase.messageQueue.push(["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bon_x"]);
+        assert.throws(() => cheats.buy.fn(["bon_w"]), { message: "Needs 2 free inventory slots." });
+        gga.InventoryOrder = ["Blank", "Blank"];
+        gga.ItemQuantity = [0, 0];
+        assert.throws(() => cheats.buy.fn(["bon_y"]), { message: "Take off the outfit first, or it's lost." });
+        cheats.buy.fn(["bon_w"]);
+        assert.equal(sent.length, 3);
+    } finally {
+        firebase.messageQueue.length = 0;
+        for (const [key, value] of saved) value === undefined ? delete gga[key] : (gga[key] = value);
+        delete firebase.addToMessageQueue;
+    }
+});
+
 test("bundles: a pack the game didn't give says the free slots it needs, not a time-out", async () => {
     const received = gga.BundlesReceived.h;
     const before = received.bun_b;
