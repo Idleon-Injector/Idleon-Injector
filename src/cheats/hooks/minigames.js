@@ -21,6 +21,7 @@
  *
  * Also here, because it hooks Poing's method: wide nogamingpop (ActorEvents_577) - hides the gaming popups.
  * And w5 instantnuggets (ActorEvents_577 and runLater) - the shovel's nugget rolls all at once.
+ * And wide mtx (ActorEvents_670, beside the event hooks) - extra event plays cost no gems.
  */
 
 import { cheatState, cheatConfig } from "../core/state.js";
@@ -348,6 +349,26 @@ defineHook(
         }
 
         return base;
+    }
+);
+
+// wide mtx: extra event plays (600, 1200, 1800 or 3500 gems, once a day) cost nothing.
+// Around: the game checks for the gems and takes them inside this click handler, so the player's gems are topped up to
+// 3500 only while it runs and put back after. ponytail: put back unconditionally; the extra plays are the only gem write.
+defineHook(
+    { id: "wide.mtx", target: () => events(670).prototype, method: "_event_OwlEvent", around: true },
+    (callOriginal) => {
+        // OptionsListAccount[325]: event plays left; [326]: 1 once extra plays were bought today. The game sells
+        // extra plays only when both are 0.
+        const ola = gga.OptionsListAccount;
+        if (!cheatState.wide.mtx || ola[325] !== 0 || ola[326] !== 0) return callOriginal();
+        const gems = gga.GemsOwned;
+        gga.GemsOwned = Math.max(gems, 3500);
+        try {
+            return callOriginal();
+        } finally {
+            gga.GemsOwned = gems;
+        }
     }
 );
 

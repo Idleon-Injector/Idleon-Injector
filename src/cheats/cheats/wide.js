@@ -28,7 +28,7 @@ defineCheat({
     subcheats: [
         { name: "storagecap", message: "uncapped storage stacks; pauses Atom Collider conversion" },
         { name: "gembuylimit", message: "set max gem item purchases", configurable: true },
-        { name: "mtx", message: "gem shop cost nullification" },
+        { name: "mtx", message: "gem costs nullified: gem shop, Killroy Airhorn, extra event plays" },
         { name: "post", message: "post cost nullification" },
         { name: "guild", message: "guild cost nullification" },
         { name: "task", message: "task cost nullification" },

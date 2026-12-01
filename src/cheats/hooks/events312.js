@@ -3,6 +3,8 @@
  *
  * - Talent preset reset anywhere
  * - Card drop labels for nomore matches
+ *
+ * Also here, because it hooks the same drawString: wide mtx shows the event's extra plays price as 0.
  */
 
 import { cheatConfig, cheatState, nomoreBlocks } from "../core/state.js";
@@ -63,5 +65,15 @@ defineHook(
 
         // Keep the native chance font (white), distinct from the filter page's red FILTERED OUT glyph.
         return callOriginal(["FILTERED OUT", x - 5, y]);
+    }
+);
+
+// Around: the event's Buy Extra Plays panel draws its gem price from a fixed list; with wide mtx it reads 0.
+defineHook(
+    { id: "wide.mtx", target: () => bEngine.g, method: "drawString", around: true },
+    function (callOriginal, text, x, y) {
+        if (!cheatState.wide.mtx || x !== 25 || y !== 243 || !/^Cost:_\d+虔$/.test(text)) return callOriginal();
+        // 虔 is the gem icon in the game's font.
+        return callOriginal(["Cost:_0虔", x, y]);
     }
 );
