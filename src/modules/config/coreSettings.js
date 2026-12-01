@@ -48,7 +48,7 @@ module.exports = {
         browserUserDataDir: { default: "", description: "Browser user data dir for web injection (optional)" },
         pinnedCheats: {
             default: [],
-            description: "Cheats pinned to My cheats on Home. The pin on any cheat row adds and removes them",
+            description: "Cheats pinned to Home. The pin on any cheat row adds and removes them",
         },
         gameExePath: {
             example: "C:/Path/To/LegendsOfIdleon.exe",

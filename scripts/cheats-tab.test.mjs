@@ -15,7 +15,7 @@ await store.loadCheats();
 const { Cheats } = await importRepo("src/ui/components/views/Cheats.js");
 const { CHEAT_NAMES } = await importRepo("src/ui/menu/cheatNames.js");
 const { CATEGORY_ORDER } = await importRepo("src/ui/state/constants.js");
-const { isPageCheat } = await importRepo("src/ui/menu/pageCheats.js");
+const { isPageCheat, PAGE_RUNS } = await importRepo("src/ui/menu/pageCheats.js");
 const { valueCommandOf } = await importRepo("src/ui/menu/valueCommands.js");
 
 const text = (node) =>
@@ -74,9 +74,10 @@ test("every cheat of the area is one row: its short name, its command small unde
 
 test("the short names are real cheats of the area, on one line, and a cheat that takes a value has its hint", () => {
     for (const [command, { label }] of Object.entries(CHEAT_NAMES)) {
+        // A cheat a page runs itself ("wide attire") has no row here, but Home lists it when it's on.
         assert.ok(
-            area.some((cheat) => cheat.value === command),
-            `${command} is a cheat of the Cheats area`
+            area.some((cheat) => cheat.value === command) || command in PAGE_RUNS,
+            `${command} is a cheat of the Cheats area, or one a page runs`
         );
         assert.ok(label.length <= 30, `"${label}" fits on one line`);
     }

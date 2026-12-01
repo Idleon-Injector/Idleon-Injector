@@ -21,6 +21,8 @@ export const CHEAT_NAMES = {
     "wide giant": { label: "Always giant mobs" },
     "wide plunderous": { label: "Always plunderous mobs" },
     "wide autoboss": { label: "Reload beaten boss maps" },
+    // Run by the Attire Rack page (no row in the Cheats area); Home lists it while it is on.
+    "wide attire": { label: "Attire Rack bonuses" },
 
     // Multipliers
     "multiply damage": { label: "Damage", hint: "times" },

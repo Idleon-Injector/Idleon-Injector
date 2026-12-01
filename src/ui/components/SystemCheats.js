@@ -9,7 +9,7 @@
  * per cheat with its short label first and its command small under it (`RowTitles`), the one on/off switch
  * (`StateSwitch`), and a cheat's settings in the row it opens (`row-opener`, `row-detail`) as the shared value rows
  * (`EditableNumberRow`), an on/off setting with the same switch. A switch runs the cheat the way the Cheats area does
- * (`store.executeCheat`), so it is on until the injector restarts; a cheat turned on here arrives in Home's My cheats,
+ * (`store.executeCheat`), so it is on until the injector restarts; a cheat turned on here arrives in Home's Active list,
  * whose autostart keeps it on at every start. A command (a reset, an unlock) gets a Run
  * button instead, with a field when it takes a value.
  */
@@ -174,37 +174,40 @@ const ValueField = (cheat) =>
 export const PIN_FAILED = "Couldn't save the pin. Try again.";
 
 /**
- * The pin that keeps a cheat in Home's My cheats (menu/pins.js). It rests hidden in its own room before the controls
+ * The pin that keeps a cheat in Home's Pinned list (menu/pins.js). It rests hidden in its own room before the controls
  * (nothing moves when it shows), shows while the row is pointed at or the pin has keyboard focus, and stays once pinned.
- * A save that fails is said on the row (`say`).
+ * A save that fails is said on the row (`say`). `onPin` hears a press and its save (Home's Pinned keeps the row in place until the save answers).
  */
-const PinButton = (command, label, { said, say, clear }) =>
+const PinButton = (command, label, { said, say, clear }, onPin) =>
     withTooltip(
         button(
             {
                 type: "button",
                 class: () => `cheat-pin${isPinned(command) ? " is-pinned" : ""}`,
                 "aria-pressed": () => String(isPinned(command)),
-                "aria-label": `Pin ${label} to My cheats`,
-                onclick: () =>
-                    setPinned(command, !isPinned(command)).then(
+                "aria-label": `Pin ${label} to Home`,
+                onclick: () => {
+                    const saved = setPinned(command, !isPinned(command)).then(
                         () => said.val?.text === PIN_FAILED && clear(),
                         () => say("failed", PIN_FAILED)
-                    ),
+                    );
+                    onPin?.(command, saved);
+                },
             },
             Icons.Pin()
         ),
-        () => (isPinned(command) ? "Unpin" : "Pin to My cheats")
+        () => (isPinned(command) ? "Unpin" : "Pin to Home")
     );
 
 /**
  * A cheat: its label and its command, then what it takes: a switch for an on/off cheat, a Run button
  * for a command, and a field first when it takes a value. A cheat with settings opens them under it from its name.
  * What a press did, or why it couldn't, is said under the command. Shared with the Cheats area (views/Cheats.js), where
- * a `dangerous` cheat's Run asks "Click again" first, and with Home's My cheats, which leaves out the pin (`pin`), adds
- * its tags (`extra`) and its own classes (`rowClass`).
+ * a `dangerous` cheat's Run asks "Click again" first, and with Home's lists: Active leaves out the pin (`pin`) and adds
+ * its Autostart (`extra`, given the row's own `said`, `say` and `clear`, so its failure is said on its row), Pinned hears
+ * its pin's press (`onPin`), and both add their own classes (`rowClass`).
  */
-export const CheatRow = (cheat, { openId, config, pin = true, extra = null, rowClass = () => "" }) => {
+export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, extra = null, rowClass = () => "" }) => {
     const { said, say, clear } = useSaid();
     const isOpen = () => openId.val === cheat.cheat;
     // Made again when the row learns it has settings (it then opens them), so the words never move between parents.
@@ -311,7 +314,7 @@ export const CheatRow = (cheat, { openId, config, pin = true, extra = null, rowC
         controls: () =>
             div(
                 { class: "system-cheats__controls" },
-                pin ? PinButton(cheat.cheat, cheat.label, { said, say, clear }) : null,
+                pin ? PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin) : null,
                 field,
                 fields?.element,
                 kind.val === "toggle"
@@ -328,8 +331,8 @@ export const CheatRow = (cheat, { openId, config, pin = true, extra = null, rowC
                       : null
             ),
     });
-    // My cheats puts its tags on a line of their own under the cheat, before its settings.
-    if (extra) row.append(extra);
+    // Home's lists put their tag at the end of the command line, before the settings.
+    if (extra) row.append(extra({ said, say, clear }));
     row.append(
         div({ class: "row-detail", hidden: () => !isOpen() }, () => {
             const { settings, more } = found();

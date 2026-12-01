@@ -701,338 +701,149 @@
     color: var(--c-text-muted);
 }
 
-/* ============ HOME (concept B): each world its own card; My cheats as the column beside them ============ */
-/* The whole page scrolls, like a page; the header and the cards go by, My cheats stays. */
+/* ============ HOME: the player's cheats as two lists, Active and Pinned (HomeLists.js) ============ */
+/* At the Cheats area's width, in the pages' frame (Pages.js); the whole page scrolls. */
+#home-tab {
+    --page-measure: 60rem;
+}
 .viewport #home-tab.active {
     display: block;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-bottom: 32px;
 }
-.viewport .home-b .account-header,
-.viewport.home-wide .menu-top__row {
-    max-width: none;
-}
-.home-b .home-frame {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-/* Beside: the worlds take what's left, My cheats a column of its own that stays in view. */
-.home-b.has-side .home-frame {
+/* Side by side while each list keeps 22rem; stacked, Active first, below that. Each list is as tall as its rows. */
+.home-lists {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(18rem, 27%, 22rem);
-    column-gap: 24px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 20px 24px;
     align-items: start;
-}
-.viewport .home-b .my-cheats.is-side {
-    position: sticky;
-    top: 16px;
-    left: auto;
-    width: auto;
-    max-height: calc(var(--home-h, 100vh) - 40px);
-}
-.viewport .home-b .my-cheats.is-folded {
-    order: -1;
-    max-width: none;
-    margin: 0;
-}
-
-/* The cards flow down as many columns as the width holds, each card whole in its column. */
-.home-worlds {
-    column-width: 20rem;
-    column-gap: 16px;
-}
-.world-card {
-    position: relative;
-    display: inline-block;
-    width: 100%;
-    margin: 0 0 16px;
-    vertical-align: top;
-    break-inside: avoid;
-    border-radius: var(--radius-group);
-    background: var(--c-void-soft);
-    box-shadow: var(--shadow-panel);
-}
-/* The card's edge: the hairline for Account and Classes, a world's own colour, low, for a world. */
-.world-card::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border: 1px solid var(--c-border);
-    border-radius: inherit;
-    pointer-events: none;
-}
-/* Lumi (2026-11-28): one flat line per card, a little thicker and calmer than the world's colour itself. */
-.world-card[class*="-world-tab"]::before {
-    border: 2px solid var(--world-line, var(--world-color));
-}
-
-/* The head: the code on the header's tile, the name a step bigger, where it is under it; it opens the world's list. */
-.world-card__head {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-    padding: 16px 14px 14px 16px;
-    border: 0;
-    border-radius: var(--radius-group) var(--radius-group) 0 0;
-    background: none;
-    font-family: var(--font-display);
-    text-align: left;
-    cursor: pointer;
-}
-/* The code as the sidebar draws it: plain text in its world's colour, nothing around it. */
-.world-card__tile {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    min-width: 32px;
-    height: 32px;
-    font-family: var(--font-mark);
-    font-size: 1.125rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    color: var(--world-color, var(--c-text-muted));
-}
-/* The world's colour, very low, washing the tile, and its edge: the page header's tile, said once per card. */
-.world-card__tile::before,
-.world-card__tile::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    transition: opacity var(--dur-hover) var(--ease-soft);
-}
-.world-card__tile::before {
-    background: var(--world-color, transparent);
-    opacity: 0;
-}
-.world-card__tile::after {
-    display: none;
-}
-.world-card__tile svg {
-    position: relative;
-    width: 22px;
-    height: 22px;
-}
-.world-card__words {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-.world-card__label {
-    font-size: 1.1875rem;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: -0.015em;
-    color: #ffffff;
-}
-.world-card__name {
-    margin-top: 2px;
-    font-size: 0.8125rem;
-    line-height: 1.3;
-    color: var(--c-text-muted);
-}
-.world-card.is-unmoved .world-card__label {
-    color: var(--c-text-muted);
-}
-.world-card__open {
-    display: flex;
-    margin-left: auto;
-    color: var(--world-color, var(--c-text-muted));
-    opacity: 0;
-    transform: translateX(-4px);
-    transition:
-        opacity var(--dur-hover) var(--ease-soft),
-        transform var(--dur-hover) var(--ease-soft);
-}
-.world-card__open svg {
-    width: 18px;
-    height: 18px;
-}
-.world-card__head:hover .world-card__tile::before {
-    opacity: 0.18;
-}
-.world-card__head:hover .world-card__open,
-.world-card__head:focus-visible .world-card__open {
-    opacity: 1;
-    transform: none;
-}
-
-/* The systems: an index of lines set into the card (the tray's ground), in as many columns as the card holds. No lines between them: spacing alone splits the rows. */
-.world-card__systems {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
-    gap: 2px 4px;
-    margin: 0 8px 8px;
-    padding: 6px;
-    border-radius: 10px;
-    background: var(--c-tray);
-}
-.world-card__system {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    height: 36px;
-    padding: 0 8px 0 10px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    font-family: var(--font-display);
-    font-size: 0.9375rem;
-    font-weight: 500;
-    color: var(--c-text-main);
-    text-align: left;
-    cursor: pointer;
-    transition:
-        color var(--dur-hover) var(--ease-soft),
-        background-color var(--dur-hover) var(--ease-soft);
-}
-.world-card__system-name {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-/* Pointed at: the row takes a soft solid fill of its world, and an arrow comes in. */
-.world-card__arrow {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    margin-left: auto;
-    color: var(--world-color, var(--c-accent));
-    opacity: 0;
-    transform: translateX(-4px);
-    transition:
-        opacity var(--dur-hover) var(--ease-soft),
-        transform var(--dur-hover) var(--ease-soft);
-}
-.world-card__system:hover {
-    color: #ffffff;
-    background: var(--world-fill, var(--c-panel-hover));
-}
-.world-card__system:hover .world-card__arrow,
-.world-card__system:focus-visible .world-card__arrow {
-    opacity: 1;
-    transform: none;
-}
-.world-card__head:active .world-card__tile,
-.world-card__system:active .world-card__system-name {
-    transform: scale(0.97);
-}
-.world-card__head:focus-visible,
-.world-card__system:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: -2px;
-}
-.world-card__none {
-    margin: 0;
-    padding: 0 16px 16px 74px;
-    font-size: 0.8125rem;
-    color: var(--c-text-muted);
-}
-
-@media (max-width: 760px) {
-    .home-worlds {
-        column-width: auto;
-        column-count: 1;
-    }
-    .world-card__head {
-        padding: 14px 12px 12px 14px;
-    }
-    .world-card__systems {
-        grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
-    }
+    max-width: var(--page-measure);
 }
 
 /*
- * My cheats: the page cheats panel's group, header and rows (system-cheats.css), one list A to Z. Under the title one
- * line says how cheats get here. Each row is a page's cheat row with two tags on its command line, Pin and Autostart:
- * off, faint words in an outline; on, lavender words on the well's fill.
+ * A row is a page's cheat row on two lines: the name with the switch at the row's right edge, then the command with the
+ * list's one tag (Autostart or Pin) at the right edge under the switch. A cheat with settings has its arrow right after
+ * its name. A cheat that takes one value has its field before the switch, as in a page's cheats panel; one that takes a
+ * pick (a chip, a pack) has its fields on a line of their own under it.
  */
-.viewport .my-cheats.is-side .account-section__header {
-    min-height: 0;
-    padding-bottom: 4px;
-    border-bottom: 0;
-}
-/* Folded and open: the line opens the list in place and the page scrolls it, never a box of its own. */
-.viewport .home-b .my-cheats.is-folded .system-cheats__rows {
-    max-height: none;
-    overflow: visible;
-}
-.viewport .my-cheats.is-folded .my-cheats__hint {
-    padding-top: 12px;
-}
-.viewport .my-cheats__hint {
-    margin: 0;
-    padding: 0 16px 13px;
-    border-bottom: 1px solid var(--c-hairline);
-    font-family: var(--font-display);
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    color: var(--c-text-muted);
-}
-.viewport .my-cheats__hint[hidden] {
-    display: none;
-}
-.viewport .my-cheats .my-cheats__body {
-    padding-bottom: 4px;
-}
-.my-cheats__list {
-    display: flex;
-    flex-direction: column;
-}
-/*
- * A row is two lines: the name with the switch at the row's end, then the command with the Pin and Autostart pair at
- * the row's end, so the switch's right edge and the pair's are one line down the list. The pair has a fixed width
- * (--tags-w, whole pixels, so the edges land on the same pixel). A cheat with settings has its arrow right after its
- * name. A cheat that takes a value has its field and switch on a third line, the switch at the row's end too.
- */
-.viewport .my-cheats .my-cheat.account-row {
-    --tags-w: 7.75rem;
-    --switch-w: 38px;
+.viewport .home-list .my-cheat.account-row {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--switch-w);
-    gap: 0 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
     align-items: start;
     padding-top: 11px;
     padding-bottom: 11px;
 }
-.viewport .my-cheats .my-cheat + .my-cheat {
+.viewport .home-list .my-cheat + .my-cheat {
     border-top: 1px solid var(--c-hairline);
 }
 /* One list, no stripes: the hairline parts the rows. */
-.viewport .my-cheats .tabbed-list__body .my-cheat.account-row:nth-child(n) {
+.viewport .home-list .tabbed-list__body .my-cheat.account-row:nth-child(n) {
     background: transparent;
 }
 /* Pointed at, the row lights like a page's row; a click leaves no fill behind (focus alone doesn't light it). */
-.viewport .my-cheats .tabbed-list__body .my-cheat.account-row:hover {
+.viewport .home-list .tabbed-list__body .my-cheat.account-row:hover {
     background: var(--c-panel-hover);
 }
-/* The text runs up to the switch's column, 10px short of it. */
-.viewport .my-cheats .my-cheat > .account-row__info {
+.viewport .home-list .my-cheat > .account-row__info {
     grid-area: 1 / 1 / 3 / 2;
     min-width: 0;
     margin: 0;
 }
-.viewport .my-cheats .my-cheat > .account-row__controls {
+.viewport .home-list .my-cheat > .account-row__controls {
     grid-area: 1 / 2;
+    justify-self: end;
     margin: 0;
 }
+/* Autostart: the menu's drawn checkbox (Value search's keys), small, its word after the box, ending where the switch
+   ends. No fill under it: the row's own hover is the only light. */
+.viewport .home-list .my-cheat > .my-auto {
+    grid-area: 2 / 2;
+    justify-self: end;
+    align-self: end;
+    gap: 6px;
+    min-height: 22px;
+    padding: 0;
+    border-radius: 0;
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--c-text-faint);
+    white-space: nowrap;
+    /* A touch lower (Lumi): off the switch, its word on the command's line. */
+    transform: translateY(2px);
+}
+.viewport .home-list .my-cheat > .my-auto:hover,
+.viewport .home-list .my-cheat > .my-auto:focus-within {
+    background: transparent;
+    color: var(--c-text-body);
+}
+.viewport .home-list .my-cheat > .my-auto.checked {
+    color: var(--c-text-body);
+}
+.viewport .home-list .my-auto input[type="checkbox"] {
+    flex-basis: 14px;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+}
+.viewport .home-list .my-auto input[type="checkbox"]:checked {
+    background-size: 10px 10px;
+}
+.viewport .home-list .my-auto input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+}
+.viewport .home-list .my-auto input[type="checkbox"]:disabled,
+.viewport .home-list .my-auto input[type="checkbox"]:disabled + .key-checkbox-label {
+    cursor: default;
+    opacity: 0.55;
+}
+.viewport .home-list .my-cheat > .my-auto .key-checkbox-label {
+    overflow: visible;
+}
+/* Pinned: the row's pin is how it's unpinned, so it shows only while the row is pointed at or has keyboard focus, in
+   its own room before the switch (nothing moves when it shows). */
+.viewport .home-pinned .my-cheat .cheat-pin.is-pinned {
+    opacity: 0;
+}
+.viewport .home-pinned .my-cheat:hover .cheat-pin.is-pinned,
+.viewport .home-pinned .cheat-pin.is-pinned:focus-visible {
+    opacity: 1;
+}
+.viewport .home-pinned .my-cheat .cheat-pin {
+    margin: -3px 0;
+}
+/* A pick's row has no switch on its name's line: its pin sits there, at the row's right edge, not before the fields. */
+.viewport .home-pinned .my-cheat.system-cheats__row--value .cheat-pin {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    margin: 0;
+}
+/* On a phone a one-value row's field and switch are a line of their own: its pin sits on the name's line the same way. */
+@media (max-width: 560px) {
+    .viewport .home-pinned .my-cheat.system-cheats__row--field .cheat-pin {
+        position: absolute;
+        top: 8px;
+        right: 10px;
+        margin: 0;
+    }
+}
+.viewport .home-list .my-cheat > .row-detail {
+    grid-area: 4 / 1 / 5 / 3;
+}
 /* A cheat with settings: the whole text opens it, and its arrow follows the name's last word. */
-.viewport .my-cheats .my-cheat > .account-row__info .row-opener {
+.viewport .home-list .my-cheat > .account-row__info .row-opener {
     align-items: flex-start;
     min-height: 0;
 }
-.viewport .my-cheats .my-cheat > .account-row__info .row-opener::after {
+.viewport .home-list .my-cheat > .account-row__info .row-opener::after {
     display: none;
 }
-.viewport .my-cheats .my-cheat > .account-row__info .row-opener .account-row__bonus::after {
+.viewport .home-list .my-cheat > .account-row__info .row-opener .account-row__bonus::after {
     content: "";
     display: inline-block;
     width: 6px;
@@ -1043,82 +854,55 @@
     vertical-align: middle;
     transform: translateY(-3px) rotate(45deg);
 }
-.viewport .my-cheats .my-cheat > .account-row__info .row-opener[aria-expanded="true"] .account-row__bonus::after {
+.viewport .home-list .my-cheat > .account-row__info .row-opener[aria-expanded="true"] .account-row__bonus::after {
     transform: translateY(1px) rotate(-135deg);
 }
-/* The command line is as tall as a tag, so its words and the tags share a middle; it wraps 8px before the pair, which
-   reaches past the switch and its gap into the text's column. */
-.viewport .my-cheats .my-cheat > .account-row__info .account-row__name,
-.viewport .my-cheats .my-cheat > .account-row__info .system-cheats__said {
-    padding-right: calc(var(--tags-w) - var(--switch-w) - 10px + 8px);
-}
-.viewport .my-cheats .my-cheat > .account-row__info .account-row__name {
+/* The command line is as tall as the tag, so its words and the tag share a middle. */
+.viewport .home-list .my-cheat > .account-row__info .account-row__name {
     display: block;
     min-height: 22px;
     line-height: 22px;
 }
-/* Placed in the command line's area without sizing it; Pin and Autostart sit at the pair's two ends. */
-.viewport .my-cheats .my-cheat > .my-cheat__tags {
-    position: absolute;
-    grid-area: 2 / 1 / 3 / 3;
-    /* The tags have no outline, so their words, not their 7px padding, end where the switch does. */
-    right: -7px;
-    bottom: 0;
-    width: var(--tags-w);
-    justify-content: space-between;
+/* One value: the field (32px) sits on the name's line without making it taller, so the tag stays on the command's. */
+.viewport .home-list .my-cheat.system-cheats__row--field > .account-row__controls {
+    margin-top: -5px;
+    margin-bottom: -5px;
 }
-.viewport .my-cheats .my-cheat > .row-detail {
-    grid-area: 4 / 1 / 5 / 3;
+/* On a phone the field and its switch take a line of their own under the command, the field up to the switch. */
+@media (max-width: 560px) {
+    .viewport .home-list .my-cheat.system-cheats__row--field > .account-row__controls {
+        grid-area: 3 / 1 / 4 / 3;
+        justify-self: stretch;
+        margin: 8px 0 0;
+    }
+    .viewport .home-list .my-cheat.system-cheats__row--field .system-cheats__controls {
+        flex: 1 1 auto;
+        gap: 12px;
+    }
+    .viewport .home-list .my-cheat.system-cheats__row--field .system-cheats__value {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+    }
 }
-/* A value cheat: the name has the whole width, and the field and the switch are a line of their own under it. */
-.viewport .my-cheats .my-cheat.system-cheats__row--field > .account-row__info,
-.viewport .my-cheats .my-cheat.system-cheats__row--value > .account-row__info {
-    grid-column: 1 / 3;
-}
-.viewport .my-cheats .my-cheat.system-cheats__row--field > .account-row__info .account-row__name,
-.viewport .my-cheats .my-cheat.system-cheats__row--value > .account-row__info .account-row__name,
-.viewport .my-cheats .my-cheat.system-cheats__row--field > .account-row__info .system-cheats__said,
-.viewport .my-cheats .my-cheat.system-cheats__row--value > .account-row__info .system-cheats__said {
-    padding-right: calc(var(--tags-w) + 8px);
-}
-.viewport .my-cheats .my-cheat.system-cheats__row--field > .account-row__controls,
-.viewport .my-cheats .my-cheat.system-cheats__row--value > .account-row__controls {
+/* A pick (a chip, a pack): its fields and Run under the name, from the text's edge to the row's. */
+.viewport .home-list .my-cheat.system-cheats__row--value > .account-row__controls {
     grid-area: 3 / 1 / 4 / 3;
+    justify-self: stretch;
     margin-top: 8px;
 }
-.viewport .my-cheats .my-cheat.system-cheats__row--field > .account-row__controls > .system-cheats__controls,
-.viewport .my-cheats .my-cheat.system-cheats__row--value > .account-row__controls > .system-cheats__controls {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-}
-.viewport
-    .my-cheats
-    .my-cheat.system-cheats__row--field
-    > .account-row__controls
-    > .system-cheats__controls
-    > :first-child,
-.viewport
-    .my-cheats
-    .my-cheat.system-cheats__row--value
-    > .account-row__controls
-    > .system-cheats__controls
-    > :first-child {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
+.viewport .home-list .my-cheat.system-cheats__row--value .system-cheats__controls {
+    gap: 8px;
 }
 /* The switch alone says on or off, as in the Cheats area. */
-.viewport .my-cheats .state-switch__words {
+.viewport .home-list .state-switch__words {
     display: none;
 }
 /* Off: the name steps back to the muted colour; the switch says the rest. */
-.viewport .my-cheats .my-cheat.is-off > .account-row__info .account-row__bonus {
+.viewport .home-list .my-cheat.is-off > .account-row__info .account-row__bonus {
     color: var(--c-text-muted);
 }
-.viewport .my-cheats .my-cheat.is-arriving > .account-row__info .account-row__bonus {
+.viewport .home-list .my-cheat.is-arriving > .account-row__info .account-row__bonus {
     animation: name-arrive 1.4s ease-out;
 }
 @keyframes name-arrive {
@@ -1126,90 +910,101 @@
         color: var(--c-accent);
     }
 }
-.my-cheat__tags {
-    display: flex;
-    gap: 6px;
-}
-.my-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 22px;
-    padding: 0 7px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    font-family: var(--font-display);
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--c-text-faint);
-    cursor: pointer;
-    transition:
-        color var(--dur-hover) var(--ease-soft),
-        background-color var(--dur-hover) var(--ease-soft);
-}
-.my-tag svg {
-    width: 13px;
-    height: 13px;
-    margin-left: -2px;
-}
-/* No outline and no fill: the word is the button, and pointed at it only gets brighter. */
-.my-tag:hover:not(:disabled) {
-    color: var(--c-text-body);
-}
-.my-tag[aria-pressed="true"] {
-    color: var(--c-accent);
-}
-.my-tag[aria-pressed="true"]:hover:not(:disabled) {
-    color: #c9c3ff;
-}
-.my-tag[aria-pressed="true"] .icon-pin__body {
-    fill: currentColor;
-}
-.my-tag:disabled {
-    cursor: default;
-}
-.my-tag:active:not(:disabled) {
-    transform: scale(0.95);
-}
-.my-tag:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: 2px;
-}
 
-/* Nothing on, pinned or starting: how cheats get here, and the way to the Cheats area. No empty box under it. */
-.my-cheats__empty {
-    padding: 14px 16px 12px;
+/* An empty list: one plain line of what's missing, then how it fills. No empty box under it. */
+.home-list__empty {
+    padding: 14px 16px 16px;
     font-family: var(--font-display);
     font-size: 0.8125rem;
     line-height: 1.45;
     color: var(--c-text-muted);
 }
-.my-cheats__empty p {
+.home-list__empty p {
     margin: 0;
 }
-.my-cheats__empty p:first-child {
+.home-list__empty p:first-child {
     margin-bottom: 2px;
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--c-text-body);
 }
-.my-cheats__glyph svg {
-    width: 14px;
-    height: 14px;
-    vertical-align: -2px;
-    color: var(--c-accent);
+.home-list__empty .btn-quiet {
+    margin-top: 10px;
 }
-.my-cheats__empty .btn-quiet {
-    margin-top: 12px;
-}
-.my-cheats__empty[hidden] {
+.home-list__empty[hidden] {
     display: none;
 }
-.my-cheats .said--line {
-    padding: 6px 16px 4px;
+
+/* A part of a list after the first (Active's "Autostart, off now"): a small quiet line over its rows, a hairline above. */
+.home-list__part[hidden] {
+    display: none;
 }
-.my-cheats .said--line.said--empty {
+/* Active's first part has the body's 2px at its top too while the read-failure line above it is hidden. */
+.viewport .home-list__body > .system-cheats__failed[hidden] + .home-list__part {
+    padding-top: 2px;
+}
+.viewport .home-list__line {
+    margin: 0;
+    padding: 12px 16px 2px;
+    border-top: 1px solid var(--c-hairline);
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--c-text-muted);
+}
+.viewport .home-list__part:first-child .home-list__line {
+    border-top: 0;
+}
+
+/* Pin a cheat: Pinned's last line, a quiet word with the pin; its search opens in place under it. */
+.home-pin-add {
+    padding: 6px 8px 8px;
+    border-top: 1px solid var(--c-hairline);
+}
+.viewport .home-pin-add .home-pin-add__opener {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    min-height: 32px;
+    padding: 0 10px 0 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--c-text-muted);
+    cursor: pointer;
+    transition: color var(--dur-hover) var(--ease-soft);
+}
+.viewport .home-pin-add .home-pin-add__opener::after {
+    display: none;
+}
+.viewport .home-pin-add .home-pin-add__opener:hover,
+.viewport .home-pin-add .home-pin-add__opener[aria-expanded="true"] {
+    color: var(--c-text-main);
+}
+.viewport .home-pin-add .home-pin-add__opener:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+.home-pin-add__words {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.home-pin-add__words svg {
+    width: 15px;
+    height: 15px;
+}
+.viewport .home-pin-add__list {
+    margin: 4px 0 0;
+}
+.viewport .home-pin-add .said--line {
+    display: block;
+    padding: 2px 10px 4px;
+}
+.viewport .home-pin-add .said--line.said--empty {
     display: none;
 }
 
