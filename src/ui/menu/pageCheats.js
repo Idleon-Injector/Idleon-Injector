@@ -223,3 +223,20 @@ export const withNewNames = (list) =>
         const old = Object.keys(OLD_NAMES).find((name) => command === name || command.startsWith(`${name} `));
         return old ? OLD_NAMES[old] + command.slice(old.length) : command;
     });
+
+/**
+ * A startup entry as `{ command, value, cheat }`: `cheat` is the one of `cheats` (the cheat list) it runs, the longest
+ * command it starts with, and the value is split off only for a cheat that takes one ("multiply damage 3" is
+ * "multiply damage" with "3"). Settings › Startup and Home's Autostart read the list through this.
+ */
+export const startupEntry = (action, cheats) => {
+    // A hand-edited config.custom.js can hold something else than a command: it shows as written.
+    if (typeof action !== "string") return { command: JSON.stringify(action), value: null, cheat: null };
+    let cheat = null;
+    for (const found of cheats) {
+        if (action !== found.value && !action.startsWith(`${found.value} `)) continue;
+        if (!cheat || found.value.length > cheat.value.length) cheat = found;
+    }
+    if (!cheat?.needsParam) return { command: action, value: null, cheat };
+    return { command: cheat.value, value: action.slice(cheat.value.length + 1), cheat };
+};

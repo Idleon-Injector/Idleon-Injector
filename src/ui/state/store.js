@@ -95,6 +95,9 @@ const SystemService = {
 
         onStateUpdate((states, hookFailures, gameOpen) => {
             dataState.activeCheatStates = states || {};
+            // Opened while the game loads, the cheat list fails: the states the game sends once its cheats are ready
+            // bring it, so the rows get their switches and fields without a reload.
+            if (!dataState.cheats.length) CheatService.loadCheats();
             // The injector doesn't re-attach to a closed game, so only a restart clears this.
             if (gameOpen === false) {
                 appState.gameClosed = true;

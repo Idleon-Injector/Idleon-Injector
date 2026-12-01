@@ -8,6 +8,7 @@ import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
 import { saveConfigPart } from "../../services/api.js";
 import { cheatName } from "../../menu/cheatNames.js";
+import { startupEntry } from "../../menu/pageCheats.js";
 import { RowTitles } from "../views/account/components/AccountRow.js";
 import { PickInPlace } from "../views/account/components/PickInPlace.js";
 import { SaveState, saveStateClass, useAutoSave } from "../views/account/autoSave.js";
@@ -16,24 +17,8 @@ import { clickAgain } from "../inPlace.js";
 
 const { button, div, input, p } = van.tags;
 
-/** The cheat an action runs (the longest command it starts with), or null for one the cheat list doesn't have. */
-const cheatOf = (action) => {
-    let found = null;
-    for (const cheat of store.data.cheats) {
-        if (action !== cheat.value && !action.startsWith(`${cheat.value} `)) continue;
-        if (!found || cheat.value.length > found.value.length) found = cheat;
-    }
-    return found;
-};
-
-/** `{ command, value, cheat }`: the value is split off only for a cheat that takes one. */
-const parse = (action) => {
-    // A hand-edited config.custom.js can hold something else than a command: it shows as written, and Remove takes it.
-    if (typeof action !== "string") return { command: JSON.stringify(action), value: null, cheat: null };
-    const cheat = cheatOf(action);
-    if (!cheat?.needsParam) return { command: action, value: null, cheat };
-    return { command: cheat.value, value: action.slice(cheat.value.length + 1), cheat };
-};
+/** `{ command, value, cheat }`: the value is split off only for a cheat that takes one. Remove takes any entry. */
+const parse = (action) => startupEntry(action, store.data.cheats);
 
 /**
  * The list as the file holds it now, with its entry at `index` changed by `change(list)`. Two entries can be the same

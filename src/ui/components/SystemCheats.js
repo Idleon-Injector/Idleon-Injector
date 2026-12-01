@@ -204,10 +204,14 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
  * for a command, and a field first when it takes a value. A cheat with settings opens them under it from its name.
  * What a press did, or why it couldn't, is said under the command. Shared with the Cheats area (views/Cheats.js), where
  * a `dangerous` cheat's Run asks "Click again" first, and with Home's lists: Active leaves out the pin (`pin`) and adds
- * its Autostart (`extra`, given the row's own `said`, `say` and `clear`, so its failure is said on its row), Pinned hears
- * its pin's press (`onPin`), and both add their own classes (`rowClass`).
+ * its Autostart (`extra`, given the row's own `said`, `say` and `clear`, so its failure is said on its row, and the
+ * field's `value`) and fills the field with the value the cheat starts with (`fill`), Pinned hears its pin's press
+ * (`onPin`), and both add their own classes (`rowClass`).
  */
-export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, extra = null, rowClass = () => "" }) => {
+export const CheatRow = (
+    cheat,
+    { openId, config, pin = true, onPin = null, extra = null, rowClass = () => "", fill = null }
+) => {
     const { said, say, clear } = useSaid();
     const isOpen = () => openId.val === cheat.cheat;
     // Made again when the row learns it has settings (it then opens them), so the words never move between parents.
@@ -222,6 +226,16 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, extr
     const fields = VALUE_COMMANDS[cheat.cheat] ? ValueFields(cheat.cheat, cheat.label) : null;
     const field = cheat.hint ? ValueField(cheat) : null;
     const value = () => field?.value.trim() ?? "";
+    // Home's rows fill the field with the value the cheat starts with ("multiply damage 3"), following it until the
+    // player types something else. One that stops starting keeps its value, so Autostart on again starts it the same.
+    if (field && fill) {
+        let filled = "";
+        van.derive(() => {
+            const now = fill();
+            if (field.value === filled && now) field.value = now;
+            if (field.value === now) filled = now;
+        });
+    }
 
     // What a press runs now, with its value, or why it can't yet (the field to pulse and the reason).
     const command = () => {
@@ -332,7 +346,7 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, extr
             ),
     });
     // Home's lists put their tag at the end of the command line, before the settings.
-    if (extra) row.append(extra({ said, say, clear }));
+    if (extra) row.append(extra({ said, say, clear, value }));
     row.append(
         div({ class: "row-detail", hidden: () => !isOpen() }, () => {
             const { settings, more } = found();
