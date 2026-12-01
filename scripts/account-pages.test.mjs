@@ -648,6 +648,33 @@ test("bundles: the starter packs are their own tab, with their own count and no 
     await until(() => buyAllShown(), "back on the gem shop tab, Buy all to show again");
 });
 
+// CodeRabbit on #342: Buy all checks who is in play before it asks; a tab opened meanwhile isn't asked in.
+test("bundles: a Buy all whose character check answers after another tab opened asks nothing", async () => {
+    const root = await openPage(BUNDLES);
+    await until(() => buyable(root) > 0, "a gem shop pack to buy");
+    const realFetch = globalThis.fetch;
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    globalThis.fetch = async (url, options) => {
+        if (String(url).includes("/game/computed/read")) await held;
+        return realFetch(url, options);
+    };
+    try {
+        const pressed = pressBuyAll(root);
+        showTab(root, "Starter packs");
+        release();
+        await pressed;
+        await until(() => trayLine(root) === "All 3 starter packs · 0 owned", "the starter tab's own line");
+        assert.equal(byClass(root, "tabbed-list__yes").filter((node) => text(node).trim()).length, 0, "no question");
+        showTab(root, "Gem shop packs");
+        await until(() => /^All \d+ gem shop packs · \d+ owned$/.test(trayLine(root)), "the gem shop tab's line");
+        assert.doesNotMatch(trayLine(root), /^Buy /, "and none waits on the gem shop tab either");
+    } finally {
+        globalThis.fetch = realFetch;
+        showTab(root, "Gem shop packs");
+    }
+});
+
 // The gem shop's starter packs (Baby Troll, Balloonfish, Bubba the Seal) weren't listed. Two of them put an outfit on
 // over the worn one, and with the cape slot taken and no free slot the cape replaces inventory slot 16's item.
 test("bundles: the starter packs are listed; a buy is refused over a worn outfit or without a free slot", async () => {

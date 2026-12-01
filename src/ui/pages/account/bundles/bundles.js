@@ -170,12 +170,18 @@ const BundlesTab = () => {
         }
     };
 
+    // The open tab, shared with the list: a question belongs to the tab it was asked on.
+    const activeTab = van.state(TABS[0].id);
+
     // Buy all only adds, but a full inventory drops what a bundle gives, so it asks in the tray first (#25).
     const askThenBuyAll = async (e, ask, tabId) => {
         const from = e.currentTarget;
         if (buyAllStatus.val === "loading" || getBuyableBundles(tabId).length === 0) return undefined;
+        const selected = await ensurePlayerSelected();
+        // Another tab opened while it checked: that tab's tray isn't this one's to ask or fail in.
+        if (activeTab.val !== tabId) return undefined;
         // Said on the tray's line, like any failure of its tool.
-        if (!(await ensurePlayerSelected()))
+        if (!selected)
             return runBuyAll(() => {
                 throw new Error(purchaseBlockMessage.val ?? NO_CHARACTER);
             });
@@ -429,6 +435,7 @@ const BundlesTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Bundles",
+                activeId: activeTab,
                 page: "account.bundles",
                 busy: () => buyAllStatus.val === "loading",
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: lists.get(tab.id).node })),
