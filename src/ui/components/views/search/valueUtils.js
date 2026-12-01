@@ -46,7 +46,7 @@ export function validateEditDraft(type, raw) {
 
     if (type === "number") {
         if (trimmed === "" || Number.isNaN(Number(trimmed))) {
-            return { ok: false, error: "Not a valid number" };
+            return { ok: false, error: "Not a number." };
         }
 
         return { ok: true, valueToSend: Number(trimmed) };
@@ -54,7 +54,7 @@ export function validateEditDraft(type, raw) {
 
     if (type === "boolean") {
         if (!/^(true|false)$/i.test(trimmed)) {
-            return { ok: false, error: 'Use "true" or "false"' };
+            return { ok: false, error: 'Type "true" or "false".' };
         }
 
         return { ok: true, valueToSend: /^true$/i.test(trimmed) };
@@ -62,14 +62,14 @@ export function validateEditDraft(type, raw) {
 
     if (type === "null") {
         if (trimmed.toLowerCase() !== "null") {
-            return { ok: false, error: 'Use "null"' };
+            return { ok: false, error: 'Type "null".' };
         }
 
         return { ok: true, valueToSend: null };
     }
 
     if (type === "undefined") {
-        return { ok: false, error: "Undefined values are read-only" };
+        return { ok: false, error: "This value can't be changed." };
     }
 
     return { ok: true, valueToSend: String(raw ?? "") };

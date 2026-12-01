@@ -1,305 +1,438 @@
 /**
- * Search Tab Styles
- * Layout: 1/3 left (keys) | 2/3 right (search input, results, saved list)
+ * Value search (views/Search.js): the page top, then one panel at a list page's measure. Its left column is what to
+ * search in; its right column the scan, its results and the saved list, each a group of the panel parted by a hairline
+ * (Lists with tabs: a group's name on the panel, never a box of its own). The rows are the lists' quiet rows; a path is
+ * code, so it keeps the code font, small and muted, and everything a player reads is in Fira Sans.
  */
 
-/* Main Layout */
-.search-layout {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: 1rem;
-    height: 100%;
-    min-height: 0;
+/* Nothing stands beside Value search, so it takes the whole width (Pages.js): a path, its value and its buttons share
+   one line. */
+#search-tab {
+    --page-measure: none;
 }
 
-/* Under the page top (#26) the workbench takes the rest of the pane. */
+/* Under the page top (#26) the panel takes the rest of the window; only its lists scroll. */
 .search-page-top {
-    margin-bottom: 1rem;
+    flex: none;
+    max-width: var(--page-measure);
+    margin-bottom: 14px;
 }
 
-.search-page-top + .search-layout {
-    flex: 1;
-    height: auto;
-}
-
-/* In the narrow overlay the keys go above the scan and the pane scrolls; each list keeps a height to scroll in. */
-@media (max-width: 760px) {
-    .search-page-top + .search-layout {
-        display: flex;
-        flex-direction: column;
-        overflow-y: auto;
-    }
-
-    .search-page-top + .search-layout > *,
-    .search-page-top + .search-layout .search-right-column > * {
-        flex: none;
-    }
-
-    .search-page-top + .search-layout > :first-child {
-        height: 380px;
-    }
-
-    .search-page-top + .search-layout .search-right-column {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .search-page-top + .search-layout .search-right-column > :nth-child(2) {
-        height: 360px;
-    }
-
-    .search-page-top + .search-layout .search-right-column > :nth-child(3) {
-        height: 280px;
-    }
-}
-
-.search-right-column {
+.viewport .search-layout {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) minmax(160px, 0.9fr);
-    gap: 1rem;
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+    flex: 1 1 auto;
     min-height: 0;
+    max-width: var(--page-measure);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-group);
+    background: var(--c-void-soft);
+    box-shadow: var(--shadow-panel);
+    overflow: hidden;
 }
 
-/* Section Common Styles */
-.search-keys-section,
-.search-input-section,
-.search-results-section,
-.saved-results-section {
-    background: var(--c-panel);
-    border: 1px solid var(--c-border);
+.search-group {
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
 
 .search-keys-section {
-    overflow: hidden;
+    border-right: 1px solid var(--c-border);
+}
+
+.search-right-column {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) minmax(10rem, 0.75fr);
+    min-width: 0;
+    min-height: 0;
 }
 
 .search-results-section,
 .saved-results-section {
-    overflow: hidden;
+    border-top: 1px solid var(--c-border);
 }
 
-.section-header {
+/* A group's head: its name in white at the tabs' size, a quiet count after it, its buttons at the right end. */
+.search-group__head {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--c-border);
-    flex-shrink: 0;
+    gap: 10px;
+    min-height: 52px;
+    box-sizing: border-box;
+    padding: 10px 12px 10px 16px;
 }
 
-.section-title {
-    font-size: 0.875rem;
+.search-group__title {
+    font-size: 0.9375rem;
     font-weight: 600;
-    color: var(--c-text-muted);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    letter-spacing: -0.005em;
+    color: var(--c-text-main);
 }
 
-.section-actions {
+.search-group__meta {
+    font-size: var(--size-small);
+    color: var(--c-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.search-group__actions {
     display: flex;
-    gap: 0.5rem;
+    gap: 6px;
     margin-left: auto;
 }
 
-/* Keys Section */
+/* ---- Search in ---- */
+.search-keys-tools {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 16px 14px;
+    border-bottom: 1px solid var(--c-hairline);
+}
+
+/* Three small tools on one line in the column; All and None keep one width, so Favorites and Clear never move. */
+.viewport .search-keys-tools .btn-sm {
+    padding: 0 10px;
+}
+
+.viewport .search-keys-tools .btn-sm:first-child {
+    min-width: 3.5rem;
+}
+
+/* One 16px inset down the column: the tools, a group's label, the filter and a key's box all start on it. */
 .keys-content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0.75rem;
+    padding: 6px 0 12px;
 }
 
-.keys-group {
-    margin-bottom: 1rem;
+.keys-group + .keys-group {
+    margin-top: 10px;
+    border-top: 1px solid var(--c-hairline);
 }
 
+/* A group's label: small spaced words, like a table's head. */
 .keys-group-header {
-    font-size: 0.875rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 16px 8px;
+    font-size: 0.75rem;
     font-weight: 600;
-    color: var(--c-text-main);
-    margin-bottom: 0.5rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.02em;
+    color: var(--c-text-muted);
+}
+
+.keys-group-count {
+    margin-left: auto;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-faint);
 }
 
 .keys-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-    gap: 0.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 8px;
 }
 
 .keys-loading {
+    padding: 4px 16px 10px;
+    font-size: var(--size-small);
     color: var(--c-text-muted);
-    font-size: 0.875rem;
-    padding: 1rem;
-    text-align: center;
 }
 
-/* Key Checkbox */
+/* A key: its box, its name, and the favourite's star at the end, shown under the pointer (always once it's one). */
 .key-checkbox {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    position: relative;
-    padding: 0.25rem 1.25rem 0.25rem 0.5rem;
-    border-radius: var(--radius-sm);
+    gap: 10px;
+    min-height: 34px;
+    padding: 0 34px 0 8px;
+    border-radius: 8px;
     cursor: pointer;
-    transition: background-color 0.15s ease;
     font-size: 0.875rem;
+    color: var(--c-text-muted);
+    transition:
+        background-color var(--dur-hover) var(--ease-soft),
+        color var(--dur-hover) var(--ease-soft);
 }
 
-.key-checkbox:hover {
+.key-checkbox:hover,
+.key-checkbox:focus-within {
     background: var(--c-panel-hover);
+    color: var(--c-text-body);
 }
 
 .key-checkbox.checked {
-    background: var(--c-accent-dim);
+    color: var(--c-text-main);
 }
 
-.key-checkbox input[type="checkbox"] {
-    width: 14px;
-    height: 14px;
-    min-width: 14px;
-    min-height: 14px;
+/* The box is drawn (Chromium 87 has no accent-color): a soft square, lavender with the tick when picked. */
+.viewport .key-checkbox input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
     margin: 0;
-    flex: 0 0 14px;
-    accent-color: var(--c-accent);
+    padding: 0;
+    border: 1.5px solid var(--c-border-strong);
+    border-radius: 5px;
+    background: transparent;
     cursor: pointer;
+    transition:
+        background-color 150ms var(--ease-soft),
+        border-color 150ms var(--ease-soft);
+}
+
+.viewport .key-checkbox:hover input[type="checkbox"] {
+    border-color: var(--c-text-faint);
+}
+
+.viewport .key-checkbox input[type="checkbox"]:checked {
+    border-color: var(--c-accent);
+    background: var(--c-accent)
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d0c18' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.6 8.7 15.8Q9.7 16.8 10.6 15.7L18.5 7.4'/%3E%3C/svg%3E")
+        center / 12px 12px no-repeat;
 }
 
 .key-checkbox-label {
     flex: 1 1 auto;
-    color: var(--c-text-main);
-    white-space: nowrap;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.key-favorite-btn {
+.viewport .key-favorite-btn {
     position: absolute;
-    right: 4px;
     top: 50%;
-    transform: translateY(-50%);
-    width: 16px;
-    height: 16px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--c-text-dim);
-    opacity: 0;
+    right: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--c-text-faint);
+    opacity: 0;
+    transform: translateY(-50%);
+    transition:
+        opacity var(--dur-hover) var(--ease-soft),
+        color 150ms var(--ease-soft);
 }
 
 .key-favorite-btn .icon-base {
-    width: 0.7rem;
-    height: 0.7rem;
+    width: 15px;
+    height: 15px;
 }
 
-.key-favorite-btn:hover {
-    opacity: 1;
-    color: var(--c-accent);
-    background: var(--c-white-05);
-}
-
-.key-checkbox:hover .key-favorite-btn {
-    opacity: 0.9;
-}
-
+.key-checkbox:hover .key-favorite-btn,
+.key-checkbox:focus-within .key-favorite-btn,
 .key-favorite-btn.active {
     opacity: 1;
+}
+
+.viewport .key-favorite-btn:hover,
+.key-favorite-btn.active {
     color: var(--c-accent);
 }
 
-/* Expandable All Keys */
-.keys-group.expandable {
-    border-top: 1px solid var(--c-border);
-    padding-top: 0.75rem;
+.key-favorite-btn:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 1px;
 }
 
+/* "Everything else" opens like History's "N more": quiet words, the chevron turns. */
 .keys-group.expandable > summary {
     cursor: pointer;
     user-select: none;
     list-style: none;
+    transition: color var(--dur-hover) var(--ease-soft);
 }
 
 .keys-group.expandable > summary::-webkit-details-marker {
     display: none;
 }
 
-.keys-group.expandable > summary {
-    display: flex;
-    gap: 6px;
-    align-items: center;
+.keys-group.expandable > summary:hover {
+    color: var(--c-text-main);
 }
 
-.keys-expand-content {
-    margin-top: 0.5rem;
+.keys-group.expandable > summary:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+    border-radius: 8px;
+}
+
+/* The whole list, when there are no favorites: a plain label, nothing to open or close. */
+.keys-group.expandable.is-whole > summary {
+    cursor: default;
+}
+
+.keys-group.is-whole .group-chevron {
+    display: none;
+}
+
+.keys-group .group-chevron {
+    width: 14px;
+    height: 14px;
+    transition: transform 160ms var(--ease-soft);
+}
+
+.keys-group[open] .group-chevron {
+    transform: rotate(90deg);
 }
 
 .keys-filter {
-    margin-bottom: 0.5rem;
-}
-
-/* Inputs - Inherit global styles, only structure here */
-.keys-filter-input {
-    width: 100%;
-    /* padding/border/bg handled by _forms.css input selector */
+    padding: 2px 16px 10px;
 }
 
 .keys-footer {
-    padding: 0.5rem 1rem;
-    border-top: 1px solid var(--c-border);
-    flex-shrink: 0;
+    flex: none;
+    padding: 10px 16px;
+    border-top: 1px solid var(--c-hairline);
 }
 
 .selected-count {
-    font-size: 0.875rem;
+    font-size: var(--size-small);
     color: var(--c-text-muted);
+    font-variant-numeric: tabular-nums;
 }
 
-/* Search Input Section */
+/* ---- Fields: the top bar's search look, set into the panel on the tray's ground ---- */
+.search-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.search-field__icon {
+    position: absolute;
+    left: 12px;
+    width: 16px;
+    height: 16px;
+    color: var(--c-text-faint);
+    pointer-events: none;
+}
+
+.viewport .search-field input {
+    height: 36px;
+    padding: 0 12px 0 36px;
+    border: 1px solid var(--c-border);
+    border-radius: 10px;
+    background: var(--c-tray);
+    color: var(--c-text-main);
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    transition: border-color 150ms var(--ease-soft);
+}
+
+.viewport .search-field--bare input {
+    padding-left: 12px;
+}
+
+.viewport .search-field input::placeholder {
+    color: var(--c-text-faint);
+}
+
+.viewport .search-field input:hover,
+.viewport .search-field input:focus {
+    border-color: var(--c-border-strong);
+    background: var(--c-tray);
+}
+
+/* ---- Look for ---- */
 .search-input-content {
-    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 16px 14px;
+}
+
+/* The two picks share a line; the list a pick opens drops over the panel, under the line. */
+.viewport .scan-type-picker {
+    max-width: none;
+}
+
+/* Each pick under its name, the two side by side, so a long scan's name still fits. */
+.viewport .scan-type-picker .character-picker__line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+}
+
+.scan-type-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.viewport .scan-type-group .character-picker__label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.viewport .scan-type-pick {
+    width: 100%;
+    justify-content: space-between;
+}
+
+/* A scan's name may take two lines in a narrow list, rather than be cut. */
+.viewport .scan-type-picker .pick-in-place__option {
+    min-height: 40px;
+    white-space: normal;
+    line-height: 1.2;
 }
 
 .search-input-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.5rem;
-    align-items: stretch;
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
 .scan-value-inputs {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
+    display: flex;
+    flex: 1 1 auto;
+    gap: 8px;
     min-width: 0;
 }
 
-.scan-value-inputs.has-secondary {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.search-query-input {
-    min-width: 0;
-    /* padding/border/bg handled by _forms.css input selector */
+/* A scan that needs no value says so where the field was, at its height. */
+.scan-inputless-note {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: var(--c-tray);
+    color: var(--c-text-muted);
+    font-size: 0.875rem;
 }
 
 .search-btn-group {
     display: flex;
+    flex: none;
     gap: 6px;
     align-items: center;
-    flex-shrink: 0;
 }
 
 /* Wide enough for "First scan", "New scan" and "Scanning", so the pair never moves. */
 .search-btn-group .search-btn {
-    min-width: 108px;
+    min-width: 6.75rem;
 }
 
 .search-btn.loading {
@@ -307,264 +440,298 @@
 }
 
 .search-type-hint {
-    margin-top: 0.5rem;
-    font-size: 0.875rem;
+    min-height: 1.25rem;
+    margin-top: -4px;
+    font-size: var(--size-small);
+    line-height: 1.25rem;
 }
 
 .type-label {
     color: var(--c-text-muted);
-    text-transform: uppercase;
 }
 
-.type-value {
-    font-weight: 500;
-    padding: 0.1rem 0.4rem;
-    border-radius: var(--radius-sm);
-    background: var(--c-panel-hover);
-    text-transform: uppercase;
-}
-
-.type-value.type-string {
-    color: var(--c-success);
-}
-
-.type-value.type-number {
-    color: var(--c-accent);
-}
-
-.type-value.type-boolean {
-    color: var(--c-warning);
-}
-
-.type-value.type-null,
-.type-value.type-undefined {
-    color: var(--c-text-muted);
-}
-
-/* Results Section */
-.results-count {
-    font-size: 0.875rem;
-    color: var(--c-text-muted);
-    margin-left: auto;
-    text-transform: uppercase;
-}
-
-.results-scope-badge {
-    margin-left: auto;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--c-text-muted);
-}
-
-.results-content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0.75rem;
-}
-
-.results-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+/* ---- Results and the saved list ---- */
+.results-content,
+.saved-results-content {
+    padding: 0 0 6px;
 }
 
 .list-filter-row {
     display: flex;
-    gap: 0.5rem;
     align-items: center;
-    margin-bottom: 0.5rem;
+    gap: 8px;
+    padding: 0 12px 8px 12px;
 }
 
-.list-filter-input {
-    width: 100%;
+.list-filter-row[hidden] {
+    display: none;
 }
 
+.viewport .list-filter-row .search-field input {
+    height: 32px;
+    font-size: 0.875rem;
+}
+
+.results-list,
+.saved-results-list {
+    display: flex;
+    flex-direction: column;
+}
+
+/*
+ * A result is one of the lists' rounded lines, inset in the panel, every other one a step deeper; the row under the
+ * pointer fills. Its path, then its value in one column, then its buttons, which show under the pointer.
+ */
 .search-result-item {
+    --actions-w: 10rem;
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0 12px;
-    height: 40px; /* Match cheat button height */
-    background: var(--c-panel);
-    border: 1px solid var(--c-control-border-strong);
-    border-radius: var(--radius-sm);
-    cursor: default;
-    transition: all 0.2s;
-    color: var(--c-text-dim);
+    gap: 12px;
+    min-height: 44px;
+    margin: 0 6px;
+    padding: 0 8px 0 10px;
+    border-radius: 10px;
+    transition: background-color var(--dur-hover) var(--ease-soft);
 }
 
-.search-result-item:hover {
-    color: var(--c-accent);
-    border-color: var(--c-accent);
-    background: var(--c-accent-dim-solid);
+.search-result-entry:nth-child(even) > .search-result-item,
+.saved-results-list > .saved-result-item:nth-child(even) {
+    background: var(--c-row-alt);
 }
 
-.search-result-item.copied {
-    border-color: var(--c-success);
-    background: var(--c-success-10);
-    color: var(--c-success);
+.search-result-entry > .search-result-item:hover,
+.search-result-entry > .search-result-item:focus-within,
+.saved-results-list > .saved-result-item:hover,
+.saved-results-list > .saved-result-item:focus-within {
+    background: var(--c-panel-hover);
 }
 
 .result-path {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
     font-family: var(--font-mono);
-    font-size: 0.875rem;
-    word-break: break-all;
-    /* Inherit color from parent for hover effect */
-    color: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--c-text-muted);
+    overflow-wrap: anywhere;
+    transition: color var(--dur-hover) var(--ease-soft);
 }
 
-.result-equals {
-    color: var(--c-text-dim);
-    font-size: 0.875rem;
+.search-result-item:hover .result-path,
+.search-result-item:focus-within .result-path {
+    color: var(--c-text-body);
+}
+
+/* The value and the field that replaces it share one column, so nothing moves when it opens. */
+.result-value-cell {
+    display: flex;
+    flex: 0 0 5.5rem;
+    justify-content: center;
+    min-width: 0;
 }
 
 .result-value {
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    max-width: 200px;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.result-value.type-string {
-    color: var(--c-success);
-}
-
-.result-value.type-number {
-    color: var(--c-accent);
-}
-
-.result-value.type-boolean {
-    color: var(--c-warning);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--c-text-main);
 }
 
 .result-value.type-null,
 .result-value.type-undefined {
     color: var(--c-text-muted);
-    font-style: italic;
 }
 
-.result-edit-input {
-    flex: 1 1 120px;
-    min-width: 0;
-    width: auto;
+.viewport .result-edit-input {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--c-panel-dim);
+    color: var(--c-text-main);
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums lining-nums;
+    text-align: center;
 }
 
+.viewport .result-edit-input:focus {
+    background: var(--c-well-hover);
+}
+
+/* The buttons keep one width, typing or not, so the value's column stays put. */
 .result-actions {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-left: auto;
-    flex-shrink: 0;
-    align-self: stretch;
+    flex: 0 0 var(--actions-w);
+    justify-content: flex-end;
 }
 
 .result-action-group {
     display: flex;
-    gap: 8px;
+    gap: 4px;
     align-items: center;
 }
 
-/* Row actions are quiet buttons (_buttons.css) that show on the row's hover or focus; a pressed one stays. */
+/* While a value is typed, its ✓ and × stand right after the field. */
+.result-action-group.is-editing {
+    margin-right: auto;
+}
+
+/* The row's buttons lift with it, like the shared rows' (_buttons.css). */
+.viewport .search-result-item:hover .account-row__controls > .btn-quiet,
+.viewport .search-result-item:hover .account-row__controls > .btn-danger,
+.viewport .search-result-item:focus-within .account-row__controls > .btn-quiet,
+.viewport .search-result-item:focus-within .account-row__controls > .btn-danger {
+    background: var(--c-well-hover);
+}
+
+.viewport .search-result-item .account-row__controls > .btn-icon {
+    background: transparent;
+}
+
+.viewport .search-result-item .account-row__controls > .btn-icon:hover {
+    background: var(--c-well-hover);
+}
+
+/* Rows are quiet until touched: the buttons show under the pointer or with focus; a toggle that is on stays. */
 .result-action-btn {
     opacity: 0;
+    transition: opacity var(--dur-hover) var(--ease-soft);
 }
 
 .search-result-item:hover .result-action-btn,
 .search-result-item:focus-within .result-action-btn,
-.result-action-btn[aria-pressed="true"] {
+.result-action-btn[aria-pressed="true"],
+.result-action-group.is-editing .result-action-btn {
     opacity: 1;
 }
 
+@media (hover: none) {
+    .result-action-btn {
+        opacity: 1;
+    }
+}
+
+/* A toggle keeps one width on and off, so the buttons beside it never move. */
+.save-to-list-btn {
+    min-width: 4.1rem;
+}
+
+.monitor-btn {
+    min-width: 5.6rem;
+}
+
+.result-action-btn.copy-btn.copied,
+.search-result-item.copied .result-action-btn.copy-btn {
+    color: var(--c-accent);
+}
+
+/* "Copied" (or why it couldn't) shows beside the buttons, over nothing a player reads, and takes no room. */
+.search-result-item > .said--copy:not(.said--empty) {
+    position: absolute;
+    top: 50%;
+    right: calc(var(--actions-w) + 14px);
+    transform: translateY(-50%);
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--c-panel-hover);
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+}
+
+/* An empty or failed list says so in the room it has, without the page's tall spacing. */
+.search-group .empty-state {
+    padding: 28px 20px;
+}
+
+.load-more-btn {
+    align-self: center;
+    margin: 8px 0 4px;
+}
+
+/* A saved value: its path, then its live value with its recent changes; its buttons at the end. */
 .saved-result-item {
-    height: auto;
-    min-height: 56px;
-    padding: 8px 12px;
+    --actions-w: 17.25rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--actions-w);
+    grid-template-rows: auto auto;
+    column-gap: 12px;
+    row-gap: 2px;
     align-items: center;
-    gap: 0.65rem;
+    min-height: 58px;
+    padding-block: 8px;
 }
 
-.saved-result-item.monitored {
-    border-color: var(--c-accent-40);
+.saved-result-item > .result-path {
+    grid-column: 1;
+    grid-row: 1;
 }
 
-.saved-result-item.monitor-enabled:not(.monitored) {
-    border-color: var(--c-accent-25);
-}
-
-.saved-result-item .result-path {
-    flex: 1 1 34%;
-    align-self: center;
-}
-
-.saved-result-item .result-equals {
-    align-self: center;
-}
-
-.saved-result-item .result-actions {
-    align-self: center;
-    height: 28px;
-}
-
+/* One height, value or field, so the rows under it stay put while it's typed in. */
 .saved-result-body {
-    flex: 1 1 380px;
-    min-width: 0;
+    grid-column: 1;
+    grid-row: 2;
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    height: 32px;
+    min-width: 0;
 }
 
-.saved-live-wrap {
-    min-width: 0;
-    min-height: 26px;
-    flex: 1 1 auto;
+.saved-result-item > .result-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+}
+
+.saved-result-item > .said--under {
+    grid-column: 1 / -1;
+}
+
+.saved-result-item .result-value-cell {
+    flex: none;
+    justify-content: flex-start;
+    width: 11rem;
+    max-width: 100%;
+}
+
+.saved-result-item .result-edit-input {
+    text-align: left;
+}
+
+.saved-result-line {
     display: flex;
     align-items: center;
-    gap: 0;
+    gap: 14px;
+    min-width: 0;
+    min-height: 30px;
 }
 
 .saved-live-value {
-    max-width: none;
-    flex: 1 1 auto;
-    color: var(--c-accent);
+    flex: 0 1 auto;
     transition:
         color 0.18s ease,
         opacity 0.18s ease;
 }
 
-.saved-live-value.live-active {
-    color: var(--c-success);
-    opacity: 0.95;
-}
-
-.saved-live-value.live-pending,
 .saved-live-value.live-paused {
-    color: var(--c-accent);
-    opacity: 0.9;
+    color: var(--c-text-muted);
 }
 
 .saved-live-value.live-error {
-    color: var(--c-danger);
-    opacity: 0.95;
+    color: var(--c-danger-soft-text);
 }
 
 .saved-history {
-    flex: 0 0 160px;
-    min-height: 26px;
     display: flex;
+    flex: 0 1 auto;
     align-items: center;
-    justify-content: center;
-}
-
-.saved-history-content {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    min-width: 0;
 }
 
 .saved-history-content .sparkline {
@@ -596,139 +763,101 @@
 }
 
 .saved-history-list {
-    max-width: 100%;
     display: flex;
-    gap: 0.35rem;
+    gap: 6px;
     align-items: center;
-    flex-wrap: nowrap;
+    max-width: 100%;
     overflow-x: auto;
-    padding-bottom: 2px;
 }
 
 .saved-history-item {
-    background: var(--c-panel-hover);
-    padding: 0.08rem 0.35rem;
-    border-radius: 4px;
     font-size: 0.75rem;
-    color: var(--c-text-muted);
-    border: 1px solid var(--c-border);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-faint);
     white-space: nowrap;
 }
 
-.result-action-btn.copy-btn.copied,
-.search-result-item.copied .result-action-btn.copy-btn {
-    color: var(--c-success);
-}
+/* ---- Narrow: the panel's parts go one under the other and the page scrolls; each list keeps room to scroll in. ---- */
+@media (max-width: 760px) {
+    .viewport .search-layout {
+        display: flex;
+        flex-direction: column;
+        flex: none;
+        overflow: visible;
+    }
 
-.saved-results-content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0.75rem;
-}
+    .search-keys-section {
+        height: 30rem;
+        border-right: 0;
+        border-bottom: 1px solid var(--c-border);
+    }
 
-.saved-results-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
+    .search-right-column {
+        display: flex;
+        flex-direction: column;
+    }
 
-/* Scan Type Controls */
-.scan-type-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-}
+    .search-results-section {
+        height: 26rem;
+    }
 
-.scan-type-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    min-width: 0;
-}
-
-.scan-type-select {
-    width: 100%;
-    -webkit-appearance: none;
-    appearance: none;
-    padding-right: 34px;
-    background-image: url("/assets/chevron-down.svg");
-    background-repeat: no-repeat;
-    background-size: 10px 6px;
-    background-position: calc(100% - 12px) center;
-}
-
-.scan-type-select::-ms-expand {
-    display: none;
-}
-
-.secondary-query-input {
-    flex: 1 1 140px;
-}
-
-.scan-inputless-note {
-    min-height: 38px;
-    display: flex;
-    align-items: center;
-    padding: 0 12px;
-    border: 1px dashed var(--c-border);
-    border-radius: var(--radius-sm);
-    color: var(--c-text-muted);
-    font-size: 0.8125rem;
-    text-transform: uppercase;
-}
-
-@media (max-width: 980px) {
-    .scan-type-row {
-        grid-template-columns: 1fr;
+    .saved-results-section {
+        height: 22rem;
     }
 
     .search-input-row {
-        grid-template-columns: 1fr;
+        flex-wrap: wrap;
+    }
+
+    .scan-value-inputs {
+        flex-basis: 100%;
     }
 
     .search-btn-group {
-        justify-content: flex-end;
+        flex: 1 1 100%;
     }
 
-    .saved-result-item {
+    .search-btn-group .search-btn {
+        flex: 1 1 0;
+    }
+
+    /* A result folds: its path on the first line, its value and its buttons under it. */
+    .search-result-item {
         flex-wrap: wrap;
-        align-items: stretch;
+        row-gap: 4px;
+        padding-block: 8px;
     }
 
-    .saved-result-item .result-path {
+    .search-result-item > .result-path {
         flex-basis: 100%;
     }
 
-    .saved-result-item .result-equals {
-        display: none;
-    }
-
-    .saved-result-body {
-        flex-basis: 100%;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.4rem;
-    }
-
-    .saved-history {
-        width: 100%;
+    .search-result-item > .result-value-cell {
         flex: 1 1 auto;
         justify-content: flex-start;
     }
 
-    .saved-history-content {
+    .saved-result-item {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+    }
+
+    .saved-result-item > .result-actions {
+        grid-column: 1;
+        grid-row: 3;
+        flex-basis: auto;
         justify-content: flex-start;
     }
 
-    .saved-history-list {
-        justify-content: flex-start;
+    .search-result-item > .said--copy:not(.said--empty) {
+        top: auto;
+        bottom: 10px;
+        right: auto;
+        left: 10px;
+        transform: none;
     }
 
-    .saved-result-item .result-actions {
-        margin-left: 0;
-        width: 100%;
-        justify-content: flex-end;
-        min-height: 28px;
+    .result-action-btn {
+        opacity: 1;
     }
 }

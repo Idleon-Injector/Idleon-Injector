@@ -2,7 +2,6 @@ import van from "../../vendor/van-1.6.0.js";
 import vanX from "../../vendor/van-x-0.6.3.js";
 import store from "../../state/store.js";
 import { detectQueryType } from "../../utils/index.js";
-import { FAVORITE_KEYS } from "../../state/constants.js";
 import { createScanSession } from "./search/scanSession.js";
 import {
     seedEditValue,
@@ -26,21 +25,20 @@ import {
     normalizeFilterText,
     matchesEntryFilter,
 } from "./search/workspaceUtils.js";
+import { announce } from "../inPlace.js";
+import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { KeysSection, SearchInputSection, ResultsSection, SavedResultsSection } from "./search/sections.js";
 
-const { div, h3, p } = van.tags;
+const { div } = van.tags;
 
 export const Search = () => {
     const restoredWorkspace = loadSearchWorkspace() || {};
-    // loadLocalFavoriteKeys returns null only when the user has never set
-    // favorites; fall back to the curated defaults in that case, but honor a
-    // deliberately emptied list.
-    const localFavoriteKeys = loadLocalFavoriteKeys();
     const initialSearchQuery = "";
 
     const ui = vanX.reactive({
         allKeys: [],
-        favoriteKeys: uniqueStrings(localFavoriteKeys ?? FAVORITE_KEYS),
+        // Only the keys the player starred: there are no built-in favorites.
+        favoriteKeys: loadLocalFavoriteKeys(),
         selectedKeys: uniqueStrings(restoredWorkspace.selectedKeys),
         searchQuery: initialSearchQuery,
         searchQuery2: "",
@@ -162,13 +160,14 @@ export const Search = () => {
             updateValueInUi(path, resp);
             // Text typed while the value was written stays in the open editor, and so does a save queued behind this one.
             if (editState.path === path && editState.draft === sent && askedMidWrite?.editState !== editState) cancel();
-            // The new value shows in the row; the row confirms in place.
+            // The new value shows in the row; the row confirms in place, and screen readers hear it.
+            announce("Saved");
             ui.writtenPath = path;
             setTimeout(() => {
                 if (ui.writtenPath === path) ui.writtenPath = "";
             }, 900);
         } catch (e) {
-            editState.error = e?.message || "The game didn't take the value";
+            editState.error = e?.message || "Couldn't save. Try again.";
         } finally {
             ui.isSettingValue = false;
             const next = askedMidWrite;
@@ -181,7 +180,7 @@ export const Search = () => {
     // write that fails is still said under its field.
     const refuseMidWrite = () => {
         if (!ui.isSettingValue) return false;
-        ui.searchRefusal = "Wait until the value is written";
+        ui.searchRefusal = "Wait for the save to finish.";
         ui.refusals++;
         return true;
     };
@@ -432,7 +431,7 @@ export const Search = () => {
                     };
                 });
             } catch (e) {
-                ui.savedRefreshError = e?.message || "The saved list didn't refresh";
+                ui.savedRefreshError = e?.message || "Couldn't refresh. Try again.";
             } finally {
                 ui.isRefreshingSavedResults = false;
             }
@@ -523,7 +522,7 @@ export const Search = () => {
             const validFavorites = getValidFavorites();
             ui.selectedKeys = pickInitialSelectedKeys(allKeys, restoredWorkspace.selectedKeys, validFavorites);
         } catch (err) {
-            ui.error = err.message || "Failed to load GGA keys";
+            ui.error = err.message || "Try again.";
         } finally {
             ui.isLoading = false;
         }
@@ -531,21 +530,16 @@ export const Search = () => {
 
     return div(
         { id: "search-tab", class: "tab-pane" },
-        // The page top (#26).
+        // The page top (#26): its drawing, title and line, like every page.
         div(
             { class: "account-page-top search-page-top" },
-            div(
-                { class: "account-header account-tab-header" },
-                div(
-                    { class: "account-tab-header__main" },
-                    h3({ class: "account-tab-header__title" }, "VALUE SEARCH"),
-                    p(
-                        { class: "account-tab-header__desc" },
-                        "Find where the game keeps a value: scan the keys you pick, change the value in game, then scan again to narrow the results."
-                    )
-                )
-            )
+            AccountTabHeader({
+                title: "Value search",
+                description:
+                    "Find where the game keeps a value: scan the save, change the value in game, then scan again to narrow it down.",
+            })
         ),
+        // One panel: what to search in on the left; the scan, its results and the saved list on the right.
         div(
             { class: "search-layout" },
             KeysSection({ ui, handlers }),

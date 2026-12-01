@@ -1,7 +1,6 @@
 const SEARCH_WORKSPACE_STORAGE_KEY = "searchWorkspace";
 const SEARCH_WORKSPACE_VERSION = 2;
 const SEARCH_FAVORITE_KEYS_STORAGE_KEY = "searchFavoriteKeys";
-const DEFAULT_SELECTED_KEYS_LIMIT = 8;
 const entryFilterTextCache = new WeakMap();
 
 /** Dedupe an array down to non-empty unique strings. */
@@ -14,14 +13,43 @@ export function uniqueStrings(items) {
  * @returns {string[]|null} `null` when never stored (caller applies curated
  *   defaults); an array — possibly empty — once the user has set favorites.
  */
+// The favorites the page used to start every player with (Lumi took them out for 3.0). The page saved them for
+// everyone who opened it, so a saved list that is still exactly these was never starred by the player: it starts
+// empty, like a new player's. A list the player changed keeps every key in it.
+const OLD_DEFAULT_FAVORITES = new Set([
+    "OptionsListAccount",
+    "OptionsList",
+    "PlayerDATABASE",
+    "SkillLevels",
+    "SkillLevelsMAX",
+    "BundlesReceived",
+    "ChestQuantity",
+    "CurrenciesOwned",
+    "CustomLists",
+    "Exp0",
+    "GemItemsPurchased",
+    "ItemQuantity",
+    "KillsLeft2Advance",
+    "Lv0",
+    "Spelunk",
+    "Arcane",
+    "Bubba",
+    "Compass",
+    "Grimoire",
+]);
+
+/** The keys the player starred; empty when they starred none. */
 export function loadLocalFavoriteKeys() {
     try {
         const raw = localStorage.getItem(SEARCH_FAVORITE_KEYS_STORAGE_KEY);
-        if (raw === null) return null;
-        return uniqueStrings(JSON.parse(raw));
+        if (raw === null) return [];
+        const keys = uniqueStrings(JSON.parse(raw));
+        const untouched =
+            keys.length === OLD_DEFAULT_FAVORITES.size && keys.every((key) => OLD_DEFAULT_FAVORITES.has(key));
+        return untouched ? [] : keys;
     } catch (err) {
         console.error("[SearchWorkspace] Failed to load favorite keys:", err);
-        return null;
+        return [];
     }
 }
 
@@ -122,10 +150,11 @@ export function pickInitialSelectedKeys(allKeys, persistedKeys, favoriteKeys) {
     const fromPersisted = uniqueStrings(persistedKeys).filter((key) => available.has(key));
     if (fromPersisted.length > 0) return fromPersisted;
 
+    // The player's own favorites, else the whole save, so a first scan finds a value wherever it is.
     const fromFavorites = uniqueStrings(favoriteKeys).filter((key) => available.has(key));
-    if (fromFavorites.length > 0) return fromFavorites.slice(0, DEFAULT_SELECTED_KEYS_LIMIT);
+    if (fromFavorites.length > 0) return fromFavorites;
 
-    return (allKeys || []).slice(0, DEFAULT_SELECTED_KEYS_LIMIT);
+    return [...(allKeys || [])];
 }
 
 export function normalizeFilterText(value) {

@@ -1,42 +1,42 @@
 import { getResultValue } from "./valueUtils.js";
 
 /**
- * One descriptor per scan type. Insertion order drives the NEW/NEXT dropdowns.
+ * One descriptor per scan type. Insertion order is the order of the New scan and Next scan picks.
  * Flags:
  *  - modes: which scan phases offer this type ("new" and/or "next")
  *  - inputless: no value input needed
- *  - secondary: needs a second value input (VALUE BETWEEN)
+ *  - secondary: needs a second value input (Value between)
  *  - numeric: primary input must be a number
  *  - comparison: compares against the previous result snapshot (NEXT only)
- *  - placeholder: primary input placeholder (defaults to "VALUE")
+ *  - placeholder: primary input placeholder (defaults to "Value")
  */
 const SCAN_TYPES = {
     // Labeled "Find Value" rather than "Exact Value" because matching is
     // intentionally fuzzy (integer queries also catch nearby floats; string
     // queries match substrings). bigger/smaller/between cover strict ranges.
-    exact_value: { label: "Find Value", modes: ["new", "next"] },
-    unknown_initial_value: { label: "Unknown Initial Value", modes: ["new"], inputless: true },
-    bigger_than: { label: "Bigger Than", modes: ["new", "next"], numeric: true, placeholder: "BIGGER THAN" },
-    smaller_than: { label: "Smaller Than", modes: ["new", "next"], numeric: true, placeholder: "SMALLER THAN" },
-    value_between: { label: "Value Between", modes: ["new", "next"], secondary: true, placeholder: "MIN VALUE" },
-    increased_value: { label: "Increased Value", modes: ["next"], inputless: true, comparison: true },
+    exact_value: { label: "Find value", modes: ["new", "next"] },
+    unknown_initial_value: { label: "Unknown initial value", modes: ["new"], inputless: true },
+    bigger_than: { label: "Bigger than", modes: ["new", "next"], numeric: true, placeholder: "Bigger than" },
+    smaller_than: { label: "Smaller than", modes: ["new", "next"], numeric: true, placeholder: "Smaller than" },
+    value_between: { label: "Value between", modes: ["new", "next"], secondary: true, placeholder: "From" },
+    increased_value: { label: "Increased value", modes: ["next"], inputless: true, comparison: true },
     increased_value_by: {
-        label: "Increased Value By",
+        label: "Increased value by",
         modes: ["next"],
         numeric: true,
         comparison: true,
-        placeholder: "INCREASED BY",
+        placeholder: "Increased by",
     },
-    decreased_value: { label: "Decreased Value", modes: ["next"], inputless: true, comparison: true },
+    decreased_value: { label: "Decreased value", modes: ["next"], inputless: true, comparison: true },
     decreased_value_by: {
-        label: "Decreased Value By",
+        label: "Decreased value by",
         modes: ["next"],
         numeric: true,
         comparison: true,
-        placeholder: "DECREASED BY",
+        placeholder: "Decreased by",
     },
-    changed_value: { label: "Changed Value", modes: ["next"], inputless: true, comparison: true },
-    unchanged_value: { label: "Unchanged Value", modes: ["next"], inputless: true, comparison: true },
+    changed_value: { label: "Changed value", modes: ["next"], inputless: true, comparison: true },
+    unchanged_value: { label: "Unchanged value", modes: ["next"], inputless: true, comparison: true },
 };
 
 const scanTypesForMode = (mode) => Object.keys(SCAN_TYPES).filter((type) => SCAN_TYPES[type].modes.includes(mode));
@@ -49,7 +49,7 @@ export function getScanTypeLabel(scanType) {
 }
 
 export function getScanTypePlaceholder(scanType) {
-    return SCAN_TYPES[scanType]?.placeholder || "VALUE";
+    return SCAN_TYPES[scanType]?.placeholder || "Value";
 }
 
 export function requiresNumericInput(scanType) {

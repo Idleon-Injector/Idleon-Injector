@@ -64,13 +64,13 @@ test("value search: a refused scan is said in its hint line, a bad value under i
     await settle(50);
     const hint = byClass(page, "search-type-hint")[0];
     assert.equal(hint.attributes.role, "status");
-    assert.equal(text(hint), "Enter a value for FIND VALUE, or choose UNKNOWN INITIAL VALUE");
+    assert.equal(text(hint), "Type a value, or pick Unknown initial value.");
     assert.ok(byClass(hint, "search-refusal").length, "it pulses (a refusal)");
 
     // Typing takes the refusal back; a scan finds values.
     query.listeners.input({ target: { value: "5" } });
     await settle();
-    assert.doesNotMatch(text(byClass(page, "search-type-hint")[0]), /Enter a value/);
+    assert.doesNotMatch(text(byClass(page, "search-type-hint")[0]), /Type a value/);
     query.listeners.keydown(event({ key: "Enter" }));
     for (let i = 0; !byClass(page, "edit-btn").length && i < 200; i++) await settle();
 
@@ -123,7 +123,7 @@ test("value search: a scan waits while a value is being written, so a failed wri
     await settle();
     query.listeners.keydown(event({ key: "Enter" })); // a scan while it runs
     await settle();
-    assert.equal(text(byClass(page, "search-type-hint")[0]), "Wait until the value is written");
+    assert.equal(text(byClass(page, "search-type-hint")[0]), "Wait for the save to finish.");
 
     fail(new Error("the game kept 5"));
     await settle();
@@ -144,7 +144,7 @@ test("value search: a NEXT scan keeps the warning that the NEW scan stopped at i
     for (let i = 0; !byClass(page, "search-query-input").length && i < 100; i++) await settle();
     const query = byClass(page, "search-query-input")[0];
     for (let i = 0; i < 100 && !find(page, (n) => /OptionsListAccount/.test(n.data ?? "")).length; i++) await settle();
-    const warned = () => /stopped at its result limit/.test(text(byClass(page, "search-note")[0]));
+    const warned = () => /stopped at its limit/.test(text(byClass(page, "search-note")[0]));
 
     query.listeners.input({ target: { value: "5" } });
     await settle();

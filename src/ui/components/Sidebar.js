@@ -95,7 +95,8 @@ const TopList = () =>
             const drill = DRILL_AREAS.includes(area);
             const target = { view: area.view || area.tabs[0].view };
             return MenuBtn({
-                code: area.code,
+                // Like a world: an area with a drawing (Cheats, Settings) shows it instead of its code.
+                code: Icons.System({ name: area.label }) ?? area.code,
                 label: area.label.toUpperCase(),
                 tip: area.label,
                 key: area.id,

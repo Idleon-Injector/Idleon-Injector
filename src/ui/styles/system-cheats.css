@@ -307,7 +307,8 @@
 .viewport.pages-frame #tab-content > #pages-tab,
 .viewport.pages-frame #tab-content > #home-tab,
 .viewport.pages-frame #tab-content > #cheats-tab,
-.viewport.pages-frame #tab-content > #config-tab {
+.viewport.pages-frame #tab-content > #config-tab,
+.viewport.pages-frame #tab-content > #search-tab {
     padding-left: calc(var(--page-pad) + var(--page-inset, 0px));
 }
 .viewport.pages-frame .menu-bar {
