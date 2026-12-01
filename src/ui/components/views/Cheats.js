@@ -48,6 +48,8 @@ export const cheatGroups = (cheats) => {
             ...(cheat.dangerous && { dangerous: true }),
         });
     }
+    // A-Z in each group (Lumi, 2026-12-01).
+    for (const rows of groups.values()) rows.sort((a, b) => a.label.localeCompare(b.label));
     const rank = (group) => (CATEGORY_ORDER.includes(group) ? CATEGORY_ORDER.indexOf(group) : CATEGORY_ORDER.length);
     return [...groups].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
 };

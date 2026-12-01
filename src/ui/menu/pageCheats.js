@@ -2,8 +2,9 @@
  * Which cheats belong to a system page (#23). They leave the Cheats area and stand in the page's own cheats panel
  * (components/SystemCheats.js), each row a short label with its command under it.
  *
- * Keyed by "<world>:<system>" as the pages declare them. A row with `tab` shows only on that tab's page; a row
- * without one shows on every page of its system. scripts/page-cheats.test.mjs checks every command is a real cheat.
+ * Keyed by "<world>:<system>" as the pages declare them. Every page of a system shows all its rows (Lumi: "i want
+ * all cheats from that category to be seen in all subtabs"); a row's `tab` is where search opens it.
+ * scripts/page-cheats.test.mjs checks every command is a real cheat.
  */
 
 export const PAGE_CHEATS = {
@@ -207,9 +208,8 @@ export const isPageCheat = (value) => pageCommandOf(value) !== "";
 /** The panel row `value` belongs to ({ key, cheat, label, tab? }), or null. */
 export const pageRowOf = (value) => rowsByCommand.get(pageCommandOf(value)) ?? null;
 
-/** A page's panel rows: its system's rows for its own tab, plus the ones for every tab. */
-export const cheatsOfPage = (page) =>
-    (PAGE_CHEATS[`${page.world}:${page.system}`] ?? []).filter((row) => !row.tab || row.tab === page.tab);
+/** A page's panel rows: all its system's rows, on every tab. */
+export const cheatsOfPage = (page) => PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
 
 /** Old command names that still run (the game side maps them in runCheat): search finds a cheat by them too. */
 export const OLD_NAMES = { "w5 collider": "w3 collider" };
