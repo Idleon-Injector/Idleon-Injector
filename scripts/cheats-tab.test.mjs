@@ -50,6 +50,18 @@ test("the nine groups are the shared list's tabs, in their order, with Dangerous
     assert.equal(page.attributes["data-page"], "cheats", "the top bar's This page finds it");
 });
 
+test("each group's cheats are sorted A-Z by their short name", async () => {
+    const { cheatGroups } = await importRepo("src/ui/components/views/Cheats.js");
+    for (const [group, rows] of cheatGroups(store.data.cheats)) {
+        const labels = rows.map((row) => row.label);
+        assert.deepEqual(
+            labels,
+            [...labels].sort((a, b) => a.localeCompare(b)),
+            group
+        );
+    }
+});
+
 test("every cheat of the area is one row: its short name, its command small under it", () => {
     const shown = page.querySelectorAll(".cheats-rows .system-cheats__row").map((row) => row.attributes["data-cheat"]);
     const commands = new Set(area.map((cheat) => valueCommandOf(cheat.value) || cheat.value));

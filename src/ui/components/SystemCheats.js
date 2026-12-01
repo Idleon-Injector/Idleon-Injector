@@ -431,7 +431,9 @@ export const SystemCheats = (page, content) => {
     // A search hit on one of these cheats: open the list where it folds, and show the row.
     van.derive(() => {
         const { cheat, focus, fill, n } = store.app.cheatFocus;
-        if (!n || n === shownFocus || !cheats.some((row) => row.cheat === cheat)) return;
+        const hit = cheats.find((row) => row.cheat === cheat);
+        // Every tab lists the system's cheats; only the hit's own tab shows it (search opens that tab).
+        if (!n || n === shownFocus || !hit || (hit.tab && hit.tab !== page.tab)) return;
         shownFocus = n;
         // Once the panel is in the page (a page the hit opens places it a frame or two later): VanJS drops the bindings
         // of a panel that isn't in the page yet when a state changes.
