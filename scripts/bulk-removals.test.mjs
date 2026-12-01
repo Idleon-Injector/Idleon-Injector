@@ -389,7 +389,7 @@ test("bundles: Buy all asks in the tray with the inventory warning, and buys on 
     await settle(100);
     assert.match(
         text(inTray("tabbed-list__tools-label")),
-        /^Buy \d+ bundles?\? Free up inventory space first, or items may be lost\.$/,
+        /^Buy \d+ gem shop packs?\? Free up inventory space first, or items may be lost\.$/,
         "the first press asks, with the warning"
     );
     assert.equal(buys(), before, "nothing was bought");

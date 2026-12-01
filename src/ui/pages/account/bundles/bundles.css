@@ -24,3 +24,93 @@
     font-weight: 500;
     color: var(--c-text-muted);
 }
+
+/*
+ * Starter packs: the offers menu's cards side by side, as the game shows them, each on its own tile with its name and
+ * switch under it, so a switch always sits with its card. Up to the game's own size (268 px); one centred column on a
+ * phone.
+ */
+.viewport .bundle-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: 12px;
+    padding: 6px 10px 4px;
+}
+
+.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start;
+    justify-self: center;
+    width: 100%;
+    max-width: 18rem; /* the card at the game's own size, with the tile round it */
+    gap: 10px 8px;
+    min-height: 0;
+    margin: 0;
+    padding: 10px 10px 8px;
+    border: 0;
+    border-radius: var(--radius-group);
+    background: var(--c-row-alt);
+}
+
+.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card:hover,
+.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card:focus-within {
+    background: var(--c-panel-hover);
+}
+
+/*
+ * The card's own pieces take the tile's places: the picture across the top, the name and the switch under it. Why a
+ * flip failed widens the switch's side, which then drops to its own line rather than squeezing the name.
+ */
+.bundle-card .account-row__info,
+.bundle-card .account-row__name-group {
+    display: contents;
+}
+
+.bundle-card .bundle-picture {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: 268px;
+    margin-inline: auto;
+    border-radius: 6px;
+}
+
+.viewport .bundle-card .account-row__name {
+    flex: 1 0 auto;
+    padding-left: 2px;
+}
+
+.viewport .bundle-card .account-row__controls {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.viewport .bundle-card .state-switch {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.bundle-card .bundle-row__said {
+    flex-basis: 100%;
+}
+
+/* On a card the switch needn't line up with others, so its word keeps no room while empty. */
+.viewport .bundle-card .account-row__controls .state-switch__words {
+    min-width: 0;
+}
+
+.viewport .bundle-card .state-switch.is-failed .state-switch__words {
+    flex: 0 1 auto;
+    max-width: none;
+    white-space: normal;
+    line-height: 1.3;
+}
+
+/* The starter tab has no Buy all (each pack puts its cape and outfit on); its tray says so instead, as quiet text. */
+.bundles-tools-note {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--c-text-muted);
+}
