@@ -205,8 +205,8 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
  * What a press did, or why it couldn't, is said under the command. Shared with the Cheats area (views/Cheats.js), where
  * a `dangerous` cheat's Run asks "Click again" first, and with Home's lists: Active leaves out the pin (`pin`) and adds
  * its Autostart (`extra`, given the row's own `said`, `say` and `clear`, so its failure is said on its row, and the
- * field's `value`) and fills the field with the value the cheat starts with (`fill`), Pinned hears its pin's press
- * (`onPin`), and both add their own classes (`rowClass`).
+ * field's `value`, null without a plain field) and fills the field with the value the cheat starts with (`fill`),
+ * Pinned hears its pin's press (`onPin`), and both add their own classes (`rowClass`).
  */
 export const CheatRow = (
     cheat,
@@ -346,7 +346,7 @@ export const CheatRow = (
             ),
     });
     // Home's lists put their tag at the end of the command line, before the settings.
-    if (extra) row.append(extra({ said, say, clear, value }));
+    if (extra) row.append(extra({ said, say, clear, value: field && value }));
     row.append(
         div({ class: "row-detail", hidden: () => !isOpen() }, () => {
             const { settings, more } = found();

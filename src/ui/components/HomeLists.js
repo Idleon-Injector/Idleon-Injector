@@ -101,9 +101,12 @@ const AutostartBox = (command, linger) => (row) => {
     const isAuto = () => want.val ?? autostarts(command);
     let queue = Promise.resolve();
     let runs = 0;
+    // The value its startup entry last had: a row without a plain field (a pick, like "w4 chips") starts with it again.
+    let kept = "";
     const flip = (next) => {
+        kept = startValueOf(command) || kept;
         // The value the field shows at the press.
-        const value = row.value();
+        const value = row.value ? row.value() : kept;
         want.val = next;
         runs++;
         queue = queue.then(async () => {
