@@ -66,9 +66,11 @@ test("every page cheat names a real system, and a tab that system has", () => {
     }
 });
 
-test("a tabbed page shows its own tab's cheats and the ones for every tab", () => {
+test("every tab of a system shows all of the system's cheats", () => {
     const arena = cheatsOfPage({ world: 4, system: "Breeding", tab: "Arena" }).map((row) => row.cheat);
-    assert.deepEqual(arena, ["w4 arena", "w4 superpets"]);
+    const eggs = cheatsOfPage({ world: 4, system: "Breeding", tab: "Eggs" }).map((row) => row.cheat);
+    assert.ok(arena.includes("w4 eggcap") && arena.includes("w4 arena") && arena.includes("w4 superpets"));
+    assert.deepEqual(eggs, arena);
     assert.deepEqual(cheatsOfPage({ world: 1, system: "Statues" }), []);
 });
 
