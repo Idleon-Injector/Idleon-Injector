@@ -445,7 +445,6 @@
 }
 .viewport .menu-bar {
     position: relative;
-    max-width: var(--page-measure);
     padding: 0;
     background: transparent;
     border: 0;
@@ -576,6 +575,46 @@
     padding: 0 var(--page-pad);
 }
 
+/* The search's row: the search, and in the game Close at its end (App.js). The row is as wide as the search was alone,
+   so the pair lines up with the page under it. */
+.menu-top__row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.menu-top__row > .menu-bar {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.viewport .menu-top__row {
+    max-width: var(--page-measure);
+}
+/* Close is a quiet button the search's height, so the row reads as one line. */
+.viewport .menu-close.btn-quiet {
+    height: 44px;
+    padding: 0 18px 0 13px;
+    font-size: 0.9375rem;
+}
+.viewport .menu-close svg {
+    width: 20px;
+    height: 20px;
+}
+@media (max-width: 760px) {
+    .viewport .menu-close.btn-quiet {
+        width: 44px;
+        padding: 0;
+    }
+    /* Only the cross: the word stays for screen readers and comes back as the hover label. */
+    .menu-close__word {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
 /* The search: a surface with a hairline edge and a key chip, like every other surface here. */
 .viewport .menu-bar .search-icon {
     left: 16px;
@@ -671,7 +710,7 @@
     padding-bottom: 32px;
 }
 .viewport .home-b .account-header,
-.viewport.home-wide .menu-bar {
+.viewport.home-wide .menu-top__row {
     max-width: none;
 }
 .home-b .home-frame {

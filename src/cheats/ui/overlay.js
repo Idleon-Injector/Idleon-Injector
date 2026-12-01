@@ -9,80 +9,157 @@ import { webPort } from "../core/state.js";
 
 // UI constants
 const Z_INDEX_BASE = 1000000;
-const TRANSITION_SETTINGS = "0.6s cubic-bezier(0.05, 0.7, 0.1, 1)";
+const SLIDE = "0.6s cubic-bezier(0.05, 0.7, 0.1, 1)";
+// The menu (src/ui, App.js) posts these to the game page: it has started, or its Close was pressed.
+const READY_MESSAGE = "idleon-injector:ready";
+const CLOSE_MESSAGE = "idleon-injector:close";
 
-const STYLES = {
-    container: `
-        position: fixed;
-        inset: 0;
-        z-index: ${Z_INDEX_BASE};
-        pointer-events: none;
-        overflow: hidden;
-    `,
-    iframe: `
-        position: absolute;
-        inset: 0;
-        width: 100vw;
-        height: 100vh;
-        border: none;
-        transform: translateY(-100%);
-        transition: transform ${TRANSITION_SETTINGS};
-        background: #050507;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.7);
-        pointer-events: auto;
-        z-index: ${Z_INDEX_BASE + 1};
-    `,
-    buttonBase: `
-        font-family: 'Rajdhani', sans-serif;
-        font-weight: 700;
-        font-size: 14px;
-        cursor: pointer;
-        user-select: none;
-        pointer-events: auto;
-        z-index: ${Z_INDEX_BASE + 2};
-        transition: all ${TRANSITION_SETTINGS};
-        -webkit-app-region: no-drag;
-        text-align: center;
-    `,
-    buttonDefault: `
-        background: linear-gradient(180deg, #161821, #0e0f14);
-        color: #63afed;
-        padding: 0 20px;
-        height: 32px;
-        line-height: 32px;
-        border-radius: 0 0 8px 8px;
-        letter-spacing: 2px;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-        border: 1px solid #2a2b36;
-        border-top: none;
-        text-shadow: 0 0 10px rgba(99, 175, 237, 0.3);
-        position: absolute;
-        top: 0;
-        left: 50%;
-        transform: translateX(-50%);
-    `,
-    buttonExpanded: `
-        background: #63afed;
-        color: #090b10;
-        padding: 10px 24px;
-        height: auto;
-        line-height: normal;
-        border-radius: 2px;
-        letter-spacing: 1px;
-        box-shadow: 0 0 20px rgba(99, 175, 237, 0.2);
-        border: none;
-        position: absolute;
-        top: 20px;
-        right: 30px;
-        transform: none;
-        text-transform: uppercase;
-    `,
-};
+/*
+ * In the menu's own colours (src/ui/styles/_variables.css): the menu button is a small ink tab hanging from the top of
+ * the game (--c-panel, --c-border-strong); pointed at, it takes a quiet button's hover (--c-btn-hover,
+ * --c-btn-edge-hover). The game page doesn't load Fira Sans, so the menu's font stack falls back to the system's sans.
+ */
+const FONT = `"Fira Sans", "Segoe UI", system-ui, -apple-system, sans-serif`;
+const STYLES = `
+#cheat-ui-container {
+    position: fixed;
+    inset: 0;
+    z-index: ${Z_INDEX_BASE};
+    pointer-events: none;
+    overflow: hidden;
+}
+#cheat-ui-container iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #08070e;
+    pointer-events: auto;
+    transform: translateY(-100%);
+    visibility: hidden;
+    transition: transform ${SLIDE}, visibility 0s linear 0.6s;
+}
+#cheat-ui-container.is-open iframe {
+    transform: none;
+    visibility: visible;
+    transition: transform ${SLIDE};
+}
+#cheat-ui-container button {
+    position: absolute;
+    z-index: ${Z_INDEX_BASE + 2};
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    margin: 0;
+    color: #e3e0f6;
+    font: 600 14px/1 ${FONT};
+    letter-spacing: 0.01em;
+    text-transform: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+#cheat-ui-container button svg {
+    flex: none;
+    transition: transform 180ms ease, color 150ms ease;
+}
+#cheat-ui-container button:hover {
+    border-color: #4a4480;
+    background: #282546;
+    color: #ffffff;
+}
+#cheat-ui-container button:focus {
+    outline: none;
+}
+#cheat-ui-container button:focus-visible {
+    outline: 2px solid #b0a7ff;
+    outline-offset: 2px;
+}
+#cheat-ui-toggle {
+    top: 0;
+    left: 50%;
+    gap: 5px;
+    height: 32px;
+    padding: 0 12px 0 16px;
+    border: 1px solid #36325a;
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+    background: #161526;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 10px 24px -10px rgba(0, 0, 0, 0.9);
+    transform: translateX(-50%);
+}
+#cheat-ui-toggle svg {
+    width: 16px;
+    height: 16px;
+    color: #aaa6c8;
+}
+#cheat-ui-toggle:hover svg {
+    color: #ffffff;
+    transform: translateY(1px);
+}
+#cheat-ui-container.is-open #cheat-ui-toggle {
+    display: none;
+}
+/*
+ * Close belongs to the menu, at the end of its search row. Until the menu says it has started (it didn't load: the
+ * injector isn't running), this one stands in for it, in the same place and look, so the game is never stuck behind
+ * the frame.
+ */
+#cheat-ui-close {
+    top: 24px;
+    right: 40px;
+    gap: 6px;
+    height: 44px;
+    padding: 0 18px 0 13px;
+    border: 1px solid #34305a;
+    border-radius: 999px;
+    background: #1d1b33;
+    font-size: 15px;
+}
+#cheat-ui-close svg {
+    width: 20px;
+    height: 20px;
+}
+#cheat-ui-container:not(.is-open) #cheat-ui-close,
+#cheat-ui-container.is-ready #cheat-ui-close {
+    display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    #cheat-ui-container iframe,
+    #cheat-ui-container.is-open iframe,
+    #cheat-ui-container button,
+    #cheat-ui-container button svg {
+        transition: none;
+    }
+}
+`;
+
+// The icon set's drawings (src/ui/assets/icons.js): the chevron pointing down (the menu comes down), and close.
+const icon = (d) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" ` +
+    `stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const CHEVRON = icon("M7.5 10 10.6 13.1Q12 14.5 13.4 13.1L16.5 10");
+const CROSS = icon("M8.5 8.5l7 7M15.5 8.5l-7 7");
 
 // UI state
 let uiContainer = null;
 let uiIframe = null;
+let toggleBtn = null;
 let isUiExpanded = false;
+
+/** Slide the menu down or away. Closed, the frame is hidden, so its controls leave the game's tab order. */
+function setOpen(open) {
+    isUiExpanded = open;
+    uiContainer.classList.toggle("is-open", open);
+    toggleBtn.setAttribute("aria-expanded", String(open));
+    // Open, keys go to the menu; closed, focus comes back to the game page (not the button, or Space would reopen it).
+    if (open) uiIframe.focus();
+    else uiIframe.blur();
+}
 
 /**
  * Inject the web UI overlay into the game.
@@ -91,59 +168,42 @@ let isUiExpanded = false;
 export function injectWebUI() {
     if (uiContainer || webPort === undefined || webPort === null) return;
 
+    const style = document.createElement("style");
+    style.id = "cheat-ui-style";
+    style.textContent = STYLES;
+    document.head.appendChild(style);
+
     uiContainer = document.createElement("div");
     uiContainer.id = "cheat-ui-container";
-    uiContainer.style.cssText = STYLES.container;
 
     uiIframe = document.createElement("iframe");
+    uiIframe.id = "cheat-ui-frame";
+    uiIframe.title = "Cheats";
     uiIframe.src = `http://localhost:${webPort}`;
-    uiIframe.style.cssText = STYLES.iframe;
 
-    const toggleBtn = document.createElement("div");
+    toggleBtn = document.createElement("button");
     toggleBtn.id = "cheat-ui-toggle";
-    toggleBtn.innerHTML = "CHEATS";
-    toggleBtn.style.cssText = STYLES.buttonBase + STYLES.buttonDefault;
+    toggleBtn.type = "button";
+    toggleBtn.setAttribute("aria-controls", uiIframe.id);
+    toggleBtn.setAttribute("aria-expanded", "false");
+    toggleBtn.innerHTML = `Cheats${CHEVRON}`;
+    toggleBtn.onclick = () => setOpen(true);
 
-    toggleBtn.onmouseover = () => {
-        if (!isUiExpanded) {
-            toggleBtn.style.background = "#161821";
-            toggleBtn.style.color = "#9acbf3";
-            toggleBtn.style.boxShadow = "0 4px 20px rgba(99, 175, 237, 0.15)";
-            toggleBtn.style.height = "36px";
-        } else {
-            toggleBtn.style.background = "#9acbf3";
-            toggleBtn.style.boxShadow = "0 0 25px rgba(99, 175, 237, 0.4)";
-        }
-    };
+    const closeBtn = document.createElement("button");
+    closeBtn.id = "cheat-ui-close";
+    closeBtn.type = "button";
+    closeBtn.innerHTML = `${CROSS}Close`;
+    closeBtn.onclick = () => setOpen(false);
 
-    toggleBtn.onmouseout = () => {
-        if (!isUiExpanded) {
-            toggleBtn.style.background = "linear-gradient(180deg, #161821, #0e0f14)";
-            toggleBtn.style.color = "#63afed";
-            toggleBtn.style.boxShadow = "0 4px 15px rgba(0,0,0,0.5)";
-            toggleBtn.style.height = "32px";
-        } else {
-            toggleBtn.style.background = "#63afed";
-            toggleBtn.style.boxShadow = "0 0 20px rgba(99, 175, 237, 0.2)";
-        }
-    };
-
-    toggleBtn.onclick = () => {
-        isUiExpanded = !isUiExpanded;
-        if (isUiExpanded) {
-            uiIframe.style.transform = "translateY(0)";
-            toggleBtn.innerHTML = "CLOSE";
-            toggleBtn.style.cssText = STYLES.buttonBase + STYLES.buttonExpanded;
-        } else {
-            uiIframe.style.transform = "translateY(-100%)";
-            toggleBtn.innerHTML = "CHEATS";
-            toggleBtn.style.cssText = STYLES.buttonBase + STYLES.buttonDefault;
-        }
-    };
-
-    uiContainer.appendChild(uiIframe);
-    uiContainer.appendChild(toggleBtn);
+    uiContainer.append(uiIframe, toggleBtn, closeBtn);
     document.body.appendChild(uiContainer);
+}
+
+/** The core passes the game page's messages here; only the menu's own frame is listened to. */
+export function onMenuMessage(event) {
+    if (!uiIframe || event.source !== uiIframe.contentWindow) return;
+    if (event.data === READY_MESSAGE) uiContainer.classList.add("is-ready");
+    if (event.data === CLOSE_MESSAGE) setOpen(false);
 }
 
 /**
@@ -158,10 +218,5 @@ export function isUIExpanded() {
  * Toggle the UI visibility.
  */
 export function toggleUI() {
-    if (uiContainer) {
-        const toggleBtn = document.getElementById("cheat-ui-toggle");
-        if (toggleBtn) {
-            toggleBtn.click();
-        }
-    }
+    if (uiContainer) setOpen(!isUiExpanded);
 }

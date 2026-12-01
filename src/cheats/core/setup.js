@@ -10,7 +10,7 @@ import { runCheat } from "./registration.js";
 
 // Imports for setup logic
 import { getHookFailures, installHooks } from "./hooks.js";
-import { injectWebUI } from "../ui/overlay.js";
+import { injectWebUI, onMenuMessage } from "../ui/overlay.js";
 import { monitor } from "./valueMonitor.js";
 
 /** The setup run in progress, so calls that arrive while it waits for the game share it. */
@@ -61,6 +61,8 @@ async function runSetup(context) {
             );
             if (cheatConfig.ingameUI) {
                 injectWebUI();
+                // The menu's Close is inside its frame, which can only ask the game page to slide it away.
+                window.addEventListener("message", onMenuMessage);
             }
         }
 
