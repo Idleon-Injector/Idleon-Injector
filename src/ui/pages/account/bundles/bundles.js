@@ -213,7 +213,7 @@ const BundlesTab = () => {
     };
 
     const applyCatalog = (catalog) => {
-        catalogCache = [...catalog].sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
+        catalogCache = catalog; // the game's order: release order (getAllBundles)
         catalogState.val = catalogCache;
 
         for (const bundle of catalogCache) {
