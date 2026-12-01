@@ -20,7 +20,7 @@
 
 .viewport .search-layout {
     display: grid;
-    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
     flex: 1 1 auto;
     min-height: 0;
     max-width: var(--page-measure);
@@ -89,7 +89,7 @@
     flex: none;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 0 12px 10px;
+    padding: 0 16px 14px;
     border-bottom: 1px solid var(--c-hairline);
 }
 
@@ -102,12 +102,13 @@
     min-width: 3.5rem;
 }
 
+/* One 16px inset down the column: the tools, a group's label, the filter and a key's box all start on it. */
 .keys-content {
-    padding: 4px 0 8px;
+    padding: 6px 0 12px;
 }
 
 .keys-group + .keys-group {
-    margin-top: 6px;
+    margin-top: 10px;
     border-top: 1px solid var(--c-hairline);
 }
 
@@ -116,7 +117,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 10px 16px 6px;
+    padding: 14px 16px 8px;
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -133,12 +134,12 @@
 .keys-grid {
     display: flex;
     flex-direction: column;
-    gap: 1px;
-    padding: 0 6px;
+    gap: 2px;
+    padding: 0 8px;
 }
 
 .keys-loading {
-    padding: 6px 16px 10px;
+    padding: 4px 16px 10px;
     font-size: var(--size-small);
     color: var(--c-text-muted);
 }
@@ -149,8 +150,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 32px;
-    padding: 0 34px 0 10px;
+    min-height: 34px;
+    padding: 0 34px 0 8px;
     border-radius: 8px;
     cursor: pointer;
     font-size: 0.875rem;
@@ -291,7 +292,7 @@
 }
 
 .keys-filter {
-    padding: 2px 12px 8px;
+    padding: 2px 16px 10px;
 }
 
 .keys-footer {
@@ -786,7 +787,7 @@
     }
 
     .search-keys-section {
-        height: 22rem;
+        height: 30rem;
         border-right: 0;
         border-bottom: 1px solid var(--c-border);
     }
