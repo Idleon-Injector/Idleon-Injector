@@ -8,7 +8,7 @@ import { StateSwitch } from "../../../components/views/account/components/StateS
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
     NO_CHARACTER,
     createStaticRowReconciler,
@@ -25,6 +25,21 @@ const BUNDLES_RECEIVED_PATH = "BundlesReceived.h";
 const BUY_POLL_INTERVAL_MS = 1000;
 const BUY_POLL_ATTEMPTS = 10;
 const BUY_ALL_WARNING = "Free up inventory space first, or items may be lost.";
+
+// The page's two parts (Lumi, 2026-12-01): the gem shop's packs, and the starter packs its offers menu sells. Each tab
+// keeps its own count. Only the gem shop's has Buy all: each starter pack puts its cape and outfit on, so they are
+// bought one card at a time, and that tab's tray says so where Buy all would be (Lumi).
+const TABS = [
+    { id: "gem-shop", label: "Gem shop packs", word: "gem shop pack" },
+    {
+        id: "starter",
+        label: "Starter packs",
+        word: "starter pack",
+        keywords: ["Offers", "Baby Troll", "Balloonfish", "Bubba the Seal"],
+    },
+];
+const tabOf = (bundle) => (bundle.starter ? "starter" : "gem-shop");
+const packWord = (tabId, n) => `${TABS.find((tab) => tab.id === tabId).word}${n === 1 ? "" : "s"}`;
 
 // A pack without the free inventory slots it needs is dropped by the game (`slots`, from the catalog).
 const notReceived = (bundle) =>
@@ -55,30 +70,33 @@ const notOutYet = (bundle, state) => bundle.notOutYet && !isOwned(state.owned.va
 
 // The pack's picture from the running game, the gem shop's banner, with its name small underneath (Lumi, 2026-11-27).
 // One that doesn't load goes away and leaves the name as it was. The name stays for search and screen readers.
-const BundlePicture = (code) => {
+// A starter pack's is its whole card from the game's offers menu (268x446), which bundles.css sizes.
+const BundlePicture = (bundle) => {
     // Most banners are 711x130: the size holds the row's room until the picture comes.
     const picture = img({
         class: "bundle-picture",
-        src: bundlePictureUrl(code),
+        src: bundlePictureUrl(bundle.code),
         alt: "",
         loading: "lazy",
-        width: 711,
-        height: 130,
+        width: bundle.starter ? 268 : 711,
+        height: bundle.starter ? 446 : 130,
     });
-    // Shown at half the game's size, so a narrower banner stays narrower (bundles.css).
-    picture.onload = () => picture.style.setProperty("--bundle-picture-w", `${picture.naturalWidth / 2}px`);
+    // A banner shows at half the game's size, so a narrower banner stays narrower (bundles.css).
+    if (!bundle.starter)
+        picture.onload = () => picture.style.setProperty("--bundle-picture-w", `${picture.naturalWidth / 2}px`);
     picture.onerror = () => (picture.hidden = true);
     return picture;
 };
 
 const BundleRow = ({ bundle, state, buyAllStatus, onBuy, onUnbuy }) =>
     AccountRow({
-        rowClass: "bundle-row",
+        // A starter pack is a card, its name and switch under its picture, like the game's offers menu (bundles.css).
+        rowClass: bundle.starter ? "bundle-row bundle-card" : "bundle-row",
         // The game's code stays off the page; the row keeps it for search and its own tests.
         rowProps: { "data-change-label": bundle.name, "data-code": bundle.code },
         info: div(
             { class: "account-row__name-group" },
-            bundle.picture ? BundlePicture(bundle.code) : null,
+            bundle.picture ? BundlePicture(bundle) : null,
             span({ class: "account-row__name" }, bundle.name),
             Said({ said: state.said.said, className: "said--line bundle-row__said", kinds: ["failed"] })
         ),
@@ -106,8 +124,12 @@ const BundlesTab = () => {
     const bundleStates = new Map();
     const purchaseBlockMessage = van.state(null);
     const { status: buyAllStatus, run: runBuyAll } = useWriteStatus();
-    const listNode = div({ class: "account-item-stack bundles-list" });
-    const reconcileRows = createStaticRowReconciler(listNode);
+    const lists = new Map(
+        TABS.map((tab) => {
+            const node = div({ class: tab.id === "starter" ? "bundle-cards" : "account-item-stack bundles-list" });
+            return [tab.id, { node, reconcile: createStaticRowReconciler(node) }];
+        })
+    );
     let catalogCache = [];
 
     const getBundleState = (code, owned = 0) => {
@@ -128,11 +150,10 @@ const BundlesTab = () => {
         const state = getBundleState(bundle.code, bundle.owned);
         return !isOwned(state.owned.val) && !state.pending.val && !notOutYet(bundle, state);
     };
-    // Buy all and the counts cover the bundles the top bar's search shows (#28).
-    const shownBundles = () => catalogState.val.filter((bundle) => shownBySearch(getBundleState(bundle.code).row));
-    const getBuyableBundles = () => shownBundles().filter(isBuyable);
-
-    const buyableCount = van.derive(() => getBuyableBundles().length);
+    // Buy all and the counts cover the open tab's bundles the top bar's search shows (#28).
+    const shownBundles = (tabId) =>
+        catalogState.val.filter((bundle) => tabOf(bundle) === tabId && shownBySearch(getBundleState(bundle.code).row));
+    const getBuyableBundles = (tabId) => shownBundles(tabId).filter(isBuyable);
 
     // A bundle's items go to the character in play; at character select they would land on placeholders.
     const ensurePlayerSelected = async () => {
@@ -149,40 +170,47 @@ const BundlesTab = () => {
         }
     };
 
+    // The open tab, shared with the list: a question belongs to the tab it was asked on.
+    const activeTab = van.state(TABS[0].id);
+
     // Buy all only adds, but a full inventory drops what a bundle gives, so it asks in the tray first (#25).
-    const askThenBuyAll = async (e, ask) => {
+    const askThenBuyAll = async (e, ask, tabId) => {
         const from = e.currentTarget;
-        if (buyAllStatus.val === "loading" || buyableCount.val === 0) return undefined;
+        if (buyAllStatus.val === "loading" || getBuyableBundles(tabId).length === 0) return undefined;
+        const selected = await ensurePlayerSelected();
+        // Another tab opened while it checked: that tab's tray isn't this one's to ask or fail in.
+        if (activeTab.val !== tabId) return undefined;
         // Said on the tray's line, like any failure of its tool.
-        if (!(await ensurePlayerSelected()))
+        if (!selected)
             return runBuyAll(() => {
                 throw new Error(purchaseBlockMessage.val ?? NO_CHARACTER);
             });
-        const asked = () => getBuyableBundles().map((bundle) => bundle.code);
+        const asked = () => getBuyableBundles(tabId).map((bundle) => bundle.code);
         const askBuy = () => {
             const n = asked().length;
             return ask({
-                question: `Buy ${n} bundle${n === 1 ? "" : "s"}? ${BUY_ALL_WARNING}`,
+                // Names the open tab's packs: Buy all buys only those.
+                question: `Buy ${n} ${packWord(tabId, n)}? ${BUY_ALL_WARNING}`,
                 confirmLabel: n === 1 ? "Buy it" : "Buy them",
                 from,
                 quiet: true,
                 lowers: asked,
                 again: askBuy,
                 // The bundles the answer confirmed, though the search changes while it runs.
-                onConfirm: () => buyAllBundles(getBuyableBundles()),
+                onConfirm: () => buyAllBundles(getBuyableBundles(tabId)),
             });
         };
         askBuy();
         return undefined;
     };
 
-    // Counted over the bundles the search shows, like Buy all.
-    const totals = van.derive(() => {
-        const bundles = shownBundles();
+    // Counted over the open tab's bundles the search shows, like Buy all.
+    const totals = (tabId) => {
+        const bundles = shownBundles(tabId);
         const owned = bundles.filter((bundle) => isOwned(getBundleState(bundle.code).owned.val)).length;
         const queued = bundles.filter((bundle) => getBundleState(bundle.code).pending.val).length;
         return { total: bundles.length, owned, queued };
-    });
+    };
 
     const applyCatalog = (catalog) => {
         catalogCache = [...catalog].sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
@@ -194,13 +222,16 @@ const BundlesTab = () => {
             if (bundle.owned === 1) state.pending.val = false;
         }
 
-        reconcileRows(catalogCache.map((bundle) => `${bundle.code}:${bundle.name}:${bundle.picture}`).join("|"), () =>
-            catalogCache.map((bundle) => {
-                const state = getBundleState(bundle.code, bundle.owned);
-                state.row = BundleRow({ bundle, state, buyAllStatus, onBuy: buyBundle, onUnbuy: unbuyBundle });
-                return state.row;
-            })
-        );
+        for (const [tabId, list] of lists) {
+            const bundles = catalogCache.filter((bundle) => tabOf(bundle) === tabId);
+            list.reconcile(bundles.map((bundle) => `${bundle.code}:${bundle.name}:${bundle.picture}`).join("|"), () =>
+                bundles.map((bundle) => {
+                    const state = getBundleState(bundle.code, bundle.owned);
+                    state.row = BundleRow({ bundle, state, buyAllStatus, onBuy: buyBundle, onUnbuy: unbuyBundle });
+                    return state.row;
+                })
+            );
+        }
     };
 
     // An older read answering after a newer one would put back what the game held before it, and so would a read
@@ -387,8 +418,6 @@ const BundlesTab = () => {
     const load = () => runLoad(refreshCatalog);
     load();
 
-    const bundleWord = (n) => `bundle${n === 1 ? "" : "s"}`;
-
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container",
         title: "Bundles",
@@ -404,27 +433,37 @@ const BundlesTab = () => {
         initialWrapperClass: "account-list",
         body: div(
             { class: "account-list account-list--tabbed" },
-            ListPanel({
-                body: listNode,
-                empty: () => (loading.val || catalogState.val.length ? null : "No bundles found"),
-                tools: (_, ask) =>
-                    div(
-                        { class: "tabbed-list__tool-group" },
-                        ActionButton({
-                            label: "Buy all",
-                            status: buyAllStatus,
-                            disabled: () => loading.val || buyableCount.val === 0,
-                            onClick: (e) => {
-                                e.preventDefault();
-                                return askThenBuyAll(e, ask);
-                            },
-                        })
-                    ),
-                toolsLabel: () => {
-                    const { total, owned, queued } = totals.val;
-                    const all = isSearching()
-                        ? `${total} matching ${bundleWord(total)}`
-                        : `All ${total} ${bundleWord(total)}`;
+            TabbedList({
+                name: "Bundles",
+                activeId: activeTab,
+                page: "account.bundles",
+                busy: () => buyAllStatus.val === "loading",
+                tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: lists.get(tab.id).node })),
+                tools: toolsPerTab({
+                    "gem-shop": (ask) =>
+                        div(
+                            { class: "tabbed-list__tool-group" },
+                            ActionButton({
+                                label: "Buy all",
+                                status: buyAllStatus,
+                                disabled: () => loading.val || getBuyableBundles("gem-shop").length === 0,
+                                onClick: (e) => {
+                                    e.preventDefault();
+                                    return askThenBuyAll(e, ask, "gem-shop");
+                                },
+                            })
+                        ),
+                    // As seen in game: the cape goes on when the cape slot is free, else into the inventory.
+                    starter: () =>
+                        span(
+                            { class: "bundles-tools-note" },
+                            "Buying one puts its cape and any outfit on the character in play, or the cape in the inventory if one is worn."
+                        ),
+                }),
+                toolsLabel: (activeId) => {
+                    const { total, owned, queued } = totals(activeId.val);
+                    const words = packWord(activeId.val, total);
+                    const all = isSearching() ? `${total} matching ${words}` : `All ${total} ${words}`;
                     return `${all} · ${owned} owned${queued ? ` · ${queued} buying` : ""}`;
                 },
             })
@@ -438,5 +477,6 @@ export default definePage({
     system: "Bundles",
     description: "Which bundles the account has received, and buying or unbuying them.",
     keywords: ["Gem shop", "Packs"],
+    tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, keywords: tab.keywords })),
     component: BundlesTab,
 });

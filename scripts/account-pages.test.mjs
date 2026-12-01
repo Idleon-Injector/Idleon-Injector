@@ -241,13 +241,18 @@ const rowReason = (row) => text(byClass(row, "bundle-row__said")[0]);
 // Buy all, in the tray; the tray's line says how many bundles it acts on and how many are owned, or its question.
 const buyAllOf = (root) => button(root, "Buy all");
 const buyable = (root) => {
-    const [, total, owned] = /(\d+) (?:matching )?bundles? · (\d+) owned/.exec(trayLine(root)) ?? [];
+    const [, total, owned] = /(\d+) (?:matching )?(?:gem shop|starter) packs? · (\d+) owned/.exec(trayLine(root)) ?? [];
     return Number(total) - Number(owned);
 };
 const pressBuyAll = (root) => buyAllOf(root).listeners.click({ preventDefault() {}, currentTarget: buyAllOf(root) });
 const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click({});
 
 const ownedFlag = (row) => row.attributes["data-code"];
+const STARTER_PACKS = ["bon_w", "bon_x", "bon_y"];
+const showTab = (root, label) =>
+    byClass(root, "tabbed-list__tab")
+        .find((node) => text(node).trim() === label)
+        .listeners.click({ preventDefault() {} });
 
 test("bundles: a refused switch-off says why on its switch, once, and the next try clears it", async () => {
     const root = await openPage(BUNDLES);
@@ -534,7 +539,7 @@ test("bundles: Robot Pack says Not out yet, can't be switched on, and Buy all le
 
     const notOwned = buyable(root);
     pressBuyAll(root);
-    await until(() => /^Buy \d+ bundles?\?/.test(trayLine(root)), "Buy all to ask");
+    await until(() => /^Buy \d+ gem shop packs?\?/.test(trayLine(root)), "Buy all to ask");
     assert.equal(Number(/^Buy (\d+)/.exec(trayLine(root))[1]), notOwned - 1, "Buy all asks for every pack but Robot");
 });
 
@@ -595,6 +600,78 @@ test("bundles: a buy is refused without the free inventory slots the game needs"
     } finally {
         for (const [key, value] of saved) value === undefined ? delete gga[key] : (gga[key] = value);
         delete firebase.addToMessageQueue;
+    }
+});
+
+// Lumi: the starter packs go in a second tab of their own, with its own count. Buy all stays on the gem shop's tab
+// only: each starter pack puts its cape and outfit on, so they are bought one card at a time, and that tab's tray
+// says so where Buy all would be.
+test("bundles: the starter packs are their own tab, with their own count and no Buy all", async () => {
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const root = await openPage(BUNDLES);
+    const cards = () => byClass(root, "bundle-card");
+    await until(() => cards().length === 3, "the three starter pack cards");
+    assert.deepEqual(cards().map(ownedFlag).sort(), STARTER_PACKS, "only the starter packs are cards");
+    const tabs = byClass(root, "tabbed-list__tab").map((node) => text(node).trim());
+    assert.deepEqual(tabs, ["Gem shop packs", "Starter packs"]);
+    assert.match(trayLine(root), /^All \d+ gem shop packs · \d+ owned$/, "the gem shop tab counts its own packs");
+    const gemTotal = Number(/^All (\d+)/.exec(trayLine(root))[1]);
+    assert.equal(gemTotal, byClass(root, "bundle-row").length - 3, "and leaves the starter packs out");
+    // Buy all is the gem shop tab's tool: shown there, out of sight on the starter tab.
+    const buyAllShown = () => {
+        const tools = byClass(root, "tabbed-list__tab-tools").filter((node) => elements(node).includes(buyAllOf(root)));
+        const hidden = tools[0]?.attributes.hidden;
+        return tools.length === 1 && !(typeof hidden === "function" ? hidden() : hidden);
+    };
+    assert.ok(buyAllOf(root), "the gem shop tab has Buy all");
+    assert.ok(buyAllShown(), "and shows it");
+    try {
+        showTab(root, "Starter packs");
+        await until(() => trayLine(root) === "All 3 starter packs · 0 owned", "the starter tab's own count");
+        assert.equal(buyAllShown(), false, "the starter tab has no Buy all");
+        const note = byClass(root, "tabbed-list__tab-tools").find((node) => !elements(node).includes(buyAllOf(root)));
+        const noteHidden = note.attributes.hidden;
+        assert.equal(typeof noteHidden === "function" ? noteHidden() : noteHidden, false, "its tray says instead");
+        assert.equal(
+            text(note).trim(),
+            "Buying one puts its cape and any outfit on the character in play, or the cape in the inventory if one is worn."
+        );
+        assert.equal(elements(note).filter((node) => node.nodeName === "button").length, 0, "with nothing to press");
+
+        // The top bar's search finds a starter pack in its tab too.
+        searchHits.val = new Set(cards().filter((row) => ownedFlag(row) === "bon_y"));
+        await until(() => trayLine(root) === "1 matching starter pack · 0 owned", "the search's one card counted");
+    } finally {
+        searchHits.val = null;
+        showTab(root, "Gem shop packs"); // the page comes back on the tab it was left on
+    }
+    await until(() => buyAllShown(), "back on the gem shop tab, Buy all to show again");
+});
+
+// CodeRabbit on #342: Buy all checks who is in play before it asks; a tab opened meanwhile isn't asked in.
+test("bundles: a Buy all whose character check answers after another tab opened asks nothing", async () => {
+    const root = await openPage(BUNDLES);
+    await until(() => buyable(root) > 0, "a gem shop pack to buy");
+    const realFetch = globalThis.fetch;
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    globalThis.fetch = async (url, options) => {
+        if (String(url).includes("/game/computed/read")) await held;
+        return realFetch(url, options);
+    };
+    try {
+        const pressed = pressBuyAll(root);
+        showTab(root, "Starter packs");
+        release();
+        await pressed;
+        await until(() => trayLine(root) === "All 3 starter packs · 0 owned", "the starter tab's own line");
+        assert.equal(byClass(root, "tabbed-list__yes").filter((node) => text(node).trim()).length, 0, "no question");
+        showTab(root, "Gem shop packs");
+        await until(() => /^All \d+ gem shop packs · \d+ owned$/.test(trayLine(root)), "the gem shop tab's line");
+        assert.doesNotMatch(trayLine(root), /^Buy /, "and none waits on the gem shop tab either");
+    } finally {
+        globalThis.fetch = realFetch;
+        showTab(root, "Gem shop packs");
     }
 });
 
@@ -690,7 +767,10 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
         (searchHits.val = value
             ? new Set(byClass(root, "account-row").filter((row) => ownedFlag(row).includes(value)))
             : null);
-    const codes = byClass(root, "bundle-row").map(ownedFlag);
+    // The gem shop tab's packs: the one open, which Buy all acts on.
+    const codes = byClass(root, "bundle-row")
+        .map(ownedFlag)
+        .filter((code) => !STARTER_PACKS.includes(code));
     const notOwned = codes.filter((code) => !received[code]);
     assert.ok(notOwned.length >= 2, "the fixture has two bundles to buy");
     const [first, second] = notOwned;
@@ -710,7 +790,10 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
     };
     try {
         typeSearch(first);
-        await until(() => trayLine(root) === "1 matching bundle · 0 owned", "the tray to count the one bundle shown");
+        await until(
+            () => trayLine(root) === "1 matching gem shop pack · 0 owned",
+            "the tray to count the one bundle shown"
+        );
 
         typeSearch("no bundle is called this");
         await until(() => buyable(root) === 0, "the tray to count nothing");
@@ -723,9 +806,12 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
         typeSearch(first);
         await until(() => buyable(root) === 1, "the first bundle alone");
         await pressBuyAll(root);
-        assert.match(trayLine(root), /^Buy 1 bundle\?/);
+        assert.match(trayLine(root), /^Buy 1 gem shop pack\?/);
         typeSearch(second);
-        await until(() => trayLine(root) === "1 matching bundle · 0 owned", "the question to go with the search");
+        await until(
+            () => trayLine(root) === "1 matching gem shop pack · 0 owned",
+            "the question to go with the search"
+        );
         assert.deepEqual(bought, [], "a changed search buys nothing");
         await pressBuyAll(root);
         await answerYes(root);
