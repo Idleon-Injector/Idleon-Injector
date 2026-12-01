@@ -154,6 +154,9 @@ let isUiExpanded = false;
 /** Slide the menu down or away. Closed, the frame is hidden, so its controls leave the game's tab order. */
 function setOpen(open) {
     isUiExpanded = open;
+    // The menu starts on its first opening, not with the game: started at character select, its page would keep saying
+    // no character is in play.
+    if (open && !uiIframe.hasAttribute("src")) uiIframe.src = `http://localhost:${webPort}`;
     uiContainer.classList.toggle("is-open", open);
     toggleBtn.setAttribute("aria-expanded", String(open));
     // Open, keys go to the menu; closed, focus comes back to the game page (not the button, or Space would reopen it).
@@ -179,7 +182,6 @@ export function injectWebUI() {
     uiIframe = document.createElement("iframe");
     uiIframe.id = "cheat-ui-frame";
     uiIframe.title = "Cheats";
-    uiIframe.src = `http://localhost:${webPort}`;
 
     toggleBtn = document.createElement("button");
     toggleBtn.id = "cheat-ui-toggle";
