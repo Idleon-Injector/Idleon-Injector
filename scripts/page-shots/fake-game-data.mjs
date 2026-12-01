@@ -60,7 +60,15 @@ const base = () => ({
     },
     computed: {},
     companions: [],
-    bundleMessages: {},
+    // The game's gem shop popup list (GemPopupBundleMessages, game of 2026-11-21) in its order, its words left out.
+    bundleMessages: Object.fromEntries(
+        [
+            "Blank",
+            ..."abcdefghijklmnopqrstuvwxyz".split("").map((letter) => `bun_${letter}`),
+            ..."acdefghijklmnopqrstuv".split("").map((letter) => `bon_${letter}`),
+            ..."abcdefghijklmno".split("").map((letter) => `ban_${letter}`),
+        ].map((code) => [code, "..."])
+    ),
     cheatStates: { godlike: { reach: true, crit: true }, w1: { companion: true } },
 });
 

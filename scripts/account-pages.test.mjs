@@ -731,6 +731,42 @@ test("bundles: the starter packs are listed; a buy is refused over a worn outfit
     }
 });
 
+// A player missed the Halloween Pack and Cathie's Big Day Pack: the page listed only the packs in a list kept by hand.
+// The game's gem shop popup list has every pack in release order (bun_a..bun_z, bon_a.., ban_a..); a pack it adds
+// later shows up without anyone editing a list.
+test("bundles: every pack the game lists is in the catalog, in the game's order, a new one too", async () => {
+    const { getAllBundles, getBundleCatalog } = await importRepo("src/cheats/helpers/bundles.js");
+    const { gameContext } = await importRepo("src/cheats/core/globals.js");
+    const messages = gameContext["scripts.CustomMapsREAL"].GemPopupBundleMessages().h;
+    const codes = () => getBundleCatalog().map(({ code }) => code);
+    const gameOrder = () => [...Object.keys(messages).filter((code) => code !== "Blank"), ...STARTER_PACKS];
+    assert.deepEqual(codes(), gameOrder(), "the game's own order, then the starter packs it leaves out");
+    const at = (code) => codes().indexOf(code);
+    assert.ok(at("bun_z") < at("bon_a") && at("bon_v") < at("ban_a"), "bun_, then bon_, then ban_");
+    assert.ok(at("bon_h") < at("bon_i"), "Squirrel Pack came out before World 7 Pack");
+    const pack = (code) => getBundleCatalog().find((bundle) => bundle.code === code);
+    assert.deepEqual(
+        ["ban_n", "ban_o"].map((code) => [pack(code).name, pack(code).slots, pack(code).notOutYet]),
+        [
+            ["Halloween Pack", 2, false],
+            ["Cathie's Big Day Pack", 1, false],
+        ]
+    );
+
+    messages.ban_p = "A pack from a later game update.";
+    try {
+        assert.deepEqual(codes(), gameOrder(), "it comes after the packs before it");
+        assert.equal(at("ban_p"), at("ban_o") + 1);
+        assert.equal(pack("ban_p").name, "New pack (ban_p)", "named by its code until it has a name");
+        assert.ok(
+            getAllBundles().some(([, code]) => code === "ban_p"),
+            "the buy cheat's suggestions have it too"
+        );
+    } finally {
+        delete messages.ban_p;
+    }
+});
+
 test("bundles: a pack the game didn't give says the free slots it needs, not a time-out", async () => {
     const received = gga.BundlesReceived.h;
     const before = received.bun_b;
