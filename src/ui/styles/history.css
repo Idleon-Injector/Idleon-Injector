@@ -3,10 +3,18 @@
  * line reads its time, what it was (the page under it), the one value's change when it saved one, then Undo or Undo all;
  * it opens its values, old → new, in place under it.
  */
+/* The page scrolls: its panel stands at its full height (flex: none below), so a long session's lines and copies, past
+   the window's foot, are reached by scrolling the page. */
 .history-pane {
     display: flex;
     flex-direction: column;
     gap: 12px;
+    overflow-y: auto;
+}
+/* The panel's list has no scroll of its own here, so the wheel over it scrolls the page (a list box that keeps its
+   overscroll to itself would swallow the wheel, Chromium 87 included). */
+.history-pane .tabbed-list__body {
+    overflow: visible;
 }
 .history-pane > * {
     max-width: var(--page-measure);

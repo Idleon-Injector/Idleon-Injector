@@ -31,6 +31,21 @@
     overflow: hidden;
 }
 
+/* A short window (the game's own, 1280x720) left the results a sliver: there the page scrolls, and the panel stands as
+   tall as the room under the search row, so the results get their own height. */
+@media (max-height: 820px) and (min-width: 761px) {
+    #search-tab.active {
+        overflow-y: auto;
+    }
+    .viewport .search-layout {
+        flex: none;
+        height: calc(100vh - 8rem);
+    }
+    .viewport .search-right-column {
+        grid-template-rows: auto minmax(0, 1fr) 10rem;
+    }
+}
+
 .search-group {
     display: flex;
     flex-direction: column;

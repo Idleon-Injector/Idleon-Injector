@@ -189,6 +189,28 @@
     animation: pageIn 200ms var(--ease-soft) both;
 }
 
+/* A short window (the game's own, 1280x720): under the title a page's panel kept a two-row slot of its own scroll. Here
+   the page scrolls as one, its title, panels and every row, so a list gets the window. */
+@media (max-height: 820px) {
+    .viewport .world-sub-pane > .tab-container {
+        overflow-y: auto;
+    }
+    .viewport .world-sub-pane > .tab-container > .account-page-shell__body {
+        flex: none;
+    }
+    .viewport .world-sub-pane .account-list {
+        overflow: visible;
+    }
+    .viewport .world-sub-pane .tabbed-list {
+        flex: none;
+        min-height: 0;
+    }
+    .viewport .world-sub-pane .tabbed-list__body {
+        flex: none;
+        overflow: visible;
+    }
+}
+
 /* Here, not in _animations.css: this file loads later, so a rule there loses to the one above. */
 @media (prefers-reduced-motion: reduce) {
     .world-sub-pane.active {
