@@ -215,8 +215,22 @@ test("an intro above generated notes goes on top of the Discord post; a New line
         prs: [pr(1, "Pets: x.", "new"), pr(2, "Anvil: a.", "improved")],
     });
     const body = `I took over the injector.\n\n- A new menu.\n- MIT license.\n\n${notes.replace("(#1)", "(#1, #7, #12)")}`;
-    assert.equal(
-        releaseMessage({ tagName: "3.0.0", url: LINK, body }).embeds[0].description,
-        `I took over the injector.\n\n- A new menu.\n- MIT license.\n\n- Pets: x.\n\nPlus 1 improvement.\n\n[Full notes on GitHub](${LINK})`
+    const [intro, changelog] = releaseMessage({ tagName: "3.0.0", url: LINK, body }).embeds;
+    assert.equal(intro.title, "3.0.0");
+    assert.equal(intro.description, "I took over the injector.\n\n- A new menu.\n- MIT license.");
+    assert.equal(changelog.description, `- Pets: x.\n\nPlus 1 improvement.\n\n[Full notes on GitHub](${LINK})`);
+});
+
+// 3.0's intro is about 2,800 characters and its New lines about 1,400: both fit, as two embeds under 6,000 in all.
+test("a long intro and long notes each fit an embed, and both fit one message", () => {
+    const prs = Array.from({ length: 60 }, (_, i) => pr(i + 1, `Page ${i}: ${"y".repeat(80)}.`, "new"));
+    const body = `${"Intro. ".repeat(700)}\n\n${releaseNotes({ prs }).notes}`;
+    const embeds = releaseMessage({ tagName: "3.0.0", url: LINK, body }).embeds;
+    const size = embeds.reduce(
+        (n, e) => n + (e.title?.length ?? 0) + e.description.length + (e.footer?.text.length ?? 0),
+        0
     );
+    assert.ok(embeds.every((e) => e.description.length <= 4096));
+    assert.ok(size <= 6000, `${size} characters`);
+    assert.ok(embeds[1].description.endsWith(`[Read the full notes](${LINK})`));
 });
