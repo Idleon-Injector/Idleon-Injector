@@ -4,9 +4,10 @@
  * Functions for working with gem shop bundles.
  */
 
-import { gameContext, gga } from "../core/globals.js";
+import { events, gameContext, gga } from "../core/globals.js";
 import { knownBundles } from "../constants.js";
 import { getPetSprite } from "./petPictures.js";
+import { characterInPlay } from "./wardrobe/perfect.js";
 
 /**
  * The free inventory slots a pack needs. The game drops a pack without them: no items, and it isn't received
@@ -71,6 +72,133 @@ export function freeInventorySlots() {
         if (gga.InventoryOrder[slot] === "Blank" && Number(gga.ItemQuantity[slot]) === 0) free++;
     }
     return free;
+}
+
+const total = (map) => Object.values(map.h).reduce((sum, value) => sum + Number(value), 0);
+const has = (code) => (Number(gga.BundlesReceived.h[code]) === 1 ? 1 : 0);
+const thingies = (name) => events(579)._customBlock_Thingies(name, 0, 0);
+
+/**
+ * The chest's size as the game works it out when a character loads (N.js, game of 2026-11-21, ChestSlotsOwned). Read
+ * live, not ChestSlotsOwned, which keeps the size from the last load: a pack bought since hasn't added its slots yet.
+ */
+export function chestSize() {
+    return (
+        54 +
+        total(gga.InvStorageUsed) +
+        2 * Number(gga.TowerInfo[4]) +
+        8 * has("bun_i") +
+        16 * has("bun_c") +
+        20 * has("bon_a") +
+        9 * Number(gga.GemItemsPurchased[109]) +
+        thingies("ExtraStorage") // bon_x 22, bon_y 27, with event shop and vault bonuses
+    );
+}
+
+/** A character's inventory size from its bags, as the game works it out when it loads (InventorySlotsOwned). */
+const inventorySize = (bags) => Math.min(112, 16 + thingies("ExtraInventory") + total(bags) + 5 * has("bun_i"));
+
+/**
+ * The chest slots each pack's received mark adds, from chestSize(). Its items wait in them when it isn't bought.
+ * ponytail: copied from the game by hand, like bundleSlots.
+ */
+const CHEST_SLOTS = { bun_i: 8, bun_c: 16, bon_a: 20, bon_x: 22, bon_y: 27 };
+
+// What a slot the account doesn't have holds: the game locks the chest's this way, and an inventory's when it opens.
+const LOCKED = "LockedInvSpace";
+const isItem = (name) => name !== "Blank" && name !== LOCKED;
+
+/** Items in the chest slots a pack that isn't bought would add: they wait there until it's bought again. */
+const waitingItems = (code, size) =>
+    has(code) || !CHEST_SLOTS[code]
+        ? 0
+        : gga.ChestOrder.slice(size, size + CHEST_SLOTS[code]).filter((name) => isItem(name)).length;
+
+/**
+ * The chest, and every character's inventory: the one in play is the game's own, the others are in PlayerDATABASE,
+ * which the game's cloud save writes back for every character (InventoryOrder_N, ItemQTY_N, IMm_N).
+ */
+function storages() {
+    const me = gga.UserInfo[0];
+    const inventories = Object.keys(gga.PlayerDATABASE.h).map((name) => {
+        const player = name === me ? gga : gga.PlayerDATABASE.h[name].h;
+        const { InventoryOrder: order, ItemQuantity: quantity, ItemMap: map, InvBagsUsed: bags } = player;
+        return { order, quantity, map, size: () => inventorySize(bags) };
+    });
+    const chest = { order: gga.ChestOrder, quantity: gga.ChestQuantity, map: gga.ChestMap, size: chestSize };
+    return [...inventories, chest];
+}
+
+/** The slots inside `size` an item can go in: empty, or locked ones the game unlocks when the storage opens. */
+const freeSlots = (storage, size) => [...Array(size).keys()].filter((slot) => !isItem(storage.order[slot]));
+
+/**
+ * Un-buy a pack: its received mark goes, and when that takes chest or inventory slots away (bun_c, bun_i, bon_a, bon_f,
+ * bon_x, bon_y), the account is left as if it never had them. The game works the sizes out again at the next load,
+ * but leaves the slots past them as they are: the chest shows those emptied by an opened chest as open, yet takes
+ * nothing in them, and an inventory writes LOCKED over everything past its size when it next opens, items included.
+ * So the items in those slots move into free slots inside the new size: each inventory's into its own, then into the
+ * chest. The chest's own that don't fit stay where they are, saved, and come back when the pack is bought again (the
+ * catalog's `waiting`). An inventory's that don't fit anywhere would be lost, so then nothing changes. Every empty slot
+ * past a size is locked again. All in one step of the game, which saves it the next time it saves.
+ *
+ * @param {string} code - a pack's code, `bon_x`
+ * @returns {{ waiting: number }} the chest's items left in its slots
+ */
+export function unbuyBundle(code) {
+    if (!has(code)) throw new Error("Not bought.");
+    const all = storages();
+    const before = all.map((storage) => storage.size());
+    gga.BundlesReceived.h[code] = 0;
+    // Until the items move, any failure puts the mark back: nothing has changed yet.
+    let after, shrunk, chest, sizeOf;
+    const moves = [];
+    try {
+        after = all.map((storage) => storage.size());
+        shrunk = all.filter((storage, index) => after[index] < before[index]);
+        if (!shrunk.length) return { waiting: 0 };
+
+        chest = all[all.length - 1];
+        sizeOf = (storage) => after[all.indexOf(storage)];
+        const chestFree = freeSlots(chest, sizeOf(chest));
+        let homeless = 0;
+        for (const storage of shrunk) {
+            const size = sizeOf(storage);
+            const free = storage === chest ? chestFree : freeSlots(storage, size);
+            for (let slot = size; slot < storage.order.length; slot++) {
+                if (!isItem(storage.order[slot])) continue;
+                if (free.length) moves.push([storage, slot, storage, free.shift()]);
+                else if (storage !== chest && chestFree.length) moves.push([storage, slot, chest, chestFree.shift()]);
+                else if (storage !== chest) homeless++;
+            }
+        }
+        // The items go to the character in play's inventory too; at character select it isn't loaded yet.
+        characterInPlay();
+        if (homeless) throw new Error(`Needs room for ${homeless} item${homeless === 1 ? "" : "s"} first.`);
+    } catch (error) {
+        gga.BundlesReceived.h[code] = 1;
+        throw error;
+    }
+
+    for (const [from, slot, to, free] of moves) {
+        const emptyMap = to.map[free];
+        to.order[free] = from.order[slot];
+        to.quantity[free] = from.quantity[slot];
+        to.map[free] = from.map[slot];
+        from.order[slot] = "Blank";
+        from.quantity[slot] = 0;
+        from.map[slot] = emptyMap;
+    }
+    for (const storage of shrunk) {
+        for (let slot = sizeOf(storage); slot < storage.order.length; slot++) {
+            if (storage.order[slot] === "Blank") storage.order[slot] = LOCKED;
+        }
+    }
+    // The sizes the game works out at the next load, so this session takes nothing into the slots either. A pack bought
+    // since the last load hasn't grown them yet.
+    gga.ChestSlotsOwned = Math.min(gga.ChestSlotsOwned, sizeOf(chest));
+    gga.InventorySlotsOwned = Math.min(gga.InventorySlotsOwned, inventorySize(gga.InvBagsUsed));
+    return { waiting: waitingItems(code, sizeOf(chest)) };
 }
 
 // The starter packs have no banner: their picture is their card in the game's offers menu, by its place there.
@@ -148,14 +276,16 @@ export function getAllBundles() {
  * `picture`: the game has the pack's picture loaded, so getBundlePicture can hand it over. `notOutYet`: the game's
  * files have no picture for the pack (Robot Pack, game of 2026-11-21): the game lists it but doesn't sell it yet, and
  * buying it gives nothing but the received mark. `starter`: one of the offers menu's starter packs (its own tab).
+ * `waiting`: items in the chest slots the pack would add, which come back when it's bought again (see unbuyBundle).
  *
- * @returns {Array<{ code: string, name: string, owned: 0 | 1, slots: number, picture: boolean, notOutYet: boolean, starter: boolean }>}
+ * @returns {Array<{ code: string, name: string, owned: 0 | 1, slots: number, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
  *   `slots`: see bundleSlots
  */
 export function getBundleCatalog() {
     const bundlesReceived = gga.BundlesReceived.h;
     const assets = gameContext["lime.utils.Assets"];
     const loaded = assets.getLibrary("default").cachedImages.h;
+    const chest = chestSize();
 
     return getAllBundles().map(([name, code]) => ({
         code,
@@ -165,6 +295,7 @@ export function getBundleCatalog() {
         picture: Boolean(loaded[picturePath(code)]),
         notOutYet: !assets.exists(picturePath(code)),
         starter: code in offerCards,
+        waiting: waitingItems(code, chest),
     }));
 }
 
