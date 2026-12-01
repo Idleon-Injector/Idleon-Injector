@@ -44,6 +44,11 @@ test("a map a page fills is no row of its own", () => {
     assert.ok(keys().includes("cheatConfig.wide.wardrobe.loadouts"), "the loadouts list is still a row");
 });
 
+test("the pins list is no row: pins are set on Home and on cheat rows", () => {
+    assert.ok(keys().includes("injectorConfig.webPort"), "the Injector tab's settings are rows");
+    assert.ok(!keys().includes("injectorConfig.pinnedCheats"));
+});
+
 test("Reset names its setting", () => {
     const row = elements(page).find((n) => n.attributes?.["data-config-key"] === "cheatConfig.w4.fasteggs");
     const reset = elements(row).find((n) => String(n.attributes.class).includes("settings-row__reset"));
