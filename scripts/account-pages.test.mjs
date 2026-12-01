@@ -254,20 +254,34 @@ const showTab = (root, label) =>
         .find((node) => text(node).trim() === label)
         .listeners.click({ preventDefault() {} });
 
+// A switch-off asks the game's unbuy (the cheat), which takes the pack's slots back as if it was never bought.
+const isUnbuy = (url, options) => String(url).includes("/toggle") && /^unbuy /.test(JSON.parse(options.body).action);
+const failedAnswer = (error) =>
+    new Response(JSON.stringify({ error }), { status: 500, headers: { "content-type": "application/json" } });
+
 test("bundles: a refused switch-off says why on its switch, once, and the next try clears it", async () => {
     const root = await openPage(BUNDLES);
     const row = rowWith(root, "Unbuy");
     const received = gga.BundlesReceived.h;
-    const restore = refuseWrites(received, ownedFlag(row));
+    const realFetch = globalThis.fetch;
+    // The game refuses when an inventory's items would fit nowhere (it would delete them).
+    globalThis.fetch = async (url, options) =>
+        isUnbuy(url, options)
+            ? new Response(JSON.stringify({ ok: false, message: "Needs room for 2 items first." }), {
+                  headers: { "content-type": "application/json" },
+              })
+            : realFetch(url, options);
     try {
         await flip(row, false);
-        assert.equal(switchWords(row), "game kept old value");
+        assert.equal(switchWords(row), "Needs room for 2 items first.");
         assert.equal(rowReason(row), "", "said once: on the switch, not again under the name");
+        assert.ok(isOn(row), "still bought");
     } finally {
-        restore();
+        globalThis.fetch = realFetch;
     }
     await flip(row, false);
     assert.equal(switchWords(row), "", "the retry cleared it");
+    assert.ok(!isOn(row));
     received[ownedFlag(row)] = 1;
 });
 
@@ -321,18 +335,59 @@ test("bundles: a failed Unbuy reads the game again, so the row shows what the ga
     const received = gga.BundlesReceived.h;
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) => {
-        if (!String(url).includes("/write")) return realFetch(url, options);
+        if (!isUnbuy(url, options)) return realFetch(url, options);
         received[code] = 0; // it landed, but the answer was lost
-        return new Response(JSON.stringify({ error: "the connection dropped" }), {
-            status: 500,
-            headers: { "content-type": "application/json" },
-        });
+        return failedAnswer("the connection dropped");
     };
     try {
         await flip(row, false);
         await until(() => !isOn(row), "the row to show the bundle not owned");
     } finally {
         globalThis.fetch = realFetch;
+        received[code] = 1;
+    }
+});
+
+// Lumi: un-buy leaves the account as if the pack was never bought. The game moves the items in the slots it gave into
+// free ones; chest items without room wait in its slots (the catalog's `waiting`), said in one line on its row.
+test("bundles: an Unbuy reads the game again, and says under the name what waits in the pack's slots", async () => {
+    const root = await openPage(BUNDLES);
+    const row = rowWith(root, "Unbuy");
+    const code = ownedFlag(row);
+    const received = gga.BundlesReceived.h;
+    const waitingLine = () => byClass(row, "bundle-row__waiting")[0];
+    const shown = () => {
+        const hidden = waitingLine().attributes.hidden;
+        return !(typeof hidden === "function" ? hidden() : hidden);
+    };
+    const catalog = game.page.getBundleCatalog;
+    let waiting = 3;
+    game.page.getBundleCatalog = () =>
+        catalog().map((bundle) => ({ ...bundle, waiting: bundle.code === code && !bundle.owned ? waiting : 0 }));
+    const realFetch = globalThis.fetch;
+    const asked = [];
+    globalThis.fetch = async (url, options) => {
+        if (String(url).includes("/toggle")) asked.push(JSON.parse(options.body).action);
+        else if (/\/write/.test(String(url))) asked.push("a direct write");
+        return realFetch(url, options);
+    };
+    try {
+        assert.equal(shown(), false, "nothing waits while it's bought");
+        await flip(row, false);
+        assert.deepEqual(asked, [`unbuy ${code}`], "through the game's unbuy, nothing else");
+        await until(shown, "the read after it to show what waits");
+        assert.equal(text(waitingLine()), "3 items wait in its slots. Buy it again to get them.");
+        assert.equal(switchWords(row), "", "no failure: the un-buy went through");
+
+        waiting = 1;
+        await button(root, "Refresh").listeners.click({});
+        await until(() => text(waitingLine()).startsWith("1 item waits"), "one");
+        received[code] = 1; // bought again: they're back in its slots
+        await button(root, "Refresh").listeners.click({});
+        await until(() => !shown(), "the line to go");
+    } finally {
+        globalThis.fetch = realFetch;
+        game.page.getBundleCatalog = catalog;
         received[code] = 1;
     }
 });
@@ -347,11 +402,7 @@ test("bundles: the read after a failed Unbuy that answers after a newer Refresh 
     const answer = new Promise((resolve) => (release = resolve));
     let held = false;
     globalThis.fetch = async (url, options) => {
-        if (String(url).includes("/write"))
-            return new Response(JSON.stringify({ error: "the game refused" }), {
-                status: 500,
-                headers: { "content-type": "application/json" },
-            });
+        if (isUnbuy(url, options)) return failedAnswer("the game refused");
         const response = await realFetch(url, options);
         if (String(url).includes("/game/bundles") && !held) {
             held = true; // the read after the failure: the game still holds the bundle then
@@ -390,12 +441,9 @@ test("bundles: an Unbuy that fails while the read after another failure runs get
     let held = false;
     let writes = 0;
     globalThis.fetch = async (url, options) => {
-        if (String(url).includes("/write")) {
+        if (isUnbuy(url, options)) {
             if (++writes === 2) received[code] = 0; // the second Unbuy lands, but its answer is lost
-            return new Response(JSON.stringify({ error: "the connection dropped" }), {
-                status: 500,
-                headers: { "content-type": "application/json" },
-            });
+            return failedAnswer("the connection dropped");
         }
         const response = await realFetch(url, options);
         if (String(url).includes("/game/bundles") && !held) {
@@ -433,11 +481,7 @@ test("bundles: the read after a failure that answers after another bundle's Unbu
     let held = false;
     let writes = 0;
     globalThis.fetch = async (url, options) => {
-        if (String(url).includes("/write") && ++writes === 1)
-            return new Response(JSON.stringify({ error: "the game refused" }), {
-                status: 500,
-                headers: { "content-type": "application/json" },
-            });
+        if (isUnbuy(url, options) && ++writes === 1) return failedAnswer("the game refused");
         const response = await realFetch(url, options);
         if (String(url).includes("/game/bundles") && !held) {
             held = true; // the read after the first failure: the second bundle is still owned then
