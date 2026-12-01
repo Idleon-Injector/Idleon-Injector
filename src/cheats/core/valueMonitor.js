@@ -1,5 +1,5 @@
 import { resolveWatchablePath } from "../utils/pathResolver.js";
-import { webPort } from "./state.js";
+import { webKey, webPort } from "./state.js";
 
 /**
  * Value Monitor Module
@@ -21,7 +21,7 @@ class ValueMonitor {
     init() {
         if (this.ws) return;
 
-        this.ws = new WebSocket(`ws://localhost:${webPort}`);
+        this.ws = new WebSocket(`ws://localhost:${webPort}/?key=${webKey}`);
 
         this.ws.onopen = () => {
             console.log("[ValueMonitor] Connected to server");

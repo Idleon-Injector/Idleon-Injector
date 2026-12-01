@@ -10,6 +10,7 @@ const CDP = require("chrome-remote-interface");
 const fs = require("fs").promises;
 const { getRuntimePath } = require("../utils/runtimePaths");
 const { objToString } = require("../utils/helpers");
+const { gameKey } = require("../server/wsServer");
 const { createLogger } = require("../utils/logger");
 
 const log = createLogger("Injection");
@@ -40,6 +41,7 @@ async function setupIntercept(hook, config, startupCheats, cheatConfig, cdpPort)
         `let startupCheats = ${JSON.stringify(startupCheats)};\n` +
         `let cheatConfig = ${objToString(cheatConfig)};\n` +
         `let webPort = ${config.webPort};\n` +
+        `let webKey = ${JSON.stringify(gameKey)};\n` +
         `${cheats}`;
 
     // Disable cache to ensure network interception works reliably

@@ -7,6 +7,7 @@ const { createMonitor } = require("./monitor");
  * Provides broadcast functionality to push state changes to all connected UI clients.
  */
 
+const { randomUUID } = require("crypto");
 const { WebSocketServer } = require("ws");
 const { createLogger } = require("../utils/logger");
 
@@ -14,6 +15,9 @@ const log = createLogger("WebSocket");
 
 /** @type {WebSocketServer|null} */
 let wss = null;
+
+/** Injected into the game with the cheats; the game's page connects with it, whatever its origin. */
+const gameKey = randomUUID();
 
 /** @type {Set<WebSocket>} */
 const clients = new Set();
@@ -26,8 +30,9 @@ let monitors = null;
  * @param {Object} httpServer - Node.js HTTP server instance
  * @param {Object} runtime - CDP Runtime client
  * @param {string} context - JavaScript expression for game context
+ * @param {(req: Object) => boolean} isAllowed - Whether a connection's request may connect
  */
-function initWebSocket(httpServer, runtime, context) {
+function initWebSocket(httpServer, runtime, context, isAllowed) {
     gameBridge = runtime && context ? createGameBridge(runtime, context) : null;
     monitors = createMonitor({
         gameBridge,
@@ -38,7 +43,19 @@ function initWebSocket(httpServer, runtime, context) {
         },
     });
 
-    wss = new WebSocketServer({ server: httpServer });
+    wss = new WebSocketServer({
+        server: httpServer,
+        verifyClient: ({ req }) => {
+            if (isAllowed(req)) return true;
+            // A target the parser can't read (`//[`) would throw out of the upgrade and stop the injector.
+            const key = URL.canParse(req.url, "http://localhost")
+                ? new URL(req.url, "http://localhost").searchParams.get("key")
+                : null;
+            if (key === gameKey) return true;
+            log.warn(`Refused a WebSocket from ${req.headers.origin || req.headers.host}`);
+            return false;
+        },
+    });
 
     wss.on("connection", (ws) => {
         clients.add(ws);
@@ -217,6 +234,7 @@ function closeWebSocket() {
 }
 
 module.exports = {
+    gameKey,
     initWebSocket,
     broadcastCheatStates,
     gameClosed,

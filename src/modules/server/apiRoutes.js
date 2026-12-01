@@ -1,6 +1,6 @@
 /** Register HTTP routes with a shared game bridge and live configuration. */
 const { createGameBridge } = require("../game/gameBridge");
-const { exec } = require("child_process");
+const { openUrl } = require("../utils/openUrl");
 const { createLogger } = require("../utils/logger");
 const { version } = require("../../../package.json");
 const { setupGameRoutes } = require("./routes/game");
@@ -82,18 +82,18 @@ function setupApiRoutes(app, context, client, config) {
 
     app.post("/api/open-url", async (req, res) => {
         const { url } = await req.json();
-        if (!url) {
-            return res.status(400).json({ error: "Missing url parameter" });
+        let link = null;
+        try {
+            link = new URL(url);
+        } catch {
+            // Not a URL; refused below.
+        }
+        // Only web pages: the opener would also run a program or open a file it's given.
+        if (link?.protocol !== "http:" && link?.protocol !== "https:") {
+            return res.status(400).json({ error: "Only web links can be opened" });
         }
 
-        const command =
-            process.platform === "win32"
-                ? `start "" "${url}"`
-                : process.platform === "darwin"
-                  ? `open "${url}"`
-                  : `xdg-open "${url}"`;
-
-        exec(command, (error) => {
+        openUrl(link.href, (error) => {
             if (error) {
                 log.error(`Failed to open URL: ${url}`, error);
                 return res.status(500).json({ error: "Failed to open URL", details: error.message });

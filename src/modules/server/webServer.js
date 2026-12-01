@@ -7,6 +7,7 @@
  */
 
 const http = require("http");
+const net = require("net");
 const path = require("path");
 const fs = require("fs").promises;
 const TinyRouter = require("./tinyRouter");
@@ -39,6 +40,7 @@ async function serveStatic(req, res, staticDir) {
     const pathname = url.pathname;
     const isRootPath = pathname === "/" || pathname === "/index.html";
     let filePath = path.join(staticDir, isRootPath ? "entry/index.html" : pathname);
+    if (!filePath.startsWith(staticDir + path.sep)) return false;
 
     try {
         const stats = await fs.stat(filePath);
@@ -58,6 +60,26 @@ async function serveStatic(req, res, staticDir) {
     } catch {
         return false;
     }
+}
+
+/**
+ * Whether a request comes from this injector's own pages, or from a program on this computer (it sends no Origin).
+ * The Host must be localhost or an IP address: any other name could be a website's name pointed at this computer.
+ * @param {Object} req - Request object
+ * @param {number} port - The port the server listens on
+ * @returns {boolean}
+ */
+function isOwnRequest(req, port) {
+    let host;
+    try {
+        host = new URL(`http://${req.headers.host}`);
+    } catch {
+        return false;
+    }
+    if (host.hostname !== "localhost" && !net.isIP(host.hostname.replace(/^\[|\]$/g, ""))) return false;
+    if (Number(host.port || 80) !== port) return false;
+    const { origin } = req.headers;
+    return origin === undefined || origin === host.origin;
 }
 
 /**
@@ -83,13 +105,27 @@ function createWebServer(config) {
  * @param {Object} [wsConfig] - Optional WebSocket configuration
  * @param {Object} [wsConfig.runtime] - CDP Runtime client for WebSocket
  * @param {string} [wsConfig.context] - Game context expression for WebSocket
+ * @param {Object} [options]
+ * @param {boolean} [options.lan] - Listen on every network, not only this computer
  * @returns {Promise<Object>} Server instance
  */
-function startServer(router, port, wsConfig = null) {
+function startServer(router, port, wsConfig = null, { lan = false } = {}) {
     const staticDir = path.join(__dirname, "../../ui");
 
     const server = http.createServer(async (req, res) => {
         try {
+            if (!isOwnRequest(req, server.address().port)) {
+                log.warn(`Refused a request from ${req.headers.origin || req.headers.host}`);
+                res.statusCode = 403;
+                return res.end("Forbidden");
+            }
+            // Only JSON writes: a form or a text post from another page would need no permission to send.
+            const type = (req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+            if (req.method !== "GET" && req.method !== "HEAD" && type !== "application/json") {
+                res.statusCode = 415;
+                return res.end("Send JSON");
+            }
+
             const handledByRouter = await router.handle(req, res);
             if (handledByRouter) return;
 
@@ -109,12 +145,13 @@ function startServer(router, port, wsConfig = null) {
 
     return new Promise((resolve, reject) => {
         server
-            .listen(port, () => {
-                log.info(`Web UI: http://localhost:${port}`);
+            .listen(port, lan ? undefined : "127.0.0.1", () => {
+                const actualPort = server.address().port;
+                log.info(`Web UI: http://localhost:${actualPort}${lan ? " (open to your network)" : ""}`);
 
                 // Initialize WebSocket server if config provided
                 if (wsConfig && wsConfig.runtime && wsConfig.context) {
-                    initWebSocket(server, wsConfig.runtime, wsConfig.context);
+                    initWebSocket(server, wsConfig.runtime, wsConfig.context, (req) => isOwnRequest(req, actualPort));
                 }
 
                 resolve(server);

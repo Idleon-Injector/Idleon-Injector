@@ -24,6 +24,8 @@ export const cheatState = {};
 export let cheatConfig = null;
 export let startupCheats = [];
 export let webPort = null;
+/** The key the game connects to the injector's WebSocket with. */
+export let webKey = null;
 
 /**
  * Set the cheat config.
@@ -91,11 +93,13 @@ export function setStartupCheats(cheats) {
 }
 
 /**
- * Set the web port.
+ * Set the web port and the WebSocket key.
  * @param {number} port - The web port
+ * @param {string} key - The WebSocket key
  */
-export function setWebPort(port) {
+export function setWebPort(port, key) {
     webPort = port;
+    webKey = key;
 }
 
 /**

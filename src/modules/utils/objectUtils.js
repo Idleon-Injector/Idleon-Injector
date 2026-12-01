@@ -89,6 +89,9 @@ const deepMerge = (target, source) => {
 
     const result = target;
     for (const key in source) {
+        // A "__proto__" key from JSON would merge into Object.prototype, changing every object in the injector.
+        // ("constructor" stays: it can be a character's name in a map, and it only replaces that object's own key.)
+        if (key === "__proto__") continue;
         if (Object.prototype.hasOwnProperty.call(source, key)) {
             result[key] = deepMerge(result[key], source[key]);
         }
