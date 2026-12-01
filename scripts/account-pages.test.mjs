@@ -547,6 +547,16 @@ test("bundles: Robot Pack says Not out yet, can't be switched on, and Buy all le
 const pictureOf = (row) => elements(row).find((node) => node.nodeName === "img");
 const bundleRow = (root, code) => byClass(root, "bundle-row").find((row) => row.attributes["data-code"] === code);
 
+// Lumi: packs in release order, as the game has them (bun_a..bun_z, bon_a.., ban_a..), not by name.
+test("bundles: the rows keep the game's order, not the names' order", async () => {
+    const root = await openPage(BUNDLES);
+    const catalog = game.page.getBundleCatalog().map(({ code }) => code);
+    const rows = byClass(root, "bundle-row").map(ownedFlag);
+    const gemShop = (codes) => codes.filter((code) => !STARTER_PACKS.includes(code));
+    assert.deepEqual(gemShop(rows), gemShop(catalog));
+    assert.equal(rows[0], "bun_a", "Lava Supporter Pack first, not 5th Birthday Bundle");
+});
+
 test("bundles: without pictures from the game every row shows just its name, as before", async () => {
     const root = await openPage(BUNDLES);
     const rows = byClass(root, "bundle-row");
