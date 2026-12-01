@@ -832,8 +832,12 @@
         margin: 0;
     }
 }
-.viewport .home-list .my-cheat > .row-detail {
+/* Opened, the settings reach the row's bottom edge and take its round corners: the row's own 11px under them would
+   show as a strip of row. */
+.viewport .home-list .my-cheat.account-row > .row-detail {
     grid-area: 4 / 1 / 5 / 3;
+    margin-bottom: -11px;
+    border-radius: 0 0 10px 10px;
 }
 /* A cheat with settings: the whole text opens it, and its arrow follows the name's last word. */
 .viewport .home-list .my-cheat > .account-row__info .row-opener {
@@ -843,19 +847,34 @@
 .viewport .home-list .my-cheat > .account-row__info .row-opener::after {
     display: none;
 }
-.viewport .home-list .my-cheat > .account-row__info .row-opener .account-row__bonus::after {
+/* The name runs inline, so the arrow's room (its padding) stays on the last word's line: a long name never leaves the
+   arrow alone on a line of its own. The arrow sits in that room, at the end of the name's last line; it is a ::before, as
+   a positioned ::after would let the line break between the last word and its room. */
+.viewport .home-list .my-cheat > .account-row__info .row-opener .account-row__titles {
+    display: block;
+    font-size: 1rem;
+    line-height: 1.25;
+}
+.viewport .home-list .my-cheat > .account-row__info .row-opener .account-row__name {
+    margin-top: 3px;
+}
+.viewport .home-list .my-cheat > .account-row__info .row-opener .account-row__bonus {
+    position: relative;
+    padding-right: 17px;
+}
+.viewport .home-list .my-cheat > .account-row__info .row-opener .account-row__bonus::before {
     content: "";
-    display: inline-block;
+    position: absolute;
+    right: 2px;
+    bottom: 0.5em;
     width: 6px;
     height: 6px;
-    margin-left: 9px;
     border-right: 1.5px solid var(--c-text-muted);
     border-bottom: 1.5px solid var(--c-text-muted);
-    vertical-align: middle;
-    transform: translateY(-3px) rotate(45deg);
+    transform: rotate(45deg);
 }
-.viewport .home-list .my-cheat > .account-row__info .row-opener[aria-expanded="true"] .account-row__bonus::after {
-    transform: translateY(1px) rotate(-135deg);
+.viewport .home-list .my-cheat > .account-row__info .row-opener[aria-expanded="true"] .account-row__bonus::before {
+    transform: translateY(4px) rotate(-135deg);
 }
 /* The command line is as tall as the tag, so its words and the tag share a middle. */
 .viewport .home-list .my-cheat > .account-row__info .account-row__name {

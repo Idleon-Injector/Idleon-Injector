@@ -123,7 +123,11 @@ export const Config = () => {
                 }),
             });
         }
-        const injector = leaves(first.injectorConfig, first.defaultConfig?.injectorConfig).map((path) => {
+        // Pins are set on Home and on cheat rows; their raw list isn't a setting (Lumi, 2026-12-01).
+        const injectorPaths = leaves(first.injectorConfig, first.defaultConfig?.injectorConfig).filter(
+            (path) => path.join(".") !== "pinnedCheats"
+        );
+        const injector = injectorPaths.map((path) => {
             const key = `injectorConfig.${path.join(".")}`;
             return SettingRow({
                 part: "injectorConfig",
