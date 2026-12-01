@@ -141,6 +141,24 @@ test("the WebSocket takes the UI and the game, and nothing else", async () => {
     assert.equal(await wsOpens(`http://localhost:${port}`, { host: `evil.example:${port}` }), false, "DNS rebinding");
 });
 
+// CodeRabbit on #350: a request target the URL parser can't read is refused, not a crash of the injector.
+test("a WebSocket upgrade with an unreadable target is refused and the server keeps running", async () => {
+    const answer = await new Promise((resolve) => {
+        const socket = net.connect(port, "127.0.0.1", () =>
+            socket.write(
+                "GET //[ HTTP/1.1\r\nHost: localhost:" +
+                    port +
+                    "\r\nOrigin: https://evil.example\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
+                    "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+            )
+        );
+        socket.on("data", (data) => resolve(String(data).split("\r\n")[0]) || socket.destroy());
+        socket.on("error", () => resolve("error"));
+    });
+    assert.match(answer, / 401 /);
+    assert.equal(await wsOpens(`http://localhost:${port}`), true, "still running");
+});
+
 test("opening a link runs no shell and opens only web links", async () => {
     const router = new (require("../src/modules/server/tinyRouter"))();
     setupApiRoutes(router, "ctx", Object.assign(new EventEmitter(), { Runtime: {} }), {});

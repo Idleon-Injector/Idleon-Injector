@@ -46,7 +46,12 @@ function initWebSocket(httpServer, runtime, context, isAllowed) {
     wss = new WebSocketServer({
         server: httpServer,
         verifyClient: ({ req }) => {
-            if (isAllowed(req) || new URL(req.url, "http://localhost").searchParams.get("key") === gameKey) return true;
+            if (isAllowed(req)) return true;
+            // A target the parser can't read (`//[`) would throw out of the upgrade and stop the injector.
+            const key = URL.canParse(req.url, "http://localhost")
+                ? new URL(req.url, "http://localhost").searchParams.get("key")
+                : null;
+            if (key === gameKey) return true;
             log.warn(`Refused a WebSocket from ${req.headers.origin || req.headers.host}`);
             return false;
         },
