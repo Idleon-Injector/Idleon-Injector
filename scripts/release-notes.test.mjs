@@ -208,3 +208,15 @@ test("hand-written notes with a bullet and a paragraph are posted whole; generat
         `1 fix.\n\n[Full notes on GitHub](${LINK})`
     );
 });
+
+// 3.0's notes have a written intro above the generated ones, and New lines with several PRs (Lumi, 2026-12-01).
+test("an intro above generated notes goes on top of the Discord post; a New line's PR list goes", () => {
+    const { notes } = releaseNotes({
+        prs: [pr(1, "Pets: x.", "new"), pr(2, "Anvil: a.", "improved")],
+    });
+    const body = `I took over the injector.\n\n- A new menu.\n- MIT license.\n\n${notes.replace("(#1)", "(#1, #7, #12)")}`;
+    assert.equal(
+        releaseMessage({ tagName: "3.0.0", url: LINK, body }).embeds[0].description,
+        `I took over the injector.\n\n- A new menu.\n- MIT license.\n\n- Pets: x.\n\nPlus 1 improvement.\n\n[Full notes on GitHub](${LINK})`
+    );
+});

@@ -34,20 +34,23 @@ function sections(body) {
 const count = (n, one, many) => (n ? `${n} ${n === 1 ? one : many}` : "");
 
 /**
- * The webhook body for a release, as one embed with nobody pinged: every New line without its PR number, then
- * "Plus N improvements and M fixes", then a link to the full notes. Notes written another way are posted whole.
+ * The webhook body for a release, as one embed with nobody pinged: an intro written above the notes, every New line
+ * without its PR numbers, then "Plus N improvements and M fixes", then a link to the full notes. Notes written
+ * another way are posted whole.
  */
 export function releaseMessage({ name, tagName, url, body }) {
     const found = sections(body);
     let notes;
     if (found) {
-        const news = (found.New ?? []).map((line) => `- ${line.replace(/\s*\(#\d+\)$/, "")}`);
+        const news = (found.New ?? []).map((line) => `- ${line.replace(/\s*\(#\d+(?:,\s*#\d+)*\)$/, "")}`);
         const more = [
             count(found.Improved?.length, "improvement", "improvements"),
             count(found.Fixed?.length, "fix", "fixes"),
         ].filter(Boolean);
         const plus = more.length ? `${news.length ? "Plus " : ""}${more.join(" and ")}.` : "";
-        notes = [news.join("\n"), plus, `[Full notes on GitHub](${url})`].filter(Boolean).join("\n\n");
+        // Text above the first heading is a written intro (3.0's): it goes on top, whole.
+        const intro = (body || "").split(/^(?:#{1,6}\s|<details>|<summary>)/m)[0].trim();
+        notes = [intro, news.join("\n"), plus, `[Full notes on GitHub](${url})`].filter(Boolean).join("\n\n");
     } else {
         // Headings become bold lines, as the old post's reduce_headings did, so long notes stay compact.
         notes = (body || "")
