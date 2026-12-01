@@ -8,7 +8,9 @@
  * rows can't undo each other. Once the last save answers, the pins are the file's again.
  */
 import van from "../vendor/van-1.6.0.js";
-import { fetchConfig, inConfigTurn, saveConfigPart } from "../services/api.js";
+import { fetchCheatsData, fetchConfig, inConfigTurn, saveConfigPart } from "../services/api.js";
+import { withNewNames } from "./pageCheats.js";
+import { valueCommandOf } from "./valueCommands.js";
 
 const pinsOf = (file) => {
     const list = file?.injectorConfig?.pinnedCheats;
@@ -33,6 +35,55 @@ const loadPins = () =>
         .then(takePins)
         .catch(() => {});
 loadPins();
+
+/**
+ * 2.5.3 kept starred cheats in the browser (localStorage.favoriteCheats). The first start of 3.0 pins them, once: the
+ * key goes after the save, and stays when it fails, so the next start tries again. A star becomes the row Pin a cheat
+ * would add: its own command, or, for one starred with a value ("drop item0 5", "godlike speed 5"), the command that
+ * takes the value. A star 3.0 has no cheat for is left out, so Pinned never shows a row that runs nothing.
+ */
+export const takeStars = async () => {
+    let stars;
+    try {
+        stars = JSON.parse(localStorage.getItem("favoriteCheats"));
+    } catch {
+        return;
+    }
+    if (!Array.isArray(stars) || !stars.length) return;
+    let cheats;
+    try {
+        cheats = await fetchCheatsData();
+    } catch {
+        return;
+    }
+    const commands = new Set(cheats.map((cheat) => valueCommandOf(cheat.value) || cheat.value));
+    const takesValue = cheats.filter((cheat) => cheat.needsParam).map((cheat) => cheat.value);
+    const pinOf = (star) =>
+        commands.has(star)
+            ? star
+            : valueCommandOf(star) ||
+              takesValue.filter((command) => star.startsWith(`${command} `)).sort((a, b) => b.length - a.length)[0];
+    const wanted = withNewNames(stars.filter((star) => typeof star === "string").map((star) => star.trim()))
+        .map(pinOf)
+        .filter((command) => command && commands.has(command));
+    try {
+        if (wanted.length) {
+            saving++;
+            try {
+                const { config } = await saveConfigPart((current) => ({
+                    injectorConfig: { pinnedCheats: [...new Set([...pinsOf(current), ...wanted])] },
+                }));
+                confirmed = pinsOf(config);
+            } finally {
+                if (--saving === 0) pins.val = confirmed;
+            }
+        }
+        localStorage.removeItem("favoriteCheats");
+    } catch {
+        // Left for the next start.
+    }
+};
+takeStars();
 // The other window (the in-game menu, a browser) may have pinned one.
 window.addEventListener("focus", loadPins);
 
