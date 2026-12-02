@@ -255,13 +255,24 @@ test("a pulled pet gives its bonus at once, as the game's tables give it after a
     // Pets already owned keep theirs.
     assert.equal(gga.DNSM.h.CompanionBon.h[1], 3);
     await turnOff();
-    // A Pets+ pet (column 4 is 1) gives its upgraded bonus, column 11.
+    // A Pets+ pet (column 4 is 1) gives its upgraded bonus, column 11, over the plain one of a kind already owned.
     await fresh();
-    gga.DNSM.h.CompanionBon.h = {};
+    Object.assign(gga.DNSM.h.CompanionBon.h, { 47: 5 });
+    Object.assign(gga.DNSM.h.CompanionLVz.h, { 47: 0 });
     await turnOn();
     tick();
     answer("47,0,0,0,1");
     tick();
+    assert.equal(gga.DNSM.h.CompanionBon.h[47], 9);
+    assert.equal(gga.DNSM.h.CompanionLVz.h[47], 1);
+    // A plain one of a kind already owned changes nothing.
+    gga.DNSM.h.CompanionBon.h[1] = 3;
+    game.daily = 0;
+    later(2 * MINUTE);
+    tick();
+    answer("1,0,0,0");
+    tick();
+    assert.equal(gga.DNSM.h.CompanionBon.h[1], 3);
     assert.equal(gga.DNSM.h.CompanionBon.h[47], 9);
     await turnOff();
     // Gone to character select before the pet arrived: the game has no tables there, and the next map fills them.

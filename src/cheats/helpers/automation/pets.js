@@ -50,9 +50,11 @@ let last = null; // { id, time }: the last pet pulled
 function addBonus(entry) {
     const [id, , , , plus] = String(entry).split(",");
     const { CompanionBon: bonus, CompanionLVz: levels } = gga.DNSM.h;
-    if (Object.prototype.hasOwnProperty.call(bonus.h, id)) return;
-    levels.h[id] = Math.max(Number(levels.h[id]) || 0, Number(plus) || 0);
-    bonus.h[id] = Number(cList.CompanionDB[id][levels.h[id] === 1 ? 11 : 2]);
+    const level = Math.max(Number(levels.h[id]) || 0, Number(plus) || 0);
+    // A kind already owned changes only when this one is Pets+ and the owned ones weren't.
+    if (Object.prototype.hasOwnProperty.call(bonus.h, id) && level === Number(levels.h[id])) return;
+    levels.h[id] = level;
+    bonus.h[id] = Number(cList.CompanionDB[id][level === 1 ? 11 : 2]);
 }
 
 function notePulled() {
