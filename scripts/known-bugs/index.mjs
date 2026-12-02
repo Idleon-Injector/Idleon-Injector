@@ -174,6 +174,9 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
     globalThis.WebSocket = class {
         send() {}
     };
+    // The game page's document: setup listens for the Steam shell's X on it (core/setup.js). A UI test may have put a
+    // fuller fake document there already.
+    globalThis.document ??= { addEventListener() {} };
     // The game's console only reaches the injector's debug log; keep it out of the test output.
     console.log = console.error = () => {};
     const state = await importRepo("src/cheats/core/state.js");
