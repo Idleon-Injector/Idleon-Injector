@@ -217,10 +217,25 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
  * Import WebUI modules in Node: a minimal DOM for VanJS, an in-memory localStorage, and fetch answered
  * by the given API router.
  */
-export async function loadUi(router) {
+export async function loadUi(router, { inPage = false } = {}) {
     // Re-renders swap the node in its parent, so a test can read what a page shows after a change.
     class Node {
-        isConnected = true;
+        // Every node counts as in the page, so a test needn't put what it makes there. With `inPage`, only a node under
+        // the body is, as in a browser: VanJS then lets go of the bindings and derives of a node taken out (a leak test).
+        constructor() {
+            if (!inPage) this.isConnected = true;
+            else
+                Object.defineProperty(this, "isConnected", {
+                    // A node taken out keeps its parentNode here, so each step checks the parent still holds it.
+                    get() {
+                        for (let at = this; at; at = at.parentNode) {
+                            if (at === body) return true;
+                            if (at.parentNode && !at.parentNode.childNodes.includes(at)) return false;
+                        }
+                        return false;
+                    },
+                });
+        }
         replaceWith(next) {
             const siblings = this.parentNode?.childNodes ?? [];
             const index = siblings.indexOf(this);
