@@ -84,6 +84,18 @@ const labelOf = (command) => {
     return labels.get(command) ?? command;
 };
 
+/**
+ * A row made in a binding of its own. VanJS lets go of a derive (a row's class, its switch, its kind) only when the node
+ * of the binding that made it leaves the page; made in a list's derive, every row turned off and on again left its derives
+ * listening for good, and redone on every cheat click. The binding hands back the same row each time it runs, so the row
+ * keeps its DOM identity.
+ */
+const owned = (make) => {
+    let row;
+    van.add(span(), () => (row ??= make()));
+    return row;
+};
+
 const arrive = (el) => {
     el.classList.remove("is-arriving");
     void el.offsetWidth; // restart the wash
@@ -247,15 +259,17 @@ const CheatList = ({
             list.forEach((name, i) => {
                 let el = rows.get(name);
                 if (!el) {
-                    el = CheatRow(rowOf(name), {
-                        openId,
-                        config,
-                        pin,
-                        onPin: linger,
-                        extra: tag && tag(name, linger),
-                        fill: () => startValueOf(name),
-                        rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
-                    });
+                    el = owned(() =>
+                        CheatRow(rowOf(name), {
+                            openId,
+                            config,
+                            pin,
+                            onPin: linger,
+                            extra: tag && tag(name, linger),
+                            fill: () => startValueOf(name),
+                            rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
+                        })
+                    );
                     rows.set(name, el);
                     if (ready) arrive(el);
                 }
