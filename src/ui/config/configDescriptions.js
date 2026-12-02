@@ -106,7 +106,8 @@ export const configDescriptions = {
     "cheatConfig.w1.stampcost": "Stamps: Upgrade costs. (lower is better)",
     "cheatConfig.w1.companion.companions":
         "Comma-separated companion IDs. Bare IDs use Pets+; append :0 for normal or :1 for Pets+ (e.g., '0:0,1:1'). Empty means all pets at Pets+, 'none' means no pets",
-    "cheatConfig.w1.companion.current": "Active companion ID (e.g., '11' for Glunko)",
+    "cheatConfig.w1.companion.current":
+        "Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it",
     "cheatConfig.w1.owl.OwlCost": "Owl: Upgrade costs. (lower is better)",
     "cheatConfig.w1.owl.OwlFeatherRate": "Owl: Feather gain rate",
     "cheatConfig.w1.owl.OwlBonuses": "Owl: All owl-related bonuses",

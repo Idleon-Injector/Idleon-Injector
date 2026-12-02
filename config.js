@@ -99,7 +99,7 @@ exports.cheatConfig = {
         stampcost: (t) => t / 4, // Stamps: Upgrade costs. (lower is better)
         companion: {
             companions: "", // Comma-separated companion IDs. Bare IDs use Pets+; append :0 for normal or :1 for Pets+ (e.g., '0:0,1:1'). Empty means all pets at Pets+, 'none' means no pets
-            current: "11", // Active companion ID (e.g., '11' for Glunko)
+            current: "", // Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it
         },
         owl: {
             OwlCost: (t) => t / 2, // Owl: Upgrade costs. (lower is better)
