@@ -24,6 +24,9 @@ const { version } = require("../package.json");
 
 const log = createLogger("Main");
 
+// Node closes the whole program on a failed promise nobody waited for; one failed background task shouldn't.
+process.on("unhandledRejection", (reason) => log.error("Something failed in the background:", reason));
+
 /**
  * InjectCheatUI - Main application entry point
  *
