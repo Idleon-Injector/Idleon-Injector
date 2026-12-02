@@ -2,6 +2,7 @@ const { execFileSync, spawn } = require("child_process");
 const { performUpdate } = require("./autoUpdater");
 const { checkForUpdates } = require("./updateChecker");
 const { createLogger } = require("./utils/logger");
+const { startUpdating, stopUpdating } = require("./shutdown");
 const { version } = require("../../package.json");
 
 const log = createLogger("UpdateService");
@@ -107,15 +108,29 @@ function createUpdater({
 
     return {
         check,
+        // An update closes the game itself and exits once the updater has started, so from the start of its download
+        // the game closing doesn't end the injector early; if it fails before the hand-off, it does again (shutdown.js).
         async prepare() {
-            const updateInfo = await check();
-            return updateInfo?.updateAvailable ? prepareRelease(updateInfo) : null;
+            startUpdating();
+            let preparedUpdate = null;
+            try {
+                const updateInfo = await check();
+                if (updateInfo?.updateAvailable) preparedUpdate = await prepareRelease(updateInfo);
+                return preparedUpdate;
+            } finally {
+                if (!preparedUpdate) stopUpdating();
+            }
         },
         applyPrepared,
         async prepareAndExit(client, options, updateInfo) {
             log.info("Preparing update...");
-            const preparedUpdate = await prepareRelease(updateInfo);
-            await applyPrepared(client, options, preparedUpdate);
+            startUpdating();
+            try {
+                await applyPrepared(client, options, await prepareRelease(updateInfo));
+            } catch (error) {
+                stopUpdating();
+                throw error;
+            }
         },
     };
 }

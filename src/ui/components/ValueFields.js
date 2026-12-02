@@ -7,6 +7,7 @@
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VALUE_COMMANDS, codeOf, valuesOf } from "../menu/valueCommands.js";
+import { entriesOf } from "../menu/cheatIndex.js";
 
 const { datalist, input, option, span } = van.tags;
 
@@ -26,7 +27,7 @@ export const notANumber = (text) => {
  */
 export const ValueFields = (command, label) => {
     const spec = VALUE_COMMANDS[command];
-    const values = van.derive(() => valuesOf(command, store.data.cheats));
+    const values = van.derive(() => valuesOf(command, entriesOf(store.data.cheats, command)));
     const listId = `values-${command.replace(/\W+/g, "-")}`;
     // What the fields hold. The fields stay put and show these, so typing keeps focus.
     const text = van.state("");

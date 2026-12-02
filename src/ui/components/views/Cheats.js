@@ -19,6 +19,7 @@ import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { balanceFrame } from "./Pages.js";
 import { revealFound } from "../../utils/index.js";
 import { isPageCheat } from "../../menu/pageCheats.js";
+import { cheatOf, entriesOf } from "../../menu/cheatIndex.js";
 import { cheatName } from "../../menu/cheatNames.js";
 import { VALUE_COMMANDS, valueCommandOf } from "../../menu/valueCommands.js";
 import { disarm } from "../inPlace.js";
@@ -114,7 +115,7 @@ export const Cheats = () => {
         if (!n || n === shownFocus || !cheats.length || isPageCheat(value)) return;
         shownFocus = n;
         // A value command's row has no entry of its own in the list: its values carry its group.
-        const found = cheats.find((cheat) => cheat.value === value) ?? cheats.find((c) => valueCommandOf(c.value) === value);
+        const found = cheatOf(cheats, value) ?? entriesOf(cheats, value)[0];
         activeId.val = found?.category || "general";
         revealFound(() => {
             const row = list.querySelector(`[data-cheat="${CSS.escape(value)}"]`);
