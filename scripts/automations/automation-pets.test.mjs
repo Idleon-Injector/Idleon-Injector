@@ -214,6 +214,17 @@ test("a pulled pet gives its bonus at once, as the game's tables give it after a
     tick();
     assert.equal(gga.DNSM.h.CompanionBon.h[47], 9);
     await turnOff();
+    // Gone to character select before the pet arrived: the game has no tables there, and the next map fills them.
+    await fresh();
+    await turnOn();
+    tick();
+    context["com.stencyl.Engine"].engine.scene = { name: "PlayerSelect" };
+    gga.DNSM = { h: {} };
+    answer();
+    tick();
+    assert.equal(pets().error, null);
+    assert.equal(status(), "Pulled Baby Boa 0m ago.");
+    await turnOff();
 });
 
 test("the free event wish goes once during an event, not without one or at the guarantee's 80", async () => {

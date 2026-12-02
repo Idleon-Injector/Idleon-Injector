@@ -58,7 +58,8 @@ function notePulled() {
     const entry = list[list.length - 1];
     last = { id: Number(String(entry).split(",")[0]), time: pending.time };
     pending = null;
-    addBonus(entry);
+    // Away from a map (character select) the tables wait for the next map, which fills them from the list.
+    if (inMap()) addBonus(entry);
 }
 
 function send(series, kind) {
