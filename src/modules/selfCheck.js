@@ -37,7 +37,7 @@ async function readMenuFiles() {
 
 async function runSelfCheck() {
     try {
-        loadConfiguration();
+        loadConfiguration({ readOnly: true });
         const cheats = fs.readFileSync(getRuntimePath("cheats.js"), "utf8");
         if (!cheats.includes("__idleon_cheats__")) throw new Error("cheats.js isn't the cheats bundle");
         const files = await readMenuFiles();

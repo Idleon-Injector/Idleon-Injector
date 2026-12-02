@@ -23,7 +23,7 @@ function runIn(t, files) {
         encoding: "utf8",
         timeout: 30_000,
     });
-    return { ...run, files: fs.readdirSync(dir).sort() };
+    return { ...run, dir, files: fs.readdirSync(dir).sort() };
 }
 
 const config = () => fs.readFileSync(join(root, "config.js"), "utf8");
@@ -33,6 +33,15 @@ test("the self-check passes in an install folder and exits by itself, without th
     assert.equal(run.status, 0, run.stdout + run.stderr);
     assert.match(run.stdout, /Self-check passed: config, cheats\.js and \d+ menu files loaded/);
     assert.deepEqual(run.files, ["cheats.js", "config.js", "logs"]);
+});
+
+// A normal start rewrites a startup list that still holds a removed family switch (removedGroups.js); the check doesn't.
+test("the self-check reads a player's config.custom.js without writing it", (t) => {
+    const custom = 'exports.startupCheats = ["godlike"];\n';
+    const run = runIn(t, { "config.js": config(), "cheats.js": CHEATS, "config.custom.js": custom });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.equal(fs.readFileSync(join(run.dir, "config.custom.js"), "utf8"), custom);
+    assert.deepEqual(run.files, ["cheats.js", "config.custom.js", "config.js", "logs"]);
 });
 
 for (const [what, files] of [

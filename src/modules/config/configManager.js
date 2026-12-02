@@ -110,9 +110,11 @@ let startupMigration = null;
 
 /**
  * Load and merge configuration from base config and custom config files
+ * @param {Object} [options]
+ * @param {boolean} [options.readOnly] - Never write config.custom.js (the startup list's one-time rewrite is skipped)
  * @returns {Object} The loaded configuration object
  */
-function loadConfiguration() {
+function loadConfiguration({ readOnly = false } = {}) {
     try {
         const configPath = getRuntimePath("config.js");
         const customConfigPath = getRuntimePath("config.custom.js");
@@ -179,7 +181,7 @@ function loadConfiguration() {
 
         // Once: the file gets the new list, so the next start reads it as it is.
         startupMigration =
-            expanded && !customConfigBroken
+            expanded && !customConfigBroken && !readOnly
                 ? saveConfiguration({ startupCheats: [...startupCheats] })
                       .then(() => log.info("Startup cheats: the family switches were replaced by their cheats"))
                       .catch((error) => log.error(`Couldn't save the new startup cheats: ${error.message}`))
