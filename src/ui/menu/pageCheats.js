@@ -224,6 +224,19 @@ export const withNewNames = (list) =>
         return old ? OLD_NAMES[old] + command.slice(old.length) : command;
     });
 
+// ponytail: one index per cheat list, kept while the list lives; the store only ever replaces the list whole, so an
+// index can't go stale. The first of two equal commands wins, as the scan it replaced did.
+const indexes = new WeakMap();
+const commandsOf = (cheats) => {
+    let byCommand = indexes.get(cheats);
+    if (!byCommand) {
+        byCommand = new Map();
+        for (const cheat of cheats) if (!byCommand.has(cheat.value)) byCommand.set(cheat.value, cheat);
+        indexes.set(cheats, byCommand);
+    }
+    return byCommand;
+};
+
 /**
  * A startup entry as `{ command, value, cheat }`: `cheat` is the one of `cheats` (the cheat list) it runs, the longest
  * command it starts with, and the value is split off only for a cheat that takes one ("multiply damage 3" is
@@ -232,11 +245,11 @@ export const withNewNames = (list) =>
 export const startupEntry = (action, cheats) => {
     // A hand-edited config.custom.js can hold something else than a command: it shows as written.
     if (typeof action !== "string") return { command: JSON.stringify(action), value: null, cheat: null };
-    let cheat = null;
-    for (const found of cheats) {
-        if (action !== found.value && !action.startsWith(`${found.value} `)) continue;
-        if (!cheat || found.value.length > cheat.value.length) cheat = found;
-    }
+    // Home asks this for every startup cheat on every Autostart box: a lookup per word, not a scan of the list.
+    const byCommand = commandsOf(cheats);
+    let cheat = byCommand.get(action) ?? null;
+    for (let space = action.lastIndexOf(" "); !cheat && space > 0; space = action.lastIndexOf(" ", space - 1))
+        cheat = byCommand.get(action.slice(0, space)) ?? null;
     if (!cheat?.needsParam) return { command: action, value: null, cheat };
     return { command: cheat.value, value: action.slice(cheat.value.length + 1), cheat };
 };
