@@ -18,6 +18,7 @@ const { createWebServer, startServer } = require("./modules/server/webServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
 const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
+const { closeWithGame } = require("./modules/shutdown");
 const { createLogger } = require("./modules/utils/logger");
 const { version } = require("../package.json");
 
@@ -214,7 +215,10 @@ async function main() {
         log.debug("Network interceptor ready");
 
         const { Runtime, Page } = client;
-        client.on("disconnect", () => log.warn("The game closed. Restart the injector to use cheats again."));
+        // Closing the game closes the injector too: without the game there's nothing left for it to do. An update
+        // closes the game on purpose and exits by itself once the updater has started; a write on its way to disk
+        // gets to finish first (shutdown.js). The API's own disconnect cleanup still runs.
+        client.on("disconnect", closeWithGame);
 
         log.debug("Registering page load handler");
         Page.loadEventFired(async () => {
