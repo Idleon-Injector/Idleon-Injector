@@ -501,6 +501,8 @@ const CompanionsTab = () => {
         const pick = ++followerPicks;
         const isNewest = () => pick === followerPicks;
         const changed = () => new Error("The companion cheat changed. Try again.");
+        // Where the player saw the pick go: the cheat (on) or the game (off). It never goes to the other one.
+        const shownCheat = cheatEnabled.val;
         followerSaving++;
         return followerWrite
             .run(
@@ -508,7 +510,10 @@ const CompanionsTab = () => {
                     followerReason.val = "";
                     // The cheat and the follower as they are now: either may have changed since the page read them.
                     await Promise.all([readSelection(undefined, isNewest), readGameFollower(pick)]);
-                    if (!isNewest() || (followerOf() === id && followerSaving === 1)) return { cancelled: true };
+                    if (!isNewest()) return { cancelled: true };
+                    // The read just now already shows the line in the cheat's new state.
+                    if (cheatEnabled.val !== shownCheat) throw changed();
+                    if (followerOf() === id && followerSaving === 1) return { cancelled: true };
                     if (cheatEnabled.val) {
                         // The cheat's pick lives in the config, so it lasts across restarts; the game's follower stays.
                         const { result, config } = await saveConfigPart(() => ({

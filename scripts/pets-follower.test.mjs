@@ -235,14 +235,23 @@ test("cheat on: an older pick's config read that answers last doesn't put it bac
     }
 });
 
-test("the cheat turned off since the page read it: the pick is checked against the game, not the page", async () => {
+test("the cheat changed since the list was shown: the pick goes nowhere and the line reads again", async () => {
+    // Shown with the cheat on (a pick stays in the injector); off by the pick: an owned pet isn't sent to the game.
     await openPage(true);
     fixture.cheatStates.w1.companion = false;
-    await pick(root, "Frog");
-    assert.equal(saveState(root), "You don't own that pet.");
+    await pick(root, "Bloque");
+    assert.equal(saveState(root), "The companion cheat changed. Try again.");
     assert.equal(info(root), "One of your pets. Saved in your game.");
     assert.equal(followerName(root), "Sheepie");
     assert.equal(fixture.follower, "4,0,0,0,1");
+    // Shown with it off (a pick goes to the game); on by the pick: nothing is saved as the cheat's pick.
+    await openPage(false);
+    fixture.cheatStates.w1.companion = true;
+    await pick(root, "King Doot");
+    assert.equal(saveState(root), "The companion cheat changed. Try again.");
+    assert.equal(info(root), "Any pet while the companion cheat is on.");
+    assert.equal(await configCurrent(), "11");
+    assert.equal(followerName(root), "Glunko Supreme");
 });
 
 test("the cheat turned on while the game was asked: the pick isn't said to be saved", async () => {
