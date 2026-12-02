@@ -3,7 +3,7 @@
 // read it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -32,14 +32,6 @@ const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
         String(node.attributes.class).includes("is-hidden-until-ready")
     );
-
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 async function openPage(file, ready) {
     const root = (await importRepo(file)).default.component();

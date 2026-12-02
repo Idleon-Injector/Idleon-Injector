@@ -5,7 +5,7 @@
 // refuses puts the row back and says why at the row.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // An automation a test leaves on (a filtered run, a failed assertion) keeps its timer; like loadGame, don't let it
@@ -206,13 +206,6 @@ const testKit = async () => {
         status: () => "Ticking",
     });
 };
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await settle(10);
-    }
-    assert.fail(`timed out waiting for ${typeof what === "function" ? what() : what}`);
-}
 const startup = () => fileStartup;
 // The shop list the last config file save that carried one wrote.
 const fileShops = () => saves.findLast((body) => body.cheatConfig)?.cheatConfig.automation.shops;
@@ -924,10 +917,8 @@ test("reader: an item's file failure goes once a later save writes the file", as
     await until(() => /disk is full/.test(text(pickRow("Sleepy Fang"))), "the file failure");
     failSave = false;
     await typeStopAt("Royal Pebble", "7");
-    assert.ok(
-        fileShops().some(({ id, on }) => id === "1:item4" && on),
-        "the file has it now"
-    );
+    // The file save comes after the game's answer: wait for it, not for a fixed time.
+    await until(() => fileShops().some(({ id, on }) => id === "1:item4" && on), "the file to have it now");
     await until(() => !/save-state--error/.test(saveState("Sleepy Fang")), "its file failure to go");
     await checkbox(pickRow("Sleepy Fang")).listeners.change({ target: { checked: false } });
     await until(() => !saved().some(({ id, on }) => id === "1:item4" && on), "Sleepy Fang off");
@@ -1891,7 +1882,8 @@ test("local review: an item row shows no check while a later save on it is still
     const sent = updates.length;
     try {
         void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: false } });
-        await until(() => updates.length > sent, "the first save to reach the game and be held");
+        // Held: the update took the hold, so the next hold is the second save's.
+        await until(() => updates.length > sent && !holdNextUpdate, "the first save to reach the game and be held");
         void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: true } });
         holdNextUpdate = new Promise((resolve) => (releaseSecond = resolve));
         releaseFirst();

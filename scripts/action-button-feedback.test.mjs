@@ -2,7 +2,7 @@
 // from the page's live region. The button itself only changes colour.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router } = await createFakeApi();
@@ -157,13 +157,6 @@ test("a press that only asks says nothing of an earlier press's done", async () 
     assert.equal(region.textContent, "", "nothing said");
 });
 
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await settle(10);
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 // One macrotask: a press's announcement has decided by then once its handler ended.
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
 

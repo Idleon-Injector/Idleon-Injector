@@ -2,7 +2,7 @@
 // clearing them takes it off the list. Startup cheats toggle, so with "w1" (every W1 cheat) listed it isn't added.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi, saveToSession } from "./page-shots/fake-api.mjs";
 
 const { router } = await createFakeApi();
@@ -31,13 +31,6 @@ const elements = (node, out = []) => {
 };
 const byClass = (root, name) =>
     elements(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 const page = (await importRepo("src/ui/pages/world-1/pets/pets.js")).default.component();
 // A pet is a row: its tier a step picker (Off | Normal | Pets+), its token a switch.

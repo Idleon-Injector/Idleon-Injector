@@ -2,7 +2,7 @@
 // left to do, and a stop-at entered twice and then the item's switch reach the game in that order.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // An automation left on keeps its timer; don't let it keep the process alive.
@@ -68,13 +68,6 @@ const enabledButton = (root, label) =>
     elements(root).find(
         (node) => node.nodeName === "button" && text(node).trim() === label && !node.attributes.disabled
     );
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 const settle = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
 const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation shops").on;
 

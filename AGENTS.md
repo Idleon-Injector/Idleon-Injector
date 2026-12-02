@@ -43,6 +43,7 @@ Operational guidelines for AI coding agents working in the Idleon Injector repos
 ## Verification & Testing
 
 - **Automated tests:** `npm test` runs every `scripts/**/*.test.mjs` with Node's built-in test runner. No Jest, Vitest, or Mocha runner is configured.
+- **Waiting in tests:** wait for what the test needs with `until` from `scripts/known-bugs/index.mjs`, not a fixed sleep or a copy of it. A test that waits for a page's timer (a ✓ that fades) uses `t.mock.timers`. The menu's logs of failures it handled show only when their test fails.
 - **Pre-completion check:** Run `npm run check` (formatting, then `npm run validate`: cheats bundle, syntax, ESLint, UI imports, CSS and schema, then `npm test`).
 - **Manual live check:** Start with `npm run start`, attach to the running game client, and verify live behavior. Hot reload is not supported; restart the app to test backend and cheat modifications.
 - **UI verification:** Use DOM assertions for text, visibility, loading, and action feedback. Inspect the injector UI target separately from the game target; use screenshots from a supported top-level target for visual layout checks.

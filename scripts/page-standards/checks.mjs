@@ -4,6 +4,7 @@
  * says which line of the checklist a page breaks. The layout rules need a browser; they are in page-shots/layout.mjs.
  */
 import { readdirSync } from "node:fs";
+import { mock } from "node:test";
 import { importRepo } from "../known-bugs/index.mjs";
 
 const { resolveNumberInput } = await importRepo("src/ui/components/views/account/accountShared.js");
@@ -93,7 +94,18 @@ export const click = (node) =>
         target: node,
         detail: 1,
     });
-const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+// The checks that press things (renderPage, openedBreaks, bulkBreaks) wait in steps of 10 ms on a mock clock, without
+// the real wait: a test file that runs them calls `useMockClock()` first. The clock moves 1 ms at a time with a turn of
+// the event loop after each, so a timer fires when it's due and one it starts counts from then (a chain of timers ends
+// when it would on a real clock). The fake API answers in a few turns of the event loop.
+export const useMockClock = () => mock.timers.enable({ apis: ["setTimeout"] });
+const settle = async () => {
+    for (let ms = 0; ms < 10; ms++) {
+        mock.timers.tick(1);
+        await new Promise(setImmediate);
+    }
+    for (let i = 0; i < 4; i++) await new Promise(setImmediate);
+};
 
 /** Render a page and wait until it has read the game (its DOM stops changing). */
 export async function renderPage(page) {

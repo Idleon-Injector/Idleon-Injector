@@ -2,3 +2,6 @@
 src/ui/vendor/**
 # Written by npm run game-names:update
 scripts/game-names.json
+# Local folders AI design and browser tools write in a checkout
+.impeccable/
+.playwright-mcp/
