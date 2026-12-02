@@ -7,8 +7,11 @@
 
 import { cheatState, cheatConfig } from "../core/state.js";
 
-/** The value at a dot path such as "w1.owl", or undefined. */
-const resolvePath = (obj, path) => path.split(".").reduce((o, i) => o[i], obj);
+/** The value at a path split into its keys, such as ["w1", "owl"]. */
+const resolvePath = (obj, keys) => {
+    for (const key of keys) obj = obj[key];
+    return obj;
+};
 
 /**
  * A base-first handler that answers the method's first argument (the key) from the cheats' config.
@@ -27,10 +30,15 @@ const resolvePath = (obj, path) => path.split(".").reduce((o, i) => o[i], obj);
  *     configLookup([{ state: "w5.gaming" }]));
  */
 export function configLookup(mappings) {
+    // The handler runs on every hooked game call, so the paths are split once here.
+    const split = mappings.map((mapping) => {
+        const configPath = mapping.config ?? mapping.state;
+        return { ...mapping, state: mapping.state.split("."), config: configPath ? configPath.split(".") : null };
+    });
     return (base, ...args) => {
         const key = args[0];
 
-        for (const mapping of mappings) {
+        for (const mapping of split) {
             const isEnabled = resolvePath(cheatState, mapping.state);
             if (!isEnabled) continue;
 
@@ -38,9 +46,8 @@ export function configLookup(mappings) {
                 return mapping.value;
             }
 
-            const configPath = mapping.config ?? mapping.state;
-            if (configPath) {
-                const configGroup = resolvePath(cheatConfig, configPath);
+            if (mapping.config) {
+                const configGroup = resolvePath(cheatConfig, mapping.config);
                 if (configGroup && configGroup[key]) {
                     return configGroup[key](base, args);
                 }
