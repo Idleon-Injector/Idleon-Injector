@@ -97,6 +97,27 @@ test("a request from another site is refused", async () => {
     }
 });
 
+test("another site's page can't load an address here as a picture or script (no Origin, but Sec-Fetch-Site)", async () => {
+    for (const site of ["cross-site", "same-site"]) {
+        const headers = { "Sec-Fetch-Site": site, "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "image" };
+        assert.equal(await send("/api/cheats", { headers }), 403, site);
+        assert.equal(await send("/", { headers }), 403, `${site} picture of the menu page`);
+        const frame = { "Sec-Fetch-Site": site, "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe" };
+        assert.equal(await send("/api/cheats", { headers: frame }), 403, `${site} frame of an API address`);
+    }
+});
+
+test("the menu's own requests, a typed address and the game's menu frame still work", async () => {
+    const own = { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", Origin: `http://localhost:${port}` };
+    assert.equal(await send("/api/echo", json(own)), 200);
+    assert.equal(await send("/", { headers: { "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "script" } }), 200);
+    const typed = { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document" };
+    assert.equal(await send("/", { headers: typed }), 200);
+    // The game's page (file:// on Steam, the game's site on the web) opens the menu in a frame.
+    const frame = { "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "iframe" };
+    assert.equal(await send("/", { headers: frame }), 200);
+});
+
 test("a write that isn't JSON is refused, so a plain form or text post can't reach the API", async () => {
     for (const type of ["text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", null]) {
         const status = await send("/api/echo", { method: "POST", headers: { "Content-Type": type }, body: '{"a":1}' });
