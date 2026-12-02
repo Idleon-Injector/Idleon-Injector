@@ -39,6 +39,20 @@ test("startup replay ends with the rule on, however many startup commands or sav
     assert.deepEqual(cheatConfig.nomore.items, []);
 });
 
+test("startup nomore Copper swaps a saved loose rule from before item codes were exact for the exact one", async () => {
+    const { runStartupCheats } = await importRepo("src/cheats/core/setup.js");
+    cheatConfig.nomore.items.push(/Copper/);
+    game.state.setStartupCheats(["nomore Copper"]);
+    runStartupCheats();
+    game.state.setStartupCheats([]);
+    assert.deepEqual(cheatConfig.nomore.items.map(String), ["/^Copper$/"]);
+    assert.equal(nomoreBlocks("Copper"), true);
+    assert.equal(nomoreBlocks("CopperBar"), false);
+    assert.equal(nomoreBlocks("CopperOre"), false);
+    await game.cheat("nomore Copper");
+    assert.deepEqual(cheatConfig.nomore.items, []);
+});
+
 test("nomore Copper turns off a saved rule from before item codes were exact", async () => {
     cheatConfig.nomore.items.push(/Copper/);
     assert.deepEqual(await game.cheat("nomore Copper"), { ok: true, message: "Copper will drop." });
