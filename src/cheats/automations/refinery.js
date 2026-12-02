@@ -1,6 +1,6 @@
 /**
- * Refinery automation: while "automation refinery" is on, every full salt bar is claimed each second so the salt ranks
- * up, as the menu's claim button does. Salts with auto-refine on are left alone.
+ * Refinery automation: while "automation refinery" is on, the full bar of each switched-on salt is claimed each second
+ * so the salt ranks up, as the menu's claim button does. Salts with auto-refine on are left alone.
  */
 
 import { defineAutomation } from "../core/automations.js";

@@ -1,6 +1,6 @@
 /**
- * W3 Refinery: every full salt bar is claimed the way the menu's claim button claims it, so the salt ranks up. A salt
- * with auto-refine on (the player's "don't rank this one") is left alone, and no power switch is touched. When the 8
+ * W3 Refinery: the full bar of every switched-on salt is claimed the way the menu's claim button claims it, so the
+ * salt ranks up. A salt with auto-refine on (the player's "don't rank this one") is left alone, and no power switch is touched. When the 8
  * storage slots all hold other salts, storage first goes to the chest as the menu's "send to chest" button sends it.
  * It waits while the refinery menu is open, so it never handles a salt the player is clicking.
  *
@@ -8,17 +8,22 @@
  * Refinery[0][0] is how many salts are unlocked; Refinery[1] and [2] are the storage slots' items and amounts.
  * Both buttons sit inline in the menu's mouse handler (ActorEvents_340 _event_8), so their steps are copied here,
  * minus the art they redraw; the owned-items recount they end with ("z") is kept.
+ * Settings: cheatConfig.automation.refinery, one { id, on } per salt; the id is the salt's item code ("Refinery1").
  */
 
 import { cList, events, gga, itemDefs } from "../../core/globals.js";
-import { cheatState } from "../../core/state.js";
+import { cheatConfig, cheatState } from "../../core/state.js";
 import { inMap } from "./engine.js";
 
 const refinery = (name, value) => events(345)._customBlock_Refinery(name, value);
 // The refinery's actor; PixelHelperActor[7] is 0 until the game creates it.
 const actor = () => gga.PixelHelperActor[7]?.behaviors?.getBehavior("ActorEvents_340");
 const menuOpen = (building) => gga.MenuType === 0 && gga.MenuType2 === 26 && building._UIinventoryOn8[21] === 1;
-const hasRoom = (product) => gga.Refinery[1].includes("Blank") || gga.Refinery[1].includes(product);
+const product = (i) => cList.RefineryInfo[i][12];
+const saltName = (i) => String(itemDefs[product(i)].h.displayName).replace(/_/g, " ");
+const picked = () =>
+    new Set(cheatConfig.automation.refinery.filter((entry) => entry.on).map((entry) => String(entry.id)));
+const hasRoom = (item) => gga.Refinery[1].includes("Blank") || gga.Refinery[1].includes(item);
 
 let last = null; // the latest rank-up since it turned on: { name, rank, time }
 let full = false; // the last tick left a full bar for want of storage room
@@ -42,20 +47,19 @@ function sendToChest() {
 /** The claim button on a full bar, which the menu has already set to its cap: rank + 1, the salts to storage. */
 function claim(i, cap) {
     const salt = gga.Refinery[3 + i];
-    const product = cList.RefineryInfo[i][12];
     const reward = refinery("RewardPct", cap);
     salt[1] = Math.round(Number(salt[1]) + 1);
-    const slot = gga.Refinery[1].indexOf(product);
+    const slot = gga.Refinery[1].indexOf(product(i));
     if (slot >= 0) gga.Refinery[2][slot] = Number(gga.Refinery[2][slot]) + reward;
     else {
         const blank = gga.Refinery[1].indexOf("Blank");
-        gga.Refinery[1][blank] = product;
+        gga.Refinery[1][blank] = product(i);
         gga.Refinery[2][blank] = reward;
     }
     events(266)._customBlock_TaskProgress(2, 0, "add", reward);
     if (Number(gga.Tasks[5][2]) === 13) events(266)._customBlock_TaskProgress(2, 8, "add", 1);
     salt[0] = 0;
-    last = { name: String(itemDefs[product].h.displayName).replace(/_/g, " "), rank: salt[1], time: Date.now() };
+    last = { name: saltName(i), rank: salt[1], time: Date.now() };
 }
 
 export const startRefinery = () => {
@@ -63,21 +67,21 @@ export const startRefinery = () => {
     full = false;
 };
 
-/** One tick: claim each full bar in tab order. */
+/** One tick: claim each switched-on salt's full bar in tab order. */
 export function runRefinery() {
     const building = actor();
     if (!building || !inMap() || menuOpen(building)) return;
     full = false;
+    const on = picked();
     let changed = false;
     for (let i = 0; i < Number(gga.Refinery[0][0]); i++) {
         const [charge, rank, , , autoRefine] = gga.Refinery[3 + i].map(Number);
         const cap = refinery("PowerCAP", rank);
         // The menu shows a bar less than one cycle short of its cap as full and sets it there, since the cycle's
         // rounding can stall it short.
-        if (autoRefine > 0 || !(charge + refinery("PowerPerCycle", rank) > cap)) continue;
-        const product = cList.RefineryInfo[i][12];
-        if (!hasRoom(product) && sendToChest()) changed = true;
-        if (!hasRoom(product)) {
+        if (!on.has(product(i)) || autoRefine > 0 || !(charge + refinery("PowerPerCycle", rank) > cap)) continue;
+        if (!hasRoom(product(i)) && sendToChest()) changed = true;
+        if (!hasRoom(product(i))) {
             full = true;
             continue;
         }
@@ -90,6 +94,7 @@ export function runRefinery() {
 }
 
 export function refineryStatus() {
+    if (!picked().size) return "No salt is switched on.";
     if (full) return "Refinery storage is full.";
     if (!last) return "Waiting for a full bar.";
     const minutes = Math.floor((Date.now() - last.time) / 60000);
@@ -97,5 +102,19 @@ export function refineryStatus() {
     return `Ranked up ${last.name} to ${last.rank}, ${ago} ago.`;
 }
 
-/** For Automation › Refinery. */
-export const getAutomationRefinery = () => ({ status: cheatState.automation.refinery ? refineryStatus() : "Off" });
+/** For Automation › Refinery: the status, and every salt with its tab (0 Combustion, 1 Synthesis, 2 Polymerization). */
+export const getAutomationRefinery = () => ({
+    status: cheatState.automation.refinery ? refineryStatus() : "Off",
+    salts: cList.RefineryInfo.map((_, i) => {
+        const [charge, rank] = gga.Refinery[3 + i].map(Number);
+        return {
+            id: product(i),
+            name: saltName(i),
+            tab: Math.floor(i / 3),
+            rank,
+            charge,
+            cap: refinery("PowerCAP", rank),
+            locked: i >= Number(gga.Refinery[0][0]),
+        };
+    }),
+});

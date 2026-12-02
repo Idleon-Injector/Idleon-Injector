@@ -1,18 +1,26 @@
-// Automation: "automation refinery" claims every full W3 refinery salt bar, the way the menu's claim button does, so
-// the salt ranks up (decided with Lumi on 2026-12-02). A salt with auto-refine on is left alone; when the 8 storage
+// Automation: "automation refinery" claims the full bar of every switched-on W3 refinery salt, the way the menu's claim
+// button does, so the salt ranks up (decided with Lumi on 2026-12-02; a switch per salt the same day, picks stored
+// like Shops'). A salt with auto-refine on is left alone; when the 8 storage
 // slots all hold other salts, storage goes to the chest as the "send to chest" button sends it; the refinery menu
 // open pauses it.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { importRepo, loadCommonJs, loadGame } from "../known-bugs/index.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
-const { gga, context, cheat } = await loadGame();
+const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 
 const CAPS = [50, 50, 200, 800, 3000]; // RANDOlist[18] by rank
-const NAMES = ["Redox_Salts", "Explosive_Salts", "Spontaneity_Salts"];
+// The first four are the game's names; the rest stand in.
+const NAMES = [
+    "Redox_Salts",
+    "Explosive_Salts",
+    "Spontaneity_Salts",
+    "Dioxide_Synthesis",
+    ...[5, 6, 7, 8, 9].map((n) => `Salt_${n}`),
+];
 let tasks; // TaskProgress calls
 let given; // GiveItem calls
 let redraws; // the refinery actor's RefineryStuff calls, by _TRIGGEREDtext
@@ -20,6 +28,8 @@ let building;
 
 // A salt row: [charge, rank, (unread), power, auto-refine].
 const salt = (charge, rank, autoRefine = 0) => [charge, rank, 0, 1, autoRefine];
+// The salts switched on, by item code; the rest are switched off.
+const setPicks = (ids) => state.updateCheatConfig({ automation: { refinery: ids.map((id) => ({ id, on: true })) } });
 const setRefinery = (salts, unlocked = salts.length) => {
     context["com.stencyl.Engine"].engine.scene = { name: "W3_Town" };
     Object.assign(gga.CustomLists.h, {
@@ -31,12 +41,20 @@ const setRefinery = (salts, unlocked = salts.length) => {
         CurrentMap: 100,
         MenuType: 0,
         MenuType2: 0,
-        Refinery: [[unlocked, 0, 0, 0], Array(8).fill("Blank"), Array(8).fill(0), ...salts],
+        Refinery: [
+            [unlocked, 0, 0, 0],
+            Array(8).fill("Blank"),
+            Array(8).fill(0),
+            ...salts,
+            ...Array.from({ length: 9 - salts.length }, () => salt(0, 1)),
+        ],
         Tasks: [[], [], [], [], [], [0, 0, 0]],
         ChestOrder: ["Copper", "Blank", "Blank"],
         ChestQuantity: [5, 0, 0],
         DummyText2: "",
     });
+    // Every salt switched on, unless a test picks its own.
+    setPicks(Array.from({ length: 9 }, (_, i) => `Refinery${i + 1}`));
     tasks = [];
     given = [];
     redraws = [];
@@ -121,7 +139,7 @@ test("a locked salt, a rank-0 salt and a salt with auto-refine on stay as they a
     setRefinery([salt(50, 0), salt(50, 1, 0.01), salt(50, 1)], 2);
     await cheat("automation refinery", true);
     second();
-    assert.deepEqual(gga.Refinery.slice(3), [salt(50, 0), salt(50, 1, 0.01), salt(50, 1)]);
+    assert.deepEqual(gga.Refinery.slice(3, 6), [salt(50, 0), salt(50, 1, 0.01), salt(50, 1)]);
     assert.deepEqual(stored(), []);
     assert.deepEqual(redraws, []);
     assert.equal(status(), "Waiting for a full bar.");
@@ -133,7 +151,7 @@ test("several full bars in one tick are claimed in tab order, once each", async 
     await cheat("automation refinery", true);
     second();
     assert.deepEqual(
-        gga.Refinery.slice(3).map(([charge, rank]) => [charge, rank]),
+        gga.Refinery.slice(3, 6).map(([charge, rank]) => [charge, rank]),
         [
             [0, 2],
             [0, 3],
@@ -255,5 +273,71 @@ test("the status shows the time since the last rank-up in minutes, then hours an
     now.mock.mockImplementation(() => (2 * 60 + 7) * 60000);
     assert.equal(status(), "Ranked up Redox Salts to 2, 2h 7m ago.");
     now.mock.restore();
+    await cheat("automation refinery", false);
+});
+
+test("only switched-on salts are claimed: a switched-off full bar is left alone", async () => {
+    setRefinery([salt(50, 1), salt(200, 2), salt(800, 3)]);
+    setPicks(["Refinery2"]);
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1), "Redox is switched off");
+    assert.deepEqual(gga.Refinery[4], [0, 3, 0, 1, 0], "Explosive is switched on");
+    assert.deepEqual(gga.Refinery[5], salt(800, 3), "Spontaneity is switched off");
+    assert.deepEqual(stored(), ["Refinery2 200"]);
+    assert.equal(status(), "Ranked up Explosive Salts to 3, 0m ago.");
+
+    // A salt switched off ({ on: false }) is the same as one not listed.
+    state.updateCheatConfig({ automation: { refinery: [{ id: "Refinery1", on: false }] } });
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1));
+    assert.equal(status(), "No salt is switched on.");
+    await cheat("automation refinery", false);
+});
+
+test("the page's read: every salt with its name, tab, rank, bar and lock", () => {
+    setRefinery([salt(797.6, 3), salt(12, 2)], 2);
+    const { salts } = readComputed("automation", "refinery").value;
+    assert.equal(salts.length, 9);
+    assert.deepEqual(salts[0], {
+        id: "Refinery1",
+        name: "Redox Salts",
+        tab: 0,
+        rank: 3,
+        charge: 797.6,
+        cap: 800,
+        locked: false,
+    });
+    assert.deepEqual(salts[1], {
+        id: "Refinery2",
+        name: "Explosive Salts",
+        tab: 0,
+        rank: 2,
+        charge: 12,
+        cap: 200,
+        locked: false,
+    });
+    assert.deepEqual(salts.map(({ tab, locked }) => [tab, locked]).slice(2, 7), [
+        [0, true],
+        [1, true],
+        [1, true],
+        [1, true],
+        [2, true],
+    ]);
+});
+
+test("picks from a config file, a plain list like Shops', load through the injector's merge and claim", async () => {
+    setRefinery([salt(50, 1), salt(200, 2)]);
+    const { deepMerge } = loadCommonJs("src/modules/utils/objectUtils.js");
+    const { validateConfig } = loadCommonJs("src/modules/utils/helpers.js");
+    const defaults = loadCommonJs("config.js").cheatConfig;
+    assert.deepEqual(defaults.automation.refinery, [], "nothing is switched on by default");
+    const custom = { automation: { refinery: [{ id: "Refinery1", on: true }] } };
+    validateConfig(defaults, custom, "");
+    state.updateCheatConfig({ automation: deepMerge(defaults, custom).automation });
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0]);
+    assert.deepEqual(gga.Refinery[4], salt(200, 2));
     await cheat("automation refinery", false);
 });
