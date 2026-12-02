@@ -444,6 +444,8 @@ export const SystemCheats = (page, content) => {
         )
     );
 
+    // A search hit that came before the panel was in the page; place() shows it once the panel is.
+    let showWhenPlaced = null;
     // A search hit on one of these cheats: open the list where it folds, and show the row.
     van.derive(() => {
         const { cheat, focus, fill, n } = store.app.cheatFocus;
@@ -454,7 +456,7 @@ export const SystemCheats = (page, content) => {
         // Once the panel is in the page (a page the hit opens places it a frame or two later): VanJS drops the bindings
         // of a panel that isn't in the page yet when a state changes.
         const show = () => {
-            if (!panel.isConnected) return requestAnimationFrame(show);
+            if (!panel.isConnected) return (showWhenPlaced = show);
             open.val = true;
             const row = rows.querySelector(`[data-cheat="${CSS.escape(cheat)}"]`);
             // A value the search found ("Copper Ore"): it waits in the row's field, to run.
@@ -509,10 +511,17 @@ export const SystemCheats = (page, content) => {
             panel.style.setProperty("--cheats-top", `${top}px`);
             panel.style.setProperty("--cheats-width", `${Math.min(room, SIDE.max)}px`);
         } else if (panel.previousElementSibling !== header) header.after(panel);
+        if (showWhenPlaced && panel.isConnected) {
+            const show = showWhenPlaced;
+            showWhenPlaced = null;
+            show();
+        }
         return true;
     };
-    // The page's header may come a frame or two after the page itself.
-    const tryPlace = () => place() || requestAnimationFrame(tryPlace);
+    // The page's header may come a frame or two after the page itself. A page not on screen by then (left at once, or
+    // the menu hidden) stops asking every frame and is placed when it shows: its content grows from nothing.
+    let frames = 60;
+    const tryPlace = () => place() || (--frames ? requestAnimationFrame(tryPlace) : watcher.observe(content));
     requestAnimationFrame(tryPlace);
     return panel;
 };

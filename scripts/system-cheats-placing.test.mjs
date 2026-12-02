@@ -1,0 +1,91 @@
+// A page's cheats panel waits for the page before it places itself and shows a search hit. A page that never shows
+// (left at once, the menu hidden) used to ask for a frame forever, twice over.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+
+const { router } = await createFakeApi();
+const { store } = await loadUi(router);
+globalThis.CSS = { escape: (s) => s };
+const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
+const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
+
+// Frames run only when the test runs them.
+let frames = [];
+globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+const runFrames = (most) => {
+    let ran = 0;
+    while (frames.length && ran < most) {
+        const now = frames;
+        frames = [];
+        for (const callback of now) callback();
+        ran++;
+    }
+    return ran;
+};
+// The panel is in the page only once placed (in the fake DOM every node says it is).
+const createElement = globalThis.document.createElement;
+globalThis.document.createElement = (name) => {
+    const el = createElement(name);
+    if (name === "aside") Object.defineProperty(el, "isConnected", { get: () => Boolean(el.parentNode) });
+    return el;
+};
+// Resize watchers the test can call, as the browser does when a hidden page shows.
+const watchers = [];
+globalThis.ResizeObserver = class {
+    constructor(callback) {
+        this.callback = callback;
+        this.watched = [];
+        watchers.push(this);
+    }
+    observe(el) {
+        this.watched.push(el);
+    }
+    disconnect() {}
+};
+
+// Two systems' pages, each with a cheat every tab shows: a search hit is shown by the first panel that has its cheat.
+const [first, second] = Object.entries(PAGE_CHEATS)
+    .filter(([, list]) => list.some((row) => !row.tab))
+    .map(([key, list]) => {
+        const [world, system] = key.split(":");
+        return { page: { world, system, id: key }, cheat: list.find((row) => !row.tab).cheat };
+    });
+const hit = (cheat) =>
+    (store.app.cheatFocus = { cheat, setting: "", focus: false, fill: "", n: store.app.cheatFocus.n + 1 });
+
+test("a panel whose page never shows stops asking for frames, with a search hit waiting", async () => {
+    await store.loadCheats();
+    frames = [];
+    SystemCheats(first.page, createElement("div"));
+    hit(first.cheat);
+    await until(() => frames.length, "the panel asks for its first frame");
+    assert.ok(runFrames(10000) < 10000, "it still asks for a frame after 10000 frames");
+});
+
+test("a hidden page's panel is placed and shows the search hit once the page shows", async () => {
+    frames = [];
+    const pane = createElement("div");
+    const content = createElement("div");
+    const header = createElement("div");
+    header.className = "account-tab-header";
+    header.offsetWidth = 600;
+    header.closest = () => null;
+    content.append(header);
+    pane.append(content);
+    content.parentElement = pane;
+    pane.clientWidth = 0; // hidden
+    const panel = SystemCheats(second.page, content);
+    hit(second.cheat);
+    await until(() => frames.length, "the panel asks for its first frame");
+    runFrames(10000);
+    assert.equal(panel.isConnected, false, "a hidden page has no room to measure");
+
+    pane.clientWidth = 1200; // shown
+    const watcher = watchers.at(-1);
+    assert.ok(watcher.watched.includes(content), "the panel watches its page's content");
+    watcher.callback();
+    assert.equal(panel.parentNode, pane, "placed beside the page");
+    await until(() => String(panel.attributes.class).includes("is-open"), "the search hit opens the panel");
+});
