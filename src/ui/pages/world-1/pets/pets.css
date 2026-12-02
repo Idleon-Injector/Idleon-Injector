@@ -55,10 +55,23 @@
 }
 
 .pet-row__state {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     padding-left: 12px;
     font-size: 0.8125rem;
     font-weight: 500;
     color: var(--c-text-muted);
+}
+
+/* The pet that follows you says so under its Owned word, in the page's accent, like the pick it came from. */
+.pet-row__follows {
+    font-weight: 600;
+    color: var(--c-accent);
+}
+
+.pet-row__follows[hidden] {
+    display: none;
 }
 
 .viewport .pet-token {
@@ -112,6 +125,41 @@
     flex: none;
 }
 
+/*
+ * The Follower line, in the shape of a page's Character line: the follower's picture sits small beside its name in the
+ * pick. Every pet can be picked while the cheat is on, so the list scrolls inside its panel and the search finds one.
+ */
+/* One width whoever follows, so a shorter or longer name doesn't move the words beside it. */
+.follower-picker .pick-in-place__opener {
+    justify-content: space-between;
+    width: 14rem;
+}
+
+.follower-picker__pet {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.follower-picker__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.follower-picker .pet-picture {
+    width: 28px;
+    height: 28px;
+    margin-block: -4px;
+    margin-left: -4px;
+}
+
+.follower-picker .pick-in-place .pick-in-place__options {
+    max-height: min(24rem, 55vh);
+    overflow-y: auto;
+}
+
 /* On a phone a pet folds: its bonus and name, then the tier picker, then its token. */
 @media (max-width: 760px) {
     .viewport .tabbed-list .pet-row {
@@ -135,7 +183,7 @@
         padding-left: 0;
     }
 
-    .viewport .pet-cells .pet-row__state:empty {
+    .viewport .pet-cells .pet-row__state.is-empty {
         display: none;
     }
 

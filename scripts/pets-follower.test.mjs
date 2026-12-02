@@ -1,0 +1,326 @@
+// Pets: the Follower line. With the W1 companion cheat on any pet can follow, kept in the config and never sent to the
+// game's server; with it off the pick is one of the pets the game owns, and the game asks its server, whose answer the
+// page reads back.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+import { fakeGameData } from "./page-shots/fake-game-data.mjs";
+
+const fixture = fakeGameData();
+const { router, game } = await createFakeApi(fixture);
+const { requests } = await loadUi(router);
+globalThis.requestAnimationFrame = () => {};
+const firebase = game.firebase;
+const serverFollower = firebase.setCompanionFollower;
+
+const text = (node) =>
+    typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
+const elements = (node, out = []) => {
+    if (node?.nodeType !== 1) return out;
+    out.push(node);
+    for (const child of node.childNodes) elements(child, out);
+    return out;
+};
+const byClass = (root, name) =>
+    elements(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
+const one = (root, name) => byClass(root, name)[0];
+
+const isHidden = (node) => Boolean(node.hidden ?? node.attributes.hidden);
+const isOff = (node) => Boolean(node.disabled ?? node.attributes.disabled);
+const followerName = (root) => text(one(root, "follower-picker__name"));
+const info = (root) => text(one(root, "character-picker__info"));
+const saveState = (root) => text(one(one(root, "follower-picker"), "save-state"));
+const options = (root) => byClass(one(root, "follower-picker"), "pick-in-place__option");
+const optionNames = (root) => options(root).map((node) => text(one(node, "pick-in-place__option-label")));
+// The pets whose row says "Follows you".
+const tagged = (root) =>
+    byClass(root, "pet-row__follows")
+        .filter((node) => !isHidden(node))
+        .map((node) => text(one(node.parentNode.parentNode.parentNode.parentNode, "account-row__name")));
+// A pick resolves once its save ended (saved, failed or cancelled).
+const pick = (root, name) =>
+    options(root)
+        .find((node) => text(node).startsWith(name))
+        .listeners.click({});
+
+// The next call of a route waits until the test lets it go.
+const hold = (method, path) => {
+    const routes = router.routes[method];
+    const handler = routes.get(path);
+    const held = { called: false };
+    const gate = new Promise((resolve) => (held.release = resolve));
+    routes.set(path, async (req, res) => {
+        routes.set(path, handler);
+        held.called = true;
+        await gate;
+        return handler(req, res);
+    });
+    return held;
+};
+// Counts the answers these routes send until `stop()`.
+const countAnswers = (keys) => {
+    const counted = { n: 0 };
+    const handlers = keys.map((key) => {
+        const [method, path] = key.split(" ");
+        const handler = router.routes[method].get(path);
+        router.routes[method].set(path, async (req, res) => {
+            await handler(req, res);
+            counted.n++;
+        });
+        return [method, path, handler];
+    });
+    counted.stop = () => handlers.forEach(([method, path, handler]) => router.routes[method].set(path, handler));
+    return counted;
+};
+// Every config save first runs `before`, then saves; `answer` (when given) replaces the save's answer. Returns the undo.
+const onSave = (before, answer = null) => {
+    const routes = router.routes.POST;
+    const save = routes.get("/api/config/save");
+    routes.set("/api/config/save", async (req, res) => {
+        before();
+        if (!answer) return save(req, res);
+        await save(req, { status: () => ({ json() {} }), json() {} });
+        return res.json({ message: answer });
+    });
+    return () => routes.set("/api/config/save", save);
+};
+
+let root;
+const openPage = async (cheatOn, follower = "4,0,0,0,1") => {
+    fixture.cheatStates.w1.companion = cheatOn;
+    fixture.follower = follower;
+    firebase.setCompanionFollower = serverFollower;
+    await fetch("/api/config/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cheatConfig: { w1: { companion: { current: "11" } } } }),
+    });
+    root = (await importRepo("src/ui/pages/world-1/pets/pets.js")).default.component();
+    await until(() => followerName(root) && byClass(root, "pet-row").length, "the pets page");
+};
+const sent = () => {
+    const calls = [];
+    const original = firebase.setCompanionFollower;
+    firebase.setCompanionFollower = (place) => {
+        calls.push(place);
+        return original(place);
+    };
+    return calls;
+};
+const configCurrent = async () => (await (await fetch("/api/config")).json()).cheatConfig.w1.companion.current;
+
+test("cheat on: any pet can be picked; the pick is saved in the config and the game's follower stays", async () => {
+    await openPage(true);
+    assert.equal(followerName(root), "Glunko Supreme");
+    assert.equal(info(root), "Any pet while the companion cheat is on.");
+    assert.ok(optionNames(root).length > 50);
+    assert.deepEqual(tagged(root), ["Glunko Supreme"]);
+    const calls = sent();
+    await pick(root, "Frog");
+    assert.equal(saveState(root), "saved");
+    assert.equal(followerName(root), "Frog");
+    assert.deepEqual(tagged(root), ["Frog"]);
+    assert.equal(await configCurrent(), "10");
+    assert.ok(requests.includes("POST /api/config/save"));
+    assert.deepEqual(calls, []);
+    assert.equal(fixture.follower, "4,0,0,0,1");
+});
+
+test("cheat off: only owned pets; the game's server sets the follower and the page reads it back", async () => {
+    await openPage(false);
+    assert.equal(followerName(root), "Sheepie");
+    assert.equal(info(root), "One of your pets. Saved in your game.");
+    assert.deepEqual(optionNames(root), ["King Doot", "Rift Slug", "Sheepie", "Bloque"]);
+    const calls = sent();
+    const picked = pick(root, "Bloque");
+    await until(() => saveState(root) === "saving…", "saving…");
+    await picked;
+    assert.equal(saveState(root), "saved");
+    assert.deepEqual(calls, [3]);
+    assert.equal(fixture.follower, "9,0,0,0,0");
+    assert.equal(followerName(root), "Bloque");
+    assert.deepEqual(tagged(root), ["Bloque"]);
+});
+
+test("picking the pet that already follows asks nothing", async () => {
+    await openPage(false);
+    const calls = sent();
+    await pick(root, "Sheepie");
+    assert.deepEqual(calls, []);
+    assert.equal(saveState(root), "");
+    assert.equal(followerName(root), "Sheepie");
+});
+
+test("a server failure is said on the line, trying again is safe, and the next success clears it", async () => {
+    await openPage(false);
+    firebase.setCompanionFollower = () => {
+        throw new Error("fps failed");
+    };
+    await pick(root, "Rift Slug");
+    assert.equal(saveState(root), "Couldn't save. Try again.");
+    assert.equal(followerName(root), "Sheepie");
+    assert.equal(fixture.follower, "4,0,0,0,1");
+    // Again, still failing: the same words, nothing changed.
+    await pick(root, "Rift Slug");
+    assert.equal(saveState(root), "Couldn't save. Try again.");
+    firebase.setCompanionFollower = serverFollower;
+    await pick(root, "Rift Slug");
+    assert.equal(saveState(root), "saved");
+    assert.equal(followerName(root), "Rift Slug");
+});
+
+test("a server that never answers is said once the page stops reading", async () => {
+    await openPage(false);
+    firebase.setCompanionFollower = () => {};
+    await pick(root, "King Doot");
+    assert.equal(saveState(root), "The game didn't take it. Try again.");
+    assert.equal(followerName(root), "Sheepie");
+});
+
+test("a newer pick wins: the older one's late answer and its read are dropped", async () => {
+    await openPage(false);
+    // The first pick's answer never comes; the second's comes at once.
+    let calls = 0;
+    firebase.setCompanionFollower = (place) => (++calls === 1 ? undefined : serverFollower(place));
+    const first = pick(root, "King Doot");
+    await until(() => calls === 1, "the first pick's ask");
+    await pick(root, "Bloque");
+    assert.equal(saveState(root), "saved");
+    assert.equal(followerName(root), "Bloque");
+    // The older pick stops reading without a failure.
+    await first;
+    assert.equal(saveState(root), "saved");
+    assert.equal(followerName(root), "Bloque");
+});
+
+test("cheat on: a pick back to the follower while an earlier pick still saves is kept", async () => {
+    await openPage(true);
+    assert.equal(followerName(root), "Glunko Supreme");
+    const save = hold("POST", "/api/config/save");
+    const first = pick(root, "Frog");
+    await until(() => save.called, "the first pick's save");
+    // The second pick reads Glunko Supreme as the follower (the first save hasn't landed) and decides before it lands.
+    const read = countAnswers(["GET /api/config", "GET /api/cheat-states", "POST /api/game/computed/read"]);
+    const second = pick(root, "Glunko Supreme");
+    await until(() => read.n >= 3, "the second pick's reads");
+    read.stop();
+    save.release();
+    await Promise.all([first, second]);
+    assert.equal(await configCurrent(), "11");
+    assert.equal(followerName(root), "Glunko Supreme");
+    assert.equal(saveState(root), "saved");
+});
+
+test("cheat on: an older pick's config read that answers last doesn't put it back on the line", async () => {
+    await openPage(true);
+    let saves = 0;
+    let states = null;
+    const stop = onSave(() => {
+        // Right after the first pick's save, its read of the cheat's state waits.
+        if (++saves === 1) states = hold("GET", "/api/cheat-states");
+    });
+    try {
+        const first = pick(root, "Frog");
+        await until(() => states?.called, "the first pick's read after its save");
+        await pick(root, "Bloque");
+        assert.equal(followerName(root), "Bloque");
+        states.release();
+        await first;
+        assert.equal(followerName(root), "Bloque");
+        assert.equal(await configCurrent(), "9");
+        assert.equal(saveState(root), "saved");
+    } finally {
+        stop();
+    }
+});
+
+test("the cheat changed since the list was shown: the pick goes nowhere and the line reads again", async () => {
+    // Shown with the cheat on (a pick stays in the injector); off by the pick: an owned pet isn't sent to the game.
+    await openPage(true);
+    fixture.cheatStates.w1.companion = false;
+    await pick(root, "Bloque");
+    assert.equal(saveState(root), "The companion cheat changed. Try again.");
+    assert.equal(info(root), "One of your pets. Saved in your game.");
+    assert.equal(followerName(root), "Sheepie");
+    assert.equal(fixture.follower, "4,0,0,0,1");
+    // Shown with it off (a pick goes to the game); on by the pick: nothing is saved as the cheat's pick.
+    await openPage(false);
+    fixture.cheatStates.w1.companion = true;
+    await pick(root, "King Doot");
+    assert.equal(saveState(root), "The companion cheat changed. Try again.");
+    assert.equal(info(root), "Any pet while the companion cheat is on.");
+    assert.equal(await configCurrent(), "11");
+    assert.equal(followerName(root), "Glunko Supreme");
+});
+
+test("the cheat turned on while the game was asked: the pick isn't said to be saved", async () => {
+    await openPage(false);
+    const cheat = game.page.cheat;
+    game.page.cheat = (action, on) => {
+        if (action.startsWith("w1 follower")) fixture.cheatStates.w1.companion = true;
+        return cheat(action, on);
+    };
+    try {
+        await pick(root, "Bloque");
+        assert.equal(saveState(root), "The companion cheat changed. Try again.");
+        assert.equal(info(root), "Any pet while the companion cheat is on.");
+    } finally {
+        game.page.cheat = cheat;
+    }
+});
+
+test("the cheat turned off while the pick was saved: the pick isn't said to be saved", async () => {
+    await openPage(true);
+    const stop = onSave(() => (fixture.cheatStates.w1.companion = false));
+    try {
+        await pick(root, "Frog");
+        assert.equal(saveState(root), "The companion cheat changed. Try again.");
+        assert.equal(info(root), "One of your pets. Saved in your game.");
+        assert.equal(followerName(root), "Sheepie");
+    } finally {
+        stop();
+    }
+});
+
+test("cheat on: a pick the game didn't take says why, and the line shows what the config holds", async () => {
+    await openPage(true);
+    const busy = "Configuration saved to config.custom.js. The running game kept its old settings (The game is busy)";
+    const stop = onSave(() => {}, busy);
+    try {
+        await pick(root, "Frog");
+        assert.equal(saveState(root), busy);
+        assert.equal(await configCurrent(), "10");
+        await until(() => followerName(root) === "Frog", "the line to show what was saved");
+    } finally {
+        stop();
+    }
+});
+
+test("no owned pet: the line says so and can't be opened; one owned pet is the only choice", async () => {
+    const owned = fixture.companions;
+    try {
+        fixture.companions = [];
+        await openPage(false, null);
+        assert.equal(followerName(root), "None");
+        assert.equal(info(root), "You don't own a pet yet.");
+        assert.ok(one(root, "follower-picker").childNodes.length);
+        assert.equal(isOff(one(root, "character-picker__opener")), true);
+        fixture.companions = ["1,0,0,0,0"];
+        await openPage(false, "1,0,0,0,0");
+        assert.deepEqual(optionNames(root), ["Rift Slug"]);
+        assert.equal(isOff(one(root, "character-picker__opener")), false);
+    } finally {
+        fixture.companions = owned;
+    }
+});
+
+test("keyboard: Enter in the search picks the first pet that matches", async () => {
+    await openPage(false);
+    const field = one(one(root, "follower-picker"), "pick-in-place__search");
+    field.value = "blo";
+    field.listeners.input({ target: field });
+    await field.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} });
+    assert.equal(saveState(root), "saved");
+    assert.equal(followerName(root), "Bloque");
+});

@@ -153,4 +153,6 @@ export default () => ({
         },
     },
     companions: ["0,0,0,0,1", "1,0,0,0,0", "4,0,0,0,1", "9,0,0,0,0"],
+    // The pet that follows the player, as the game's server holds it.
+    follower: "4,0,0,0,1",
 });
