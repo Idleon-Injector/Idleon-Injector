@@ -315,7 +315,8 @@
     display: none;
 }
 
-/* The last line: GitHub and Keys at the left (the GitHub mark under the status dot), the collapse chevron at the right. */
+/* The last line: GitHub, Discord and Keys at the left (the GitHub mark under the status dot), the collapse chevron at
+   the right. Keys leads with its icon, so its pill is a little shorter on that side. */
 .sidebar-foot {
     display: flex;
     align-items: center;
@@ -328,7 +329,7 @@
 }
 
 .system-keys-button.btn-sm {
-    margin-left: -2px;
+    padding-left: 10px;
 }
 
 .sidebar-collapsed .system-shortcuts-button {

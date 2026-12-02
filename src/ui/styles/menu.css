@@ -63,19 +63,6 @@
     font-size: 0.9375rem;
 }
 
-.system-github-link {
-    margin-left: auto;
-}
-
-.system-github-link + .system-shortcuts-button {
-    margin-left: 0;
-}
-
-.system-github-link svg {
-    width: 16px;
-    height: 16px;
-}
-
 /* --- MENU SEARCH (above every view) --- */
 .menu-top {
     position: relative;

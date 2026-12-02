@@ -161,13 +161,14 @@ The icons are original drawings in one language: lines and dots. They follow fiv
 - three weights: marks you act on are 2.4 (check, undo, close, minus, plus, the search handle); outlines are 2.0 (the
   lens, the slider lines and knobs); the warning mark is 2.8.
 
-The WebUI has eleven icons: the eight below from the concept board, and three drawn after it in the same rules
-(chevron, star, copy). Everywhere else it uses words, or nothing:
+The WebUI has fourteen icons: the eight below from the concept board, and six drawn after it in the same rules
+(chevron, star, copy, arrow, pin, key rows). Everywhere else it uses words, or nothing:
 
 - a button that only had an icon has a word now (Edit, Watch, Keys, Refresh, Remove);
+- Keys shows the key rows before its word (Lumi, 2026-12-02);
 - an empty or failed list is text only (`EmptyState`), and a failure leads its title with the warning mark;
-- the brand marks (the logo, GitHub) and the game's own marks on two game pages (Crown on Rat King, CardTier on Card
-  Search) keep their drawings.
+- the brand marks (the logo, GitHub, Discord) and the game's own marks on two game pages (Crown on Rat King, CardTier
+  on Card Search) keep their drawings. Discord's mark comes from simple-icons, at a fixed version.
 
 Each icon is drawn on a 24 × 24 grid and shown at 16 or 20 px. Every icon goes inside this wrapper:
 
@@ -200,6 +201,9 @@ The drawings:
 | chevron  | one soft bend, for a group that opens and closes; drawn pointing down and rotated for the other directions | `<path d="M7.5 10 10.6 13.1Q12 14.5 13.4 13.1L16.5 10" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                         |
 | star     | the favourite: five soft, rounded points; an outline, filled (`fill: currentColor`) when it is a favourite | `<path d="M12.79 6.31L13.88 8.72Q14.29 9.63 15.29 9.74L17.91 10.04Q19.8 10.25 18.4 11.53L16.45 13.31Q15.71 13.99 15.91 14.97L16.44 17.56Q16.82 19.42 15.17 18.48L12.87 17.18Q12 16.68 11.13 17.18L8.83 18.48Q7.18 19.42 7.56 17.56L8.09 14.97Q8.29 13.99 7.55 13.31L5.6 11.53Q4.2 10.25 6.09 10.04L8.71 9.74Q9.71 9.63 10.12 8.72L11.21 6.31Q12 4.58 12.79 6.31Z"/>` |
 | copy     | a sheet over the corner of another                                                                         | `<rect x="9.5" y="9.5" width="9" height="9" rx="2.2"/><path d="M6 14.5V8a2 2 0 0 1 2-2h6.5"/>`                                                                                                                                                                                                                                                                       |
+| arrow    | goes to another place (a system's page to its automation page)                                             | `<path d="M7 12h10M13 8l4 4-4 4" stroke-width="2.2"/>`                                                                                                                                                                                                                                                                                                               |
+| pin      | a push pin: a cap, a soft body and the needle; the body fills when the cheat is pinned                     | `<path d="M8.8 4.5h6.4"/><path d="M10.3 4.5h3.4v4.4q0 1.1.8 1.9l1.9 1.9q.9 1-.4 1.1H8q-1.3-.1-.4-1.1l1.9-1.9q.8-.8.8-1.9z"/><path d="M12 13.8v5.7"/>`                                                                                                                                                                                                                |
+| key rows | Keys: four keys over three, staggered, above a short space bar; the warning mark's dot and bar             | `<circle cx="4" cy="6.6" r="1.75"/><circle cx="9.33" cy="6.6" r="1.75"/><circle cx="14.67" cy="6.6" r="1.75"/><circle cx="20" cy="6.6" r="1.75"/><circle cx="6.67" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="17.33" cy="12" r="1.75"/><path d="M7.5 17.6h9" stroke-width="2.8"/>`, the dots `fill="currentColor" stroke="none"`                |
 
 Rejected, so the design pass doesn't drift back:
 
@@ -272,6 +276,9 @@ game's.
   hairline. The status shows there only when something is wrong. A world's code rests in a calmer tone of its colour
   (`--c-world-w1-rest` and on, one lightness and chroma for all seven) and takes its full colour when pointed at or
   where you are.
+- **The sidebar's last line** (Lumi, 2026-12-02): the GitHub mark, Discord's mark right beside it, Keys with its key
+  rows, and the collapse chevron at the right. Each link opens through the injector in the desktop app and says its own
+  failure at the link. The rail keeps only the chevron.
 - **Hover labels** only where there are no words: the icon rail's codes and drawings, an icon-only button, the Keys
   list, and a question or refusal said at the control ("Click again to …"). A small rounded surface one step up, in
   normal case, no edge. A label the pointer gets also shows on keyboard focus.
