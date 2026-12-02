@@ -1,0 +1,259 @@
+// Automation: "automation refinery" claims every full W3 refinery salt bar, the way the menu's claim button does, so
+// the salt ranks up (decided with Lumi on 2026-12-02). A salt with auto-refine on is left alone; when the 8 storage
+// slots all hold other salts, storage goes to the chest as the "send to chest" button sends it; the refinery menu
+// open pauses it.
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+import { importRepo, loadGame } from "../known-bugs/index.mjs";
+
+mock.timers.enable({ apis: ["setInterval"] });
+const { gga, context, cheat } = await loadGame();
+const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
+
+const CAPS = [50, 50, 200, 800, 3000]; // RANDOlist[18] by rank
+const NAMES = ["Redox_Salts", "Explosive_Salts", "Spontaneity_Salts"];
+let tasks; // TaskProgress calls
+let given; // GiveItem calls
+let redraws; // the refinery actor's RefineryStuff calls, by _TRIGGEREDtext
+let building;
+
+// A salt row: [charge, rank, (unread), power, auto-refine].
+const salt = (charge, rank, autoRefine = 0) => [charge, rank, 0, 1, autoRefine];
+const setRefinery = (salts, unlocked = salts.length) => {
+    context["com.stencyl.Engine"].engine.scene = { name: "W3_Town" };
+    Object.assign(gga.CustomLists.h, {
+        MapName: Object.assign(Array(400).fill("Other"), { 100: "W3_Town" }),
+        RefineryInfo: Array.from({ length: 9 }, (_, i) => [...Array(12).fill("1"), `Refinery${i + 1}`]),
+    });
+    NAMES.forEach((name, i) => (gga.ItemDefinitionsGET.h[`Refinery${i + 1}`] = { h: { displayName: name } }));
+    Object.assign(gga, {
+        CurrentMap: 100,
+        MenuType: 0,
+        MenuType2: 0,
+        Refinery: [[unlocked, 0, 0, 0], Array(8).fill("Blank"), Array(8).fill(0), ...salts],
+        Tasks: [[], [], [], [], [], [0, 0, 0]],
+        ChestOrder: ["Copper", "Blank", "Blank"],
+        ChestQuantity: [5, 0, 0],
+        DummyText2: "",
+    });
+    tasks = [];
+    given = [];
+    redraws = [];
+    building = {
+        _UIinventoryOn8: Array(50).fill(0),
+        _customEvent_RefineryStuff() {
+            redraws.push(this._TRIGGEREDtext);
+        },
+    };
+    gga.PixelHelperActor[7] = { behaviors: { getBehavior: (name) => (name === "ActorEvents_340" ? building : null) } };
+    context["scripts.ActorEvents_345"]._customBlock_Refinery = (kind, value) => {
+        if (kind === "PowerCAP") return CAPS[value];
+        if (kind === "PowerPerCycle") return Math.floor(value ** 1.3);
+        if (kind === "RewardPct") return Math.floor(value);
+        return 0;
+    };
+    context["scripts.ActorEvents_266"]._customBlock_TaskProgress = (...args) => tasks.push(args);
+    // The chest takes a stack into the slot holding that item, or the first Blank one.
+    context["scripts.ActorEvents_124"]._customBlock_GiveItem = (item, amount) => {
+        given.push([item, amount, gga.DummyText2]);
+        let slot = gga.ChestOrder.indexOf(item);
+        if (slot < 0) slot = gga.ChestOrder.indexOf("Blank");
+        gga.ChestOrder[slot] = item;
+        gga.ChestQuantity[slot] = Number(gga.ChestQuantity[slot]) + amount;
+        return "done";
+    };
+};
+const automation = () => getAutomations().find(({ id }) => id === "w3.automation.refinery");
+const status = () => readComputed("automation", "refinery").value.status;
+const second = () => mock.timers.tick(1000);
+const storage = () =>
+    gga.Refinery[1].map((item, slot) => (item === "Blank" ? null : `${item} ${gga.Refinery[2][slot]}`));
+const stored = () => storage().filter(Boolean);
+
+test("off: nothing changes, and the status says Off", () => {
+    setRefinery([salt(50, 1)]);
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1));
+    assert.equal(automation().on, false);
+    assert.equal(status(), "Off");
+});
+
+test("a full bar is claimed as the button does: rank up, salts to storage, task progress, charge 0", async () => {
+    setRefinery([salt(50.7, 1)]);
+    assert.equal((await cheat("automation refinery", true)).ok, true);
+    assert.equal(status(), "Waiting for a full bar.");
+    second();
+    assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0]);
+    assert.deepEqual(stored(), ["Refinery1 50"], "the menu sets a full bar to its cap first");
+    assert.deepEqual(tasks, [[2, 0, "add", 50]]);
+    assert.deepEqual(redraws, ["z"], "the owned-items count is redone, as after the click");
+    assert.equal(status(), "Ranked up Redox Salts to 2, 0m ago.");
+    assert.equal(automation().status, "Ranked up Redox Salts to 2, 0m ago.");
+
+    // A second claim adds to the salt's own slot, and the task at step 13 counts one more.
+    gga.Tasks[5][2] = 13;
+    gga.Refinery[3][0] = 200;
+    second();
+    assert.deepEqual(gga.Refinery[3], [0, 3, 0, 1, 0]);
+    assert.deepEqual(stored(), ["Refinery1 250"]);
+    assert.deepEqual(tasks.slice(1), [
+        [2, 0, "add", 200],
+        [2, 8, "add", 1],
+    ]);
+    await cheat("automation refinery", false);
+    assert.equal(status(), "Off");
+});
+
+test("a bar stalled less than one cycle below its cap counts as full; one further below waits", async () => {
+    // Rank 3 makes 4 a cycle with a cap of 800. At 799 the room left rounds to 0 cycles, so the bar never moves again;
+    // the menu shows it full (charge + one cycle is past the cap) and so does the automation.
+    setRefinery([salt(799, 3), salt(796, 3)]);
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[3], [0, 4, 0, 1, 0]);
+    assert.deepEqual(gga.Refinery[4], salt(796, 3), "796 + 4 isn't past 800: its next cycle fills it");
+    assert.deepEqual(stored(), ["Refinery1 800"]);
+    await cheat("automation refinery", false);
+});
+
+test("a locked salt, a rank-0 salt and a salt with auto-refine on stay as they are", async () => {
+    setRefinery([salt(50, 0), salt(50, 1, 0.01), salt(50, 1)], 2);
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery.slice(3), [salt(50, 0), salt(50, 1, 0.01), salt(50, 1)]);
+    assert.deepEqual(stored(), []);
+    assert.deepEqual(redraws, []);
+    assert.equal(status(), "Waiting for a full bar.");
+    await cheat("automation refinery", false);
+});
+
+test("several full bars in one tick are claimed in tab order, once each", async () => {
+    setRefinery([salt(50, 1), salt(200, 2), salt(800, 3)]);
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(
+        gga.Refinery.slice(3).map(([charge, rank]) => [charge, rank]),
+        [
+            [0, 2],
+            [0, 3],
+            [0, 4],
+        ]
+    );
+    assert.deepEqual(stored(), ["Refinery1 50", "Refinery2 200", "Refinery3 800"]);
+    assert.equal(status(), "Ranked up Spontaneity Salts to 4, 0m ago.");
+    second();
+    assert.deepEqual(stored(), ["Refinery1 50", "Refinery2 200", "Refinery3 800"], "nothing is claimed twice");
+    assert.deepEqual(redraws, ["z"]);
+    await cheat("automation refinery", false);
+});
+
+test("storage full of other salts: storage goes to the chest by the button's rule, then the claim", async () => {
+    setRefinery([salt(50, 1)]);
+    gga.Refinery[1] = [
+        "Refinery2",
+        "Refinery3",
+        "Refinery4",
+        "Refinery5",
+        "Refinery6",
+        "Refinery7",
+        "Refinery8",
+        "Refinery9",
+    ];
+    gga.Refinery[2] = [5, 6, 0, 8, 9, 10, 11, 12];
+    // The chest has one free slot and holds Refinery5 already.
+    gga.ChestOrder = ["Refinery5", "Blank", "Copper"];
+    gga.ChestQuantity = [1, 0, 3];
+    await cheat("automation refinery", true);
+    second();
+    // Refinery2 takes the free slot; then only Refinery5 (held) fits. Refinery4 has 0, which the button leaves.
+    assert.deepEqual(given, [
+        ["Refinery2", 5, "YESputInChest8910nocap"],
+        ["Refinery5", 8, "YESputInChest8910nocap"],
+    ]);
+    assert.equal(gga.DummyText2, "done");
+    assert.deepEqual(gga.ChestOrder, ["Refinery5", "Refinery2", "Copper"]);
+    assert.deepEqual(gga.ChestQuantity, [9, 5, 3]);
+    assert.deepEqual(storage(), [
+        "Refinery1 50",
+        "Refinery3 6",
+        "Refinery4 0",
+        null,
+        "Refinery6 9",
+        "Refinery7 10",
+        "Refinery8 11",
+        "Refinery9 12",
+    ]);
+    assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0]);
+    assert.equal(status(), "Ranked up Redox Salts to 2, 0m ago.");
+    await cheat("automation refinery", false);
+});
+
+test("storage and chest both full: nothing moves, nothing is claimed, and the status says so", async () => {
+    setRefinery([salt(50, 1)]);
+    const full = [
+        "Refinery2",
+        "Refinery3",
+        "Refinery4",
+        "Refinery5",
+        "Refinery6",
+        "Refinery7",
+        "Refinery8",
+        "Refinery9",
+    ];
+    gga.Refinery[1] = [...full];
+    gga.Refinery[2] = [5, 6, 7, 8, 9, 10, 11, 12];
+    gga.ChestOrder = ["Copper", "Iron"];
+    gga.ChestQuantity = [3, 4];
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(given, []);
+    assert.deepEqual(gga.Refinery[1], full);
+    assert.deepEqual(gga.Refinery[2], [5, 6, 7, 8, 9, 10, 11, 12]);
+    assert.deepEqual(gga.Refinery[3], salt(50, 1));
+    assert.deepEqual(tasks, []);
+    assert.deepEqual(redraws, []);
+    assert.equal(status(), "Refinery storage is full.");
+
+    // Once the player frees a slot, the claim goes through.
+    gga.Refinery[1][0] = "Blank";
+    gga.Refinery[2][0] = 0;
+    second();
+    assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0]);
+    assert.equal(status(), "Ranked up Redox Salts to 2, 0m ago.");
+    await cheat("automation refinery", false);
+});
+
+test("the refinery menu open, or no refinery actor: nothing happens", async () => {
+    setRefinery([salt(50, 1)]);
+    gga.MenuType2 = 26;
+    building._UIinventoryOn8[21] = 1;
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1), "menu open");
+
+    // Another menu over the refinery's drawn screen isn't the refinery menu.
+    gga.MenuType = 1;
+    second();
+    assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0], "MenuType 1 is another menu");
+
+    setRefinery([salt(50, 1)]);
+    gga.PixelHelperActor[7] = 0; // the game's "not created yet"
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1), "no refinery actor");
+    assert.equal(automation().error, null);
+    await cheat("automation refinery", false);
+});
+
+test("the status shows the time since the last rank-up in minutes, then hours and minutes", async () => {
+    const now = mock.method(Date, "now", () => 0);
+    setRefinery([salt(50, 1)]);
+    await cheat("automation refinery", true);
+    second();
+    now.mock.mockImplementation(() => 5 * 60000 + 59000);
+    assert.equal(status(), "Ranked up Redox Salts to 2, 5m ago.");
+    now.mock.mockImplementation(() => (2 * 60 + 7) * 60000);
+    assert.equal(status(), "Ranked up Redox Salts to 2, 2h 7m ago.");
+    now.mock.restore();
+    await cheat("automation refinery", false);
+});

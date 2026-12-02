@@ -189,6 +189,7 @@ test("automation shops buys switched-on items into the chest each second, cheape
             ["account.automation.gemshop", "Gem shop", false],
             ["classes.automation.grimoire", "Grimoire", false],
             ["w1.automation.pets", "Pets", false],
+            ["w3.automation.refinery", "Refinery", false],
             ["account.automation.shops", "Shops", true],
             ["w6.automation.sneaking", "Sneaking", false],
             ["w6.automation.summoning", "Summoning", false],

@@ -32,6 +32,7 @@ defineCheat({
         },
         { name: "cooking", message: "level switched-on kitchen upgrades with spices and meals with themselves" },
         { name: "pets", message: "pull the daily free pet and the event wish when they're ready" },
+        { name: "refinery", message: "claim full salt bars so the salts rank up" },
         { name: "gaming", message: "harvest a full garden, dig and buy switched-on Gaming upgrades with bits" },
         { name: "sneaking", message: "buy switched-on Ninja Knowledge upgrades with jade coins" },
         { name: "summoning", message: "buy switched-on summoning board upgrades with essence" },
