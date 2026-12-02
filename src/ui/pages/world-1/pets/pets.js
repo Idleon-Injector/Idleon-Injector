@@ -37,6 +37,7 @@ import { StepPicker } from "../../../components/views/account/components/StepPic
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { SaveState } from "../../../components/views/account/autoSave.js";
+import { captureGesture } from "../../../services/changeLog.js";
 import {
     cleanName,
     cleanNameEffect,
@@ -53,6 +54,9 @@ const TOKEN_PATH = "OptionsListAccount[606]";
 // many times (about 6 s), before it says the game didn't take it.
 const FOLLOWER_WAIT_MS = 250;
 const FOLLOWER_TRIES = 24;
+// The game may still answer an ask after the page stopped waiting for it (the wait ran out, or a newer pick took
+// over): the page reads the follower once more this long after.
+const FOLLOWER_LATE_MS = 3000;
 
 // Pets whose Pets+ the game breaks. Checked in the game's code 2026-11-21: Spirit Reindeer's bonus only counts at
 // exactly its Normal value, so Pets+ leaves the Gold Ball Shop at 1x. Mr Pig and Rift Hivemind work well enough now.
@@ -477,11 +481,21 @@ const CompanionsTab = () => {
     const followerReason = van.state("");
     // Goes up with each pick: an answer for an older pick is dropped, so the line shows the newest one.
     let followerPicks = 0;
-    // Picks still saving. While an earlier one may still land, a pick of the follower shown now isn't a pick of nothing.
-    let followerSaving = 0;
+    // The last pick's run: a pick starts once the one before it ended, so what it reads is after that one's save.
+    let followerQueue = Promise.resolve();
+    // The pet whose save the game refused with the cheat on: the config holds it but the game doesn't, so picking it
+    // again saves again.
+    let refusedFollower = null;
+    // Each read of the game's follower is numbered: one asked before the read the line shows doesn't replace it.
+    let followerReads = 0;
+    let followerShown = 0;
     const readGameFollower = async (pick = followerPicks) => {
+        const read = ++followerReads;
         const id = (await readComputed("companions", "follower")) ?? null;
-        if (pick === followerPicks) gameFollower.val = id;
+        if (pick === followerPicks && read > followerShown) {
+            followerShown = read;
+            gameFollower.val = id;
+        }
         return id;
     };
     // Any pet while the companion cheat is on; the pets the game owns while it's off.
@@ -503,9 +517,11 @@ const CompanionsTab = () => {
         const changed = () => new Error("The companion cheat changed. Try again.");
         // Where the player saw the pick go: the cheat (on) or the game (off). It never goes to the other one.
         const shownCheat = cheatEnabled.val;
-        followerSaving++;
-        return followerWrite
-            .run(
+        // Waits for the pick before it with no change-log action open: one open meanwhile would log that pick's later
+        // writes apart from it. Its own opens when its turn comes, named after this click (as useAutoSave's run).
+        const inGesture = captureGesture();
+        const write = () =>
+            followerWrite.run(
                 async () => {
                     followerReason.val = "";
                     // The cheat and the follower as they are now: either may have changed since the page read them.
@@ -513,13 +529,19 @@ const CompanionsTab = () => {
                     if (!isNewest()) return { cancelled: true };
                     // The read just now already shows the line in the cheat's new state.
                     if (cheatEnabled.val !== shownCheat) throw changed();
-                    if (followerOf() === id && followerSaving === 1) return { cancelled: true };
+                    // With the cheat on, the config holding the pet isn't proof the game took it.
+                    if (followerOf() === id && !(cheatEnabled.val && refusedFollower === id))
+                        return { cancelled: true };
                     if (cheatEnabled.val) {
                         // The cheat's pick lives in the config, so it lasts across restarts; the game's follower stays.
                         const { result, config } = await saveConfigPart(() => ({
                             cheatConfig: { w1: { companion: { current: String(id) } } },
                         }));
-                        if (result.message.includes("kept its old settings")) throw new Error(result.message);
+                        if (result.message.includes("kept its old settings")) {
+                            refusedFollower = id;
+                            throw new Error(result.message);
+                        }
+                        refusedFollower = null;
                         await readSelection(config, isNewest);
                         if (!isNewest()) return { cancelled: true };
                         // Turned off meanwhile: the saved pick isn't the pet that follows.
@@ -532,17 +554,29 @@ const CompanionsTab = () => {
                             error.message === "You don't own that pet." ? error.message : "Couldn't save. Try again."
                         );
                     });
-                    // Turned on meanwhile: the command kept the pick in the injector instead of asking the game.
-                    await readSelection(undefined, isNewest);
-                    if (!isNewest()) return { cancelled: true };
-                    if (cheatEnabled.val) throw changed();
-                    // The game's server answers in its own time: read until the game shows the pick.
-                    for (let tries = 0; tries < FOLLOWER_TRIES; tries++) {
-                        await new Promise((resolve) => setTimeout(resolve, FOLLOWER_WAIT_MS));
-                        if (pick !== followerPicks) return { cancelled: true };
-                        if ((await readGameFollower(pick)) === id) return undefined;
+                    try {
+                        // Turned on meanwhile: the command kept the pick in the injector instead of asking the game.
+                        await readSelection(undefined, isNewest);
+                        if (!isNewest()) return { cancelled: true };
+                        if (cheatEnabled.val) throw changed();
+                        // The game's server answers in its own time: read until the game shows the pick.
+                        for (let tries = 0; tries < FOLLOWER_TRIES; tries++) {
+                            await new Promise((resolve) => setTimeout(resolve, FOLLOWER_WAIT_MS));
+                            if (pick !== followerPicks) return { cancelled: true };
+                            if ((await readGameFollower(pick)) === id) return undefined;
+                        }
+                        throw new Error("The game didn't take it. Try again.");
+                    } finally {
+                        // The ask may still land after this: the line shows what the game ends up with, and a late
+                        // answer to this pick takes back its "didn't take it".
+                        setTimeout(async () => {
+                            const late = await readGameFollower().catch(() => undefined);
+                            if (isNewest() && late === id && followerWrite.status.val === "error") {
+                                followerReason.val = "";
+                                followerWrite.clearStatus();
+                            }
+                        }, FOLLOWER_LATE_MS);
                     }
-                    throw new Error("The game didn't take it. Try again.");
                 },
                 {
                     // The line shows what the game and the config hold now: a failed save may still have landed.
@@ -552,8 +586,10 @@ const CompanionsTab = () => {
                         void Promise.all([readGameFollower(pick), readSelection(undefined, isNewest)]).catch(() => {});
                     },
                 }
-            )
-            .finally(() => followerSaving--);
+            );
+        const run = followerQueue.then(() => (isNewest() ? inGesture(write) : { ok: false, cancelled: true }));
+        followerQueue = run;
+        return run;
     };
 
     // The follower's picture beside its name, when the game hands pictures over; it moves while the pointer is on it.

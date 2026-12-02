@@ -3,7 +3,7 @@
 // page reads back.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, request, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -57,21 +57,6 @@ const hold = (method, path) => {
         return handler(req, res);
     });
     return held;
-};
-// Counts the answers these routes send until `stop()`.
-const countAnswers = (keys) => {
-    const counted = { n: 0 };
-    const handlers = keys.map((key) => {
-        const [method, path] = key.split(" ");
-        const handler = router.routes[method].get(path);
-        router.routes[method].set(path, async (req, res) => {
-            await handler(req, res);
-            counted.n++;
-        });
-        return [method, path, handler];
-    });
-    counted.stop = () => handlers.forEach(([method, path, handler]) => router.routes[method].set(path, handler));
-    return counted;
 };
 // Every config save first runs `before`, then saves; `answer` (when given) replaces the save's answer. Returns the undo.
 const onSave = (before, answer = null) => {
@@ -170,12 +155,17 @@ test("a server failure is said on the line, trying again is safe, and the next s
     assert.equal(followerName(root), "Rift Slug");
 });
 
-test("a server that never answers is said once the page stops reading", async () => {
+test("a server that answers after the page stopped waiting: the line says so, then shows what the game took", async () => {
     await openPage(false);
-    firebase.setCompanionFollower = () => {};
+    // The answer comes only once the page's wait (about 6 s) ran out.
+    let asked = null;
+    firebase.setCompanionFollower = (place) => (asked = place);
     await pick(root, "King Doot");
     assert.equal(saveState(root), "The game didn't take it. Try again.");
     assert.equal(followerName(root), "Sheepie");
+    fixture.follower = fixture.companions[asked];
+    await until(() => followerName(root) === "King Doot", "the line to show the late answer", 15000);
+    assert.equal(saveState(root), "");
 });
 
 test("a newer pick wins: the older one's late answer and its read are dropped", async () => {
@@ -194,19 +184,35 @@ test("a newer pick wins: the older one's late answer and its read are dropped", 
     assert.equal(followerName(root), "Bloque");
 });
 
+test("a newer pick wins on the page, but an older ask the game answers later is what the line ends up showing", async () => {
+    await openPage(false);
+    // The first pick's answer comes only after the second pick was shown as saved.
+    let calls = 0;
+    let firstAsk = null;
+    firebase.setCompanionFollower = (place) => (++calls === 1 ? (firstAsk = place) : serverFollower(place));
+    const first = pick(root, "King Doot");
+    await until(() => calls === 1, "the first pick's ask");
+    await pick(root, "Bloque");
+    assert.equal(followerName(root), "Bloque");
+    await first;
+    fixture.follower = fixture.companions[firstAsk];
+    await until(() => followerName(root) === "King Doot", "the line to show what the game ended up with");
+});
+
 test("cheat on: a pick back to the follower while an earlier pick still saves is kept", async () => {
     await openPage(true);
     assert.equal(followerName(root), "Glunko Supreme");
     const save = hold("POST", "/api/config/save");
     const first = pick(root, "Frog");
     await until(() => save.called, "the first pick's save");
-    // The second pick reads Glunko Supreme as the follower (the first save hasn't landed) and decides before it lands.
-    const read = countAnswers(["GET /api/config", "GET /api/cheat-states", "POST /api/game/computed/read"]);
+    // The second pick's read of the game's follower answers only after the first save ended.
+    const read = hold("POST", "/api/game/computed/read");
     const second = pick(root, "Glunko Supreme");
-    await until(() => read.n >= 3, "the second pick's reads");
-    read.stop();
     save.release();
-    await Promise.all([first, second]);
+    await first;
+    await until(() => read.called, "the second pick's read of the game");
+    read.release();
+    await second;
     assert.equal(await configCurrent(), "11");
     assert.equal(followerName(root), "Glunko Supreme");
     assert.equal(saveState(root), "saved");
@@ -294,6 +300,100 @@ test("cheat on: a pick the game didn't take says why, and the line shows what th
         await until(() => followerName(root) === "Frog", "the line to show what was saved");
     } finally {
         stop();
+    }
+});
+
+// CodeRabbit on #389: the saved config isn't proof the game took it, so picking the refused pet again saves again.
+test("cheat on: a pick the game didn't take can be tried again", async () => {
+    await openPage(true);
+    const busy = "Configuration saved to config.custom.js. The running game kept its old settings (The game is busy)";
+    const stopBusy = onSave(() => {}, busy);
+    try {
+        await pick(root, "Frog");
+        assert.equal(saveState(root), busy);
+    } finally {
+        stopBusy();
+    }
+    let saves = 0;
+    const stop = onSave(() => saves++);
+    try {
+        await pick(root, "Frog");
+        assert.equal(saves, 1);
+        assert.equal(saveState(root), "saved");
+        assert.equal(followerName(root), "Frog");
+        // Taken now: picking it again asks nothing.
+        await pick(root, "Frog");
+        assert.equal(saves, 1);
+    } finally {
+        stop();
+    }
+});
+
+// CodeRabbit on #389: a pick waiting its turn kept its change-log action open, so a write the earlier pick made after
+// its awaits was logged apart from it, and that pick's Undo all missed it.
+test("a pick waiting its turn leaves the earlier pick's writes in one action", async () => {
+    const { lastBulkAction } = await importRepo("src/ui/services/changeLog.js");
+    const { writeVerified } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const ola = game.gga.OptionsListAccount;
+    const old = ola[253];
+    await openPage(true);
+    try {
+        const save = hold("POST", "/api/config/save");
+        const first = pick(root, "Frog");
+        await until(() => save.called, "the first pick's save");
+        const second = pick(root, "Bloque");
+        // Made while no action's code runs, as the first pick's own writes after its awaits are.
+        const offered = lastBulkAction.val;
+        await writeVerified("OptionsListAccount[253]", old + 1);
+        assert.equal(lastBulkAction.val, offered, "not an action of its own");
+        save.release();
+        await first;
+        assert.equal(lastBulkAction.val?.action.entries, 1, "the first pick's Undo all has it");
+        await second;
+        assert.equal(followerName(root), "Bloque");
+    } finally {
+        ola[253] = old;
+    }
+});
+
+// CodeRabbit on #389 (round 2): a read of the follower that answered after a newer read put back the older pet.
+test("an older read of the follower that answers last doesn't put back the pet it saw", async () => {
+    await openPage(false);
+    const routes = router.routes.POST;
+    const path = "/api/game/computed/read";
+    const handler = routes.get(path);
+    // The failed pick's read afterwards (its second follower read) answers what the game held then, but only once let go.
+    const late = { called: false };
+    const gate = new Promise((resolve) => (late.release = resolve));
+    let reads = 0;
+    routes.set(path, async (req, res) => {
+        if ((await req.json()).name !== "follower" || ++reads !== 2) return handler(req, res);
+        routes.set(path, handler);
+        const answer = await request(router, "POST", path, await req.json());
+        late.called = true;
+        await gate;
+        res.status(answer.statusCode).json(answer.body);
+        late.answered = true;
+    });
+    firebase.setCompanionFollower = () => {
+        throw new Error("fps failed");
+    };
+    try {
+        await pick(root, "Rift Slug");
+        await until(() => late.called, "the failed pick's read of the follower");
+        // The game changed since; a newer read (Refresh) shows it.
+        fixture.follower = "9,0,0,0,0";
+        const refresh = elements(root).find((node) => /^button$/i.test(node.nodeName) && text(node) === "Refresh");
+        refresh.listeners.click({});
+        await until(() => followerName(root) === "Bloque", "the newer read");
+        late.release();
+        await until(() => late.answered, "the older read's answer");
+        // The page takes the answer in the promise jobs that follow it.
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(followerName(root), "Bloque");
+    } finally {
+        routes.set(path, handler);
+        late.release();
     }
 });
 
