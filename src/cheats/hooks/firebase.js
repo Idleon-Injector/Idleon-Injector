@@ -42,13 +42,16 @@ defineHook(
     }
 );
 
-// The follower from before the game's last pick under the cheat, for the one read that still expects it (see below).
+// The follower from before the game's pick under the cheat, for the read in the same turn that still expects it (see
+// below). It lasts only that turn, so no later read (the injector's, the next frame's) gets it.
 let followerBeforePick = null;
 
 // Around: the game passes a place in the fake list, which the server would read as a place in the real one. The pick
 // is kept here, as the pet's id, and never sent. The game waits for its server's answer: right after asking it reads
-// the follower once more and then waits for that to change (its pets menu says "Waiting for server." meanwhile). Here
-// the answer is at once, so that one read gets the follower from before and the next one the pick.
+// the follower once more, in the same turn (the pets menu's click, N.js), and then waits for that to change (it says
+// "Waiting for server." meanwhile). Here the answer is at once, so a read in that turn gets the follower from before
+// and every read after it the pick. Nothing else reads in that turn: the game draws the follower when it makes the
+// player's actor, never inside the menu's click.
 defineHook(
     { id: "w1.companion", target: () => firebase, method: "setCompanionFollower", around: true },
     (callOriginal, place) => {
@@ -57,6 +60,7 @@ defineHook(
         if (entry === undefined) return;
         followerBeforePick = firebase.getCurrentCompanion();
         cheatConfig.w1.companion.current = String(companionEntryId(entry));
+        Promise.resolve().then(() => (followerBeforePick = null));
     }
 );
 
@@ -106,10 +110,7 @@ defineHook({ id: "w1.companion", target: () => firebase, method: "getCompanionIn
 defineHook(
     { id: "w1.companion", target: () => firebase, method: "getCurrentCompanion", around: true },
     (callOriginal) => {
-        if (!cheatState.w1.companion) {
-            followerBeforePick = null;
-            return callOriginal();
-        }
+        if (!cheatState.w1.companion) return callOriginal();
         if (followerBeforePick !== null) {
             const before = followerBeforePick;
             followerBeforePick = null;

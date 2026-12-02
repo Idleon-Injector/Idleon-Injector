@@ -67,16 +67,36 @@ test("companions: with the cheat on a pick is the pet at that place in the fake 
     firebase.setCompanionFollower(40);
     assert.equal(cheatConfig.w1.companion.current, "7");
     assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
-    // A pick left unread when the cheat goes off is forgotten.
-    firebase.setCompanionFollower(0);
-    set("w1.companion", false);
-    firebase.getCurrentCompanion();
-    set("w1.companion");
-    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,0");
     // A pick the list doesn't hold (the config's own) is still the pet that follows.
     cheatConfig.w1.companion.current = "11";
     assert.equal(firebase.getCurrentCompanion(), "11");
     cheatConfig.w1.companion.companions = "";
+    set("w1.companion", false);
+});
+
+test("companions: only the game's read in the same turn as its pick gets the follower from before", async () => {
+    const { getFollowerId } = await importRepo("src/cheats/helpers/petFollower.js");
+    set("w1.companion");
+    cheatConfig.w1.companion.companions = "3, 9:0";
+    cheatConfig.w1.companion.current = "1";
+    // The pets menu asks and reads in one go (N.js: setCompanionFollower(n), then getCurrentCompanion()).
+    firebase.setCompanionFollower(3);
+    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,0");
+    await null;
+    assert.equal(firebase.getCurrentCompanion(), "9,0,0,0,0");
+    // A pick nothing read in its turn: a later read, the injector's own included, gets the pick.
+    firebase.setCompanionFollower(1);
+    await null;
+    assert.equal(getFollowerId(), 7);
+    assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
+    // Off and on again with no read between: the follower from before doesn't come back.
+    firebase.setCompanionFollower(0);
+    set("w1.companion", false);
+    set("w1.companion");
+    await null;
+    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,0");
+    cheatConfig.w1.companion.companions = "";
+    cheatConfig.w1.companion.current = "11";
     set("w1.companion", false);
 });
 
