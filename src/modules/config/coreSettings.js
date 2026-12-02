@@ -18,16 +18,6 @@ module.exports = {
             default: false,
             description: "Makes the risky chng command available. Leave it off unless you know what chng does",
         },
-        maxval: {
-            bones: { default: 1e21, description: "Maximum limit for bones to prevent save corruption" },
-            totalbones: { default: 1e22, description: "Maximum limit for total bones across all characters" },
-            dust: { default: 1e21, description: "Maximum limit for dust to prevent save corruption" },
-            totaldust: { default: 1e22, description: "Maximum limit for total dust across all characters" },
-            tach: { default: 1e21, description: "Maximum limit for tachyon to prevent save corruption" },
-            totaltach: { default: 1e22, description: "Maximum limit for total tachyon across all characters" },
-            creditcap: { default: 10000000, description: "Maximum credit capacity for dungeons" },
-            flurbocap: { default: 1000000, description: "Maximum flurbo capacity for dungeons" },
-        },
     },
     injectorConfig: {
         logLevel: { default: "info", description: "Log verbosity level: debug, info, warn, or error" },

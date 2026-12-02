@@ -387,7 +387,7 @@ const categoryName = (category) =>
  *   hides ("drop Timecandy1": no bare "drop" row): picking it fills the search box to run from there.
  *   An item-style one is labelled by its name ("drop · 24 Hr Time Candy"), the command on its second line.
  * - A Setting belongs to the longest command its path starts with, the one whose gear shows it; settings no
- *   command owns (unban, maxval, ...) live on the Settings page and stay out.
+ *   command owns (unban, ingameUI, ...) live on the Settings page and stay out.
  */
 export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
     const values = new Set(cheats.map((cheat) => cheat.value));

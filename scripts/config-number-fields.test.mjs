@@ -1,6 +1,6 @@
-// Settings number fields save on their own, on Enter: only a number is saved (an emptied cap field once saved "", which
-// the game reads as a cap of 0), it is refused in place, Escape puts the cap back, and caps shown as 1e+21 take
-// E-notation and the k/m/b/t shorthand.
+// Settings number fields save on their own, on Enter: only a number is saved (an emptied field once saved "", which the
+// game read as 0), it is refused in place, Escape puts the value back, and big numbers shown as 1e+21 take E-notation
+// and the k/m/b/t shorthand.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi } from "./known-bugs/index.mjs";
@@ -38,11 +38,11 @@ const { VIEWS } = await importRepo("src/ui/state/constants.js");
 const { Config } = await importRepo("src/ui/components/views/Config.js");
 store.app.activeTab = VIEWS.CONFIG.id;
 const page = Config();
-const row = (key) => elements(page).find((n) => n.attributes?.["data-config-key"] === `cheatConfig.maxval.${key}`);
+const row = (key) => elements(page).find((n) => n.attributes?.["data-config-key"] === `cheatConfig.${key}`);
 const field = (key) => elements(row(key)).find((n) => n.nodeName === "input");
 const controls = (key) => elements(row(key)).find((n) => classOf(n).includes("account-row__controls"));
 const state = (key) => classOf(elements(row(key)).find((n) => classOf(n).startsWith("save-state")));
-await until(() => field("creditcap") && field("bones"), "the settings to load");
+await until(() => field("w5.betternuggets") && field("automation.gamingSaving"), "the settings to load");
 
 // What the field shows: VanJS binds a plain field's value as an attribute on the fake DOM.
 const shown = (input) => input.value ?? input.attributes.value;
@@ -59,29 +59,33 @@ const enter = async (key) => {
     await until(() => /save-state--(success|error)/.test(state(key)), `${key} to save or refuse`);
 };
 
-test("an emptied or half-typed cap is refused in place, nothing is saved, and Escape puts it back", async () => {
-    const before = shown(field("creditcap"));
-    // 1e400 and Infinity parse to Infinity, which the save would send as null: a cap of 0 again.
+test("an emptied or half-typed number is refused in place, nothing is saved, and Escape puts it back", async () => {
+    const before = shown(field("w5.betternuggets"));
+    // 1e400 and Infinity parse to Infinity, which the save would send as null: a 0 again.
     for (const typed of ["", "-", "abc", "1e400", "Infinity"]) {
         const count = saved.length;
-        type("creditcap", typed);
-        await enter("creditcap");
-        assert.match(state("creditcap"), /save-state--error/, `"${typed}" is refused`);
+        type("w5.betternuggets", typed);
+        await enter("w5.betternuggets");
+        assert.match(state("w5.betternuggets"), /save-state--error/, `"${typed}" is refused`);
         assert.equal(saved.length, count, `"${typed}" is never saved`);
-        press("creditcap", "Escape");
-        await until(() => shown(field("creditcap")) === before, `"${typed}" to be put back`);
+        press("w5.betternuggets", "Escape");
+        await until(() => shown(field("w5.betternuggets")) === before, `"${typed}" to be put back`);
     }
 });
 
-test("a cap saves on Enter by itself, to the file and the game, and shows as it reads back", async () => {
-    type("bones", "2e21");
-    await enter("bones");
-    assert.deepEqual(saved.at(-1), { cheatConfig: { maxval: { bones: 2e21 } } }, "only this setting is sent");
-    await until(() => shown(field("bones")) === "2e+21", "the cap as it reads back");
-    type("bones", "5b");
-    await until(() => shown(field("bones")) === "5000000000", "the k/m/b/t shorthand to expand");
+test("a number saves on Enter by itself, to the file and the game, and shows as it reads back", async () => {
+    type("automation.gamingSaving", "2e21");
+    await enter("automation.gamingSaving");
+    assert.deepEqual(
+        saved.at(-1),
+        { cheatConfig: { automation: { gamingSaving: 2e21 } } },
+        "only this setting is sent"
+    );
+    await until(() => shown(field("automation.gamingSaving")) === "2e+21", "the number as it reads back");
+    type("automation.gamingSaving", "5b");
+    await until(() => shown(field("automation.gamingSaving")) === "5000000000", "the k/m/b/t shorthand to expand");
     const count = saved.length;
-    press("bones", "Enter");
+    press("automation.gamingSaving", "Enter");
     await until(() => saved.length > count, "the second save");
-    assert.equal(saved.at(-1).cheatConfig.maxval.bones, 5e9);
+    assert.equal(saved.at(-1).cheatConfig.automation.gamingSaving, 5e9);
 });

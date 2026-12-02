@@ -8,6 +8,8 @@ import { loadHookGame } from "./game-double.mjs";
 
 const { game, set, setup, state, gga, context } = await loadHookGame();
 const { cheatState, cheatConfig } = state;
+// The account options under the hook, as the game holds them: what a cloud load puts there skips the hook.
+let rawOptions;
 
 function gameAttributes() {
     gga.GemsOwned = 100;
@@ -20,7 +22,7 @@ function gameAttributes() {
     gga.CurrenciesOwned = { h: { WorldTeleports: 0, ColosseumTickets: 5, ObolFragments: 0, SilverPens: 2, Other: 1 } };
     gga.CloudSaveCD = [100, 5];
     gga.MonsterRespawnTime = [10, 20];
-    gga.OptionsListAccount = Array(420).fill(5);
+    gga.OptionsListAccount = rawOptions = Array(420).fill(5);
     gga.CauldronP2W = [0, 0, 0, 0, 0, [2, 9]];
 }
 
@@ -222,30 +224,61 @@ test("unban: the ban mark (account option 26) reads 0 and keeps the game's write
     cheatConfig.unban = true;
 });
 
-test("account options: capped currencies are clamped on read and write", () => {
+// Dungeon credits and flurbos, bones, dust and tachyons: the account options the broken-number guard covers.
+const GUARDED = [71, 72, 73, 329, 330, 331, 332, 333, 357, 358, 359, 360, 361, 362, 388, 389, 390, 391, 392, 393, 394];
+
+test("account options: dungeon credits, flurbos, bones, dust and tachyons keep real numbers of any size", () => {
     const options = gga.OptionsListAccount;
-    const { maxval } = cheatConfig;
-    for (const [indexes, cap] of [
-        [[71, 72], "creditcap"],
-        [[73], "flurbocap"],
-        [[329], "totalbones"],
-        [[330, 333], "bones"],
-        [[357, 361], "dust"],
-        [[362], "totaldust"],
-        [[388, 393], "tach"],
-        [[394], "totaltach"],
-    ]) {
-        for (const index of indexes) {
-            options[index] = Infinity;
-            assert.equal(options[index], maxval[cap], `${cap} write ${index}`);
-            options[index] = 3;
-            assert.equal(options[index], 3);
+    assert.equal(cheatConfig.maxval, undefined, "no caps in the settings");
+    for (const index of GUARDED) {
+        for (const value of [0, 3, -2, 10000001, 5e7, 1e21 + 1e6, 1e25, Number.MAX_VALUE]) {
+            options[index] = value;
+            assert.equal(options[index], value, `${value} at ${index}`);
+            assert.equal(rawOptions[index], value, `${value} at ${index} is what the game holds`);
         }
+        options[index] = 5;
     }
-    options[329] = NaN;
-    assert.equal(options[329], maxval.totalbones, "NaN reads as the cap");
-    options[400] = Infinity;
-    assert.equal(options[400], Infinity, "uncapped");
+    // The game adds dungeon credits like this (its ItemUsed): past the old 10M cap they keep growing.
+    options[71] = 5e7;
+    options[71] = Math.round(Number(options[71]) + 1234);
+    assert.equal(options[71], 50001234, "rank 58, not cut to 10,000,000 (rank 54)");
+    assert.equal(JSON.parse(JSON.stringify(options))[71], 50001234, "the save reads the real number");
+    options[71] = 5;
+});
+
+test("account options: an infinite or broken number never gets into those slots, and one already there reads as 0", () => {
+    const options = gga.OptionsListAccount;
+    for (const index of GUARDED) {
+        options[index] = 123;
+        for (const bad of [Infinity, -Infinity, NaN]) {
+            options[index] = bad;
+            assert.equal(options[index], 123, `${bad} at ${index} is refused; the number before stays`);
+        }
+        options[index] = 5;
+    }
+    // A save the game loaded can hold one already.
+    rawOptions[71] = Infinity;
+    rawOptions[329] = NaN;
+    rawOptions[394] = -Infinity;
+    assert.deepEqual([options[71], options[329], options[394]], [0, 0, 0]);
+    const saved = JSON.parse(JSON.stringify(options));
+    assert.deepEqual([saved[71], saved[329], saved[394]], [0, 0, 0], "the save reads them through the guard too");
+    options[71] = Number(options[71]) + 40;
+    assert.equal(rawOptions[71], 40, "the game's next write over it is a real number again");
+    rawOptions[329] = rawOptions[394] = 5;
+    options[71] = 5;
+    // Not numbers: left to the game, as without the injector.
+    for (const kept of ["12", "", null, undefined]) {
+        options[72] = kept;
+        assert.equal(options[72], kept, `${String(kept)} passes`);
+    }
+    options[72] = 5;
+    // Outside the guard the account options are the game's own.
+    for (const index of [70, 74, 328, 334, 356, 363, 387, 395, 400]) {
+        options[index] = Infinity;
+        assert.equal(options[index], Infinity, `${index} isn't guarded`);
+        options[index] = 5;
+    }
     assert.equal(options.length, 420);
     assert.equal(JSON.stringify(options.slice(0, 2)), "[5,5]");
 });

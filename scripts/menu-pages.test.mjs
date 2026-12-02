@@ -259,7 +259,7 @@ test("search finds cheats and their settings after the menu's own places, and in
     );
     assert.equal(search("invincible")[0].label, "godlike hp", "a cheat is found by its description words");
     assert.equal(search("invincible")[0].matched, "invincible");
-    assert.ok(!entries.some((entry) => entry.kind && /unban|maxval/.test(entry.label)), "core settings stay out");
+    assert.ok(!entries.some((entry) => entry.kind && /unban|ingameUI/.test(entry.label)), "core settings stay out");
 
     const stamps = search("stamps");
     assert.equal(stamps[0].label, "Stamps", "the page beats a cheat or setting with the same word");
