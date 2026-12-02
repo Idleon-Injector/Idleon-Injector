@@ -26,6 +26,7 @@ import { compass } from "../helpers/automation/compass.js";
 import { grimoire } from "../helpers/automation/grimoire.js";
 import { tesseract } from "../helpers/automation/tesseract.js";
 import { getAutomationShops } from "../helpers/automation/shops.js";
+import { getAutomationGemShop } from "../helpers/automation/gemshop.js";
 import { getAutomationSneaking } from "../helpers/automation/sneaking.js";
 import { getAutomationSummoning } from "../helpers/automation/summoning.js";
 import {
@@ -72,6 +73,7 @@ const WARDROBE = {
 // What each automation tab reads (#92): readComputed("automation", name).
 const AUTOMATION_TABS = {
     shops: getAutomationShops,
+    gemshop: getAutomationGemShop,
     orion: () => getAutomationClicker("orion"),
     poppy: () => getAutomationClicker("poppy"),
     tarpit: () => getAutomationClicker("tarpit"),

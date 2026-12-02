@@ -158,6 +158,7 @@
         ],
         "firebase": [
             "addToMessageQueue",
+            "analyticsEvent",
             "areaCheck",
             "cleanMarkedFiles",
             "commitSave",
@@ -290,6 +291,7 @@
             "Rift",
             "RoyalG",
             "RoyalMaps",
+            "SailChests",
             "Sailing",
             "SaltLick",
             "ShopStock",
@@ -313,13 +315,15 @@
             "UserInfo",
             "WeeklyBoss",
             "dummyActor",
-            "dummyDisplayPopup"
+            "dummyDisplayPopup",
+            "gemshopCloudsave"
         ],
         "method": [
             "_customBlock_1second",
             "_customBlock_2inputs",
             "_customBlock_AFKgainrates",
             "_customBlock_ActionBlock",
+            "_customBlock_AddChest",
             "_customBlock_AnvilProduceStats",
             "_customBlock_ArbitraryCode",
             "_customBlock_ArcaneType",
@@ -405,6 +409,7 @@
         "_customBlock_2inputs": "9f63fa406d91e03c",
         "_customBlock_AFKgainrates": "4366442499fe4ab6",
         "_customBlock_ActionBlock": "90cbe135c74b51b9",
+        "_customBlock_AddChest": "60d233b201e0051a",
         "_customBlock_AnvilProduceStats": "228107205be44aa5",
         "_customBlock_ArbitraryCode": "7919a61cbd8fa6c2",
         "_customBlock_ArcaneType": "9483769a82278b9b",
