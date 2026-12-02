@@ -20,6 +20,7 @@ const { getRuntimePath } = require("../utils/runtimePaths");
 const os = require("os");
 const { isDeepStrictEqual } = require("util");
 const { createLogger } = require("../utils/logger");
+const { track } = require("../shutdown");
 const removedGroups = require("./removedGroups");
 
 const log = createLogger("Config");
@@ -295,7 +296,8 @@ async function readGameConfig(gameBridge, cheatConfig) {
  */
 function saveConfiguration(receivedFullConfig, gameBridge) {
     const save = () => writeConfiguration(receivedFullConfig, gameBridge);
-    return (saving = saving.then(save, save));
+    // Tracked: a save still succeeds when the game is gone, so the game closing waits for it (shutdown.js).
+    return track((saving = saving.then(save, save)));
 }
 let saving = Promise.resolve();
 

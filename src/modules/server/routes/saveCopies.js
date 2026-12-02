@@ -37,7 +37,7 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         if (!copy) return;
         if (copy.error) return warn(`The game saved, but its copy couldn't be made: ${copy.error}`);
         try {
-            // Tracked: if the game closes now, the injector waits for it (main.js); the game kept no other copy.
+            // Tracked: if the game closes now, the injector waits for it (shutdown.js); the game kept no other copy.
             const id = await track(writeCopy(dir, copy.time, copy.json));
             warning = null;
             log.debug(`Save copy stored: ${id}`);
@@ -177,7 +177,7 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         if (writes.length === 0)
             return res.json({ ok: true, results: [], before: null, after: null, afterError: null });
 
-        const before = await writeCopy(dir, Date.now(), both.nowJson, { kind: "before" });
+        const before = await track(writeCopy(dir, Date.now(), both.nowJson, { kind: "before" }));
         let written;
         try {
             // Only while the copy's character is in play, checked by the game as it writes.
@@ -203,11 +203,10 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
             const what = select === "all" ? "all" : keys.length === 1 ? keys[0] : `${keys.length} keys`;
             try {
                 const copyTime = (await listCopies(dir)).find((c) => c.id === id)?.time ?? null;
-                after = await writeCopy(dir, Date.now(), await readSaveNow(), {
-                    kind: "restored",
-                    from: copyTime,
-                    what,
-                });
+                // Tracked, like the copy before: the restore already changed the game.
+                after = await track(
+                    writeCopy(dir, Date.now(), await readSaveNow(), { kind: "restored", from: copyTime, what })
+                );
             } catch (error) {
                 // The values are written by now: the restore stands, only its copy after is missing.
                 afterError = error.message;
