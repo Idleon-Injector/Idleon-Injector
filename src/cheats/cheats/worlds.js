@@ -52,7 +52,11 @@ defineCheat({
                 description:
                     "Comma-separated companion IDs. Bare IDs use Pets+; append :0 for normal or :1 for Pets+ (e.g., '0:0,1:1'). Empty means all pets at Pets+, 'none' means no pets",
             },
-            current: { default: "11", description: "Active companion ID (e.g., '11' for Glunko)" },
+            current: {
+                default: "",
+                description:
+                    "Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it",
+            },
         },
         owl: {
             OwlCost: { default: (t) => t / 2, description: "Owl: Upgrade costs. (lower is better)" },

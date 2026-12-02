@@ -1,5 +1,4 @@
-import { events, gga } from "../core/globals.js";
-import { getOwnedCompanions } from "../hooks/firebase.js";
+import { events, firebase, gga } from "../core/globals.js";
 
 /**
  * Pet bonus tokens as the game sees them.
@@ -26,7 +25,7 @@ export function getPetTokens() {
         missing: sources.filter((index) => !(Number(gga.OptionsListAccount[index]) >= 1)),
         picks: picks ? String(picks).split(",").map(Number) : [],
         blacklist,
-        ownedPets: getOwnedCompanions().map((entry) => {
+        ownedPets: (firebase.getCompanionInfoMe() || []).map((entry) => {
             const parts = String(entry).split(",");
             return { id: Number(parts[0]), plus: parts[4] === "1" };
         }),

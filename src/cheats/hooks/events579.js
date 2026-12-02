@@ -9,12 +9,14 @@
  * - Dreamstuff (instant dreams), TalentEnh (plunderous)
  * - FarmingStuffs, Ninja, Windwalker, ArcaneType, RoyalG (W6)
  * - Bubbastuff, Minehead, ResearchStuff, Spelunk, Gallery, SushiStuff (W7)
+ * - Companions, CompLV2 (W1 companion bonuses)
  */
 
 import { cheatConfig, cheatState } from "../core/state.js";
-import { behavior, cList, events, gga } from "../core/globals.js";
+import { behavior, cList, events, firebase, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
 import { configLookup } from "../utils/configLookup.js";
+import { cheatTier } from "../helpers/companionTiers.js";
 
 const FOUNTAIN_KEYS = new Set([
     "Cost_FountainUPG",
@@ -160,3 +162,18 @@ defineHook({ id: "wide.plunderous", target: () => events(579), method: "_customB
     if (cheatState.wide.plunderous && key === 318) return 100;
     return base;
 });
+
+// W1 companions: every pet bonus is read through these two, so the cheat's pets give theirs here while the game's pet
+// lists stay the player's own. The game's own exceptions stay (its reader: pet 918 none, pet 0 only from Lv0[14] 2).
+defineHook({ id: "w1.companion", target: () => events(579), method: "_customBlock_Companions" }, (base, id) => {
+    const tier = cheatTier(id);
+    if (tier === null || (id === 0 && Number(gga.Lv0[14]) < 2)) return base;
+    // While the server's "abc" is 143 the game sends away a player whose pet 0 gives its bonus without being in their
+    // list (ActorEvents_1.init); then pet 0 gives only the game's own value.
+    if (id === 0 && Number(firebase.getServerVarLoad("abc")) === 143) return base;
+    return Number(cList.CompanionDB[id][tier === 1 ? 11 : 2]);
+});
+
+defineHook({ id: "w1.companion", target: () => events(579), method: "_customBlock_CompLV2" }, (base, id) =>
+    cheatTier(id) === 1 ? 1 : base
+);
