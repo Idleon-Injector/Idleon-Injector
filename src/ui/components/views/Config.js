@@ -36,7 +36,7 @@ const TABS = [
 ];
 const tabOf = (top) => (TABS.some((tab) => tab.id === top) ? top : "general");
 // General's groups whose descriptions don't name them.
-const GROUP_NAMES = { maxval: "Caps", wide: "Account-wide", godlike: "Godlike", unlock: "Unlocks" };
+const GROUP_NAMES = { wide: "Account-wide", godlike: "Godlike", unlock: "Unlocks" };
 const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
 
 const isMap = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);

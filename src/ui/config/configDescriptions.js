@@ -5,14 +5,6 @@ export const configDescriptions = {
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
     "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
-    "cheatConfig.maxval.bones": "Maximum limit for bones to prevent save corruption",
-    "cheatConfig.maxval.totalbones": "Maximum limit for total bones across all characters",
-    "cheatConfig.maxval.dust": "Maximum limit for dust to prevent save corruption",
-    "cheatConfig.maxval.totaldust": "Maximum limit for total dust across all characters",
-    "cheatConfig.maxval.tach": "Maximum limit for tachyon to prevent save corruption",
-    "cheatConfig.maxval.totaltach": "Maximum limit for total tachyon across all characters",
-    "cheatConfig.maxval.creditcap": "Maximum credit capacity for dungeons",
-    "cheatConfig.maxval.flurbocap": "Maximum flurbo capacity for dungeons",
     "cheatConfig.automation.gaming":
         'Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.gamingSaving":
