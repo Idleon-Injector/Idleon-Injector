@@ -45,6 +45,14 @@ const STYLES = `
     visibility: visible;
     transition: transform ${SLIDE};
 }
+/*
+ * Once the menu is down it covers the whole window, so the game under it isn't drawn; it keeps running. Drawing both
+ * took the Steam game from ~89 to ~40 fps with hitches (3.0.0). The game shows again as soon as the menu starts to go.
+ */
+html.cheat-ui-open body > :not(#cheat-ui-container) {
+    visibility: hidden;
+    transition: visibility 0s linear 0.6s;
+}
 #cheat-ui-container button {
     position: absolute;
     z-index: ${Z_INDEX_BASE + 2};
@@ -132,7 +140,8 @@ const STYLES = `
     #cheat-ui-container iframe,
     #cheat-ui-container.is-open iframe,
     #cheat-ui-container button,
-    #cheat-ui-container button svg {
+    #cheat-ui-container button svg,
+    html.cheat-ui-open body > :not(#cheat-ui-container) {
         transition: none;
     }
 }
@@ -158,6 +167,7 @@ function setOpen(open) {
     // no character is in play.
     if (open && !uiIframe.hasAttribute("src")) uiIframe.src = `http://localhost:${webPort}`;
     uiContainer.classList.toggle("is-open", open);
+    document.documentElement.classList.toggle("cheat-ui-open", open);
     toggleBtn.setAttribute("aria-expanded", String(open));
     // Open, keys go to the menu; closed, focus comes back to the game page (not the button, or Space would reopen it).
     if (open) uiIframe.focus();
