@@ -20,6 +20,7 @@ const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
 const { closeWithGame } = require("./modules/shutdown");
 const { createLogger } = require("./modules/utils/logger");
+const { runSelfCheck } = require("./modules/selfCheck");
 const { version } = require("../package.json");
 
 const log = createLogger("Main");
@@ -187,6 +188,7 @@ function handleError(error) {
 }
 
 async function main() {
+    if (process.argv.includes("--self-check")) return runSelfCheck();
     try {
         const customConfigPath = getRuntimePath("config.custom.js");
 

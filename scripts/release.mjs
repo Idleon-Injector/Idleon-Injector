@@ -2,6 +2,7 @@
  * Builds the release archives from an allowlist and writes SHA256SUMS for them.
  *
  *   node scripts/release.mjs pack <archive name>   archive the built binary, cheats.js and config.js into release/
+ *   node scripts/release.mjs self-check <archive> unpack release/<archive> and run its binary with --self-check
  *   node scripts/release.mjs sums <dir>            write <dir>/SHA256SUMS for every release archive in <dir>
  *   node scripts/release.mjs guard                 fail if package.json's version already has a release or draft
  */
@@ -9,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -79,6 +81,22 @@ export function pack(archiveName, srcDir, outDir) {
     return out;
 }
 
+/**
+ * Unpacks the archive into a new folder and runs its binary there with --self-check, so it loads the config, cheats.js
+ * and the menu's files the way a player's first start does. Throws if it fails or takes more than a minute.
+ */
+export function selfCheck(path, archiveName) {
+    const binary = allowedFiles(archiveName)[0];
+    const dir = fs.mkdtempSync(join(tmpdir(), "idleon-self-check-"));
+    try {
+        if (path.endsWith(".zip") && !zipViaTar) execFileSync("unzip", ["-q", path, "-d", dir]);
+        else execFileSync(tar, ["-xf", path, "-C", dir]);
+        execFileSync(join(dir, binary), ["--self-check"], { cwd: dir, stdio: "inherit", timeout: 60_000 });
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+
 /** `sha256sum` output for every release archive in `dir`; throws if one is missing. */
 export function checksums(dir) {
     const missing = ARCHIVES.filter(({ name }) => !fs.existsSync(join(dir, name))).map(({ name }) => name);
@@ -105,6 +123,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [command, arg] = process.argv.slice(2);
     if (command === "pack" && arg) {
         console.log(`Packed ${pack(arg, root, join(root, "release"))}: ${allowedFiles(arg).join(", ")}`);
+    } else if (command === "self-check" && arg) {
+        selfCheck(join(root, "release", arg), arg);
     } else if (command === "sums" && arg) {
         const text = checksums(arg);
         fs.writeFileSync(join(arg, CHECKSUMS_ASSET), text);
@@ -124,7 +144,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         }
         console.log(`${version} has no release yet.`);
     } else {
-        console.error("Usage: node scripts/release.mjs pack <archive name> | sums <dir> | guard");
+        console.error(
+            "Usage: node scripts/release.mjs pack <archive name> | self-check <archive name> | sums <dir> | guard"
+        );
         process.exit(1);
     }
 }

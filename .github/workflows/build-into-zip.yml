@@ -71,6 +71,12 @@ jobs:
             - name: Pack the archive
               run: node scripts/release.mjs pack ${{ matrix.archive-file }}
 
+            # Each runner runs its own platform's binary from the packed archive once: it loads the config, cheats.js
+            # and the menu's files and exits, without the game, a browser or a port. No release ships a file nobody ran.
+            - name: Run the packed binary's self-check
+              timeout-minutes: 3
+              run: node scripts/release.mjs self-check ${{ matrix.archive-file }}
+
             - name: Upload the archive
               uses: actions/upload-artifact@v7
               with:

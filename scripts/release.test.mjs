@@ -12,7 +12,16 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { releaseMessage } from "./discord-release.mjs";
-import { ARCHIVES, allowedFiles, checkArchive, checksums, existingRelease, listArchive, pack } from "./release.mjs";
+import {
+    ARCHIVES,
+    allowedFiles,
+    checkArchive,
+    checksums,
+    existingRelease,
+    listArchive,
+    pack,
+    selfCheck,
+} from "./release.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const tempDir = () => fs.mkdtempSync(join(tmpdir(), "idleon-release-test-"));
@@ -71,6 +80,26 @@ test("packing refuses when a release file wasn't built", (t) => {
     assert.throws(() => pack("InjectCheatsUI-Windows.zip", dir, join(dir, "out")), /InjectCheatsUI\.exe not built/);
     assert.equal(fs.existsSync(join(dir, "out", "InjectCheatsUI-Windows.zip")), false);
 });
+
+// The real binary's run is the build's own step; here a shell script stands in for it.
+test(
+    "the self-check runs the archive's binary unpacked, next to its files, and fails when the binary fails",
+    { skip: process.platform === "win32" && "a shell script can't stand in for the .exe" },
+    (t) => {
+        const dir = tempDir();
+        t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+        const name = "InjectCheatsUI-Linux.tar.gz";
+        writeTree(dir, allowedFiles(name));
+        const binary = (script) =>
+            fs.writeFileSync(join(dir, "InjectCheatsUI-linux"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+
+        binary('[ "$*" = --self-check ] && [ -f cheats.js ] && [ -f config.js ]');
+        selfCheck(pack(name, dir, join(dir, "out")), name);
+
+        binary("exit 3");
+        assert.throws(() => selfCheck(pack(name, dir, join(dir, "out")), name), /Command failed/);
+    }
+);
 
 test("SHA256SUMS has one sha256sum line per archive, with the archive's real hash", (t) => {
     const dir = tempDir();
