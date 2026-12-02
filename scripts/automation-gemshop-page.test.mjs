@@ -57,9 +57,30 @@ test("there is no Enable all or Disable all", () => {
     assert.equal(byClass(tab, "tabbed-list__head").length, 0, "no tray");
 });
 
+// The field's placeholder, bound to the last read (a function in this fake DOM).
+const hint = (name) => {
+    const placeholder = kit.field(row(name)).attributes.placeholder;
+    return typeof placeholder === "function" ? placeholder() : placeholder;
+};
+
 test("an empty amount shows the game's limit, the amount the automation buys up to", () => {
-    assert.equal(kit.field(row("2 Hour Lantern")).attributes.placeholder, "8");
-    assert.equal(kit.field(row("Regular Talent Reset")).attributes.placeholder, "10");
+    assert.equal(hint("2 Hour Lantern"), "8");
+    assert.equal(hint("Regular Talent Reset"), "10");
+});
+
+test("the limit an empty amount shows follows the game, as Opal's shrinks near its 60 in total", async () => {
+    const opals = kit.gga.GemItemsPurchased[5];
+    kit.gga.GemItemsPurchased[5] = 58; // 2 left in all, 1 bought today
+    try {
+        await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
+        await kit.idle();
+        assert.equal(value(row("Opal"), "Bought"), "today 1/3");
+        assert.equal(hint("Opal"), "3");
+    } finally {
+        kit.gga.GemItemsPurchased[5] = opals;
+        await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
+        await kit.idle();
+    }
 });
 
 test("switching an item on while Gem shop is off switches Gem shop on too, now and at start", async () => {
