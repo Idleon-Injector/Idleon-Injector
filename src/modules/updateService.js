@@ -12,6 +12,8 @@ const log = createLogger("UpdateService");
  * @param {string} target - Configured injection target
  */
 async function closeGameForUpdate(client, target) {
+    // main.js quits when the game closes; here the injector exits by itself once the updater has started.
+    client.removeAllListeners("disconnect");
     if ((target || "steam").toLowerCase() === "web") {
         try {
             await Promise.race([client.Browser.close(), new Promise((resolve) => setTimeout(resolve, 3000))]);

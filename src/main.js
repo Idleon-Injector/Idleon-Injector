@@ -214,7 +214,12 @@ async function main() {
         log.debug("Network interceptor ready");
 
         const { Runtime, Page } = client;
-        client.on("disconnect", () => log.warn("The game closed. Restart the injector to use cheats again."));
+        // Closing the game closes the injector too: without the game there's nothing left for it to do. An update
+        // closes the game on purpose and exits by itself once the updater has started (updateService.js).
+        client.on("disconnect", () => {
+            log.info("The game closed, so the injector closes too.");
+            process.exit(0);
+        });
 
         log.debug("Registering page load handler");
         Page.loadEventFired(async () => {
