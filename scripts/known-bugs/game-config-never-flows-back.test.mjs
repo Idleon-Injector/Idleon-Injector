@@ -29,7 +29,7 @@ test(
         await request(router, "POST", "/api/toggle", { action: "godlike speed 5" });
         await request(router, "POST", "/api/toggle", { action: "nomore Copper" });
         assert.equal(game.state.cheatConfig.godlike.speed, 5, "the game took the new value");
-        assert.equal(String(game.state.cheatConfig.nomore.items), "/Copper/", "the game took the pattern");
+        assert.equal(String(game.state.cheatConfig.nomore.items), "/^Copper$/", "the game took the pattern");
 
         const saved = config.getCheatConfig(); // what the WebUI shows and the next Save writes
         assert.equal(saved.godlike.speed, 5, "'godlike speed 5' must reach the injector's config");

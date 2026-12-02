@@ -158,11 +158,9 @@ const CROSS = icon("M8.5 8.5l7 7M15.5 8.5l-7 7");
 let uiContainer = null;
 let uiIframe = null;
 let toggleBtn = null;
-let isUiExpanded = false;
 
 /** Slide the menu down or away. Closed, the frame is hidden, so its controls leave the game's tab order. */
 function setOpen(open) {
-    isUiExpanded = open;
     // The menu starts on its first opening, not with the game: started at character select, its page would keep saying
     // no character is in play.
     if (open && !uiIframe.hasAttribute("src")) uiIframe.src = `http://localhost:${webPort}`;
@@ -219,19 +217,4 @@ export function onMenuMessage(event) {
     if (!uiIframe || event.source !== uiIframe.contentWindow) return;
     if (event.data === READY_MESSAGE) uiContainer.classList.add("is-ready");
     if (event.data === CLOSE_MESSAGE) setOpen(false);
-}
-
-/**
- * Check if the UI is currently expanded.
- * @returns {boolean}
- */
-export function isUIExpanded() {
-    return isUiExpanded;
-}
-
-/**
- * Toggle the UI visibility.
- */
-export function toggleUI() {
-    if (uiContainer) setOpen(!isUiExpanded);
 }

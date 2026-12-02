@@ -10,7 +10,50 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 const { router } = await createFakeApi();
 const { store } = await loadUi(router);
 const { default: vanX } = await importRepo("src/ui/vendor/van-x-0.6.3.js");
-const { startupEntry } = await importRepo("src/ui/menu/pageCheats.js");
+const { PAGE_CHEATS, startupEntry } = await importRepo("src/ui/menu/pageCheats.js");
+const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
+const { HomeLists } = await importRepo("src/ui/components/HomeLists.js");
+
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+/** `list` with every read of an item counted in `reads.n`. */
+const countedList = (list, reads) =>
+    new Proxy(list, {
+        get(target, key, receiver) {
+            if (typeof key === "string" && /^\d+$/.test(key)) reads.n++;
+            return Reflect.get(target, key, receiver);
+        },
+    });
+/** Cheat states ("w1 anvil" -> { w1: { anvil: true } }) that count each walk of them in `walks.n`. */
+const countedStates = (commands, walks) => {
+    const states = {};
+    for (const command of commands) {
+        const [group, name] = command.split(" ");
+        (states[group] ??= {})[name] = true;
+    }
+    return vanX.noreactive(
+        new Proxy(states, {
+            ownKeys(target) {
+                walks.n++;
+                return Reflect.ownKeys(target);
+            },
+        })
+    );
+};
+// Every page's cheats panel (114 rows) and Home, as a player who has opened them all.
+const twoWords = Object.values(PAGE_CHEATS)
+    .flat()
+    .map((row) => row.cheat)
+    .filter((command) => command.split(" ").length === 2);
+let rendered = false;
+const renderAll = () => {
+    if (rendered) return;
+    rendered = true;
+    for (const key of Object.keys(PAGE_CHEATS)) {
+        const [world, system] = key.split(":");
+        SystemCheats({ world, system, id: key }, {});
+    }
+    HomeLists();
+};
 
 test("the cheat list's items stay plain objects, not reactive states", async () => {
     await store.loadCheats();
@@ -52,4 +95,50 @@ test("a startup entry still splits off the longest command it starts with", () =
     assert.equal(startupEntry("w4 chips", list).cheat, list[3], "of two equal commands the first wins");
     assert.deepEqual(startupEntry("not a command", list), { command: "not a command", value: null, cheat: null });
     assert.deepEqual(startupEntry({ odd: 1 }, list), { command: '{"odd":1}', value: null, cheat: null });
+});
+
+test("a cheat click works out the cheats that are on once, not once per row", async () => {
+    await store.loadCheats();
+    renderAll();
+    const walks = { n: 0 };
+    const on = twoWords.slice(0, 20);
+    store.data.activeCheatStates = countedStates(on, walks);
+    await settle();
+    assert.ok(store.isCheatOn(on[0]), "a cheat that is on reads as on");
+    assert.ok(!store.isCheatOn(twoWords[25]), "one that is off reads as off");
+    assert.deepEqual(store.getActiveCheats().sort(), [...on].sort());
+    walks.n = 0;
+    for (let i = 0; i < 4; i++) {
+        store.data.activeCheatStates = countedStates(i % 2 ? on : [...on, twoWords[25]], walks);
+        await settle();
+    }
+    // Every row asked; the states were walked once per broadcast (114 panel rows and Home's walked them 500 times).
+    assert.equal(walks.n, 4);
+});
+
+test("with 9,500 cheats, a cheat click or a page change reads none of the list", async () => {
+    const reads = { n: 0 };
+    const walks = { n: 0 };
+    const list = [...store.data.cheats];
+    for (const command of twoWords)
+        if (!list.some((cheat) => cheat.value === command)) list.push({ value: command, toggle: true });
+    for (let i = 0; i < 9500; i++) list.push({ value: `drop Item${i}`, needsParam: true, message: `Item ${i}` });
+    store.data.cheats = vanX.noreactive(countedList(list, reads));
+    renderAll();
+    const on = twoWords.slice(0, 20);
+    store.data.activeCheatStates = countedStates(on, walks);
+    await settle(50);
+    reads.n = 0;
+    // A cheat turned on and off: Home adds its row and takes it away, the panels' switches follow.
+    for (let i = 0; i < 4; i++) {
+        store.data.activeCheatStates = countedStates(i % 2 ? on : [...on, twoWords[25]], walks);
+        await settle();
+    }
+    assert.equal(reads.n, 0, "a broadcast looks cheats up, it doesn't scan the list");
+    // Home reads the startup cheats and pins again on each page change (Pin a cheat lists every command).
+    for (let i = 0; i < 3; i++) {
+        store.app.menuPage = `freeze ${i}`;
+        await settle(50);
+    }
+    assert.equal(reads.n, 0, "a page change reads none of the list");
 });

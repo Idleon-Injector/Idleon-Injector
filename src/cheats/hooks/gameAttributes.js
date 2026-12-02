@@ -169,7 +169,7 @@ defineHook(
             const index = Number(prop);
 
             // Toggle cheats - return fixed value when enabled
-            if (cheatState.unban && index === 26) return 0;
+            if (cheatConfig.unban && index === 26) return 0;
             if (cheatState.wide.eventitems && index === 29) return 0;
             if (cheatState.minigames && index === 33) return 1;
             if (cheatState.unlock.quickref && index === 34) return 0;
@@ -198,7 +198,7 @@ defineHook(
             const index = Number(prop);
 
             // Toggle cheats - block writes when enabled
-            if (cheatState.unban && index === 26) return true;
+            if (cheatConfig.unban && index === 26) return true;
             if (cheatState.wide.eventitems && index === 29) return true;
             if (cheatState.minigames && index === 33) return true;
             if (cheatState.unlock.quickref && index === 34) return true;

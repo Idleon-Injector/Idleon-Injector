@@ -17,8 +17,9 @@ import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { fetchConfig, inConfigTurn, saveConfigPart, startupWith } from "../services/api.js";
 import { pageRowOf, startupEntry, withNewNames } from "../menu/pageCheats.js";
+import { cheatOf, rowCommandsOf } from "../menu/cheatIndex.js";
 import { cheatName } from "../menu/cheatNames.js";
-import { VALUE_COMMANDS, valueCommandOf } from "../menu/valueCommands.js";
+import { VALUE_COMMANDS } from "../menu/valueCommands.js";
 import { pins, isPinned, setPinned, takePins } from "../menu/pins.js";
 import { Icons } from "../assets/icons.js";
 import { CheatRow, PIN_FAILED } from "./SystemCheats.js";
@@ -61,7 +62,7 @@ const autostarts = (cheat) => startCommands().includes(cheat) || throughGroup(ch
 
 /** A command as the cheat rows take it: its short name, a hint when it takes a value, and whether it's dangerous. */
 const rowOf = (command) => {
-    const found = store.data.cheats.find((cheat) => cheat.value === command);
+    const found = cheatOf(store.data.cheats, command);
     const page = pageRowOf(command);
     const { label, hint } = VALUE_COMMANDS[command]
         ? { label: VALUE_COMMANDS[command].label }
@@ -253,7 +254,7 @@ const CheatList = ({
                         onPin: linger,
                         extra: tag && tag(name, linger),
                         fill: () => startValueOf(name),
-                        rowClass: () => `my-cheat${store.getActiveCheats().includes(name) ? "" : " is-off"}`,
+                        rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
                     });
                     rows.set(name, el);
                     if (ready) arrive(el);
@@ -327,11 +328,10 @@ const PinACheat = () => {
         openerClass: "home-pin-add__opener",
         search: true,
         // A row per command, as the Cheats area has them: the values of one that takes a pick ("drop item0") are its one
-        // row ("drop").
+        // row ("drop"). Asked again on every pin and page change, so from the index, not a walk of the list.
         options: () =>
-            [...new Set(store.data.cheats.map((cheat) => valueCommandOf(cheat.value) || cheat.value))]
+            rowCommandsOf(store.data.cheats)
                 .filter((command) => !isPinned(command))
-                .sort((a, b) => a.localeCompare(b))
                 .map((command) => ({ id: command, label: labelOf(command), note: command })),
         onPick: (command) =>
             setPinned(command, true).then(

@@ -23,8 +23,8 @@ an action automatic.
 ## Safety
 
 The Web UI permits command execution and game-state editing. Keep access local unless you deliberately need
-remote access on a trusted network. Remote access has no login; configure the listening address and allowed
-origins carefully, then restart.
+remote access on a trusted network. Remote access has no login: turn on `webUiOnNetwork` only on a network you
+trust, then restart. Anyone on that network can then control the injector and your PC.
 
 Account values and cheat settings can affect save data. Read field warnings before editing.
 Keep the dangerous `chng` command disabled unless you understand the consequences.

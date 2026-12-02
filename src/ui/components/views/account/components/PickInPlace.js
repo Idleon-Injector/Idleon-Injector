@@ -78,10 +78,12 @@ export const PickInPlace = ({
               },
           })
         : null;
-    const list = div({ class: "pick-in-place__list", role: "listbox", "aria-label": name }, () =>
-        div(
+    const list = div({ class: "pick-in-place__list", role: "listbox", "aria-label": name }, () => {
+        // Once per draw: `options` can be long (Home's Pin a cheat lists every command).
+        const options = shown();
+        return div(
             { class: "pick-in-place__options" },
-            ...shown().map((option) =>
+            ...options.map((option) =>
                 button(
                     {
                         type: "button",
@@ -100,9 +102,9 @@ export const PickInPlace = ({
                         : option.label
                 )
             ),
-            shown().length ? null : p({ class: "pick-in-place__none" }, "Nothing matches.")
-        )
-    );
+            options.length ? null : p({ class: "pick-in-place__none" }, "Nothing matches.")
+        );
+    });
     // Up and Down move between the search field and the options; Escape closes and goes back to the opener.
     const onkeydown = (e) => {
         if (e.key === "Escape") {

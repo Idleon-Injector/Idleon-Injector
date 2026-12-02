@@ -14,9 +14,7 @@ import { after, afterEach, beforeEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
-export const KNOWN_BUGS = {
-    unbanNeverRuns: "The unban check reads a cheat that's never registered, so it never runs",
-};
+export const KNOWN_BUGS = {};
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 export const importRepo = (path) => import(pathToFileURL(join(root, path)).href);
@@ -189,6 +187,9 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
     globalThis.WebSocket = class {
         send() {}
     };
+    // The game page's document: setup listens for the Steam shell's X on it (core/setup.js). A UI test may have put a
+    // fuller fake document there already.
+    globalThis.document ??= { addEventListener() {} };
     // The game's console only reaches the injector's debug log; keep it out of the test output.
     console.log = console.error = () => {};
     const state = await importRepo("src/cheats/core/state.js");

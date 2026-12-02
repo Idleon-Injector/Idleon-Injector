@@ -183,7 +183,6 @@ test("respawn: monster respawn times the game writes are shortened", () => {
 test("account options: toggles read their fixed value and keep it", () => {
     const options = gga.OptionsListAccount;
     for (const [cheat, index, value] of [
-        ["unban", 26, 0],
         ["wide.eventitems", 29, 0],
         ["minigames", 33, 1],
         ["unlock.quickref", 34, 0],
@@ -209,6 +208,18 @@ test("account options: toggles read their fixed value and keep it", () => {
     set("w2.boss", false);
     options[185] = 10;
     assert.equal(options[185], 10);
+});
+
+test("unban: the ban mark (account option 26) reads 0 and keeps the game's writes out while unban is configured", () => {
+    const options = gga.OptionsListAccount;
+    cheatConfig.unban = false;
+    assert.equal(options[26], 5, "unban off");
+    cheatConfig.unban = true;
+    assert.equal(options[26], 0);
+    options[26] = 4;
+    cheatConfig.unban = false;
+    assert.equal(options[26], 5, "the game's write was dropped");
+    cheatConfig.unban = true;
 });
 
 test("account options: capped currencies are clamped on read and write", () => {
