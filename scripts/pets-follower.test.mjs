@@ -437,5 +437,9 @@ test("cheat on with no pick of the injector's: the line shows the game's own fol
 
 test("the page says the game shows your own pets", async () => {
     await openPage(true);
-    assert.ok(text(root).includes("The game shows your own pets. Their bonuses come from here."));
+    assert.ok(
+        text(root).includes(
+            "Pets from here give their bonuses without showing in the game, so you can use your real ones."
+        )
+    );
 });

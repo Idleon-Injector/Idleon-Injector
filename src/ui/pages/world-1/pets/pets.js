@@ -1005,7 +1005,7 @@ const CompanionsTab = () => {
     return PersistentAccountListPage({
         rootClass: "tab-container pets-tab",
         title: "Pets",
-        description: "The game shows your own pets. Their bonuses come from here.",
+        description: "Pets from here give their bonuses without showing in the game, so you can use your real ones.",
         actions: RefreshButton({
             onRefresh: load,
             disabled: isBusy,
