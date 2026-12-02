@@ -56,9 +56,10 @@ export const PickInPlace = ({
         query.val = "";
         if (backToOpener) openerNode?.focus?.({ preventScroll: true });
     };
+    // What onPick returns (a save's promise) comes back from the click, for tests; the browser ignores it.
     const pick = (id) => {
         close(true);
-        onPick(id);
+        return onPick(id);
     };
     const field = search
         ? input({
@@ -74,7 +75,7 @@ export const PickInPlace = ({
                   e.preventDefault();
                   e.stopPropagation();
                   const [first] = shown();
-                  if (first) pick(first.id);
+                  return first ? pick(first.id) : undefined;
               },
           })
         : null;
