@@ -2,7 +2,7 @@
 // failed where the player acted.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -24,13 +24,6 @@ const elements = (node, out = []) => {
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
 
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // Hold the game's writes until released, to act while a save runs.

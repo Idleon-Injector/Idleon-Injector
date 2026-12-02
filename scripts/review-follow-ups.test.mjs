@@ -3,7 +3,7 @@
 // doesn't speak over a newer one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -37,13 +37,6 @@ const buttonNamed = (root, label) =>
     elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
 const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
 
-async function until(check, what) {
-    for (let i = 0; i < 500; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 const quietly = async (task) => {
     const realError = console.error;
     console.error = () => {};

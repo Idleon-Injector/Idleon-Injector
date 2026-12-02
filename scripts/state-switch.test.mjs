@@ -2,7 +2,7 @@
 // holds, a failed save says why once, on the switch, and a save that waits keeps the click that asked for it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -21,14 +21,6 @@ const elements = (node, out = []) => {
 };
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
-
-async function until(check, what, tries = 300) {
-    for (let i = 0; i < tries; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 // The game keeps the old value whatever is written there; `restore()` lets writes land again.
 const refuseWrites = (list, index) => {
@@ -676,7 +668,7 @@ test("stamps: the switch's Saved goes after as long as the row's ✓ stays", asy
         const { row } = await openStampA1();
         await flip(row, true);
         await until(() => switchStatusOf(row) === "Saved", "the switch to say it saved");
-        await until(() => switchStatusOf(row) === "", "Saved to go", SUCCESS_MS / 10 + 300);
+        await until(() => switchStatusOf(row) === "", "Saved to go", SUCCESS_MS + 3000);
     } finally {
         await runCleanups();
     }

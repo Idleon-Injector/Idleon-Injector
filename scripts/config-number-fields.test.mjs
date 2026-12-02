@@ -3,7 +3,7 @@
 // E-notation and the k/m/b/t shorthand.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router } = await createFakeApi();
@@ -17,14 +17,6 @@ const elements = (node, out = []) => {
     return out;
 };
 const classOf = (node) => String(node.attributes.class ?? "");
-
-async function until(check, what) {
-    for (let i = 0; i < 500; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 const saved = [];
 const realSave = router.routes.POST.get("/api/config/save");

@@ -4,7 +4,7 @@
 // and the largest golden food stack are saved to the config file from a fresh read, as Pets saves its pets.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi, saveToSession } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 import { wardrobeComputed, wardrobeDefinitions, wardrobeGga, wardrobeLists } from "./wardrobe-fixture.mjs";
@@ -130,13 +130,6 @@ const elements = (node, out = []) => {
 };
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 const realButton = (root, label) => elements(root).find((node) => node.nodeName === "button" && text(node) === label);
 // An attribute as it is now (VanJS keeps one that changes as a function).
 const attrOf = (node, name) =>

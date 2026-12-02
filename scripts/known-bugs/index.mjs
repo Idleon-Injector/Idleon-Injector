@@ -5,10 +5,12 @@
  * bug is fixed. The test passes its entry here as its `todo`, which reports the failure without
  * failing `npm test`. When you fix a bug, delete its entry: the test then has to pass like any other.
  */
+import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { after, afterEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
@@ -82,6 +84,19 @@ export function requireFresh(file) {
     const require = createRequire(file);
     delete require.cache[file];
     return require(file);
+}
+
+/**
+ * Wait until `check()` holds, failing with `what` (a string, or a function that says it) after `ms`. The fake API
+ * answers and VanJS renders within a few turns of the event loop, so the check runs again after each turn first;
+ * what waits for a page's timer is then checked every 10 ms, as before.
+ */
+export async function until(check, what, ms = 10000) {
+    const end = performance.now() + ms;
+    for (let turn = 0; !(await check()); turn++) {
+        if (performance.now() > end) assert.fail(`timed out waiting for ${typeof what === "function" ? what() : what}`);
+        await new Promise((resolve) => (turn < 20 ? setImmediate(resolve) : setTimeout(resolve, 10)));
+    }
 }
 
 /** Call a route the way TinyRouter would, and return the response. */
@@ -218,6 +233,37 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
  * by the given API router.
  */
 export async function loadUi(router) {
+    // A page's timers (a ✓ that fades, an Undo offered for 10 s) may not keep the file open after its last test.
+    const pending = new Set();
+    const setTimeoutReal = globalThis.setTimeout;
+    globalThis.setTimeout = (fn, ms, ...args) => {
+        const timer = setTimeoutReal(
+            (...given) => {
+                pending.delete(timer);
+                fn(...given);
+            },
+            ms,
+            ...args
+        );
+        pending.add(timer);
+        return timer;
+    };
+    after(() => pending.forEach((timer) => clearTimeout(timer)));
+    // What the menu (src/ui) logs about a failure it handled (a refused save, a dropped request) is what most tests set
+    // up on purpose: it's printed only when the test it came in fails, so a failure's own log stays beside it. Anything
+    // else logs at once, as before.
+    const logged = [];
+    for (const level of ["error", "warn"]) {
+        const write = console[level].bind(console);
+        console[level] = (...args) => {
+            const caller = new Error().stack.split("\n")[2] ?? "";
+            if (caller.includes("/src/ui/")) logged.push(() => write(...args));
+            else write(...args);
+        };
+    }
+    const flush = (show) => logged.splice(0).forEach((write) => show && write());
+    afterEach((t) => flush(!t.passed));
+    after(() => flush(true));
     // Re-renders swap the node in its parent, so a test can read what a page shows after a change.
     class Node {
         isConnected = true;

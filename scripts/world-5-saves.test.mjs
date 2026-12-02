@@ -2,7 +2,7 @@
 // another row) since the page read it isn't overwritten. The Rat King's and the Slab's are in world-5-pages.test.mjs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -25,13 +25,6 @@ const attr = (node, name) => {
 };
 const byClass = (root, name) => elements(root).filter((node) => attr(node, "class").split(" ").includes(name));
 
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const open = (file) => importRepo(file).then((page) => page.default.component());
 

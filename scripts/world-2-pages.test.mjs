@@ -3,7 +3,7 @@
 // value, on screen and in the game.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // The tooltip that says "Click again to …" places itself on the next frame.
@@ -43,14 +43,6 @@ const openTab = (root, label) =>
     elements(root)
         .find((node) => node.attributes.role === "tab" && text(node).trim().startsWith(label))
         .listeners.click({});
-
-async function until(check, what) {
-    for (let i = 0; i < 1000; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) => classes(node).includes("is-hidden-until-ready"));

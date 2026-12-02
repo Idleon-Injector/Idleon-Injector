@@ -1,7 +1,7 @@
 // World 5 pages on the fake game, driven the way the player drives them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 import { COSMO_UPGRADES, FOUNTAIN_UPGRADES, RANDO_LISTO_2 } from "./page-shots/data/world-5-game.mjs";
@@ -66,14 +66,6 @@ const byTag = (root, tag) => elements(root).filter((node) => node.nodeName === t
 // An attribute as the page shows it now (VanJS binds a function for one that changes).
 const attr = (node, name) =>
     typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
-
-async function until(check, what) {
-    for (let i = 0; i < 500; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 const pageRead = (root) =>
     byClass(root, "account-row").length > 0 &&

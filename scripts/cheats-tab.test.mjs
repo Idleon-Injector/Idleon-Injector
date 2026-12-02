@@ -2,7 +2,7 @@
 // short name and its command under it, Dangerous last and asking before a command runs, the top bar as its search.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router } = await createFakeApi();
@@ -26,14 +26,6 @@ const elements = (node, out = []) => {
     for (const child of node.childNodes) elements(child, out);
     return out;
 };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-async function until(check, what) {
-    for (let i = 0; i < 500; i++) {
-        if (check()) return;
-        await settle();
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 const area = store.data.cheats.filter((cheat) => !isPageCheat(cheat.value));
 const page = Cheats();

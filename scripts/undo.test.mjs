@@ -3,7 +3,7 @@
 // back to that character even when another is in play, and a refused undo keeps the log entry and says why.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -29,14 +29,6 @@ const byClass = (root, name) => elements(root).filter((node) => classes(node).sp
 const openSquareOf = (root) =>
     byClass(root, "board-editor__square").find((square) => !square.attributes.hidden) ??
     byClass(root, "board-editor")[0];
-
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 async function openPage(file, ready) {
     const root = (await importRepo(file)).default.component();

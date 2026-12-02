@@ -4,7 +4,7 @@
 // run a dangerous button. On the fake game, through the listeners a player triggers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -38,13 +38,6 @@ const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes
 const settled = (row) => /save-state--(success|error)/.test(saveState(row));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await wait(10);
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 async function openPage(file, ready) {
     const root = (await importRepo(file)).default.component();
     await until(() => ready(root) && pageRead(root), `${file} to load`);

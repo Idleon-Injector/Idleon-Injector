@@ -4,6 +4,7 @@
  * says which line of the checklist a page breaks. The layout rules need a browser; they are in page-shots/layout.mjs.
  */
 import { readdirSync } from "node:fs";
+import { mock } from "node:test";
 import { importRepo } from "../known-bugs/index.mjs";
 
 const { resolveNumberInput } = await importRepo("src/ui/components/views/account/accountShared.js");
@@ -93,7 +94,13 @@ export const click = (node) =>
         target: node,
         detail: 1,
     });
-const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+// The checks wait in steps of 10 ms on a mock clock: a page's timers fire at the same step as on a real one (a write
+// 30 ms after a press is still caught), without the wait. The fake API answers in a few turns of the event loop.
+mock.timers.enable({ apis: ["setTimeout"] });
+const settle = async () => {
+    mock.timers.tick(10);
+    for (let i = 0; i < 5; i++) await new Promise(setImmediate);
+};
 
 /** Render a page and wait until it has read the game (its DOM stops changing). */
 export async function renderPage(page) {

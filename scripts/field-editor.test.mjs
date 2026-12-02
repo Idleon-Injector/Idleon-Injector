@@ -2,7 +2,7 @@
 // focus. The real page modules on the fake game.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -21,14 +21,6 @@ const byClass = (root, name) => elements(root).filter((node) => classes(node).sp
 const inputs = (row) => elements(row).filter((node) => node.nodeName === "input");
 const findRow = (root, label) =>
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
-
-async function until(check, what) {
-    for (let i = 0; i < 200; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 async function openPage(file, label) {
     const root = (await importRepo(file)).default.component();
