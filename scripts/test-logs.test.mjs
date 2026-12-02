@@ -47,6 +47,20 @@ test("A3 fails in its after hook", (t) => {
     });
 });
 test("B3 passes", () => logged);
+test("A4 logs, then fails in its after hook", async (t) => {
+    await later(0, "line-A4");
+    t.after(() => {
+        throw new Error("A4 cleanup failed");
+    });
+});
+test("A5 fails in its after hook while its line comes", (t) => {
+    later(0, "line-A5");
+    t.after(async () => {
+        await logged;
+        throw new Error("A5 cleanup failed");
+    });
+});
+test("B5 passes", () => {});
 `
     );
     // Without NODE_TEST_CONTEXT the fixture reports as text, as a test file run on its own does.
@@ -54,7 +68,7 @@ test("B3 passes", () => logged);
     delete env.NODE_TEST_CONTEXT;
     const run = spawnSync(process.execPath, [join(dir, "late.test.mjs")], { encoding: "utf8", env });
     const out = run.stdout + run.stderr;
-    assert.match(out, /fail 3/);
+    assert.match(out, /fail 5/);
     assert.match(out, /\(late, from the failed test "A1 fails"\) line-A1/, "A1's late line shows with A1's failure");
     assert.match(out, /line-B2/, "B2's own line shows with B2's failure");
     assert.match(
@@ -62,5 +76,7 @@ test("B3 passes", () => logged);
         /\(late, from the failed test "A3 fails in its after hook"\) line-A3/,
         "A3 failed after its body"
     );
+    assert.match(out, /line-A4/, "A4's own line shows though A4 failed only after afterEach ran");
+    assert.match(out, /line-A5/, "A5's line, come while its after hook ran, shows with A5's failure");
     assert.doesNotMatch(out, /line-A2/, "A2 passed, so its late line doesn't show under B2's failure");
 });

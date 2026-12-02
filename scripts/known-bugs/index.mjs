@@ -236,31 +236,43 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
  *   fires on time, and nothing cancels it: one timer of the harness keeps the process up while a test runs instead.
  * - What the menu (src/ui) logs about a failure it handled (a refused save, a dropped request), which most tests set
  *   up on purpose, is printed only when the test that started the work fails, so a failure's own log stays beside it.
- *   A line that comes after its test ended (a request still running) is printed then, under that test's name, if
- *   that test failed. Anything else logs at once, as before.
+ *   A test's result is final only once its own after hooks ran too (they run after afterEach), so its lines wait for
+ *   the next test or the file's end. A line that comes later still (a request still running) is printed then, under
+ *   that test's name, if that test failed. Anything else logs at once, as before.
  * The hooks go on the file's root when this module loads, not on a test.
  */
-const uiLogs = new Map(); // test -> its buffered lines, while it runs
-const testsDone = new Set(); // read t.passed when a late line comes: a failing after hook runs after afterEach
+const uiLogs = new Map(); // test -> its lines, until its result is final
+const testsEnded = new Set(); // afterEach ran; its after hooks may still fail it
+const testsFinal = new Set();
 const testOf = Symbol("test");
 let currentTest = null;
 const inTestFile = /\.test\.mjs$/.test(process.argv[1] ?? "");
+const settleUiLogs = () => {
+    for (const t of testsEnded) {
+        testsFinal.add(t);
+        for (const write of uiLogs.get(t) ?? []) if (!t.passed) write();
+        uiLogs.delete(t);
+    }
+    testsEnded.clear();
+};
 if (inTestFile) {
     const [setIntervalReal, clearIntervalReal] = [globalThis.setInterval, globalThis.clearInterval];
     let running = 0;
     let keepUp;
     beforeEach((t) => {
         if (running++ === 0) keepUp = setIntervalReal(() => {}, 60_000);
+        settleUiLogs();
         currentTest = t;
     });
     afterEach((t) => {
         if (--running === 0) clearIntervalReal(keepUp);
         currentTest = null;
-        testsDone.add(t);
-        for (const write of uiLogs.get(t) ?? []) if (!t.passed) write();
-        uiLogs.delete(t);
+        testsEnded.add(t);
     });
-    after(() => uiLogs.forEach((writes) => writes.forEach((write) => write())));
+    after(() => {
+        settleUiLogs();
+        uiLogs.forEach((writes) => writes.forEach((write) => write()));
+    });
 }
 let uiContained = false;
 function containUi() {
@@ -285,7 +297,7 @@ function containUi() {
             const caller = new Error().stack.split("\n")[2] ?? "";
             const test = executionAsyncResource()[testOf] ?? currentTest;
             if (!caller.includes("/src/ui/") || !test) write(...args);
-            else if (!testsDone.has(test)) uiLogs.set(test, [...(uiLogs.get(test) ?? []), () => write(...args)]);
+            else if (!testsFinal.has(test)) uiLogs.set(test, [...(uiLogs.get(test) ?? []), () => write(...args)]);
             else if (!test.passed) write(`(late, from the failed test "${test.fullName}")`, ...args);
         };
     }
