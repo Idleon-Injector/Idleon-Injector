@@ -61,7 +61,8 @@ const answer = (entry = "47,0,0,0") => {
     game.daily = 23 * HOUR;
 };
 const pets = () => getAutomations().find(({ id }) => id === "w1.automation.pets");
-const status = () => readComputed("automation", "pets").value.status;
+// What the overview and the Pets page show: the automation's status while it runs.
+const status = () => readComputed("automation", "list").value.find(({ id }) => id === "w1.automation.pets").status;
 const tick = () => mock.timers.tick(10000);
 const later = (ms) => {
     gga.TimeAway.h.GlobalTime += ms / 1000;
@@ -81,12 +82,12 @@ const fresh = async (options) => {
     setGame(options);
 };
 
-test("off, it pulls nothing and says Off", async () => {
+test("off, it pulls nothing and has no status", async () => {
     await fresh();
     tick();
     tick();
     assert.deepEqual(calls, []);
-    assert.equal(status(), "Off");
+    assert.equal(status(), null);
 });
 
 test("before the timer is up it waits and says when, in hours and minutes rounded up", async () => {

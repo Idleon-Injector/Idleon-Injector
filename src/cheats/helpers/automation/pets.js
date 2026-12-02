@@ -10,7 +10,6 @@
  * the pet menu lives) or the wish menu (MenuType2 74), and only with a character in game.
  */
 
-import { getAutomations } from "../../core/automations.js";
 import { cList, events, firebase, gga, monsterDefs } from "../../core/globals.js";
 import { inMap } from "./engine.js";
 
@@ -91,8 +90,3 @@ export function petsStatus() {
     if (left > 0) return `Next free pull in ${duration(left)}.`;
     return room() ? "Free pull ready." : "Pet storage is full.";
 }
-
-/** The status line, for Automation › Pets. */
-export const getAutomationPets = () => ({
-    status: getAutomations().find(({ id }) => id === "w1.automation.pets").on ? petsStatus() : "Off",
-});
