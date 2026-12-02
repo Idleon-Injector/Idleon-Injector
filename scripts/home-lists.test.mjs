@@ -142,6 +142,31 @@ test("unpinned, a cheat stays in Pinned while the pointer is there, then shows i
     assert.match(text(emptyOf(pinned)), /Nothing pinned yet\./);
 });
 
+// #344: a row with keyboard focus moved to another part when its cheat was turned on elsewhere, and the focus dropped.
+test("a row with keyboard focus keeps its part when its cheat turns on elsewhere, until focus leaves the list", async () => {
+    await reset();
+    await saveConfigPart(() => ({ startupCheats: [OFF] }));
+    moveOn();
+    await until(() => partsOf(active)[1]?.includes(OFF), "the off cheat that autostarts, under its line");
+    // Tabbed onto a control in the row (no pointer in the list).
+    active.listeners.focusin({ target: { closest: () => ({ dataset: { cheat: OFF } }) } });
+    const states = store.data.activeCheatStates;
+    try {
+        store.data.activeCheatStates = { ...states, godlike: { ...states.godlike, food: true } };
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert.deepEqual(partsOf(active)[1], [OFF], "it stays under its line while it has focus");
+        // Tabbed out of the list.
+        active.matches = () => false;
+        globalThis.document.hasFocus = () => true;
+        active.listeners.focusout({ relatedTarget: null });
+        await until(() => partsOf(active)[0].includes(OFF), "the row to move up once focus left");
+    } finally {
+        store.data.activeCheatStates = states;
+        delete active.matches;
+        delete globalThis.document.hasFocus;
+    }
+});
+
 test("Autostart saves the startup cheats, on and then off; an off cheat then leaves Active once the pointer does", async () => {
     await reset();
     moveOn();

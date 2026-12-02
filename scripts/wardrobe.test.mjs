@@ -200,6 +200,35 @@ test("the fingerprint ignores food eaten since the preview and sees anything els
     reset();
 });
 
+// #336: the preview showed the other food stacks at the carry capacity of the gear worn now (1,475); after Equip they
+// were the new gear's (2,270). The game works it out from what is worn, so the preview puts the plan on for a moment.
+test("the preview's food stacks get the new gear's carry capacity, and the game is left as it was", () => {
+    reset();
+    const capacity = game.returns._customBlock_MaxCapacity;
+    // The fake game's capacity follows the weapon worn, as the real one follows the gear, prayers and chips.
+    game.returns._customBlock_MaxCapacity = () => (gga.EquipmentOrder[0][1] === "EquipmentWands9" ? 2270 : 1500);
+    const worn = () => JSON.stringify(Object.keys(fixture.gga).map((key) => (key === "DNSM" ? null : gga[key])));
+    const before = worn();
+    const calls = game.calls.length;
+    try {
+        const plan = read("preview", { loadout: savedLoadout() });
+        assert.ok(
+            plan.writes.some(({ path, value }) => path === "EquipmentOrder[0][1]" && value === "EquipmentWands9")
+        );
+        assert.deepEqual(plan.foodLimits, { golden: 25000, regular: 2270 });
+        // Golden food, then other food, then empty slots.
+        const food = plan.sections.find((section) => section.title === "Food");
+        assert.deepEqual(food.quantities, [25000, 2270, null, null, null, null]);
+        assert.equal(worn(), before, "every value the plan put on is back");
+        // The stats are worked out with the plan on, then again with the gear worn.
+        assert.equal(game.calls.slice(calls).filter((name) => name === "_customBlock_TotalStats").length, 2);
+        assert.equal(read("status").foodLimits.regular, 1500, "the gear worn keeps its own");
+    } finally {
+        game.returns._customBlock_MaxCapacity = capacity;
+        reset();
+    }
+});
+
 test("refusals: another class's loadout, a broken saved one, an unknown one, a name the paths can't hold", () => {
     reset();
     assert.throws(

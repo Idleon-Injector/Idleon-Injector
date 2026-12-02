@@ -632,7 +632,11 @@ test("bundles: a buy is refused without the free inventory slots the game needs"
     await importRepo("src/cheats/cheats/standalone.js");
     const { cheats } = await importRepo("src/cheats/core/registration.js");
     const sent = [];
-    firebase.addToMessageQueue = (...args) => sent.push(args);
+    // As the game's: the message waits in its queue until its next frame (#346).
+    firebase.addToMessageQueue = (a, b, c) => {
+        sent.push([a, b, c]);
+        firebase.messageQueue.push([a, b, c]);
+    };
     const keys = ["InventorySlotsOwned", "InventoryOrder", "ItemQuantity"];
     const saved = keys.map((key) => [key, gga[key]]);
     gga.InventorySlotsOwned = 4;
@@ -644,6 +648,7 @@ test("bundles: a buy is refused without the free inventory slots the game needs"
         cheats.buy.fn(["bun_e"]); // needs 3
         assert.deepEqual(sent, [["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bun_e"]]);
     } finally {
+        firebase.messageQueue.length = 0;
         for (const [key, value] of saved) value === undefined ? delete gga[key] : (gga[key] = value);
         delete firebase.addToMessageQueue;
     }
@@ -739,7 +744,10 @@ test("bundles: the starter packs are listed; a buy is refused over a worn outfit
         ]
     );
     const sent = [];
-    firebase.addToMessageQueue = (...args) => sent.push(args);
+    firebase.addToMessageQueue = (a, b, c) => {
+        sent.push([a, b, c]);
+        firebase.messageQueue.push([a, b, c]);
+    };
     const keys = ["InventorySlotsOwned", "InventoryOrder", "ItemQuantity", "EquipmentOrder"];
     const saved = keys.map((key) => [key, gga[key]]);
     const equipment = Array(16).fill("Blank");
@@ -757,18 +765,21 @@ test("bundles: the starter packs are listed; a buy is refused over a worn outfit
         assert.deepEqual(sent, [], "nothing was sent");
         cheats.buy.fn(["bon_w"]); // no outfit in it
         equipment[15] = "Blank";
+        // Baby Troll sent, not given yet (the game paused): it takes the free slot first.
+        assert.throws(() => cheats.buy.fn(["bon_y"]), { message: "Needs 2 free inventory slots." });
+        // The game takes its queue on its next frame, and the player makes room.
+        firebase.messageQueue.length = 0;
+        gga.InventoryOrder = ["Blank", "Blank"];
+        gga.ItemQuantity = [0, 0];
         cheats.buy.fn(["bon_y"]);
         assert.deepEqual(sent, [
             ["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bon_w"],
             ["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bon_y"],
         ]);
-        // Balloonfish sent, not given yet (the game paused): it takes the free slot and puts its outfit on first.
-        firebase.messageQueue.push(["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bon_x"]);
-        assert.throws(() => cheats.buy.fn(["bon_w"]), { message: "Needs 2 free inventory slots." });
-        gga.InventoryOrder = ["Blank", "Blank"];
-        gga.ItemQuantity = [0, 0];
-        assert.throws(() => cheats.buy.fn(["bon_y"]), { message: "Take off the outfit first, or it's lost." });
+        // Bubba sent, not given yet: it puts its outfit on first, and takes one of the two free slots.
+        assert.throws(() => cheats.buy.fn(["bon_x"]), { message: "Take off the outfit first, or it's lost." });
         cheats.buy.fn(["bon_w"]);
+        assert.throws(() => cheats.buy.fn(["bon_w"]), { message: "Needs 3 free inventory slots." });
         assert.equal(sent.length, 3);
     } finally {
         firebase.messageQueue.length = 0;

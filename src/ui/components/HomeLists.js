@@ -282,7 +282,11 @@ const CheatList = ({
                 if (!keyboard) letGo();
                 inside.val = keyboard;
             },
-            onfocusin: () => (inside.val = true),
+            // The row with focus keeps its part too: moved, it would drop the focus (#344).
+            onfocusin: (e) => {
+                inside.val = true;
+                linger(e.target.closest("[data-cheat]")?.dataset.cheat);
+            },
             // A switch flipped here keeps its row in place until the player leaves the list (a pin pressed too: `onPin`).
             onchange: (e) =>
                 e.target.matches("[role=switch]") && linger(e.target.closest("[data-cheat]")?.dataset.cheat),

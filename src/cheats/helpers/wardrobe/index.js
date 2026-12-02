@@ -1,10 +1,12 @@
 /**
  * Wardrobe (VoidKitten's #2, #101): what the Wardrobe page reads through readComputed("wardrobe", name, args).
- * Nothing here changes the game: the page saves a plan's writes through writeManyVerified (so the change log can undo
- * them), then runs `wide wardrobestats`, which works the stats out again (recalculateWardrobe).
+ * Nothing here changes the game (the preview puts its plan on only while it reads the food capacity, see
+ * foodCapacityWith): the page saves a plan's writes through writeManyVerified (so the change log can undo them), then
+ * runs `wide wardrobestats`, which works the stats out again (recalculateWardrobe).
  */
 import { cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatState } from "../../core/state.js";
+import { parsePath } from "../../utils/pathResolver.js";
 import { characterInPlay, craftingBonuses, perfectEquippedWrites, perfectFoodWrites } from "./perfect.js";
 import { equippedSpecialRolls } from "./special.js";
 import { equipmentWorld } from "./stones.js";
@@ -12,6 +14,31 @@ import { planWardrobe, keychainRoll, foodStackLimits, foodStackWrites } from "./
 import { wardrobeClass, wardrobePresets, primaryStats } from "./presets.js";
 
 const foodCapacity = () => Math.floor(events(12)._customBlock_MaxCapacity("cFood"));
+
+/**
+ * The food capacity the character will have once `writes` land (#336). The game works it out from what is worn
+ * (prayers, chips, gear), so the plan is put on and the stats worked out, as Equip does, then every value goes back and
+ * the stats are worked out again. No game frame runs meanwhile.
+ */
+function foodCapacityWith(writes) {
+    if (!writes.length) return foodCapacity();
+    const taken = [];
+    try {
+        for (const { path, value } of writes) {
+            const keys = parsePath(path);
+            const parent = keys.slice(0, -1).reduce((node, key) => node[key], gga);
+            const key = keys[keys.length - 1];
+            taken.push([parent, key, parent[key]]);
+            // As the page sends it: a copy the game can't share with the plan.
+            parent[key] = JSON.parse(JSON.stringify(value));
+        }
+        recalculateWardrobe();
+        return foodCapacity();
+    } finally {
+        for (const [parent, key, old] of taken.reverse()) parent[key] = old;
+        recalculateWardrobe();
+    }
+}
 
 /** The largest golden food stack recorded for the character in play, from the page's saved `goldenFood` map. */
 const recorded = (goldenFood, character) => {
@@ -68,7 +95,7 @@ export function wardrobePreview({ loadout, goldenFood = {} } = {}) {
     const plan = createPlan(loadout);
     if (!gga.DNSM.h.TotStatMAP?.h || !gga.PixelHelperActor[6].behaviors.getBehavior("ActorEvents_312")._GenINFO[45]?.h)
         throw new Error("Game stat caches are not ready. Open Cards once, close it, and try again.");
-    const foodLimits = foodStackLimits(gga, foodCapacity(), recorded(goldenFood, plan.character));
+    const foodLimits = foodStackLimits(gga, foodCapacityWith(plan.writes), recorded(goldenFood, plan.character));
     const food = plan.sections.find((section) => section.title === "Food");
     food.quantities = food.items.map((_, slot) => {
         if (slot >= Number(gga.FoodSlotsOwned)) return null;
