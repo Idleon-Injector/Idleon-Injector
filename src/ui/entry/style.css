@@ -4,6 +4,7 @@
  */
 
 /* BASE & VARIABLES */
+@import url("../styles/_fonts.css");
 @import url("../styles/_variables.css");
 @import url("../styles/_base.css");
 @import url("../styles/_layout.css");
