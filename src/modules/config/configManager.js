@@ -225,6 +225,8 @@ async function applySessionConfiguration(
     const gameCheatConfig = receivedFullConfig.cheatConfig
         ? reviveRegExps(parseConfigFromJson(receivedFullConfig.cheatConfig))
         : cheatConfig;
+    // A refused save's value is older than the one sent now: a read of the game no longer puts it back.
+    if (receivedFullConfig.cheatConfig) dropHeld(refusedByGame, gameCheatConfig, sentAny);
     return applyToGame(gameBridge, gameCheatConfig);
 }
 
@@ -276,11 +278,13 @@ function pullGameConfig(gameBridge, cheatConfig) {
 }
 
 // What saves wrote that the running game refused to take: the game still holds its old values, which a read of the
-// game would merge back over the saved ones. A value leaves once the game holds it (any value a later save sent and
-// the game took, or the same value injected again).
+// game would merge back over the saved ones. A value leaves once a later save or session update sends that setting
+// (the newer value is the one to keep), or once the game holds the same value (injected again).
 const refusedByGame = {};
-// As JSON, but a RegExp by its text: JSON alone makes every pattern {}.
-const asJson = (value) => JSON.parse(JSON.stringify(value ?? null, (_, v) => (v instanceof RegExp ? String(v) : v)));
+// As JSON, but a RegExp by its text (JSON alone makes every pattern {}); a function, which the game never reports, is null.
+const asJson = (value) =>
+    JSON.parse(JSON.stringify(value ?? null, (_, v) => (v instanceof RegExp ? String(v) : v)) ?? "null");
+const sentAny = (_, sent) => sent !== undefined;
 const sameJson = (value, other) => isDeepStrictEqual(asJson(value), asJson(other));
 // Drops from `values` each setting `same(value, held's value)` says `held` holds; returns whether any is left.
 const dropHeld = (values, held, same = sameJson) => {
@@ -390,6 +394,8 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
         startupCheats.push(...receivedFullConfig.startupCheats);
     }
     deepMerge(cheatConfig, parsedUiCheatConfig);
+    // The file holds what this save sent, so an earlier refused save's value there is no longer the one to keep.
+    dropHeld(refusedByGame, parsedUiCheatConfig, sentAny);
     if (filteredInjectorConfig) deepMerge(injectorConfig, filteredInjectorConfig);
     if (!gameBridge || !receivedFullConfig.cheatConfig) return { brokenFileKeptAs };
     // The file is written, so a game that can't be reached doesn't fail the save. A closed or reloading game
@@ -398,10 +404,8 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
         log.debug(`The game didn't take the saved settings: ${error.message}`);
         return { gameApplied: false, contextLost: true };
     });
-    // The game holds what it took, whatever an earlier refused save held there; what it refused stays the saved value
-    // on the next read of the game.
-    if (game.gameApplied) dropHeld(refusedByGame, parsedUiCheatConfig, (_, sent) => sent !== undefined);
-    else if (!game.contextLost) deepMerge(refusedByGame, deepClone(parsedUiCheatConfig));
+    // What the game refused stays the saved value on the next read of the game.
+    if (!game.gameApplied && !game.contextLost) deepMerge(refusedByGame, deepClone(parsedUiCheatConfig));
     return { brokenFileKeptAs, game };
 }
 

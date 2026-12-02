@@ -486,9 +486,16 @@ const CompanionsTab = () => {
     // The pet whose save the game refused with the cheat on: the config holds it but the game doesn't, so picking it
     // again saves again.
     let refusedFollower = null;
+    // Each read of the game's follower is numbered: one asked before the read the line shows doesn't replace it.
+    let followerReads = 0;
+    let followerShown = 0;
     const readGameFollower = async (pick = followerPicks) => {
+        const read = ++followerReads;
         const id = (await readComputed("companions", "follower")) ?? null;
-        if (pick === followerPicks) gameFollower.val = id;
+        if (pick === followerPicks && read > followerShown) {
+            followerShown = read;
+            gameFollower.val = id;
+        }
         return id;
     };
     // Any pet while the companion cheat is on; the pets the game owns while it's off.

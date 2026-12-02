@@ -300,12 +300,11 @@ test("a read after a save the running game refused shows what the file holds, un
     assert.equal((await read()).w1.companion.current, "12");
 });
 
-// CodeRabbit on #389: a refused value stayed held after a later save of another value that the game took.
-test("a save the game takes ends the hold on what it sent, whatever the refused value was", async (t) => {
+/** A game that refuses saves, whose config reads as `held` (changed in place by the test), behind the config routes. */
+function refusingGame(t, held) {
     useInstall(t);
     const { config } = start();
     const router = new TinyRouter();
-    const held = { w1: { companion: { current: "11" } } };
     const game = {
         callHelper: async () => ({ value: JSON.stringify(held) }),
         isAttached: async () => true,
@@ -316,9 +315,18 @@ test("a save the game takes ends the hold on what it sent, whatever the refused 
         game,
         { cheatConfig: config.getCheatConfig(), startupCheats: config.getStartupCheats() }
     );
-    const save = (cheatConfig) => request(router, "POST", "/api/config/save", { cheatConfig });
-    const read = async () => (await request(router, "GET", "/api/config")).body.cheatConfig;
+    return {
+        game,
+        save: (cheatConfig) => request(router, "POST", "/api/config/save", { cheatConfig }),
+        update: (cheatConfig) => request(router, "POST", "/api/config/update", { cheatConfig }),
+        read: async () => (await request(router, "GET", "/api/config")).body.cheatConfig,
+    };
+}
 
+// CodeRabbit on #389: a refused value stayed held after a later save of another value that the game took.
+test("a save the game takes ends the hold on what it sent, whatever the refused value was", async (t) => {
+    const held = { w1: { companion: { current: "11" } } };
+    const { game, save, read } = refusingGame(t, held);
     assert.match((await save({ w1: { companion: { current: "10" } } })).body.message, /kept its old settings/);
     game.updateConfig = async () => ({ value: "ok" });
     await save({ w1: { companion: { current: "12" } } });
@@ -326,27 +334,37 @@ test("a save the game takes ends the hold on what it sent, whatever the refused 
     assert.equal((await read()).w1.companion.current, "12");
 });
 
+// CodeRabbit on #389 (round 2): a newer value saved while the game was away, or sent to the session, kept the old hold.
+test("a later save while the game is away, or a session update, ends the hold on what it sent", async (t) => {
+    const held = { w1: { companion: { current: "11" } } };
+    const { game, save, update, read } = refusingGame(t, held);
+    await save({ w1: { companion: { current: "10" } } });
+    game.isAttached = async () => false;
+    await save({ w1: { companion: { current: "12" } } });
+    game.isAttached = async () => true;
+    held.w1.companion.current = "12";
+    assert.equal((await read()).w1.companion.current, "12");
+
+    await save({ w1: { companion: { current: "10" } } });
+    game.updateConfig = async () => ({ value: "ok" });
+    await update({ w1: { companion: { current: "13" } } });
+    held.w1.companion.current = "13";
+    assert.equal((await read()).w1.companion.current, "13");
+});
+
+// CodeRabbit on #389 (round 2): a function setting has no JSON text, so comparing it threw and the hold was skipped.
+test("a refused save with a function setting still holds its other values", async (t) => {
+    const { save, read } = refusingGame(t, { w1: { companion: { current: "11" } } });
+    await save({ godlike: { respawn: "(t) => 2" }, w1: { companion: { current: "10" } } });
+    assert.equal((await read()).w1.companion.current, "10");
+});
+
 // CodeRabbit on #389: JSON makes every RegExp {}, so a refused pattern read as one the game already held.
 test("a refused pattern stays held while the game holds a different one", async (t) => {
-    useInstall(t);
-    const { config } = start();
-    const router = new TinyRouter();
     const held = { nomore: { items: ["/bar/"] } };
-    const game = {
-        callHelper: async () => ({ value: JSON.stringify(held) }),
-        isAttached: async () => true,
-        updateConfig: async () => ({ value: "Error: The game is busy" }),
-    };
-    loadCommonJs("src/modules/server/routes/config.js", { "../../config/configManager": config }).setupConfigRoutes(
-        router,
-        game,
-        { cheatConfig: config.getCheatConfig(), startupCheats: config.getStartupCheats() }
-    );
-    const read = async () => (await request(router, "GET", "/api/config")).body.cheatConfig;
-
+    const { save, read } = refusingGame(t, held);
     await read();
-    const saved = await request(router, "POST", "/api/config/save", { cheatConfig: { nomore: { items: ["/foo/"] } } });
-    assert.match(saved.body.message, /kept its old settings/);
+    assert.match((await save({ nomore: { items: ["/foo/"] } })).body.message, /kept its old settings/);
     assert.deepEqual((await read()).nomore.items, ["/foo/"]);
     // Once the game holds the same pattern, its own later changes come through again.
     held.nomore.items = ["/foo/"];

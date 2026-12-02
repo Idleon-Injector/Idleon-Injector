@@ -3,7 +3,7 @@
 // page reads back.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, request, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -353,6 +353,47 @@ test("a pick waiting its turn leaves the earlier pick's writes in one action", a
         assert.equal(followerName(root), "Bloque");
     } finally {
         ola[253] = old;
+    }
+});
+
+// CodeRabbit on #389 (round 2): a read of the follower that answered after a newer read put back the older pet.
+test("an older read of the follower that answers last doesn't put back the pet it saw", async () => {
+    await openPage(false);
+    const routes = router.routes.POST;
+    const path = "/api/game/computed/read";
+    const handler = routes.get(path);
+    // The failed pick's read afterwards (its second follower read) answers what the game held then, but only once let go.
+    const late = { called: false };
+    const gate = new Promise((resolve) => (late.release = resolve));
+    let reads = 0;
+    routes.set(path, async (req, res) => {
+        if ((await req.json()).name !== "follower" || ++reads !== 2) return handler(req, res);
+        routes.set(path, handler);
+        const answer = await request(router, "POST", path, await req.json());
+        late.called = true;
+        await gate;
+        res.status(answer.statusCode).json(answer.body);
+        late.answered = true;
+    });
+    firebase.setCompanionFollower = () => {
+        throw new Error("fps failed");
+    };
+    try {
+        await pick(root, "Rift Slug");
+        await until(() => late.called, "the failed pick's read of the follower");
+        // The game changed since; a newer read (Refresh) shows it.
+        fixture.follower = "9,0,0,0,0";
+        const refresh = elements(root).find((node) => /^button$/i.test(node.nodeName) && text(node) === "Refresh");
+        refresh.listeners.click({});
+        await until(() => followerName(root) === "Bloque", "the newer read");
+        late.release();
+        await until(() => late.answered, "the older read's answer");
+        // The page takes the answer in the promise jobs that follow it.
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(followerName(root), "Bloque");
+    } finally {
+        routes.set(path, handler);
+        late.release();
     }
 });
 
