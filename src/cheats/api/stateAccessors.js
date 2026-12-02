@@ -28,6 +28,7 @@ import { tesseract } from "../helpers/automation/tesseract.js";
 import { getAutomationShops } from "../helpers/automation/shops.js";
 import { getAutomationSneaking } from "../helpers/automation/sneaking.js";
 import { getAutomationSummoning } from "../helpers/automation/summoning.js";
+import { getAutomationPets } from "../helpers/automation/pets.js";
 import {
     captureWardrobe,
     wardrobeFood,
@@ -95,6 +96,7 @@ const AUTOMATION_TABS = {
     gaming: getAutomationGaming,
     bubbles: getAutomationBubbles,
     construction: getAutomationConstruction,
+    pets: getAutomationPets,
 };
 
 const COMPUTED_SOURCES = {
