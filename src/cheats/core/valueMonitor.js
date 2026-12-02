@@ -164,6 +164,8 @@ class ValueMonitor {
             this.pending.set(id, value);
             return;
         }
+        // Sent now, so an older held-back value whose timer runs late isn't sent after it.
+        this.pending.delete(id);
 
         this.lastUpdates.set(id, now);
 

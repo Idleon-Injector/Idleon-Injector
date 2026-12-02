@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { Readable } from "node:stream";
 import { test } from "node:test";
-import { captureLogger, importRepo, loadCommonJs } from "./known-bugs/index.mjs";
+import { captureLogger, importRepo, loadCommonJs, until } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -77,6 +77,14 @@ test("search's watch sends the last value of a burst of changes once the throttl
     assert.deepEqual(sent, [1, 3], "the burst ends on its last value");
     t.mock.timers.tick(monitor.throttleMs * 10);
     assert.deepEqual(sent, [1, 3], "and sends it once");
+
+    // A busy game runs the held-back send late: a newer change that went at once by then is not undone by it.
+    monitor.broadcast("late", 1);
+    monitor.broadcast("late", 2);
+    t.mock.timers.setTime(Date.now() + monitor.throttleMs * 2);
+    monitor.broadcast("late", 3);
+    t.mock.timers.tick(monitor.throttleMs * 10);
+    assert.deepEqual(sent.slice(2), [1, 3], "the watch ends on the newest value");
 });
 
 /**
@@ -86,12 +94,12 @@ test("search's watch sends the last value of a burst of changes once the throttl
 function startConsole(t, answers) {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const logger = captureLogger();
-    const prompts = { n: 0 };
+    const prompts = { asked: 0 };
     const { startCliInterface } = loadCommonJs("src/modules/cli/cliInterface.js", {
         enquirer: class {
             async prompt() {
-                if (prompts.n >= answers.length) return new Promise(() => {});
-                const answer = answers[prompts.n++];
+                const answer = answers[prompts.asked++];
+                if (answer === undefined) return new Promise(() => {});
                 if (answer instanceof Error) throw answer;
                 return { action: answer };
             }
@@ -110,33 +118,42 @@ function startConsole(t, answers) {
     });
     let ended = false;
     startCliInterface("window", {}, {}).then(() => (ended = true));
-    // Each retry waits on a timer: run a minute of them at a time, letting the console's promises settle between.
-    const minutes = async (n) => {
-        for (let i = 0; i < n; i++) {
-            for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setImmediate(resolve));
-            t.mock.timers.tick(60_000);
-        }
+    // Waits for the next prompt or the console's end, running the retry timers a minute at a time meanwhile.
+    const next = () => {
+        const asked = prompts.asked;
+        return until(
+            () => {
+                t.mock.timers.tick(60_000);
+                return prompts.asked > asked || ended;
+            },
+            `prompt ${asked + 1} or the console's end`
+        );
     };
-    return { logger, prompts, minutes, ended: () => ended };
+    return { logger, prompts, next, ended: () => ended };
 }
 
-test("a console prompt that always fails stops after 5 tries instead of retrying every second", async (t) => {
-    const { logger, prompts, minutes, ended } = startConsole(t, Array(50).fill(new Error("stdin closed")));
-    await minutes(30);
-    assert.equal(prompts.n, 5);
-    assert.ok(ended(), "the console stopped");
-    assert.ok(logger.lines.at(-1).includes("console stopped"), logger.lines.join("\n"));
-});
+// until's slower waits are timers too, which these tests mock: a console that never moves on fails at the timeout.
+test(
+    "a console prompt that always fails stops after 5 tries instead of retrying every second",
+    { timeout: 10_000 },
+    async (t) => {
+        const { logger, prompts, next, ended } = startConsole(t, Array(50).fill(new Error("stdin closed")));
+        while (!ended() && prompts.asked <= 5) await next();
+        assert.equal(prompts.asked, 5);
+        assert.ok(ended(), "the console stopped");
+        assert.ok(logger.lines.at(-1).includes("console stopped"), logger.lines.join("\n"));
+    }
+);
 
-test("a console prompt that answers between failures keeps going", async (t) => {
+test("a console prompt that answers between failures keeps going", { timeout: 10_000 }, async (t) => {
     const fail = new Error("hiccup");
-    const { logger, prompts, minutes, ended } = startConsole(t, [
+    const { logger, prompts, next, ended } = startConsole(t, [
         ...Array(4).fill(fail),
         "godlike",
         ...Array(4).fill(fail),
     ]);
-    await minutes(30);
-    assert.equal(prompts.n, 9, "every answer was asked for");
-    assert.ok(!ended(), "the console waits for the player");
+    while (!ended() && prompts.asked < 10) await next();
+    assert.equal(prompts.asked, 10, "every answer was asked for, and the prompt after them waits for the player");
+    assert.ok(!ended(), "the console still runs");
     assert.ok(!logger.lines.some((line) => line.includes("console stopped")), logger.lines.join("\n"));
 });
