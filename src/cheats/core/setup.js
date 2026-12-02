@@ -89,5 +89,7 @@ async function runSetup(context) {
  * @returns {string[]} Array of result messages
  */
 export function runStartupCheats() {
-    return startupCheats.map((c) => runCheat(c, gameContext).message);
+    // A startup nomore turns its rule on, never off: two commands can make the same rule (nomore Copper and
+    // nomore ^Copper$), and a saved setting can already hold it.
+    return startupCheats.map((c) => runCheat(c, gameContext, c.startsWith("nomore ") ? true : undefined).message);
 }

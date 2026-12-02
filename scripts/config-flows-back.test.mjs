@@ -43,7 +43,7 @@ test("in-game settings are saved and come back after a restart, and runtime-only
 
     const live = config.getCheatConfig();
     assert.equal(live.godlike.speed, 5);
-    assert.deepEqual(live.nomore.items.map(String), ["/Copper/"]);
+    assert.deepEqual(live.nomore.items.map(String), ["/^Copper$/"]);
     assert.equal("multiplestacks" in live, false, "an empty multiplestacks would replace the game's Map on reload");
     assert.equal("fixobj" in live, false, "fix_save's copy is not a setting");
 

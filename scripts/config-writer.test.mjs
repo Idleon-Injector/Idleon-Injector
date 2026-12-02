@@ -391,3 +391,37 @@ test("saving settings does not create a nomore block for startup-only filters", 
         assert.deepEqual(config.getCheatConfig().nomore.items.map(String), ["/^Copper$/"]);
     }
 });
+
+test("a saved exact rule is kept beside a startup nomore with the item's code", async (t) => {
+    // Startup replay turns nomore rules on, never off (core/setup.js), so the saved copy can't cancel it.
+    useInstall(
+        t,
+        'exports.startupCheats = ["nomore Copper"];\nexports.cheatConfig = { nomore: { items: [/^Copper$/] } };'
+    );
+    const { config } = start();
+    assert.deepEqual(config.getCheatConfig().nomore.items.map(String), ["/^Copper$/"]);
+    const bridge = {
+        callHelper: async () => ({ value: JSON.stringify({ nomore: { items: ["/^Copper$/"] } }) }),
+    };
+    await config.pullGameConfig(bridge, config.getCheatConfig());
+    await config.saveConfiguration({});
+    assert.deepEqual(start().config.getCheatConfig().nomore.items.map(String), ["/^Copper$/"]);
+});
+
+test("a startup nomore pattern doesn't claim a separate anchored rule it never makes", async (t) => {
+    useInstall(
+        t,
+        `
+exports.startupCheats = ["nomore Copper.*"];
+exports.cheatConfig = { nomore: { items: [/^Copper.*$/] } };
+`
+    );
+    const { config } = start();
+    assert.deepEqual(config.getCheatConfig().nomore.items.map(String), ["/^Copper.*$/"]);
+    const bridge = {
+        callHelper: async () => ({ value: JSON.stringify({ nomore: { items: ["/Copper.*/", "/^Copper.*$/"] } }) }),
+    };
+    await config.pullGameConfig(bridge, config.getCheatConfig());
+    await config.saveConfiguration({});
+    assert.deepEqual(start().config.getCheatConfig().nomore.items.map(String), ["/^Copper.*$/"]);
+});
