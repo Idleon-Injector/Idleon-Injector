@@ -104,7 +104,7 @@ Rule tests read the code and refuse the pre-3.0 ways of doing things; each refus
 - Legends of Idleon is compiled with Haxe, which wraps object properties in an `.h` field.
 - **Traversing objects:** Use `traverse(obj, depth, worker)` from `src/cheats/utils/traverse.js`. It automatically unwraps `.h` properties.
 - **Manual property access:** Check `.h` when inspecting raw objects directly (e.g. `item.h.ID`).
-- **Path discovery:** Use the UI Search tab to inspect live memory access paths, and the Monitor tab (`window.monitorWrap`) to track value changes.
+- **Path discovery:** Use the UI Search tab to inspect live memory access paths, and its Watch button (`window.monitorWrap`) to track value changes.
 - **Account-option defaults:** Before parsing an `OptionsListAccount` entry, establish its feature-specific initial values. Normalize known uninitialized values such as `0`, `null`, or `undefined` to the expected empty representation; reject unexpected values.
 
 ### Game Calculations

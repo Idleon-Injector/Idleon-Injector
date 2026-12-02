@@ -10,10 +10,7 @@ import { PickInPlace } from "./components/PickInPlace.js";
 import { EmptyState } from "../../EmptyState.js";
 import { saveFailureReason } from "./autoSave.js";
 
-const { div, button, p, span } = van.tags;
-
-export const createComingSoonPlaceholder = (label) =>
-    div({ class: "world-sub-placeholder" }, p({ class: "world-sub-placeholder__label" }, `${label} — COMING SOON`));
+const { div, button, span } = van.tags;
 
 /**
  * A row of tabs. Read out as tabs; Left and Right (Home, End) move to a tab and open it, and Tab reaches only the open
@@ -29,8 +26,6 @@ const buildTabNav = ({
     navClass,
     buttonClass,
     activeClass = "active",
-    stubClass = null,
-    isStub = () => false,
     renderLabel = (tab) => tab.label,
     getButtonProps = null,
     label = null,
@@ -48,8 +43,7 @@ const buildTabNav = ({
                     joinClasses(
                         "account-sub-tab-btn",
                         typeof buttonClass === "function" ? buttonClass(tab) : buttonClass,
-                        activeId.val === tab.id && activeClass,
-                        stubClass && isStub(tab) && stubClass
+                        activeId.val === tab.id && activeClass
                     ),
                 onclick: () => (activeId.val = tab.id),
             },
@@ -565,33 +559,3 @@ export const renderPersistentPagePanes = ({
             ...toNodes(typeof renderContent === "function" ? renderContent(tab, index) : null)
         )
     );
-
-export const createWorldComingSoonTab =
-    ({ worldClass, worldKey }) =>
-    () => {
-        const tabs = [{ id: "coming-soon", label: "COMING SOON" }];
-        const activeSubTab = van.state(tabs[0].id);
-
-        return div(
-            { class: joinClasses("world-tab", worldClass) },
-            renderTabNav({
-                tabs,
-                activeId: activeSubTab,
-                navClass: "world-sub-nav",
-                buttonClass: "account-world-sub-tab-btn",
-                stubClass: "account-world-sub-tab-btn--stub",
-                isStub: () => true,
-            }),
-            div(
-                { class: "world-sub-content" },
-                div(
-                    { class: "world-sub-pane active world-sub-pane--empty" },
-                    p({ class: "world-empty-label" }, `${worldKey} SYSTEMS COMING SOON`),
-                    p(
-                        { class: "world-empty-desc" },
-                        `Follow the W1Tab pattern to add sub-tabs for each ${worldKey} system.`
-                    )
-                )
-            )
-        );
-    };

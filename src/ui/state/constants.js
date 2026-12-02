@@ -53,8 +53,6 @@ export const VIEWS = {
     },
 };
 
-// Order in which tabs appear in the sidebar
-export const VIEW_ORDER = [VIEWS.CHEATS, VIEWS.ACCOUNT_OPTIONS, VIEWS.CONFIG, VIEWS.SEARCH, VIEWS.DEVTOOLS];
 export const IS_ELECTRON = /electron/i.test(navigator.userAgent);
 /**
  * The Cheats area's groups, in order (#23); each cheat row names its group as its `category`. Dangerous comes last and

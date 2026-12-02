@@ -15,7 +15,7 @@ import { announce, replay } from "../../inPlace.js";
 import { hideTooltip, showTooltip } from "../../Tooltip.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 
-const { div, span, select, option } = van.tags;
+const { div, span } = van.tags;
 
 const SetAllApplyButton = ({ label, status, onApply, confirm = null, disabled = false }) =>
     onApply
@@ -123,30 +123,6 @@ export const SetAllNumberControl = ({
         })
     );
 };
-
-export const SetAllSelectControl = ({
-    label,
-    value,
-    options,
-    status = null,
-    applyLabel = "Set all",
-    onApply,
-    confirm = null,
-}) =>
-    div(
-        { class: "account-setall-row" },
-        span({ class: "account-setall-row__label" }, label),
-        select(
-            {
-                class: "select-base account-setall-row__select",
-                onchange: (e) => (value.val = e.target.value),
-            },
-            ...options.map((entry) =>
-                option({ value: entry.value, selected: () => String(value.val) === String(entry.value) }, entry.label)
-            )
-        ),
-        SetAllApplyButton({ label: applyLabel, status, onApply, confirm })
-    );
 
 /** What a list's tray says it acts on: "All 30 combat stamps", or "3 matching combat stamps" while the top bar searches. */
 export const trayLabel = (n, word) => (isSearching() ? `${n} matching ${word(n)}` : `All ${n} ${word(n)}`);
