@@ -2,7 +2,7 @@
  * Worlds Cheats
  *
  * World-specific cheats organized by world (W1-W7):
- * - W1: anvil, forge, stampcost, smith, companion, owl
+ * - W1: anvil, forge, stampcost, smith, companion, follower, owl
  * - W2: boss, roo, alchemy, vialrng, vialattempt, sigilspeed, killroyreset
  * - W3: mobdeath, towerdamage, refinery, trapping, prayer, shrines, etc.
  * - W4: breeding, spice, kitchens, lab, arena, mainframe, ribbon, chips, etc.
@@ -16,6 +16,7 @@ import { cList, events, gga } from "../core/globals.js";
 import { summonUnits } from "../constants.js";
 import { cheatConfig, cheatState } from "../core/state.js";
 import { getJarGemCatalog } from "../helpers/jarGems.js";
+import { setFollower } from "../helpers/petFollower.js";
 
 defineCheat({
     name: "w1",
@@ -28,6 +29,12 @@ defineCheat({
         { name: "stampcost", message: "stamp cost reduction multiplier check config" },
         { name: "smith", message: "smithing cost nullification (change maps to apply)" },
         { name: "companion", message: "companions cheat" },
+        {
+            name: "follower",
+            message: "Set the pet that follows you. Usage: w1 follower [pet id]",
+            needsParam: true,
+            fn: (params) => setFollower(Number(params[1])),
+        },
         { name: "owl", message: "owl cheats, check config file" },
     ],
     config: {

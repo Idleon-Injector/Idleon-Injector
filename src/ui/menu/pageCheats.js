@@ -190,6 +190,7 @@ export const PAGE_RUNS = {
     "wide attirestats": "Attire Rack",
     "wide wardrobestats": "Wardrobe",
     "w1 companion": "Pets",
+    "w1 follower": "Pets",
     "w7 sushitools": "Sushi Station",
 };
 

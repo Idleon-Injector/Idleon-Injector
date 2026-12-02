@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { importRepo } from "../known-bugs/index.mjs";
 import { loadHookGame } from "./game-double.mjs";
 
-const { game, set, setup, state, gga, context } = await loadHookGame();
+const { game, set, setup, state, gga, context, cheat } = await loadHookGame();
 const { cheatConfig } = state;
 const firebase = context.FirebaseStorage;
 
@@ -38,16 +38,97 @@ test("companions: deleting and reordering do nothing while the fake list is on",
     set("w1.companion", false);
 });
 
-test("companions: the chosen follower is remembered while on and still sent to the game", () => {
-    game.returns.setCompanionFollower = (id) => `follow ${id}`;
-    game.returns.getCurrentCompanion = () => "game's";
-    assert.equal(firebase.setCompanionFollower(3), "follow 3");
+test("companions: with the cheat off the game's follower is the game's", () => {
+    game.returns.setCompanionFollower = (place) => `follow ${place}`;
+    game.returns.getCurrentCompanion = () => "7,1,2,3,0";
+    assert.equal(firebase.setCompanionFollower(1), "follow 1");
     assert.equal(cheatConfig.w1.companion.current, "11");
-    assert.equal(firebase.getCurrentCompanion(), "game's");
+    assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
+});
+
+test("companions: with the cheat on a pick is the pet at that place in the fake list, kept and never sent", () => {
     set("w1.companion");
-    assert.equal(firebase.setCompanionFollower(4), "follow 4");
-    assert.equal(cheatConfig.w1.companion.current, "4");
-    assert.equal(firebase.getCurrentCompanion(), "4");
+    cheatConfig.w1.companion.companions = "3, 9:0";
+    game.calls.length = 0;
+    cheatConfig.w1.companion.current = "1";
+    // The fake list: the owned 1 and 7, then 3 and 9. The game passes the place it clicked.
+    assert.equal(firebase.setCompanionFollower(3), undefined);
+    assert.equal(cheatConfig.w1.companion.current, "9");
+    assert.ok(!game.calls.includes("setCompanionFollower"));
+    // As the pets menu does: it reads the follower right after asking, then waits until a read differs from that one.
+    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,0");
+    // The whole entry, so the game's pets menu finds and marks it.
+    assert.equal(firebase.getCurrentCompanion(), "9,0,0,0,0");
+    assert.equal(firebase.getCompanionInfoMe().indexOf(firebase.getCurrentCompanion()), 3);
+    firebase.setCompanionFollower(1);
+    assert.equal(firebase.getCurrentCompanion(), "9,0,0,0,0");
+    assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
+    // A place past the list changes nothing.
+    firebase.setCompanionFollower(40);
+    assert.equal(cheatConfig.w1.companion.current, "7");
+    assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
+    // A pick the list doesn't hold (the config's own) is still the pet that follows.
+    cheatConfig.w1.companion.current = "11";
+    assert.equal(firebase.getCurrentCompanion(), "11");
+    cheatConfig.w1.companion.companions = "";
+    set("w1.companion", false);
+});
+
+test("companions: only the game's read in the same turn as its pick gets the follower from before", async () => {
+    const { getFollowerId } = await importRepo("src/cheats/helpers/petFollower.js");
+    set("w1.companion");
+    cheatConfig.w1.companion.companions = "3, 9:0";
+    cheatConfig.w1.companion.current = "1";
+    // The pets menu asks and reads in one go (N.js: setCompanionFollower(n), then getCurrentCompanion()).
+    firebase.setCompanionFollower(3);
+    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,0");
+    await null;
+    assert.equal(firebase.getCurrentCompanion(), "9,0,0,0,0");
+    // A pick nothing read in its turn: a later read, the injector's own included, gets the pick.
+    firebase.setCompanionFollower(1);
+    await null;
+    assert.equal(getFollowerId(), 7);
+    assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
+    // Off and on again with no read between: the follower from before doesn't come back.
+    firebase.setCompanionFollower(0);
+    set("w1.companion", false);
+    set("w1.companion");
+    await null;
+    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,0");
+    cheatConfig.w1.companion.companions = "";
+    cheatConfig.w1.companion.current = "11";
+    set("w1.companion", false);
+});
+
+test("companions: w1 follower sets the cheat's pick while on, and asks the game for an owned pet while off", async () => {
+    const { getFollowerId } = await importRepo("src/cheats/helpers/petFollower.js");
+    const sent = [];
+    game.returns.setCompanionFollower = (place) => void sent.push(place);
+    set("w1.companion");
+    assert.equal((await cheat("w1 follower 2")).ok, true);
+    assert.equal(cheatConfig.w1.companion.current, "2");
+    assert.deepEqual(sent, []);
+    set("w1.companion", false);
+
+    assert.equal((await cheat("w1 follower 1")).ok, true);
+    assert.deepEqual(sent, [0]);
+    for (const [action, why] of [
+        ["w1 follower 3", "You don't own that pet."],
+        ["w1 follower 40", "No pet has that id."],
+        ["w1 follower x", "No pet has that id."],
+    ]) {
+        const result = await cheat(action);
+        assert.equal(result.ok, false, action);
+        assert.match(result.message, new RegExp(why.replace(".", "\\.")), action);
+    }
+    assert.deepEqual(sent, [0]);
+
+    game.returns.getCurrentCompanion = () => "7,1,2,3,0";
+    assert.equal(getFollowerId(), 7);
+    game.returns.getCurrentCompanion = () => null;
+    assert.equal(getFollowerId(), null);
+    set("w1.companion");
+    assert.equal(getFollowerId(), 2);
     set("w1.companion", false);
     cheatConfig.w1.companion.current = "11";
 });

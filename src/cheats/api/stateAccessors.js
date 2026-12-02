@@ -13,6 +13,7 @@ import { getAutomations, withAutomations } from "../core/automations.js";
 import { events } from "../core/globals.js";
 import { getPlayerExpRequired } from "../helpers/player.js";
 import { getPetTokens } from "../helpers/petTokens.js";
+import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
@@ -185,9 +186,9 @@ export function readComputed(namespace, name, args = []) {
         }
     }
 
-    if (namespace === "companions" && name === "petTokens") {
+    if (namespace === "companions" && (name === "petTokens" || name === "follower")) {
         try {
-            return { value: getPetTokens() };
+            return { value: name === "follower" ? getFollowerId() : getPetTokens() };
         } catch (error) {
             return { error: error.message };
         }
