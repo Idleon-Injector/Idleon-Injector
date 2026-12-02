@@ -130,6 +130,8 @@ async function startCliInterface(context, client, options = {}) {
         return choice;
     });
 
+    // Failures in a row with no answered prompt between them (a closed console fails every prompt at once).
+    let failedInARow = 0;
     async function promptUser() {
         try {
             let valueChosen = false;
@@ -198,6 +200,7 @@ async function startCliInterface(context, client, options = {}) {
                 cancel: function () {},
             });
 
+            failedInARow = 0;
             addToHistory(action);
             setActivePrompt(null);
 
@@ -231,8 +234,14 @@ async function startCliInterface(context, client, options = {}) {
             }
             await promptUser();
         } catch (promptError) {
+            setActivePrompt(null);
             log.error("Error in promptUser:", promptError);
-            await new Promise((res) => setTimeout(res, 1000));
+            // Tries again 1, 2, 4 and 8 s later; the fifth failure in a row stops the console.
+            if (++failedInARow >= 5) {
+                log.error("The console stopped after 5 failures in a row. Restart the injector to use it again.");
+                return;
+            }
+            await new Promise((res) => setTimeout(res, 1000 * 2 ** (failedInARow - 1)));
             await promptUser();
         }
     }
