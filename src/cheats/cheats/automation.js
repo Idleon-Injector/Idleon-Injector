@@ -45,6 +45,15 @@ defineCheat({
         },
     ],
     config: {
+        // Both on: switching Pets on pulls the daily free pet, which is what it's for.
+        pets: {
+            default: [
+                { id: "daily", on: true },
+                { id: "wish", on: true },
+            ],
+            description:
+                'Automation: what Pets pulls, { id: "daily" or "wish", on }; the daily pull\'s box: "legacy" for Legacy, left out for the current set.',
+        },
         gaming: {
             default: [],
             description: `Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, ${SAVE}.`,

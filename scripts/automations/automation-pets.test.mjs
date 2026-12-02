@@ -1,12 +1,12 @@
 // Automation, World 1 › Pets: "automation pets" pulls the daily free pet with the game's own freeCompanionBox once the
-// game's timer allows it, from the box picked in the game, and makes the free event wish during an event. It waits with
-// pet storage full, in the pet room or the wish menu, and before a character is in game.
+// game's timer allows it, from the box picked on its page, and makes the free event wish during an event; each has its
+// own switch. It waits with pet storage full, in the pet room or the wish menu, and before a character is in game.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
-const { gga, context, cheat } = await loadGame();
+const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 
@@ -14,6 +14,8 @@ const MINUTE = 60e3;
 const HOUR = 60 * MINUTE;
 // The game's pet data, as firebase.js answers it: remaining times in ms (-1 until the data loads).
 let game;
+// The game's clock moves on two hours with each setup, so a pull or request from an earlier test is long over.
+let clock = 1e9;
 const calls = [];
 const firebase = context.FirebaseStorage;
 const setGame = ({
@@ -23,7 +25,10 @@ const setGame = ({
     wish = HOUR,
     guarantee = 10,
     event = false,
-    box = 0,
+    box = null,
+    gameBox = 0,
+    pull = true,
+    wishes = true,
     map = 3,
     menu = 0,
     scene = "Town",
@@ -46,12 +51,20 @@ const setGame = ({
     });
     gga.MonsterDefinitionsGET.h.babyBoa = { h: { Name: "Baby_Boa" } };
     const ola = Array(700).fill(0);
-    ola[351] = box;
+    ola[351] = gameBox;
+    state.updateCheatConfig({
+        automation: {
+            pets: [
+                { id: "daily", on: pull, ...(box && { box }) },
+                { id: "wish", on: wishes },
+            ],
+        },
+    });
     Object.assign(gga, {
         CurrentMap: map,
         MenuType2: menu,
         OptionsListAccount: ola,
-        TimeAway: { h: { GlobalTime: 1e9 } },
+        TimeAway: { h: { GlobalTime: (clock += 7200) } },
         DNSM: { h: { CompanionBon: { h: { 1: 3 } }, CompanionLVz: { h: { 1: 0 } } } },
     });
 };
@@ -103,18 +116,47 @@ test("before the timer is up it waits and says when, in hours and minutes rounde
     await turnOff();
 });
 
-test("a ready pull goes once to the box picked in the game, read at the moment of each pull", async () => {
-    await fresh({ box: 0 });
+test("a ready pull goes once to the box picked on the page, whatever the game's pet menu has picked", async () => {
+    // The current set by default, with Legacy picked in the game.
+    await fresh({ gameBox: 1 });
     await turnOn();
     tick();
     assert.deepEqual(calls, [4]);
     answer();
     tick();
-    // The next window, with Legacy picked in between.
-    gga.OptionsListAccount[351] = 1;
+    // The next window, with Legacy picked on the page in between.
+    state.updateCheatConfig({
+        automation: {
+            pets: [
+                { id: "daily", on: true, box: "legacy" },
+                { id: "wish", on: true },
+            ],
+        },
+    });
+    gga.OptionsListAccount[351] = 0;
     game.daily = 0;
     tick();
     assert.deepEqual(calls, [4, 0]);
+    await turnOff();
+});
+
+test("with the free pet switched off it pulls nothing and says so; the wish still goes", async () => {
+    await fresh({ pull: false, wish: 0, event: true });
+    await turnOn();
+    tick();
+    assert.deepEqual(calls, [5]);
+    assert.equal(status(), "Free pet switched off.");
+    await turnOff();
+});
+
+test("with the event wish switched off only the free pet goes", async () => {
+    await fresh({ wishes: false, wish: 0, event: true });
+    await turnOn();
+    tick();
+    answer();
+    tick();
+    tick();
+    assert.deepEqual(calls, [4]);
     await turnOff();
 });
 
@@ -128,6 +170,10 @@ test("a slow server answer doesn't cause a second pull; the next window does", a
     // Off and on while the server is still answering doesn't send another either.
     await turnOff();
     await turnOn();
+    tick();
+    assert.deepEqual(calls, [4]);
+    // Nor a server that takes minutes.
+    later(5 * MINUTE);
     tick();
     assert.deepEqual(calls, [4]);
     answer();
@@ -183,9 +229,13 @@ test("the pulled pet shows by name for an hour, then the next pull's time", asyn
     await fresh();
     await turnOn();
     tick();
+    // Off and on before the pet arrives: it is still noted, its bonus too.
+    await turnOff();
+    await turnOn();
     answer();
     tick();
     assert.equal(status(), "Pulled Baby Boa 0m ago.");
+    assert.equal(gga.DNSM.h.CompanionBon.h[47], 5);
     later(25 * MINUTE);
     assert.equal(status(), "Pulled Baby Boa 25m ago.");
     later(35 * MINUTE);
@@ -244,13 +294,32 @@ test("the free event wish goes once during an event, not without one or at the g
     }
 });
 
-test("a ready pull and a ready wish go one per tick", async () => {
+test("one request at a time: a wish waits for the pull's pet, and a pull for the wish's answer", async () => {
     await fresh({ wish: 0, event: true });
     await turnOn();
     tick();
     assert.deepEqual(calls, [4]);
-    answer();
+    // The server is slow: the timer has moved on, the pet isn't in the list yet.
+    game.daily = 23 * HOUR;
+    tick();
+    assert.deepEqual(calls, [4], "the wish waits");
+    game.pets = [...game.pets, "47,0,0,0"];
     tick();
     assert.deepEqual(calls, [4, 5]);
+    assert.equal(status(), "Pulled Baby Boa 0m ago.");
+    await turnOff();
+
+    // A wish that gives no pet holds the next pull a minute at most.
+    await fresh({ daily: HOUR, wish: 0, event: true });
+    await turnOn();
+    tick();
+    assert.deepEqual(calls, [5]);
+    game.wish = 23 * HOUR;
+    game.daily = 0;
+    tick();
+    assert.deepEqual(calls, [5]);
+    later(2 * MINUTE);
+    tick();
+    assert.deepEqual(calls, [5, 4]);
     await turnOff();
 });

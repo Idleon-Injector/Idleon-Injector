@@ -10,6 +10,10 @@ exports.cheatConfig = {
     steamachieve: true, // Allows unlocking Steam achievements
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
     automation: {
+        pets: [
+            { id: "daily", on: true },
+            { id: "wish", on: true },
+        ], // Automation: what Pets pulls, { id: "daily" or "wish", on }; the daily pull's box: "legacy" for Legacy, left out for the current set.
         gaming: [], // Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, save true is "Save for it".
         gamingSaving: 10, // Automation: while Gaming saves for an upgrade, it keeps (100 − this)% of its cost, and only what is above that buys the others.
         gamingAutoHarvest: true, // Automation: while Gaming is open, harvest a full garden, leaving the plant types locked on the Mutation tab.
