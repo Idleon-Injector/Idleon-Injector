@@ -90,8 +90,10 @@ test(
         t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
         const name = "InjectCheatsUI-Linux.tar.gz";
         writeTree(dir, allowedFiles(name));
-        const binary = (script) =>
-            fs.writeFileSync(join(dir, "InjectCheatsUI-linux"), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+        const binary = (script) => {
+            fs.writeFileSync(join(dir, "InjectCheatsUI-linux"), `#!/bin/sh\n${script}\n`);
+            fs.chmodSync(join(dir, "InjectCheatsUI-linux"), 0o755);
+        };
 
         binary('[ "$*" = --self-check ] && [ -f cheats.js ] && [ -f config.js ]');
         selfCheck(pack(name, dir, join(dir, "out")), name);
