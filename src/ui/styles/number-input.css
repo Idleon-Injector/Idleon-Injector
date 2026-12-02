@@ -44,6 +44,9 @@ input[type="number"] {
     width: 0;
     min-width: 3ch;
     padding: 0 4px;
+    /* The field is the box's whole height: a click above or below the text still lands in it. One that missed left
+       the next digit to the menu's number keys, which changed the page (a player couldn't edit a Settings field). */
+    align-self: stretch;
 }
 
 /* The field keeps the height its old square − / + gave it. */
