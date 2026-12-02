@@ -129,7 +129,10 @@ function attach(name) {
     const cdp_port = getCdpPort();
 
     return new Promise((resolve, reject) => {
-        const idleon = spawn(name, [`--remote-debugging-port=${cdp_port}`]);
+        // Its stdout is never read, so it isn't piped: once a pipe nobody reads fills up, the game's main process
+        // blocks on its next log line and stops answering, the window's X included, until the injector exits.
+        // stderr stays piped: it says where DevTools listens, and its listener keeps reading it.
+        const idleon = spawn(name, [`--remote-debugging-port=${cdp_port}`], { stdio: ["ignore", "ignore", "pipe"] });
         let resolved = false;
 
         idleon.stderr.on("data", (data) => {
@@ -196,14 +199,16 @@ async function autoAttachLinux(timeout = DEFAULT_TIMEOUT) {
     log.info("Launching Idleon via Steam");
     const args = ["-applaunch", IDLEON_APP_ID.toString(), `--remote-debugging-port=${cdp_port}`];
 
+    // stdout isn't read, so it isn't piped (a full pipe blocks the writer); stderr is read for a failure's message, and
+    // only its start is kept, as Steam goes on writing to it for the whole session.
     const child = spawn(steamCmd, args, {
         detached: true,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["ignore", "ignore", "pipe"],
     });
 
     let stderr = "";
     child.stderr.on("data", (data) => {
-        stderr += data.toString();
+        if (stderr.length < 16384) stderr += data.toString();
     });
 
     try {
