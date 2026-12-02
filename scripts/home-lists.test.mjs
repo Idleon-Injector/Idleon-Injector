@@ -152,8 +152,9 @@ test("a row with keyboard focus keeps its part when its cheat turns on elsewhere
     active.listeners.focusin({ target: { closest: () => ({ dataset: { cheat: OFF } }) } });
     const states = store.data.activeCheatStates;
     try {
+        const before = countOf(active);
         store.data.activeCheatStates = { ...states, godlike: { ...states.godlike, food: true } };
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await until(() => countOf(active) !== before, "Active's count to see it on");
         assert.deepEqual(partsOf(active)[1], [OFF], "it stays under its line while it has focus");
         // Tabbed out of the list.
         active.matches = () => false;
@@ -164,6 +165,42 @@ test("a row with keyboard focus keeps its part when its cheat turns on elsewhere
         store.data.activeCheatStates = states;
         delete active.matches;
         delete globalThis.document.hasFocus;
+    }
+});
+
+// CodeRabbit on #413: focus that enters a row while Active waits (stacked, the pointer in Pinned) keeps the part the
+// row shows, not its cheat's part now.
+test("a row focused while Active waits keeps the part it shows once the wait ends", async () => {
+    await reset();
+    await saveConfigPart(() => ({ startupCheats: [OFF] }));
+    moveOn();
+    await until(() => partsOf(active)[1]?.includes(OFF), "the off cheat that autostarts, under its line");
+    const states = store.data.activeCheatStates;
+    active.offsetTop = 0;
+    pinned.offsetTop = 400;
+    try {
+        pinned.listeners.pointerenter();
+        // Turned on elsewhere while Active waits, with another cheat whose arrival shows when Active places again.
+        store.data.activeCheatStates = {
+            ...states,
+            godlike: { ...states.godlike, food: true },
+            w1: { ...states.w1, anvil: true },
+        };
+        assert.deepEqual(partsOf(active)[1], [OFF], "held while the pointer is in Pinned");
+        active.listeners.focusin({ target: { closest: () => ({ dataset: { cheat: OFF } }) } });
+        pinned.listeners.pointerleave();
+        await until(() => partsOf(active)[0].includes("w1 anvil"), "Active to place its rows again");
+        assert.deepEqual(partsOf(active)[1], [OFF], "the focused row stays where it was shown");
+        active.matches = () => false;
+        globalThis.document.hasFocus = () => true;
+        active.listeners.focusout({ relatedTarget: null });
+        await until(() => partsOf(active)[0].includes(OFF), "the row to move up once focus left");
+    } finally {
+        store.data.activeCheatStates = states;
+        delete active.matches;
+        delete globalThis.document.hasFocus;
+        delete active.offsetTop;
+        delete pinned.offsetTop;
     }
 });
 

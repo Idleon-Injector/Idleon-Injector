@@ -366,14 +366,18 @@ test("Perfect equipped asks in the tray, rebuilds the gear as one action, and Un
 // #336: History named Perfect equipped after the loadout picked at the time ("Rare Drops … on Lumi_Main · Perfect
 // equipped"); it rebuilds the gear worn, so it names the character alone.
 test("Perfect equipped is named in History by the character, not the loadout picked", async () => {
-    await settle();
     // The change log names a press after the nearest data-change-label above it, then the button's words.
-    let node = realButton(page, "Perfect equipped");
-    while (node && !("data-change-label" in node.attributes)) node = node.parentNode;
-    assert.equal(attrOf(node, "data-change-label"), "Lumi_Main");
-    node = realButton(page, "Equip");
-    while (node && !("data-change-label" in node.attributes)) node = node.parentNode;
-    assert.match(attrOf(node, "data-change-label"), / on Lumi_Main$/, "Equip still names its loadout");
+    const labelAbove = (label) => {
+        let node = realButton(page, label);
+        while (node && !("data-change-label" in node.attributes)) node = node.parentNode;
+        return node ? attrOf(node, "data-change-label") : undefined;
+    };
+    await until(
+        () => labelAbove("Perfect equipped") !== undefined && / on /.test(labelAbove("Equip") ?? ""),
+        "both buttons, under their labels, with the preview in"
+    );
+    assert.equal(labelAbove("Perfect equipped"), "Lumi_Main");
+    assert.match(labelAbove("Equip"), / on Lumi_Main$/, "Equip still names its loadout");
 });
 
 // #336: the Food section's line gave the stacks of the gear worn now; it gives the ones the loadout's food gets.
