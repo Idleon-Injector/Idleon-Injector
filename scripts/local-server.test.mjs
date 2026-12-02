@@ -77,6 +77,31 @@ test("over ::1 the server answers with the same checks as over 127.0.0.1", { ski
     assert.equal(await send("/", { address: "::1", headers: { Host: `evil.example:${port}` } }), 403);
 });
 
+test("closing the server stops ::1 at once and waits for its connections", { skip: noIpv6 }, async () => {
+    const router = createWebServer({ enableUI: true });
+    let arrived;
+    const inFlight = new Promise((resolve) => (arrived = resolve));
+    router.get("/api/slow", () => arrived()); // never answers
+    const closing = await startServer(router, 0);
+    const to = closing.address().port;
+    const open = net.connect(to, "::1", () => open.write(`GET /api/slow HTTP/1.1\r\nHost: localhost:${to}\r\n\r\n`));
+    await inFlight;
+    let closed = false;
+    const done = new Promise((resolve) => closing.close(() => resolve((closed = true))));
+    const refused = await new Promise((resolve) =>
+        net
+            .connect(to, "::1", function () {
+                this.destroy();
+                resolve(false);
+            })
+            .on("error", () => resolve(true))
+    );
+    assert.equal(refused, true, "no new ::1 connection once closing");
+    assert.equal(closed, false, "the callback waits for the open ::1 connection");
+    open.destroy();
+    await done;
+});
+
 test("a taken ::1 address doesn't stop the server; it answers on 127.0.0.1", { skip: noIpv6 }, async () => {
     const blocker = net.createServer();
     await new Promise((resolve) => blocker.listen(0, "::1", resolve));
