@@ -192,6 +192,9 @@ export function injectWebUI() {
     uiIframe = document.createElement("iframe");
     uiIframe.id = "cheat-ui-frame";
     uiIframe.title = "Cheats";
+    // Web, Chrome 142+: lets the frame reach localhost. The injector grants it at start; if that grant didn't take,
+    // Chrome asks the player instead of blocking the menu without a word. Older browsers ignore the names.
+    uiIframe.allow = "local-network-access; loopback-network";
 
     toggleBtn = document.createElement("button");
     toggleBtn.id = "cheat-ui-toggle";
