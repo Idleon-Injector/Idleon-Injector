@@ -53,6 +53,9 @@ const TOKEN_PATH = "OptionsListAccount[606]";
 // many times (about 6 s), before it says the game didn't take it.
 const FOLLOWER_WAIT_MS = 250;
 const FOLLOWER_TRIES = 24;
+// The game may still answer an ask after the page stopped waiting for it (the wait ran out, or a newer pick took
+// over): the page reads the follower once more this long after.
+const FOLLOWER_LATE_MS = 3000;
 
 // Pets whose Pets+ the game breaks. Checked in the game's code 2026-11-21: Spirit Reindeer's bonus only counts at
 // exactly its Normal value, so Pets+ leaves the Gold Ball Shop at 1x. Mr Pig and Rift Hivemind work well enough now.
@@ -477,8 +480,8 @@ const CompanionsTab = () => {
     const followerReason = van.state("");
     // Goes up with each pick: an answer for an older pick is dropped, so the line shows the newest one.
     let followerPicks = 0;
-    // Picks still saving. While an earlier one may still land, a pick of the follower shown now isn't a pick of nothing.
-    let followerSaving = 0;
+    // The last pick's run: a pick starts once the one before it ended, so what it reads is after that one's save.
+    let followerQueue = Promise.resolve();
     const readGameFollower = async (pick = followerPicks) => {
         const id = (await readComputed("companions", "follower")) ?? null;
         if (pick === followerPicks) gameFollower.val = id;
@@ -503,35 +506,37 @@ const CompanionsTab = () => {
         const changed = () => new Error("The companion cheat changed. Try again.");
         // Where the player saw the pick go: the cheat (on) or the game (off). It never goes to the other one.
         const shownCheat = cheatEnabled.val;
-        followerSaving++;
-        return followerWrite
-            .run(
-                async () => {
-                    followerReason.val = "";
-                    // The cheat and the follower as they are now: either may have changed since the page read them.
-                    await Promise.all([readSelection(undefined, isNewest), readGameFollower(pick)]);
+        const before = followerQueue;
+        const run = followerWrite.run(
+            async () => {
+                await before;
+                if (!isNewest()) return { cancelled: true };
+                followerReason.val = "";
+                // The cheat and the follower as they are now: either may have changed since the page read them.
+                await Promise.all([readSelection(undefined, isNewest), readGameFollower(pick)]);
+                if (!isNewest()) return { cancelled: true };
+                // The read just now already shows the line in the cheat's new state.
+                if (cheatEnabled.val !== shownCheat) throw changed();
+                if (followerOf() === id) return { cancelled: true };
+                if (cheatEnabled.val) {
+                    // The cheat's pick lives in the config, so it lasts across restarts; the game's follower stays.
+                    const { result, config } = await saveConfigPart(() => ({
+                        cheatConfig: { w1: { companion: { current: String(id) } } },
+                    }));
+                    if (result.message.includes("kept its old settings")) throw new Error(result.message);
+                    await readSelection(config, isNewest);
                     if (!isNewest()) return { cancelled: true };
-                    // The read just now already shows the line in the cheat's new state.
-                    if (cheatEnabled.val !== shownCheat) throw changed();
-                    if (followerOf() === id && followerSaving === 1) return { cancelled: true };
-                    if (cheatEnabled.val) {
-                        // The cheat's pick lives in the config, so it lasts across restarts; the game's follower stays.
-                        const { result, config } = await saveConfigPart(() => ({
-                            cheatConfig: { w1: { companion: { current: String(id) } } },
-                        }));
-                        if (result.message.includes("kept its old settings")) throw new Error(result.message);
-                        await readSelection(config, isNewest);
-                        if (!isNewest()) return { cancelled: true };
-                        // Turned off meanwhile: the saved pick isn't the pet that follows.
-                        if (!cheatEnabled.val) throw changed();
-                        if (configFollower.val !== id) throw new Error("Couldn't save. Try again.");
-                        return undefined;
-                    }
-                    await executeCheatAction(`w1 follower ${id}`).catch((error) => {
-                        throw new Error(
-                            error.message === "You don't own that pet." ? error.message : "Couldn't save. Try again."
-                        );
-                    });
+                    // Turned off meanwhile: the saved pick isn't the pet that follows.
+                    if (!cheatEnabled.val) throw changed();
+                    if (configFollower.val !== id) throw new Error("Couldn't save. Try again.");
+                    return undefined;
+                }
+                await executeCheatAction(`w1 follower ${id}`).catch((error) => {
+                    throw new Error(
+                        error.message === "You don't own that pet." ? error.message : "Couldn't save. Try again."
+                    );
+                });
+                try {
                     // Turned on meanwhile: the command kept the pick in the injector instead of asking the game.
                     await readSelection(undefined, isNewest);
                     if (!isNewest()) return { cancelled: true };
@@ -543,17 +548,29 @@ const CompanionsTab = () => {
                         if ((await readGameFollower(pick)) === id) return undefined;
                     }
                     throw new Error("The game didn't take it. Try again.");
-                },
-                {
-                    // The line shows what the game and the config hold now: a failed save may still have landed.
-                    onError: (error) => {
-                        if (!isNewest()) return;
-                        followerReason.val = error.message || "Couldn't save. Try again.";
-                        void Promise.all([readGameFollower(pick), readSelection(undefined, isNewest)]).catch(() => {});
-                    },
+                } finally {
+                    // The ask may still land after this: the line shows what the game ends up with, and a late
+                    // answer to this pick takes back its "didn't take it".
+                    setTimeout(async () => {
+                        const late = await readGameFollower().catch(() => undefined);
+                        if (isNewest() && late === id && followerWrite.status.val === "error") {
+                            followerReason.val = "";
+                            followerWrite.clearStatus();
+                        }
+                    }, FOLLOWER_LATE_MS);
                 }
-            )
-            .finally(() => followerSaving--);
+            },
+            {
+                // The line shows what the game and the config hold now: a failed save may still have landed.
+                onError: (error) => {
+                    if (!isNewest()) return;
+                    followerReason.val = error.message || "Couldn't save. Try again.";
+                    void Promise.all([readGameFollower(pick), readSelection(undefined, isNewest)]).catch(() => {});
+                },
+            }
+        );
+        followerQueue = run;
+        return run;
     };
 
     // The follower's picture beside its name, when the game hands pictures over; it moves while the pointer is on it.

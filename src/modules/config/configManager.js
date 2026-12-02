@@ -275,11 +275,28 @@ function pullGameConfig(gameBridge, cheatConfig) {
     return (saving = saving.then(pull, pull));
 }
 
+// What saves wrote that the running game refused to take: the game still holds its old values, which a read of the
+// game would merge back over the saved ones. A value leaves once the game holds it (taken by a later save, or
+// injected again).
+const refusedByGame = {};
+// Drops from `values` each setting `held` holds the same; returns whether any is left.
+const dropHeld = (values, held) => {
+    for (const key of Object.keys(values)) {
+        const value = values[key];
+        const nested = value && typeof value === "object" && !Array.isArray(value) && !(value instanceof RegExp);
+        if (nested ? !dropHeld(value, held?.[key]) : isDeepStrictEqual(plain(value), plain(held?.[key])))
+            delete values[key];
+    }
+    return Object.keys(values).length > 0;
+};
+
 async function readGameConfig(gameBridge, cheatConfig) {
     try {
         const result = await gameBridge.callHelper("readCheatConfig");
         if (result.error || typeof result.value !== "string") return false;
-        deepMerge(cheatConfig, reviveRegExps(dropEmptyObjects(JSON.parse(result.value))));
+        const fromGame = reviveRegExps(dropEmptyObjects(JSON.parse(result.value)));
+        deepMerge(cheatConfig, fromGame);
+        if (dropHeld(refusedByGame, fromGame)) deepMerge(cheatConfig, deepClone(refusedByGame));
         return true;
     } catch (error) {
         log.debug(`Could not read the game's config: ${error.message}`);
@@ -379,6 +396,9 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
         log.debug(`The game didn't take the saved settings: ${error.message}`);
         return { gameApplied: false, contextLost: true };
     });
+    // The game holds what it took; what it refused stays the saved value on the next read of the game.
+    if (game.gameApplied) dropHeld(refusedByGame, parsedUiCheatConfig);
+    else if (!game.contextLost) deepMerge(refusedByGame, deepClone(parsedUiCheatConfig));
     return { brokenFileKeptAs, game };
 }
 

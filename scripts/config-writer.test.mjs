@@ -264,6 +264,42 @@ test("a save the running game refuses is still written, and says the game kept i
     assert.match(readFileSync(join(dir, "config.custom.js"), "utf8"), /islands: "d"/);
 });
 
+test("a read after a save the running game refused shows what the file holds, until the game holds it", async (t) => {
+    const dir = useInstall(t);
+    const { config } = start();
+    const router = new TinyRouter();
+    let held = { w1: { companion: { current: "11" } }, unlock: { islands: "x" } };
+    const game = {
+        callHelper: async () => ({ value: JSON.stringify(held) }),
+        isAttached: async () => true,
+        updateConfig: async () => ({ value: "Error: The game is busy" }),
+    };
+    loadCommonJs("src/modules/server/routes/config.js", { "../../config/configManager": config }).setupConfigRoutes(
+        router,
+        game,
+        { cheatConfig: config.getCheatConfig(), startupCheats: config.getStartupCheats() }
+    );
+    const save = (cheatConfig) => request(router, "POST", "/api/config/save", { cheatConfig });
+    const read = async () => (await request(router, "GET", "/api/config")).body.cheatConfig;
+
+    assert.match((await save({ w1: { companion: { current: "10" } } })).body.message, /kept its old settings/);
+    assert.match(readFileSync(join(dir, "config.custom.js"), "utf8"), /current: "10"/);
+    // The game still holds 11; the read shows the 10 the file holds, and the game's other settings as before.
+    held.unlock.islands = "y";
+    assert.equal((await read()).w1.companion.current, "10");
+    assert.equal((await read()).unlock.islands, "y");
+    // A save the game takes ends it for what it sent; the refused follower still reads as saved.
+    game.updateConfig = async () => ({ value: "ok" });
+    await save({ unlock: { islands: "z" } });
+    held.unlock.islands = "z";
+    assert.equal((await read()).w1.companion.current, "10");
+    // Once the game holds the saved value (it was injected again), its own later changes come through again.
+    held = { w1: { companion: { current: "10" } }, unlock: { islands: "z" } };
+    await read();
+    held.w1.companion.current = "12";
+    assert.equal((await read()).w1.companion.current, "12");
+});
+
 // Review of #127: a config read during a save's game update merged the game's old value over the one just saved,
 // and the next partial save wrote that old value to the file.
 test("a config read while a save updates the game keeps the saved value, in the injector and the file", async (t) => {
