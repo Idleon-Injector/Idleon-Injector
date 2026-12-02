@@ -6,6 +6,7 @@
  * failing `npm test`. When you fix a bug, delete its entry: the test then has to pass like any other.
  */
 import assert from "node:assert/strict";
+import { createHook, executionAsyncResource } from "node:async_hooks";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -234,25 +235,44 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
  * - A timeout (a ✓ that fades, an Undo offered for 10 s) doesn't keep the file open after its last test. It still
  *   fires on time, and nothing cancels it: one timer of the harness keeps the process up while a test runs instead.
  * - What the menu (src/ui) logs about a failure it handled (a refused save, a dropped request), which most tests set
- *   up on purpose, is printed only when the test it came in fails, so a failure's own log stays beside it. Anything
- *   else logs at once, as before.
+ *   up on purpose, is printed only when the test that started the work fails, so a failure's own log stays beside it.
+ *   A test's result is final only once its own after hooks ran too (they run after afterEach), so its lines wait for
+ *   the next test or the file's end. A line that comes later still (a request still running) is printed then, under
+ *   that test's name, if that test failed. Anything else logs at once, as before.
  * The hooks go on the file's root when this module loads, not on a test.
  */
-const uiLogs = [];
+const uiLogs = new Map(); // test -> its lines, until its result is final
+const testsEnded = new Set(); // afterEach ran; its after hooks may still fail it
+const testsFinal = new Set();
+const testOf = Symbol("test");
+let currentTest = null;
 const inTestFile = /\.test\.mjs$/.test(process.argv[1] ?? "");
-const flushUiLogs = (show) => uiLogs.splice(0).forEach((write) => show && write());
+const settleUiLogs = () => {
+    for (const t of testsEnded) {
+        testsFinal.add(t);
+        for (const write of uiLogs.get(t) ?? []) if (!t.passed) write();
+        uiLogs.delete(t);
+    }
+    testsEnded.clear();
+};
 if (inTestFile) {
     const [setIntervalReal, clearIntervalReal] = [globalThis.setInterval, globalThis.clearInterval];
     let running = 0;
     let keepUp;
-    beforeEach(() => {
+    beforeEach((t) => {
         if (running++ === 0) keepUp = setIntervalReal(() => {}, 60_000);
+        settleUiLogs();
+        currentTest = t;
     });
     afterEach((t) => {
         if (--running === 0) clearIntervalReal(keepUp);
-        flushUiLogs(!t.passed);
+        currentTest = null;
+        testsEnded.add(t);
     });
-    after(() => flushUiLogs(true));
+    after(() => {
+        settleUiLogs();
+        uiLogs.forEach((writes) => writes.forEach((write) => write()));
+    });
 }
 let uiContained = false;
 function containUi() {
@@ -264,12 +284,21 @@ function containUi() {
         timer?.unref?.();
         return timer;
     };
+    // Work keeps the test that started it: each async resource (a promise, a timer) takes its creator's test.
+    // ponytail: an init hook on every async resource, in UI test files only; AsyncLocalStorage can't be set per test.
+    createHook({
+        init(asyncId, type, triggerAsyncId, resource) {
+            resource[testOf] = executionAsyncResource()[testOf] ?? currentTest;
+        },
+    }).enable();
     for (const level of ["error", "warn"]) {
         const write = console[level].bind(console);
         console[level] = (...args) => {
             const caller = new Error().stack.split("\n")[2] ?? "";
-            if (caller.includes("/src/ui/")) uiLogs.push(() => write(...args));
-            else write(...args);
+            const test = executionAsyncResource()[testOf] ?? currentTest;
+            if (!caller.includes("/src/ui/") || !test) write(...args);
+            else if (!testsFinal.has(test)) uiLogs.set(test, [...(uiLogs.get(test) ?? []), () => write(...args)]);
+            else if (!test.passed) write(`(late, from the failed test "${test.fullName}")`, ...args);
         };
     }
 }
