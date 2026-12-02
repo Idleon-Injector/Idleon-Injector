@@ -11,7 +11,7 @@
 
 import { behavior, cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, inMap, nextGoal } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, inMap, moneyToBuy, nextGoal } from "./engine.js";
 
 /** Essence colours in Summon[2] order. */
 export const ESSENCES = ["white", "green", "yellow", "blue", "purple", "red", "cyan", "teal"];
@@ -106,20 +106,60 @@ function buyable(colour) {
 
 const saving = (colour) => cheatConfig.automation.summoningSaving[colour];
 
+/**
+ * A colour's scan asks the game's cost function for each of its switched-on upgrades (about 1 ms a colour), so a
+ * colour that can't buy is skipped: its gate holds the essence its last scan needed and the board as that scan saw it.
+ * A buy, a player's level, a settings save, a saving % change or Muddah's lore unlock opens every gate. Other systems
+ * lower costs without any of those (sushi, jelly, arcane, menagerie, the character's talent), so one colour a tick
+ * whose scan is older than REFRESH_MS is scanned again anyway.
+ */
+const REFRESH_MS = 30000;
+let gates = [];
+const boardNow = (colour, lore) => ({
+    settings: cheatConfig.automation.summoning,
+    saving: saving(colour),
+    bought,
+    levels: gga.Summon[0].reduce((sum, lv) => sum + Number(lv), 0),
+    lore,
+});
+const sameBoard = (a, b) =>
+    a.settings === b.settings &&
+    a.saving === b.saving &&
+    a.bought === b.bought &&
+    a.levels === b.levels &&
+    a.lore === b.lore;
+
 export const startSummoning = () => {
     bought = 0;
+    gates = [];
 };
 
-/** One tick: each colour buys what qualifies with its own essence and saving %. */
+/** One tick: each colour that can buy buys what qualifies with its own essence and saving %. */
 export function runSummoning() {
     if (!inMap() || waiting()) return;
-    ESSENCES.forEach((_, colour) =>
-        buyCheapestFirst(
-            () => buyable(colour),
+    const now = Date.now();
+    // Muddah's row unlocks with a lore flag, not a level; asked only while it is switched on, as buyable() does.
+    const lore =
+        cheatConfig.automation.summoning.some((entry) => String(entry.id) === "71" && entry.on) && unlocked(71);
+    let refreshed = false;
+    ESSENCES.forEach((_, colour) => {
+        const gate = gates[colour];
+        if (gate && gga.Summon[2][colour] < gate.needed && sameBoard(gate, boardNow(colour, lore))) {
+            if (refreshed || now - gate.scannedAt < REFRESH_MS) return;
+            refreshed = true;
+        }
+        let items = [];
+        const buys = buyCheapestFirst(
+            () => (items = buyable(colour)),
             () => gga.Summon[2][colour],
             saving(colour)
-        )
-    );
+        );
+        // At the 100-buy cap, items is the list from before the last buy, so it can't say what the colour needs.
+        gates[colour] =
+            buys === 100
+                ? undefined
+                : { ...boardNow(colour, lore), needed: moneyToBuy(items, saving(colour)), scannedAt: now };
+    });
 }
 
 export function summoningStatus() {

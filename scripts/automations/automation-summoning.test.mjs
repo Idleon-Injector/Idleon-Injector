@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadCommonJs, loadGame } from "../known-bugs/index.mjs";
 
-mock.timers.enable({ apis: ["setInterval"] });
+mock.timers.enable({ apis: ["setInterval", "Date"] });
 const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
@@ -376,5 +376,179 @@ test("a config file's picks, a plain list like Shops', load through the injector
     second();
     assert.equal(gga.Summon[0][1], 2, "Cheap_Seed buys up to its stop-at");
     assert.equal(automation().status, "Buying 1 upgrade; 2 levels bought since it started");
+    await cheat("automation summoning", false);
+});
+
+// A tick asks the game's cost function only for colours that can buy (#3.0.1 measurement: 7.7 ms a tick otherwise).
+const countCosts = (summon) => {
+    const real = summon._customBlock_Summoning;
+    const asked = Array(8).fill(0);
+    summon._customBlock_Summoning = (kind, i, ...rest) => {
+        if (kind === "UpgCost") asked[gga.CustomLists.h.SummonUPG[i][2]]++;
+        return real(kind, i, ...rest);
+    };
+    return () => asked.splice(0, 8, ...Array(8).fill(0));
+};
+
+test("a colour that can't afford anything costs no cost calls until it can, then buys at once", async () => {
+    const { summon } = setBoard();
+    const asked = countCosts(summon);
+    gga.Summon[0][4] = 1; // green is open
+    gga.Summon[2][WHITE] = 0;
+    gga.Summon[2][GREEN] = 2;
+    setPicks([
+        { id: "1", on: true },
+        { id: "9", on: true },
+        { id: "10", on: true },
+    ]);
+    await cheat("automation summoning", true);
+    second();
+    assert.deepEqual(asked().slice(0, 2), [1, 2], "the first tick scans each colour once");
+    for (let i = 0; i < 5; i++) second();
+    assert.deepEqual(asked(), Array(8).fill(0), "Cheap_Seed (1) and Green_Leaf (3) are out of reach: no cost calls");
+
+    gga.Summon[2][GREEN] = 3; // exactly Green_Leaf's cost
+    second();
+    assert.equal(gga.Summon[0][10], 1, "buys on the first tick it can");
+    assert.equal(asked()[WHITE], 0, "white stays skipped");
+    gga.Summon[2][WHITE] = 1;
+    second();
+    assert.equal(gga.Summon[0][1], 1);
+    await cheat("automation summoning", false);
+});
+
+test("a goal's saving % sets when a colour may buy again", async () => {
+    const { summon } = setBoard();
+    const asked = countCosts(summon);
+    gga.Summon[2][WHITE] = 29;
+    // Familiar (100) is the goal; 70% saving keeps 30, so Cheap_Seed (1) needs 31 white essence.
+    setPicks(
+        [
+            { id: "2", on: true, save: true },
+            { id: "1", on: true },
+        ],
+        { white: 70 }
+    );
+    await cheat("automation summoning", true);
+    second();
+    asked();
+    gga.Summon[2][WHITE] = 30;
+    second();
+    assert.equal(asked()[WHITE], 0, "30 can't buy anything");
+    gga.Summon[2][WHITE] = 31;
+    second();
+    assert.equal(gga.Summon[0][1], 1, "31 buys Cheap_Seed and keeps the 30");
+    assert.equal(gga.Summon[2][WHITE], 30);
+    await cheat("automation summoning", false);
+});
+
+test("a settings save, the player's own level or a lower cost from elsewhere opens a skipped colour", async () => {
+    const { summon } = setBoard();
+    const asked = countCosts(summon);
+    gga.Summon[2][WHITE] = 4;
+    setPicks([{ id: "4", on: true }]); // Green_Summoning, 50
+    await cheat("automation summoning", true);
+    second();
+    second();
+    assert.equal(asked()[WHITE], 1);
+
+    setPicks([
+        { id: "4", on: true },
+        { id: "1", on: true },
+    ]); // Cheap_Seed, 1
+    second();
+    assert.equal(gga.Summon[0][1], 2, "a new pick buys on the next tick (1, then 2)");
+    assert.equal(gga.Summon[2][WHITE], 1);
+
+    gga.Summon[0][1] = 0; // the player's own change to a level, here back to 0
+    second();
+    assert.equal(gga.Summon[0][1], 1, "seen on the next tick");
+
+    // Another system halves every cost: no level, pick or saving changed, so the scan every 30 s finds it.
+    asked();
+    const real = summon._customBlock_Summoning;
+    summon._customBlock_Summoning = (kind, i, ...rest) =>
+        kind === "UpgCost" ? real(kind, i, ...rest) / 2 : real(kind, i, ...rest);
+    gga.Summon[2][WHITE] = 1; // level 2 cost 2, now 1
+    for (let i = 0; i < 28; i++) second();
+    assert.equal(gga.Summon[0][1], 1, "still waiting");
+    second();
+    second();
+    assert.equal(gga.Summon[0][1], 2, "Cheap_Seed's level 2 at half price (1)");
+    await cheat("automation summoning", false);
+});
+
+test("only one skipped colour a tick is scanned again for lower costs", async () => {
+    const { summon } = setBoard();
+    const asked = countCosts(summon);
+    gga.Summon[0][4] = 1;
+    gga.Summon[2] = [0, 0, 0, 0, 0, 0, 0, 0];
+    setPicks([
+        { id: "1", on: true },
+        { id: "9", on: true },
+        { id: "10", on: true },
+    ]);
+    await cheat("automation summoning", true);
+    second();
+    asked();
+    for (let i = 0; i < 29; i++) second();
+    assert.deepEqual(asked().slice(0, 2), [0, 0]);
+    second();
+    assert.deepEqual(asked().slice(0, 2), [1, 0], "white first");
+    second();
+    assert.deepEqual(asked().slice(0, 2), [0, 2], "then green");
+    await cheat("automation summoning", false);
+});
+
+test("catch-up still buys up to 100 levels a tick", async () => {
+    const { summon } = setBoard();
+    const real = summon._customBlock_Summoning;
+    summon._customBlock_Summoning = (kind, i, ...rest) => (kind === "UpgCost" && i === 1 ? 1 : real(kind, i, ...rest));
+    gga.Summon[2][WHITE] = 250;
+    setPicks([{ id: "1", on: true }]);
+    await cheat("automation summoning", true);
+    second();
+    assert.equal(gga.Summon[0][1], 100);
+    second();
+    assert.equal(gga.Summon[0][1], 200);
+    second();
+    assert.equal(gga.Summon[0][1], 250);
+    assert.equal(gga.Summon[2][WHITE], 0);
+    await cheat("automation summoning", false);
+});
+
+test("a saved goal finished by the 100th buy of a tick doesn't hold up the next tick", async () => {
+    const { summon } = setBoard();
+    const real = summon._customBlock_Summoning;
+    summon._customBlock_Summoning = (kind, i, ...rest) =>
+        kind === "UpgCost" && (i === 1 || i === 5) ? (i === 5 ? 100 : 1) : real(kind, i, ...rest);
+    gga.Summon[0][70] = 1; // opens Filler_5
+    gga.Summon[2][WHITE] = 10001;
+    setPicks([
+        { id: "5", on: true, save: true, stopAt: 100 }, // the goal, 100 each, bought 100 times
+        { id: "1", on: true }, // 1, waits behind the goal
+    ]);
+    await cheat("automation summoning", true);
+    second();
+    assert.deepEqual([gga.Summon[0][5], gga.Summon[0][1], gga.Summon[2][WHITE]], [100, 0, 1]);
+    second();
+    assert.equal(gga.Summon[0][1], 1, "the 1 left buys Cheap_Seed on the next tick");
+    await cheat("automation summoning", false);
+});
+
+test("Muddah's lore flag is only asked for while Muddah is switched on", async () => {
+    const { summon } = setBoard();
+    let asked = 0;
+    summon._customBlock_Spelunk = () => (asked++, 0);
+    setPicks([{ id: "1", on: true }]);
+    await cheat("automation summoning", true);
+    for (let i = 0; i < 3; i++) second();
+    assert.equal(asked, 0);
+    setPicks([
+        { id: "1", on: true },
+        { id: "71", on: true },
+    ]);
+    second();
+    assert.ok(asked > 0);
     await cheat("automation summoning", false);
 });

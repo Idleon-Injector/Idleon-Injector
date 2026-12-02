@@ -52,6 +52,14 @@ export function choosePurchase(items, money, saving) {
     return cheapest(items.filter((item) => !item.save && item.cost <= limit));
 }
 
+/** The least money at which choosePurchase picks one of these items; Infinity when none ever qualifies. */
+export function moneyToBuy(items, saving) {
+    const goal = nextGoal(items);
+    const other = cheapest(items.filter((item) => !item.save));
+    const keep = goal ? Math.max(0, (goal.cost * (100 - saving)) / 100) : 0;
+    return Math.min(goal ? goal.cost : Infinity, other ? other.cost + keep : Infinity);
+}
+
 /**
  * Buy until nothing qualifies, re-reading after every buy because one can change everything (resets).
  * @returns {number} how many buys it made
