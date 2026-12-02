@@ -26,6 +26,10 @@ jobs:
             - name: Run the check
               run: npm run check
 
+            # No build with a known high or critical advisory in a package players get (check.yml only warns).
+            - name: Audit the production packages
+              run: npm audit --omit=dev --audit-level=high
+
     build:
         needs: check
         strategy:

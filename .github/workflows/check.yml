@@ -26,6 +26,24 @@ jobs:
             - name: Run the check
               run: npm run check
 
+    # The packages players get (not the dev tools) against GitHub's advisories. Its own job, not part of the required
+    # check: a new advisory shows on every PR without blocking unrelated merges. The release build stops on it.
+    audit:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Audit the production packages
+              run: npm audit --omit=dev --audit-level=high
+
     # Stage 1 of the PR summary (stage 2 is pr-summary.yml, which comments). It runs the PR's code, so it gets only
     # this workflow's read-only token and no secrets, and hands stage 2 plain data as artifacts.
     summary:
