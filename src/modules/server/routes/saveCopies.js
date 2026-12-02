@@ -3,6 +3,7 @@ const { createLogger } = require("../../utils/logger");
 const { getRuntimePath } = require("../../utils/runtimePaths");
 const { diffSave, restoreWrites, writeCopy, listCopies, readCopy, pruneCopies } = require("../../saveCopies");
 const { normalizeReadValue, writeGamePaths } = require("./game");
+const { track } = require("../../shutdown");
 
 const log = createLogger("Save copies");
 
@@ -36,7 +37,8 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         if (!copy) return;
         if (copy.error) return warn(`The game saved, but its copy couldn't be made: ${copy.error}`);
         try {
-            const id = await writeCopy(dir, copy.time, copy.json);
+            // Tracked: if the game closes now, the injector waits for it (main.js); the game kept no other copy.
+            const id = await track(writeCopy(dir, copy.time, copy.json));
             warning = null;
             log.debug(`Save copy stored: ${id}`);
             const trimmed = await pruneCopies(dir);

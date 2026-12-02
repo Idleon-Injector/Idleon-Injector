@@ -2,6 +2,7 @@ const { execFileSync, spawn } = require("child_process");
 const { performUpdate } = require("./autoUpdater");
 const { checkForUpdates } = require("./updateChecker");
 const { createLogger } = require("./utils/logger");
+const { startUpdating } = require("./shutdown");
 const { version } = require("../../package.json");
 
 const log = createLogger("UpdateService");
@@ -12,8 +13,6 @@ const log = createLogger("UpdateService");
  * @param {string} target - Configured injection target
  */
 async function closeGameForUpdate(client, target) {
-    // main.js quits when the game closes; here the injector exits by itself once the updater has started.
-    client.removeAllListeners("disconnect");
     if ((target || "steam").toLowerCase() === "web") {
         try {
             await Promise.race([client.Browser.close(), new Promise((resolve) => setTimeout(resolve, 3000))]);
@@ -109,14 +108,19 @@ function createUpdater({
 
     return {
         check,
+        // A prepared update closes the game itself and exits once the updater has started, so from then on the game
+        // closing doesn't end the injector early (main.js, shutdown.js).
         async prepare() {
             const updateInfo = await check();
-            return updateInfo?.updateAvailable ? prepareRelease(updateInfo) : null;
+            const preparedUpdate = updateInfo?.updateAvailable ? await prepareRelease(updateInfo) : null;
+            if (preparedUpdate) startUpdating();
+            return preparedUpdate;
         },
         applyPrepared,
         async prepareAndExit(client, options, updateInfo) {
             log.info("Preparing update...");
             const preparedUpdate = await prepareRelease(updateInfo);
+            startUpdating();
             await applyPrepared(client, options, preparedUpdate);
         },
     };

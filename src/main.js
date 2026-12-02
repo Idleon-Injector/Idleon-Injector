@@ -18,6 +18,7 @@ const { createWebServer, startServer } = require("./modules/server/webServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
 const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
+const { isUpdating, settle } = require("./modules/shutdown");
 const { createLogger } = require("./modules/utils/logger");
 const { version } = require("../package.json");
 
@@ -215,9 +216,12 @@ async function main() {
 
         const { Runtime, Page } = client;
         // Closing the game closes the injector too: without the game there's nothing left for it to do. An update
-        // closes the game on purpose and exits by itself once the updater has started (updateService.js).
-        client.on("disconnect", () => {
+        // closes the game on purpose and exits by itself once the updater has started; a save copy on its way to
+        // disk gets to finish first (shutdown.js). The API's own disconnect cleanup still runs.
+        client.on("disconnect", async () => {
+            if (isUpdating()) return;
             log.info("The game closed, so the injector closes too.");
+            await settle(5000);
             process.exit(0);
         });
 
