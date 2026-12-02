@@ -310,7 +310,8 @@ async function attachToWeb() {
         `--user-data-dir=${userDataDir}`,
         "--no-first-run",
         "--no-default-browser-check",
-        "--remote-allow-origins=*",
+        // The injector's own connection sends no Origin; only the DevTools page the browser serves needs allowing.
+        `--remote-allow-origins=http://localhost:${cdpPort}`,
         "--site-per-process",
         "--disable-extensions",
         "--new-window",

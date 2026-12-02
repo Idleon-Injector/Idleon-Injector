@@ -79,7 +79,13 @@ function isOwnRequest(req, port) {
     if (host.hostname !== "localhost" && !net.isIP(host.hostname.replace(/^\[|\]$/g, ""))) return false;
     if (Number(host.port || 80) !== port) return false;
     const { origin } = req.headers;
-    return origin === undefined || origin === host.origin;
+    if (origin !== undefined && origin !== host.origin) return false;
+    // A picture or script on another site's page sends no Origin, but browsers say where a request comes from here
+    // (older ones send nothing and rely on the checks above). The game's own page opens the menu page in its frame,
+    // which counts as another site, so only that page may be opened from elsewhere.
+    const site = req.headers["sec-fetch-site"];
+    if (site === undefined || site === "same-origin" || site === "none") return true;
+    return req.headers["sec-fetch-mode"] === "navigate" && ["/", "/index.html"].includes(req.url.split("?")[0]);
 }
 
 /**
