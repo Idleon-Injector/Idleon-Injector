@@ -210,7 +210,10 @@ const CheatService = {
                 hasConfig ? Promise.resolve(null) : API.fetchConfig(),
             ]);
 
-            dataState.cheats = cheats || [];
+            // The list is replaced whole, never edited in place, so its ~9,500 cheats stay plain objects: as reactive
+            // ones, every scan of the list read thousands of states and, in a binding, kept each one as a dependency
+            // (Home froze for seconds on each menu open in 3.0.0).
+            dataState.cheats = vanX.noreactive(cheats || []);
 
             if (config) {
                 appState.config = config;
