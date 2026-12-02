@@ -39,13 +39,13 @@ before(async () => {
 after(() => new Promise((resolve) => server.close(resolve)));
 
 /** Send a raw HTTP request (fetch can't set Host or Origin) and return the status code. */
-function send(path, { method = "GET", headers = {}, body = "", port: to = port } = {}) {
+function send(path, { method = "GET", headers = {}, body = "", port: to = port, address = "127.0.0.1" } = {}) {
     const lines = [`${method} ${path} HTTP/1.1`, "Connection: close"];
     const all = { Host: `localhost:${to}`, ...headers };
     if (body) all["Content-Length"] = Buffer.byteLength(body);
     for (const [name, value] of Object.entries(all)) if (value !== null) lines.push(`${name}: ${value}`);
     return new Promise((resolve, reject) => {
-        const socket = net.connect(to, "127.0.0.1", () => socket.write(`${lines.join("\r\n")}\r\n\r\n${body}`));
+        const socket = net.connect(to, address, () => socket.write(`${lines.join("\r\n")}\r\n\r\n${body}`));
         let answer = "";
         socket.on("data", (chunk) => (answer += chunk));
         socket.on("end", () => resolve(Number(answer.split(" ")[1])));
@@ -63,6 +63,61 @@ test("the server listens on this computer only", () => {
     assert.equal(server.address().address, "127.0.0.1");
 });
 
+// Whether this computer has an IPv6 loopback at all (some Linux machines turn IPv6 off).
+const ipv6 = await new Promise((resolve) => {
+    const probe = net.createServer().once("error", () => resolve(false));
+    probe.listen(0, "::1", () => probe.close(() => resolve(true)));
+});
+const noIpv6 = ipv6 ? false : "this computer has no IPv6 loopback (::1)";
+
+test("over ::1 the server answers with the same checks as over 127.0.0.1", { skip: noIpv6 }, async () => {
+    assert.equal(await send("/", { address: "::1" }), 200, "the menu page over ::1");
+    assert.equal(await send("/api/echo", { ...json({ Origin: `http://localhost:${port}` }), address: "::1" }), 200);
+    assert.equal(await send("/api/echo", { ...json({ Origin: "https://evil.example" }), address: "::1" }), 403);
+    assert.equal(await send("/", { address: "::1", headers: { Host: `evil.example:${port}` } }), 403);
+});
+
+test("closing the server stops ::1 at once and waits for its connections", { skip: noIpv6 }, async () => {
+    const router = createWebServer({ enableUI: true });
+    let arrived;
+    const inFlight = new Promise((resolve) => (arrived = resolve));
+    router.get("/api/slow", () => arrived()); // never answers
+    const closing = await startServer(router, 0);
+    const to = closing.address().port;
+    const open = net.connect(to, "::1", () => open.write(`GET /api/slow HTTP/1.1\r\nHost: localhost:${to}\r\n\r\n`));
+    await inFlight;
+    let closed = false;
+    const done = new Promise((resolve) => closing.close(() => resolve((closed = true))));
+    const refused = await new Promise((resolve) =>
+        net
+            .connect(to, "::1", function () {
+                this.destroy();
+                resolve(false);
+            })
+            .on("error", () => resolve(true))
+    );
+    assert.equal(refused, true, "no new ::1 connection once closing");
+    assert.equal(closed, false, "the callback waits for the open ::1 connection");
+    open.destroy();
+    await done;
+});
+
+test("a taken ::1 address doesn't stop the server; it answers on 127.0.0.1", { skip: noIpv6 }, async () => {
+    const blocker = net.createServer();
+    await new Promise((resolve) => blocker.listen(0, "::1", resolve));
+    const taken = blocker.address().port;
+    try {
+        const v4 = await startServer(createWebServer({ enableUI: true }), taken);
+        try {
+            assert.equal(await send("/", { port: taken }), 200);
+        } finally {
+            await new Promise((resolve) => v4.close(resolve));
+        }
+    } finally {
+        await new Promise((resolve) => blocker.close(resolve));
+    }
+});
+
 test("the network setting opens the server to other devices, still behind the same checks", async () => {
     const lan = await startServer(createWebServer({ enableUI: true }), 0, null, { lan: true });
     try {
@@ -70,6 +125,7 @@ test("the network setting opens the server to other devices, still behind the sa
         const lanPort = lan.address().port;
         const status = await send("/", { port: lanPort, headers: { Host: `192.168.1.20:${lanPort}` } });
         assert.equal(status, 200, "a phone opening the PC's address");
+        if (ipv6) assert.equal(await send("/", { port: lanPort, address: "::1" }), 200, "localhost over ::1");
     } finally {
         await new Promise((resolve) => lan.close(resolve));
     }

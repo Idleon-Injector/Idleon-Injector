@@ -160,7 +160,23 @@ function startServer(router, port, wsConfig = null, { lan = false } = {}) {
                     initWebSocket(server, wsConfig.runtime, wsConfig.context, (req) => isOwnRequest(req, actualPort));
                 }
 
-                resolve(server);
+                // Browsers on Windows try localhost's IPv6 address (::1) first and only fall back to 127.0.0.1
+                // after 300 ms, so answer there too. The network setting's address already covers ::1.
+                if (lan) return resolve(server);
+                const loopback6 = net.createServer((socket) => server.emit("connection", socket));
+                // Closing the server stops both addresses at once, and its callback waits until both have drained.
+                const loopback6Closed = new Promise((done) => loopback6.once("close", done));
+                const close = server.close.bind(server);
+                server.close = (callback) => {
+                    loopback6.close();
+                    return close((err) => loopback6Closed.then(() => callback?.(err)));
+                };
+                loopback6
+                    .on("error", (err) => {
+                        log.debug(`Not listening on ::1 (${err.code || err.message}), only 127.0.0.1`);
+                        resolve(server);
+                    })
+                    .listen(actualPort, "::1", () => resolve(server));
             })
             .on("error", (err) => {
                 log.error("Web server failed to start:", err);
