@@ -303,6 +303,59 @@ test("cheat on: a pick the game didn't take says why, and the line shows what th
     }
 });
 
+// CodeRabbit on #389: the saved config isn't proof the game took it, so picking the refused pet again saves again.
+test("cheat on: a pick the game didn't take can be tried again", async () => {
+    await openPage(true);
+    const busy = "Configuration saved to config.custom.js. The running game kept its old settings (The game is busy)";
+    const stopBusy = onSave(() => {}, busy);
+    try {
+        await pick(root, "Frog");
+        assert.equal(saveState(root), busy);
+    } finally {
+        stopBusy();
+    }
+    let saves = 0;
+    const stop = onSave(() => saves++);
+    try {
+        await pick(root, "Frog");
+        assert.equal(saves, 1);
+        assert.equal(saveState(root), "saved");
+        assert.equal(followerName(root), "Frog");
+        // Taken now: picking it again asks nothing.
+        await pick(root, "Frog");
+        assert.equal(saves, 1);
+    } finally {
+        stop();
+    }
+});
+
+// CodeRabbit on #389: a pick waiting its turn kept its change-log action open, so a write the earlier pick made after
+// its awaits was logged apart from it, and that pick's Undo all missed it.
+test("a pick waiting its turn leaves the earlier pick's writes in one action", async () => {
+    const { lastBulkAction } = await importRepo("src/ui/services/changeLog.js");
+    const { writeVerified } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const ola = game.gga.OptionsListAccount;
+    const old = ola[253];
+    await openPage(true);
+    try {
+        const save = hold("POST", "/api/config/save");
+        const first = pick(root, "Frog");
+        await until(() => save.called, "the first pick's save");
+        const second = pick(root, "Bloque");
+        // Made while no action's code runs, as the first pick's own writes after its awaits are.
+        const offered = lastBulkAction.val;
+        await writeVerified("OptionsListAccount[253]", old + 1);
+        assert.equal(lastBulkAction.val, offered, "not an action of its own");
+        save.release();
+        await first;
+        assert.equal(lastBulkAction.val?.action.entries, 1, "the first pick's Undo all has it");
+        await second;
+        assert.equal(followerName(root), "Bloque");
+    } finally {
+        ola[253] = old;
+    }
+});
+
 test("no owned pet: the line says so and can't be opened; one owned pet is the only choice", async () => {
     const owned = fixture.companions;
     try {

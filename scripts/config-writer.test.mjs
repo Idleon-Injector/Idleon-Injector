@@ -300,6 +300,61 @@ test("a read after a save the running game refused shows what the file holds, un
     assert.equal((await read()).w1.companion.current, "12");
 });
 
+// CodeRabbit on #389: a refused value stayed held after a later save of another value that the game took.
+test("a save the game takes ends the hold on what it sent, whatever the refused value was", async (t) => {
+    useInstall(t);
+    const { config } = start();
+    const router = new TinyRouter();
+    const held = { w1: { companion: { current: "11" } } };
+    const game = {
+        callHelper: async () => ({ value: JSON.stringify(held) }),
+        isAttached: async () => true,
+        updateConfig: async () => ({ value: "Error: The game is busy" }),
+    };
+    loadCommonJs("src/modules/server/routes/config.js", { "../../config/configManager": config }).setupConfigRoutes(
+        router,
+        game,
+        { cheatConfig: config.getCheatConfig(), startupCheats: config.getStartupCheats() }
+    );
+    const save = (cheatConfig) => request(router, "POST", "/api/config/save", { cheatConfig });
+    const read = async () => (await request(router, "GET", "/api/config")).body.cheatConfig;
+
+    assert.match((await save({ w1: { companion: { current: "10" } } })).body.message, /kept its old settings/);
+    game.updateConfig = async () => ({ value: "ok" });
+    await save({ w1: { companion: { current: "12" } } });
+    held.w1.companion.current = "12";
+    assert.equal((await read()).w1.companion.current, "12");
+});
+
+// CodeRabbit on #389: JSON makes every RegExp {}, so a refused pattern read as one the game already held.
+test("a refused pattern stays held while the game holds a different one", async (t) => {
+    useInstall(t);
+    const { config } = start();
+    const router = new TinyRouter();
+    const held = { nomore: { items: ["/bar/"] } };
+    const game = {
+        callHelper: async () => ({ value: JSON.stringify(held) }),
+        isAttached: async () => true,
+        updateConfig: async () => ({ value: "Error: The game is busy" }),
+    };
+    loadCommonJs("src/modules/server/routes/config.js", { "../../config/configManager": config }).setupConfigRoutes(
+        router,
+        game,
+        { cheatConfig: config.getCheatConfig(), startupCheats: config.getStartupCheats() }
+    );
+    const read = async () => (await request(router, "GET", "/api/config")).body.cheatConfig;
+
+    await read();
+    const saved = await request(router, "POST", "/api/config/save", { cheatConfig: { nomore: { items: ["/foo/"] } } });
+    assert.match(saved.body.message, /kept its old settings/);
+    assert.deepEqual((await read()).nomore.items, ["/foo/"]);
+    // Once the game holds the same pattern, its own later changes come through again.
+    held.nomore.items = ["/foo/"];
+    await read();
+    held.nomore.items = ["/baz/"];
+    assert.deepEqual((await read()).nomore.items, ["/baz/"]);
+});
+
 // Review of #127: a config read during a save's game update merged the game's old value over the one just saved,
 // and the next partial save wrote that old value to the file.
 test("a config read while a save updates the game keeps the saved value, in the injector and the file", async (t) => {

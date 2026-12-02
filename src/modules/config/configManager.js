@@ -276,16 +276,18 @@ function pullGameConfig(gameBridge, cheatConfig) {
 }
 
 // What saves wrote that the running game refused to take: the game still holds its old values, which a read of the
-// game would merge back over the saved ones. A value leaves once the game holds it (taken by a later save, or
-// injected again).
+// game would merge back over the saved ones. A value leaves once the game holds it (any value a later save sent and
+// the game took, or the same value injected again).
 const refusedByGame = {};
-// Drops from `values` each setting `held` holds the same; returns whether any is left.
-const dropHeld = (values, held) => {
+// As JSON, but a RegExp by its text: JSON alone makes every pattern {}.
+const asJson = (value) => JSON.parse(JSON.stringify(value ?? null, (_, v) => (v instanceof RegExp ? String(v) : v)));
+const sameJson = (value, other) => isDeepStrictEqual(asJson(value), asJson(other));
+// Drops from `values` each setting `same(value, held's value)` says `held` holds; returns whether any is left.
+const dropHeld = (values, held, same = sameJson) => {
     for (const key of Object.keys(values)) {
         const value = values[key];
         const nested = value && typeof value === "object" && !Array.isArray(value) && !(value instanceof RegExp);
-        if (nested ? !dropHeld(value, held?.[key]) : isDeepStrictEqual(plain(value), plain(held?.[key])))
-            delete values[key];
+        if (nested ? !dropHeld(value, held?.[key], same) : same(value, held?.[key])) delete values[key];
     }
     return Object.keys(values).length > 0;
 };
@@ -396,8 +398,9 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
         log.debug(`The game didn't take the saved settings: ${error.message}`);
         return { gameApplied: false, contextLost: true };
     });
-    // The game holds what it took; what it refused stays the saved value on the next read of the game.
-    if (game.gameApplied) dropHeld(refusedByGame, parsedUiCheatConfig);
+    // The game holds what it took, whatever an earlier refused save held there; what it refused stays the saved value
+    // on the next read of the game.
+    if (game.gameApplied) dropHeld(refusedByGame, parsedUiCheatConfig, (_, sent) => sent !== undefined);
     else if (!game.contextLost) deepMerge(refusedByGame, deepClone(parsedUiCheatConfig));
     return { brokenFileKeptAs, game };
 }
