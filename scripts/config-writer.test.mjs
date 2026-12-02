@@ -402,3 +402,21 @@ test("a startup nomore with an item code stays out of saved settings once the ga
     await config.saveConfiguration({});
     assert.equal(readFileSync(join(dir, "config.custom.js"), "utf8").includes("nomore:"), false);
 });
+
+test("a startup nomore pattern doesn't claim a separate anchored rule it never makes", async (t) => {
+    useInstall(
+        t,
+        `
+exports.startupCheats = ["nomore Copper.*"];
+exports.cheatConfig = { nomore: { items: [/^Copper.*$/] } };
+`
+    );
+    const { config } = start();
+    assert.deepEqual(config.getCheatConfig().nomore.items.map(String), ["/^Copper.*$/"]);
+    const bridge = {
+        callHelper: async () => ({ value: JSON.stringify({ nomore: { items: ["/Copper.*/", "/^Copper.*$/"] } }) }),
+    };
+    await config.pullGameConfig(bridge, config.getCheatConfig());
+    await config.saveConfiguration({});
+    assert.deepEqual(start().config.getCheatConfig().nomore.items.map(String), ["/^Copper.*$/"]);
+});
