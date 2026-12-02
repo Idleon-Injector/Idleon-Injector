@@ -140,6 +140,7 @@ export const WORLDS = [
             "Pets",
             "Alchemy",
             "Construction",
+            "Refinery",
             "Cooking",
             "Gaming",
             "Sneaking",
