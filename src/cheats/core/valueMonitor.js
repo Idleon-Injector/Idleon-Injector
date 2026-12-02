@@ -12,6 +12,7 @@ class ValueMonitor {
         this.watchers = new Map();
         this.ws = null;
         this.lastUpdates = new Map(); // For throttling
+        this.pending = new Map(); // id -> the newest value held back by the throttle, sent when it ends
         this.throttleMs = 50;
     }
 
@@ -126,6 +127,7 @@ class ValueMonitor {
         }
 
         this.watchers.delete(id);
+        this.pending.delete(id);
         console.log(`[ValueMonitor] Unwatched: id ${id}`);
         return { success: true };
     }
@@ -148,10 +150,18 @@ class ValueMonitor {
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
 
         const now = Date.now();
-        const last = this.lastUpdates.get(id) || 0;
+        const wait = (this.lastUpdates.get(id) || 0) + this.throttleMs - now;
 
-        if (now - last < this.throttleMs) {
-            // Optional: Store the very last value to send after throttle expires
+        if (wait > 0) {
+            // The newest value waits for the throttle to end, so a burst of changes always ends on its last value.
+            if (!this.pending.has(id))
+                setTimeout(() => {
+                    if (!this.pending.has(id)) return; // unwatched meanwhile
+                    const latest = this.pending.get(id);
+                    this.pending.delete(id);
+                    this.broadcast(id, latest);
+                }, wait);
+            this.pending.set(id, value);
             return;
         }
 
