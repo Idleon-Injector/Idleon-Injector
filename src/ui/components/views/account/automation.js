@@ -781,13 +781,14 @@ export const automationColumns = ({ values = [], selects = [], save = false, sto
             typeof value === "string" ? [value, "5.75rem", "number"] : [value.name, value.width, "number"]
         ),
         ...selects.map(({ title }) => [title, "12rem", "steps"]),
-        [stopAt, "9.5rem", "field"],
+        // A list whose items have no limit (Refinery's salts) has no stop-at column: `stopAt` null.
+        ...(stopAt === null ? [] : [[stopAt, "9.5rem", "field"]]),
         ...(save ? [["Save for it", "5.5rem", "switch"]] : []),
         ["On", "2.75rem", "switch"],
     ];
     return {
         names: columns.map(([name]) => name),
-        stopAt: values.length + selects.length,
+        stopAt: stopAt === null ? null : values.length + selects.length,
         on: columns.length - 1,
         widths: columns.map(([, width]) => width).join(" "),
         // Five columns (four values and the switch) need about 1280px beside the sidebar: the list folds below that.
@@ -812,7 +813,9 @@ export const SAVE_FOR_IT = "save";
  * it), its "Save for it" switch when `save`, and its switch. The switches, the picks and the stop-at share one save
  * state, whose writes take turns in the order the player made them (a stop-at, then the switch, reach the game in that
  * order), so what it shows is the newest one's outcome. `label` names the item for screen readers when `name` alone
- * doesn't (a kitchen's "Speed" under its kitchen's heading, say).
+ * doesn't (a kitchen's "Speed" under its kitchen's heading, say). A `stopAtTitle` of null leaves the stop-at out (a
+ * list built with automationColumns' `stopAt: null`); `verb` is what the switch does, for screen readers ("Buy"). A
+ * null in `selects` leaves that pick's column empty, for an item without that pick.
  */
 export const PickRow = ({
     picks,
@@ -826,6 +829,7 @@ export const PickRow = ({
     save = false,
     stopAtTitle = "Stop at",
     placeholder = "No limit",
+    verb = "Buy",
 }) => {
     const item = picks.get(id);
     const field = useQueuedField({
@@ -839,7 +843,7 @@ export const PickRow = ({
     const checkbox = input({
         type: "checkbox",
         role: "switch",
-        "aria-label": `Buy ${label}`,
+        "aria-label": `${verb} ${label}`,
         checked: () => item.on.val,
         onchange: (e) => {
             const on = e.target.checked;
@@ -862,7 +866,9 @@ export const PickRow = ({
                 : Promise.resolve({ cancelled: true })
         );
     };
-    const pickers = selects.map(({ field: setting, title, options }) => {
+    const pickers = selects.map((select) => {
+        if (select === null) return span({ class: "value-cell value-cell--empty" });
+        const { field: setting, title, options } = select;
         const shown = picks.field(id, setting);
         return Cell(
             title,
@@ -903,14 +909,16 @@ export const PickRow = ({
                     )
                 ),
                 ...pickers,
-                QueuedField({
-                    field,
-                    draft: item.draft,
-                    parse: parseStopAt,
-                    title: stopAtTitle,
-                    ariaLabel: `${label} ${stopAtTitle.toLowerCase()}`,
-                    placeholder,
-                }),
+                stopAtTitle === null
+                    ? null
+                    : QueuedField({
+                          field,
+                          draft: item.draft,
+                          parse: parseStopAt,
+                          title: stopAtTitle,
+                          ariaLabel: `${label} ${stopAtTitle.toLowerCase()}`,
+                          placeholder,
+                      }),
                 save ? Cell("Save for it", "switch", switchLabel(saveBox)) : null,
                 Cell("On", "switch", switchLabel(checkbox))
             ),
