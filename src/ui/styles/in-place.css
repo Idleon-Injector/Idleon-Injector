@@ -214,7 +214,8 @@
     color: var(--c-warning);
 }
 
-.system-github-link.is-failed {
+.system-github-link.is-failed,
+.system-discord-link.is-failed {
     color: var(--c-warning);
 }
 

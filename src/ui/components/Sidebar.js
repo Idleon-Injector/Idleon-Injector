@@ -290,10 +290,37 @@ const SystemStatus = () => {
     return div({ class: () => `system-status ${tone()}` }, toggle, panel);
 };
 
+/**
+ * A brand link on the footer (GitHub, Discord): its mark alone, its name as the hover label. The desktop app opens it
+ * through the injector; why it didn't open is said at that link only.
+ */
+const FootLink = ({ name, label, href, icon }) => {
+    const failed = van.state("");
+    const says = () => (failed.val ? `Couldn't open ${name}: ${failed.val}` : label);
+    return withTooltip(
+        a(
+            {
+                class: () =>
+                    `btn-quiet btn-icon btn-sm system-shortcuts-button system-${name.toLowerCase()}-link ${failed.val ? "is-failed" : ""}`,
+                href,
+                target: "_blank",
+                "aria-label": says,
+                onclick: async (e) => {
+                    if (!IS_ELECTRON) return;
+                    e.preventDefault();
+                    failed.val = await store.openExternalUrl(href);
+                },
+            },
+            icon
+        ),
+        says,
+        "right",
+        () => !isRail()
+    );
+};
+
 export const Sidebar = () => {
     const hasUpdate = () => store.app.updateInfo?.updateAvailable;
-    // Why the GitHub link didn't open (the desktop app opens it through the injector), said at the link.
-    const linkFailed = van.state("");
     const checked = van.state(false);
     // Why the update check failed, said at the version button: a failed check isn't "the latest".
     const checkFailed = van.state("");
@@ -378,32 +405,21 @@ export const Sidebar = () => {
         MenuNav(),
         SystemStatus(),
 
-        // GitHub and Keys share the last line with the collapse chevron; the rail keeps only the chevron.
+        // GitHub, Discord and Keys share the last line with the collapse chevron; the rail keeps only the chevron.
         div(
             { class: "sidebar-foot" },
-            withTooltip(
-                a(
-                    {
-                        class: () =>
-                            `btn-quiet btn-icon btn-sm system-shortcuts-button system-github-link ${linkFailed.val ? "is-failed" : ""}`,
-                        href: "https://github.com/Idleon-Injector/Idleon-Injector",
-                        target: "_blank",
-                        "aria-label": () =>
-                            linkFailed.val ? `Couldn't open GitHub: ${linkFailed.val}` : "Official GitHub Repository",
-                        onclick: async (e) => {
-                            if (!IS_ELECTRON) return;
-                            e.preventDefault();
-                            linkFailed.val = await store.openExternalUrl(
-                                "https://github.com/Idleon-Injector/Idleon-Injector"
-                            );
-                        },
-                    },
-                    Icons.GitHub()
-                ),
-                () => (linkFailed.val ? `Couldn't open GitHub: ${linkFailed.val}` : "Official GitHub Repository"),
-                "right",
-                () => !isRail()
-            ),
+            FootLink({
+                name: "GitHub",
+                label: "Official GitHub Repository",
+                href: "https://github.com/Idleon-Injector/Idleon-Injector",
+                icon: Icons.GitHub(),
+            }),
+            FootLink({
+                name: "Discord",
+                label: "Discord",
+                href: "https://discord.gg/ySH2Rfk7SN",
+                icon: Icons.Discord(),
+            }),
             withTooltip(
                 button(
                     {
@@ -411,6 +427,7 @@ export const Sidebar = () => {
                         class: "btn-quiet btn-sm system-shortcuts-button system-keys-button",
                         "aria-label": "Keys: keyboard shortcuts",
                     },
+                    Icons.Keys(),
                     "Keys"
                 ),
                 SHORTCUTS_TOOLTIP_TEXT,
