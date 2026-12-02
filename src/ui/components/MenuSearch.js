@@ -9,6 +9,7 @@
  */
 
 import van from "../vendor/van-1.6.0.js";
+import vanX from "../vendor/van-x-0.6.3.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
 import { Icons } from "../assets/icons.js";
@@ -89,7 +90,8 @@ export const MenuSearch = () => {
         optionsLoading = fetch("/config/optionsAccountSchema.json")
             .then((response) => (response.ok ? response.json() : null))
             .then((schema) => {
-                if (schema && !Object.keys(store.data.accountSchema).length) store.data.accountSchema = schema;
+                if (schema && !Object.keys(store.data.accountSchema).length)
+                    store.data.accountSchema = vanX.noreactive(schema);
             })
             .catch(() => {})
             .finally(() => (optionsLoading = null));

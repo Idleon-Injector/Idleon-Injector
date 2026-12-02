@@ -43,6 +43,7 @@ Operational guidelines for AI coding agents working in the Idleon Injector repos
 ## Verification & Testing
 
 - **Automated tests:** `npm test` runs every `scripts/**/*.test.mjs` with Node's built-in test runner. No Jest, Vitest, or Mocha runner is configured.
+- **Waiting in tests:** wait for what the test needs with `until` from `scripts/known-bugs/index.mjs`, not a fixed sleep or a copy of it. A test that waits for a page's timer (a ✓ that fades) uses `t.mock.timers`. The menu's logs of failures it handled show only when their test fails.
 - **Pre-completion check:** Run `npm run check` (formatting, then `npm run validate`: cheats bundle, syntax, ESLint, UI imports, CSS and schema, then `npm test`).
 - **Manual live check:** Start with `npm run start`, attach to the running game client, and verify live behavior. Hot reload is not supported; restart the app to test backend and cheat modifications.
 - **UI verification:** Use DOM assertions for text, visibility, loading, and action feedback. Inspect the injector UI target separately from the game target; use screenshots from a supported top-level target for visual layout checks.
@@ -104,7 +105,7 @@ Rule tests read the code and refuse the pre-3.0 ways of doing things; each refus
 - Legends of Idleon is compiled with Haxe, which wraps object properties in an `.h` field.
 - **Traversing objects:** Use `traverse(obj, depth, worker)` from `src/cheats/utils/traverse.js`. It automatically unwraps `.h` properties.
 - **Manual property access:** Check `.h` when inspecting raw objects directly (e.g. `item.h.ID`).
-- **Path discovery:** Use the UI Search tab to inspect live memory access paths, and the Monitor tab (`window.monitorWrap`) to track value changes.
+- **Path discovery:** Use the UI Search tab to inspect live memory access paths, and its Watch button (`window.monitorWrap`) to track value changes.
 - **Account-option defaults:** Before parsing an `OptionsListAccount` entry, establish its feature-specific initial values. Normalize known uninitialized values such as `0`, `null`, or `undefined` to the expected empty representation; reject unexpected values.
 
 ### Game Calculations

@@ -61,7 +61,17 @@ export async function createFakeGame(fixture = fakeGameData()) {
             },
             // The pets the account owns, as the game's server copy lists them ("id,x,y,z,plus").
             // `messageQueue`: the messages sent to the game (addToMessageQueue) that it hasn't taken yet.
-            FirebaseStorage: { getCompanionInfoMe: () => structuredClone(fixture.companions ?? []), messageQueue: [] },
+            // The follower is the server's entry; a new one (a place in the owned list) arrives a moment after it's asked
+            // for, as the server's answer does. A test swaps setCompanionFollower to make the server fail.
+            FirebaseStorage: {
+                getCompanionInfoMe: () => structuredClone(fixture.companions ?? []),
+                getCurrentCompanion: () => fixture.follower ?? null,
+                setCompanionFollower: (place) => {
+                    const entry = fixture.companions?.[place];
+                    setTimeout(() => (fixture.follower = entry ?? fixture.follower), 20);
+                },
+                messageQueue: [],
+            },
         },
         {
             get: (target, key) =>
@@ -105,6 +115,11 @@ export async function createFakeGame(fixture = fakeGameData()) {
         // board is closed, as the game would. A switch is remembered ("godlike food" on), so the menu shows it as left.
         cheat: (action, on) => {
             if (action === "w7 sushitools status") return runCheat(action, {});
+            // Setting the follower runs the real command, with the companion cheat as the fake game remembers it.
+            if (action.startsWith("w1 follower")) {
+                state.cheatState.w1.companion = Boolean(fixture.cheatStates?.w1?.companion);
+                return runCheat(action, {});
+            }
             // Un-buy a pack as the game does: its received mark goes (the game also tidies the slots it gave).
             if (action.startsWith("unbuy ")) {
                 const code = action.slice("unbuy ".length);
@@ -136,5 +151,5 @@ export async function createFakeGame(fixture = fakeGameData()) {
         },
     };
     // `page` holds what the game exposes, so a test can make one of them fail.
-    return { runtime, misses, gga, page };
+    return { runtime, misses, gga, page, firebase: context.FirebaseStorage };
 }

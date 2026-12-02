@@ -54,3 +54,22 @@ exports.startupCheats = ["godlike reach"];`;
     assert.equal(injectorConfig.target, "web");
     assert.deepEqual(startupCheats, ["godlike reach"]);
 });
+
+test("a config.custom.js with the old caps still loads: they're dropped, and the next save leaves them out", async (t) => {
+    const custom = `exports.cheatConfig = { maxval: { creditcap: 50000000, bones: 2e21 }, w1: { anvil: { productionspeed: (t) => t * 8 } } };
+exports.injectorConfig = {};
+exports.startupCheats = [];`;
+    const dir = useInstallDir(t, { custom });
+    copyFileSync(CONFIG_PATH, join(dir, "config.js"));
+    const { loadConfiguration, saveConfiguration } = loadCommonJs("src/modules/config/configManager.js", {
+        "../utils/logger": captureLogger(),
+    });
+    const { cheatConfig } = loadConfiguration();
+    assert.equal(cheatConfig.maxval, undefined, "no Caps rows that do nothing in Settings");
+    assert.equal(cheatConfig.w1.anvil.productionspeed(2), 16, "the rest of the file still counts");
+
+    await saveConfiguration({ cheatConfig: { w1: { anvil: { productionspeed: "(t) => t * 9" } } } });
+    const written = readFileSync(join(dir, "config.custom.js"), "utf8");
+    assert.doesNotMatch(written, /maxval|creditcap|bones/, "the saved file has no caps");
+    assert.match(written, /t \* 9/, "the save itself went through");
+});

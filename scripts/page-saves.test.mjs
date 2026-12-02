@@ -2,7 +2,7 @@
 // and a save the game doesn't keep shows as failed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -20,14 +20,6 @@ const elements = (node, out = []) => {
 };
 const byClass = (root, name) =>
     elements(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
-
-async function until(check, what) {
-    for (let i = 0; i < 200; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 // The game keeps the old value whatever is written there.
 const refuseWrites = (list, index) => {

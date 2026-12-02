@@ -7,6 +7,8 @@
  * scripts/page-cheats.test.mjs checks every command is a real cheat.
  */
 
+import { cheatOf } from "./cheatIndex.js";
+
 export const PAGE_CHEATS = {
     "account:Cards": [
         { cheat: "wide cardcopy", label: "Copy card preset to everyone" },
@@ -188,6 +190,7 @@ export const PAGE_RUNS = {
     "wide attirestats": "Attire Rack",
     "wide wardrobestats": "Wardrobe",
     "w1 companion": "Pets",
+    "w1 follower": "Pets",
     "w7 sushitools": "Sushi Station",
 };
 
@@ -232,11 +235,10 @@ export const withNewNames = (list) =>
 export const startupEntry = (action, cheats) => {
     // A hand-edited config.custom.js can hold something else than a command: it shows as written.
     if (typeof action !== "string") return { command: JSON.stringify(action), value: null, cheat: null };
-    let cheat = null;
-    for (const found of cheats) {
-        if (action !== found.value && !action.startsWith(`${found.value} `)) continue;
-        if (!cheat || found.value.length > cheat.value.length) cheat = found;
-    }
+    // Home asks this for every startup cheat on every Autostart box: a lookup per word, not a scan of the list.
+    let cheat = cheatOf(cheats, action) ?? null;
+    for (let space = action.lastIndexOf(" "); !cheat && space > 0; space = action.lastIndexOf(" ", space - 1))
+        cheat = cheatOf(cheats, action.slice(0, space)) ?? null;
     if (!cheat?.needsParam) return { command: action, value: null, cheat };
     return { command: cheat.value, value: action.slice(cheat.value.length + 1), cheat };
 };

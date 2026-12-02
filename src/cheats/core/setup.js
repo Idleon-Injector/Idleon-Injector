@@ -59,6 +59,15 @@ async function runSetup(context) {
                 "Cheats will find as you type, so if you're looking for eg gem cheats, or an item just type it and see what comes up",
                 "--------------------"
             );
+            // The Steam shell's X asks Electron's main process to close the window, and that close waits while a
+            // DevTools session is attached, which the injector always is, so the X did nothing (checked 2026-12-02 on
+            // Electron 11: it closes once nothing is attached). A close from the page goes through, so the X does that
+            // too. The web game has no such button.
+            document.addEventListener(
+                "click",
+                (event) => event.target instanceof Element && event.target.closest(".closeButton") && window.close(),
+                true
+            );
             if (cheatConfig.ingameUI) {
                 injectWebUI();
                 // The menu's Close is inside its frame, which can only ask the game page to slide it away.
@@ -80,5 +89,7 @@ async function runSetup(context) {
  * @returns {string[]} Array of result messages
  */
 export function runStartupCheats() {
-    return startupCheats.map((c) => runCheat(c, gameContext).message);
+    // A startup nomore turns its rule on, never off: two commands can make the same rule (nomore Copper and
+    // nomore ^Copper$), and a saved setting can already hold it.
+    return startupCheats.map((c) => runCheat(c, gameContext, c.startsWith("nomore ") ? true : undefined).message);
 }

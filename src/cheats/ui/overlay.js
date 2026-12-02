@@ -45,6 +45,14 @@ const STYLES = `
     visibility: visible;
     transition: transform ${SLIDE};
 }
+/*
+ * Once the menu is down it covers the whole window, so the game under it isn't drawn; it keeps running. Drawing both
+ * took the Steam game from ~89 to ~40 fps with hitches (3.0.0). The game shows again as soon as the menu starts to go.
+ */
+html.cheat-ui-open body > :not(#cheat-ui-container) {
+    visibility: hidden;
+    transition: visibility 0s linear 0.6s;
+}
 #cheat-ui-container button {
     position: absolute;
     z-index: ${Z_INDEX_BASE + 2};
@@ -132,7 +140,8 @@ const STYLES = `
     #cheat-ui-container iframe,
     #cheat-ui-container.is-open iframe,
     #cheat-ui-container button,
-    #cheat-ui-container button svg {
+    #cheat-ui-container button svg,
+    html.cheat-ui-open body > :not(#cheat-ui-container) {
         transition: none;
     }
 }
@@ -149,15 +158,14 @@ const CROSS = icon("M8.5 8.5l7 7M15.5 8.5l-7 7");
 let uiContainer = null;
 let uiIframe = null;
 let toggleBtn = null;
-let isUiExpanded = false;
 
 /** Slide the menu down or away. Closed, the frame is hidden, so its controls leave the game's tab order. */
 function setOpen(open) {
-    isUiExpanded = open;
     // The menu starts on its first opening, not with the game: started at character select, its page would keep saying
     // no character is in play.
     if (open && !uiIframe.hasAttribute("src")) uiIframe.src = `http://localhost:${webPort}`;
     uiContainer.classList.toggle("is-open", open);
+    document.documentElement.classList.toggle("cheat-ui-open", open);
     toggleBtn.setAttribute("aria-expanded", String(open));
     // Open, keys go to the menu; closed, focus comes back to the game page (not the button, or Space would reopen it).
     if (open) uiIframe.focus();
@@ -182,6 +190,9 @@ export function injectWebUI() {
     uiIframe = document.createElement("iframe");
     uiIframe.id = "cheat-ui-frame";
     uiIframe.title = "Cheats";
+    // Web, Chrome 142+: lets the frame reach localhost. The injector grants it at start; if that grant didn't take,
+    // Chrome asks the player instead of blocking the menu without a word. Older browsers ignore the names.
+    uiIframe.allow = "local-network-access; loopback-network";
 
     toggleBtn = document.createElement("button");
     toggleBtn.id = "cheat-ui-toggle";
@@ -206,19 +217,4 @@ export function onMenuMessage(event) {
     if (!uiIframe || event.source !== uiIframe.contentWindow) return;
     if (event.data === READY_MESSAGE) uiContainer.classList.add("is-ready");
     if (event.data === CLOSE_MESSAGE) setOpen(false);
-}
-
-/**
- * Check if the UI is currently expanded.
- * @returns {boolean}
- */
-export function isUIExpanded() {
-    return isUiExpanded;
-}
-
-/**
- * Toggle the UI visibility.
- */
-export function toggleUI() {
-    if (uiContainer) setOpen(!isUiExpanded);
 }

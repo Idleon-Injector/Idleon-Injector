@@ -155,7 +155,8 @@ defineCheat({
     category: "Items & drops",
     message: "Stop dropping items from monsters, accepts regex",
     needsParam: true,
-    fn: (params) => {
+    // `on` sets the rule on or off instead of flipping it (startup replay passes true).
+    fn: (params, on) => {
         // Init nomore config if not exists
         if (!cheatConfig.nomore) {
             cheatConfig.nomore = { items: [] };
@@ -166,17 +167,27 @@ defineCheat({
             return "Item not found";
         }
 
-        const regex = new RegExp(pattern);
-        const matchesAnyItem = Object.keys(itemDefs).some((item) => regex.test(item));
+        // An item code (the menu's pick, or typed) blocks only that item; any other text is a pattern.
+        // ponytail: item codes are plain word characters, so the code goes into the pattern unescaped.
+        const codes = Object.keys(itemDefs);
+        const regex = new RegExp(codes.includes(pattern) ? `^${pattern}$` : pattern);
+        const matchesAnyItem = codes.some((item) => regex.test(item));
         if (!matchesAnyItem) {
             return "Item not found";
         }
 
-        // Check if this pattern already exists (by string comparison)
+        // Check if this pattern already exists (by string comparison). An item code also finds the unanchored
+        // rule it made before item codes were exact, so saved rules from then can still be turned off.
         const regexStr = regex.toString();
-        const existingIndex = cheatConfig.nomore.items.findIndex((r) => r.toString() === regexStr);
+        const existingIndex = cheatConfig.nomore.items.findIndex(
+            (r) => r.toString() === regexStr || r.toString() === `/${pattern}/`
+        );
 
-        if (existingIndex !== -1) {
+        const isOn = existingIndex !== -1;
+        if (on === isOn) {
+            // Already as asked
+            return `${pattern} ${isOn ? "will not drop" : "will drop"}.`;
+        } else if (isOn) {
             // Remove existing pattern
             cheatConfig.nomore.items.splice(existingIndex, 1);
             return `${pattern} will drop.`;

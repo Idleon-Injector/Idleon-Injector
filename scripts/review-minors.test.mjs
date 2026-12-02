@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -40,13 +40,6 @@ const settled = (row) => /save-state--(success|error)/.test(saveState(row));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
 
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await wait(10);
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 async function openPage(file, ready) {
     const root = (await importRepo(file)).default.component();
     await until(() => ready(root) && pageRead(root), `${file} to load`);

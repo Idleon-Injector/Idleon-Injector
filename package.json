@@ -1,6 +1,6 @@
 {
     "name": "idleon-injector-ui",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "description": "A cheat injector for Legends of Idleon",
     "main": "src/main.js",
     "bin": "src/main.js",
@@ -35,7 +35,7 @@
     "dependencies": {
         "chrome-remote-interface": "^0.33.0",
         "enquirer": "^2.3.6",
-        "ws": "^8.18.0"
+        "ws": "^8.23.0"
     },
     "pkg": {
         "assets": [

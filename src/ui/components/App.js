@@ -20,6 +20,7 @@ import { History } from "./views/History.js";
 import { SaveCopies } from "./views/SaveCopies.js";
 import { startChangeLog } from "../services/changeLog.js";
 import { mountAnnouncer } from "./inPlace.js";
+import { setClosedInGame } from "../state/onScreen.js";
 import { Icons } from "../assets/icons.js";
 
 const { div, main, button, span } = van.tags;
@@ -35,7 +36,10 @@ const CloseMenu = () =>
             {
                 type: "button",
                 class: "btn-quiet menu-close",
-                onclick: () => window.parent.postMessage("idleon-injector:close", "*"),
+                onclick: () => {
+                    setClosedInGame(true);
+                    window.parent.postMessage("idleon-injector:close", "*");
+                },
             },
             Icons.Close(),
             span({ class: "menu-close__word" }, "Close")
@@ -106,6 +110,8 @@ export const App = () => {
     // In the game: the menu has started, so the game page puts away its stand-in Close (overlay.js).
     const inOverlay = document.documentElement.classList.contains("in-overlay");
     if (inOverlay) window.parent.postMessage("idleon-injector:ready", "*");
+    // The game page focuses the menu each time it opens it: pages that read the game by themselves go on (onScreen.js).
+    if (inOverlay) window.addEventListener("focus", () => setClosedInGame(false));
 
     const viewInstances = {};
     const tabContent = div({ id: "tab-content" });

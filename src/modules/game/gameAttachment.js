@@ -15,7 +15,7 @@ const { access } = require("fs").promises;
 const CDP = require("chrome-remote-interface");
 const { getRuntimePath } = require("../utils/runtimePaths");
 
-const { getCdpPort, getInjectorConfig, isLinux, getLinuxTimeout } = require("../config/configManager");
+const { getCdpPort, getCheatConfig, getInjectorConfig, isLinux, getLinuxTimeout } = require("../config/configManager");
 const { createLogger } = require("../utils/logger");
 
 const log = createLogger("Game");
@@ -129,7 +129,10 @@ function attach(name) {
     const cdp_port = getCdpPort();
 
     return new Promise((resolve, reject) => {
-        const idleon = spawn(name, [`--remote-debugging-port=${cdp_port}`]);
+        // Its stdout is never read, so it isn't piped: once a pipe nobody reads fills up, the game's main process
+        // blocks on its next log line and stops answering, the window's X included, until the injector exits.
+        // stderr stays piped: it says where DevTools listens, and its listener keeps reading it.
+        const idleon = spawn(name, [`--remote-debugging-port=${cdp_port}`], { stdio: ["ignore", "ignore", "pipe"] });
         let resolved = false;
 
         idleon.stderr.on("data", (data) => {
@@ -196,14 +199,16 @@ async function autoAttachLinux(timeout = DEFAULT_TIMEOUT) {
     log.info("Launching Idleon via Steam");
     const args = ["-applaunch", IDLEON_APP_ID.toString(), `--remote-debugging-port=${cdp_port}`];
 
+    // stdout isn't read, so it isn't piped (a full pipe blocks the writer); stderr is read for a failure's message, and
+    // only its start is kept, as Steam goes on writing to it for the whole session.
     const child = spawn(steamCmd, args, {
         detached: true,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["ignore", "ignore", "pipe"],
     });
 
     let stderr = "";
     child.stderr.on("data", (data) => {
-        stderr += data.toString();
+        if (stderr.length < 16384) stderr += data.toString();
     });
 
     try {
@@ -310,7 +315,8 @@ async function attachToWeb() {
         `--user-data-dir=${userDataDir}`,
         "--no-first-run",
         "--no-default-browser-check",
-        "--remote-allow-origins=*",
+        // The injector's own connection sends no Origin; only the DevTools page the browser serves needs allowing.
+        `--remote-allow-origins=http://localhost:${cdpPort}`,
         "--site-per-process",
         "--disable-extensions",
         "--new-window",
@@ -324,13 +330,40 @@ async function attachToWeb() {
     log.info("Launching browser");
     spawn(browserPath, args, { detached: true, stdio: "ignore" });
 
-    await waitForCdpEndpoint(timeout);
+    const browserUrl = await waitForCdpEndpoint(timeout);
+    // Only for the in-game menu: without it (or without the web UI) the game's site needs no way to localhost.
+    if (getCheatConfig().ingameUI && injectorConfig.enableUI)
+        await allowMenuFrame(browserUrl, new URL(idleonUrl).origin);
 
     const target = await waitForIdleonTarget(idleonUrl, timeout);
     const hook = target.webSocketDebuggerUrl || target;
 
     log.info("Connected to Idleon web session");
     return hook;
+}
+
+/**
+ * Chrome 142+ blocks a public page from framing localhost (Local Network Access), so the in-game menu, a frame on
+ * http://localhost, showed "The connection is blocked" and never loaded, with no prompt. The game's site gets the
+ * permission for this computer here, before the game loads: loopback-network since Chrome 145, local-network-access
+ * before it (that older name also covers the local network; there is no narrower one there). A browser that doesn't
+ * know a name refuses that one, which is fine.
+ * The connection stays open for the session: Chrome drops a CDP grant when the connection that made it closes, so the
+ * grant ends when the injector does.
+ * @param {string} browserUrl - the browser's CDP WebSocket URL
+ * @param {string} origin - the game page's origin
+ */
+let grantHolder = null;
+async function allowMenuFrame(browserUrl, origin) {
+    try {
+        grantHolder = await CDP({ target: browserUrl });
+        for (const name of ["local-network-access", "loopback-network"]) {
+            const grant = { permission: { name }, setting: "granted", origin };
+            await grantHolder.Browser.setPermission(grant).catch(() => {});
+        }
+    } catch (error) {
+        log.warn(`The in-game menu may not load: couldn't allow the game to reach the injector (${error.message})`);
+    }
 }
 
 /**

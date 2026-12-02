@@ -25,6 +25,8 @@ export function getOwnedCompanions() {
     }
 }
 
+const companionEntryId = (entry) => parseInt(String(entry).split(",")[0]);
+
 // Around: the fake companion list must not delete or reorder the real ones.
 defineHook({ id: "w1.companion", target: () => firebase, method: "deleteCompanion", around: true }, (callOriginal) => {
     if (cheatState.w1.companion) return Promise.resolve(1);
@@ -40,18 +42,27 @@ defineHook(
     }
 );
 
-// Around: the game may ask for the current follower while it sets one, so the choice is remembered first.
+// The follower from before the game's pick under the cheat, for the read in the same turn that still expects it (see
+// below). It lasts only that turn, so no later read (the injector's, the next frame's) gets it.
+let followerBeforePick = null;
+
+// Around: the game passes a place in the fake list, which the server would read as a place in the real one. The pick
+// is kept here, as the pet's id, and never sent. The game waits for its server's answer: right after asking it reads
+// the follower once more, in the same turn (the pets menu's click, N.js), and then waits for that to change (it says
+// "Waiting for server." meanwhile). Here the answer is at once, so a read in that turn gets the follower from before
+// and every read after it the pick. Nothing else reads in that turn: the game draws the follower when it makes the
+// player's actor, never inside the menu's click.
 defineHook(
     { id: "w1.companion", target: () => firebase, method: "setCompanionFollower", around: true },
-    (callOriginal, id) => {
-        if (cheatState.w1.companion) {
-            cheatConfig.w1.companion.current = String(id);
-        }
-        return callOriginal();
+    (callOriginal, place) => {
+        if (!cheatState.w1.companion) return callOriginal();
+        const entry = firebase.getCompanionInfoMe()?.[place];
+        if (entry === undefined) return;
+        followerBeforePick = firebase.getCurrentCompanion();
+        cheatConfig.w1.companion.current = String(companionEntryId(entry));
+        Promise.resolve().then(() => (followerBeforePick = null));
     }
 );
-
-const companionEntryId = (entry) => parseInt(String(entry).split(",")[0]);
 
 // A configured list names the pets to fake-own, it does not describe the whole
 // collection: the player's real companions are merged back in, entries the config
@@ -94,12 +105,22 @@ defineHook({ id: "w1.companion", target: () => firebase, method: "getCompanionIn
     return companions;
 });
 
-// Around: the game would ask the server for the real follower, which the fake list replaces.
+// Around: the game would ask the server for the real follower, which the fake list replaces. The game finds the
+// follower in the list by its whole entry (its pets menu marks it that way), so the pick comes back as that entry.
 defineHook(
     { id: "w1.companion", target: () => firebase, method: "getCurrentCompanion", around: true },
     (callOriginal) => {
-        if (cheatState.w1.companion) return cheatConfig.w1.companion.current;
-        return callOriginal();
+        if (!cheatState.w1.companion) return callOriginal();
+        if (followerBeforePick !== null) {
+            const before = followerBeforePick;
+            followerBeforePick = null;
+            return before;
+        }
+        const id = Number(cheatConfig.w1.companion.current);
+        // A hand-written list in the config may not be an array; then the id is all the game gets, as before.
+        const list = firebase.getCompanionInfoMe();
+        const entry = Array.isArray(list) ? list.find((listed) => companionEntryId(listed) === id) : undefined;
+        return entry ?? cheatConfig.w1.companion.current;
     }
 );
 

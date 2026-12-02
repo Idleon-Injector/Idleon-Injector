@@ -9,16 +9,6 @@ exports.cheatConfig = {
     ingameUI: true, // Enables the in-game UI overlay
     steamachieve: true, // Allows unlocking Steam achievements
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
-    maxval: {
-        bones: 1e21, // Maximum limit for bones to prevent save corruption
-        totalbones: 1e22, // Maximum limit for total bones across all characters
-        dust: 1e21, // Maximum limit for dust to prevent save corruption
-        totaldust: 1e22, // Maximum limit for total dust across all characters
-        tach: 1e21, // Maximum limit for tachyon to prevent save corruption
-        totaltach: 1e22, // Maximum limit for total tachyon across all characters
-        creditcap: 10000000, // Maximum credit capacity for dungeons
-        flurbocap: 1000000, // Maximum flurbo capacity for dungeons
-    },
     automation: {
         gaming: [], // Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, save true is "Save for it".
         gamingSaving: 10, // Automation: while Gaming saves for an upgrade, it keeps (100 − this)% of its cost, and only what is above that buys the others.

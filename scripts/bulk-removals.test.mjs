@@ -2,7 +2,7 @@
 // on one click.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // The tooltip that says "Click again to …" places itself on the next frame.
@@ -59,14 +59,6 @@ const showsText = (root, pattern) => {
     return Boolean(node);
 };
 const writes = () => requests.filter((entry) => /write/.test(entry)).length;
-
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await settle(10);
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 const click = (button) => button.listeners.click({ preventDefault() {}, stopPropagation() {}, currentTarget: button });
 

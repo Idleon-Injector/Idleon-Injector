@@ -3,7 +3,7 @@
 // the rows follow changes made elsewhere.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router } = await createFakeApi();
@@ -26,14 +26,6 @@ const byClass = (root, name) =>
             .split(" ")
             .includes(name)
     );
-
-async function until(check, what) {
-    for (let i = 0; i < 500; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 const PARAM = "w7 sushitools knowledge";
 const open = async (cheats) => {

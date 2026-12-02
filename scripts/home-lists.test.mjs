@@ -4,7 +4,7 @@
 // leaves, and a failed save is said on its row.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router } = await createFakeApi();
@@ -46,13 +46,6 @@ await store.loadCheatStates();
 const find = (node, test) => (test(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, test)));
 const classOf = (node) => node.className ?? node.attributes?.class ?? "";
 const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
-const until = async (check, what) => {
-    for (let tries = 0; tries < 100; tries++) {
-        if (await check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`waited for ${what}`);
-};
 const file = async () => {
     const config = await fetchConfig();
     return { pins: config.injectorConfig.pinnedCheats, startup: config.startupCheats };

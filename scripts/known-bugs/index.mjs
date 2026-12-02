@@ -5,16 +5,16 @@
  * bug is fixed. The test passes its entry here as its `todo`, which reports the failure without
  * failing `npm test`. When you fix a bug, delete its entry: the test then has to pass like any other.
  */
+import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { after, afterEach, beforeEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
-export const KNOWN_BUGS = {
-    unbanNeverRuns: "The unban check reads a cheat that's never registered, so it never runs",
-};
+export const KNOWN_BUGS = {};
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 export const importRepo = (path) => import(pathToFileURL(join(root, path)).href);
@@ -82,6 +82,19 @@ export function requireFresh(file) {
     const require = createRequire(file);
     delete require.cache[file];
     return require(file);
+}
+
+/**
+ * Wait until `check()` holds, failing with `what` (a string, or a function that says it) after `ms`. The fake API
+ * answers and VanJS renders within a few turns of the event loop, so the check runs again after each turn first;
+ * what waits for a page's timer is then checked every 10 ms, as before.
+ */
+export async function until(check, what, ms = 10000) {
+    const end = performance.now() + ms;
+    for (let turn = 0; !(await check()); turn++) {
+        if (performance.now() > end) assert.fail(`timed out waiting for ${typeof what === "function" ? what() : what}`);
+        await new Promise((resolve) => (turn < 20 ? setImmediate(resolve) : setTimeout(resolve, 10)));
+    }
 }
 
 /** Call a route the way TinyRouter would, and return the response. */
@@ -174,6 +187,9 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
     globalThis.WebSocket = class {
         send() {}
     };
+    // The game page's document: setup listens for the Steam shell's X on it (core/setup.js). A UI test may have put a
+    // fuller fake document there already.
+    globalThis.document ??= { addEventListener() {} };
     // The game's console only reaches the injector's debug log; keep it out of the test output.
     console.log = console.error = () => {};
     const state = await importRepo("src/cheats/core/state.js");
@@ -214,10 +230,56 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
 }
 
 /**
+ * In a test file's process, once for the whole file (loadUi may run inside a test, or twice):
+ * - A timeout (a ✓ that fades, an Undo offered for 10 s) doesn't keep the file open after its last test. It still
+ *   fires on time, and nothing cancels it: one timer of the harness keeps the process up while a test runs instead.
+ * - What the menu (src/ui) logs about a failure it handled (a refused save, a dropped request), which most tests set
+ *   up on purpose, is printed only when the test it came in fails, so a failure's own log stays beside it. Anything
+ *   else logs at once, as before.
+ * The hooks go on the file's root when this module loads, not on a test.
+ */
+const uiLogs = [];
+const inTestFile = /\.test\.mjs$/.test(process.argv[1] ?? "");
+const flushUiLogs = (show) => uiLogs.splice(0).forEach((write) => show && write());
+if (inTestFile) {
+    const [setIntervalReal, clearIntervalReal] = [globalThis.setInterval, globalThis.clearInterval];
+    let running = 0;
+    let keepUp;
+    beforeEach(() => {
+        if (running++ === 0) keepUp = setIntervalReal(() => {}, 60_000);
+    });
+    afterEach((t) => {
+        if (--running === 0) clearIntervalReal(keepUp);
+        flushUiLogs(!t.passed);
+    });
+    after(() => flushUiLogs(true));
+}
+let uiContained = false;
+function containUi() {
+    if (!inTestFile || uiContained) return;
+    uiContained = true;
+    const setTimeoutReal = globalThis.setTimeout;
+    globalThis.setTimeout = (...args) => {
+        const timer = setTimeoutReal(...args);
+        timer?.unref?.();
+        return timer;
+    };
+    for (const level of ["error", "warn"]) {
+        const write = console[level].bind(console);
+        console[level] = (...args) => {
+            const caller = new Error().stack.split("\n")[2] ?? "";
+            if (caller.includes("/src/ui/")) uiLogs.push(() => write(...args));
+            else write(...args);
+        };
+    }
+}
+
+/**
  * Import WebUI modules in Node: a minimal DOM for VanJS, an in-memory localStorage, and fetch answered
  * by the given API router.
  */
 export async function loadUi(router) {
+    containUi();
     // Re-renders swap the node in its parent, so a test can read what a page shows after a change.
     class Node {
         isConnected = true;

@@ -2,7 +2,7 @@
 // changes, the game caches an Undo must clear, and fields that stay open while another one saves.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -32,14 +32,6 @@ const isDisabled = (node) => {
     const value = node.attributes.disabled;
     return Boolean(typeof value === "function" ? value() : value);
 };
-
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 // The page shows its rows once it has read the game; until then its body is hidden.
 const pageRead = (root) =>

@@ -6,6 +6,7 @@
  */
 
 import { OLD_NAMES, isPageCheat, pageRowOf } from "./pageCheats.js";
+import { cheatOf, familyOf } from "./cheatIndex.js";
 import { VALUE_COMMANDS, valueCommandOf, valueOf } from "./valueCommands.js";
 
 /**
@@ -386,7 +387,7 @@ const categoryName = (category) =>
  *   hides ("drop Timecandy1": no bare "drop" row): picking it fills the search box to run from there.
  *   An item-style one is labelled by its name ("drop · 24 Hr Time Candy"), the command on its second line.
  * - A Setting belongs to the longest command its path starts with, the one whose gear shows it; settings no
- *   command owns (unban, maxval, ...) live on the Settings page and stay out.
+ *   command owns (unban, ingameUI, ...) live on the Settings page and stay out.
  */
 export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
     const values = new Set(cheats.map((cheat) => cheat.value));
@@ -495,10 +496,10 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
 export const isDangerousCommand = (text, cheats) => {
     const words = text.trim().split(/\s+/);
     for (let i = words.length; i > 0; i--) {
-        const row = cheats.find((cheat) => cheat.value === words.slice(0, i).join(" "));
+        const row = cheatOf(cheats, words.slice(0, i).join(" "));
         if (row) return row.dangerous === true;
     }
-    const family = cheats.filter((cheat) => cheat.value.startsWith(`${words[0]} `));
+    const family = familyOf(cheats, words[0]);
     return family.length > 0 && family.every((cheat) => cheat.dangerous === true);
 };
 

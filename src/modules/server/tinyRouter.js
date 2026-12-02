@@ -59,8 +59,10 @@ class TinyRouter {
         req.json = () => {
             return new Promise((resolve, reject) => {
                 let body = "";
+                // A character split across two chunks would turn into "�" if each chunk were decoded on its own.
+                req.setEncoding("utf8");
                 req.on("data", (chunk) => {
-                    body += chunk.toString();
+                    body += chunk;
                 });
                 req.on("end", () => {
                     try {

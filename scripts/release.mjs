@@ -3,6 +3,7 @@
  *
  *   node scripts/release.mjs pack <archive name>   archive the built binary, cheats.js and config.js into release/
  *   node scripts/release.mjs sums <dir>            write <dir>/SHA256SUMS for every release archive in <dir>
+ *   node scripts/release.mjs guard                 fail if package.json's version already has a release or draft
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -90,6 +91,16 @@ export function checksums(dir) {
     }).join("");
 }
 
+/**
+ * Why `version` can't be built: it already has a release, draft or published. Builds aren't byte-for-byte
+ * repeatable, so rebuilding a tested draft would ship files nobody tested. `releases` is the API's list.
+ */
+export function existingRelease(releases, version) {
+    const release = releases.find((entry) => entry.tag_name === version);
+    if (!release) return null;
+    return `${version} already has a ${release.draft ? "draft release" : "release"}. Bump the version to build again.`;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [command, arg] = process.argv.slice(2);
     if (command === "pack" && arg) {
@@ -98,8 +109,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const text = checksums(arg);
         fs.writeFileSync(join(arg, CHECKSUMS_ASSET), text);
         process.stdout.write(text);
+    } else if (command === "guard") {
+        const { version } = createRequire(import.meta.url)("../package.json");
+        // Drafts are listed only to a token that can push (GH_TOKEN with contents: write).
+        const out = execFileSync(
+            "gh",
+            ["api", "--paginate", "repos/{owner}/{repo}/releases", "--jq", ".[] | {tag_name, draft}"],
+            { cwd: root, encoding: "utf8" }
+        );
+        const problem = existingRelease(out.split("\n").filter(Boolean).map(JSON.parse), version);
+        if (problem) {
+            console.error(`::error::${problem}`);
+            process.exit(1);
+        }
+        console.log(`${version} has no release yet.`);
     } else {
-        console.error("Usage: node scripts/release.mjs pack <archive name> | sums <dir>");
+        console.error("Usage: node scripts/release.mjs pack <archive name> | sums <dir> | guard");
         process.exit(1);
     }
 }

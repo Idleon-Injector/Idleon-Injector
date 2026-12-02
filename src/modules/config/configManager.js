@@ -20,6 +20,7 @@ const { getRuntimePath } = require("../utils/runtimePaths");
 const os = require("os");
 const { isDeepStrictEqual } = require("util");
 const { createLogger } = require("../utils/logger");
+const { track } = require("../shutdown");
 const removedGroups = require("./removedGroups");
 
 const log = createLogger("Config");
@@ -155,6 +156,9 @@ function loadConfiguration() {
 
             if (customConfig.cheatConfig) {
                 migrateColliderRename(customConfig.cheatConfig);
+                // The caps are gone (2026-12-02): a file from before still has them, so they'd show as settings that
+                // do nothing. Dropped here; the next save writes the file without them.
+                delete customConfig.cheatConfig.maxval;
                 validateConfig(config.cheatConfig, customConfig.cheatConfig, "");
                 config.cheatConfig = deepMerge(config.cheatConfig, customConfig.cheatConfig);
             }
@@ -295,7 +299,8 @@ async function readGameConfig(gameBridge, cheatConfig) {
  */
 function saveConfiguration(receivedFullConfig, gameBridge) {
     const save = () => writeConfiguration(receivedFullConfig, gameBridge);
-    return (saving = saving.then(save, save));
+    // Tracked: a save still succeeds when the game is gone, so the game closing waits for it (shutdown.js).
+    return track((saving = saving.then(save, save)));
 }
 let saving = Promise.resolve();
 

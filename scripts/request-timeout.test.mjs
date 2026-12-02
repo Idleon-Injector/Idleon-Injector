@@ -3,7 +3,7 @@
 // answer that comes after the limit is dropped. A value search may take longer and has no limit.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -27,14 +27,6 @@ const findRow = (root, label) =>
 const stateOf = (row) => /save-state--(\w+)/.exec(classes(byClass(row, "save-state")[0]))?.[1] ?? null;
 const label = (row) => text(byClass(row, "save-state__label")[0]);
 const field = (row) => elements(row).find((node) => node.nodeName === "input");
-
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
 
 /**
  * The server says nothing to requests whose URL matches `pattern` until `answer(body)` is called: then the held ones

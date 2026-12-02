@@ -2,7 +2,7 @@
 // them: each page is one sidebar entry with the game's screens as tabs, and every save lands where the game keeps it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -40,14 +40,6 @@ const attr = (node, name) =>
     typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
 const disabled = (node) => attr(node, "disabled") === true;
 
-async function until(check, what) {
-    for (let i = 0; i < 500; i++) {
-        if (check()) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.fail(`timed out waiting for ${what}`);
-}
-
 const pageRead = (root) =>
     byClass(root, "account-row").length > 0 &&
     !byClass(root, "account-page-shell__body").some((node) =>
@@ -60,8 +52,11 @@ async function openPage(file) {
 }
 const tabNamed = (root, label) =>
     elements(root).find((node) => node.attributes.role === "tab" && text(node).trim().startsWith(label));
-const paneOf = (root, label) =>
-    elements(root).find((node) => node.attributes.id === tabNamed(root, label).attributes["aria-controls"]);
+// The tab is found once, not once per node the search passes.
+const paneOf = (root, label) => {
+    const id = tabNamed(root, label).attributes["aria-controls"];
+    return elements(root).find((node) => node.attributes.id === id);
+};
 const rowsIn = (pane) => byClass(pane, "account-row").filter((row) => !classes(row).includes("account-row--head"));
 // A page opened on one of its tabs: the tab's own rows are its pane's.
 const openPane = async (file, label) => {

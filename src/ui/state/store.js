@@ -94,7 +94,7 @@ const SystemService = {
         initWebSocket();
 
         onStateUpdate((states, hookFailures, gameOpen) => {
-            dataState.activeCheatStates = states || {};
+            setCheatStates(states || {});
             // Opened while the game loads, the cheat list fails: the states the game sends once its cheats are ready
             // bring it, so the rows get their switches and fields without a reload.
             if (!dataState.cheats.length) CheatService.loadCheats();
@@ -210,7 +210,10 @@ const CheatService = {
                 hasConfig ? Promise.resolve(null) : API.fetchConfig(),
             ]);
 
-            dataState.cheats = cheats || [];
+            // The list is replaced whole, never edited in place, so its ~9,500 cheats stay plain objects: as reactive
+            // ones, every scan of the list read thousands of states and, in a binding, kept each one as a dependency
+            // (Home froze for seconds on each menu open in 3.0.0).
+            dataState.cheats = vanX.noreactive(cheats || []);
 
             if (config) {
                 appState.config = config;
@@ -311,14 +314,29 @@ const getActiveCheats = (states, prefix = "") => {
     return activeCheats;
 };
 
+// The game sends every cheat state again on each change, and the store replaces them whole, never edits them in place:
+// kept plain, so a broadcast doesn't build a reactive state per cheat.
+const setCheatStates = (states) => {
+    dataState.activeCheatStates = vanX.noreactive(states);
+};
+
+// The cheats that are on, worked out once per broadcast and shared: every cheat row asks it, and walking the states for
+// each row made a cheat click cost (rows x cheats).
+let active = { states: null, set: new Set() };
+const activeSet = () => {
+    const states = dataState.activeCheatStates;
+    if (states !== active.states) active = { states, set: new Set(getActiveCheats(states)) };
+    return active.set;
+};
+
 const CheatStateService = {
     loadCheatStates: async () => {
         try {
             const result = await API.fetchCheatStates();
-            dataState.activeCheatStates = result.data || {};
+            setCheatStates(result.data || {});
         } catch (e) {
             console.error("Error loading cheat states:", e);
-            dataState.activeCheatStates = {};
+            setCheatStates({});
         }
     },
 };
@@ -352,7 +370,8 @@ const AccountService = {
             ]);
 
             if (schemaRes?.ok) {
-                dataState.accountSchema = await schemaRes.json();
+                // Read only, and replaced whole: 170 KB as plain objects, not a reactive state per field.
+                dataState.accountSchema = vanX.noreactive(await schemaRes.json());
             }
 
             const newData = Array.isArray(dataRes) ? dataRes : [];
@@ -403,7 +422,9 @@ const store = {
     openConfigDrawer: CheatService.openConfigDrawer,
     closeConfigDrawer: CheatService.closeConfigDrawer,
     loadCheatStates: CheatStateService.loadCheatStates,
-    getActiveCheats: () => getActiveCheats(dataState.activeCheatStates),
+    getActiveCheats: () => [...activeSet()],
+    /** Whether a cheat is on, by its full command; in a binding, it follows each broadcast. */
+    isCheatOn: (command) => activeSet().has(command),
 
     loadConfig: ConfigService.loadConfig,
 

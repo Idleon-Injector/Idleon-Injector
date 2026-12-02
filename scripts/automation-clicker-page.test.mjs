@@ -5,7 +5,7 @@
 // and the next save that works clears it. Enable all covers every clicker on the tab; Disable all asks in the tray.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // An automation a test leaves on keeps its timer; don't let it keep the process alive.
@@ -84,13 +84,6 @@ const button = (root, label) =>
     );
 const saveState = (node) => classes(byClass(node, "save-state")[0]);
 const settle = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
-async function until(check, what) {
-    for (let i = 0; i < 300; i++) {
-        if (check()) return;
-        await settle(10);
-    }
-    assert.fail(`timed out waiting for ${typeof what === "function" ? what() : what}`);
-}
 const running = (cheat) => getAutomations().find((entry) => entry.cheat === cheat).on;
 const sent = (key) => updates.findLast((body) => key in body.cheatConfig.automation)?.cheatConfig.automation[key];
 // The list the last save sent, once a save after `since` (updates.length before the change) has gone out.

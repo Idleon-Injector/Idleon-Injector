@@ -20,6 +20,7 @@ import { fetchConfig, saveConfigPart } from "../services/api.js";
 import { parseFunction, generateFunctionString, FUNCTION_TYPES } from "../utils/functionParser.js";
 import { configDescriptions, configShortNames, configSwitches } from "../config/configDescriptions.js";
 import { cheatsOfPage } from "../menu/pageCheats.js";
+import { cheatOf } from "../menu/cheatIndex.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
 import { ValueFields, notANumber, withArticle } from "./ValueFields.js";
 import { whenShown } from "../menu/menuModel.js";
@@ -148,12 +149,10 @@ const SettingSwitch = (setting, onState) =>
         }),
     });
 
-const isOn = (command) => store.getActiveCheats().includes(command);
-
 /** "toggle" for an on/off cheat, "run" for a command, "" until the cheat list has loaded. */
 const kindOf = (command) => {
     if (VALUE_COMMANDS[command]) return "run";
-    const row = store.data.cheats.find((cheat) => cheat.value === command);
+    const row = cheatOf(store.data.cheats, command);
     return row ? (row.toggle ? "toggle" : "run") : "";
 };
 
@@ -276,7 +275,7 @@ export const CheatRow = (
 
     const toggle = () =>
         StateSwitch({
-            checked: () => isOn(cheat.cheat),
+            checked: () => store.isCheatOn(cheat.cheat),
             words: ["On", ""],
             name: cheat.label,
             ownStatus: true,
@@ -400,7 +399,7 @@ export const SystemCheats = (page, content) => {
     load();
     whenShown(page.id, load);
 
-    const onCount = () => cheats.filter((cheat) => isOn(cheat.cheat)).length;
+    const onCount = () => cheats.filter((cheat) => store.isCheatOn(cheat.cheat)).length;
     const headWords = () => [
         span({ class: "account-section__title" }, "Cheats"),
         span({ class: "account-section__note" }, "until restart"),

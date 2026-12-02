@@ -18,7 +18,6 @@
 import { cheatConfig, cheatState } from "../core/state.js";
 import { cList, events, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
-import { applyMaxCap } from "../helpers/values.js";
 import { rackDefinitions, rackEquipment } from "../helpers/attire/rack.js";
 
 // Attire Rack: while its TotalStats hook (events012.js) refills the stats, the attire slot holds the rack's outfits.
@@ -151,10 +150,21 @@ defineHook(
     }
 );
 
-// Options list account - toggles, unlocks, and caps
+// Dungeon credits and flurbos (71-73), bones (329-333), dust (357-362) and tachyons (388-394). A cheat can multiply
+// some of them past what a number holds, and a number that isn't finite breaks the account: one never gets in, and one
+// already there reads as 0, what the game's own save makes of an empty entry. Real numbers of any size pass untouched.
+// The caps that were here cut dungeon credits to a round 10,000,000 (dungeon rank 54), which marked injector users.
+const guarded = (index) =>
+    (index >= 71 && index <= 73) ||
+    (index >= 329 && index <= 333) ||
+    (index >= 357 && index <= 362) ||
+    (index >= 388 && index <= 394);
+const broken = (value) => typeof value === "number" && !Number.isFinite(value);
+
+// Options list account - toggles, unlocks, and the broken-number guard
 defineHook(
     {
-        id: "unban, wide.eventitems, minigames, unlock.quickref, w4.spiceclaim, w4.arena, w2.boss, wide.eventspins, w6.emperor, w5.skillcaverns, w3.jeweledcogs, maxval",
+        id: "unban, wide.eventitems, minigames, unlock.quickref, w4.spiceclaim, w4.arena, w2.boss, wide.eventspins, w6.emperor, w5.skillcaverns, w3.jeweledcogs",
         target: () => gga,
         property: "OptionsListAccount",
         proxy: true,
@@ -169,7 +179,7 @@ defineHook(
             const index = Number(prop);
 
             // Toggle cheats - return fixed value when enabled
-            if (cheatState.unban && index === 26) return 0;
+            if (cheatConfig.unban && index === 26) return 0;
             if (cheatState.wide.eventitems && index === 29) return 0;
             if (cheatState.minigames && index === 33) return 1;
             if (cheatState.unlock.quickref && index === 34) return 0;
@@ -182,15 +192,7 @@ defineHook(
             if (cheatState.w5.skillcaverns && index === 318) return 0;
             if (cheatState.w3.jeweledcogs && index === 414) return 0;
 
-            // Clamp capped values on read to prevent cloud-loaded Infinity/NaN
-            if (index === 71 || index === 72) return applyMaxCap(obj[prop], "creditcap", true);
-            if (index === 73) return applyMaxCap(obj[prop], "flurbocap", true);
-            if (index === 329) return applyMaxCap(obj[prop], "totalbones", true);
-            if (index >= 330 && index <= 333) return applyMaxCap(obj[prop], "bones", true);
-            if (index >= 357 && index <= 361) return applyMaxCap(obj[prop], "dust", true);
-            if (index === 362) return applyMaxCap(obj[prop], "totaldust", true);
-            if (index >= 388 && index <= 393) return applyMaxCap(obj[prop], "tach", true);
-            if (index === 394) return applyMaxCap(obj[prop], "totaltach", true);
+            if (guarded(index) && broken(obj[prop])) return 0;
 
             return obj[prop];
         },
@@ -198,7 +200,7 @@ defineHook(
             const index = Number(prop);
 
             // Toggle cheats - block writes when enabled
-            if (cheatState.unban && index === 26) return true;
+            if (cheatConfig.unban && index === 26) return true;
             if (cheatState.wide.eventitems && index === 29) return true;
             if (cheatState.minigames && index === 33) return true;
             if (cheatState.unlock.quickref && index === 34) return true;
@@ -210,45 +212,7 @@ defineHook(
             if (cheatState.w5.skillcaverns && index === 318) return true;
             if (cheatState.w3.jeweledcogs && index === 414) return true;
 
-            // Credit/flurbo caps
-            if (index === 71 || index === 72) {
-                obj[prop] = applyMaxCap(value, "creditcap");
-                return true;
-            }
-            if (index === 73) {
-                obj[prop] = applyMaxCap(value, "flurbocap");
-                return true;
-            }
-
-            // Bones caps
-            if (index === 329) {
-                obj[prop] = applyMaxCap(value, "totalbones", true);
-                return true;
-            }
-            if (index >= 330 && index <= 333) {
-                obj[prop] = applyMaxCap(value, "bones", true);
-                return true;
-            }
-
-            // Dust caps
-            if (index >= 357 && index <= 361) {
-                obj[prop] = applyMaxCap(value, "dust", true);
-                return true;
-            }
-            if (index === 362) {
-                obj[prop] = applyMaxCap(value, "totaldust", true);
-                return true;
-            }
-
-            // Tach caps
-            if (index >= 388 && index <= 393) {
-                obj[prop] = applyMaxCap(value, "tach", true);
-                return true;
-            }
-            if (index === 394) {
-                obj[prop] = applyMaxCap(value, "totaltach", true);
-                return true;
-            }
+            if (guarded(index) && broken(value)) return true;
 
             obj[prop] = value;
             return true;
