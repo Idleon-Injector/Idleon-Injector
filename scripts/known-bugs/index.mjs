@@ -12,9 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
-export const KNOWN_BUGS = {
-    unbanNeverRuns: "The unban check reads a cheat that's never registered, so it never runs",
-};
+export const KNOWN_BUGS = {};
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 export const importRepo = (path) => import(pathToFileURL(join(root, path)).href);
