@@ -1,0 +1,32 @@
+// nomore with an item code (the menu's pick sends `nomore <code>`) blocks only that item; other text stays a pattern.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadGame } from "../known-bugs/index.mjs";
+
+const game = await loadGame();
+const { cheatConfig, nomoreBlocks } = game.state;
+Object.assign(game.gga.ItemDefinitionsGET.h, { Copper: { h: {} }, CopperBar: { h: {} }, CopperOre: { h: {} } });
+
+test("nomore Copper blocks Copper and still lets Copper Bar drop", async () => {
+    assert.deepEqual(await game.cheat("nomore Copper"), { ok: true, message: "Copper will not drop." });
+    assert.deepEqual(cheatConfig.nomore.items.map(String), ["/^Copper$/"]);
+    assert.equal(nomoreBlocks("Copper"), true);
+    assert.equal(nomoreBlocks("CopperBar"), false);
+    assert.deepEqual(await game.cheat("nomore Copper"), { ok: true, message: "Copper will drop." });
+    assert.equal(nomoreBlocks("Copper"), false);
+});
+
+test("typed text that isn't an item code is still a pattern", async () => {
+    assert.deepEqual(await game.cheat("nomore ^Copper.+"), { ok: true, message: "^Copper.+ will not drop." });
+    assert.equal(nomoreBlocks("Copper"), false);
+    assert.equal(nomoreBlocks("CopperBar"), true);
+    assert.equal(nomoreBlocks("CopperOre"), true);
+    await game.cheat("nomore ^Copper.+");
+    assert.deepEqual(cheatConfig.nomore.items, []);
+});
+
+test("nomore Copper turns off a saved rule from before item codes were exact", async () => {
+    cheatConfig.nomore.items.push(/Copper/);
+    assert.deepEqual(await game.cheat("nomore Copper"), { ok: true, message: "Copper will drop." });
+    assert.deepEqual(cheatConfig.nomore.items, []);
+});

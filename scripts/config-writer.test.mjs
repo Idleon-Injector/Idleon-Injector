@@ -391,3 +391,14 @@ test("saving settings does not create a nomore block for startup-only filters", 
         assert.deepEqual(config.getCheatConfig().nomore.items.map(String), ["/^Copper$/"]);
     }
 });
+
+test("a startup nomore with an item code stays out of saved settings once the game anchors it", async (t) => {
+    const dir = useInstall(t, 'exports.startupCheats = ["nomore Copper"];');
+    const { config } = start();
+    const bridge = {
+        callHelper: async () => ({ value: JSON.stringify({ nomore: { items: ["/^Copper$/"] } }) }),
+    };
+    await config.pullGameConfig(bridge, config.getCheatConfig());
+    await config.saveConfiguration({});
+    assert.equal(readFileSync(join(dir, "config.custom.js"), "utf8").includes("nomore:"), false);
+});

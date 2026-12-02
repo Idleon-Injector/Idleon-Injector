@@ -93,6 +93,8 @@ function omitStartupFilters(cheats, commands) {
         if (name !== "nomore" || !pattern) continue;
         try {
             startupPatterns.add(String(new RegExp(pattern)));
+            // The game anchors an item code (nomore Copper is /^Copper$/); the server can't tell a code from a pattern.
+            startupPatterns.add(String(new RegExp(`^${pattern}$`)));
         } catch {
             // Invalid startup commands are reported when they run.
         }

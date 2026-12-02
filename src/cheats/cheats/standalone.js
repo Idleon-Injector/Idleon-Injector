@@ -166,15 +166,21 @@ defineCheat({
             return "Item not found";
         }
 
-        const regex = new RegExp(pattern);
-        const matchesAnyItem = Object.keys(itemDefs).some((item) => regex.test(item));
+        // An item code (the menu's pick, or typed) blocks only that item; any other text is a pattern.
+        // ponytail: item codes are plain word characters, so the code goes into the pattern unescaped.
+        const codes = Object.keys(itemDefs);
+        const regex = new RegExp(codes.includes(pattern) ? `^${pattern}$` : pattern);
+        const matchesAnyItem = codes.some((item) => regex.test(item));
         if (!matchesAnyItem) {
             return "Item not found";
         }
 
-        // Check if this pattern already exists (by string comparison)
+        // Check if this pattern already exists (by string comparison). An item code also finds the unanchored
+        // rule it made before item codes were exact, so saved rules from then can still be turned off.
         const regexStr = regex.toString();
-        const existingIndex = cheatConfig.nomore.items.findIndex((r) => r.toString() === regexStr);
+        const existingIndex = cheatConfig.nomore.items.findIndex(
+            (r) => r.toString() === regexStr || r.toString() === `/${pattern}/`
+        );
 
         if (existingIndex !== -1) {
             // Remove existing pattern
