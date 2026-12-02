@@ -19,6 +19,7 @@ import { SaveState, saveStateClass, useAutoSave } from "../../../components/view
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { announce } from "../../../components/inPlace.js";
 import { joinClasses } from "../../../components/views/account/accountShared.js";
+import { onScreen } from "../../../state/onScreen.js";
 const { div, label, input, span } = van.tags;
 
 // The numbers Auto Play needs, with their names in a reason and their lowest value; the highest comes from the board.
@@ -329,7 +330,7 @@ function SushiAutomation() {
     let polling = false;
     let pollFailed = false;
     setInterval(async () => {
-        if (polling || pending.val || !settingsLoaded.val || root.offsetParent === null || document.hidden) return;
+        if (polling || pending.val || !settingsLoaded.val || root.offsetParent === null || !onScreen()) return;
         polling = true;
         const started = actions;
         try {

@@ -53,6 +53,7 @@ import { StepPicker } from "./components/StepPicker.js";
 import { ValueTableHead } from "./EditableFieldsRow.js";
 import { joinClasses, toNodes, useWriteStatus } from "./accountShared.js";
 import { AllToTool } from "./BulkActionBar.js";
+import { onScreen } from "../../../state/onScreen.js";
 import { useAccountLoad } from "./accountLoadPolicy.js";
 import { ListPanel, TabbedList } from "./tabShared.js";
 import { Said, announce, useSaid } from "../../inPlace.js";
@@ -123,7 +124,7 @@ const deadline = (onLate) => {
  */
 export const readWhileRunning = ({ nodes, running, busy, read }) => {
     let reading = false;
-    const wanted = () => running() && !document.hidden && nodes.some((node) => node.offsetParent);
+    const wanted = () => running() && onScreen() && nodes.some((node) => node.offsetParent);
     // ponytail: never cleared; a page's pane is kept for the session, and a hidden one skips every tick.
     setInterval(() => {
         if (reading || busy() || !wanted()) return;
