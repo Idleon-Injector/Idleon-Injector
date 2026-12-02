@@ -241,7 +241,7 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
  * The hooks go on the file's root when this module loads, not on a test.
  */
 const uiLogs = new Map(); // test -> its buffered lines, while it runs
-const testsDone = new Map(); // test -> passed
+const testsDone = new Set(); // read t.passed when a late line comes: a failing after hook runs after afterEach
 const testOf = Symbol("test");
 let currentTest = null;
 const inTestFile = /\.test\.mjs$/.test(process.argv[1] ?? "");
@@ -256,7 +256,7 @@ if (inTestFile) {
     afterEach((t) => {
         if (--running === 0) clearIntervalReal(keepUp);
         currentTest = null;
-        testsDone.set(t, t.passed);
+        testsDone.add(t);
         for (const write of uiLogs.get(t) ?? []) if (!t.passed) write();
         uiLogs.delete(t);
     });
@@ -286,7 +286,7 @@ function containUi() {
             const test = executionAsyncResource()[testOf] ?? currentTest;
             if (!caller.includes("/src/ui/") || !test) write(...args);
             else if (!testsDone.has(test)) uiLogs.set(test, [...(uiLogs.get(test) ?? []), () => write(...args)]);
-            else if (!testsDone.get(test)) write(`(late, from the failed test "${test.fullName}")`, ...args);
+            else if (!test.passed) write(`(late, from the failed test "${test.fullName}")`, ...args);
         };
     }
 }

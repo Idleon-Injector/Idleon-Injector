@@ -40,6 +40,13 @@ test("B2 fails", async () => {
     await lateA2;
     throw new Error("B2 failed");
 });
+test("A3 fails in its after hook", (t) => {
+    later(50, "line-A3");
+    t.after(() => {
+        throw new Error("A3 cleanup failed");
+    });
+});
+test("B3 passes", () => logged);
 `
     );
     // Without NODE_TEST_CONTEXT the fixture reports as text, as a test file run on its own does.
@@ -47,8 +54,13 @@ test("B2 fails", async () => {
     delete env.NODE_TEST_CONTEXT;
     const run = spawnSync(process.execPath, [join(dir, "late.test.mjs")], { encoding: "utf8", env });
     const out = run.stdout + run.stderr;
-    assert.match(out, /fail 2/);
+    assert.match(out, /fail 3/);
     assert.match(out, /\(late, from the failed test "A1 fails"\) line-A1/, "A1's late line shows with A1's failure");
     assert.match(out, /line-B2/, "B2's own line shows with B2's failure");
+    assert.match(
+        out,
+        /\(late, from the failed test "A3 fails in its after hook"\) line-A3/,
+        "A3 failed after its body"
+    );
     assert.doesNotMatch(out, /line-A2/, "A2 passed, so its late line doesn't show under B2's failure");
 });
