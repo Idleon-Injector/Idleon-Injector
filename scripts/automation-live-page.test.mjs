@@ -155,13 +155,14 @@ test("a page that isn't on screen (another page, a hidden window) doesn't read b
     await until(() => !stats().includes(formatNumber(4.4e13)), "the feathers back");
 });
 
-test("a page left open in the closed in-game menu doesn't read by itself, and reads again once it's opened", async () => {
+test("a page doesn't read by itself while the in-game menu is marked closed, and reads again once it's marked open", async () => {
     const { setClosedInGame } = await importRepo("src/ui/state/onScreen.js");
     await kit.flip(row(page, "Orion"), true);
     await idle();
     const feathers = ola[253];
     const shown = stats();
     // The game page only hides the closed menu's frame, so document.hidden and offsetParent still say "on screen".
+    // App.js marks it: closed by the menu's own Close, open again on the window focus each opening brings.
     setClosedInGame(true);
     try {
         ola[253] = 4.6e13;
