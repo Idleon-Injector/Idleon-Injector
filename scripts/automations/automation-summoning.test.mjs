@@ -516,3 +516,39 @@ test("catch-up still buys up to 100 levels a tick", async () => {
     assert.equal(gga.Summon[2][WHITE], 0);
     await cheat("automation summoning", false);
 });
+
+test("a saved goal finished by the 100th buy of a tick doesn't hold up the next tick", async () => {
+    const { summon } = setBoard();
+    const real = summon._customBlock_Summoning;
+    summon._customBlock_Summoning = (kind, i, ...rest) =>
+        kind === "UpgCost" && (i === 1 || i === 5) ? (i === 5 ? 100 : 1) : real(kind, i, ...rest);
+    gga.Summon[0][70] = 1; // opens Filler_5
+    gga.Summon[2][WHITE] = 10001;
+    setPicks([
+        { id: "5", on: true, save: true, stopAt: 100 }, // the goal, 100 each, bought 100 times
+        { id: "1", on: true }, // 1, waits behind the goal
+    ]);
+    await cheat("automation summoning", true);
+    second();
+    assert.deepEqual([gga.Summon[0][5], gga.Summon[0][1], gga.Summon[2][WHITE]], [100, 0, 1]);
+    second();
+    assert.equal(gga.Summon[0][1], 1, "the 1 left buys Cheap_Seed on the next tick");
+    await cheat("automation summoning", false);
+});
+
+test("Muddah's lore flag is only asked for while Muddah is switched on", async () => {
+    const { summon } = setBoard();
+    let asked = 0;
+    summon._customBlock_Spelunk = () => (asked++, 0);
+    setPicks([{ id: "1", on: true }]);
+    await cheat("automation summoning", true);
+    for (let i = 0; i < 3; i++) second();
+    assert.equal(asked, 0);
+    setPicks([
+        { id: "1", on: true },
+        { id: "71", on: true },
+    ]);
+    second();
+    assert.ok(asked > 0);
+    await cheat("automation summoning", false);
+});

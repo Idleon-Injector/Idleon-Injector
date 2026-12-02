@@ -138,7 +138,9 @@ export const startSummoning = () => {
 export function runSummoning() {
     if (!inMap() || waiting()) return;
     const now = Date.now();
-    const lore = events(579)._customBlock_Spelunk("DoWeHaveLoreN1", 4, 0);
+    // Muddah's row unlocks with a lore flag, not a level; asked only while it is switched on, as buyable() does.
+    const lore =
+        cheatConfig.automation.summoning.some((entry) => String(entry.id) === "71" && entry.on) && unlocked(71);
     let refreshed = false;
     ESSENCES.forEach((_, colour) => {
         const gate = gates[colour];
@@ -147,12 +149,16 @@ export function runSummoning() {
             refreshed = true;
         }
         let items = [];
-        buyCheapestFirst(
+        const buys = buyCheapestFirst(
             () => (items = buyable(colour)),
             () => gga.Summon[2][colour],
             saving(colour)
         );
-        gates[colour] = { ...boardNow(colour, lore), needed: moneyToBuy(items, saving(colour)), scannedAt: now };
+        // At the 100-buy cap, items is the list from before the last buy, so it can't say what the colour needs.
+        gates[colour] =
+            buys === 100
+                ? undefined
+                : { ...boardNow(colour, lore), needed: moneyToBuy(items, saving(colour)), scannedAt: now };
     });
 }
 
