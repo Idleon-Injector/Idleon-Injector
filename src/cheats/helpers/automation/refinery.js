@@ -56,9 +56,11 @@ function claim(i, cap) {
         gga.Refinery[1][blank] = product(i);
         gga.Refinery[2][blank] = reward;
     }
+    // The bar empties before the task counts (the button does it after): a count that throws can't leave a full bar
+    // to be claimed again.
+    salt[0] = 0;
     events(266)._customBlock_TaskProgress(2, 0, "add", reward);
     if (Number(gga.Tasks[5][2]) === 13) events(266)._customBlock_TaskProgress(2, 8, "add", 1);
-    salt[0] = 0;
     last = { name: saltName(i), rank: salt[1], time: Date.now() };
 }
 

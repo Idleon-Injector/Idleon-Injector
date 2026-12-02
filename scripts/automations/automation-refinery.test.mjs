@@ -341,3 +341,19 @@ test("picks from a config file, a plain list like Shops', load through the injec
     assert.deepEqual(gga.Refinery[4], salt(200, 2));
     await cheat("automation refinery", false);
 });
+
+test("a task count that throws leaves the claim whole: the bar is empty, so the next tick claims nothing", async () => {
+    setRefinery([salt(50, 1)]);
+    context["scripts.ActorEvents_266"]._customBlock_TaskProgress = () => {
+        throw new Error("task list broke");
+    };
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0]);
+    assert.deepEqual(stored(), ["Refinery1 50"]);
+    assert.match(automation().error, /task list broke/);
+    second();
+    assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0], "no second claim");
+    assert.deepEqual(stored(), ["Refinery1 50"]);
+    await cheat("automation refinery", false);
+});
