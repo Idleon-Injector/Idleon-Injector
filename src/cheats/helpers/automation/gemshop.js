@@ -3,8 +3,8 @@
  * opening the shop. Items go into the storage chest; the other rows do what the shop's own buy does.
  *
  * The shop's buy (its Buy click, then _customEvent_MakePurchase) belongs to the shop scene, so each buy mirrors its
- * writes: GemsOwned = floor(GemsOwned − cost), GemItemsPurchased[i] += 1, the "GemsSpent_<icon>" analytics event, the
- * row's effect, and the gemshopCloudsave flag where the game sets it. Cost and limit come from cList.MTXinfo the way the
+ * writes: the row's effect, GemsOwned = floor(GemsOwned − cost), GemItemsPurchased[i] += 1, the gemshopCloudsave flag
+ * where the game sets it, then the "GemsSpent_<icon>" analytics event. Cost and limit come from cList.MTXinfo the way the
  * shop reads them, so "wide mtx" makes buys free by itself; the limit never goes past the game's own (MAX below), even
  * with "wide gembuylimit". The shop's local save (_customEvent_SaveGameLocalxD) is a shop-scene method and isn't
  * called; the flag makes the game cloud save at the next scene change, and its regular saves keep the buys.
@@ -236,13 +236,14 @@ function gemShopItems() {
             {
                 cost: row.cost,
                 buy: () => {
-                    // The shop's Buy, then MakePurchase, in the game's order.
+                    // The shop's Buy and MakePurchase writes. The item comes first and the analytics event last, so a
+                    // call that throws never leaves gems paid and the counter raised without the item.
+                    give();
                     gga.GemsOwned = Math.floor(gga.GemsOwned - row.cost);
                     gga.GemItemsPurchased[counter] = Number(gga.GemItemsPurchased[counter]) + 1;
-                    firebase.analyticsEvent("GemsSpent_" + icon);
-                    give();
                     if (qty > 0 || SPECIAL[id]?.save) gga.gemshopCloudsave = 1;
                     bought++;
+                    firebase.analyticsEvent("GemsSpent_" + icon);
                 },
             },
         ];

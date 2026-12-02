@@ -417,6 +417,31 @@ test("a full chest changes nothing: no gems, no counter, no item", async () => {
     });
 });
 
+test("a call that throws never leaves gems paid without the item (CodeRabbit on #409)", async () => {
+    setGame();
+    await run(() => {
+        only("BOTTLED_WIND", 1);
+        // The item can't be given: nothing is paid or counted.
+        context["scripts.ActorEvents_124"]._customBlock_GiveItem = () => {
+            throw new Error("the chest call failed");
+        };
+        tick();
+        assert.deepEqual([gga.GemsOwned, gga.GemItemsPurchased[128]], [100000, 0]);
+        assert.deepEqual(analytics, []);
+
+        // The analytics call fails after the item landed: the buy stands, paid and counted once.
+        setGame();
+        context.FirebaseStorage.analyticsEvent = () => {
+            throw new Error("the analytics call failed");
+        };
+        tick();
+        assert.deepEqual(given, [["Quest72", 1, "YESputInChest8910nocap"]]);
+        assert.deepEqual([gga.GemsOwned, gga.GemItemsPurchased[128]], [100000 - 240, 1]);
+        tick();
+        assert.equal(gga.GemItemsPurchased[128], 1, "the amount is reached, so nothing more is bought");
+    });
+});
+
 test("it waits while the gem shop is open, in a tutorial and at character select", async () => {
     setGame();
     await run(() => {
