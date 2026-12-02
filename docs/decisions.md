@@ -101,7 +101,7 @@ Alternative: repeat that coordination in each page or generalize every Account e
 
 Trade-off: simple lists share a fixed layout and row lifecycle; custom layouts retain their own composition.
 
-Source: [Simple Account lists](../src/ui/components/views/account/components/SimpleAccountListPage.js).
+Source: [Number lists](../src/ui/components/views/account/components/NumberList.js).
 
 ## Share staged editing state across layouts
 
@@ -323,8 +323,9 @@ update when that file, the archive's line in it, or a match is missing, and copi
 path in the archive. It checks everything before the install changes, and the replace script restores
 every file if one copy fails.
 
-Why: a download that is damaged, tampered with, or holds the wrong file must not leave a half-updated
-install.
+Why: a download that is damaged, cut short, or holds the wrong file must not leave a half-updated install.
+The checksums come from the same release as the archives, so they catch damage, not tampering: whoever can
+replace a release's archive can replace its `SHA256SUMS` too.
 
 Alternative: trust the download and copy whatever files are found.
 

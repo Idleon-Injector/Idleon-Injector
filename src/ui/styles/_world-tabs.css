@@ -131,28 +131,6 @@
     min-height: 0;
 }
 
-/* ── World inner sub-nav ─────────────────────────────────────────────────── */
-
-.world-sub-nav {
-    gap: 4px;
-    padding: 8px 16px 0;
-    border-bottom: 1px solid var(--c-border);
-    background: var(--c-panel-dim);
-}
-
-.account-world-sub-tab-btn {
-    --tab-nav-active-bg: var(--c-panel-dim);
-    --tab-nav-active-indicator: var(--world-color, var(--c-accent));
-}
-
-.account-world-sub-tab-btn--stub {
-    color: var(--c-text-muted);
-    cursor: default;
-}
-.account-world-sub-tab-btn--stub:hover {
-    color: var(--c-text-muted);
-}
-
 /* ── World inner panes ───────────────────────────────────────────────────── */
 
 .world-sub-content {
@@ -226,24 +204,6 @@
     text-align: center;
     max-width: 340px;
     color: var(--c-text-muted);
-}
-
-/* Inline stub inside W1 for unimplemented sub-tabs */
-.world-sub-placeholder {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    gap: 10px;
-    color: var(--c-text-muted);
-}
-
-.world-sub-placeholder__label {
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    margin: 0;
 }
 
 .viewport .account-sub-nav[hidden] {

@@ -53,25 +53,6 @@ export const createStaticRowReconciler = (container) => {
     };
 };
 
-/**
- * Build row nodes with `build(row)`, reusing the node of a row whose data is unchanged, so a redraw keeps that row's
- * button state (a failure stays red on the row that asked). Rows are compared by their JSON, index included.
- */
-export const createKeptRows = (build) => {
-    let kept = new Map();
-    return (rows) => {
-        const next = new Map();
-        const nodes = rows.map((row) => {
-            const key = JSON.stringify(row);
-            const node = kept.get(key) ?? build(row);
-            next.set(key, node);
-            return node;
-        });
-        kept = next;
-        return nodes;
-    };
-};
-
 /** Coerce a value to a finite number, or return `fallback` for NaN/Infinity. */
 export const toNum = (value, fallback = 0) => {
     const n = Number(value);
@@ -391,25 +372,6 @@ const writeManyLogged = async (writes, change, character) => {
     );
     error.results = result.results;
     throw error;
-};
-
-/**
- * A row's save: write only the fields that changed (the game moves the rest on while the page is open), then
- * read the rest back, so the row shows what the game holds beside its ✓. Each field's `fromGame(raw)` turns a
- * read into the value the page shows, as its load does.
- */
-export const writeChangedFields = async (fields, nextValues) => {
-    const changed = fields.filter((field) => nextValues[field.key] !== field.valueState.val);
-    await writeManyVerified(changed.map((field) => ({ path: field.path, value: nextValues[field.key] })));
-    const rest = fields.filter((field) => !changed.includes(field));
-    if (!rest.length) return nextValues;
-    // The save landed, so a failed read keeps the values shown instead of calling the save failed.
-    const reads = await readGgaMany(rest.map((field) => field.path)).catch(() => []);
-    const values = { ...nextValues };
-    rest.forEach((field, i) => {
-        if (reads[i]?.ok) values[field.key] = field.fromGame(reads[i].value);
-    });
-    return values;
 };
 
 const toWriteEntries = (writeOrWrites) => {
