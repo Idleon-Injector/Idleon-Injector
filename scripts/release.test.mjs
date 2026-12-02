@@ -1,6 +1,7 @@
 /**
  * The release packaging: each archive holds exactly its allowlist, SHA256SUMS is in sha256sum's format for
- * every archive, and the build scripts produce the binaries the updater expects on the Node in .nvmrc.
+ * every archive, the build scripts produce the binaries the updater expects on the Node in .nvmrc, and a version
+ * that already has a release or draft isn't built again.
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -11,7 +12,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { releaseMessage } from "./discord-release.mjs";
-import { ARCHIVES, allowedFiles, checkArchive, checksums, listArchive, pack } from "./release.mjs";
+import { ARCHIVES, allowedFiles, checkArchive, checksums, existingRelease, listArchive, pack } from "./release.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const tempDir = () => fs.mkdtempSync(join(tmpdir(), "idleon-release-test-"));
@@ -117,6 +118,20 @@ test("SHA256SUMS refuses a release that misses a platform", (t) => {
     writeTree(dir, ["InjectCheatsUI-Windows.zip", "InjectCheatsUI-Linux.tar.gz", "InjectCheatsUI-macOS-x64.tar.gz"]);
 
     assert.throws(() => checksums(dir), /missing InjectCheatsUI-macOS-arm64\.tar\.gz/);
+});
+
+test("a version with a draft or published release is never built again", () => {
+    const releases = [
+        { tag_name: "3.0.0", draft: false },
+        { tag_name: "3.0.1", draft: true },
+    ];
+    assert.equal(
+        existingRelease(releases, "3.0.1"),
+        "3.0.1 already has a draft release. Bump the version to build again."
+    );
+    assert.equal(existingRelease(releases, "3.0.0"), "3.0.0 already has a release. Bump the version to build again.");
+    assert.equal(existingRelease(releases, "3.0.2"), null);
+    assert.equal(existingRelease([], "3.0.0"), null);
 });
 
 test("the build scripts write each archive's binary on the Node major in .nvmrc", () => {

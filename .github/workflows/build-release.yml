@@ -9,12 +9,37 @@ on:
                 default: false
 
 jobs:
+    # The file a tester downloads from the draft must be the file players get, and builds aren't byte-for-byte
+    # repeatable: a version that already has a release, draft or published, is never built again. A fix after
+    # testing takes a new version number.
+    guard:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write # drafts are only listed to a token that can push; this job writes nothing
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Refuse a version that already has a release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node scripts/release.mjs guard
+
     build:
+        needs: guard
         uses: ./.github/workflows/build-into-zip.yml
 
     # The notes come from each PR's release line since the last release (scripts/release-notes.mjs). PRs
     # without a usable line aren't published: they're listed on this run's summary page under "Needs a line".
     notes:
+        needs: guard
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -84,6 +109,12 @@ jobs:
               uses: actions/download-artifact@v8
               with:
                   name: release-notes
+
+            # Again right before creating it: another run may have made a draft for this version during the build.
+            - name: Refuse a version that already has a release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: node scripts/release.mjs guard
 
             # GITHUB_TOKEN can't start other workflows, so the Discord post below is called directly.
             - name: Create GitHub Release
