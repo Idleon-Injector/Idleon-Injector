@@ -184,6 +184,10 @@ defineCheat({
         );
 
         const isOn = existingIndex !== -1;
+        if (on === true && isOn) {
+            // Turning on finds that old loose rule too (it also blocks CopperBar): swap it for the exact one.
+            cheatConfig.nomore.items[existingIndex] = regex;
+        }
         if (on === isOn) {
             // Already as asked
             return `${pattern} ${isOn ? "will not drop" : "will drop"}.`;
