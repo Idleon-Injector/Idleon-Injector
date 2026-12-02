@@ -102,6 +102,12 @@ jobs:
             - name: Write SHA256SUMS
               run: node scripts/release.mjs sums release
 
+            # So a tester can check the file they downloaded is the one built here: certutil -hashfile <file> SHA256
+            # on Windows, sha256sum <file> elsewhere.
+            - name: Show the checksums on the summary page
+              run: |
+                  { echo "### SHA256"; echo; echo '```'; cat release/SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
             - name: Upload the release files
               uses: actions/upload-artifact@v7
               with:
