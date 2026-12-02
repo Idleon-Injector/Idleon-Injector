@@ -80,16 +80,38 @@ test("companions: with the cheat on the last pick wins, the injector's or the ga
     assert.equal((await cheat("w1 follower 1")).ok, true);
     assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,0");
     assert.deepEqual(sent, []);
-    // The Dog's MANAGE pick reaches the game as it is, and the injector's pick goes.
+    // The Dog's MANAGE pick (here of the pet that really follows) reaches the game as it is, and the injector's goes.
     firebase.setCompanionFollower(1);
     assert.deepEqual(sent, [1]);
     assert.equal(cheatConfig.w1.companion.current, "");
+    await null;
     assert.equal(getFollowerId(), 7);
     // Off: the game's own, whatever the injector holds.
     cheatConfig.w1.companion.current = "3";
     set("w1.companion", false);
     assert.equal(getFollowerId(), 7);
     cheatConfig.w1.companion.current = "";
+});
+
+test("companions: picking the pet that really follows while the injector's shows doesn't leave the menu waiting", async () => {
+    game.returns.setCompanionFollower = () => undefined;
+    game.returns.getCurrentCompanion = () => "7,1,2,3,0";
+    set("w1.companion");
+    cheatConfig.w1.companion.current = "1";
+    // The menu asks for place 1 (the real 7), reads in the same turn, then waits for a read that differs.
+    firebase.setCompanionFollower(1);
+    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,0");
+    assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
+    // Not in the same turn: a later read gets the real one.
+    cheatConfig.w1.companion.current = "1";
+    firebase.setCompanionFollower(1);
+    await null;
+    assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
+    // Another pet: the server's answer is the change the menu waits for, so the read in the turn is the real one.
+    cheatConfig.w1.companion.current = "1";
+    firebase.setCompanionFollower(0);
+    assert.equal(firebase.getCurrentCompanion(), "7,1,2,3,0");
+    set("w1.companion", false);
 });
 
 test("companions: an old follower in config.custom.js follows until a pick in the game", () => {

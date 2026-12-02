@@ -18,14 +18,31 @@ import { cheatTier } from "../helpers/companionTiers.js";
 // that follows is whichever was picked last: the player's own, or the injector's pick (w1 follower, the Pets page),
 // kept in cheatConfig.w1.companion.current ("" = none) and shown only while the cheat is on.
 
-// A pick in the game (the Dog's MANAGE menu, or the new pet it makes follow) is newer than the injector's.
-defineHook({ id: "w1.companion", target: () => firebase, method: "setCompanionFollower" }, (base) => {
+// The follower the pets menu showed before a pick of the follower it doesn't show, for its read in the same turn.
+let shownBeforePick = null;
+
+// A pick in the game (the Dog's MANAGE menu, or the new pet it makes follow) is newer than the injector's. Right after
+// asking, the menu reads the follower once more in the same turn and waits until a read differs from that one (N.js).
+// Picking the pet that really follows while the injector's shows, the server changes nothing: that one read gets the
+// injector's pick, so the next one differs.
+defineHook({ id: "w1.companion", target: () => firebase, method: "setCompanionFollower" }, (base, place) => {
+    const shown = firebase.getCurrentCompanion();
     cheatConfig.w1.companion.current = "";
+    const real = firebase.getCurrentCompanion();
+    if (shown !== real && firebase.getCompanionInfoMe()?.[place] === real) {
+        shownBeforePick = shown;
+        Promise.resolve().then(() => (shownBeforePick = null));
+    }
     return base;
 });
 
 // The injector's pick as the game's entry: the player's own when they have that pet, so the pets menu marks it.
 defineHook({ id: "w1.companion", target: () => firebase, method: "getCurrentCompanion" }, (base) => {
+    if (shownBeforePick !== null) {
+        const shown = shownBeforePick;
+        shownBeforePick = null;
+        return shown;
+    }
     const picked = String(cheatConfig.w1.companion.current ?? "");
     if (!cheatState.w1.companion || !/^\d+$/.test(picked)) return base;
     const id = Number(picked);
