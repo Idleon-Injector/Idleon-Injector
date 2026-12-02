@@ -14,18 +14,18 @@ const log = createLogger("Shutdown");
 const WRITE_WAIT_MS = 5000;
 
 const pending = new Set();
-let updating = false;
+let updating = 0; // updates being prepared or handed off; two can overlap (Update pressed twice)
 let gameClosed = false;
 
 /** An update starts preparing: from now on it closes the game and exits by itself. */
 function startUpdating() {
-    updating = true;
+    updating++;
 }
 
 /** The update failed before the updater started: the game closing ends the injector again, and if it closed meanwhile, now. */
 function stopUpdating() {
-    updating = false;
-    if (gameClosed) closeWithGame();
+    updating = Math.max(0, updating - 1);
+    if (gameClosed && !updating) closeWithGame();
 }
 
 /** Keep `promise` (a write) until it settles, and return it. */
@@ -36,11 +36,16 @@ function track(promise) {
     return promise;
 }
 
-/** Wait for the tracked writes, at most `ms`. */
-function settle(ms) {
+/** Wait for the tracked writes, ones that start meanwhile too (a settings save sent late), at most `ms` in all. */
+async function settle(ms) {
     let timer;
-    const limit = new Promise((resolve) => (timer = setTimeout(resolve, ms)));
-    return Promise.race([Promise.allSettled([...pending]), limit]).finally(() => clearTimeout(timer));
+    let expired = false;
+    const limit = new Promise((resolve) => (timer = setTimeout(() => resolve((expired = true)), ms)));
+    try {
+        while (pending.size && !expired) await Promise.race([Promise.allSettled([...pending]), limit]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 /** The game closed: exit once the tracked writes are done, unless an update is under way (it exits by itself). */

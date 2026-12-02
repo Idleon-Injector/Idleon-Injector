@@ -193,3 +193,32 @@ test("a config save on its way to disk is waited for", async (t) => {
     await flush();
     assert.deepEqual(events, ["exit 0, file true"]);
 });
+
+test("two overlapping updates: one failing doesn't release the other's hold", async (t) => {
+    const { events, shutdown } = setup(t);
+    shutdown.startUpdating();
+    shutdown.startUpdating();
+    shutdown.closeWithGame();
+    shutdown.stopUpdating(); // the first attempt failed
+    await flush();
+    assert.deepEqual(events, [], "the other is still under way: it exits by itself");
+    shutdown.stopUpdating(); // the second failed too: the game is gone, so the injector closes now
+    await flush();
+    assert.deepEqual(events, ["exit 0"]);
+});
+
+test("a write that starts during the wait is waited for too", async (t) => {
+    const { events, shutdown } = setup(t);
+    const first = later();
+    const second = later();
+    shutdown.track(first.promise);
+    shutdown.closeWithGame();
+    await flush();
+    shutdown.track(second.promise.then(() => events.push("late save written")));
+    first.resolve();
+    await flush();
+    assert.deepEqual(events, [], "still waiting for the late save");
+    second.resolve();
+    await flush();
+    assert.deepEqual(events, ["late save written", "exit 0"]);
+});
