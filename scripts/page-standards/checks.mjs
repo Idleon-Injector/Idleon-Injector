@@ -94,12 +94,16 @@ export const click = (node) =>
         target: node,
         detail: 1,
     });
-// The checks wait in steps of 10 ms on a mock clock: a page's timers fire at the same step as on a real one (a write
-// 30 ms after a press is still caught), without the wait. The fake API answers in a few turns of the event loop.
+// The checks wait in steps of 10 ms on a mock clock, without the real wait. The clock moves 1 ms at a time with a turn
+// of the event loop after each, so a timer fires when it's due and one it starts counts from then (a chain of timers
+// ends when it would on a real clock). The fake API answers in a few turns of the event loop.
 mock.timers.enable({ apis: ["setTimeout"] });
 const settle = async () => {
-    mock.timers.tick(10);
-    for (let i = 0; i < 5; i++) await new Promise(setImmediate);
+    for (let ms = 0; ms < 10; ms++) {
+        mock.timers.tick(1);
+        await new Promise(setImmediate);
+    }
+    for (let i = 0; i < 4; i++) await new Promise(setImmediate);
 };
 
 /** Render a page and wait until it has read the game (its DOM stops changing). */

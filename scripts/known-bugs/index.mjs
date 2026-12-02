@@ -229,41 +229,56 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
 }
 
 /**
- * Import WebUI modules in Node: a minimal DOM for VanJS, an in-memory localStorage, and fetch answered
- * by the given API router.
+ * In a test file's process, the menu's timers and logs are kept to the file, once for the whole file (loadUi may run
+ * inside a test, or twice): a page's timers (a ✓ that fades, an Undo offered for 10 s) may not keep the file open after
+ * its last test, and what the menu (src/ui) logs about a failure it handled (a refused save, a dropped request), which
+ * most tests set up on purpose, is printed only when the test it came in fails, so a failure's own log stays beside it.
+ * Anything else logs at once, as before. The hooks go on the file's root when this module loads, not on a test.
  */
-export async function loadUi(router) {
-    // A page's timers (a ✓ that fades, an Undo offered for 10 s) may not keep the file open after its last test.
-    const pending = new Set();
+const uiTimers = new Set();
+const uiLogs = [];
+const inTestFile = /\.test\.mjs$/.test(process.argv[1] ?? "");
+const flushUiLogs = (show) => uiLogs.splice(0).forEach((write) => show && write());
+if (inTestFile) {
+    afterEach((t) => flushUiLogs(!t.passed));
+    after(() => {
+        flushUiLogs(true);
+        uiTimers.forEach((timer) => clearTimeout(timer));
+    });
+}
+let uiContained = false;
+function containUi() {
+    if (!inTestFile || uiContained) return;
+    uiContained = true;
     const setTimeoutReal = globalThis.setTimeout;
     globalThis.setTimeout = (fn, ms, ...args) => {
         const timer = setTimeoutReal(
             (...given) => {
-                pending.delete(timer);
+                uiTimers.delete(timer);
                 fn(...given);
             },
             ms,
             ...args
         );
-        pending.add(timer);
+        uiTimers.add(timer);
         return timer;
     };
-    after(() => pending.forEach((timer) => clearTimeout(timer)));
-    // What the menu (src/ui) logs about a failure it handled (a refused save, a dropped request) is what most tests set
-    // up on purpose: it's printed only when the test it came in fails, so a failure's own log stays beside it. Anything
-    // else logs at once, as before.
-    const logged = [];
     for (const level of ["error", "warn"]) {
         const write = console[level].bind(console);
         console[level] = (...args) => {
             const caller = new Error().stack.split("\n")[2] ?? "";
-            if (caller.includes("/src/ui/")) logged.push(() => write(...args));
+            if (caller.includes("/src/ui/")) uiLogs.push(() => write(...args));
             else write(...args);
         };
     }
-    const flush = (show) => logged.splice(0).forEach((write) => show && write());
-    afterEach((t) => flush(!t.passed));
-    after(() => flush(true));
+}
+
+/**
+ * Import WebUI modules in Node: a minimal DOM for VanJS, an in-memory localStorage, and fetch answered
+ * by the given API router.
+ */
+export async function loadUi(router) {
+    containUi();
     // Re-renders swap the node in its parent, so a test can read what a page shows after a change.
     class Node {
         isConnected = true;

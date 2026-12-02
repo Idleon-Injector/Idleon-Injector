@@ -278,6 +278,28 @@ test("Bulk tools: a tool that asks, then writes after an await without the answe
     assert.deepEqual(await bulkBreaks(node, () => written), [`Bulk tools: "Reset all" wrote before the answer`]);
 });
 
+test("Bulk tools: a write after a chain of timers that ends inside the check's wait is still a break", async () => {
+    let written = 0;
+    // Seven timers of 21 ms, one after the other: the write lands at 147 ms, inside the 150 ms the check waits from the
+    // press through Cancel. Each timer has to fire when it's due, or the chain ends past the wait.
+    const chain = (left) => new Promise((resolve) => setTimeout(resolve, 21)).then(() => left > 1 && chain(left - 1));
+    const tools = (_, ask) => [
+        button(
+            {
+                class: "account-btn btn-danger",
+                onclick: async (e) => {
+                    ask({ question: "Reset 12?", confirmLabel: "Reset them", from: e.currentTarget, onConfirm() {} });
+                    await chain(7);
+                    written++;
+                },
+            },
+            "Reset all"
+        ),
+    ];
+    const node = page("Stamps", ListPanel({ body: level("Heart Stamp"), tools, toolsLabel: () => "All 12 stamps" }));
+    assert.deepEqual(await bulkBreaks(node, () => written), [`Bulk tools: "Reset all" wrote before the answer`]);
+});
+
 // The shared Set all on a list's lines, and one drawn by hand that does `press(value, ask, from)` on a press.
 const setAllTool = (lines) => (_, ask) => SetAllTool({ ask, lines, word: (n) => `stamp${n === 1 ? "" : "s"}` });
 const handSetAll = (press) => (_, ask) => {
