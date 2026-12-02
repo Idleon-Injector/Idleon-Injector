@@ -1,0 +1,45 @@
+// Automation › Pets on the fake game: one switch, and its line says what the pets automation is doing, as the Overview
+// does: Off while off, the next free pull while it waits for the timer.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { importRepo } from "./known-bugs/index.mjs";
+import { automationTabKit } from "./automation-tab-kit.mjs";
+
+const kit = await automationTabKit();
+const { text, byClass, status, until } = kit;
+// The game's free pull is 5 hours away.
+Object.assign(kit.game.firebase, {
+    getFreeCompanionRemainingTime: () => 5 * 3600e3,
+    getFreeCompanionRemainingTimeDaily: () => 3600e3,
+    getStorage: () => 0,
+});
+kit.gga.TimeAway = { h: { GlobalTime: 1e9 } };
+const page = (await importRepo("src/ui/pages/automation/pets/pets.js")).default;
+const tab = page.component();
+await until(() => kit.row(tab, "Pets"), "the tab to load");
+
+test("one switch under Settings, off at first, its line saying Off", () => {
+    assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Settings"]);
+    assert.equal(byClass(tab, "account-row").length, 1);
+    assert.equal(kit.running("automation pets"), false);
+    assert.equal(status(tab, "Pets"), "Off");
+    assert.equal(kit.button(tab, "Enable all"), undefined, "nothing to enable but the switch");
+});
+
+test("switching it on runs the automation and shows its status; off stops it", async () => {
+    await kit.flip(kit.row(tab, "Pets"), true);
+    assert.deepEqual(kit.commands.at(-1), ["automation pets", true]);
+    assert.equal(kit.running("automation pets"), true);
+    await until(() => status(tab, "Pets") === "Next free pull in 5h 0m.", "the automation's status");
+    await kit.flip(kit.row(tab, "Pets"), false);
+    assert.deepEqual(kit.commands.at(-1), ["automation pets", false]);
+    assert.equal(kit.running("automation pets"), false);
+    await until(() => status(tab, "Pets") === "Off", "Off again");
+});
+
+test("it's in the Automation section in World 1's place, and on the Overview", async () => {
+    assert.equal(page.world, "automation");
+    assert.equal(page.system, "Pets");
+    const overview = (await importRepo("src/ui/pages/automation/overview/overview.js")).default.component();
+    await until(() => kit.row(overview, "Pets"), "the Overview to list Pets");
+});

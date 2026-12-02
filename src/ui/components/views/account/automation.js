@@ -1108,7 +1108,8 @@ export const AutomationStats = (parts) =>
 
 /**
  * An automation page on the baseline: the title with what the automation holds beside it (`total`, AutomationStats),
- * one short line, Refresh, then one list (a table: `columns`) whose tray holds `bulk`'s Enable all and Disable all.
+ * one short line, Refresh, then one list (a table: `columns`) whose tray holds `bulk`'s Enable all and Disable all; a
+ * page with nothing but its switch passes neither.
  * `body` is the list: settings first, then the column head and the items. `notices` is the page's own line (a wait, a
  * bulk failure).
  *
@@ -1136,8 +1137,8 @@ export const AutomationPage = ({
     const table = (cols, rows) =>
         div(
             {
-                class: joinClasses("automation-rows", cols.wide && "value-table--wide"),
-                style: `--value-columns: ${cols.widths}`,
+                class: joinClasses("automation-rows", cols?.wide && "value-table--wide"),
+                style: cols ? `--value-columns: ${cols.widths}` : null,
             },
             ...toNodes(rows)
         );
@@ -1159,6 +1160,7 @@ export const AutomationPage = ({
               // A page without bulk switches (Gem shop) has no tray.
               tools: bulk && ((_, ask) => bulk.tools(ask)),
               toolsLabel: bulk && (() => bulk.label()),
+              short: !bulk,
               body: table(columns, body),
           });
     return PersistentAccountListPage({

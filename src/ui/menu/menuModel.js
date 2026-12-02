@@ -137,6 +137,7 @@ export const WORLDS = [
         apart: true,
         systems: [
             "Overview",
+            "Pets",
             "Alchemy",
             "Construction",
             "Cooking",
