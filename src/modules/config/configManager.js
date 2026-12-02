@@ -93,9 +93,6 @@ function omitStartupFilters(cheats, commands) {
         if (name !== "nomore" || !pattern) continue;
         try {
             startupPatterns.add(String(new RegExp(pattern)));
-            // The game anchors an item code (nomore Copper is /^Copper$/). Codes are plain words, so only a plain
-            // word can have made the anchored rule; the server can't tell which words are codes.
-            if (/^\w+$/.test(pattern)) startupPatterns.add(`/^${pattern}$/`);
         } catch {
             // Invalid startup commands are reported when they run.
         }

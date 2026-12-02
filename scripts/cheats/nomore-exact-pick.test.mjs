@@ -1,7 +1,7 @@
 // nomore with an item code (the menu's pick sends `nomore <code>`) blocks only that item; other text stays a pattern.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadGame } from "../known-bugs/index.mjs";
+import { importRepo, loadGame } from "../known-bugs/index.mjs";
 
 const game = await loadGame();
 const { cheatConfig, nomoreBlocks } = game.state;
@@ -22,6 +22,20 @@ test("typed text that isn't an item code is still a pattern", async () => {
     assert.equal(nomoreBlocks("CopperBar"), true);
     assert.equal(nomoreBlocks("CopperOre"), true);
     await game.cheat("nomore ^Copper.+");
+    assert.deepEqual(cheatConfig.nomore.items, []);
+});
+
+test("startup replay ends with the rule on, however many startup commands or saved settings make it", async () => {
+    const { runStartupCheats } = await importRepo("src/cheats/core/setup.js");
+    game.state.setStartupCheats(["nomore Copper", "nomore ^Copper$"]);
+    runStartupCheats();
+    assert.deepEqual(cheatConfig.nomore.items.map(String), ["/^Copper$/"]);
+    runStartupCheats(); // a saved setting already holds the rule, or the cheats are injected again
+    assert.deepEqual(cheatConfig.nomore.items.map(String), ["/^Copper$/"]);
+    assert.equal(nomoreBlocks("Copper"), true);
+    game.state.setStartupCheats([]);
+    assert.deepEqual(await game.cheat("nomore Copper", false), { ok: true, message: "Copper will drop." });
+    assert.deepEqual(await game.cheat("nomore Copper", false), { ok: true, message: "Copper will drop." });
     assert.deepEqual(cheatConfig.nomore.items, []);
 });
 

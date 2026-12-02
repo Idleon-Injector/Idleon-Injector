@@ -155,7 +155,8 @@ defineCheat({
     category: "Items & drops",
     message: "Stop dropping items from monsters, accepts regex",
     needsParam: true,
-    fn: (params) => {
+    // `on` sets the rule on or off instead of flipping it (startup replay passes true).
+    fn: (params, on) => {
         // Init nomore config if not exists
         if (!cheatConfig.nomore) {
             cheatConfig.nomore = { items: [] };
@@ -182,7 +183,11 @@ defineCheat({
             (r) => r.toString() === regexStr || r.toString() === `/${pattern}/`
         );
 
-        if (existingIndex !== -1) {
+        const isOn = existingIndex !== -1;
+        if (on === isOn) {
+            // Already as asked
+            return `${pattern} ${isOn ? "will not drop" : "will drop"}.`;
+        } else if (isOn) {
             // Remove existing pattern
             cheatConfig.nomore.items.splice(existingIndex, 1);
             return `${pattern} will drop.`;
