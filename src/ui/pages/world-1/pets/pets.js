@@ -32,9 +32,11 @@ import { RefreshButton, WarningBanner } from "../../../components/views/account/
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
+import { SaveState } from "../../../components/views/account/autoSave.js";
 import {
     cleanName,
     cleanNameEffect,
@@ -47,6 +49,10 @@ const { div, span, label, input, img } = van.tags;
 
 const COMPANION_CHEAT = "w1 companion";
 const TOKEN_PATH = "OptionsListAccount[606]";
+// With the cheat off a new follower is the game server's answer: the page reads it back every FOLLOWER_WAIT_MS, this
+// many times (about 6 s), before it says the game didn't take it.
+const FOLLOWER_WAIT_MS = 250;
+const FOLLOWER_TRIES = 24;
 
 // Pets whose Pets+ the game breaks. Checked in the game's code 2026-11-21: Spirit Reindeer's bonus only counts at
 // exactly its Normal value, so Pets+ leaves the Gold Ball Shop at 1x. Mr Pig and Rift Hivemind work well enough now.
@@ -319,7 +325,19 @@ const PetPicture = (id) => {
  * One pet: its bonus first (the Pets+ one when that tier applies), its name under it; then whether the game already
  * owns it, its tier, and its token. The row is the pet's only control, so the same row works for clicks and keys.
  */
-const PetRow = ({ companion, tierOf, onTier, isToken, tokenRefused, ownedPet, isBusy, onToken, isShown, picture }) => {
+const PetRow = ({
+    companion,
+    tierOf,
+    onTier,
+    isToken,
+    tokenRefused,
+    ownedPet,
+    isFollower,
+    isBusy,
+    onToken,
+    isShown,
+    picture,
+}) => {
     const { id } = companion;
     // Pets+ in the game: picked here, or the game's own Pets+ pet left Off here.
     const isPlusInGame = () => tierOf(id) === "plus" || (ownedPet(id)?.plus && tierOf(id) === "off");
@@ -345,7 +363,11 @@ const PetRow = ({ companion, tierOf, onTier, isToken, tokenRefused, ownedPet, is
         controls: [
             div(
                 { class: "pet-cells" },
-                span({ class: "pet-row__state" }, ownedWord),
+                span(
+                    { class: () => joinClasses("pet-row__state", !ownedWord() && !isFollower(id) && "is-empty") },
+                    span({ hidden: () => !ownedWord() }, ownedWord),
+                    span({ class: "pet-row__follows", hidden: () => !isFollower(id) }, "Follows you")
+                ),
                 StepPicker({
                     name: `${companion.name} tier`,
                     steps: TIERS,
@@ -388,6 +410,10 @@ const CompanionsTab = () => {
     // Pets the game doesn't really have yet stay out of the way until asked for.
     const showUnavailable = van.state(false);
     const tokens = van.state({ owned: 0, missing: [], picks: [], blacklist: [], ownedPets: [] });
+    // Who follows: the companion cheat's pick (the config's) while it's on, the game's own follower while it's off.
+    const configFollower = van.state(null);
+    const gameFollower = van.state(null);
+    const followerOf = () => (cheatEnabled.val ? configFollower.val : gameFollower.val);
     // Whether the game hands pet pictures over. Without them (no game, a canvas it won't share) rows show names only.
     let pictures = false;
 
@@ -432,6 +458,8 @@ const CompanionsTab = () => {
     const showSelection = (config) => {
         const validIdSet = new Set(companions.val.map((companion) => companion.id));
         const configured = config?.cheatConfig?.w1?.companion?.companions ?? "";
+        const picked = Number.parseInt(config?.cheatConfig?.w1?.companion?.current, 10);
+        configFollower.val = Number.isFinite(picked) ? picked : null;
         // A saved list stays selected while the cheat is off, so the next click can't replace it.
         const allPlus = cheatEnabled.val ? [...validIdSet] : [];
         plusIds.val = new Set(
@@ -442,6 +470,122 @@ const CompanionsTab = () => {
             : parseIdList(configured);
         normalIds.val = new Set(selectedIds.filter((id) => validIdSet.has(id) && !plusIds.val.has(id) && !isToken(id)));
     };
+
+    // The Follower line, like a page's Character line: who follows, and the pets to pick from opening over the page.
+    const followerWrite = useWriteStatus({ errorMs: 0 });
+    const followerReason = van.state("");
+    // Goes up with each pick: an answer for an older pick is dropped, so the line shows the newest one.
+    let followerPicks = 0;
+    const readGameFollower = async (pick = followerPicks) => {
+        const id = (await readComputed("companions", "follower")) ?? null;
+        if (pick === followerPicks) gameFollower.val = id;
+        return id;
+    };
+    // Any pet while the companion cheat is on; the pets the game owns while it's off.
+    const followerChoices = () => {
+        const owned = new Set(tokens.val.ownedPets.map((pet) => pet.id));
+        return companions.val
+            .filter((pet) => (cheatEnabled.val ? isShown(pet) : owned.has(pet.id)))
+            .map((pet) => ({
+                id: String(pet.id),
+                label: pet.name,
+                note: sections.val.find((section) => section.ids.includes(pet.id))?.label ?? "",
+            }));
+    };
+    const followerName = () => companions.val.find((pet) => pet.id === followerOf())?.name ?? "None";
+
+    const pickFollower = (id) => {
+        const pick = ++followerPicks;
+        return followerWrite.run(
+            async () => {
+                followerReason.val = "";
+                // The cheat and the follower as they are now: either may have changed since the page read them.
+                await Promise.all([readSelection(), readGameFollower(pick)]);
+                if (pick !== followerPicks || followerOf() === id) return { cancelled: true };
+                if (cheatEnabled.val) {
+                    // The cheat's pick lives in the config, so it lasts across restarts; the game's follower stays.
+                    const { result, config } = await saveConfigPart(() => ({
+                        cheatConfig: { w1: { companion: { current: String(id) } } },
+                    }));
+                    if (result.message.includes("kept its old settings")) throw new Error(result.message);
+                    await readSelection(config);
+                    if (configFollower.val !== id) throw new Error("Couldn't save. Try again.");
+                    return undefined;
+                }
+                await executeCheatAction(`w1 follower ${id}`).catch((error) => {
+                    throw new Error(
+                        error.message === "You don't own that pet." ? error.message : "Couldn't save. Try again."
+                    );
+                });
+                // The game's server answers in its own time: read until the game shows the pick.
+                for (let tries = 0; tries < FOLLOWER_TRIES; tries++) {
+                    await new Promise((resolve) => setTimeout(resolve, FOLLOWER_WAIT_MS));
+                    if (pick !== followerPicks) return { cancelled: true };
+                    if ((await readGameFollower(pick)) === id) return undefined;
+                }
+                throw new Error("The game didn't take it. Try again.");
+            },
+            {
+                onError: (error) => {
+                    if (pick !== followerPicks) return;
+                    followerReason.val = error.message || "Couldn't save. Try again.";
+                    void readGameFollower(pick).catch(() => {});
+                },
+            }
+        );
+    };
+
+    // The follower's picture beside its name, when the game hands pictures over; it moves while the pointer is on it.
+    const followerPictures = new Map();
+    const followerPicture = (id) => {
+        if (!pictures || id === null) return null;
+        if (!followerPictures.has(id)) followerPictures.set(id, PetPicture(id));
+        return followerPictures.get(id);
+    };
+    const followerPick = PickInPlace({
+        name: "Follower",
+        opener: () => {
+            const picture = followerPicture(followerOf());
+            return span(
+                { class: "follower-picker__pet", onmouseenter: picture?.play, onmouseleave: picture?.stop },
+                picture?.box,
+                span({ class: "follower-picker__name" }, followerName())
+            );
+        },
+        label: followerName,
+        options: followerChoices,
+        picked: () => String(followerOf()),
+        onPick: (id) => void pickFollower(Number(id)),
+        search: true,
+        limit: Infinity,
+        disabled: () => loading.val || !followerChoices().length,
+        openerClass: "character-picker__opener",
+        panelClass: "character-picker__list follower-picker__list",
+    });
+    // A click on the list's own ground keeps it open; anywhere else (or Tab past the end) closes it.
+    followerPick.panel.tabIndex = -1;
+    const followerLine = div(
+        {
+            class: "character-picker follower-picker",
+            onfocusout: (e) => {
+                if (followerPick.isOpen() && !followerLine.contains(e.relatedTarget)) followerPick.close();
+            },
+        },
+        div(
+            { class: "character-picker__line" },
+            span({ class: "character-picker__label" }, "Follower"),
+            followerPick.opener,
+            span({ class: "character-picker__info" }, () =>
+                cheatEnabled.val
+                    ? "Any pet while the companion cheat is on."
+                    : tokens.val.ownedPets.length
+                      ? "One of your pets. Saved in your game."
+                      : "You don't own a pet yet."
+            ),
+            SaveState({ status: followerWrite.status, reason: followerReason, className: "save-state--inline" })
+        ),
+        followerPick.panel
+    );
 
     const panelHost = div({
         class: "account-list account-list--tabbed pets-list",
@@ -480,7 +624,7 @@ const CompanionsTab = () => {
             pictureOf.forEach((picture) => picture.retry());
 
             tokens.val = await readComputed("companions", "petTokens");
-            await readSelection();
+            await Promise.all([readSelection(), readGameFollower()]);
             renderPanel();
         });
 
@@ -775,6 +919,7 @@ const CompanionsTab = () => {
                                 isToken,
                                 tokenRefused,
                                 ownedPet,
+                                isFollower: (id) => followerOf() === id,
                                 isBusy,
                                 onToken: handleToken,
                                 isShown,
@@ -811,6 +956,7 @@ const CompanionsTab = () => {
         // Always a node: a binding that returns nothing is dropped for good, and a later failure couldn't show.
         topNotices: () => div(writeError.val ? WarningBanner(span({ role: "alert" }, writeError.val)) : null),
         toolbar: [
+            followerLine,
             label(
                 { class: "toggle-switch account-toggle pets-show-unavailable" },
                 input({
