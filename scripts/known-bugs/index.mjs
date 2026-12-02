@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, afterEach } from "node:test";
+import { after, afterEach, beforeEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
@@ -229,38 +229,38 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
 }
 
 /**
- * In a test file's process, the menu's timers and logs are kept to the file, once for the whole file (loadUi may run
- * inside a test, or twice): a page's timers (a ✓ that fades, an Undo offered for 10 s) may not keep the file open after
- * its last test, and what the menu (src/ui) logs about a failure it handled (a refused save, a dropped request), which
- * most tests set up on purpose, is printed only when the test it came in fails, so a failure's own log stays beside it.
- * Anything else logs at once, as before. The hooks go on the file's root when this module loads, not on a test.
+ * In a test file's process, once for the whole file (loadUi may run inside a test, or twice):
+ * - A timeout (a ✓ that fades, an Undo offered for 10 s) doesn't keep the file open after its last test. It still
+ *   fires on time, and nothing cancels it: one timer of the harness keeps the process up while a test runs instead.
+ * - What the menu (src/ui) logs about a failure it handled (a refused save, a dropped request), which most tests set
+ *   up on purpose, is printed only when the test it came in fails, so a failure's own log stays beside it. Anything
+ *   else logs at once, as before.
+ * The hooks go on the file's root when this module loads, not on a test.
  */
-const uiTimers = new Set();
 const uiLogs = [];
 const inTestFile = /\.test\.mjs$/.test(process.argv[1] ?? "");
 const flushUiLogs = (show) => uiLogs.splice(0).forEach((write) => show && write());
 if (inTestFile) {
-    afterEach((t) => flushUiLogs(!t.passed));
-    after(() => {
-        flushUiLogs(true);
-        uiTimers.forEach((timer) => clearTimeout(timer));
+    const [setIntervalReal, clearIntervalReal] = [globalThis.setInterval, globalThis.clearInterval];
+    let running = 0;
+    let keepUp;
+    beforeEach(() => {
+        if (running++ === 0) keepUp = setIntervalReal(() => {}, 60_000);
     });
+    afterEach((t) => {
+        if (--running === 0) clearIntervalReal(keepUp);
+        flushUiLogs(!t.passed);
+    });
+    after(() => flushUiLogs(true));
 }
 let uiContained = false;
 function containUi() {
     if (!inTestFile || uiContained) return;
     uiContained = true;
     const setTimeoutReal = globalThis.setTimeout;
-    globalThis.setTimeout = (fn, ms, ...args) => {
-        const timer = setTimeoutReal(
-            (...given) => {
-                uiTimers.delete(timer);
-                fn(...given);
-            },
-            ms,
-            ...args
-        );
-        uiTimers.add(timer);
+    globalThis.setTimeout = (...args) => {
+        const timer = setTimeoutReal(...args);
+        timer?.unref?.();
         return timer;
     };
     for (const level of ["error", "warn"]) {

@@ -4,7 +4,9 @@ import { test } from "node:test";
 import { importRepo, loadUi } from "../known-bugs/index.mjs";
 import { createFakeApi } from "../page-shots/fake-api.mjs";
 import { fakeGameData } from "../page-shots/fake-game-data.mjs";
-import { bulkBreaks, clickOutlineBreaks, openedBreaks, pageBreaks } from "./checks.mjs";
+import { bulkBreaks, clickOutlineBreaks, openedBreaks, pageBreaks, useMockClock } from "./checks.mjs";
+
+useMockClock();
 
 const { router, game } = await createFakeApi(fakeGameData());
 const { requests } = await loadUi(router);

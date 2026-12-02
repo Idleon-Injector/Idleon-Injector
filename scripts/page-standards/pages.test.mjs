@@ -18,7 +18,10 @@ import {
     pageFiles,
     renderPage,
     styleSheets,
+    useMockClock,
 } from "./checks.mjs";
+
+useMockClock();
 
 // An automation page follows the game on an interval for the whole session; here that may not keep the run open.
 const everyInterval = globalThis.setInterval;

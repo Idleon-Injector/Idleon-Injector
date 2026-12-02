@@ -94,10 +94,11 @@ export const click = (node) =>
         target: node,
         detail: 1,
     });
-// The checks wait in steps of 10 ms on a mock clock, without the real wait. The clock moves 1 ms at a time with a turn
-// of the event loop after each, so a timer fires when it's due and one it starts counts from then (a chain of timers
-// ends when it would on a real clock). The fake API answers in a few turns of the event loop.
-mock.timers.enable({ apis: ["setTimeout"] });
+// The checks that press things (renderPage, openedBreaks, bulkBreaks) wait in steps of 10 ms on a mock clock, without
+// the real wait: a test file that runs them calls `useMockClock()` first. The clock moves 1 ms at a time with a turn of
+// the event loop after each, so a timer fires when it's due and one it starts counts from then (a chain of timers ends
+// when it would on a real clock). The fake API answers in a few turns of the event loop.
+export const useMockClock = () => mock.timers.enable({ apis: ["setTimeout"] });
 const settle = async () => {
     for (let ms = 0; ms < 10; ms++) {
         mock.timers.tick(1);
