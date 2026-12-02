@@ -414,10 +414,10 @@ const CompanionsTab = () => {
     // Pets the game doesn't really have yet stay out of the way until asked for.
     const showUnavailable = van.state(false);
     const tokens = van.state({ owned: 0, missing: [], picks: [], blacklist: [], ownedPets: [] });
-    // Who follows: the companion cheat's pick (the config's) while it's on, the game's own follower while it's off.
+    // Who follows: the injector's pick (the config's) while the cheat is on and there is one, else the game's own.
     const configFollower = van.state(null);
     const gameFollower = van.state(null);
-    const followerOf = () => (cheatEnabled.val ? configFollower.val : gameFollower.val);
+    const followerOf = () => (cheatEnabled.val && configFollower.val !== null ? configFollower.val : gameFollower.val);
     // Whether the game hands pet pictures over. Without them (no game, a canvas it won't share) rows show names only.
     let pictures = false;
 
@@ -1005,7 +1005,7 @@ const CompanionsTab = () => {
     return PersistentAccountListPage({
         rootClass: "tab-container pets-tab",
         title: "Pets",
-        description: "Normal and Pets+ last while the injector runs. A token stays in your game.",
+        description: "The game shows your own pets. Their bonuses come from here.",
         actions: RefreshButton({
             onRefresh: load,
             disabled: isBusy,
