@@ -539,6 +539,8 @@ const SYSTEM_ICONS = {
     Masterclasses: ["M12 5 21 9.5 12 14 3 9.5z", "M7 11.8V16c0 1.4 2.2 2.6 5 2.6s5-1.2 5-2.6v-4.2", "M21 9.5V14"],
     // Shops: a shopping bag with its handle.
     Shops: ["M5.5 8.5h13l-.9 10.6a1.5 1.5 0 0 1-1.5 1.4H7.9a1.5 1.5 0 0 1-1.5-1.4z", "M9 8.5V7a3 3 0 0 1 6 0v1.5"],
+    // Gem shop: a cut gem, its table, girdle and facets.
+    "Gem shop": ["M7 5h10l3.5 4.5L12 19.5 3.5 9.5z", "M3.5 9.5h17", "M9.5 5 8 9.5l4 10 4-10L14.5 5"],
     // The injector's own places (3.0).
     // Account Options: the account's slots as a table, a number in each.
     "Account Options": [

@@ -807,7 +807,8 @@ export const SAVE_FOR_IT = "save";
  * giving one), led by `bonus` (what it does, in the game's words: RowTitles) when it has one, then `values` ([{ name, text, quiet, cap }]: read-only numbers such as its level and next cost; `quiet` for
  * one that only supports another; `cap`, a function giving the value's real max or null, shows it as "200 / 150" with
  * the over-max mark like any capped value), a step picker per pick in `selects` ({ field, title, options: [{ value, label }] };
- * a value of null is the default, left out of the config), its stop-at (empty is no limit; saves on Enter or on leaving
+ * a value of null is the default, left out of the config), its stop-at (empty is no limit, or what `placeholder` says;
+ * saves on Enter or on leaving
  * it), its "Save for it" switch when `save`, and its switch. The switches, the picks and the stop-at share one save
  * state, whose writes take turns in the order the player made them (a stop-at, then the switch, reach the game in that
  * order), so what it shows is the newest one's outcome. `label` names the item for screen readers when `name` alone
@@ -824,6 +825,7 @@ export const PickRow = ({
     selects = [],
     save = false,
     stopAtTitle = "Stop at",
+    placeholder = "No limit",
 }) => {
     const item = picks.get(id);
     const field = useQueuedField({
@@ -907,7 +909,7 @@ export const PickRow = ({
                     parse: parseStopAt,
                     title: stopAtTitle,
                     ariaLabel: `${label} ${stopAtTitle.toLowerCase()}`,
-                    placeholder: "No limit",
+                    placeholder,
                 }),
                 save ? Cell("Save for it", "switch", switchLabel(saveBox)) : null,
                 Cell("On", "switch", switchLabel(checkbox))
@@ -1154,8 +1156,9 @@ export const AutomationPage = ({
           })
         : ListPanel({
               className: "automation-list",
-              tools: (_, ask) => bulk.tools(ask),
-              toolsLabel: () => bulk.label(),
+              // A page without bulk switches (Gem shop) has no tray.
+              tools: bulk && ((_, ask) => bulk.tools(ask)),
+              toolsLabel: bulk && (() => bulk.label()),
               body: table(columns, body),
           });
     return PersistentAccountListPage({

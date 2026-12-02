@@ -69,6 +69,41 @@ const SHOP_MAPS = [1, 2, 51, 52, 101, 151, 201, 251, 301];
 const shopItems = (shop) =>
     list(4 + (shop % 3), (i) => (i === 3 ? PREMIUM_HATS[shop][0] : `item${(shop * 3 + i) % 30}`));
 
+// Automation › Gem shop: the shop's list (3 tabs x 6 pages x 8 rows, Blank where nothing sells) with its daily and
+// weekly rows as the game has them (MTXinfo, web game of 2026-11): name, tab, page, row, icon, cost, counter, max,
+// item qty, cost step.
+const GEM_ROWS = [
+    ["2_HOUR_LANTERN", 0, 0, 0, "Quest90", 160, 0, 8, 1, 0],
+    ["OPAL", 0, 0, 5, "GemP43", 250, 5, 60, 0, 0],
+    ["BOTTLED_WIND", 0, 1, 0, "Quest72", 240, 128, 4, 1, 0],
+    ["GAMING_FERTILIZER", 0, 1, 1, "Quest73", 290, 132, 2, 1, 0],
+    ["SAND_OF_TIME", 0, 1, 2, "GemP30", 110, 138, 6, 1, 0],
+    ["COMPOST_BAG", 0, 1, 3, "Quest81", 295, 150, 2, 1, 0],
+    ["SUMMONER_STONE", 0, 1, 4, "Quest82", 95, 151, 9, 1, 0],
+    ["STAMINA_BATTERY", 0, 1, 5, "Quest108", 595, 13, 1, 1, 0],
+    ["JUST_ONE,_PLEASE", 1, 0, 0, "Timecandy1", 40, 47, 4, 1, 0],
+    ["BABY'S_FIRST_LOLLY", 1, 0, 1, "Timecandy2", 80, 48, 4, 1, 0],
+    ["KID_IN_A_CANDY_STORE", 1, 0, 2, "Timecandy3", 150, 49, 4, 1, 0],
+    ["ABSOLUTE_SUGAR_MANIAC", 1, 0, 3, "Timecandy4", 270, 50, 4, 1, 0],
+    ["MIRACLE_CHEST", 2, 3, 0, "GemP20", 275, 127, 10, 0, 0],
+    ["PRISTINE_CHARM", 2, 4, 1, "GemP28", 790, 136, 2, 0, 0],
+    ["LIFE_REFILL", 2, 4, 5, "GemP32", 60, 140, 15, 0, 9],
+    ["REGULAR_TALENT_RESET", 1, 2, 2, "ResetCompleted", 200, 73, 10, 1, 0],
+    ["STAR_TALENT_RESET", 1, 2, 3, "ResetCompletedS", 300, 74, 3, 1, 0],
+    ["PANDORAS_OFFICE_BOX", 1, 2, 5, "ResetBox", 250, 76, 1, 1, 0],
+    ["CONSOLE_CHIP", 2, 2, 2, "GemQ12", 385, 121, 7, 0, 0],
+    ["MAINFRAME_JEWEL", 2, 2, 3, "GemQ13", 450, 122, 2, 0, 0],
+    ["ANCIENT_ARTIFACT", 2, 3, 3, "GemP26", 690, 134, 2, 0, 0],
+];
+const gemShopList = () => {
+    const pages = list(3, () =>
+        list(6, () => list(8, () => ["Blank", "NAME_OF_ITEM", "desc", "250", "3", "100000", "1", "0"]))
+    );
+    for (const [name, tab, page, row, icon, cost, counter, max, qty, step] of GEM_ROWS)
+        pages[tab][page][row] = [icon, name, "desc", cost, counter, max, qty, step].map(String);
+    return pages;
+};
+
 // Grimoire › Automation: each upgrade's next level costs more bones the later it comes.
 const grimoireCost = (i) => Math.round(10 * 1.6 ** i);
 
@@ -109,6 +144,9 @@ const GRIMOIRE_TEXTS = [
 export default () => ({
     gga: {
         ShopStock: SHOP_MAPS.map((_, shop) => shopItems(shop).map((_, i) => (i === 1 ? 0 : (shop + 1) * (i + 2) * 25))),
+        // Gem shop (its counts, GemItemsPurchased, are world-3.mjs's): W3 and W4 are reached (tab 0, tab 2 pages 2-3), W5 not.
+        GemsOwned: 12450,
+        KillsLeft2Advance: { 100: [0, 0], 150: [0, 0] },
         ItemDefinitionsGET: h({
             ...Object.fromEntries(list(OUTFITS + 1, (i) => [`EquipmentGown${i}`, outfit(i)])),
             ...wardrobeDefinitions(),
@@ -193,10 +231,12 @@ export default () => ({
         // TotStatMAP: the stat cache the Attire Rack empties after an attire change.
         DNSM: h({ ArcMultBon: [75], TotStatMAP: h({}), TotalStatsETCmap: h({}), BoxRewards: h({ OneSlot: 0.5 }) }),
         // 330-333: Grimoire bones (femur, ribcage, cranium, bovinae).
-        OptionsListAccount: { 311: "_bcf", 330: 48200, 331: 9100, 332: 650, 333: 0 },
+        // 317: opals bought from the gem shop today.
+        OptionsListAccount: { 311: "_bcf", 317: 1, 330: 48200, 331: 9100, 332: 650, 333: 0 },
         CustomLists: {
             h: {
                 ShopNames: SHOP_MAPS.map((_, shop) => shopItems(shop)),
+                MTXinfo: gemShopList(),
                 ShopLocations: SHOP_MAPS.map(String),
                 // Per world: [name, ..., stage targets from [5] on].
                 TaskDescriptions: list(WORLDS, (w) =>
