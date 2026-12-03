@@ -520,7 +520,8 @@ test("review: a failed save doesn't undo an edit made after it", async () => {
     await picks.set("0:item1", { stopAt: null });
 });
 
-test("review: a file save that fails after the game took the change shows what the game has, and why", async () => {
+// #412: Shops goes on, now and at start, before the item is sent; a file that can't save stops it there.
+test("review: a file that can't save Shops' start keeps the item off, and says why", async () => {
     await ui.switchAutomation("automation shops", false);
     failSave = true;
     const box = checkbox(pickRow("Tiny Spark"));
@@ -528,11 +529,11 @@ test("review: a file save that fails after the game took the change shows what t
     await until(() => /save-state--error/.test(saveState("Tiny Spark")), "the row to show the failure");
     assert.match(text(pickRow("Tiny Spark")), /disk is full/);
     assert.ok(
-        (await gameShops()).some(({ id, on }) => id === "0:item2" && on),
-        "the game buys it"
+        !(await gameShops()).some(({ id, on }) => id === "0:item2" && on),
+        "the item isn't sent while Shops isn't in the startup cheats"
     );
-    assert.equal(box.checked, true, "so the switch stays on");
-    assert.equal(shopsOn(), true, "and Shops starts with it, as when the file saves");
+    assert.equal(box.checked, false, "so the switch goes back off");
+    assert.equal(shopsOn(), true, "Shops runs now; the same click puts it in the startup cheats");
 
     // The overview's switch: the game runs Shops, the file didn't save; the row says both.
     await checkbox(row(overview, "Shops")).listeners.change({ target: { checked: true } });
@@ -540,6 +541,9 @@ test("review: a file save that fails after the game took the change shows what t
     assert.equal(shopsOn(), true);
     await until(() => statusOf(overview) !== "Off", "the overview row to show Shops running");
     failSave = false;
+    await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: true } });
+    await until(() => saved().some(({ id, on }) => id === "0:item2" && on), "the same click to send the item");
+    assert.deepEqual(startup(), ["automation shops"], "with Shops in the startup cheats");
     await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: false } });
     await until(() => !saved().some(({ id }) => id === "0:item2"), "the item to switch off");
     await ui.switchAutomation("automation shops", false);
@@ -728,17 +732,16 @@ test("review 3: after the file failed, Enter on the same stop-at saves it to the
     await typeStopAt("Lucky Whisker", "");
 });
 
-test("review 3 sibling: Shops' Enable all starts Shops even when the file save fails", async () => {
+// #412: Shops goes on before the items are sent; a file that can't save its start stops the items there.
+test("review 3 sibling: Shops' Enable all starts Shops but sends no item when the file can't save", async () => {
     await ui.switchAutomation("automation shops", false);
     failSave = true;
     await until(() => button(shops, "Enable all"), "Enable all");
     await button(shops, "Enable all").listeners.click({ preventDefault() {} });
     await until(() => /disk is full/.test(text(shops)), "the failure to be said");
     failSave = false;
-    assert.equal(shopsOn(), true, "the game took every item, so Shops runs");
-    await button(shops, "Disable all").listeners.click({ preventDefault() {} });
-    await answerYes(shops);
-    await until(() => !saved().some(({ on }) => on), "everything off");
+    assert.equal(shopsOn(), true, "Shops runs; Enable all again puts it in the startup cheats");
+    assert.ok(!(await gameShops()).some(({ on }) => on), "no item is sent");
     await ui.switchAutomation("automation shops", false);
 });
 
@@ -835,32 +838,16 @@ test("reader: a refused save elsewhere leaves text typed (not yet entered) in an
     metric("Golden Bramble").listeners.keydown({ key: "Escape", target: field("Golden Bramble"), preventDefault() {} });
 });
 
-test("reader: Shops is switched on only if the game ended up running an item a save switched on", async () => {
+// #412: Shops goes on before the item is sent, so an item the game refuses leaves it on (with no item, it does nothing).
+test("reader: an item switched on starts Shops, now and at start, even when the game refuses the item", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
     picks.sync(await gameShops());
-    // A: X on and Y's stop-at, both refused: nothing runs, so Shops stays off.
-    slowUpdate = 20;
-    refuseNextUpdates = 2;
-    await Promise.all([
-        picks.set("0:item2", { on: true }).catch(() => {}),
-        picks.set("0:item0", { stopAt: 5 }).catch(() => {}),
-    ]);
-    assert.equal(shopsOn(), false, "both refused: the game runs no item, so Shops stays off");
-    // B: X on (taken), then X off (refused): the game runs X, so Shops goes on.
-    refuseUpdateNumber = updates.length + 2;
-    const sent = updates.length;
-    const on = picks.set("0:item2", { on: true });
-    await until(() => updates.length > sent, "its list (X on) to be sent before X goes off");
-    await Promise.all([on, picks.set("0:item2", { on: false }).catch(() => {})]);
-    slowUpdate = 0;
-    refuseUpdateNumber = null;
-    assert.ok(
-        (await gameShops()).some(({ id, on }) => id === "0:item2" && on),
-        "the game runs X"
-    );
+    refuseNextUpdates = 1;
+    await assert.rejects(picks.set("0:item2", { on: true }), /busy/);
+    assert.ok(!(await gameShops()).some(({ id, on }) => id === "0:item2" && on), "the game runs no item");
     assert.equal(shopsOn(), true);
-    await picks.set("0:item2", { on: false });
+    assert.ok(fileStartup.includes("automation shops"));
     await ui.switchAutomation("automation shops", false);
 });
 
@@ -994,10 +981,20 @@ test("reader: the Shops tab's switch read that a newer one overtook is dropped",
 });
 
 // Found walking the four questions over every await after the reader's review.
-test("walk: a refused save whose read-back fails still says why the save failed", async () => {
+// The item's save is held until it reaches the game: Shops' start before it reads the config too (#412).
+const refuseWithReadBackFailing = async (name) => {
+    let release;
+    holdNextUpdate = new Promise((resolve) => (release = resolve));
     refuseNextUpdates = 1;
+    const sent = updates.length;
+    void checkbox(pickRow(name)).listeners.change({ target: { checked: true } });
+    await until(() => updates.length > sent, "the item's save to reach the game and be held");
     failNextConfigRead = true; // the read-back after the refusal
-    await checkbox(pickRow("Pink Headband")).listeners.change({ target: { checked: true } });
+    release();
+};
+
+test("walk: a refused save whose read-back fails still says why the save failed", async () => {
+    await refuseWithReadBackFailing("Pink Headband");
     await until(() => /save-state--error/.test(saveState("Pink Headband")), "the failure");
     assert.match(text(pickRow("Pink Headband")), /busy/, "the refusal, not the read");
     failNextConfigRead = false;
@@ -1038,18 +1035,17 @@ test("round 4: Shops switched off after an item was switched on stays off", asyn
     await until(() => !saved().some(({ id, on }) => id === "0:item1" && on), "the item off");
 });
 
-test("round 4: a refused item whose read-back fails doesn't start Shops", async () => {
+test("round 4: a refused item whose read-back fails says the refusal; Shops went on before it", async () => {
     await ui.switchAutomation("automation shops", false);
-    refuseNextUpdates = 1;
-    failNextConfigRead = true; // the read-back after the refusal
-    await checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: true } });
+    await refuseWithReadBackFailing("Golden Bramble");
     await until(() => /save-state--error/.test(saveState("Golden Bramble")), "the refusal");
     failNextConfigRead = false;
     assert.match(text(pickRow("Golden Bramble")), /busy/, "the refusal is said");
-    assert.equal(shopsOn(), false, "the game refused the item, so Shops stays off");
+    assert.equal(shopsOn(), true, "Shops went on before the item was sent (#412)");
+    await ui.switchAutomation("automation shops", false);
 });
 
-test("round 4: when the file and the start both fail, the item's row says the file failed", async () => {
+test("round 4: when the start and the file both fail, the item's row says the start failed", async () => {
     await ui.switchAutomation("automation shops", false);
     failSave = true;
     failNextToggle = true; // Shops' start
@@ -1057,7 +1053,7 @@ test("round 4: when the file and the start both fail, the item's row says the fi
     await until(() => /save-state--error/.test(saveState("Velvet Stone")), "the failure");
     failSave = false;
     failNextToggle = false;
-    assert.match(text(pickRow("Velvet Stone")), /not saved to the file/, "the save's own failure comes first");
+    assert.match(text(pickRow("Velvet Stone")), /cheat broke/, "Shops couldn't start, so the item wasn't sent (#412)");
     await checkbox(pickRow("Velvet Stone")).listeners.change({ target: { checked: false } });
     await until(() => !saved().some(({ id, on }) => id === "1:item7" && on), "the item off");
 });
@@ -1140,15 +1136,23 @@ test("reader 2: a newer stop-at the game refuses on a row whose switch started S
     await ui.switchAutomation("automation shops", false);
 });
 
-test("reader 2: with `cheat`, a save turns the automation on only when the game took the item", async () => {
+// #412: an item is never left picked while its automation is off.
+test("reader 2: with `cheat`, a switch that fails keeps the item off, and the same click again does both", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
     picks.sync(await gameShops());
-    refuseNextUpdates = 1;
-    await picks.set("0:item5", { on: true }).catch(() => {});
-    assert.equal(shopsOn(), false, "refused: Shops stays off");
+    const sent = updates.length;
+    failNextToggle = true;
+    await assert.rejects(picks.set("0:item5", { on: true }), /cheat broke/);
+    assert.equal(updates.length, sent, "the item isn't sent");
+    assert.equal(picks.get("0:item5").on.val, false);
+    assert.equal(shopsOn(), false);
     await picks.set("0:item5", { on: true });
-    assert.equal(shopsOn(), true, "taken: Shops goes on in the same step");
+    assert.ok(
+        (await gameShops()).some(({ id, on }) => id === "0:item5" && on),
+        "the game runs the item"
+    );
+    assert.equal(shopsOn(), true, "Shops goes on in the same step");
     assert.ok(fileStartup.includes("automation shops"), "and at start");
     await picks.set("0:item5", { on: false });
     await ui.switchAutomation("automation shops", false);
@@ -1922,6 +1926,7 @@ test("local review: Shops' Enable all stays available while Shops runs but isn't
     await until(() => button(shops, "Enable all"), "Enable all, though every item and Shops run");
     await button(shops, "Enable all").listeners.click({ preventDefault() {} });
     await until(() => fileStartup.includes("automation shops"), "Shops back in the startup cheats");
+    await until(() => button(shops, "Disable all"), "Disable all, once the items' save after it ends");
     await button(shops, "Disable all").listeners.click({ preventDefault() {} });
     await answerYes(shops);
     await until(() => !saved().some(({ on }) => on), "everything off");

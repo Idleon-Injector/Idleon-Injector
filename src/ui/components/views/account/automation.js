@@ -366,12 +366,13 @@ const readAfter = (afterSave) =>
  * last read of the list, or a list it took) is kept apart from the edits still queued; each row shows the accepted item
  * with its queued edits on top. An edit queues a step that sends the accepted list plus only that edit to the game,
  * then the file, then reads back what the game holds: a taken edit joins the accepted list, a refused one is dropped,
- * and a read that works replaces the list. With `cheat`, the same step then turns that automation on (now and at
- * start) when the game runs an item the edit switched on, and reads its entry back into `entry` (a state, for its
- * AutomationRow; its line then says `item` switched it on). With `afterSave`, the step ends with that read of the page
- * (see readAfter), saves and bulk saves alike. `path` puts the list elsewhere in cheatConfig (["wide", "votebonus"]);
- * `cheat` can then be any toggle cheat, which a save switches on the same way. `fromConfig(held)` turns what the config
- * holds into the list, on every read (a page's sync and a save's read-back): Ballot & Meritocracy's "all" into each id.
+ * and a read that works replaces the list. With `cheat`, an edit that switches an item on first turns that automation
+ * on (now and at start; the list isn't sent when that fails), and the step ends by reading its entry back into `entry`
+ * (a state, for its AutomationRow; its line then says `item` switched it on). With `afterSave`, the step ends with that
+ * read of the page (see readAfter), saves and bulk saves alike. `path` puts the list elsewhere in cheatConfig
+ * (["wide", "votebonus"]); `cheat` can then be any toggle cheat, which a save switches on the same way.
+ * `fromConfig(held)` turns what the config holds into the list, on every read (a page's sync and a save's read-back):
+ * Ballot & Meritocracy's "all" into each id.
  */
 export const createAutomationPicks = (
     group,
@@ -466,6 +467,10 @@ export const createAutomationPicks = (
             let failure = null;
             const next = withEdits(accepted, patches);
             try {
+                // An item switched on switches its automation on, now and at start, before the list is saved: a step
+                // cut short then never leaves an item picked with its automation off, and the same click finishes it
+                // (#412). A switch the player clicks after the item still wins, as it queues after this step.
+                if (cheat && switched.length) await ensureNow(cheat, entry, item);
                 const list = toConfig(next);
                 // From here until the file is written, the game may hold what the file doesn't: even a failed answer
                 // can come after the game applied the list. Enter on the same value then saves it again.
@@ -494,14 +499,9 @@ export const createAutomationPicks = (
             if (held && before !== next && !read.gameRead)
                 for (const [id] of patches) before.has(id) ? accepted.set(id, before.get(id)) : accepted.delete(id);
             show();
-            // The game runs an item this save switched on: the automation goes on with it, in this same step, so a
-            // switch the player clicks after the item still wins. The save's own failure comes first.
-            if (cheat && switched.some((id) => accepted.get(id)?.on)) {
-                try {
-                    await ensureNow(cheat, entry, item);
-                } catch (error) {
-                    failure ??= error;
-                }
+            if (cheat && switched.length) {
+                // The game runs none of the items: its row doesn't say an item switched it on.
+                if (entry && !switched.some((id) => accepted.get(id)?.on)) switchesOf(entry).why = null;
                 const found = await findAutomation(cheat).catch(() => undefined);
                 if (entry && found !== undefined) showAutomation(entry, found);
             }
