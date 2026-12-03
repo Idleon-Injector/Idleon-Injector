@@ -337,6 +337,8 @@ test("the Shops tab shows the shop automation's switch, the shops by world, and 
     );
     assert.match(text(pickRow("Lucky Whisker")), /In stock50/);
     assert.match(text(pickRow("Grand Drift")), /In stock0/, "sold out still lists");
+    assert.match(text(pickRow("Hollow Lantern")), /Locked/, "a shop in a world not reached yet says Locked");
+    assert.doesNotMatch(text(pickRow("Hollow Lantern")), /In stock\d/);
     assert.match(text(shops), /All \d+ shop items in W1/, "the tray says what Enable all covers: the open world");
 });
 

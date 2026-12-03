@@ -181,6 +181,8 @@ const setShopGame = () => {
         ChestQuantity: [40, 0, 0, 5, 0],
         ChestSlotsOwned: 4,
         MoneyBANK: 1000,
+        // Every world reached: a world's first map has no kills left to advance.
+        KillsLeft2Advance: Array.from({ length: 350 }, () => [0]),
     });
     const prices = { CopperOre: 2, Sword: 100, Bread: 5, Cloth: 1 };
     context["scripts.ActorEvents_12"]._customBlock_RunCodeOfTypeXforThingY = (kind, name) =>
@@ -208,6 +210,7 @@ test("the Shops tab reads every shop by world, with today's stock", () => {
         {
             shop: 0,
             world: 1,
+            locked: false,
             town: "Blunder_Hills",
             items: [
                 { item: "CopperOre", name: "Copper_Ore", stock: 100 },
@@ -217,6 +220,7 @@ test("the Shops tab reads every shop by world, with today's stock", () => {
         {
             shop: 1,
             world: 3,
+            locked: false,
             town: "Frostbite_Town",
             items: [
                 { item: "Bread", name: "Bread", stock: 50 },
@@ -282,6 +286,39 @@ test("automation shops buys switched-on items into the chest each second, cheape
 
     await cheat("automation shops", false);
     assert.equal(shops().on, false);
+});
+
+test("a shop in a world the account hasn't reached is locked and buys nothing", async () => {
+    setShopGame();
+    gga.KillsLeft2Advance[100][0] = 7; // W3 not reached yet
+    assert.deepEqual(
+        readComputed("automation", "shops").value.map(({ world, locked }) => [world, locked]),
+        [
+            [1, false],
+            [3, true],
+        ]
+    );
+    setShops([
+        { id: "0:CopperOre", on: true, stopAt: 50 },
+        { id: "1:Bread", on: true },
+    ]);
+    await cheat("automation shops", true);
+    mock.timers.tick(1000);
+    assert.deepEqual(given, [["CopperOre", 10, "YESputInChest8910nocap"]], "only the W1 shop buys");
+
+    // A stale id from an older game version is skipped, not a broken tick.
+    setShops([
+        { id: "9:Gone", on: true },
+        { id: "0:CopperOre", on: true, stopAt: 60 },
+        { id: "1:Bread", on: true },
+    ]);
+    mock.timers.tick(1000);
+    assert.deepEqual(given.at(-1), ["CopperOre", 10, "YESputInChest8910nocap"]);
+
+    gga.KillsLeft2Advance[100][0] = 0; // now reached
+    mock.timers.tick(1000);
+    assert.deepEqual(given.at(-1), ["Bread", 50, "YESputInChest8910nocap"]);
+    await cheat("automation shops", false);
 });
 
 test("it buys only what the coins and the chest can take, and nothing outside a character's map", async () => {

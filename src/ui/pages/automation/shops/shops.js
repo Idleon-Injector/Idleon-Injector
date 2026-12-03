@@ -60,6 +60,7 @@ const ShopsPage = () => {
     const worldOf = new Map(); // "shop:item" -> its world
     const atStart = van.state(false); // Shops is in the startup cheats, as the last read found
     const stock = new Map(); // "shop:item" -> state of today's stock
+    const locked = new Map(); // "shop:item" -> state: its world isn't reached, so nothing buys there
     const activeWorld = van.state(1);
     const { loading, error, run } = useAccountLoad({ label: "Shop automation" });
 
@@ -95,11 +96,18 @@ const ShopsPage = () => {
                             body: shop.items.map(({ item, name }) => {
                                 const id = `${shop.shop}:${item}`;
                                 const left = getOrCreateState(stock, id);
+                                const shut = getOrCreateState(locked, id, false);
                                 return PickRow({
                                     picks,
                                     id,
                                     name: cleanName(name),
-                                    values: [{ name: "In stock", quiet: true, text: () => formatNumber(left.val) }],
+                                    values: [
+                                        {
+                                            name: "In stock",
+                                            quiet: true,
+                                            text: () => (shut.val ? "Locked" : formatNumber(left.val)),
+                                        },
+                                    ],
                                 });
                             }),
                         })
@@ -107,7 +115,10 @@ const ShopsPage = () => {
             );
         });
         for (const shop of shops)
-            for (const { item, stock: left } of shop.items) getOrCreateState(stock, `${shop.shop}:${item}`).val = left;
+            for (const { item, stock: left } of shop.items) {
+                getOrCreateState(stock, `${shop.shop}:${item}`).val = left;
+                getOrCreateState(locked, `${shop.shop}:${item}`, false).val = shop.locked;
+            }
         for (const shop of shops) for (const { item } of shop.items) worldOf.set(`${shop.shop}:${item}`, shop.world);
         ids.val = shops.flatMap((shop) => shop.items.map(({ item }) => `${shop.shop}:${item}`));
         error.val = null; // this read, the newest to run, worked: an older one's failure goes

@@ -3,6 +3,7 @@
  * map the character is in (like the chest, the shops need no visit).
  *
  * Shop i sells cList.ShopNames[i] in the town map cList.ShopLocations[i]; maps 0-49 are W1, 50-99 W2, ...
+ * A shop in a world the account hasn't reached is locked and buys nothing.
  * Settings: cheatConfig.automation.shops, one { id: "shop:item", on, stopAt } per item; stopAt counts what the
  * chest holds.
  */
@@ -13,14 +14,19 @@ import { buyCheapestFirst, inMap } from "./engine.js";
 
 let bought = 0; // items bought since the automation turned on
 
+const worldOf = (shop) => Math.floor(Number(cList.ShopLocations[shop]) / 50) + 1;
+// The game's own check, as its portals and gem shop pages use it: world w is reached once [50 * (w - 1)][0] is below 1.
+const reached = (world) => world === 1 || Number(gga.KillsLeft2Advance[50 * (world - 1)][0]) < 1;
+
 /** Every shop with today's stock, for the Shops tab. */
 export function getAutomationShops() {
     return cList.ShopNames.map((items, shop) => {
-        const map = Number(cList.ShopLocations[shop]);
+        const world = worldOf(shop);
         return {
             shop,
-            world: Math.floor(map / 50) + 1,
-            town: cList.MapDispName[map],
+            world,
+            locked: !reached(world),
+            town: cList.MapDispName[Number(cList.ShopLocations[shop])],
             items: items.map((item, slot) => ({
                 item,
                 name: itemDefs[item].h.displayName,
@@ -61,6 +67,7 @@ function shopItems() {
         const slot = cList.ShopNames[shop]?.indexOf(item) ?? -1;
         const stock = gga.ShopStock[shop]?.[slot];
         if (!(stock > 0)) return [];
+        if (!reached(worldOf(shop))) return [];
 
         const price = events(12)._customBlock_RunCodeOfTypeXforThingY("BuyPrice", item);
         // Stop-at counts what the chest already holds.
