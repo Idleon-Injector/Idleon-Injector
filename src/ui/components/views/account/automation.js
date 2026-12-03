@@ -212,10 +212,11 @@ const switchNow = async (cheat, on, entry = null, startup = true) => {
 const findAutomation = async (cheat) =>
     (await readAutomations()).find((automation) => automation.cheat === cheat) ?? null;
 
-// `why` names what switched it on ("an upgrade"), for its row's line when this turns it on.
+// `why` names what switched it on ("an upgrade"), for its row's line when this turns it on. A toggle cheat that isn't
+// an automation (wide votebonus) isn't in the list: its page's own read keeps its entry.
 const ensureNow = async (cheat, entry = null, why = null) => {
     const found = await findAutomation(cheat);
-    if (entry) showAutomation(entry, found);
+    if (entry && found) showAutomation(entry, found);
     if (!found?.on) {
         if (entry) switchesOf(entry).why = why;
         await toggle(cheat, true, entry);
@@ -248,9 +249,10 @@ export const switchAll = (on, entryOf = () => null, onLate = null) =>
 
 /**
  * One row per automation: its name, what it is doing, and its switch. `entry` is a state holding the game's
- * entry; `onSwitched` reads it back after a switch (queue it: it then reads what the switch did).
+ * entry; `onSwitched` reads it back after a switch (queue it: it then reads what the switch did). `what` ends the
+ * switch's name for screen readers ("Refinery automation", "Ballot & Meritocracy bonuses").
  */
-export const AutomationRow = ({ entry, onSwitched = null, column = null }) => {
+export const AutomationRow = ({ entry, onSwitched = null, column = null, what = "automation" }) => {
     const { status, run } = useWriteStatus();
     const said = useSaid();
     // The notice while any of this row's clicks still waits for the game; then the newest outcome shows.
@@ -259,7 +261,7 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null }) => {
     const checkbox = input({
         type: "checkbox",
         role: "switch",
-        "aria-label": () => `${name()} automation`,
+        "aria-label": () => `${name()} ${what}`,
         checked: () => entry.val.on,
         onchange: (e) => {
             const on = e.target.checked;
@@ -503,7 +505,7 @@ export const createAutomationPicks = (
                 // The game runs none of the items: its row doesn't say an item switched it on.
                 if (entry && !switched.some((id) => accepted.get(id)?.on)) switchesOf(entry).why = null;
                 const found = await findAutomation(cheat).catch(() => undefined);
-                if (entry && found !== undefined) showAutomation(entry, found);
+                if (entry && found) showAutomation(entry, found); // not found: a toggle cheat (see ensureNow)
             }
             await readAfter(afterSave);
             if (failure) throw failure;

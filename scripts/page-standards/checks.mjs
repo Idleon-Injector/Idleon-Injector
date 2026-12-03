@@ -175,11 +175,8 @@ export function pageBreaks(node, page, title) {
     for (const tab of [...tabsOf(node).map(words), ...(page.tabs ?? []).map((tab) => tab.label)])
         if (/^automation\b/i.test(tab))
             breaks.push(`Automation: "${tab}" is a tab; make it its own page in the Automation section`);
-    // An automation's own switch (AutomationRow); a list of picks alone (Ballot & Meritocracy's bonuses) isn't one.
-    if (byClass(node, "automation-row").length && page.world !== "automation")
-        breaks.push(
-            `Automation: the automation list sits on "${title}"; it goes on its own page in the Automation section`
-        );
+    // An automation on a system's page is found by its "automation <system>" cheat (pages.test.mjs): the switch row
+    // alone isn't one, as Ballot & Meritocracy's switch for wide votebonus shows.
 
     // Tabs: a tab never holds tabs.
     for (const panel of panelsOf(node))
