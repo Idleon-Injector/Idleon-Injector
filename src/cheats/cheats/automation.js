@@ -21,6 +21,7 @@ defineCheat({
     registerParent: false,
     subcheats: [
         { name: "shops", message: "buy switched-on town shop items into the chest with chest coins" },
+        { name: "gemshop", message: "buy switched-on daily and weekly gem shop items, each up to its amount" },
         { name: "orion", message: "buy switched-on Orion upgrades with feathers" },
         { name: "poppy", message: "buy switched-on Poppy upgrades with fish while her menu is open" },
         { name: "tarpit", message: "buy switched-on Tar Pit upgrades with tartar fish while Poppy's menu is open" },
@@ -62,6 +63,11 @@ defineCheat({
             default: [],
             description:
                 'Automation: town shop items to buy, { id: "shop:item", on, stopAt }; stopAt is how many the chest should hold.',
+        },
+        gemshop: {
+            default: [],
+            description:
+                'Automation: daily and weekly gem shop items to buy with gems, { id: "2_HOUR_LANTERN", on, stopAt }; stopAt is how many per day or week, none means the game\'s limit.',
         },
         // Orion's preset: The Great Mega Reset and Feather Restart are saved for, both switched off.
         orion: {
