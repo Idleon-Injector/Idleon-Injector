@@ -416,6 +416,66 @@ test("a config read while a save updates the game keeps the saved value, in the 
     assert.match(readFileSync(join(dir, "config.custom.js"), "utf8"), /islands: "a"/);
 });
 
+// #407: a follower pick in the game's pet menu empties the injector's pick in the game.
+test("a follower picked in the game reaches the file when a config read takes it", async (t) => {
+    const file = 'exports.cheatConfig = { w1: { companion: { current: "4" } } };';
+    const dir = useInstall(t, file);
+    const { config } = start();
+    let follower = "4";
+    const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: follower } } }) }) };
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.equal(
+        readFileSync(join(dir, "config.custom.js"), "utf8"),
+        file,
+        "a read that changes nothing writes nothing"
+    );
+    follower = "";
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.equal(start().config.getCheatConfig().w1.companion.current, "", "a restart keeps the game's pick");
+});
+
+test("a follower pick whose file write failed is written by the next config read", async (t) => {
+    const dir = useInstall(t, 'exports.cheatConfig = { w1: { companion: { current: "4" } } };');
+    const { config, lines } = start();
+    const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: "" } } }) }) };
+    mkdirSync(join(dir, "config.custom.js.tmp")); // the write's temporary file can't be made
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.ok(
+        lines.some((line) => /Couldn't save the follower/.test(line)),
+        "the failure is logged"
+    );
+    rmSync(join(dir, "config.custom.js.tmp"), { recursive: true });
+    await config.pullGameConfig(game, config.getCheatConfig()); // the same pick: unchanged in memory
+    assert.equal(start().config.getCheatConfig().w1.companion.current, "", "a restart keeps the game's pick");
+});
+
+test("the game closing waits for a follower pick's file write", async (t) => {
+    useInstall(t, 'exports.cheatConfig = { w1: { companion: { current: "4" } } };');
+    const tracked = [];
+    const config = loadCommonJs("src/modules/config/configManager.js", {
+        "../utils/logger": captureLogger(),
+        "../shutdown": { track: (promise) => (tracked.push(promise), promise) },
+    });
+    config.loadConfiguration();
+    const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: "" } } }) }) };
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.equal(tracked.length, 1, "shutdown.js waits for it");
+});
+
+test("a save that works after a failed follower write leaves the next config read without a write", async (t) => {
+    const dir = useInstall(t, 'exports.cheatConfig = { w1: { companion: { current: "4" } } };');
+    const { config } = start();
+    const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: "" } } }) }) };
+    mkdirSync(join(dir, "config.custom.js.tmp"));
+    await config.pullGameConfig(game, config.getCheatConfig());
+    rmSync(join(dir, "config.custom.js.tmp"), { recursive: true });
+    await config.saveConfiguration({}); // writes the live pick too
+    const saved = readFileSync(join(dir, "config.custom.js"), "utf8");
+    writeFileSync(join(dir, "config.custom.js"), `${saved}\n// untouched`);
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.match(readFileSync(join(dir, "config.custom.js"), "utf8"), /\/\/ untouched$/, "no second write");
+});
+
 // #112: the same for Apply's session update (/api/config/update), which writes no file.
 test("a config read while a session update reaches the game keeps the applied value", async (t) => {
     useInstall(t);

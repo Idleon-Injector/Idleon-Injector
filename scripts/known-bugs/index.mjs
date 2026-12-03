@@ -61,7 +61,12 @@ export function captureLogger() {
  */
 export function useInstallDir(t, { cheatConfig = {}, injectorConfig = { webPort: 8080 }, custom } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "known-bugs-"));
-    const defaults = { startupCheats: [], cheatConfig, injectorConfig };
+    // The real config.js always holds the follower pick, which a read of the game compares (#407).
+    const defaults = {
+        startupCheats: [],
+        cheatConfig: { w1: { companion: { current: "" } }, ...cheatConfig },
+        injectorConfig,
+    };
     writeFileSync(
         join(dir, "config.js"),
         Object.entries(defaults)
