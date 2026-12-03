@@ -147,6 +147,7 @@ export const WORLDS = [
             "Clickers",
             "Masterclasses",
             "Shops",
+            "Gem shop",
         ],
     },
 ];
