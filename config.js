@@ -64,6 +64,7 @@ exports.cheatConfig = {
         islands: "abcde_", // String of IDs for islands to unlock (e.g., 'abcde_')
     },
     wide: {
+        votebonus: [{ id: "all", on: true }], // Ballot & Meritocracy: the bonuses wide votebonus gives, { id: "ballot4" or "meritocracy4", on }; { id: "all", on: true } is every bonus, also ones a game update adds
         attire: {
             outfits: "all", // Outfits whose bonuses wide attire gives: all (outfits added by game updates too), outfit ids separated by commas (EquipmentGown1,EquipmentGown3), or empty for none
         },

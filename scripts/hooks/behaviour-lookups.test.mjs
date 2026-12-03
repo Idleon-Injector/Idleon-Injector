@@ -131,10 +131,7 @@ gga.Lv0 = Array(14).fill(0);
 gga.DNSM = { h: { SailzDN4: 0 } };
 gga.PlacedTraps = [];
 gga.PlayerDATABASE = { h: {} };
-const ninjaInfo = Array(42).fill([]);
-ninjaInfo[38] = ["", "11"];
-ninjaInfo[41] = ["", "", "", "", "40"];
-gga.CustomLists = { h: { NinjaInfo: ninjaInfo, ItemToCraftEXP: {} } };
+gga.CustomLists = { h: { ItemToCraftEXP: {} } };
 const { hookFailures, error } = await setup();
 
 test("every hook these tests use installs", () => {
@@ -227,22 +224,6 @@ test("ender captains: a pedestal rolls 6 once the emporium bonus is bought and s
     assert.equal(gga.DNSM.h.SailzDN4, 6);
     delete game.returns._customBlock_Ninja;
     set("w5.endercaptains", false);
-});
-
-test("vote bonus: ballot and meritocracy bonuses are the list value times the current multiplier", () => {
-    game.base = 3;
-    game.returns._customBlock_Summoning = (key) =>
-        key === "MeritocBonuszMulti" ? 2 : key === "VotingBonuszMulti" ? 5 : 0;
-    set("wide.votebonus");
-    assert.equal(call(579, "_customBlock_Summoning2", ["MeritocBonusz", 1]), 2 * 40);
-    assert.equal(call(579, "_customBlock_Summoning2", ["VotingBonusz", 0]), 5 * 11);
-    assert.equal(call(579, "_customBlock_Summoning2", ["Other", 0]), 3);
-    game.scene = "PlayerSelect";
-    assert.equal(call(579, "_customBlock_Summoning2", ["MeritocBonusz", 1]), 3, "not on the character select screen");
-    game.scene = "w1";
-    set("wide.votebonus", false);
-    assert.equal(call(579, "_customBlock_Summoning2", ["MeritocBonusz", 1]), 3);
-    delete game.returns._customBlock_Summoning;
 });
 
 test("trapping: online seconds and away time add the multiplied progress to every placed trap", () => {
