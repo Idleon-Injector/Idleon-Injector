@@ -1581,6 +1581,12 @@
     margin-bottom: 20px;
     padding: 40px 0 22px;
 }
+/* The search and filters under it keep the header's width, so on a wide window a filter beside a picker that takes the
+   line wraps under it instead of standing out past the page's right edge. */
+.viewport .account-page-toolbar {
+    max-width: var(--page-measure);
+    box-sizing: border-box;
+}
 .account-tab-header__icon {
     position: relative;
     display: flex;

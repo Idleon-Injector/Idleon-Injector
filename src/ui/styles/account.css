@@ -46,8 +46,9 @@
     transform: translateY(-50%);
 }
 
-/* "~", not "+": an Undo offer is placed right after the checkbox for a few seconds. */
-.toggle-switch input:focus-visible ~ .slider {
+/* "~", not "+": an Undo offer is placed right after the checkbox for a few seconds. Only after Tab (App.js sets
+   data-keyboard): Chromium 87 can match :focus-visible when a click on the switch's words focuses its checkbox. */
+[data-keyboard] .toggle-switch input:focus-visible ~ .slider {
     outline: 2px solid var(--c-accent);
     outline-offset: 2px;
 }
