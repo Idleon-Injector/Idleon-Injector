@@ -303,8 +303,15 @@ async function readGameConfig(gameBridge, cheatConfig) {
         const result = await gameBridge.callHelper("readCheatConfig");
         if (result.error || typeof result.value !== "string") return false;
         const fromGame = reviveRegExps(dropEmptyObjects(JSON.parse(result.value)));
+        const follower = cheatConfig.w1.companion.current;
         deepMerge(cheatConfig, fromGame);
         if (dropHeld(refusedByGame, fromGame)) deepMerge(cheatConfig, deepClone(refusedByGame));
+        // A follower pick in the game's pet menu empties the injector's pick there (hooks/firebase.js). Saved now, as a
+        // restart before the next save would bring the older pick back (#407). It already holds this turn of `saving`.
+        if (cheatConfig.w1.companion.current !== follower && !customConfigBroken)
+            await writeConfiguration({}).catch((error) =>
+                log.error(`Couldn't save the follower picked in the game: ${error.message}`)
+            );
         return true;
     } catch (error) {
         log.debug(`Could not read the game's config: ${error.message}`);

@@ -416,6 +416,20 @@ test("a config read while a save updates the game keeps the saved value, in the 
     assert.match(readFileSync(join(dir, "config.custom.js"), "utf8"), /islands: "a"/);
 });
 
+// #407: a follower pick in the game's pet menu empties the injector's pick in the game.
+test("a follower picked in the game reaches the file when a config read takes it", async (t) => {
+    const file = 'exports.cheatConfig = { w1: { companion: { current: "4" } } };';
+    const dir = useInstall(t, file);
+    const { config } = start();
+    let follower = "4";
+    const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: follower } } }) }) };
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.equal(readFileSync(join(dir, "config.custom.js"), "utf8"), file, "a read that changes nothing writes nothing");
+    follower = "";
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.equal(start().config.getCheatConfig().w1.companion.current, "", "a restart keeps the game's pick");
+});
+
 // #112: the same for Apply's session update (/api/config/update), which writes no file.
 test("a config read while a session update reaches the game keeps the applied value", async (t) => {
     useInstall(t);
