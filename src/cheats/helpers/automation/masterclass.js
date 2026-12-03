@@ -79,7 +79,8 @@ export function masterclass(game) {
                 buyCheapestFirst(
                     () => upgradesFor(c),
                     () => owned(c),
-                    saving
+                    saving,
+                    `${key}${c}`
                 );
         },
         /** How many are switched on, or why nothing buys; then what was bought since it started. */

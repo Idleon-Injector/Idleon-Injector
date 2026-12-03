@@ -147,7 +147,8 @@ export const runClicker = (key) => () => {
     bought[key] += buyCheapestFirst(
         () => buyable(key),
         () => CLICKERS[key].money(),
-        cheatConfig.automation[`${key}Saving`]
+        cheatConfig.automation[`${key}Saving`],
+        key
     );
 };
 

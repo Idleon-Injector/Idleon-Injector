@@ -98,7 +98,8 @@ export function runCooking() {
         buyCheapestFirst(
             () => kitchenItems(spice),
             () => gga.Meals[3][spice],
-            savingOf(spice)
+            savingOf(spice),
+            `kitchen${spice}`
         );
     // ponytail: cap per tick so a buy the game ignores can't spin forever; leftovers wait for the next tick.
     for (let n = 0; n < 100; n++) {

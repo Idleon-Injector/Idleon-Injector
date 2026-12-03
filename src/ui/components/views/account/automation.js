@@ -816,7 +816,7 @@ export const automationColumns = ({ values = [], selects = [], save = false, sto
 };
 
 /** The words under a saving % (SettingRow's detail). */
-export const SAVING_DETAIL = "Keeps the rest of the goal; others buy with what's above it";
+export const SAVING_DETAIL = "Others may spend this much of the goal first";
 
 /** "Save for it": the engine saves for the cheapest item with it on, and buys the rest with what's left. */
 export const SAVE_FOR_IT = "save";
