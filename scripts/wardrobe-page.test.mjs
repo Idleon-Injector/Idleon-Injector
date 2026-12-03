@@ -363,6 +363,40 @@ test("Perfect equipped asks in the tray, rebuilds the gear as one action, and Un
     assert.equal(gga.EquipmentQuantity[2][1], 800);
 });
 
+// #336: History named Perfect equipped after the loadout picked at the time ("Rare Drops … on Lumi_Main · Perfect
+// equipped"); it rebuilds the gear worn, so it names the character alone.
+test("Perfect equipped is named in History by the character, not the loadout picked", async () => {
+    // The change log names a press after the nearest data-change-label above it, then the button's words.
+    const labelAbove = (label) => {
+        let node = realButton(page, label);
+        while (node && !("data-change-label" in node.attributes)) node = node.parentNode;
+        return node ? attrOf(node, "data-change-label") : undefined;
+    };
+    await until(
+        () => labelAbove("Perfect equipped") !== undefined && / on /.test(labelAbove("Equip") ?? ""),
+        "both buttons, under their labels, with the preview in"
+    );
+    assert.equal(labelAbove("Perfect equipped"), "Lumi_Main");
+    assert.match(labelAbove("Equip"), / on Lumi_Main$/, "Equip still names its loadout");
+});
+
+// #336: the Food section's line gave the stacks of the gear worn now; it gives the ones the loadout's food gets.
+test("the Food section's line gives the stacks the loadout's food gets", async () => {
+    const capacity = fixture.computed._customBlock_MaxCapacity;
+    // The fake game's capacity follows the weapon worn, as the real one follows the gear, prayers and chips.
+    fixture.computed._customBlock_MaxCapacity = {
+        cFood: () => (gga.EquipmentOrder[0][1] === "EquipmentWands9" ? 2270 : 1500),
+    };
+    try {
+        const root = await open();
+        await until(() => /Stacks: golden/.test(text(root)), "the Food section's line");
+        assert.match(text(root), /Stacks: golden 25,000, other 2,270/);
+        assert.equal(gga.EquipmentOrder[0][1], "EquipmentSword5", "the gear worn stays on");
+    } finally {
+        fixture.computed._customBlock_MaxCapacity = capacity;
+    }
+});
+
 test("a larger golden stack saved meanwhile (another tab, the Config page) is kept, not lowered", async () => {
     await settle();
     // Behind the page's back: 90,000 is saved; the page still remembers 25,000.

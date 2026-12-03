@@ -373,6 +373,18 @@ test("a refused pattern stays held while the game holds a different one", async 
     assert.deepEqual((await read()).nomore.items, ["/baz/"]);
 });
 
+// #408: the automation pages take a read of the game as the game's list. A refused list read back as saved let Shops
+// show items on that the running game had off, and send them again with the next edit.
+test("a refused automation list reads as the game's, while a refused cheat setting stays held", async (t) => {
+    const held = { w1: { companion: { current: "11" } }, automation: { shops: [{ id: "1:Copper", on: false }] } };
+    const { save, read } = refusingGame(t, held);
+    const sent = { w1: { companion: { current: "10" } }, automation: { shops: [{ id: "1:Copper", on: true }] } };
+    assert.match((await save(sent)).body.message, /kept its old settings/);
+    const config = await read();
+    assert.deepEqual(config.automation.shops, [{ id: "1:Copper", on: false }], "what the game runs");
+    assert.equal(config.w1.companion.current, "10", "the follower the file holds, as before");
+});
+
 // Review of #127: a config read during a save's game update merged the game's old value over the one just saved,
 // and the next partial save wrote that old value to the file.
 test("a config read while a save updates the game keeps the saved value, in the injector and the file", async (t) => {

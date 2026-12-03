@@ -78,7 +78,11 @@ test("a bundle buy is refused at character select and sent in play", async () =>
     const { cheats } = await importRepo("src/cheats/core/registration.js");
     const buy = (code) => cheats.buy.fn([code]);
     const sent = [];
-    firebase.addToMessageQueue = (...args) => sent.push(args);
+    // As the game's: the message waits in its queue until its next frame (#346).
+    firebase.addToMessageQueue = (a, b, c) => {
+        sent.push([a, b, c]);
+        firebase.messageQueue.push([a, b, c]);
+    };
     try {
         for (const userInfo of Object.values(AT_SELECT)) {
             atSelect(userInfo);
@@ -90,6 +94,7 @@ test("a bundle buy is refused at character select and sent in play", async () =>
         assert.deepEqual(sent, [["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bun_a"]]);
     } finally {
         inPlay();
+        firebase.messageQueue.length = 0;
         delete firebase.addToMessageQueue;
     }
 });

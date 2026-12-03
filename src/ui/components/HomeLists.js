@@ -181,10 +181,15 @@ const CheatList = ({
         const kept = [...lingering.val].filter(([cheat]) => saving.has(cheat));
         if (kept.length !== lingering.val.size) lingering.val = new Map(kept);
     };
+    // The part a row is shown in: while the list waits (`waits`), that can be another part than its cheat's now.
+    const shownIn = (cheat) => sections[parts.findIndex((part) => part.rowsNode.contains(rows.get(cheat)))]?.key;
     const linger = (cheat, save = null) => {
         if (!cheat) return;
         if (!lingering.val.has(cheat))
-            lingering.val = new Map([...lingering.val, [cheat, sectionNow(cheat) ?? sections[0].key]]);
+            lingering.val = new Map([
+                ...lingering.val,
+                [cheat, shownIn(cheat) ?? sectionNow(cheat) ?? sections[0].key],
+            ]);
         if (!save) return;
         saving.set(cheat, (saving.get(cheat) ?? 0) + 1);
         const answered = () => {
@@ -282,7 +287,11 @@ const CheatList = ({
                 if (!keyboard) letGo();
                 inside.val = keyboard;
             },
-            onfocusin: () => (inside.val = true),
+            // The row with focus keeps its part too: moved, it would drop the focus (#344).
+            onfocusin: (e) => {
+                inside.val = true;
+                linger(e.target.closest("[data-cheat]")?.dataset.cheat);
+            },
             // A switch flipped here keeps its row in place until the player leaves the list (a pin pressed too: `onPin`).
             onchange: (e) =>
                 e.target.matches("[role=switch]") && linger(e.target.closest("[data-cheat]")?.dataset.cheat),

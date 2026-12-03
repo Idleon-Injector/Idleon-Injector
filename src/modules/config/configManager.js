@@ -406,8 +406,12 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
         log.debug(`The game didn't take the saved settings: ${error.message}`);
         return { gameApplied: false, contextLost: true };
     });
-    // What the game refused stays the saved value on the next read of the game.
-    if (!game.gameApplied && !game.contextLost) deepMerge(refusedByGame, deepClone(parsedUiCheatConfig));
+    // What the game refused stays the saved value on the next read of the game. Not automation (#408): its pages take
+    // a read of the game as what the game runs, and handle a refused edit themselves.
+    if (!game.gameApplied && !game.contextLost) {
+        const { automation: _automation, ...held } = parsedUiCheatConfig;
+        deepMerge(refusedByGame, deepClone(held));
+    }
     return { brokenFileKeptAs, game };
 }
 

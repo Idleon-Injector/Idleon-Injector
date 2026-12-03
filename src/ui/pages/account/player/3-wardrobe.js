@@ -453,11 +453,11 @@ const WardrobePage = () => {
     const group = (section) =>
         AccountSection({
             title: section.title,
-            // The food's stacks, as the game lets them grow for the character in play.
+            // The food's stacks, as the game lets them grow once the loadout is on (#336).
             note: section.set
                 ? `Card set: ${section.set}`
-                : section.title === "Food" && status.val
-                  ? `Stacks: golden ${count(status.val.foodLimits.golden)}, other ${count(status.val.foodLimits.regular)}`
+                : section.title === "Food" && preview.val
+                  ? `Stacks: golden ${count(preview.val.foodLimits.golden)}, other ${count(preview.val.foodLimits.regular)}`
                   : null,
             body: section.items.map((item, slot) =>
                 slotRow(
@@ -563,8 +563,9 @@ const WardrobePage = () => {
                       })
                     : span({ hidden: true })
         ),
+        // It rebuilds the gear worn, whatever loadout is picked: History names the character alone (#336).
         div(
-            { class: "tabbed-list__tool-group" },
+            { class: "tabbed-list__tool-group", "data-change-label": () => status.val?.character ?? "" },
             ActionButton({
                 label: "Perfect equipped",
                 variant: "danger",
