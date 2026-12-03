@@ -334,6 +334,13 @@ const SYSTEM_ICONS = {
         "M3.5 7h17v3.2a1.8 1.8 0 0 0 0 3.6V17h-17v-3.2a1.8 1.8 0 0 0 0-3.6z",
         "M15 8.5v1M15 11.5v1M15 14.5v1",
     ],
+    // The week's vote: a ticked slip going into the ballot box.
+    "Ballot & Meritocracy": [
+        "M3.5 12h17",
+        "M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7",
+        "M8 12V5a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 1 16 5v7",
+        "M10.3 7.6l1.3 1.3 2.3-2.5",
+    ],
     Construction: ["M4 20.5V10l5-3v13.5", "M9 20.5V4.5l10 4.5v11.5", "M2.5 20.5h19", "M12.5 11h3M12.5 14h3M12.5 17h3"],
     "3D Printer": [
         "M7 8V3.5h10V8",
