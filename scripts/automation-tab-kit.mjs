@@ -35,6 +35,7 @@ export async function automationTabKit() {
         // toggle of one with `refuseToggle`.
         cheats: {},
         refuseToggle: false,
+        stateReads: 0, // reads of the cheat states
         // The automation settings the game holds but the file doesn't, as the server's config read says them: an
         // update the game took adds its keys, a file save that works writes them all.
         fileLacks: [],
@@ -58,6 +59,7 @@ export async function automationTabKit() {
     // The cheat states say those toggle cheats as the toggle route set them.
     const readStates = router.routes.GET.get("/api/cheat-states");
     router.routes.GET.set("/api/cheat-states", async (req, res) => {
+        fake.stateReads++;
         let read;
         await readStates(req, {
             status() {

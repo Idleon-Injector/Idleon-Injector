@@ -156,6 +156,26 @@ test("a save the game refuses puts the switch back and says why at the row", asy
     assert.match(text(row(GP)), /the game is busy/);
 });
 
+test("the main switch's read-back waits its turn behind a bonus save asked for after it", async () => {
+    await kit.flip(mains()[0], false);
+    let release;
+    fake.holdUpdates = new Promise((resolve) => (release = resolve));
+    const reads = fake.stateReads;
+    const before = updates.length;
+    checkbox(mains()[0]).listeners.change({ target: { checked: true } });
+    checkbox(row(SHINY)).listeners.change({ target: { checked: false } });
+    await until(() => updates.length > before, "the bonus save");
+    await kit.settle(50);
+    assert.equal(fake.stateReads, reads, "no read of the page while the save it queued behind waits");
+    fake.holdUpdates = null;
+    release();
+    await kit.idle();
+    await kit.idle();
+    assert.equal(on(SHINY), false);
+    assert.equal(mainLine(), "On");
+    assert.ok(!sent().some(({ id, on }) => id === "meritocracy4" && on));
+});
+
 test("it is in the Account section, after Event Shop; its cheat runs from the page, not its Cheats panel", async () => {
     const { PAGE_CHEATS, PAGE_RUNS, cheatsOfPage, isPageCheat } = await importRepo("src/ui/menu/pageCheats.js");
     assert.equal(PAGE_CHEATS["account:Ballot & Meritocracy"], undefined);

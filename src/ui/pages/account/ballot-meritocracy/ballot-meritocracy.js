@@ -17,9 +17,10 @@ import {
     AutomationPage,
     AutomationRow,
     PickRow,
-    showAutomation,
     automationColumns,
     createAutomationPicks,
+    inTurn,
+    showAutomation,
     useAutomationTab,
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
@@ -59,7 +60,14 @@ const BallotMeritocracyPage = () => {
             if (!switchNodes[0].firstChild)
                 for (const node of switchNodes)
                     node.append(
-                        AutomationRow({ entry: main, onSwitched: tab.afterSave, column: COLUMNS.on, what: "bonuses" })
+                        AutomationRow({
+                            entry: main,
+                            // Queued, so it reads after every save asked for before it (a bonus save already calls
+                            // tab.afterSave in turn).
+                            onSwitched: () => inTurn(tab.afterSave, tab.waiting.onLate),
+                            column: COLUMNS.on,
+                            what: "bonuses",
+                        })
                     );
             for (const list of lists) list.ids.val = status[list.kind].bonuses.map(({ id }) => id);
             picks.sync(cheatConfig.wide.votebonus);
