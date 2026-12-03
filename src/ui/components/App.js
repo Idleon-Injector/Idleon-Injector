@@ -107,9 +107,16 @@ export const App = () => {
 
     van.derive(store.saveMenuPlace);
 
-    // In the game: the menu has started, so the game page puts away its stand-in Close (overlay.js).
+    // In the game: the menu has started, so the game page puts away its stand-in Close (overlay.js). It says so again
+    // when the game page asks, after each load of the frame (#337).
     const inOverlay = document.documentElement.classList.contains("in-overlay");
-    if (inOverlay) window.parent.postMessage("idleon-injector:ready", "*");
+    const sayReady = () => window.parent.postMessage("idleon-injector:ready", "*");
+    if (inOverlay) sayReady();
+    if (inOverlay)
+        window.addEventListener(
+            "message",
+            (e) => e.source === window.parent && e.data === "idleon-injector:ping" && sayReady()
+        );
     // The game page focuses the menu each time it opens it: pages that read the game by themselves go on (onScreen.js).
     if (inOverlay) window.addEventListener("focus", () => setClosedInGame(false));
 

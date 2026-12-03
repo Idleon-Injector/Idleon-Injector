@@ -13,6 +13,8 @@ const SLIDE = "0.6s cubic-bezier(0.05, 0.7, 0.1, 1)";
 // The menu (src/ui, App.js) posts these to the game page: it has started, or its Close was pressed.
 const READY_MESSAGE = "idleon-injector:ready";
 const CLOSE_MESSAGE = "idleon-injector:close";
+// The game page posts this to the frame each time it loads; a menu that started answers with READY_MESSAGE.
+const PING_MESSAGE = "idleon-injector:ping";
 
 /*
  * In the menu's own colours (src/ui/styles/_variables.css): the menu button is a small ink tab hanging from the top of
@@ -193,6 +195,12 @@ export function injectWebUI() {
     // Web, Chrome 142+: lets the frame reach localhost. The injector grants it at start; if that grant didn't take,
     // Chrome asks the player instead of blocking the menu without a word. Older browsers ignore the names.
     uiIframe.allow = "local-network-access; loopback-network";
+    // Each load is a new page: the stand-in Close shows until it says it started. A page that failed to load (the
+    // injector is down) never answers (#337).
+    uiIframe.addEventListener("load", () => {
+        uiContainer.classList.remove("is-ready");
+        uiIframe.contentWindow.postMessage(PING_MESSAGE, "*");
+    });
 
     toggleBtn = document.createElement("button");
     toggleBtn.id = "cheat-ui-toggle";
