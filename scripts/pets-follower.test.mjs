@@ -72,14 +72,14 @@ const onSave = (before, answer = null) => {
 };
 
 let root;
-const openPage = async (cheatOn, follower = "4,0,0,0,1") => {
+const openPage = async (cheatOn, follower = "4,0,0,0,1", current = "11") => {
     fixture.cheatStates.w1.companion = cheatOn;
     fixture.follower = follower;
     firebase.setCompanionFollower = serverFollower;
     await fetch("/api/config/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cheatConfig: { w1: { companion: { current: "11" } } } }),
+        body: JSON.stringify({ cheatConfig: { w1: { companion: { current } } } }),
     });
     root = (await importRepo("src/ui/pages/world-1/pets/pets.js")).default.component();
     await until(() => followerName(root) && byClass(root, "pet-row").length, "the pets page");
@@ -423,4 +423,23 @@ test("keyboard: Enter in the search picks the first pet that matches", async () 
     await field.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} });
     assert.equal(saveState(root), "saved");
     assert.equal(followerName(root), "Bloque");
+});
+
+test("cheat on with no pick of the injector's: the line shows the game's own follower", async () => {
+    await openPage(true, "4,0,0,0,1", "");
+    assert.equal(followerName(root), "Sheepie");
+    assert.deepEqual(tagged(root), ["Sheepie"]);
+    await pick(root, "Frog");
+    assert.equal(saveState(root), "saved");
+    assert.equal(followerName(root), "Frog");
+    assert.equal(await configCurrent(), "10");
+});
+
+test("the page says the game shows your own pets", async () => {
+    await openPage(true);
+    assert.ok(
+        text(root).includes(
+            "Pets from here give their bonuses without showing in the game, so you can use your real ones."
+        )
+    );
 });
