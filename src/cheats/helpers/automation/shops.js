@@ -64,10 +64,10 @@ function shopItems() {
     return cheatConfig.automation.shops.flatMap(({ id, on, stopAt }) => {
         if (!on) return [];
         const [shop, item] = id.split(":");
-        if (!reached(worldOf(shop))) return [];
         const slot = cList.ShopNames[shop]?.indexOf(item) ?? -1;
         const stock = gga.ShopStock[shop]?.[slot];
         if (!(stock > 0)) return [];
+        if (!reached(worldOf(shop))) return [];
 
         const price = events(12)._customBlock_RunCodeOfTypeXforThingY("BuyPrice", item);
         // Stop-at counts what the chest already holds.

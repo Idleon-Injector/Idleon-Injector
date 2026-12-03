@@ -243,6 +243,15 @@ test("a shop in a world the account hasn't reached is locked and buys nothing", 
     mock.timers.tick(1000);
     assert.deepEqual(given, [["CopperOre", 10, "YESputInChest8910nocap"]], "only the W1 shop buys");
 
+    // A stale id from an older game version is skipped, not a broken tick.
+    setShops([
+        { id: "9:Gone", on: true },
+        { id: "0:CopperOre", on: true, stopAt: 60 },
+        { id: "1:Bread", on: true },
+    ]);
+    mock.timers.tick(1000);
+    assert.deepEqual(given.at(-1), ["CopperOre", 10, "YESputInChest8910nocap"]);
+
     gga.KillsLeft2Advance[100][0] = 0; // now reached
     mock.timers.tick(1000);
     assert.deepEqual(given.at(-1), ["Bread", 50, "YESputInChest8910nocap"]);
