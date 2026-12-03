@@ -314,7 +314,9 @@ async function openTools() {
     if (openRoot) openRoot.offsetParent = null; // leave the last test's tab, so only this one polls
     const router = new TinyRouter();
     const client = Object.assign(new EventEmitter(), { Runtime: game.runtime });
-    setupApiRoutes(router, "context", client, { cheatConfig: {}, startupCheats: [], injectorConfig: {} });
+    // The server's config always holds the follower pick (config.js); a read of the game compares it.
+    const serverConfig = { w1: { companion: { current: "" } } };
+    setupApiRoutes(router, "context", client, { cheatConfig: serverConfig, startupCheats: [], injectorConfig: {} });
     const update = router.routes.POST.get("/api/config/update");
     router.post("/api/config/save", async (req, res) => {
         const body = await req.json();

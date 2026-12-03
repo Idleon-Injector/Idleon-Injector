@@ -424,7 +424,11 @@ test("a follower picked in the game reaches the file when a config read takes it
     let follower = "4";
     const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: follower } } }) }) };
     await config.pullGameConfig(game, config.getCheatConfig());
-    assert.equal(readFileSync(join(dir, "config.custom.js"), "utf8"), file, "a read that changes nothing writes nothing");
+    assert.equal(
+        readFileSync(join(dir, "config.custom.js"), "utf8"),
+        file,
+        "a read that changes nothing writes nothing"
+    );
     follower = "";
     await config.pullGameConfig(game, config.getCheatConfig());
     assert.equal(start().config.getCheatConfig().w1.companion.current, "", "a restart keeps the game's pick");
