@@ -21,6 +21,7 @@ import { getAutomationClicker } from "../helpers/automation/clickers.js";
 import { getAutomationConstruction } from "../helpers/automation/construction.js";
 import { getAutomationCooking } from "../helpers/automation/cooking.js";
 import { getAutomationGaming } from "../helpers/automation/gaming.js";
+import { getAutomationRefinery } from "../helpers/automation/refinery.js";
 import { RESOURCES as ROYAL_RESOURCES, getAutomationArmory } from "../helpers/automation/armory.js";
 import { compass } from "../helpers/automation/compass.js";
 import { grimoire } from "../helpers/automation/grimoire.js";
@@ -95,6 +96,7 @@ const AUTOMATION_TABS = {
     summoning: getAutomationSummoning,
     cooking: getAutomationCooking,
     gaming: getAutomationGaming,
+    refinery: getAutomationRefinery,
     bubbles: getAutomationBubbles,
     construction: getAutomationConstruction,
 };
