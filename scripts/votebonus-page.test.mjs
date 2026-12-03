@@ -34,6 +34,20 @@ test("both tabs list every bonus in the game's words; nothing picked yet shows e
     assert.equal(checkbox(row(GP)).attributes["aria-label"], `Give ${GP}`);
 });
 
+test("a refused save while nothing is picked yet puts every switch back on", async () => {
+    // The page's own read after the save fails too, so only the save's read-back of the picks puts them back.
+    const ninjaInfo = kit.gga.CustomLists.h.NinjaInfo;
+    const ballot = ninjaInfo[38];
+    ninjaInfo[38] = undefined;
+    fake.refuseNextUpdates = 1;
+    await kit.flip(row(GP), false);
+    ninjaInfo[38] = ballot;
+    assert.match(text(row(GP)), /the game is busy/);
+    assert.ok(rows().every((node) => checkbox(node).attributes.checked));
+    await kit.button(page, "Refresh").listeners.click({ preventDefault() {} });
+    await kit.idle();
+});
+
 test("the week's bonus on each tab says This week", () => {
     const week = rows().filter((node) => /This week/.test(text(node)));
     assert.deepEqual(
@@ -63,7 +77,7 @@ test("Disable all on the Ballot tab asks, then saves only the Meritocracy bonuse
 
 test("Disable all on the Meritocracy tab leaves an empty list: none picked", async () => {
     await tool(1, "Disable all").listeners.click({ preventDefault() {} });
-    await kit.settle();
+    await until(() => byClass(page, "tabbed-list__yes").length > 0, "the question");
     await byClass(page, "tabbed-list__yes")[0].listeners.click({});
     await kit.idle();
     await until(() => sent().length === 0, "every bonus switched off");

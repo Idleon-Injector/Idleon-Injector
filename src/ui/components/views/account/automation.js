@@ -370,11 +370,19 @@ const readAfter = (afterSave) =>
  * start) when the game runs an item the edit switched on, and reads its entry back into `entry` (a state, for its
  * AutomationRow; its line then says `item` switched it on). With `afterSave`, the step ends with that read of the page
  * (see readAfter), saves and bulk saves alike. `path` puts the list elsewhere in cheatConfig (["wide", "votebonus"]);
- * `cheat` can then be any toggle cheat, which a save switches on the same way.
+ * `cheat` can then be any toggle cheat, which a save switches on the same way. `fromConfig(held)` turns what the config
+ * holds into the list, on every read (a page's sync and a save's read-back): Ballot & Meritocracy's "all" into each id.
  */
 export const createAutomationPicks = (
     group,
-    { cheat = null, entry = null, afterSave = null, item = "an upgrade", path = ["automation", group] } = {}
+    {
+        cheat = null,
+        entry = null,
+        afterSave = null,
+        item = "an upgrade",
+        path = ["automation", group],
+        fromConfig = (held) => held,
+    } = {}
 ) => {
     const items = new Map(); // id -> the states its row shows
     let accepted = new Map(); // id -> { on, stopAt }: what the game holds, as far as the page knows
@@ -419,10 +427,13 @@ export const createAutomationPicks = (
     };
 
     /** Take a read of the list (a step's, so it is newer than every step before it) as what the game holds. */
-    const sync = (entries) => {
+    const sync = (held) => {
         synced = true;
         accepted = new Map(
-            entries.map(({ id, on, stopAt = null, ...fields }) => [String(id), { ...fields, on: Boolean(on), stopAt }])
+            fromConfig(held).map(({ id, on, stopAt = null, ...fields }) => [
+                String(id),
+                { ...fields, on: Boolean(on), stopAt },
+            ])
         );
         show();
     };

@@ -45,14 +45,12 @@ const BallotMeritocracyPage = () => {
         read: async (_, cheatConfig) => {
             const [status, states] = await Promise.all([readComputed("votebonus", "status"), fetchCheatStates()]);
             cheatOn.val = Boolean(states?.data?.wide?.votebonus);
-            const held = cheatConfig.wide.votebonus;
-            const every = held.some(({ id, on }) => id === "all" && on);
-            picks.sync(
-                every ? lists.flatMap(({ kind }) => status[kind].bonuses.map(({ id }) => ({ id, on: true }))) : held
-            );
+            for (const list of lists) list.ids.val = status[list.kind].bonuses.map(({ id }) => id);
+            picks.sync(cheatConfig.wide.votebonus);
             for (const list of lists) {
                 const { active, bonuses } = status[list.kind];
-                list.active.val = `${list.kind}${active}`;
+                // The Ballot's week is unknown (null) before its menu loads.
+                list.active.val = active === null ? null : `${list.kind}${active}`;
                 // Keyed by id: a bonus's amount follows the multipliers, which the switches change.
                 list.reconcile(bonuses.map(({ id }) => id).join("|"), () =>
                     bonuses.map(({ id }) => {
@@ -70,7 +68,6 @@ const BallotMeritocracyPage = () => {
                     })
                 );
                 for (const { id, text } of bonuses) texts.get(id).val = text;
-                list.ids.val = bonuses.map(({ id }) => id);
             }
         },
     });
@@ -81,6 +78,11 @@ const BallotMeritocracyPage = () => {
         cheat: CHEAT,
         afterSave: tab.afterSave,
         item: "a bonus",
+        // Nothing picked yet ({ id: "all", on: true }): every bonus the last read listed is on.
+        fromConfig: (held) =>
+            held.some(({ id, on }) => id === "all" && on)
+                ? lists.flatMap(({ ids }) => ids.val).map((id) => ({ id, on: true }))
+                : held,
     });
 
     const tabs = lists.map((list, i) => ({
