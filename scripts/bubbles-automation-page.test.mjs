@@ -40,6 +40,7 @@ test("Alchemy's tabs are Bubbles, Cauldrons, Vials and Sigils; its automation is
         tree.find(({ id }) => id === "automation").systems.map(({ name, pages: [page] }) => [name, page.id]),
         [
             ["Overview", "automation.overview"],
+            ["Pets", "automation.pets"],
             ["Alchemy", "automation.alchemy"],
             ["Construction", "automation.construction"],
             ["Cooking", "automation.cooking"],
