@@ -57,6 +57,11 @@ const computed = {
     _customBlock_MenagerieStuff: { SideJellyUnlocked: 1 },
     _customBlock_SkillStats: { WorshipChargeMax: 520 },
     _customBlock_AtomCollider: { AtomMaxLv: atomMax },
+    // Refinery: a bar's cap by rank (the game's RANDOlist[18], 1M from rank 22).
+    _customBlock_Refinery: {
+        PowerCAP: (rank) =>
+            Math.max(25, [50, 50, 200, 800, 3000, 8000, 14000, 20000, 30000, 40000, 50000][rank] ?? 1e6),
+    },
     _customBlock_Dreamstuff: {
         BarFillReq: 10000,
         BarFillRate: 35,
@@ -92,8 +97,19 @@ export default () => ({
         Printer: list(5 + 14 * PLAYERS.length, (i) => (i < 5 ? 0 : i % 2 ? ITEM_IDS[i % ITEM_IDS.length] : 1000 * i)),
         PrinterXtra: list(10 * PLAYERS.length, (i) => (i % 2 ? 500 * i : ITEM_IDS[(i + 3) % ITEM_IDS.length])),
         GemItemsPurchased: list(200, (i) => (i === 114 ? 2 : i % 4)),
-        // [3..11]: refineries as [salt stored, level].
-        Refinery: list(12, (i) => (i < 3 ? [0, 0] : [i * 1500, level(i, 60)])),
+        // [0][0] salts unlocked (the first five), [1]/[2] the 8 storage slots, [3..11] salts as [charge, rank]: Explosive
+        // full, the rest part of the way (caps by rank: computed._customBlock_Refinery).
+        Refinery: [
+            [5, 0, 0, 0],
+            list(8, () => "Blank"),
+            list(8, () => 0),
+            [24000.6, 9],
+            [20000, 7],
+            [1250, 4],
+            [610, 3],
+            [12, 1],
+            ...list(4, () => [0, 1]),
+        ],
         SaltLick: SALT_LICKS.map((lick, i) => level(i, Number(lick[4]))),
         Atoms: ATOMS.map((_, i) => level(i, atomMax(i))),
         Spelunk: { 46: HATS.slice(0, 5) },
@@ -160,6 +176,8 @@ export default () => ({
                 NonAFKmonsters: [MONSTERS[29]],
                 // [salt, bonus, ?, ?, max level]
                 SaltLicks: SALT_LICKS,
+                // [0..5] ingredients, [6..11] amounts, [12] the salt made.
+                RefineryInfo: list(9, (i) => [...list(6, () => "Blank"), ...list(6, () => "0"), `Refinery${i + 1}`]),
                 AtomInfo: ATOMS,
                 // [name, bonus text, curse text, bonus per level, curse per level, ?, ?, wave, trial, max level]
                 PrayerInfo: PRAYERS,

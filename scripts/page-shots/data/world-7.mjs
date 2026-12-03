@@ -3,6 +3,7 @@
  * nametags), legend talents, coral reef, zenith market, clam work, big fish, glimbo, sushi.
  */
 import { fakeName, h, level, list } from "./helpers.mjs";
+import { ITEMS } from "./shared.mjs";
 import * as GAME from "./world-7-game.mjs";
 
 const CAVES = GAME.CAVE_OBJECTS.length;
@@ -96,7 +97,11 @@ export default () => ({
                     id,
                     h({ displayName: `${fakeName(i + 50)}_Trophy`, Type: "TROPHY", ID: i }),
                 ]),
-                ...GAME.GLIMBO.map((id, i) => [id, h({ displayName: fakeName(i + 20), ID: i })]),
+                // Glimbo trades some salts (Refinery3, ...): those keep their real names from shared.mjs.
+                ...GAME.GLIMBO.map((id, i) => [
+                    id,
+                    h({ displayName: ITEMS[id]?.displayName ?? fakeName(i + 20), ID: i }),
+                ]),
                 ...NAMETAGS.map((id, i) => [
                     id,
                     h({ displayName: `${fakeName(i + 55)}_Nametag`, Type: "NAMETAG", ID: i }),

@@ -1165,7 +1165,7 @@ export const AutomationPage = ({
           })
         : ListPanel({
               className: "automation-list",
-              // A page without bulk switches (Gem shop) has no tray.
+              // A page without bulk switches (Gem shop, Pets) has no tray, and its rows end the panel.
               tools: bulk && ((_, ask) => bulk.tools(ask)),
               toolsLabel: bulk && (() => bulk.label()),
               short: !bulk,
