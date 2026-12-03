@@ -20,7 +20,6 @@ export const PAGE_CHEATS = {
         { cheat: "wide eventspins", label: "Unlimited event spins" },
     ],
     "account:Task Board": [{ cheat: "wide task", label: "Free tasks" }],
-    "account:Ballot & Meritocracy": [{ cheat: "wide votebonus", label: "Ballot & Meritocracy bonuses" }],
     "account:Bundles": [
         { cheat: "buy", label: "Buy a gem shop pack" },
         { cheat: "unbuy", label: "Un-buy a gem shop pack" },
@@ -183,13 +182,14 @@ export const PAGE_CHEATS = {
 
 /**
  * Cheats a page runs itself (its own switch, button or picker), so they leave the Cheats area with no panel row:
- * the automation pages, the Attire Rack and Wardrobe, the Pets companions and the Sushi tools.
+ * the automation pages, the Attire Rack and Wardrobe, Ballot & Meritocracy, the Pets companions and the Sushi tools.
  */
 export const PAGE_RUNS = {
     automation: "Automation",
     "wide attire": "Attire Rack",
     "wide attirestats": "Attire Rack",
     "wide wardrobestats": "Wardrobe",
+    "wide votebonus": "Ballot & Meritocracy",
     "w1 companion": "Pets",
     "w1 follower": "Pets",
     "w7 sushitools": "Sushi Station",

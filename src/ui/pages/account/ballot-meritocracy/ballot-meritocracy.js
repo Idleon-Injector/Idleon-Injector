@@ -1,6 +1,6 @@
 /**
- * Account › Ballot & Meritocracy (#5): which bonuses `wide votebonus` gives, one switch per bonus, on a tab per list.
- * The game gives one bonus of each a week ("This week"); the cheat gives every switched-on one too.
+ * Account › Ballot & Meritocracy (#5): the `wide votebonus` switch, then which bonuses it gives, one switch per bonus,
+ * on a tab per list. The game gives one bonus of each a week ("This week"); the cheat gives every switched-on one too.
  *
  * Reads readComputed("votebonus", "status") (each bonus in the game's words, and the week's one) and saves
  * cheatConfig.wide.votebonus, one { id: "ballot4", on } per bonus. Its default, { id: "all", on: true }, is every bonus
@@ -12,9 +12,12 @@ import { definePage } from "../../../menu/menuModel.js";
 import { fetchCheatStates, readComputed } from "../../../services/api.js";
 import { Said } from "../../../components/inPlace.js";
 import { createStaticRowReconciler } from "../../../components/views/account/accountShared.js";
+import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import {
     AutomationPage,
+    AutomationRow,
     PickRow,
+    showAutomation,
     automationColumns,
     createAutomationPicks,
     useAutomationTab,
@@ -32,7 +35,10 @@ const TABS = [
 const COLUMNS = automationColumns({ stopAt: null });
 
 const BallotMeritocracyPage = () => {
-    const cheatOn = van.state(false);
+    // The cheat's switch, as its own row on top of each tab (like Shops' on each world). The cheat isn't an automation,
+    // so its entry is the page's: what the cheat states say, read with the page.
+    const main = van.state(null);
+    const switchNodes = TABS.map(() => div());
     const texts = new Map(); // id -> the bonus's text, as the last read has it
     const lists = TABS.map(({ id: kind }) => {
         const node = div();
@@ -44,7 +50,17 @@ const BallotMeritocracyPage = () => {
         cheats: [],
         read: async (_, cheatConfig) => {
             const [status, states] = await Promise.all([readComputed("votebonus", "status"), fetchCheatStates()]);
-            cheatOn.val = Boolean(states?.data?.wide?.votebonus);
+            showAutomation(main, {
+                cheat: CHEAT,
+                label: "Ballot & Meritocracy",
+                on: Boolean(states?.data?.wide?.votebonus),
+                startup: true,
+            });
+            if (!switchNodes[0].firstChild)
+                for (const node of switchNodes)
+                    node.append(
+                        AutomationRow({ entry: main, onSwitched: tab.afterSave, column: COLUMNS.on, what: "bonuses" })
+                    );
             for (const list of lists) list.ids.val = status[list.kind].bonuses.map(({ id }) => id);
             picks.sync(cheatConfig.wide.votebonus);
             for (const list of lists) {
@@ -76,6 +92,7 @@ const BallotMeritocracyPage = () => {
     const picks = createAutomationPicks("votebonus", {
         path: ["wide", "votebonus"],
         cheat: CHEAT,
+        entry: main,
         afterSave: tab.afterSave,
         item: "a bonus",
         // Nothing picked yet ({ id: "all", on: true }): every bonus the last read listed is on.
@@ -92,12 +109,12 @@ const BallotMeritocracyPage = () => {
         bulk: usePicksBulk({
             targets: () => [[picks, list.ids.val]],
             // With every bonus on it still has work while the cheat is off now or at start: switching it on.
-            done: (on, total) => on === total && cheatOn.val && tab.atStart(CHEAT),
+            done: (on, total) => on === total && Boolean(main.val?.on) && tab.atStart(CHEAT),
             words: ["bonus", "bonuses"],
             waiting: tab.waiting,
             loading: () => tab.loading.val,
         }),
-        body: [COLUMNS.head("Bonus"), list.node],
+        body: [AccountSection({ title: "Settings", body: switchNodes[i] }), COLUMNS.head("Bonus"), list.node],
     }));
     const busy = () => tab.loading.val || tabs.some(({ bulk }) => bulk.busy());
     // A failed Enable all or Disable all, on either tab.

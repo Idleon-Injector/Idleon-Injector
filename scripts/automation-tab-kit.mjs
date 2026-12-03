@@ -31,8 +31,10 @@ export async function automationTabKit() {
         failSave: false,
         serverCopyOnly: false,
         startup: [],
-        // Toggle cheats that aren't automations (wide votebonus), as the toggle route last set them.
+        // Toggle cheats that aren't automations (wide votebonus), as the toggle route last set them; refuse the next
+        // toggle of one with `refuseToggle`.
         cheats: {},
+        refuseToggle: false,
         // The automation settings the game holds but the file doesn't, as the server's config read says them: an
         // update the game took adds its keys, a file save that works writes them all.
         fileLacks: [],
@@ -44,10 +46,30 @@ export async function automationTabKit() {
         commands.push([action, on]);
         const automation = getAutomations().find(({ cheat }) => cheat === action);
         if (!automation) {
+            if (fake.refuseToggle) {
+                fake.refuseToggle = false;
+                return res.json({ ok: false, message: `The game didn't run ${action}` });
+            }
             fake.cheats[action] = on;
             return res.json({ ok: true, message: `${on ? "Activated" : "Deactivated"} ${action}` });
         }
         res.json(switchAutomation(automation.id, on));
+    });
+    // The cheat states say those toggle cheats as the toggle route set them.
+    const readStates = router.routes.GET.get("/api/cheat-states");
+    router.routes.GET.set("/api/cheat-states", async (req, res) => {
+        let read;
+        await readStates(req, {
+            status() {
+                return this;
+            },
+            json: (data) => (read = data),
+        });
+        for (const [command, on] of Object.entries(fake.cheats)) {
+            const [group, name] = command.split(" ");
+            read.data[group] = { ...read.data[group], [name]: on };
+        }
+        res.json(read);
     });
     const update = router.routes.POST.get("/api/config/update");
     router.routes.POST.set("/api/config/update", async (req, res) => {

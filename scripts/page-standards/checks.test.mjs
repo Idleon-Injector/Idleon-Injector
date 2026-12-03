@@ -76,7 +76,7 @@ test("Max: Max on a line without a cap is a break; an uncapped line keeping Max'
     assert.deepEqual(only(breaksOf(node), "Max"), [`Max: "Book Stamp" has Max but no cap to fill up to`]);
 });
 
-test("Automation: a tab named Automation, or an automation's switch on another page, is a break", () => {
+test("Automation: a tab named Automation is a break; a switch row or a list of picks alone isn't", () => {
     const tabbed = TabbedList({
         name: "Sneaking",
         tabs: [
@@ -91,17 +91,13 @@ test("Automation: a tab named Automation, or an automation's switch on another p
         ),
         [`Automation: "Automation" is a tab; make it its own page in the Automation section`]
     );
-    const list = page("Upgrades", div({ class: "automation-rows" }, div({ class: "automation-row" })));
-    assert.equal(only(breaksOf(list, declared({ tab: "Upgrades" }), "Upgrades"), "Automation").length, 1);
-    assert.equal(
-        only(breaksOf(list, declared({ tab: "Automation" }), "Upgrades"), "Automation").length,
-        1,
-        "a tab called Automation on a system's page still breaks it"
+    // Ballot & Meritocracy: wide votebonus's switch row, then its bonuses as picks. An automation's own switch is
+    // found by its cheat's name instead (pages.test.mjs).
+    const list = page(
+        "Upgrades",
+        div({ class: "automation-rows" }, div({ class: "automation-row" }), div({ class: "automation-pick" }))
     );
-    assert.deepEqual(only(breaksOf(list, declared({ world: "automation" }), "Upgrades"), "Automation"), []);
-    // A list of picks with no automation's switch (Ballot & Meritocracy) may sit on any page.
-    const picks = page("Upgrades", div({ class: "automation-rows" }, div({ class: "automation-pick" })));
-    assert.deepEqual(only(breaksOf(picks, declared({ tab: "Upgrades" }), "Upgrades"), "Automation"), []);
+    assert.deepEqual(only(breaksOf(list, declared({ tab: "Upgrades" }), "Upgrades"), "Automation"), []);
 });
 
 test("Tabs: a tab that holds tabs is a break", () => {
