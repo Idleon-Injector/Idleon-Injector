@@ -201,7 +201,7 @@ test("a locked upgrade switched on ahead waits until the run has produced enough
     await cheat("automation orion", false);
 });
 
-test("saved-for upgrades are saved for cheapest first; meanwhile the others spend only what's above (100 − saving)% of the goal", async () => {
+test("saved-for upgrades are saved for cheapest first; meanwhile the others spend only saving% of the goal", async () => {
     setGame();
     gga.OptionsListAccount[263] = 1e6;
     gga.OptionsListAccount[253] = 395;
@@ -209,7 +209,7 @@ test("saved-for upgrades are saved for cheapest first; meanwhile the others spen
     configure({ orion: [on(4, { save: true }), on(8, { save: true }), on(0)], orionSaving: 10 });
     await cheat("automation orion", true);
     mock.timers.tick(1000);
-    // Saving for the 400 restart keeps 360: of the 395, 35 may go to the others, so 10 and 20 buy and 30 waits.
+    // Saving 10% of the 400 restart: the others may spend 40, so 10 and 20 buy and 30 waits.
     assert.deepEqual(events, ["a0", "a0"]);
     assert.equal(gga.OptionsListAccount[253], 365);
     assert.equal(entry("orion").status, "Saving for Feather Restart (400); 2 levels bought since it started");

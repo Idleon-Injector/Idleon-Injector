@@ -114,7 +114,7 @@ export const startBubba = () => {
 /** One tick: buy what qualifies while a character is in game and Bubba isn't waiting for the run's gift. */
 export function runBubba() {
     if (!inMap() || !cheatConfig.automation.bubba.some((entry) => entry.on) || waiting()) return;
-    buyCheapestFirst(buyable, () => gga.Bubba[0][0], cheatConfig.automation.bubbaSaving);
+    buyCheapestFirst(buyable, () => gga.Bubba[0][0], cheatConfig.automation.bubbaSaving, "bubba");
 }
 
 export function bubbaStatus() {

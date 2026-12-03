@@ -37,39 +37,70 @@ export const inMap = () => bEngine.scene.name === cList.MapName[gga.CurrentMap];
 export const nextGoal = (items) => cheapest(items.filter((item) => item.save));
 
 /**
- * The cheapest saved-for item is the goal, bought once affordable. While saving for it, at least (100 − `saving`)% of
- * its cost stays put, and only the money above that buys the other items, cheapest first. It is a floor on what is
- * held, not a running total: income above the floor keeps buying them (#214: with a % per buy instead, Orion spent
- * 1.73T feathers down to 131B before saving started). Without a goal it is plain cheapest-first.
+ * The cheapest saved-for item is the goal, bought once affordable. While saving for it, the other items share a budget
+ * of `saving`% of its cost, spent first, cheapest first; `spent` is what they already took of it. Once the budget is
+ * gone, everything waits for the goal (Lumi's pick 2026-12-03: "others first, 16M total" for 50% of a 32.1M goal).
+ * Without a goal it is plain cheapest-first.
  */
-export function choosePurchase(items, money, saving) {
+export function choosePurchase(items, money, saving, spent = 0) {
     const goal = nextGoal(items);
     if (goal && goal.cost <= money) return goal;
 
-    // A saving % above 100 (typed into the config file) keeps nothing back rather than spending past the money.
-    const keep = goal ? Math.max(0, (goal.cost * (100 - saving)) / 100) : 0;
-    const limit = money - keep;
+    const limit = goal ? Math.min(money, (goal.cost * saving) / 100 - spent) : money;
     return cheapest(items.filter((item) => !item.save && item.cost <= limit));
 }
 
+/**
+ * What the other items spent of each pot's budget (a pot: one system's currency, named by its caller), for the goal it
+ * was spent on. Buying the goal, a different goal, or the goal costing more than before (the player bought a level of
+ * it) starts the budget again; a tick without a goal (one hidden for a moment) leaves it as it is.
+ * ponytail: in memory, so an injector restart gives a fresh budget; a goal whose price rises without a buy also does.
+ */
+const pots = new Map();
+const spentFor = (pot, goal) => {
+    if (!goal) return { spent: 0 }; // without a goal nothing is saved for, so nothing is counted
+    const held = pots.get(pot);
+    if (held && held.id === goal.id && goal.cost <= held.cost) {
+        held.cost = goal.cost;
+        return held;
+    }
+    const fresh = { id: goal.id, cost: goal.cost, spent: 0 };
+    pots.set(pot, fresh);
+    return fresh;
+};
+
 /** The least money at which choosePurchase picks one of these items; Infinity when none ever qualifies. */
-export function moneyToBuy(items, saving) {
+export function moneyToBuy(items, saving, pot) {
     const goal = nextGoal(items);
     const other = cheapest(items.filter((item) => !item.save));
-    const keep = goal ? Math.max(0, (goal.cost * (100 - saving)) / 100) : 0;
-    return Math.min(goal ? goal.cost : Infinity, other ? other.cost + keep : Infinity);
+    const room = goal ? (goal.cost * saving) / 100 - spentFor(pot, goal).spent : Infinity;
+    return Math.min(goal ? goal.cost : Infinity, other && other.cost <= room ? other.cost : Infinity);
 }
 
 /**
- * Buy until nothing qualifies, re-reading after every buy because one can change everything (resets).
+ * Buy until nothing qualifies, re-reading after every buy because one can change everything (resets). `pot` names
+ * the budget the other items spend while saving (see spentFor); systems without "Save for it" leave it out.
  * @returns {number} how many buys it made
  */
-export function buyCheapestFirst(readItems, readMoney, saving = 0) {
+export function buyCheapestFirst(readItems, readMoney, saving = 0, pot = "") {
     // ponytail: cap per tick so a buy the game ignores can't spin forever; leftovers wait for the next tick.
     for (let i = 0; i < 100; i++) {
-        const pick = choosePurchase(readItems(), readMoney(), saving);
+        const items = readItems();
+        const ledger = spentFor(pot, nextGoal(items));
+        const pick = choosePurchase(items, readMoney(), saving, ledger.spent);
         if (!pick) return i;
-        pick.buy();
+        const before = readMoney();
+        try {
+            pick.buy();
+        } finally {
+            // What the buy really took: a buy the game refuses costs the budget nothing, and one that throws after
+            // paying still counts.
+            const paid = before - readMoney();
+            if (paid > 0) {
+                if (pick.save) pots.delete(pot);
+                else ledger.spent += paid;
+            }
+        }
     }
     return 100;
 }

@@ -421,24 +421,24 @@ test("a goal's saving % sets when a colour may buy again", async () => {
     const { summon } = setBoard();
     const asked = countCosts(summon);
     gga.Summon[2][WHITE] = 29;
-    // Familiar (100) is the goal; 70% saving keeps 30, so Cheap_Seed (1) needs 31 white essence.
-    setPicks(
-        [
-            { id: "2", on: true, save: true },
-            { id: "1", on: true },
-        ],
-        { white: 70 }
-    );
+    const picks = [
+        { id: "2", on: true, save: true },
+        { id: "1", on: true },
+    ];
+    // Familiar (100) is the goal; 0% saving gives the others nothing, so white needs the whole 100.
+    setPicks(picks, { white: 0 });
     await cheat("automation summoning", true);
     second();
     asked();
-    gga.Summon[2][WHITE] = 30;
+    gga.Summon[2][WHITE] = 99;
     second();
-    assert.equal(asked()[WHITE], 0, "30 can't buy anything");
-    gga.Summon[2][WHITE] = 31;
+    assert.equal(asked()[WHITE], 0, "99 can't buy anything");
+    assert.equal(gga.Summon[0][1], 0);
+    // At 70% the others may spend 70 of it first: Cheap_Seed's 1, 2, 4, 8, 16 and 32 buy (63), and its 64 waits.
+    setPicks(picks, { white: 70 });
     second();
-    assert.equal(gga.Summon[0][1], 1, "31 buys Cheap_Seed and keeps the 30");
-    assert.equal(gga.Summon[2][WHITE], 30);
+    assert.equal(gga.Summon[0][1], 6, "the others buy first");
+    assert.equal(gga.Summon[2][WHITE], 36);
     await cheat("automation summoning", false);
 });
 

@@ -31,40 +31,103 @@ test("saved-for items are saved for cheapest first", () => {
     assert.equal(pick(items, 200), null, "200 saves for the 300");
 });
 
-test("while saving, at least (100 − saving)% of the goal stays, and only the rest buys other items", () => {
+test("while saving, the other items may spend saving% of the goal first, with whatever is held", () => {
     const items = [item("goal", 1000, true), item("small", 90), item("big", 150)];
-    // 10%: 900 of the 1000 stays put. With 1000 nothing does; with 950 only the 50 above it may buy.
-    assert.equal(pick(items, 500, 10), null, "500 is under the 900 kept for the goal");
-    assert.equal(pick([item("goal", 2000, true), item("small", 90)], 1890, 10), "small", "90 above the 1800 kept");
-    assert.equal(pick([item("goal", 2000, true), item("small", 90)], 1889, 10), null, "1 short of keeping 1800");
+    // 10% of 1000 is a budget of 100: small fits it from little money, big never does.
+    assert.equal(pick(items, 95, 10), "small", "others buy first, even far below the goal");
+    assert.equal(pick(items, 80, 10), null, "but never past the money held");
+    assert.equal(pick([item("goal", 1000, true), item("big", 150)], 500, 10), null, "150 is over the 100 budget");
+    assert.equal(choosePurchase(items, 500, 10, 20)?.name ?? null, null, "20 spent leaves 80, under small's 90");
+    assert.equal(choosePurchase(items, 500, 10, 10)?.name, "small", "10 spent leaves exactly 90");
     assert.equal(pick(items, 1000, 10), "goal", "the goal buys once affordable");
     assert.equal(pick([item("goal", 1000, true), item("small", 1)], 999, 0), null, "0% keeps everything for the goal");
-    assert.equal(pick([item("goal", 1000, true), item("big", 150)], 500, 100), "big", "100% keeps nothing back");
+    assert.equal(pick([item("goal", 1000, true), item("big", 150)], 500, 100), "big");
     // A saving % above 100, typed into the config file, still never buys past the money held.
     assert.equal(pick([item("goal", 1000, true), item("big", 600)], 500, 200), null, "600 is more than the 500 held");
     assert.equal(pick([item("goal", 1000, true), item("big", 150)], 500, 200), "big");
 });
 
-test("the saving % caps what the other items spend in all, not each buy", () => {
-    // Saving 50% of a 2000 goal keeps 1000: from 1300, three 100s buy and the fourth waits.
-    let money = 1300;
+test("Lumi's numbers: at 50% of a 32.1M restart, the others spend 16M in all, then everything saves", () => {
+    // Her Orion on 2026-12-03: 4.35M feathers, Feather Restart 32.1M, While saving 50. Each buy costs 1M.
+    let money = 4.35e6;
+    let restarts = 0;
+    let restartCost = 32.1e6;
+    let others = 0;
     const read = () => [
-        { cost: 2000, save: true, buy: () => assert.fail("the goal isn't affordable") },
-        { cost: 100, save: false, buy: () => (money -= 100) },
+        { id: 4, cost: restartCost, save: true, buy: () => ((money -= restartCost), restarts++, (restartCost *= 2)) },
+        { id: 0, cost: 1e6, save: false, buy: () => ((money -= 1e6), others++) },
     ];
-    assert.equal(
-        buyCheapestFirst(read, () => money, 50),
-        3
-    );
-    assert.equal(money, 1000, "half the goal kept");
+    const tick = () => buyCheapestFirst(read, () => money, 50, "lumi-orion");
+    assert.equal(tick(), 4, "others buy right away from 4.35M");
+    // Income keeps coming: the others stop at 16M of the 16.05M budget, and the rest saves for the restart.
+    while (restarts === 0) {
+        money += 1e6;
+        tick();
+    }
+    assert.equal(others, 16, "16 of the 1M buys before the restart");
+    // After it, the 64.2M restart gives a new budget of 32.1M: the others buy again.
+    money = 3e6;
+    assert.equal(tick(), 3);
 });
 
-test("Lumi's numbers: 1.73T feathers saving for a 2.5T reset keep every feather at 10%", () => {
-    const items = [item("mega reset", 2.5e12, true), item("feather", 5e9)];
-    // Per buy, each 5B buy was under 10% of 2.5T, so it spent down to 131B; now 2.25T stays, more than it holds.
-    assert.equal(pick(items, 1.73e12), null);
-    // A 10B restart is the cheaper goal: it still buys first.
-    assert.equal(pick([...items, item("restart", 10e9, true)], 65e9), "restart");
+test("the budget counts per pot, and a goal that costs more starts it again", () => {
+    let money = 10e6;
+    let goalCost = 100e6;
+    const read = () => [
+        { id: 0, cost: goalCost, save: true, buy: () => assert.fail("not affordable") },
+        { id: 1, cost: 1e6, save: false, buy: () => (money -= 1e6) },
+    ];
+    assert.equal(
+        buyCheapestFirst(read, () => money, 5, "pot-a"),
+        5,
+        "5% of 100M is 5M: five 1M buys"
+    );
+    money = 10e6;
+    assert.equal(
+        buyCheapestFirst(read, () => money, 5, "pot-a"),
+        0,
+        "the budget is spent"
+    );
+    assert.equal(
+        buyCheapestFirst(read, () => money, 5, "pot-b"),
+        5,
+        "another pot has its own"
+    );
+    goalCost = 120e6; // the player bought a level of the goal
+    assert.equal(
+        buyCheapestFirst(read, () => money, 5, "pot-a"),
+        5,
+        "6M budget: but only 5M is held"
+    );
+});
+
+test("the budget counts what buys really took: a refused buy costs nothing, a bought goal starts it again", () => {
+    let money = 10;
+    let refuse = true;
+    const read = () => [
+        { id: 0, cost: 100, save: true, buy: () => (money -= 100) },
+        { id: 1, cost: 4, save: false, buy: () => refuse || (money -= 4) },
+    ];
+    // 10% of 100 is 4: a refused buy leaves the 4 untouched, so the next tick still buys.
+    buyCheapestFirst(read, () => money, 4, "refused");
+    refuse = false;
+    assert.equal(
+        buyCheapestFirst(read, () => money, 4, "refused"),
+        1
+    );
+    assert.equal(money, 6);
+    assert.equal(
+        buyCheapestFirst(read, () => money, 4, "refused"),
+        0,
+        "the 4 is spent"
+    );
+    // The goal is bought at the same price it had (a familiar): the others get a fresh 4.
+    money = 104;
+    assert.equal(
+        buyCheapestFirst(read, () => money, 4, "refused"),
+        2
+    );
+    assert.equal(money, 0);
 });
 
 test("buying re-reads after every buy and stops after 100 in one tick", () => {

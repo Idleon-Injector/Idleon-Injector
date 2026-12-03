@@ -128,7 +128,7 @@ test("each spice buys on its own, and an upgrade never takes another spice", asy
     await cheat("automation cooking", false);
 });
 
-test("a saved-for upgrade goes first when affordable; the others spend only what is above the kept part", async () => {
+test("a saved-for upgrade goes first when affordable; the others spend only saving% of it", async () => {
     setGame();
     gga.Meals[3][2] = 30;
     setPicks({
@@ -152,7 +152,7 @@ test("a saved-for upgrade goes first when affordable; the others spend only what
         ],
     });
     tick();
-    assert.deepEqual(levels()[0][2], 0, "10% saving keeps 22.5 of the 25 it saves for, more than the 20 held");
+    assert.deepEqual(levels()[0][2], 0, "at 10% the others may spend 2.5 of the 25 it saves for");
     assert.equal(
         readComputed("automation", "cooking").value.spices.find(({ spice }) => spice === 2).goal.id,
         3,
@@ -172,7 +172,7 @@ test("a saved-for upgrade goes first when affordable; the others spend only what
     assert.deepEqual(
         levels()[0][2],
         1,
-        "at 60% it keeps 10 of the 25: the 10 above it buys one level, the next 20 waits"
+        "at 60% the others may spend 15 of the 25: one level (10) buys, the next 20 waits"
     );
     assert.equal(gga.Meals[3][2], 10);
 
