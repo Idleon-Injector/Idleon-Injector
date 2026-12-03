@@ -1,0 +1,132 @@
+/**
+ * Account › Ballot & Meritocracy (#5): which bonuses `wide votebonus` gives, one switch per bonus, on a tab per list.
+ * The game gives one bonus of each a week ("This week"); the cheat gives every switched-on one too.
+ *
+ * Reads readComputed("votebonus", "status") (each bonus in the game's words, and the week's one) and saves
+ * cheatConfig.wide.votebonus, one { id: "ballot4", on } per bonus. Its default, { id: "all", on: true }, is every bonus
+ * on, so the switches show that; the first save writes them out one by one.
+ */
+
+import van from "../../../vendor/van-1.6.0.js";
+import { definePage } from "../../../menu/menuModel.js";
+import { fetchCheatStates, readComputed } from "../../../services/api.js";
+import { Said } from "../../../components/inPlace.js";
+import { createStaticRowReconciler } from "../../../components/views/account/accountShared.js";
+import {
+    AutomationPage,
+    PickRow,
+    automationColumns,
+    createAutomationPicks,
+    useAutomationTab,
+    usePicksBulk,
+} from "../../../components/views/account/automation.js";
+
+const { div } = van.tags;
+
+const CHEAT = "wide votebonus";
+const DESCRIPTION = "Switched-on bonuses count every week, not just this week's.";
+const TABS = [
+    { id: "ballot", label: "Ballot" },
+    { id: "meritocracy", label: "Meritocracy" },
+];
+const COLUMNS = automationColumns({ stopAt: null });
+
+const BallotMeritocracyPage = () => {
+    const cheatOn = van.state(false);
+    const texts = new Map(); // id -> the bonus's text, as the last read has it
+    const lists = TABS.map(({ id: kind }) => {
+        const node = div();
+        return { kind, node, reconcile: createStaticRowReconciler(node), ids: van.state([]), active: van.state(null) };
+    });
+
+    const tab = useAutomationTab({
+        label: "Ballot & Meritocracy",
+        cheats: [],
+        read: async (_, cheatConfig) => {
+            const [status, states] = await Promise.all([readComputed("votebonus", "status"), fetchCheatStates()]);
+            cheatOn.val = Boolean(states?.data?.wide?.votebonus);
+            const held = cheatConfig.wide.votebonus;
+            const every = held.some(({ id, on }) => id === "all" && on);
+            picks.sync(
+                every ? lists.flatMap(({ kind }) => status[kind].bonuses.map(({ id }) => ({ id, on: true }))) : held
+            );
+            for (const list of lists) {
+                const { active, bonuses } = status[list.kind];
+                list.active.val = `${list.kind}${active}`;
+                // Keyed by id: a bonus's amount follows the multipliers, which the switches change.
+                list.reconcile(bonuses.map(({ id }) => id).join("|"), () =>
+                    bonuses.map(({ id }) => {
+                        const text = van.state("");
+                        texts.set(id, text);
+                        return PickRow({
+                            picks,
+                            id,
+                            name: () => text.val,
+                            label: bonuses.find((bonus) => bonus.id === id).text,
+                            verb: "Give",
+                            stopAtTitle: null,
+                            detail: () => (list.active.val === id ? "This week" : ""),
+                        });
+                    })
+                );
+                for (const { id, text } of bonuses) texts.get(id).val = text;
+                list.ids.val = bonuses.map(({ id }) => id);
+            }
+        },
+    });
+    // Switching a bonus on switches the cheat on too (now and at start), in the same save; after every save the page
+    // reads the game again.
+    const picks = createAutomationPicks("votebonus", {
+        path: ["wide", "votebonus"],
+        cheat: CHEAT,
+        afterSave: tab.afterSave,
+        item: "a bonus",
+    });
+
+    const tabs = lists.map((list, i) => ({
+        id: list.kind,
+        label: TABS[i].label,
+        columns: COLUMNS,
+        bulk: usePicksBulk({
+            targets: () => [[picks, list.ids.val]],
+            // With every bonus on it still has work while the cheat is off now or at start: switching it on.
+            done: (on, total) => on === total && cheatOn.val && tab.atStart(CHEAT),
+            words: ["bonus", "bonuses"],
+            waiting: tab.waiting,
+            loading: () => tab.loading.val,
+        }),
+        body: [COLUMNS.head("Bonus"), list.node],
+    }));
+    const busy = () => tab.loading.val || tabs.some(({ bulk }) => bulk.busy());
+    // A failed Enable all or Disable all, on either tab.
+    const said = {
+        get val() {
+            return tabs.map(({ bulk }) => bulk.said.val).find(Boolean) ?? null;
+        },
+    };
+
+    tab.load();
+
+    return AutomationPage({
+        title: "Ballot & Meritocracy",
+        page: "account.votebonus",
+        description: DESCRIPTION,
+        tabs,
+        state: { loading: tab.loading, error: tab.error },
+        load: tab.load,
+        busy,
+        notices: Said({ said: tab.waiting.over(said), className: "said--line" }),
+        what: "the bonuses",
+        name: "Ballot & Meritocracy",
+    });
+};
+
+export default definePage({
+    id: "account.votebonus",
+    world: "account",
+    system: "Ballot & Meritocracy",
+    description: DESCRIPTION,
+    keywords: ["Ballot", "Meritocracy", "Vote", "Bonus Ballot", "Guild GP", "Shiny", "wide votebonus"],
+    tabs: TABS,
+    component: BallotMeritocracyPage,
+});

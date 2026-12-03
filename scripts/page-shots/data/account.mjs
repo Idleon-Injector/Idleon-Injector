@@ -6,7 +6,16 @@ import { wardrobeComputed, wardrobeDefinitions } from "../../wardrobe-fixture.mj
 import { fakeName, h, level, list, upgradeDefs, upgradeLevels } from "./helpers.mjs";
 import { MAPS, MONSTERS, PLAYERS } from "./shared.mjs";
 import { PREMIUM_HATS } from "./world-3-game.mjs";
-import { BUBBA_GIFTS, BUBBA_SMOKE, BUBBA_TRAITS, BUBBA_UPGRADES, EVENT_SHOP, UPGRADE_VAULT } from "./account-game.mjs";
+import {
+    BALLOT,
+    BUBBA_GIFTS,
+    BUBBA_SMOKE,
+    BUBBA_TRAITS,
+    BUBBA_UPGRADES,
+    EVENT_SHOP,
+    MERITOCRACY,
+    UPGRADE_VAULT,
+} from "./account-game.mjs";
 
 const WORLDS = 7;
 const TASKS = 8;
@@ -20,6 +29,10 @@ const vaultMax = (index) => 10 + (index % 5) * 10;
 // Account › Clickers › Automation › Bubba: costs climb by upgrade, the last few unlock with more meat made.
 const bubbaCost = (i) => Math.round(40 * 1.6 ** i);
 const bubbaUnlock = (i) => (i < 22 ? 0 : 10 ** (i - 16));
+
+// Ballot & Meritocracy: the Ballot menu, whose field 36 is this week's winner.
+const BALLOT_MENU = { _GenINFO: Object.assign([], { 36: 2 }) };
+const ballotMenu = () => BALLOT_MENU;
 
 // Attire Rack: outfits (EquipmentGown1..), their stats and bonuses, and the attire slot (row 0, slot 15).
 const OUTFITS = 8;
@@ -175,7 +188,11 @@ export default () => ({
         ],
         ObolEquippedMap: [list(4, () => h({})), list(4, () => h({}))],
         // The game's stat caches, ready once Cards was opened.
-        PixelHelperActor: list(7, (i) => (i === 6 ? { behaviors: { getBehavior: statCaches } } : {})),
+        // Ballot & Meritocracy: the Ballot menu (25) holds this week's winner in field 36.
+        PixelHelperActor: Object.assign(
+            list(7, (i) => (i === 6 ? { behaviors: { getBehavior: statCaches } } : {})),
+            { 25: { behaviors: { getBehavior: ballotMenu } } }
+        ),
         // [0] progress and [1] stages done per world's tasks, [2] merit shop purchases per world.
         Tasks: [
             list(WORLDS, (w) => list(TASKS, (i) => (i + 1) * (w + 2) * 15)),
@@ -232,7 +249,8 @@ export default () => ({
         DNSM: h({ ArcMultBon: [75], TotStatMAP: h({}), TotalStatsETCmap: h({}), BoxRewards: h({ OneSlot: 0.5 }) }),
         // 330-333: Grimoire bones (femur, ribcage, cranium, bovinae).
         // 317: opals bought from the gem shop today.
-        OptionsListAccount: { 311: "_bcf", 317: 1, 330: 48200, 331: 9100, 332: 650, 333: 0 },
+        // 453: Meritocracy's bonus this week.
+        OptionsListAccount: { 311: "_bcf", 317: 1, 330: 48200, 331: 9100, 332: 650, 333: 0, 453: 4 },
         CustomLists: {
             h: {
                 ShopNames: SHOP_MAPS.map((_, shop) => shopItems(shop)),
@@ -290,7 +308,7 @@ export default () => ({
                     String(i % 10),
                 ]),
                 // Event shop: "name@effect", cost, pairs.
-                NinjaInfo: { 39: EVENT_SHOP },
+                NinjaInfo: { 38: BALLOT, 39: EVENT_SHOP, 41: MERITOCRACY },
                 Research: {
                     40: list(7, (i) => `${fakeName(i)}_Statue`),
                     43: list(ARMORY, (i) => i),
@@ -301,6 +319,8 @@ export default () => ({
     },
     computed: {
         _customBlock_Summoning: {
+            VotingBonuszMulti: 1.25,
+            MeritocBonuszMulti: 0.25,
             VaultUpgMaxLV: vaultMax,
             GrimoireUpgUNLOCKED: 24,
             GrimoireUpgCost: grimoireCost,

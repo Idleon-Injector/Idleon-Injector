@@ -20,6 +20,7 @@ export const PAGE_CHEATS = {
         { cheat: "wide eventspins", label: "Unlimited event spins" },
     ],
     "account:Task Board": [{ cheat: "wide task", label: "Free tasks" }],
+    "account:Ballot & Meritocracy": [{ cheat: "wide votebonus", label: "Ballot & Meritocracy bonuses" }],
     "account:Bundles": [
         { cheat: "buy", label: "Buy a gem shop pack" },
         { cheat: "unbuy", label: "Un-buy a gem shop pack" },

@@ -329,18 +329,22 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null }) => {
     });
 };
 
-// Send cheatConfig.automation[key] to the game, then to the config file. A failure only at the file is marked
+// The setting at `path` in cheatConfig (["automation", "refinery"]), as a part of it to send, and as read from it.
+const configPart = (path, value) => path.reduceRight((part, key) => ({ [key]: part }), value);
+const configAt = (cheatConfig, path) => path.reduce((node, key) => node?.[key], cheatConfig);
+
+// Send the setting at `path` to the game, then to the config file. A failure only at the file is marked
 // `fileOnly`: the game has the value.
-const sendToGame = async (key, value) => {
+const sendToGame = async (path, value) => {
     // No answer at all (not a refusal): whether the game took it is unknown.
-    const result = await updateSessionConfig({ cheatConfig: { automation: { [key]: value } } }).catch((error) => {
+    const result = await updateSessionConfig({ cheatConfig: configPart(path, value) }).catch((error) => {
         throw Object.assign(error, { unknown: true });
     });
     if (result.message !== "Configuration updated successfully")
         throw new Error(result.details || result.message || "The game didn't take the change");
 };
-const sendToFile = (key, value) =>
-    saveConfigFile({ cheatConfig: { automation: { [key]: value } } }).catch((error) => {
+const sendToFile = (path, value) =>
+    saveConfigFile({ cheatConfig: configPart(path, value) }).catch((error) => {
         throw Object.assign(new Error(`in the game, but not saved to the file: ${error.message}`), { fileOnly: true });
     });
 
@@ -365,11 +369,12 @@ const readAfter = (afterSave) =>
  * and a read that works replaces the list. With `cheat`, the same step then turns that automation on (now and at
  * start) when the game runs an item the edit switched on, and reads its entry back into `entry` (a state, for its
  * AutomationRow; its line then says `item` switched it on). With `afterSave`, the step ends with that read of the page
- * (see readAfter), saves and bulk saves alike.
+ * (see readAfter), saves and bulk saves alike. `path` puts the list elsewhere in cheatConfig (["wide", "votebonus"]);
+ * `cheat` can then be any toggle cheat, which a save switches on the same way.
  */
 export const createAutomationPicks = (
     group,
-    { cheat = null, entry = null, afterSave = null, item = "an upgrade" } = {}
+    { cheat = null, entry = null, afterSave = null, item = "an upgrade", path = ["automation", group] } = {}
 ) => {
     const items = new Map(); // id -> the states its row shows
     let accepted = new Map(); // id -> { on, stopAt }: what the game holds, as far as the page knows
@@ -454,9 +459,9 @@ export const createAutomationPicks = (
                 // From here until the file is written, the game may hold what the file doesn't: even a failed answer
                 // can come after the game applied the list. Enter on the same value then saves it again.
                 fileBehind.val = true;
-                await sendToGame(group, list);
+                await sendToGame(path, list);
                 accepted = next;
-                await sendToFile(group, list);
+                await sendToFile(path, list);
                 fileBehind.val = false;
             } catch (error) {
                 failure = error;
@@ -466,7 +471,7 @@ export const createAutomationPicks = (
             for (const edit of mine) queued.splice(queued.indexOf(edit), 1);
             const before = accepted;
             const read = await readConfig().catch(() => null);
-            const held = read?.cheatConfig.automation[group];
+            const held = read && configAt(read.cheatConfig, path);
             if (held) sync(held);
             // The game didn't answer the save, so it may or may not have taken it, and the game itself couldn't be
             // read back (no read, or only the server's copy): until a read of the game, a save would send a list the
@@ -589,9 +594,9 @@ export const createAutomationSetting = (key, { afterSave = null } = {}) => {
             const next = withEdits(accepted, edits);
             try {
                 fileBehind.val = true; // as for the picks: the game may hold what the file doesn't
-                await sendToGame(key, next);
+                await sendToGame(["automation", key], next);
                 accepted = next;
-                await sendToFile(key, next);
+                await sendToFile(["automation", key], next);
                 fileBehind.val = false;
             } catch (error) {
                 failure = error;
@@ -1140,6 +1145,7 @@ export const AutomationPage = ({
     busy,
     notices = null,
     what,
+    name = `Automation: ${what}`,
     body = null,
 }) => {
     const table = (cols, rows) =>
@@ -1152,7 +1158,7 @@ export const AutomationPage = ({
         );
     const list = tabs
         ? TabbedList({
-              name: `Automation: ${what}`,
+              name,
               activeId,
               page,
               tabs: tabs.map((tab) => ({ id: tab.id, label: tab.label, content: table(tab.columns, tab.body) })),
@@ -1189,8 +1195,8 @@ export const AutomationPage = ({
 
 /**
  * What every system's automation tab shares: the entries of its automations (`cheats`, one state each, in `entries`)
- * with their switch rows in `switches`, and the tab's read as a step. `read(automation)` is the tab's own direct
- * reads, handed the read of cheatConfig.automation (sync its picks and settings there). `load()` queues the read (the
+ * with their switch rows in `switches`, and the tab's read as a step. `read(automation, cheatConfig)` is the tab's own
+ * direct reads, handed the read of cheatConfig.automation (sync its picks and settings there) and of all cheatConfig. `load()` queues the read (the
  * tab calls it once, and Refresh calls it); `afterSave` is the same read for createAutomationPicks and
  * createAutomationSetting, so the tab follows every save and bulk save; a read that fails there is said as the tab's
  * read error until a read works. `atStart(cheat)` is whether the last read found it in the startup cheats. While the
@@ -1227,7 +1233,7 @@ export const useAutomationTab = ({ label, cheats, read, switchColumn = null, sho
             if (afterSave) return;
             throw new Error(GAME_NOT_READ);
         }
-        await read(config.cheatConfig.automation);
+        await read(config.cheatConfig.automation, config.cheatConfig);
         error.val = null; // this read, the newest to run, worked: an older one's failure goes
     };
     const afterSave = () =>

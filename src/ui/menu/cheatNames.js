@@ -72,7 +72,6 @@ export const CHEAT_NAMES = {
     "unlock portals": { label: "Unlock all portals" },
     "unlock questsall": { label: "Complete all quests" },
     "unlock bg": { label: "Unlock all backgrounds" },
-    "wide votebonus": { label: "Every ballot bonus on" },
 
     // Minigames
     minigame: { label: "Unlimited minigames" },

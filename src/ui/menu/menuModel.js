@@ -29,6 +29,7 @@ export const WORLDS = [
             // IdleonToolbox's Clickers group: Orion, Poppy and Bubba as its tabs.
             "Clickers",
             "Event Shop",
+            "Ballot & Meritocracy",
             "Quests",
         ],
     },
