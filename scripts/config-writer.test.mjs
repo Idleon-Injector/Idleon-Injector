@@ -462,6 +462,20 @@ test("the game closing waits for a follower pick's file write", async (t) => {
     assert.equal(tracked.length, 1, "shutdown.js waits for it");
 });
 
+test("a save that works after a failed follower write leaves the next config read without a write", async (t) => {
+    const dir = useInstall(t, 'exports.cheatConfig = { w1: { companion: { current: "4" } } };');
+    const { config } = start();
+    const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: "" } } }) }) };
+    mkdirSync(join(dir, "config.custom.js.tmp"));
+    await config.pullGameConfig(game, config.getCheatConfig());
+    rmSync(join(dir, "config.custom.js.tmp"), { recursive: true });
+    await config.saveConfiguration({}); // writes the live pick too
+    const saved = readFileSync(join(dir, "config.custom.js"), "utf8");
+    writeFileSync(join(dir, "config.custom.js"), `${saved}\n// untouched`);
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.match(readFileSync(join(dir, "config.custom.js"), "utf8"), /\/\/ untouched$/, "no second write");
+});
+
 // #112: the same for Apply's session update (/api/config/update), which writes no file.
 test("a config read while a session update reaches the game keeps the applied value", async (t) => {
     useInstall(t);

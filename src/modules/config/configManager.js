@@ -401,6 +401,7 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     }
     await fs.rename(tempPath, savePath);
     customConfigBroken = false;
+    followerUnsaved = false; // the file holds the live follower pick now
     savedAutomation = plain(mergedCheatConfig.automation ?? {});
     log.info(`Configuration saved to ${savePath}`);
 
