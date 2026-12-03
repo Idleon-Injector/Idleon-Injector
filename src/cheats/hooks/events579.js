@@ -17,6 +17,7 @@ import { behavior, cList, events, firebase, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
 import { configLookup } from "../utils/configLookup.js";
 import { cheatTier } from "../helpers/companionTiers.js";
+import { voteAmount, votePicked } from "../helpers/voteBonus.js";
 
 const FOUNTAIN_KEYS = new Set([
     "Cost_FountainUPG",
@@ -42,24 +43,23 @@ defineHook(
     ])
 );
 
-// Summoning2 calculates individual Ballot and Meritocracy bonuses; Summoning supplies their current multiplier.
+// The Ballot's bonuses are Summoning("VotingBonusz", index), Meritocracy's Summoning2("MeritocBonusz", index): the game
+// gives only the week's one. With wide votebonus on, each bonus the config picks gives its amount too, outside the gem
+// shop, the tutorial and character select (as before #5); the others keep the game's value.
+const voteBonus = (kind, key) =>
+    function (base, asked, index) {
+        if (asked !== key || !cheatState.wide.votebonus || !votePicked(`${kind}${index}`)) return base;
+        const sceneName = behavior.getCurrentSceneName();
+        if (sceneName === "GemShop" || sceneName.includes("Tutorial") || sceneName === "PlayerSelect") return base;
+        return voteAmount(this, kind, index);
+    };
+defineHook(
+    { id: "wide.votebonus", target: () => events(579), method: "_customBlock_Summoning" },
+    voteBonus("ballot", "VotingBonusz")
+);
 defineHook(
     { id: "wide.votebonus", target: () => events(579), method: "_customBlock_Summoning2" },
-    function (base, key, bonusIndex) {
-        if (cheatState.wide.votebonus) {
-            const sceneName = behavior.getCurrentSceneName();
-            if (sceneName === "GemShop" || sceneName.includes("Tutorial") || sceneName === "PlayerSelect") return base;
-        }
-        if (cheatState.wide.votebonus && key === "MeritocBonusz") {
-            const value = Number(cList.NinjaInfo[41][Math.round(1 + 3 * bonusIndex)]);
-            return value * this._customBlock_Summoning("MeritocBonuszMulti", 0, 0);
-        }
-        if (cheatState.wide.votebonus && key === "VotingBonusz") {
-            const value = Number(cList.NinjaInfo[38][Math.round(1 + 3 * bonusIndex)]);
-            return value * this._customBlock_Summoning("VotingBonuszMulti", 0, 0);
-        }
-        return base;
-    }
+    voteBonus("meritocracy", "MeritocBonusz")
 );
 
 defineHook(

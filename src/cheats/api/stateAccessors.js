@@ -15,6 +15,7 @@ import { getPlayerExpRequired } from "../helpers/player.js";
 import { getPetTokens } from "../helpers/petTokens.js";
 import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
+import { voteBonusStatus } from "../helpers/voteBonus.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
@@ -163,6 +164,15 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "attire" && name === "status") {
         try {
             return { value: attireStatus() };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // The Ballot and Meritocracy bonuses with the week's one, for Account > Ballot & Meritocracy.
+    if (namespace === "votebonus" && name === "status") {
+        try {
+            return { value: voteBonusStatus() };
         } catch (error) {
             return { error: error.message };
         }

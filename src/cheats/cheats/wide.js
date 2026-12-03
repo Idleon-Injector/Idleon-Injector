@@ -106,7 +106,11 @@ defineCheat({
             },
         },
         { name: "cardpassive", message: "all cards always give bonus (passive)" },
-        { name: "votebonus", category: "Unlocks", message: "all Ballot and Meritocracy bonuses active" },
+        {
+            name: "votebonus",
+            category: "Unlocks",
+            message: "the Ballot and Meritocracy bonuses picked on their page, all of them until you pick",
+        },
         { name: "attire", message: "the bonuses of the outfits chosen on the Attire Rack page" },
         {
             name: "attirestats",
@@ -128,6 +132,13 @@ defineCheat({
         },
     ],
     config: {
+        // #5: players pick the bonuses one by one (the guild GP one is ballot4). The default, "all", is every bonus,
+        // as before the picks; Disable all on the page saves an empty list, so none.
+        votebonus: {
+            default: [{ id: "all", on: true }],
+            description:
+                'Ballot & Meritocracy: the bonuses wide votebonus gives, { id: "ballot4" or "meritocracy4", on }; { id: "all", on: true } is every bonus, also ones a game update adds',
+        },
         attire: {
             outfits: {
                 default: "all",
