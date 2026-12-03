@@ -76,7 +76,7 @@ test("Max: Max on a line without a cap is a break; an uncapped line keeping Max'
     assert.deepEqual(only(breaksOf(node), "Max"), [`Max: "Book Stamp" has Max but no cap to fill up to`]);
 });
 
-test("Automation: a tab named Automation, or the automation list on another page, is a break", () => {
+test("Automation: a tab named Automation, or an automation's switch on another page, is a break", () => {
     const tabbed = TabbedList({
         name: "Sneaking",
         tabs: [
@@ -91,7 +91,7 @@ test("Automation: a tab named Automation, or the automation list on another page
         ),
         [`Automation: "Automation" is a tab; make it its own page in the Automation section`]
     );
-    const list = page("Upgrades", div({ class: "automation-rows" }));
+    const list = page("Upgrades", div({ class: "automation-rows" }, div({ class: "automation-row" })));
     assert.equal(only(breaksOf(list, declared({ tab: "Upgrades" }), "Upgrades"), "Automation").length, 1);
     assert.equal(
         only(breaksOf(list, declared({ tab: "Automation" }), "Upgrades"), "Automation").length,
@@ -99,6 +99,9 @@ test("Automation: a tab named Automation, or the automation list on another page
         "a tab called Automation on a system's page still breaks it"
     );
     assert.deepEqual(only(breaksOf(list, declared({ world: "automation" }), "Upgrades"), "Automation"), []);
+    // A list of picks with no automation's switch (Ballot & Meritocracy) may sit on any page.
+    const picks = page("Upgrades", div({ class: "automation-rows" }, div({ class: "automation-pick" })));
+    assert.deepEqual(only(breaksOf(picks, declared({ tab: "Upgrades" }), "Upgrades"), "Automation"), []);
 });
 
 test("Tabs: a tab that holds tabs is a break", () => {

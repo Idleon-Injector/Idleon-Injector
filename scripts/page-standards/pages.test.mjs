@@ -64,9 +64,10 @@ for (const { file, page } of pages.filter(({ file }) => onStandards(file))) {
 }
 
 test("every automation page is in the Automation section (#249)", () => {
-    // A page built from the automation pieces is an automation page, on any world's folder.
+    // A page that switches an automation (its "automation <system>" cheat) is an automation page, on any world's
+    // folder. The automation pieces alone don't make one: Ballot & Meritocracy picks wide votebonus's bonuses with them.
     const automationPieces = (file) =>
-        readFileSync(new URL(`../../${file}`, import.meta.url), "utf8").includes("views/account/automation.js");
+        /["'`]automation [a-z]/.test(readFileSync(new URL(`../../${file}`, import.meta.url), "utf8"));
     const outside = pages
         .filter(({ file, page }) => page.world !== "automation" && automationPieces(file))
         .map(({ file }) => file);

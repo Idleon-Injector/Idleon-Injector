@@ -31,6 +31,8 @@ export async function automationTabKit() {
         failSave: false,
         serverCopyOnly: false,
         startup: [],
+        // Toggle cheats that aren't automations (wide votebonus), as the toggle route last set them.
+        cheats: {},
         // The automation settings the game holds but the file doesn't, as the server's config read says them: an
         // update the game took adds its keys, a file save that works writes them all.
         fileLacks: [],
@@ -40,7 +42,12 @@ export async function automationTabKit() {
     router.routes.POST.set("/api/toggle", async (req, res) => {
         const { action, on } = await req.json();
         commands.push([action, on]);
-        res.json(switchAutomation(getAutomations().find(({ cheat }) => cheat === action).id, on));
+        const automation = getAutomations().find(({ cheat }) => cheat === action);
+        if (!automation) {
+            fake.cheats[action] = on;
+            return res.json({ ok: true, message: `${on ? "Activated" : "Deactivated"} ${action}` });
+        }
+        res.json(switchAutomation(automation.id, on));
     });
     const update = router.routes.POST.get("/api/config/update");
     router.routes.POST.set("/api/config/update", async (req, res) => {
@@ -131,9 +138,10 @@ export async function automationTabKit() {
     };
     const running = (cheat) => getAutomations().find((entry) => entry.cheat === cheat).on;
     // What the newest update (or file save) that carried `key` sent.
-    const sent = (key) => updates.findLast((body) => key in body.cheatConfig.automation)?.cheatConfig.automation[key];
+    const sent = (key) =>
+        updates.findLast((body) => key in (body.cheatConfig.automation ?? {}))?.cheatConfig.automation[key];
     const fileSent = (key) =>
-        saves.findLast((body) => body.cheatConfig && key in body.cheatConfig.automation)?.cheatConfig.automation[key];
+        saves.findLast((body) => key in (body.cheatConfig?.automation ?? {}))?.cheatConfig.automation[key];
     // The step a step picker shows picked; the page binds each step's `aria-checked` (an attribute in this fake DOM).
     const selected = (node) => text(byTag(node, "button").find((o) => o.attributes["aria-checked"] === "true"));
     // The row's step picker named `title` ("pay with").

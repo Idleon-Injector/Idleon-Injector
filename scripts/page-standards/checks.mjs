@@ -175,7 +175,8 @@ export function pageBreaks(node, page, title) {
     for (const tab of [...tabsOf(node).map(words), ...(page.tabs ?? []).map((tab) => tab.label)])
         if (/^automation\b/i.test(tab))
             breaks.push(`Automation: "${tab}" is a tab; make it its own page in the Automation section`);
-    if (byClass(node, "automation-rows").length && page.world !== "automation")
+    // An automation's own switch (AutomationRow); a list of picks alone (Ballot & Meritocracy's bonuses) isn't one.
+    if (byClass(node, "automation-row").length && page.world !== "automation")
         breaks.push(
             `Automation: the automation list sits on "${title}"; it goes on its own page in the Automation section`
         );
