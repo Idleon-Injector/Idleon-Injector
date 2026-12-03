@@ -52,17 +52,21 @@ export function choosePurchase(items, money, saving, spent = 0) {
 
 /**
  * What the other items spent of each pot's budget (a pot: one system's currency, named by its caller), for the goal it
- * was spent on. A new goal, or the goal costing more than before (a level of it was bought, here or by the player),
- * starts the budget again.
+ * was spent on. Buying the goal, a different goal, or the goal costing more than before (the player bought a level of
+ * it) starts the budget again; a tick without a goal (one hidden for a moment) leaves it as it is.
  * ponytail: in memory, so an injector restart gives a fresh budget; a goal whose price rises without a buy also does.
  */
 const pots = new Map();
 const spentFor = (pot, goal) => {
+    if (!goal) return { spent: 0 }; // without a goal nothing is saved for, so nothing is counted
     const held = pots.get(pot);
-    const same = held && goal && held.id === goal.id && goal.cost <= held.cost;
-    const next = { id: goal?.id, cost: goal?.cost, spent: same ? held.spent : 0 };
-    pots.set(pot, next);
-    return next;
+    if (held && held.id === goal.id && goal.cost <= held.cost) {
+        held.cost = goal.cost;
+        return held;
+    }
+    const fresh = { id: goal.id, cost: goal.cost, spent: 0 };
+    pots.set(pot, fresh);
+    return fresh;
 };
 
 /** The least money at which choosePurchase picks one of these items; Infinity when none ever qualifies. */
@@ -85,8 +89,18 @@ export function buyCheapestFirst(readItems, readMoney, saving = 0, pot = "") {
         const ledger = spentFor(pot, nextGoal(items));
         const pick = choosePurchase(items, readMoney(), saving, ledger.spent);
         if (!pick) return i;
-        pick.buy();
-        if (!pick.save) ledger.spent += pick.cost;
+        const before = readMoney();
+        try {
+            pick.buy();
+        } finally {
+            // What the buy really took: a buy the game refuses costs the budget nothing, and one that throws after
+            // paying still counts.
+            const paid = before - readMoney();
+            if (paid > 0) {
+                if (pick.save) pots.delete(pot);
+                else ledger.spent += paid;
+            }
+        }
     }
     return 100;
 }

@@ -434,10 +434,11 @@ test("a goal's saving % sets when a colour may buy again", async () => {
     second();
     assert.equal(asked()[WHITE], 0, "99 can't buy anything");
     assert.equal(gga.Summon[0][1], 0);
-    // At 70% the others may spend 70 of it first: Cheap_Seed (1) buys from what is held.
+    // At 70% the others may spend 70 of it first: Cheap_Seed's 1, 2, 4, 8, 16 and 32 buy (63), and its 64 waits.
     setPicks(picks, { white: 70 });
     second();
-    console.log("DEBUG", gga.Summon[0][1], gga.Summon[2][WHITE]);
+    assert.equal(gga.Summon[0][1], 6, "the others buy first");
+    assert.equal(gga.Summon[2][WHITE], 36);
     await cheat("automation summoning", false);
 });
 

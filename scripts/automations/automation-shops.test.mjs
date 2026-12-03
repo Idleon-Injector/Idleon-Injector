@@ -101,6 +101,35 @@ test("the budget counts per pot, and a goal that costs more starts it again", ()
     );
 });
 
+test("the budget counts what buys really took: a refused buy costs nothing, a bought goal starts it again", () => {
+    let money = 10;
+    let refuse = true;
+    const read = () => [
+        { id: 0, cost: 100, save: true, buy: () => (money -= 100) },
+        { id: 1, cost: 4, save: false, buy: () => refuse || (money -= 4) },
+    ];
+    // 10% of 100 is 4: a refused buy leaves the 4 untouched, so the next tick still buys.
+    buyCheapestFirst(read, () => money, 4, "refused");
+    refuse = false;
+    assert.equal(
+        buyCheapestFirst(read, () => money, 4, "refused"),
+        1
+    );
+    assert.equal(money, 6);
+    assert.equal(
+        buyCheapestFirst(read, () => money, 4, "refused"),
+        0,
+        "the 4 is spent"
+    );
+    // The goal is bought at the same price it had (a familiar): the others get a fresh 4.
+    money = 104;
+    assert.equal(
+        buyCheapestFirst(read, () => money, 4, "refused"),
+        2
+    );
+    assert.equal(money, 0);
+});
+
 test("buying re-reads after every buy and stops after 100 in one tick", () => {
     let money = 35;
     const stock = { a: 3, b: 1 };
