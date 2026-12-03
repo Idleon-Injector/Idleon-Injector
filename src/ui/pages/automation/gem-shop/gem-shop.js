@@ -128,9 +128,13 @@ const GemShopAutomationTab = () => {
                     })
                 );
             });
+            // Each copy reads after its click as the first tab's switch does: the switches only, not the items, so an
+            // Off pressed right after never waits behind the gem shop's read.
             for (const { switchRow } of lists.slice(1))
                 if (!switchRow.firstChild)
-                    switchRow.append(AutomationRow({ entry: automation, onSwitched: tab.load, column: COLUMNS.on }));
+                    switchRow.append(
+                        AutomationRow({ entry: automation, onSwitched: tab.readSwitches, column: COLUMNS.on })
+                    );
             for (const item of data.items) getOrCreateState(rows, item.id, {}).val = item;
         },
     });

@@ -1186,6 +1186,8 @@ export const AutomationPage = ({
                             div({ class: "automation-tools", hidden: () => open.val !== tab.id }, tab.bulk?.tools(ask))
                         )
                   : null,
+              // A tab without bulk switches shows no tray, even beside tabs that have one.
+              toolsOn: (open) => Boolean(tabs.find((tab) => tab.id === open)?.bulk),
               toolsLabel: (open) => tabs.find((tab) => tab.id === open.val)?.bulk?.label() ?? "",
           })
         : ListPanel({
@@ -1276,6 +1278,8 @@ export const useAutomationTab = ({ label, cheats, read, switchColumn = null, sho
         loading,
         error,
         atStart: (cheat) => startup.val.includes(cheat),
+        // What a switch row reads after its click, for a copy of the switch elsewhere on the page (Gem shop's tabs).
+        readSwitches,
         load: () => run(() => inTurn(() => readTab(), waiting.onLate)),
         afterSave,
     };

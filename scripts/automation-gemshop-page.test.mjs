@@ -88,6 +88,49 @@ test("every tab starts with Gem shop's switch, and each one switches it", async 
     await until(() => panes().every((pane) => status(pane, "Gem shop") === "Off"), "every copy to show it off");
 });
 
+test("a copy of the switch reads only the switches after its click, as the first tab's does", async () => {
+    // A lantern bought in the game meanwhile shows only at the next read of the items, so an Off pressed right after a
+    // copy's click never waits behind that read.
+    kit.gga.GemItemsPurchased[0] = 5;
+    try {
+        await kit.flip(kit.row(panes()[4], "Gem shop"), true);
+        await until(() => status(tab, "Gem shop") !== "Off", "the switch to show it on");
+        assert.equal(value(row("2 Hour Lantern"), "Bought"), "today 0/8", "the items weren't read again");
+        await kit.flip(kit.row(panes()[4], "Gem shop"), false);
+        assert.equal(kit.running("automation gemshop"), false);
+        await refresh();
+        assert.equal(value(row("2 Hour Lantern"), "Bought"), "today 5/8", "Refresh reads them");
+    } finally {
+        kit.gga.GemItemsPurchased[0] = 0;
+        await refresh();
+    }
+});
+
+test("a tabbed automation page shows the tray only on the tabs that have bulk switches", async () => {
+    const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
+    const { AutomationPage } = await importRepo("src/ui/components/views/account/automation.js");
+    const activeId = van.state("with");
+    const bulk = { tools: () => van.tags.button({ type: "button" }, "Enable all"), label: () => "All rows" };
+    const mixed = AutomationPage({
+        title: "Mixed",
+        what: "the mixed page",
+        tabs: [
+            { id: "with", label: "With", columns: null, bulk, body: [] },
+            { id: "without", label: "Without", columns: null, body: [] },
+        ],
+        activeId,
+        state: { loading: van.state(false), error: van.state(null) },
+        load: () => {},
+        busy: () => false,
+    });
+    const tray = () => byClass(mixed, "tabbed-list__tools")[0];
+    await kit.idle();
+    assert.equal(tray().hidden, false);
+    activeId.val = "without";
+    await kit.idle();
+    assert.equal(tray().hidden, true, "no empty tray on the tab without bulk switches");
+});
+
 test("each row shows today's or this week's buys out of the limit, and its next cost", () => {
     assert.equal(value(row("Just One, Please"), "Bought"), "today 3/4");
     assert.equal(value(row("2 Hour Lantern"), "Cost"), "160");
