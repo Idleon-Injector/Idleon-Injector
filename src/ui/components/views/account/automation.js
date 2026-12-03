@@ -1141,7 +1141,8 @@ export const AutomationStats = (parts) =>
  *
  * With `tabs` ([{ id, label, columns, bulk, body }]) the list is a TabbedList instead: each tab is its own table with
  * its own tools in the tray, and `activeId` (the open tab) lets the title's stats and line follow it. `page` (the page's
- * id) lets a link from a system's page open it on one tab (AutomationLink).
+ * id) lets a link from a system's page open it on one tab (AutomationLink). A tab's `bulk` may be left out (Gem shop:
+ * no tray). `wrap` lets a row of many tabs wrap on a narrow screen, as Farming's does.
  */
 export const AutomationPage = ({
     title = "Automation",
@@ -1153,6 +1154,7 @@ export const AutomationPage = ({
     bulk = null,
     tabs = null,
     activeId = null,
+    wrap = false,
     state,
     load,
     busy,
@@ -1174,13 +1176,19 @@ export const AutomationPage = ({
               name,
               activeId,
               page,
+              wrap,
               tabs: tabs.map((tab) => ({ id: tab.id, label: tab.label, content: table(tab.columns, tab.body) })),
-              // Every tab's tools are made once; only the open tab's show.
-              tools: (open, ask) =>
-                  tabs.map((tab) =>
-                      div({ class: "automation-tools", hidden: () => open.val !== tab.id }, tab.bulk.tools(ask))
-                  ),
-              toolsLabel: (open) => tabs.find((tab) => tab.id === open.val)?.bulk.label() ?? "",
+              // Every tab's tools are made once; only the open tab's show. Tabs without bulk switches (Gem shop) have
+              // no tray.
+              tools: tabs.some((tab) => tab.bulk)
+                  ? (open, ask) =>
+                        tabs.map((tab) =>
+                            div({ class: "automation-tools", hidden: () => open.val !== tab.id }, tab.bulk?.tools(ask))
+                        )
+                  : null,
+              // A tab without bulk switches shows no tray, even beside tabs that have one.
+              toolsOn: (open) => Boolean(tabs.find((tab) => tab.id === open)?.bulk),
+              toolsLabel: (open) => tabs.find((tab) => tab.id === open.val)?.bulk?.label() ?? "",
           })
         : ListPanel({
               className: "automation-list",
@@ -1270,6 +1278,8 @@ export const useAutomationTab = ({ label, cheats, read, switchColumn = null, sho
         loading,
         error,
         atStart: (cheat) => startup.val.includes(cheat),
+        // What a switch row reads after its click, for a copy of the switch elsewhere on the page (Gem shop's tabs).
+        readSwitches,
         load: () => run(() => inTurn(() => readTab(), waiting.onLate)),
         afterSave,
     };
