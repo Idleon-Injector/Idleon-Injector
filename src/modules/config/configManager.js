@@ -298,6 +298,8 @@ const dropHeld = (values, held, same = sameJson) => {
     return Object.keys(values).length > 0;
 };
 
+let followerUnsaved = false; // a follower pick a read of the game took, whose file write failed
+
 async function readGameConfig(gameBridge, cheatConfig) {
     try {
         const result = await gameBridge.callHelper("readCheatConfig");
@@ -308,9 +310,14 @@ async function readGameConfig(gameBridge, cheatConfig) {
         if (dropHeld(refusedByGame, fromGame)) deepMerge(cheatConfig, deepClone(refusedByGame));
         // A follower pick in the game's pet menu empties the injector's pick there (hooks/firebase.js). Saved now, as a
         // restart before the next save would bring the older pick back (#407). It already holds this turn of `saving`.
-        if (cheatConfig.w1.companion.current !== follower && !customConfigBroken)
-            await writeConfiguration({}).catch((error) =>
-                log.error(`Couldn't save the follower picked in the game: ${error.message}`)
+        // A write that failed is tried again on the next read; tracked, so the game closing waits for it (shutdown.js).
+        if ((cheatConfig.w1.companion.current !== follower || followerUnsaved) && !customConfigBroken)
+            followerUnsaved = await track(writeConfiguration({})).then(
+                () => false,
+                (error) => {
+                    log.error(`Couldn't save the follower picked in the game: ${error.message}`);
+                    return true;
+                }
             );
         return true;
     } catch (error) {

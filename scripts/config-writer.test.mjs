@@ -434,6 +434,34 @@ test("a follower picked in the game reaches the file when a config read takes it
     assert.equal(start().config.getCheatConfig().w1.companion.current, "", "a restart keeps the game's pick");
 });
 
+test("a follower pick whose file write failed is written by the next config read", async (t) => {
+    const dir = useInstall(t, 'exports.cheatConfig = { w1: { companion: { current: "4" } } };');
+    const { config, lines } = start();
+    const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: "" } } }) }) };
+    mkdirSync(join(dir, "config.custom.js.tmp")); // the write's temporary file can't be made
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.ok(
+        lines.some((line) => /Couldn't save the follower/.test(line)),
+        "the failure is logged"
+    );
+    rmSync(join(dir, "config.custom.js.tmp"), { recursive: true });
+    await config.pullGameConfig(game, config.getCheatConfig()); // the same pick: unchanged in memory
+    assert.equal(start().config.getCheatConfig().w1.companion.current, "", "a restart keeps the game's pick");
+});
+
+test("the game closing waits for a follower pick's file write", async (t) => {
+    useInstall(t, 'exports.cheatConfig = { w1: { companion: { current: "4" } } };');
+    const tracked = [];
+    const config = loadCommonJs("src/modules/config/configManager.js", {
+        "../utils/logger": captureLogger(),
+        "../shutdown": { track: (promise) => (tracked.push(promise), promise) },
+    });
+    config.loadConfiguration();
+    const game = { callHelper: async () => ({ value: JSON.stringify({ w1: { companion: { current: "" } } }) }) };
+    await config.pullGameConfig(game, config.getCheatConfig());
+    assert.equal(tracked.length, 1, "shutdown.js waits for it");
+});
+
 // #112: the same for Apply's session update (/api/config/update), which writes no file.
 test("a config read while a session update reaches the game keeps the applied value", async (t) => {
     useInstall(t);
