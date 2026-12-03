@@ -97,5 +97,9 @@ test("the page's read: each bonus in the game's words with its amount, and the w
             ],
         },
     });
+    // Loading or character select: the Ballot menu isn't made yet, so its week is unknown; the lists still read.
+    gga.PixelHelperActor[25] = 0;
+    const { ballot } = readComputed("votebonus", "status").value;
+    assert.deepEqual([ballot.active, ballot.bonuses.length], [null, 2]);
     delete game.returns._customBlock_NotateNumber;
 });

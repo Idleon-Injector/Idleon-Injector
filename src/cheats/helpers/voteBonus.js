@@ -28,11 +28,15 @@ export const voteAmount = (summoning, kind, index) =>
 
 /**
  * Both lists for the page: each bonus's id and its text with the amount in it, as the Ballot and Meritocracy menus
- * write it ("{" the amount, "}" it as a multiplier), and the week's bonus.
+ * write it ("{" the amount, "}" it as a multiplier), and the week's bonus (the Ballot's null before its menu loads).
  */
 export const voteBonusStatus = () => {
-    const ballotMenu = gga.PixelHelperActor[25].behaviors.getBehavior("ActorEvents_670");
-    const active = { ballot: Number(ballotMenu._GenINFO[36]), meritocracy: Number(gga.OptionsListAccount[453]) };
+    // The menu actors are 0 until the game makes them (loading, character select): the Ballot's week is unknown then.
+    const ballotMenu = gga.PixelHelperActor[25] && gga.PixelHelperActor[25].behaviors.getBehavior("ActorEvents_670");
+    const active = {
+        ballot: ballotMenu ? Number(ballotMenu._GenINFO[36]) : null,
+        meritocracy: Number(gga.OptionsListAccount[453]),
+    };
     const notate = (amount) => events(124)._customBlock_NotateNumber(1 + amount / 100, "MultiplierInfo");
     return Object.fromEntries(
         Object.entries(LISTS).map(([kind, { list }]) => {
