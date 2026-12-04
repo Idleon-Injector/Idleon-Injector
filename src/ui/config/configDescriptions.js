@@ -74,6 +74,8 @@ export const configDescriptions = {
         "Automation: while a royal resource saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
     "cheatConfig.automation.statues":
         "Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.",
+    "cheatConfig.automation.vault":
+        "Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.",
     "cheatConfig.godlike.respawn": "Mob respawn time (lower is faster)",
     "cheatConfig.minigame.fishing.skipWhale":
         "Fishing: the fish aimbot skips the whale (turn off for megalodon farming)",

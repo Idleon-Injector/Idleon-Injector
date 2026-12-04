@@ -51,6 +51,7 @@ exports.cheatConfig = {
         armory: [], // Automation: Royal Armory upgrades to buy with royal resources, { id: upgrade, on, stopAt, save }; stopAt is a level, save true is "Save for it".
         armorySaving: 10, // Automation: while a royal resource saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.
         statues: [], // Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.
+        vault: [], // Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.
     },
     godlike: {
         respawn: (t) => Math.min(t, 1), // Mob respawn time (lower is faster)

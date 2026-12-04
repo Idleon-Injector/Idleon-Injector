@@ -261,6 +261,7 @@ test("automation shops buys switched-on items into the chest each second, cheape
             ["w6.automation.sneaking", "Sneaking", false],
             ["w6.automation.summoning", "Summoning", false],
             ["classes.automation.tesseract", "Tesseract", false],
+            ["account.automation.vault", "Upgrade Vault", false],
         ],
         "the overview lists the automations with a label (autoboss stays a cheat)"
     );

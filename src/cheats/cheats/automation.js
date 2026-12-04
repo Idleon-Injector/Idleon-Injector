@@ -40,6 +40,7 @@ defineCheat({
         { name: "grimoire", message: "buy switched-on Grimoire upgrades with bones" },
         { name: "compass", message: "buy switched-on Compass upgrades the Compass shows with dust" },
         { name: "tesseract", message: "buy switched-on Tesseract upgrades with tachyons" },
+        { name: "vault", message: "buy switched-on Upgrade Vault upgrades with the character's coins" },
         {
             name: "armory",
             message:
@@ -190,6 +191,11 @@ defineCheat({
             default: [],
             description:
                 "Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.",
+        },
+        vault: {
+            default: [],
+            description:
+                "Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.",
         },
     },
 });
