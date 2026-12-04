@@ -1,11 +1,10 @@
 /**
  * Automation › Pets: the pets automation's switch, with its line saying what it is doing (the next free pull, the pet
- * it last pulled, or why a ready pull waits), then a switch each for the daily free pet and the event wish, and the
- * box the free pet comes from: the current set or Legacy, whatever the game's pet menu has picked.
+ * it last pulled, or why a ready pull waits), then the daily free pet's switch and the box it comes from: the current
+ * set or Legacy, whatever the game's pet menu has picked.
  *
  * The line is the automation's status in readComputed("automation", "list"), as on the Overview. Saves
- * cheatConfig.automation.pets: { id: "daily", on, box } ("legacy" for Legacy, left out for the current set) and
- * { id: "wish", on }.
+ * cheatConfig.automation.pets: { id: "daily", on, box } ("legacy" for Legacy, left out for the current set).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -21,7 +20,7 @@ import {
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 
 const CHEAT = "automation pets";
-const DESCRIPTION = "Your free pet and the event wish, pulled when they're ready.";
+const DESCRIPTION = "Your daily free pet, pulled when it's ready.";
 const BOX = {
     field: "box",
     title: "Box",
@@ -65,7 +64,6 @@ const PetsAutomationTab = () => {
             AccountSection({ title: "Settings", body: [tab.switches] }),
             COLUMNS.head("Pulls"),
             PickRow({ picks, id: "daily", name: "Free pet", verb: "Pull", stopAtTitle: null, selects: [BOX] }),
-            PickRow({ picks, id: "wish", name: "Event wish", verb: "Make", stopAtTitle: null, selects: [null] }),
         ],
     });
 };
@@ -75,6 +73,6 @@ export default definePage({
     world: "automation",
     system: "Pets",
     description: DESCRIPTION,
-    keywords: ["Pets", "Companions", "Free pull", "Daily pet", "Event wish", "Legacy", "Current set"],
+    keywords: ["Pets", "Companions", "Free pull", "Daily pet", "Legacy", "Current set"],
     component: PetsAutomationTab,
 });
