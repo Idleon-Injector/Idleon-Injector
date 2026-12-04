@@ -435,11 +435,11 @@ test("cheat on with no pick of the injector's: the line shows the game's own fol
     assert.equal(await configCurrent(), "10");
 });
 
-test("the page says the game shows your own pets", async () => {
+test("the page says the game shows your own pets, and where to show the cheat's", async () => {
     await openPage(true);
     assert.ok(
         text(root).includes(
-            "Pets from here give their bonuses without showing in the game, so you can use your real ones."
+            "Pets from here give their bonuses without showing in the game. Turn on Show in the pet menus to see them there."
         )
     );
 });
