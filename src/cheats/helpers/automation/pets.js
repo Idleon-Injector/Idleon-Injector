@@ -8,11 +8,14 @@
  * (getCompanionGuarantee(501)) isn't at 80, where the game's free wish button stops.
  * Both: only with room in pet storage (fewer pets than max(120, getStorage())), never in the pet room (map 41, where
  * the pet menu lives) or the wish menu (MenuType2 74), and only with a character in game.
+ * Never while the game's pet lists show the companion cheat's pets (w1.companion.showInGame): the game's own pull
+ * is blocked then too. Storage and new pets are counted from the real list.
  * Settings: cheatConfig.automation.pets, { id: "daily", on, box } and { id: "wish", on }; box "legacy" is Legacy.
  */
 
 import { cList, events, firebase, gga, monsterDefs } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
+import { getOwnedCompanions, showsCheatPets } from "../companionTiers.js";
 import { inMap } from "./engine.js";
 
 const PET_ROOM = 41;
@@ -21,7 +24,7 @@ const HOUR = 3600e3;
 
 // The time the game's buttons pass to the timers.
 const now = () => 1000 * Number(gga.TimeAway.h.GlobalTime);
-const pets = () => firebase.getCompanionInfoMe() || [];
+const pets = () => getOwnedCompanions();
 const room = () => pets().length < Math.max(120, Number(firebase.getStorage()));
 const menuOpen = () => gga.CurrentMap === PET_ROOM || gga.MenuType2 === WISH_MENU;
 const petName = (id) => monsterDefs[cList.CompanionDB[id][0]].h.Name.replace(/_/g, " ");
@@ -80,7 +83,7 @@ export function runPets() {
     if (firebase.getFreeCompanionRemainingTimeDaily(now()) > 0) sent.wish = false;
     notePulled();
     // One request at a time: the next one counts storage with this one's pet in it.
-    if (!inMap() || menuOpen() || pending || !room()) return;
+    if (!inMap() || menuOpen() || pending || !room() || showsCheatPets()) return;
     if (switchedOn("daily") && !sent.daily && firebase.getFreeCompanionRemainingTime(now()) === 0)
         send(setting("daily").box === "legacy" ? 0 : 4, "daily");
     else if (switchedOn("wish") && !sent.wish && wishReady()) send(5, "wish");
@@ -90,6 +93,7 @@ export function petsStatus() {
     if (last && now() - last.time < HOUR)
         return `Pulled ${petName(last.id)} ${Math.floor((now() - last.time) / 60e3)}m ago.`;
     if (!switchedOn("daily")) return "Free pet switched off.";
+    if (showsCheatPets()) return "Off while the game shows the cheat's pets.";
     const left = firebase.getFreeCompanionRemainingTime(now());
     if (left < 0) return "Waiting for a character to be in game";
     if (left > 0) return `Next free pull in ${duration(left)}.`;

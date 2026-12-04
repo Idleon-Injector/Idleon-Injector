@@ -164,6 +164,80 @@ test("companions: pet tokens see the real owned companions and their picks with 
     set("w1.companion", false);
 });
 
+test("companions, showInGame: the game's pet list shows the cheat's pets at their tiers, with the player's others", async () => {
+    const { getOwnedCompanions } = await importRepo("src/cheats/helpers/companionTiers.js");
+    set("w1.companion");
+    cheatConfig.w1.companion.showInGame = true;
+    // Every named pet at Pets+; an owned one the cheat covers shows at the cheat's tier, in its place.
+    cheatConfig.w1.companion.companions = "";
+    assert.deepEqual(firebase.getCompanionInfoMe(), ["1,0,0,0,1", "7,1,2,3,0", "0,0,0,0,1"]);
+    cheatConfig.w1.companion.companions = "3:0, 0, 1:0";
+    assert.deepEqual(firebase.getCompanionInfoMe(), ["1,0,0,0,0", "7,1,2,3,0", "0,0,0,0,1", "3,0,0,0,0"]);
+    cheatConfig.w1.companion.companions = "none";
+    assert.deepEqual(firebase.getCompanionInfoMe(), owned);
+    // A pet-token pick stays out: the game would refund a token whose pet looks owned.
+    cheatConfig.w1.companion.companions = "";
+    gga.OptionsListAccount[606] = "0";
+    assert.deepEqual(firebase.getCompanionInfoMe(), ["1,0,0,0,1", "7,1,2,3,0"]);
+    gga.OptionsListAccount[606] = 0;
+    // The injector's own readers see the real list.
+    assert.deepEqual(getOwnedCompanions(), owned);
+    assert.deepEqual(
+        getPetTokens().ownedPets.map(({ id }) => id),
+        [1, 7]
+    );
+    // Off again, or the cheat off: the real list at once.
+    cheatConfig.w1.companion.showInGame = false;
+    assert.deepEqual(firebase.getCompanionInfoMe(), owned);
+    cheatConfig.w1.companion.showInGame = true;
+    set("w1.companion", false);
+    assert.deepEqual(firebase.getCompanionInfoMe(), owned);
+    cheatConfig.w1.companion.showInGame = false;
+});
+
+test("companions, showInGame: deleting and reordering by the shown places never reach the server", async () => {
+    game.returns.deleteCompanion = () => "deleted";
+    game.returns.swapCompanionOrder = () => "swapped";
+    set("w1.companion");
+    cheatConfig.w1.companion.showInGame = true;
+    game.calls.length = 0;
+    assert.equal(await firebase.deleteCompanion(2, "0,0,0,0,1"), 1);
+    assert.equal(await firebase.swapCompanionOrder(0, 2), 1);
+    assert.deepEqual(game.calls, []);
+    cheatConfig.w1.companion.showInGame = false;
+    assert.equal(firebase.deleteCompanion(1, "7,1,2,3,0"), "deleted");
+    set("w1.companion", false);
+});
+
+test("companions, showInGame: the Dog's pick of a shown pet stays in the injector, and the follower is its shown entry", async () => {
+    const { getFollowerId } = await importRepo("src/cheats/helpers/petFollower.js");
+    const sent = [];
+    game.returns.setCompanionFollower = (place) => void sent.push(place);
+    game.returns.getCurrentCompanion = () => "1,0,0,0,0";
+    set("w1.companion");
+    cheatConfig.w1.companion.showInGame = true;
+    cheatConfig.w1.companion.companions = "";
+    // The real follower, as its entry in the shown list, so the menu marks it.
+    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,1");
+    // Place 2 is the shown pet 0. The menu's read in the same turn gets the follower from before, the next the pick.
+    firebase.setCompanionFollower(2);
+    assert.equal(firebase.getCurrentCompanion(), "1,0,0,0,1");
+    await null;
+    assert.equal(firebase.getCurrentCompanion(), "0,0,0,0,1");
+    assert.equal(cheatConfig.w1.companion.current, "0");
+    assert.equal(getFollowerId(), 0);
+    // A place past the list does nothing.
+    firebase.setCompanionFollower(9);
+    assert.equal(cheatConfig.w1.companion.current, "0");
+    assert.deepEqual(sent, []);
+    // Off again: the Dog's picks go to the server as before.
+    cheatConfig.w1.companion.showInGame = false;
+    firebase.setCompanionFollower(1);
+    assert.deepEqual(sent, [1]);
+    assert.equal(cheatConfig.w1.companion.current, "");
+    set("w1.companion", false);
+});
+
 test("auto party: a short party is filled with other online players", () => {
     game.returns.getPartyMembers = () => [["me", "w1", 1]];
     assert.deepEqual(firebase.getPartyMembers(), [["me", "w1", 1]]);

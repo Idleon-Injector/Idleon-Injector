@@ -116,6 +116,8 @@ export const configDescriptions = {
         "Comma-separated companion IDs. Bare IDs use Pets+; append :0 for normal or :1 for Pets+ (e.g., '0:0,1:1'). Empty means all pets at Pets+, 'none' means no pets",
     "cheatConfig.w1.companion.current":
         "Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it",
+    "cheatConfig.w1.companion.showInGame":
+        "Show the cheat's pets in the game's pet menus (the Dog, the tourney) while the companion cheat is on. Off: your own pets. On: no free pet pulls",
     "cheatConfig.w1.owl.OwlCost": "Owl: Upgrade costs. (lower is better)",
     "cheatConfig.w1.owl.OwlFeatherRate": "Owl: Feather gain rate",
     "cheatConfig.w1.owl.OwlBonuses": "Owl: All owl-related bonuses",
@@ -728,6 +730,7 @@ export const configSwitches = {
 };
 // Short names for the cheats panel, where the description would wrap. The Config page keeps the description.
 export const configShortNames = {
+    "cheatConfig.w1.companion.showInGame": "Show in the pet menus",
     "cheatConfig.w2.roo.RooCatchREQ_S": "Shiny catches needed",
     "cheatConfig.w2.roo.RooCatchREQ_T": "Tar pit catches needed",
     "cheatConfig.w2.alchemy.PctChanceNewBubble": "New bubble chance",

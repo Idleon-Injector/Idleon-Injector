@@ -1,7 +1,7 @@
 /**
  * FirebaseStorage hooks (the re-apply on character select is in core/hooks.js)
  *
- * - Companion follower (set, get)
+ * - Companion follower (set, get), and the cheat's pets in the game's lists (showInGame: list, delete, swap)
  * - Party members
  * - Unban (cleanMarkedFiles)
  * - Steam achievements (prevent duplicates)
@@ -9,14 +9,38 @@
  */
 
 import { cheatConfig, cheatState } from "../core/state.js";
-import { firebase, gga } from "../core/globals.js";
+import { cList, firebase, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
 import { captureSaveCopy } from "../core/saveCopy.js";
-import { cheatTier } from "../helpers/companionTiers.js";
+import { cheatTier, showsCheatPets } from "../helpers/companionTiers.js";
 
-// W1 companions: the game's pet lists stay the player's own (the cheat's bonuses come through events579.js). The pet
-// that follows is whichever was picked last: the player's own, or the injector's pick (w1 follower, the Pets page),
-// kept in cheatConfig.w1.companion.current ("" = none) and shown only while the cheat is on.
+// W1 companions: the game's pet lists stay the player's own (the cheat's bonuses come through events579.js), unless
+// w1.companion.showInGame puts the cheat's pets in them (below). The pet that follows is whichever was picked last: the
+// player's own, or the injector's pick (w1 follower, the Pets page), kept in cheatConfig.w1.companion.current
+// ("" = none) and shown only while the cheat is on.
+
+// showInGame: the cheat's pets at their tiers, the player's other pets kept. The game builds its bonus tables from this
+// list, and the bonus readers in events579.js answer the same values, so nothing counts twice.
+defineHook({ id: "w1.companion", target: () => firebase, method: "getCompanionInfoMe" }, (base) => {
+    if (!showsCheatPets()) return base;
+    const byId = new Map((base || []).map((entry) => [parseInt(String(entry)), entry]));
+    cList.CompanionDB.forEach((_, id) => {
+        const tier = cheatTier(id);
+        if (tier !== null) byId.set(id, `${id},0,0,0,${tier}`);
+    });
+    return [...byId.values()];
+});
+
+// Around: the shown list isn't the real one, so deleting or reordering by its places must not reach the server.
+defineHook({ id: "w1.companion", target: () => firebase, method: "deleteCompanion", around: true }, (callOriginal) =>
+    showsCheatPets() ? Promise.resolve(1) : callOriginal()
+);
+
+// Around: the shown list isn't the real one, so deleting or reordering by its places must not reach the server.
+defineHook(
+    { id: "w1.companion", target: () => firebase, method: "swapCompanionOrder", around: true },
+    (callOriginal) => (showsCheatPets() ? Promise.resolve(1) : callOriginal())
+);
 
 // The follower the pets menu showed before a pick of the follower it doesn't show, for its read in the same turn.
 let shownBeforePick = null;
@@ -36,18 +60,37 @@ defineHook({ id: "w1.companion", target: () => firebase, method: "setCompanionFo
     return base;
 });
 
-// The injector's pick as the game's entry: the player's own when they have that pet, so the pets menu marks it.
+// Declared after the hook above, so it wraps it. The pick becomes the injector's and is never sent; the menu's read in
+// the same turn gets the follower from before, so the next read is the change it waits for.
+// Around: while showInGame shows the cheat's pets the place is in that list, which the server would read as a real one.
+defineHook(
+    { id: "w1.companion", target: () => firebase, method: "setCompanionFollower", around: true },
+    (callOriginal, place) => {
+        if (!showsCheatPets()) return callOriginal();
+        const entry = firebase.getCompanionInfoMe()[place];
+        if (entry === undefined) return;
+        shownBeforePick = firebase.getCurrentCompanion();
+        cheatConfig.w1.companion.current = String(parseInt(String(entry)));
+        Promise.resolve().then(() => (shownBeforePick = null));
+    }
+);
+
+// The injector's pick as the game's entry: the player's own when they have that pet, so the pets menu marks it. While
+// showInGame shows the cheat's pets, the real follower comes back as its entry in that list, for the same reason.
 defineHook({ id: "w1.companion", target: () => firebase, method: "getCurrentCompanion" }, (base) => {
     if (shownBeforePick !== null) {
         const shown = shownBeforePick;
         shownBeforePick = null;
         return shown;
     }
+    if (!cheatState.w1.companion) return base;
     const picked = String(cheatConfig.w1.companion.current ?? "");
-    if (!cheatState.w1.companion || !/^\d+$/.test(picked)) return base;
-    const id = Number(picked);
-    const owned = (firebase.getCompanionInfoMe() || []).find((entry) => parseInt(String(entry)) === id);
-    return owned ?? `${id},0,0,0,${cheatTier(id) === 1 ? 1 : 0}`;
+    const pickedId = /^\d+$/.test(picked) ? Number(picked) : null;
+    if (pickedId === null && !showsCheatPets()) return base;
+    const id = pickedId ?? parseInt(String(base));
+    const listed = (firebase.getCompanionInfoMe() || []).find((entry) => parseInt(String(entry)) === id);
+    if (pickedId === null) return listed ?? base;
+    return listed ?? `${id},0,0,0,${cheatTier(id) === 1 ? 1 : 0}`;
 });
 
 // Around: cleaning marked files is what the unban prevents, so it must not run.
