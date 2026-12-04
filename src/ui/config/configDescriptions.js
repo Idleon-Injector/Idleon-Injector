@@ -115,7 +115,7 @@ export const configDescriptions = {
     "cheatConfig.w1.companion.companions":
         "Comma-separated companion IDs. Bare IDs use Pets+; append :0 for normal or :1 for Pets+ (e.g., '0:0,1:1'). Empty means all pets at Pets+, 'none' means no pets",
     "cheatConfig.w1.companion.current":
-        "Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it",
+        "Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it, or sets it while showInGame is on",
     "cheatConfig.w1.companion.showInGame":
         "Show the cheat's pets in the game's pet menus (the Dog, the tourney) while the companion cheat is on. Off: your own pets. On: no free pet pulls",
     "cheatConfig.w1.owl.OwlCost": "Owl: Upgrade costs. (lower is better)",
