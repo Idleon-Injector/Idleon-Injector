@@ -10,10 +10,7 @@ exports.cheatConfig = {
     steamachieve: true, // Allows unlocking Steam achievements
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
     automation: {
-        pets: [
-            { id: "daily", on: true },
-            { id: "wish", on: true },
-        ], // Automation: what Pets pulls, { id: "daily" or "wish", on }; the daily pull's box: "legacy" for Legacy, left out for the current set.
+        pets: [{ id: "daily", on: true }], // Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.
         refinery: [], // Automation: refinery salts whose full bars it claims, { id: "Refinery1", on }; the id is the salt's item code.
         gaming: [], // Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, save true is "Save for it".
         gamingSaving: 10, // Automation: while Gaming saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.

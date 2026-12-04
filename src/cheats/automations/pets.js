@@ -1,6 +1,6 @@
 /**
  * Pets automation: while "automation pets" is on, the daily free pet is pulled once the game allows it, from the box
- * picked on the Pets automation page, and during an event the free event wish is made too; each has its own switch.
+ * picked on the Pets automation page.
  */
 
 import { defineAutomation } from "../core/automations.js";
