@@ -1,9 +1,12 @@
 // Automation (#92), World 2 › Alchemy: "automation bubbles" raises the switched-on alchemy bubbles every second with
 // the alchemy menu's own upgrade (BubbleHoldDown), paying what the game charges. Decided with Lumi on 2026-11-17: the
-// bubble with the lowest % of its max goes first, up to one page-wide target %; bubbles without a max need a stop-at,
-// which caps any bubble; no Save for it and no saving; a Particles row waits until the particle buy is open; buying pauses
+// bubble with the lowest % of its max goes first, up to one page-wide target %; bubbles without a max need a stop-at;
+// no Save for it and no saving; a Particles row waits until the particle buy is open; buying pauses
 // while the alchemy menu is open or Bargain Tags are held; affordability is checked here, since the game's own check
 // only covers cost icons on screen; and the "+n" popup the buy spawns with the menu closed is taken away.
+// Changed with Lumi on 2026-12-04: a row's stop-at wins over the page's goals for both kinds (a decay bubble goes past
+// the target % to it), and a page-wide linear level raises the bubbles without a max that have no stop-at; progress
+// is level over that goal, so the lowest progress still goes first across both kinds.
 // A fake alchemy menu stands in for the game, paying the way the game's event does with the menu closed: no check.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
@@ -112,8 +115,8 @@ const setGame = ({ levels = [10, 40, 5, 0, 0], owned = {} } = {}) => {
     };
     context["scripts.ActorEvents_579"]._customBlock_AtomCollider = () => 100;
 };
-const setBubbles = (items, target = 90) =>
-    state.updateCheatConfig({ automation: { bubbles: items, bubblesTarget: target } });
+const setBubbles = (items, target = 90, linear = null) =>
+    state.updateCheatConfig({ automation: { bubbles: items, bubblesTarget: target, bubblesLinearLevel: linear } });
 const bubbles = () => getAutomations().find(({ id }) => id === "w2.automation.bubbles");
 const levels = () => gga.CauldronInfo[0].slice(0, 4);
 const tick = () => mock.timers.tick(1000);
@@ -150,7 +153,7 @@ test("the Bubbles tab reads each cauldron's bubbles: bonus, level, % of max, cos
     assert.equal(menu._GenINFO[17], 0, "the menu's fields are put back");
 });
 
-test("the bubble with the lowest progress buys first, up to the target %; a stop-at caps any bubble", async () => {
+test("the bubble with the lowest progress buys first, up to the target % or its stop-at", async () => {
     setGame();
     setBubbles(
         [
@@ -195,7 +198,7 @@ test("a stop-at under the target stops a decay bubble there, and 0 never raises 
     await cheat("automation bubbles", false);
 });
 
-test("without a stop-at, a bubble that has no max never buys", async () => {
+test("without a stop-at or a linear level, a bubble that has no max never buys", async () => {
     setGame();
     setBubbles([{ id: "0:2", on: true }]);
     await cheat("automation bubbles", true);
@@ -330,21 +333,79 @@ test("bubbles have no Save for it: one in the config file doesn't move a bubble 
     ]);
     await cheat("automation bubbles", true);
     tick();
-    assert.deepEqual(buys, ["0:0", "0:1"], "Roid (16.7% of max) is further behind than Warriors (44.4%)");
+    assert.deepEqual(buys, ["0:0", "0:1"], "Roid (10 of 11) is further behind than Warriors (40 of 41)");
     await cheat("automation bubbles", false);
 });
 
-test("a stop-at only caps a decay bubble; the lowest % of max still goes first", async () => {
-    setGame();
-    // Roid is 10 of its stop-at 11 but only 16.7% of max; Warriors has no stop-at and is at 44.4%.
+test("a decay bubble with a stop-at goes by level over its stop-at, beside one on the target %", async () => {
+    setGame({ owned: { OakTree: 1e8, Liquid1: 1e6 } });
+    // Roid is 10 of its stop-at 11 (0.91); Warriors has no stop-at and is at 44.4% of the 90% target (0.49).
     setBubbles([
         { id: "0:0", on: true, stopAt: 11 },
         { id: "0:1", on: true },
     ]);
     await cheat("automation bubbles", true);
+    for (let i = 0; i < 5; i++) tick(); // 100 buys a tick
+    assert.deepEqual(buys.slice(0, 1), ["0:1"], "Warriors is further behind");
+    assert.deepEqual(levels().slice(0, 2), [11, 450], "each to its own goal: Roid its stop-at, Warriors 90%");
+    await cheat("automation bubbles", false);
+});
+
+test("a decay bubble's stop-at above the target takes it past the target %", async () => {
+    setGame();
+    setBubbles([{ id: "0:0", on: true, stopAt: 55 }], 50);
+    await cheat("automation bubbles", true);
     tick();
-    assert.equal(buys[0], "0:0", "Roid buys before Warriors takes the shared liquid");
-    assert.equal(levels()[0], 11);
+    assert.equal(levels()[0], 55, "52.4% of max, past the 50% target");
+    assert.equal(buys.length, 45);
+    await cheat("automation bubbles", false);
+});
+
+test("without a stop-at, a bubble that has no max rises to the linear level; 0 never raises it", async () => {
+    setGame();
+    setBubbles([{ id: "0:2", on: true }], 90, 9);
+    await cheat("automation bubbles", true);
+    tick();
+    assert.equal(levels()[2], 9);
+    assert.equal(bubbles().status, "Raising 1 bubble to 90% or level 9; 4 levels since it started");
+    tick();
+    assert.equal(buys.length, 4, "nothing buys past the linear level");
+    await cheat("automation bubbles", false);
+
+    setGame();
+    setBubbles([{ id: "0:2", on: true }], 90, 0);
+    await cheat("automation bubbles", true);
+    tick();
+    assert.deepEqual(buys, []);
+    await cheat("automation bubbles", false);
+});
+
+test("a row's stop-at wins over the linear level, below it and above it", async () => {
+    for (const stopAt of [6, 12]) {
+        setGame();
+        setBubbles([{ id: "0:2", on: true, stopAt }], 90, 9);
+        await cheat("automation bubbles", true);
+        tick();
+        assert.equal(levels()[2], stopAt);
+        await cheat("automation bubbles", false);
+    }
+});
+
+test("the lowest progress goes first across both kinds: % over the target, level over the linear level", async () => {
+    setGame();
+    // Hearty is 5 of 10 (0.5); Roid is at 16.7% of the 50% target and passes 0.5 at level 17 (25.4%).
+    setBubbles(
+        [
+            { id: "0:0", on: true },
+            { id: "0:2", on: true },
+        ],
+        50,
+        10
+    );
+    await cheat("automation bubbles", true);
+    tick();
+    assert.deepEqual(buys.slice(0, 8), [...Array(7).fill("0:0"), "0:2"]);
+    assert.deepEqual(levels(), [50, 40, 10, 0]);
     await cheat("automation bubbles", false);
 });
 
