@@ -107,11 +107,16 @@ defineCheat({
         bubbles: {
             default: [],
             description:
-                'Automation: alchemy bubbles to raise, { id: "cauldron:bubble", on, stopAt, pay }; stopAt is a level, pay is "particles" or left out for materials.',
+                'Automation: alchemy bubbles to raise, { id: "cauldron:bubble", on, stopAt, pay }; stopAt is the level it goes to, past the target % too; pay is "particles" or left out for materials.',
         },
         bubblesTarget: {
             default: 90,
             description: "Automation: bubbles that have a max are raised to this % of it (0 to 99.9).",
+        },
+        bubblesLinearLevel: {
+            default: null,
+            description:
+                "Automation: bubbles without a max are raised to this level; null raises none. A bubble's own stopAt wins over this and the target %.",
         },
         construction: {
             default: [],

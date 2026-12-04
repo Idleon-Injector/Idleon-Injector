@@ -1,11 +1,13 @@
 /**
  * W2 alchemy bubbles: switched-on bubbles are raised with the alchemy menu's own upgrade (ActorEvents_232
- * BubbleHoldDown), paying its materials, or particles on a Particles row. Bubbles with a max (the decay formulas)
- * rise to the target % of it, L / (L + x2); the others need a stop-at, which also caps any bubble. Each buy goes to
- * the switched-on, affordable bubble furthest from its goal.
+ * BubbleHoldDown), paying its materials, or particles on a Particles row. A row's stop-at wins: the bubble goes to that
+ * level, past the target % too. Without one, bubbles with a max (the decay formulas) rise to the target % of it,
+ * L / (L + x2), and the others ("linear") to the page's linear level; with that empty they aren't raised. Each buy goes
+ * to the switched-on, affordable bubble furthest from its goal.
  *
  * Settings: cheatConfig.automation.bubbles, one { id: "cauldron:bubble", on, stopAt, pay } per bubble, pay being
- * "particles" or left out for materials; and cheatConfig.automation.bubblesTarget, the page-wide target %.
+ * "particles" or left out for materials; cheatConfig.automation.bubblesTarget, the page-wide target %; and
+ * cheatConfig.automation.bubblesLinearLevel, the page-wide level for bubbles without a max (null: none).
  */
 
 import { behavior, cList, events, gga, itemDefs } from "../../core/globals.js";
@@ -157,6 +159,12 @@ function waiting() {
 
 // The page-wide target: one decimal from 0 to 99.9 (a decay bubble never reaches 100%); anything else raises nothing.
 const targetOf = (target) => Math.min(Number(target), 99.9);
+// The page-wide level for bubbles without a max; null (empty) or anything that isn't a level (Infinity, -1, "x") raises
+// none of them.
+const linearOf = (level) => {
+    const n = level === null || level === "" ? NaN : Number(level);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+};
 
 /** Bubbles per cauldron with their bonus text, level, % of max, costs and particle option, for the Automation tab. */
 export function getAutomationBubbles() {
@@ -189,14 +197,14 @@ export function getAutomationBubbles() {
 }
 
 /**
- * How far a switched-on bubble is towards its goal, 1 meaning done: % of max over the target for decay
- * bubbles, where a stop-at only caps (so the lowest % of max still goes first), and level over stop-at for the
- * others. null when it can't have a goal (no max and no stop-at).
+ * How far a switched-on bubble is towards its goal, 1 meaning done. The row's stop-at wins, for either kind: level
+ * over stop-at. Without one, % of max over the target for decay bubbles, and level over the linear level for the
+ * others. null when a bubble without a max has neither.
  */
-function progress({ percent, level }, target, stopAt) {
-    const hasStop = stopAt !== undefined && stopAt !== null;
-    if (percent === null) return hasStop ? (stopAt > 0 ? level / stopAt : 1) : null;
-    if (hasStop && level >= stopAt) return 1;
+function progress({ percent, level }, stopAt, target, linear) {
+    const goal = stopAt ?? (percent === null ? linear : null);
+    if (goal !== null) return goal > 0 ? level / goal : 1;
+    if (percent === null) return null;
     // A target of 0, or one that isn't a number, has every decay bubble done.
     return target > 0 ? percent / target : Infinity;
 }
@@ -224,7 +232,7 @@ export function noteBubblePopup(actor) {
  * cost icons on screen) and would take currencies below 0, so every slot is checked here; a Particles row only buys
  * with particles, once the particle buy is open and affordable.
  */
-function buyable(menu, settings, target) {
+function buyable(menu, settings, target, linear) {
     const owned = ownedItems(menu);
     return [0, 1, 2, 3].flatMap((cauldron) =>
         bubbleRows(cauldron).flatMap((bubble) => {
@@ -232,7 +240,7 @@ function buyable(menu, settings, target) {
             // Level 0 is undiscovered: the menu doesn't let it be picked, so neither does this.
             if (!entry?.on || !(gga.CauldronInfo[cauldron][bubble] > 0)) return [];
             const data = readBubble(owned, cauldron, bubble);
-            const done = progress(data, target, entry.stopAt);
+            const done = progress(data, entry.stopAt, target, linear);
             if (done === null || done >= 1) return [];
             const particles = entry.pay === "particles";
             const affordable = particles
@@ -263,23 +271,25 @@ export const startBubbles = () => {
 
 /** One tick: raise what qualifies, the bubble furthest behind first, re-reading after every buy. */
 export function runBubbles() {
-    const { bubbles: items, bubblesTarget: target } = cheatConfig.automation;
+    const { bubbles: items, bubblesTarget: target, bubblesLinearLevel: linear } = cheatConfig.automation;
     if (!items.some((entry) => entry.on) || waiting()) return;
     const settings = new Map(items.map((entry) => [String(entry.id), entry]));
     onBubblesTab((menu) =>
         buyCheapestFirst(
-            () => buyable(menu, settings, targetOf(target)),
+            () => buyable(menu, settings, targetOf(target), linearOf(linear)),
             () => Infinity
         )
     );
 }
 
 export function bubblesStatus() {
-    const { bubbles: items, bubblesTarget: target } = cheatConfig.automation;
+    const { bubbles: items, bubblesTarget: target, bubblesLinearLevel: linear } = cheatConfig.automation;
     const on = items.filter((entry) => entry.on).length;
     if (!on) return "No bubble is switched on";
     const wait = waiting();
     if (wait) return wait;
-    const raising = `Raising ${on === 1 ? "1 bubble" : `${on} bubbles`} to ${targetOf(target)}%`;
+    const level = linearOf(linear);
+    const goals = `${targetOf(target)}%${level === null ? "" : ` or level ${level}`}`;
+    const raising = `Raising ${on === 1 ? "1 bubble" : `${on} bubbles`} to ${goals}`;
     return bought ? `${raising}; ${bought === 1 ? "1 level" : `${bought} levels`} since it started` : raising;
 }
