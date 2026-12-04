@@ -151,6 +151,7 @@ export const WORLDS = [
             "Masterclasses",
             "Shops",
             "Gem shop",
+            "Upgrade Vault",
         ],
     },
 ];

@@ -26,6 +26,12 @@ const VAULT = 30;
 const ARMORY = 70;
 
 const vaultMax = (index) => 10 + (index % 5) * 10;
+// Automation › Upgrade Vault: the first 24 upgrades unlocked (a vault total of 712 is past row 23's 680), each up to its
+// max; a level costs more the further down the vault it is.
+const VAULT_UNLOCKED = 24;
+const vaultLevels = upgradeLevels(VAULT, 2).map((lv, i) => (i < VAULT_UNLOCKED ? Math.min(lv, vaultMax(i)) : 0));
+const vaultBonus = (i) => 2 * vaultLevels[i];
+const vaultCost = (i) => Math.round(250 * 1.8 ** i * (1 + vaultLevels[i] / 10));
 // Account › Clickers › Automation › Bubba: costs climb by upgrade, the last few unlock with more meat made.
 const bubbaCost = (i) => Math.round(40 * 1.6 ** i);
 const bubbaUnlock = (i) => (i < 22 ? 0 : 10 ** (i - 16));
@@ -181,6 +187,8 @@ export default () => ({
         EquipmentMap: attireSlot(WORN[0]).EquipmentMap,
         CardPreset: [WORN_CARDS.slice()],
         FoodSlotsOwned: 4,
+        // The character in play's coins (the Upgrade Vault's currency).
+        Money: 48250000,
         CurrentMap: 0,
         ObolEquippedOrder: [
             ["ObolBronzePop", "Blank", "Blank", "LockedSparkle"],
@@ -207,7 +215,7 @@ export default () => ({
             WORN_CARDS.slice(),
             h({}),
         ],
-        UpgVault: upgradeLevels(VAULT, 2),
+        UpgVault: [...vaultLevels],
         // Bubba: [0] run values, [1] upgrades, [2] free upgrade levels, [3] traits, [4] dice, [5] smoked meats.
         Bubba: [
             list(20, (i) => (i < 2 ? 12500 * (i + 1) : i === 6 || i === 15 ? 2 : i % 4)),
@@ -322,6 +330,10 @@ export default () => ({
             VotingBonuszMulti: 1.25,
             MeritocBonuszMulti: 0.25,
             VaultUpgMaxLV: vaultMax,
+            VaultUpgCost: vaultCost,
+            VaultUpgUNLOCKED: VAULT_UNLOCKED,
+            VaultUpgTotal: 712,
+            VaultUpgBonus: vaultBonus,
             GrimoireUpgUNLOCKED: 24,
             GrimoireUpgCost: grimoireCost,
         },
