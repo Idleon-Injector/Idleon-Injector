@@ -1,7 +1,8 @@
-// Automation › Alchemy (#92, moved there in #249) on the fake game: Bubbles' switch and the page-wide target, then one section
-// per cauldron, each bubble with its bonus, level, % of max, next cost, what it pays with, a stop-at and a switch. A
-// change saves cheatConfig.automation.bubbles (a plain list) or bubblesTarget; switching a bubble on switches Bubbles
-// on; the tab reads the game again after every save.
+// Automation › Alchemy (#92, moved there in #249) on the fake game: Bubbles' switch, the page-wide target and level and
+// the tray above the tabs, then one tab per cauldron (Lumi, 2026-12-04), each bubble with its bonus, level, % of max,
+// next cost, what it pays with, a stop-at and a switch. A change saves cheatConfig.automation.bubbles (a plain list),
+// bubblesTarget or bubblesLinearLevel; switching a bubble on switches Bubbles on; the tab reads the game again after
+// every save.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -11,9 +12,9 @@ import { importRepo } from "./known-bugs/index.mjs";
 import { automationTabKit } from "./automation-tab-kit.mjs";
 
 const kit = await automationTabKit();
-const { text, byClass, sent, fileSent, selected, status, until } = kit;
+const { text, byClass, byTag, sent, fileSent, selected, status, until } = kit;
 const tab = (await importRepo("src/ui/pages/automation/alchemy/alchemy.js")).default.component();
-const row = (name) => kit.row(tab, name);
+const row = (name, root = tab) => kit.row(root, name);
 const notes = (name) => [...byClass(row(name), "automation-pick__detail")[0].childNodes].map(text);
 await until(() => row("Copper Spark"), "the tab to load");
 
@@ -66,14 +67,22 @@ const value = (node, column) =>
             ?.childNodes.at(-1)
     );
 
-test("one section per cauldron, each bubble with its bonus, level and % of max, and next cost", () => {
-    assert.deepEqual(byClass(tab, "account-section__title").map(text), [
-        "Settings",
-        "Power Cauldron",
-        "Quicc Cauldron",
-        "High-IQ Cauldron",
-        "Kazam Cauldron",
-    ]);
+test("one tab per cauldron, each bubble with its bonus, level and % of max, and next cost", () => {
+    assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Settings"]);
+    const head = byClass(tab, "tabbed-list__head").at(-1); // the first is the panel above the tabs
+    const panes = byClass(tab, "tabbed-list__body").at(-1);
+    assert.deepEqual(byTag(head, "button").map(text), ["Power", "Quicc", "High-IQ", "Kazam"]);
+    assert.ok(
+        panes.childNodes.every((pane) => byClass(pane, "automation-pick").length),
+        "a cauldron's bubbles in each"
+    );
+    // The settings and the tray sit above the tabs and cover every cauldron's bubbles.
+    assert.equal(byClass(head, "tabbed-list__tools").length, 0, "no tray under the tabs");
+    assert.equal(row("Target", panes), undefined);
+    assert.equal(
+        text(byClass(tab, "tabbed-list__tools-label")[0]),
+        `All ${byClass(panes, "automation-pick").length} bubbles`
+    );
     assert.equal(status(tab, "Bubbles"), "Off");
     assert.match(text(tab), /9 particles · 5 charges/, "beside the title");
     assert.equal(value(row("Copper Spark"), "Level"), "200");
@@ -82,7 +91,8 @@ test("one section per cauldron, each bubble with its bonus, level and % of max, 
     assert.deepEqual(notes("Mossy Pebble"), ["Next level 122 Grand Drift, 5 Water Droplets"]);
     assert.match(notes("Copper Spark")[0], /· not enough Lucky Whisker$/);
     assert.equal(value(row("Frost Fang"), "% of max"), "No max");
-    assert.equal(notes("Frost Fang")[0], "No max level: set a stop-at to raise it");
+    assert.equal(notes("Frost Fang")[0], "No max level: set a stop-at or the Level above");
+    assert.equal(String(kit.field(row("Level")).attributes.value ?? ""), "", "no level: empty");
     assert.equal(notes("Ember Bramble")[0], "Not discovered yet; it can be switched on ahead");
     assert.equal(String(kit.field(row("Target")).attributes.value), "90");
     assert.equal(selected(row("Copper Spark")), "Materials");
@@ -117,6 +127,20 @@ test("the target saves on Enter with one decimal; one out of range is refused at
     }
 });
 
+test("the level saves on Enter as a whole number, and empty saves none", async () => {
+    await kit.type(row("Level"), "300");
+    assert.equal(sent("bubblesLinearLevel"), 300);
+    assert.equal(fileSent("bubblesLinearLevel"), 300);
+    assert.match(notes("Frost Fang")[0], /^Next level /, "a bubble without a max now has a goal");
+    const before = kit.updates.length;
+    await kit.type(row("Level"), "99999999999999999999");
+    assert.equal(kit.updates.length, before, "a level too big to store isn't sent");
+    assert.match(text(row("Level")), /a whole number, or empty/);
+    await kit.type(row("Level"), "");
+    assert.equal(sent("bubblesLinearLevel"), null);
+    assert.equal(notes("Frost Fang")[0], "No max level: set a stop-at or the Level above");
+});
+
 test("a pay choice the game refuses reads back what the game holds and says why at the row", async () => {
     kit.fake.refuseNextUpdates = 1;
     await kit.choose(row("Mossy Pebble"), "pay with", 1);
@@ -129,6 +153,7 @@ test("Enable all switches every bubble on in one save; Disable all asks in the t
     await kit.button(tab, "Enable all").listeners.click({ preventDefault() {} });
     await kit.idle();
     assert.ok(sent("bubbles").length > 3 && sent("bubbles").every(({ on }) => on));
+    assert.equal(new Set(sent("bubbles").map(({ id }) => id.split(":")[0])).size, 4, "every cauldron's bubbles");
     await kit.askAndConfirm(tab, "Disable all", `Disable ${sent("bubbles").length} bubbles?`);
     assert.ok(sent("bubbles").every(({ on }) => !on));
     assert.ok(

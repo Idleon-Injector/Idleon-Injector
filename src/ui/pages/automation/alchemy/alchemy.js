@@ -1,13 +1,15 @@
 /**
- * Automation › Alchemy: which alchemy bubbles the bubble automation raises, with the game's own upgrade.
- * Bubbles that have a max rise to one page-wide target % of it, the one furthest behind first; bubbles without a max
- * need a stop-at level, which also caps any bubble. A row pays with its materials, or with particles once the
- * particle buy is open for it; the tray's All to switches what every shown bubble pays with. No "Save for it" and no
- * saving.
+ * Automation › Alchemy: which alchemy bubbles the bubble automation raises, with the game's own upgrade, the one
+ * furthest behind first. A row's stop-at wins: the bubble goes to that level. Without one, bubbles that have a max rise
+ * to one page-wide target % of it, and the others to one page-wide level (empty: not raised). A row pays with its
+ * materials, or with particles once the particle buy is open for it. No "Save for it" and no saving.
+ *
+ * One tab per cauldron (Power, Quicc, High-IQ, Kazam), as World 2 › Alchemy has. The settings and the tray above the
+ * tabs cover every cauldron: Enable all, Disable all and All to act on every bubble the top bar's search shows.
  *
  * Reads readComputed("automation", "bubbles") (each cauldron's bubbles with level, % of max, costs and particle
  * option) and saves cheatConfig.automation.bubbles (one { id: "cauldron:bubble", on, stopAt, pay } per bubble, pay
- * left out for materials) and cheatConfig.automation.bubblesTarget.
+ * left out for materials), cheatConfig.automation.bubblesTarget and bubblesLinearLevel (null: none).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -17,7 +19,6 @@ import { formatNumber } from "../../../utils/numberFormat.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
-    normalCase,
     createStaticRowReconciler,
     getOrCreateState,
 } from "../../../components/views/account/accountShared.js";
@@ -37,6 +38,13 @@ import { AccountSection } from "../../../components/views/account/components/Acc
 const { div, span } = van.tags;
 
 const CHEAT = "automation bubbles";
+// The game's four cauldrons, in its order (the read's cauldrons).
+const CAULDRONS = [
+    { id: "power", label: "Power" },
+    { id: "quicc", label: "Quicc" },
+    { id: "high-iq", label: "High-IQ" },
+    { id: "kazam", label: "Kazam" },
+];
 const PAY = {
     field: "pay",
     title: "Pay with",
@@ -67,8 +75,8 @@ const BubblesAutomationPage = () => {
     const ids = van.state([]);
     const bubbles = new Map(); // "cauldron:bubble" -> state of what the game read
     const particles = van.state(null);
-    const listNode = div();
-    const reconcile = createStaticRowReconciler(listNode);
+    const panes = CAULDRONS.map(() => div());
+    const reconcilers = panes.map((pane) => createStaticRowReconciler(pane));
 
     const BubbleRow = ({ id, name }) => {
         const item = picks.get(id);
@@ -96,8 +104,8 @@ const BubblesAutomationPage = () => {
                 span(() => {
                     if (!bubble.val.costs) return "";
                     if (!(bubble.val.level > 0)) return "Not discovered yet; it can be switched on ahead";
-                    if (bubble.val.percent === null && item.stopAt.val === null)
-                        return "No max level: set a stop-at to raise it";
+                    if (bubble.val.percent === null && item.stopAt.val === null && level.get().value.val === null)
+                        return "No max level: set a stop-at or the Level above";
                     return costText(bubble.val, pay.val);
                 }),
             ],
@@ -112,15 +120,13 @@ const BubblesAutomationPage = () => {
             const data = await readComputed("automation", "bubbles");
             picks.sync(automation.bubbles);
             target.sync(automation.bubblesTarget);
+            level.sync(automation.bubblesLinearLevel);
             particles.val = data.atoms ? { owned: data.particles, charges: data.charges } : null;
             const all = data.cauldrons.flatMap((cauldron) => cauldron.bubbles);
             for (const bubble of all) getOrCreateState(bubbles, bubble.id, {}).val = bubble;
-            reconcile(all.map(({ id }) => id).join("|"), () =>
-                data.cauldrons.map((cauldron) =>
-                    AccountSection({
-                        title: normalCase(cauldron.name).replace(/-iq /i, "-IQ "),
-                        body: cauldron.bubbles.map(({ id, name }) => BubbleRow({ id, name: cleanName(name) })),
-                    })
+            data.cauldrons.forEach(({ bubbles: list }, i) =>
+                reconcilers[i](list.map(({ id }) => id).join("|"), () =>
+                    list.map(({ id, name }) => BubbleRow({ id, name: cleanName(name) }))
                 )
             );
             ids.val = all.map(({ id }) => id);
@@ -136,6 +142,7 @@ const BubblesAutomationPage = () => {
         item: "a bubble",
     });
     const target = createAutomationSetting("bubblesTarget", { afterSave: tab.afterSave });
+    const level = createAutomationSetting("bubblesLinearLevel", { afterSave: tab.afterSave });
 
     const bulk = usePicksBulk({
         targets: () => [[picks, ids.val]],
@@ -181,14 +188,27 @@ const BubblesAutomationPage = () => {
                         title: "% of max",
                         mode: "float",
                         max: 99.9,
-                        detail: "Bubbles with a max rise to this %, the furthest behind first",
+                        detail: "Bubbles with a max rise to this %. A stop-at wins.",
+                        column: COLUMNS.stopAt,
+                    }),
+                    SettingRow({
+                        setting: level,
+                        name: "Level",
+                        title: "Level",
+                        max: Infinity,
+                        empty: "None",
+                        detail: "Bubbles without a max rise to this level. A stop-at wins.",
                         column: COLUMNS.stopAt,
                     }),
                 ],
             }),
-            COLUMNS.head("Bubble"),
-            listNode,
         ],
+        tabs: CAULDRONS.map(({ id, label }, i) => ({
+            id,
+            label,
+            columns: COLUMNS,
+            body: [COLUMNS.head("Bubble"), panes[i]],
+        })),
     });
 };
 
@@ -196,7 +216,8 @@ export default definePage({
     id: "automation.alchemy",
     world: "automation",
     system: "Alchemy",
-    description: "Alchemy bubbles raised with their own materials or particles, to a target % of their max.",
-    keywords: ["Bubbles", "Autobuy", "Auto buy", "Auto upgrade", "Alchemy", "Particles", "Stop at"],
+    description: "Alchemy bubbles raised with their own materials or particles, to a target % of their max or a level.",
+    keywords: ["Bubbles", "Autobuy", "Auto buy", "Auto upgrade", "Alchemy", "Particles", "Stop at", "Level"],
+    tabs: CAULDRONS,
     component: BubblesAutomationPage,
 });
