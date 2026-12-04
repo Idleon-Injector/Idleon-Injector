@@ -93,3 +93,17 @@ test("pet 0 gives only the game's value while the server checks it against the r
     game.returns.getServerVarLoad = () => 0;
     set("w1.companion", false);
 });
+
+test("showInGame: the game's tables already hold the shown pets' bonuses, and the readers answer them once", () => {
+    set("w1.companion");
+    cheatConfig.w1.companion.showInGame = true;
+    // The game built its tables from the shown list: pet 1 at Pets+.
+    game.returns._customBlock_Companions = (id) => (id === 1 ? 35 : 0);
+    game.returns._customBlock_CompLV2 = (id) => (id === 1 ? 1 : 0);
+    assert.deepEqual([bonus(1), plus(1)], [35, 1]);
+    cheatConfig.w1.companion.showInGame = false;
+    assert.deepEqual([bonus(1), plus(1)], [35, 1]);
+    game.returns._customBlock_Companions = (id) => (id === 1 ? 25 : 0);
+    game.returns._customBlock_CompLV2 = () => 0;
+    set("w1.companion", false);
+});

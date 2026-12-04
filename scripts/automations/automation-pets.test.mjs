@@ -334,3 +334,19 @@ test("one request at a time: a wish waits for the pull's pet, and a pull for the
     assert.deepEqual(calls, [5, 4]);
     await turnOff();
 });
+
+test("while the game's pet lists show the companion cheat's pets it pulls nothing and says why", async () => {
+    await fresh();
+    state.cheatState.w1.companion = true;
+    state.updateCheatConfig({ w1: { companion: { showInGame: true } } });
+    await turnOn();
+    tick();
+    assert.deepEqual(calls, []);
+    assert.equal(status(), "Off while the game shows the cheat's pets.");
+    // The option alone, with the cheat off, changes nothing.
+    state.cheatState.w1.companion = false;
+    tick();
+    assert.deepEqual(calls, [4]);
+    state.updateCheatConfig({ w1: { companion: { showInGame: false } } });
+    await turnOff();
+});

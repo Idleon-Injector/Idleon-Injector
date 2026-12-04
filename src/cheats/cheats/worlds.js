@@ -55,7 +55,13 @@ defineCheat({
             current: {
                 default: "",
                 description:
-                    "Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it",
+                    "Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it, or sets it while showInGame is on",
+            },
+            showInGame: {
+                default: false,
+                short: "Show in the pet menus",
+                description:
+                    "Show the cheat's pets in the game's pet menus (the Dog, the tourney) while the companion cheat is on. Off: your own pets. On: no free pet pulls",
             },
         },
         owl: {

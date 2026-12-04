@@ -107,7 +107,8 @@ exports.cheatConfig = {
         stampcost: (t) => t / 4, // Stamps: Upgrade costs. (lower is better)
         companion: {
             companions: "", // Comma-separated companion IDs. Bare IDs use Pets+; append :0 for normal or :1 for Pets+ (e.g., '0:0,1:1'). Empty means all pets at Pets+, 'none' means no pets
-            current: "", // Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it
+            current: "", // Pet ID that follows you while the companion cheat is on. Empty: your own. A pick in the game's pet menu empties it, or sets it while showInGame is on
+            showInGame: false, // Show the cheat's pets in the game's pet menus (the Dog, the tourney) while the companion cheat is on. Off: your own pets. On: no free pet pulls
         },
         owl: {
             OwlCost: (t) => t / 2, // Owl: Upgrade costs. (lower is better)
