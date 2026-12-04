@@ -232,6 +232,7 @@ const ALL_LABELS = [
     "Sneaking",
     "Summoning",
     "Tesseract",
+    "Upgrade Vault",
 ];
 const ALL_CHEATS = [
     "automation armory",
@@ -252,6 +253,7 @@ const ALL_CHEATS = [
     "automation sneaking",
     "automation summoning",
     "automation tesseract",
+    "automation vault",
 ];
 // A tray tool that asks: its first answer ("Disable them").
 const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click({});

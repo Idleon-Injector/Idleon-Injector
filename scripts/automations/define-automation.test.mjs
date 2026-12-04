@@ -120,6 +120,7 @@ test("the toggle cheat starts and stops its automation, which ticks only while o
             ["w6.automation.sneaking", false],
             ["w6.automation.summoning", false],
             ["classes.automation.tesseract", false],
+            ["account.automation.vault", false],
             ["fixture.steady", true],
             ["fixture.flaky", true],
             ["fixture.picky", false],
@@ -219,6 +220,7 @@ test("every automation's cheat is a command, and the folder holds the real ones"
             "w6.automation.sneaking",
             "w6.automation.summoning",
             "classes.automation.tesseract",
+            "account.automation.vault",
         ]
     );
 });
