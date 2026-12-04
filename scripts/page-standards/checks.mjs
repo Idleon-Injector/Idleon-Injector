@@ -424,7 +424,12 @@ export async function bulkBreaks(node, writes) {
                 }
             let scope = list;
             while (scope.parentNode && !has(scope, "tabbed-list")) scope = scope.parentNode;
-            const tools = byClass(has(scope, "tabbed-list") ? scope : node, "tabbed-list__tool-group")
+            // A panel beside the tabs (a ListPanel above them: Automation › Alchemy) covers every tab with its tray.
+            const above = has(scope, "tabbed-list")
+                ? (scope.parentNode?.childNodes ?? []).filter((el) => el !== scope && has(el, "no-tabs"))
+                : [];
+            const tools = [has(scope, "tabbed-list") ? scope : node, ...above]
+                .flatMap((root) => byClass(root, "tabbed-list__tool-group"))
                 .filter(shown)
                 .map((group) =>
                     elements(group)

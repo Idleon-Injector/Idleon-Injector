@@ -138,9 +138,10 @@ function listBreaks(list, state) {
     lineUp("the fields", (row) => row.field, ["left", "right"]);
     lineUp("the switches", (row) => row.toggle, ["left"]);
     lineUp("the opening rows' arrows", (row) => row.opener, ["right"]);
-    // A table's columns: rows with the same columns, and the head over them.
+    // A table's columns: rows with the same columns, and the head over them. Rows down to one cell (a list of settings
+    // folded on a phone: a switch, a field) are no table; the fields and switches rules above line them up.
     const widest = Math.max(0, ...list.rows.map((row) => row.cells.length));
-    const table = list.rows.filter((row) => row.cells.length === widest && widest > 0);
+    const table = list.rows.filter((row) => row.cells.length === widest && widest > 1);
     for (let i = 0; i < widest && table.length > 1; i++) {
         const want = usual(table.map((row) => row.cells[i].left));
         const off = table.find((row) => Math.abs(row.cells[i].left - want) > SLACK);

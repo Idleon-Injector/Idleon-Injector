@@ -949,7 +949,8 @@ export const PickRow = ({
 /**
  * A setting's row (see createAutomationSetting): its name, `detail` under it, and its field, which saves on Enter or
  * on leaving it, in column `column` of its list (a list's stop-at, so typed numbers line up). The value is a number
- * from 0 to `max`; `mode` "float" allows one decimal.
+ * from 0 to `max`; `mode` "float" allows one decimal. With `empty` (what the empty field says, "None") it may be left
+ * empty, saved as null.
  */
 export const SettingRow = ({
     setting,
@@ -960,14 +961,18 @@ export const SettingRow = ({
     max = 100,
     mode = "int",
     column = 0,
+    empty = null,
 }) => {
     const { value, draft } = setting.get(index);
-    const words =
-        mode === "float" ? `a number from 0 to ${max}, with one decimal at most` : `a whole number from 0 to ${max}`;
+    const range = max === Infinity ? "" : ` from 0 to ${max}`;
+    const number = mode === "float" ? `a number${range}, with one decimal at most` : `a whole number${range}`;
+    const words = empty === null ? number : `${number}, or empty`;
     const parse = (raw) => {
         const text = String(raw ?? "").trim();
+        if (text === "" && empty !== null) return null;
         const shape = mode === "float" ? /^\d+(\.\d)?$/ : /^\d+$/;
-        if (!shape.test(text) || Number(text) > max) throw new Error(words);
+        // A number too big to store exactly would be saved as a different one.
+        if (!shape.test(text) || !(Number(text) <= Math.min(max, Number.MAX_SAFE_INTEGER))) throw new Error(words);
         return Number(text);
     };
     const field = useQueuedField({
@@ -986,7 +991,16 @@ export const SettingRow = ({
             div(
                 { class: "value-cells" },
                 ...cellsBefore(column),
-                QueuedField({ field, draft, parse, title, ariaLabel: `${name} ${title.toLowerCase()}`, mode, max })
+                QueuedField({
+                    field,
+                    draft,
+                    parse,
+                    title,
+                    ariaLabel: `${name} ${title.toLowerCase()}`,
+                    placeholder: empty ?? "",
+                    mode,
+                    max,
+                })
             ),
         ],
     });
@@ -1142,7 +1156,8 @@ export const AutomationStats = (parts) =>
  * With `tabs` ([{ id, label, columns, bulk, body }]) the list is a TabbedList instead: each tab is its own table with
  * its own tools in the tray, and `activeId` (the open tab) lets the title's stats and line follow it. `page` (the page's
  * id) lets a link from a system's page open it on one tab (AutomationLink). A tab's `bulk` may be left out (Gem shop:
- * no tray). `wrap` lets a row of many tabs wrap on a narrow screen, as Farming's does.
+ * no tray). `wrap` lets a row of many tabs wrap on a narrow screen, as Farming's does. With tabs, the page's own `body`
+ * and `bulk` are a panel above them that covers every tab (Alchemy's settings and Enable all), as Stamps' gem shop is.
  */
 export const AutomationPage = ({
     title = "Automation",
@@ -1171,6 +1186,16 @@ export const AutomationPage = ({
             },
             ...toNodes(rows)
         );
+    const panel = () =>
+        ListPanel({
+            className: "automation-list",
+            // A page without bulk switches (Gem shop, Pets) has no tray, and its rows end the panel.
+            tools: bulk && ((_, ask) => bulk.tools(ask)),
+            toolsLabel: bulk && (() => bulk.label()),
+            // Above tabs it holds only the page's settings, and ends with them.
+            short: !bulk || Boolean(tabs),
+            body: table(columns, body),
+        });
     const list = tabs
         ? TabbedList({
               name,
@@ -1190,14 +1215,8 @@ export const AutomationPage = ({
               toolsOn: (open) => Boolean(tabs.find((tab) => tab.id === open)?.bulk),
               toolsLabel: (open) => tabs.find((tab) => tab.id === open.val)?.bulk?.label() ?? "",
           })
-        : ListPanel({
-              className: "automation-list",
-              // A page without bulk switches (Gem shop, Pets) has no tray, and its rows end the panel.
-              tools: bulk && ((_, ask) => bulk.tools(ask)),
-              toolsLabel: bulk && (() => bulk.label()),
-              short: !bulk,
-              body: table(columns, body),
-          });
+        : panel();
+    const above = tabs && (body || bulk) ? panel() : null;
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container automation-page",
         title,
@@ -1210,7 +1229,7 @@ export const AutomationPage = ({
         loadingText: `Reading ${what}`,
         errorTitle: `Couldn't read ${what}`,
         initialWrapperClass: "account-list",
-        body: div({ class: "account-list account-list--tabbed" }, list),
+        body: div({ class: "account-list account-list--tabbed" }, above, list),
     });
 };
 
