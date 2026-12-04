@@ -1,6 +1,6 @@
 // Automation › Pets on the fake game: the automation's switch, whose line says what it is doing as the Overview does
-// (Off while off, the next free pull while it waits for the timer); then a switch each for the free pet and the event
-// wish, and the free pet's box (the current set or Legacy), saved in cheatConfig.automation.pets.
+// (Off while off, the next free pull while it waits for the timer); then the free pet's switch and its box (the current
+// set or Legacy), saved in cheatConfig.automation.pets. An old config's event wish entry is neither shown nor in the way.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -11,20 +11,33 @@ const { text, byClass, status, until } = kit;
 // The game's free pull is 5 hours away.
 Object.assign(kit.game.firebase, {
     getFreeCompanionRemainingTime: () => 5 * 3600e3,
-    getFreeCompanionRemainingTimeDaily: () => 3600e3,
     getStorage: () => 0,
 });
 kit.gga.TimeAway = { h: { GlobalTime: 1e9 } };
+// A config from before the event wish went still holds its entry.
+await fetch("/api/config/update", {
+    method: "POST",
+    body: JSON.stringify({
+        cheatConfig: {
+            automation: {
+                pets: [
+                    { id: "daily", on: true },
+                    { id: "wish", on: true },
+                ],
+            },
+        },
+    }),
+});
 const page = (await importRepo("src/ui/pages/automation/pets/pets.js")).default;
 const tab = page.component();
 await until(() => kit.row(tab, "Pets"), "the tab to load");
 
-test("the automation's switch under Settings, off at first and saying Off; then the free pet and the event wish", () => {
+test("the automation's switch under Settings, off at first and saying Off; then the free pet, and no event wish", () => {
     assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Settings"]);
-    assert.ok(kit.row(tab, "Free pet") && kit.row(tab, "Event wish"));
-    assert.equal(byClass(tab, "automation-pick").length, 2);
+    assert.ok(kit.row(tab, "Free pet"));
+    assert.equal(kit.row(tab, "Event wish"), undefined);
+    assert.equal(byClass(tab, "automation-pick").length, 1);
     assert.equal(byClass(kit.row(tab, "Free pet"), "step-picker").length, 1, "the free pet has the box pick");
-    assert.equal(byClass(kit.row(tab, "Event wish"), "step-picker").length, 0);
     assert.equal(byClass(tab, "number-input").length, 0, "no stop-at");
     assert.equal(kit.running("automation pets"), false);
     assert.equal(status(tab, "Pets"), "Off");
@@ -56,15 +69,15 @@ test("the box pick saves Legacy, and the current set as no box", async () => {
     assert.equal(kit.sent("pets").find(({ id }) => id === "daily").box, undefined);
 });
 
-test("each pull has its own switch; switching one on switches Pets on too", async () => {
+test("the free pet has its own switch; switching it on switches Pets on too", async () => {
     assert.equal(kit.running("automation pets"), false);
-    await kit.flip(kit.row(tab, "Event wish"), false);
-    // Off is left out of the list, as on the other automation pages.
+    await kit.flip(kit.row(tab, "Free pet"), false);
+    // Off is left out of the list, as on the other automation pages; the old wish entry rides along untouched.
     assert.deepEqual(
         kit.sent("pets").map(({ id, on }) => [id, on]),
-        [["daily", true]]
+        [["wish", true]]
     );
-    await kit.flip(kit.row(tab, "Event wish"), true);
-    assert.equal(kit.sent("pets").find(({ id }) => id === "wish").on, true);
+    await kit.flip(kit.row(tab, "Free pet"), true);
+    assert.equal(kit.sent("pets").find(({ id }) => id === "daily").on, true);
     assert.equal(kit.running("automation pets"), true);
 });
