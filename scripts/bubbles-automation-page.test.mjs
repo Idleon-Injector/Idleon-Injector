@@ -53,6 +53,7 @@ test("Alchemy's tabs are Bubbles, Cauldrons, Vials and Sigils; its automation is
             ["Masterclasses", "automation.masterclasses"],
             ["Shops", "automation.shops"],
             ["Gem shop", "automation.gemshop"],
+            ["Upgrade Vault", "automation.vault"],
         ]
     );
 });
