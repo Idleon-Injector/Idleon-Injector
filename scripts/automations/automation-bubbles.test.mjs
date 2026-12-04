@@ -361,7 +361,7 @@ test("a decay bubble's stop-at above the target takes it past the target %", asy
     await cheat("automation bubbles", false);
 });
 
-test("without a stop-at, a bubble that has no max rises to the linear level; 0 never raises it", async () => {
+test("without a stop-at, a bubble that has no max rises to the linear level; 0 or no level never raises it", async () => {
     setGame();
     setBubbles([{ id: "0:2", on: true }], 90, 9);
     await cheat("automation bubbles", true);
@@ -372,12 +372,15 @@ test("without a stop-at, a bubble that has no max rises to the linear level; 0 n
     assert.equal(buys.length, 4, "nothing buys past the linear level");
     await cheat("automation bubbles", false);
 
-    setGame();
-    setBubbles([{ id: "0:2", on: true }], 90, 0);
-    await cheat("automation bubbles", true);
-    tick();
-    assert.deepEqual(buys, []);
-    await cheat("automation bubbles", false);
+    // Infinity would never be reached (CodeRabbit on #435): like -1 or a word, it isn't a level.
+    for (const linear of [0, Infinity, "Infinity", -1, "x"]) {
+        setGame();
+        setBubbles([{ id: "0:2", on: true }], 90, linear);
+        await cheat("automation bubbles", true);
+        tick();
+        assert.deepEqual(buys, [], `level ${String(linear)}`);
+        await cheat("automation bubbles", false);
+    }
 });
 
 test("a row's stop-at wins over the linear level, below it and above it", async () => {

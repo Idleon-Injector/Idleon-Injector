@@ -159,8 +159,12 @@ function waiting() {
 
 // The page-wide target: one decimal from 0 to 99.9 (a decay bubble never reaches 100%); anything else raises nothing.
 const targetOf = (target) => Math.min(Number(target), 99.9);
-// The page-wide level for bubbles without a max; null (empty) or anything that isn't a level raises none of them.
-const linearOf = (level) => (level === null || level === "" || !(Number(level) >= 0) ? null : Number(level));
+// The page-wide level for bubbles without a max; null (empty) or anything that isn't a level (Infinity, -1, "x") raises
+// none of them.
+const linearOf = (level) => {
+    const n = level === null || level === "" ? NaN : Number(level);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+};
 
 /** Bubbles per cauldron with their bonus text, level, % of max, costs and particle option, for the Automation tab. */
 export function getAutomationBubbles() {
