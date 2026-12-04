@@ -6,7 +6,7 @@ export const configDescriptions = {
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
     "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
     "cheatConfig.automation.pets":
-        'Automation: what Pets pulls, { id: "daily" or "wish", on }; the daily pull\'s box: "legacy" for Legacy, left out for the current set.',
+        'Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.',
     "cheatConfig.automation.refinery":
         'Automation: refinery salts whose full bars it claims, { id: "Refinery1", on }; the id is the salt\'s item code.',
     "cheatConfig.automation.gaming":

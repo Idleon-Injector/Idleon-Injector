@@ -31,7 +31,7 @@ defineCheat({
             message: "build switched-on W3 buildings and pay their salt, as the build button does",
         },
         { name: "cooking", message: "level switched-on kitchen upgrades with spices and meals with themselves" },
-        { name: "pets", message: "pull the daily free pet and the event wish when they're ready" },
+        { name: "pets", message: "pull the daily free pet when it's ready" },
         { name: "refinery", message: "claim the full bars of switched-on salts so they rank up" },
         { name: "gaming", message: "harvest a full garden, dig and buy switched-on Gaming upgrades with bits" },
         { name: "sneaking", message: "buy switched-on Ninja Knowledge upgrades with jade coins" },
@@ -48,14 +48,11 @@ defineCheat({
         },
     ],
     config: {
-        // Both on: switching Pets on pulls the daily free pet, which is what it's for.
+        // On: switching Pets on pulls the daily free pet, which is what it's for.
         pets: {
-            default: [
-                { id: "daily", on: true },
-                { id: "wish", on: true },
-            ],
+            default: [{ id: "daily", on: true }],
             description:
-                'Automation: what Pets pulls, { id: "daily" or "wish", on }; the daily pull\'s box: "legacy" for Legacy, left out for the current set.',
+                'Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.',
         },
         refinery: {
             default: [],

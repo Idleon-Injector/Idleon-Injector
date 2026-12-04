@@ -1,6 +1,6 @@
 // Automation, World 1 › Pets: "automation pets" pulls the daily free pet with the game's own freeCompanionBox once the
-// game's timer allows it, from the box picked on its page, and makes the free event wish during an event; each has its
-// own switch. It waits with pet storage full, in the pet room or the wish menu, and before a character is in game.
+// game's timer allows it, from the box picked on its page. It waits with pet storage full, in the pet room, and before a
+// character is in game. An old config's { id: "wish" } entry is ignored.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
@@ -22,27 +22,19 @@ const setGame = ({
     pets = 10,
     storage = 0,
     daily = 0,
-    wish = HOUR,
-    guarantee = 10,
-    event = false,
     box = null,
     gameBox = 0,
     pull = true,
-    wishes = true,
     map = 3,
-    menu = 0,
     scene = "Town",
 } = {}) => {
-    game = { pets: Array.from({ length: pets }, (_, i) => `${i % 5},0,0,0`), storage, daily, wish, guarantee, event };
+    game = { pets: Array.from({ length: pets }, (_, i) => `${i % 5},0,0,0`), storage, daily };
     calls.length = 0;
     context["com.stencyl.Engine"].engine.scene = { name: scene };
-    context["scripts.ActorEvents_345"]._customBlock_eventStatus = () => (game.event ? "On" : "NahOff");
     Object.assign(firebase, {
         getCompanionInfoMe: () => game.pets,
         getStorage: () => game.storage,
         getFreeCompanionRemainingTime: () => game.daily,
-        getFreeCompanionRemainingTimeDaily: () => game.wish,
-        getCompanionGuarantee: (box) => (box === 501 ? game.guarantee : 0),
         freeCompanionBox: (series) => calls.push(series),
     });
     Object.assign(gga.CustomLists.h, {
@@ -54,15 +46,15 @@ const setGame = ({
     ola[351] = gameBox;
     state.updateCheatConfig({
         automation: {
+            // The wish entry is an old config's: the event wish is gone, and it does nothing.
             pets: [
                 { id: "daily", on: pull, ...(box && { box }) },
-                { id: "wish", on: wishes },
+                { id: "wish", on: true },
             ],
         },
     });
     Object.assign(gga, {
         CurrentMap: map,
-        MenuType2: menu,
         OptionsListAccount: ola,
         TimeAway: { h: { GlobalTime: (clock += 7200) } },
         DNSM: { h: { CompanionBon: { h: { 1: 3 } }, CompanionLVz: { h: { 1: 0 } } } },
@@ -88,7 +80,7 @@ const turnOff = async () => {
 };
 // A fresh ready window: the timers move on once, so nothing sent in an earlier test still counts.
 const fresh = async (options) => {
-    setGame({ daily: HOUR, wish: HOUR });
+    setGame({ daily: HOUR });
     await turnOn();
     tick();
     await turnOff();
@@ -140,23 +132,13 @@ test("a ready pull goes once to the box picked on the page, whatever the game's 
     await turnOff();
 });
 
-test("with the free pet switched off it pulls nothing and says so; the wish still goes", async () => {
-    await fresh({ pull: false, wish: 0, event: true });
+test("with the free pet switched off it pulls nothing and says so, whatever an old wish entry says", async () => {
+    await fresh({ pull: false });
     await turnOn();
     tick();
-    assert.deepEqual(calls, [5]);
+    tick();
+    assert.deepEqual(calls, []);
     assert.equal(status(), "Free pet switched off.");
-    await turnOff();
-});
-
-test("with the event wish switched off only the free pet goes", async () => {
-    await fresh({ wishes: false, wish: 0, event: true });
-    await turnOn();
-    tick();
-    answer();
-    tick();
-    tick();
-    assert.deepEqual(calls, [4]);
     await turnOff();
 });
 
@@ -197,8 +179,8 @@ test("with pet storage full it waits and says so; storage counts at least 120", 
     await turnOff();
 });
 
-test("in the pet room, in the wish menu, or before a character is in game, a ready pull waits", async () => {
-    for (const place of [{ map: 41 }, { menu: 74 }, { scene: "PlayerSelect" }, { scene: "TitleScreen" }]) {
+test("in the pet room or before a character is in game, a ready pull waits", async () => {
+    for (const place of [{ map: 41 }, { scene: "PlayerSelect" }, { scene: "TitleScreen" }]) {
         await fresh(place);
         await turnOn();
         tick();
@@ -217,7 +199,7 @@ test("in the pet room, in the wish menu, or before a character is in game, a rea
 });
 
 test("before the pet data loads it pulls nothing", async () => {
-    await fresh({ daily: -1, wish: -1, event: true });
+    await fresh({ daily: -1 });
     await turnOn();
     tick();
     assert.deepEqual(calls, []);
@@ -288,50 +270,20 @@ test("a pulled pet gives its bonus at once, as the game's tables give it after a
     await turnOff();
 });
 
-test("the free event wish goes once during an event, not without one or at the guarantee's 80", async () => {
-    await fresh({ daily: HOUR, wish: 0, event: true });
-    await turnOn();
-    tick();
-    tick();
-    assert.deepEqual(calls, [5]);
-    await turnOff();
-
-    for (const gates of [{ event: false }, { guarantee: 80 }, { wish: 5 * MINUTE }, { pets: 120 }]) {
-        await fresh({ daily: HOUR, wish: 0, event: true, ...gates });
-        await turnOn();
-        tick();
-        assert.deepEqual(calls, [], JSON.stringify(gates));
-        await turnOff();
-    }
-});
-
-test("one request at a time: a wish waits for the pull's pet, and a pull for the wish's answer", async () => {
-    await fresh({ wish: 0, event: true });
+test("one request at a time: a request the server drops holds the next pull a minute at most", async () => {
+    await fresh();
     await turnOn();
     tick();
     assert.deepEqual(calls, [4]);
-    // The server is slow: the timer has moved on, the pet isn't in the list yet.
+    // The timer moves on, but no pet shows up in the list.
     game.daily = 23 * HOUR;
     tick();
-    assert.deepEqual(calls, [4], "the wish waits");
-    game.pets = [...game.pets, "47,0,0,0"];
-    tick();
-    assert.deepEqual(calls, [4, 5]);
-    assert.equal(status(), "Pulled Baby Boa 0m ago.");
-    await turnOff();
-
-    // A wish that gives no pet holds the next pull a minute at most.
-    await fresh({ daily: HOUR, wish: 0, event: true });
-    await turnOn();
-    tick();
-    assert.deepEqual(calls, [5]);
-    game.wish = 23 * HOUR;
     game.daily = 0;
     tick();
-    assert.deepEqual(calls, [5]);
+    assert.deepEqual(calls, [4], "the next pull waits for the first one's pet");
     later(2 * MINUTE);
     tick();
-    assert.deepEqual(calls, [5, 4]);
+    assert.deepEqual(calls, [4, 4]);
     await turnOff();
 });
 
