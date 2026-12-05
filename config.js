@@ -13,7 +13,7 @@ exports.cheatConfig = {
         pets: [{ id: "daily", on: true }], // Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.
         refinery: [], // Automation: refinery salts whose full bars it claims, { id: "Refinery1", on }; the id is the salt's item code.
         gaming: [], // Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        gamingSaving: 10, // Automation: while Gaming saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.
+        gamingSaving: 10, // Automation: while Gaming saves for an upgrade, the others are bought first while each costs at most this % of its price, then everything saves for it.
         gamingAutoHarvest: true, // Automation: while Gaming is open, harvest a full garden, leaving the plant types locked on the Mutation tab.
         gamingAutoDig: true, // Automation: while Gaming is open, dig once the shovel is ready.
         shops: [], // Automation: town shop items to buy, { id: "shop:item", on, stopAt }; stopAt is how many the chest should hold.
@@ -22,32 +22,32 @@ exports.cheatConfig = {
             { id: "8", on: false, save: true },
             { id: "4", on: false, save: true },
         ], // Automation: Orion upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        orionSaving: 10, // Automation: while Orion saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.
+        orionSaving: 10, // Automation: while Orion saves for an upgrade, the others are bought first while each costs at most this % of its price, then everything saves for it.
         poppy: [], // Automation: Poppy upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        poppySaving: 10, // Automation: while Poppy saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.
+        poppySaving: 10, // Automation: while Poppy saves for an upgrade, the others are bought first while each costs at most this % of its price, then everything saves for it.
         tarpit: [], // Automation: Tar Pit upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        tarpitSaving: 10, // Automation: while the Tar Pit saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.
+        tarpitSaving: 10, // Automation: while the Tar Pit saves for an upgrade, the others are bought first while each costs at most this % of its price, then everything saves for it.
         bubbles: [], // Automation: alchemy bubbles to raise, { id: "cauldron:bubble", on, stopAt, pay }; stopAt is the level it goes to, past the target % too; pay is "particles" or left out for materials.
         bubblesTarget: 90, // Automation: bubbles that have a max are raised to this % of it (0 to 99.9).
         bubblesLinearLevel: null, // Automation: bubbles without a max are raised to this level; null raises none. A bubble's own stopAt wins over this and the target %.
         construction: [], // Automation: W3 buildings to build, { id, on, stopAt, save }; id is the building (0-8 buildings, 9-17 towers, 18-26 shrines), save true is "Save for it". Empty slots take saved-for buildings first, then the rest, the closest to done first, up to stopAt; the 8th slot stays free once it feeds the Menagerie jelly.
         kitchens: [], // Automation: kitchen upgrades to level, { id: 3 * kitchen + slot (0 Speed, 1 Fire, 2 Luck), on, stopAt, save }; save true is "Save for it".
-        kitchenSaving: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10], // Automation: per spice, while the kitchens save for an upgrade, the other kitchen upgrades may spend this % of its cost first, then everything saves for it.
+        kitchenSaving: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10], // Automation: per spice, while the kitchens save for an upgrade, the other kitchen upgrades are bought first while each costs at most this % of its price, then everything saves for it.
         meals: [], // Automation: meals to level with their own quantity, { id: meal index, on, stopAt }.
         sneaking: [], // Automation: Ninja Knowledge upgrades to buy with jade, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        sneakingSaving: 10, // Automation: while Sneaking saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.
+        sneakingSaving: 10, // Automation: while Sneaking saves for an upgrade, the others are bought first while each costs at most this % of its price, then everything saves for it.
         summoning: [], // Automation: summoning upgrades to buy, { id: "upgrade index", on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        summoningSaving: [10, 10, 10, 10, 10, 10, 10, 10], // Automation: per essence colour, while summoning saves for an upgrade, the other summoning upgrades may spend this % of its cost first, then everything saves for it.
+        summoningSaving: [10, 10, 10, 10, 10, 10, 10, 10], // Automation: per essence colour, while summoning saves for an upgrade, the other summoning upgrades are bought first while each costs at most this % of its price, then everything saves for it.
         bubba: [], // Automation: Bubba upgrades to buy with meat, { id, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        bubbaSaving: 10, // Automation: while Bubba saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.
+        bubbaSaving: 10, // Automation: while Bubba saves for an upgrade, the others are bought first while each costs at most this % of its price, then everything saves for it.
         grimoire: [], // Automation: Grimoire upgrades to buy with bones, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        grimoireSaving: 10, // Automation: while a bone type saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.
+        grimoireSaving: 10, // Automation: while a bone type saves for an upgrade, the other upgrades are bought first while each costs at most this % of its price, then everything saves for it.
         compass: [], // Automation: Compass upgrades to buy with dust, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it". Only upgrades the Compass shows are bought.
-        compassSaving: 10, // Automation: while a dust saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.
+        compassSaving: 10, // Automation: while a dust saves for an upgrade, the other upgrades are bought first while each costs at most this % of its price, then everything saves for it.
         tesseract: [], // Automation: Tesseract upgrades to buy with tachyons, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        tesseractSaving: 10, // Automation: while a tachyon saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.
+        tesseractSaving: 10, // Automation: while a tachyon saves for an upgrade, the other upgrades are bought first while each costs at most this % of its price, then everything saves for it.
         armory: [], // Automation: Royal Armory upgrades to buy with royal resources, { id: upgrade, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        armorySaving: 10, // Automation: while a royal resource saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.
+        armorySaving: 10, // Automation: while a royal resource saves for an upgrade, the other upgrades are bought first while each costs at most this % of its price, then everything saves for it.
         statues: [], // Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.
         vault: [], // Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.
     },

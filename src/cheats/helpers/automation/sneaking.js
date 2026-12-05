@@ -90,7 +90,7 @@ export const startSneaking = () => {
 
 export function runSneaking() {
     if (inMap() && knowledgeOpen())
-        buyCheapestFirst(buyable, () => gga.Ninja[102][1], cheatConfig.automation.sneakingSaving, "sneaking");
+        buyCheapestFirst(buyable, () => gga.Ninja[102][1], cheatConfig.automation.sneakingSaving);
 }
 
 export function sneakingStatus() {

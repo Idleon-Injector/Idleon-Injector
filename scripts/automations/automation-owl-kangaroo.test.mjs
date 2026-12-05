@@ -201,7 +201,7 @@ test("a locked upgrade switched on ahead waits until the run has produced enough
     await cheat("automation orion", false);
 });
 
-test("saved-for upgrades are saved for cheapest first; meanwhile the others spend only saving% of the goal", async () => {
+test("saved-for upgrades are saved for cheapest first; meanwhile the others go first up to saving% of the goal's price", async () => {
     setGame();
     gga.OptionsListAccount[263] = 1e6;
     gga.OptionsListAccount[253] = 395;
@@ -209,10 +209,10 @@ test("saved-for upgrades are saved for cheapest first; meanwhile the others spen
     configure({ orion: [on(4, { save: true }), on(8, { save: true }), on(0)], orionSaving: 10 });
     await cheat("automation orion", true);
     mock.timers.tick(1000);
-    // Saving 10% of the 400 restart: the others may spend 40, so 10 and 20 buy and 30 waits.
-    assert.deepEqual(events, ["a0", "a0"]);
-    assert.equal(gga.OptionsListAccount[253], 365);
-    assert.equal(entry("orion").status, "Saving for Feather Restart (400); 2 levels bought since it started");
+    // Saving at 10% of the 400 restart: the cap is 40, so 10, 20, 30 and 40 buy and 50 waits.
+    assert.deepEqual(events, ["a0", "a0", "a0", "a0"]);
+    assert.equal(gga.OptionsListAccount[253], 295);
+    assert.equal(entry("orion").status, "Saving for Feather Restart (400); 4 levels bought since it started");
 
     gga.OptionsListAccount[253] = 400;
     mock.timers.tick(1000);
@@ -222,7 +222,8 @@ test("saved-for upgrades are saved for cheapest first; meanwhile the others spen
     events.length = 0;
     gga.OptionsListAccount[253] = 5000;
     mock.timers.tick(1000);
-    assert.equal(events[0], "a4", "the cheapest saved-for upgrade goes before cheaper others");
+    assert.equal(events[0], "a0", "others within the cap go first, even with the goal affordable");
+    assert.ok(events.includes("a4"), "then the goal buys");
 
     // The goal's cost reads the way the game writes numbers.
     gga.OptionsListAccount[253] = 0;
