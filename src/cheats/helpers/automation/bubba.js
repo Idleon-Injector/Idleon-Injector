@@ -42,8 +42,17 @@ const clearSealArt = () => {
 const buy = (i) => {
     const before = gga.Bubba[1][i];
     const ui = seal();
-    ui._TRIGGEREDtext = `Z${i}`;
-    ui._customEvent_Bubbathings();
+    // Open Gift's happiness gift bounces Bubba's figure in the menu (_GenINFO[153]), which only exists while the menu
+    // is open (0 otherwise): with it closed, the event threw there and skipped the gifts after it. A stand-in takes
+    // the bounce; the slot gets its own value back at once, since closing the menu recycles whatever is in it.
+    const figure = ui._GenINFO[153];
+    if (typeof figure?.growTo !== "function") ui._GenINFO[153] = { growTo() {} };
+    try {
+        ui._TRIGGEREDtext = `Z${i}`;
+        ui._customEvent_Bubbathings();
+    } finally {
+        ui._GenINFO[153] = figure;
+    }
     clearSealArt();
     // Meat income reads a cached level total that only refreshes while the menu is open.
     bubbastuff("TotalQTYofLVs", 0, 99);
