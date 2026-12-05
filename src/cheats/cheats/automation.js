@@ -46,6 +46,7 @@ defineCheat({
             message:
                 "buy switched-on Royal Armory upgrades with royal resources and roll switched-on statues with parchments",
         },
+        { name: "traps", message: "claim done critter traps with Eagle Eye while a Wind Walker is in play" },
     ],
     config: {
         // On: switching Pets on pulls the daily free pet, which is what it's for.
@@ -198,6 +199,11 @@ defineCheat({
             default: [],
             description:
                 "Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.",
+        },
+        trapsMinReady: {
+            default: 1,
+            description:
+                "Automation: Critter Traps casts Eagle Eye once at least this many traps, across all characters, are done.",
         },
     },
 });

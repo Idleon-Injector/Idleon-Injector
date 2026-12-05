@@ -50,6 +50,7 @@ exports.cheatConfig = {
         armorySaving: 10, // Automation: while a royal resource saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.
         statues: [], // Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.
         vault: [], // Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.
+        trapsMinReady: 1, // Automation: Critter Traps casts Eagle Eye once at least this many traps, across all characters, are done.
     },
     godlike: {
         respawn: (t) => Math.min(t, 1), // Mob respawn time (lower is faster)
