@@ -1820,6 +1820,23 @@ test("round 6: a switch that may have applied shows Unknown, even over an older 
     await until(() => statusOf(shops) === "Off", "a read that works to show it again");
 });
 
+// Lumi 2026-12-05: one Open Gift error hid Bubba's "Saving for Fun Gifts", so Bubba looked stuck.
+test("a tick error follows what the automation is doing instead of hiding it", async () => {
+    await ui.switchAutomation("automation shops", true);
+    try {
+        await button(shops, "Refresh").listeners.click({ preventDefault() {} });
+        await until(() => !["Off", ""].includes(statusOf(shops)), "the tab to read Shops on");
+        const doing = statusOf(shops);
+        shopsTickError = "the shop closed";
+        await button(shops, "Refresh").listeners.click({ preventDefault() {} });
+        await until(() => /the shop closed/.test(statusOf(shops)), "the tab to read Shops with its tick error");
+        assert.equal(statusOf(shops), `${doing.replace(/\.$/, "")}. Last error: the shop closed`);
+    } finally {
+        shopsTickError = null;
+        await ui.switchAutomation("automation shops", false);
+    }
+});
+
 // The local review of 45299ae.
 test("local review: a picks save changes the server's settings, not config.js's defaults", async () => {
     const picks = await freshPicks();
