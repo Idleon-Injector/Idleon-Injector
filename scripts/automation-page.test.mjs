@@ -232,6 +232,7 @@ const ALL_LABELS = [
     "Sneaking",
     "Summoning",
     "Tesseract",
+    "Critter Traps",
     "Upgrade Vault",
 ];
 const ALL_CHEATS = [
@@ -253,6 +254,7 @@ const ALL_CHEATS = [
     "automation sneaking",
     "automation summoning",
     "automation tesseract",
+    "automation traps",
     "automation vault",
 ];
 // A tray tool that asks: its first answer ("Disable them").
