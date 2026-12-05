@@ -152,10 +152,10 @@ test("a buy Bubba's event refuses isn't counted as bought", async () => {
     await cheat("automation bubba", false);
 });
 
-test("an affordable saved-for upgrade goes first; while saving for one, the others spend only saving% of it", async () => {
+test("while saving for an upgrade, the others go first up to saving% of its price, then the goal", async () => {
     setBubbaGame();
     gga.Bubba[0][0] = 45;
-    // Saved for: Smoker (40) beats the cheaper Meat Slicer (10).
+    // Saved for: Smoker (40). At 10% the cap is 4, so Meat Slicer (10) waits and Smoker goes first.
     setBubba([
         { id: "0", on: true },
         { id: "3", on: true, save: true },
@@ -164,7 +164,7 @@ test("an affordable saved-for upgrade goes first; while saving for one, the othe
     mock.timers.tick(1000);
     assert.deepEqual(levels(), [0, 0, 0, 1, 0], "saved-for first; the 5 left can't reach the 10");
 
-    // Smoker is now 80; at 10% the others may spend 8 of it, so Meat Slicer (10) waits.
+    // Smoker is now 80; at 10% the cap is 8, so Meat Slicer (10) still waits.
     gga.Bubba[0][0] = 70;
     const items = [
         { id: "0", on: true },
@@ -175,16 +175,17 @@ test("an affordable saved-for upgrade goes first; while saving for one, the othe
     assert.deepEqual(levels(), [0, 0, 0, 1, 0], "70 saves for the 80 goal");
     assert.equal(bubba().status, "Saving for Smoker; 1 level bought since it started");
 
-    // At 50% the others may spend 40 in all: Meat Slicer's 10 and 20 buy, and its 30 would pass the 40.
+    // At 50% the cap is 40: Meat Slicer's 10, 20 and 30 buy; its 40 waits for the money.
     setBubba(items, 50);
     mock.timers.tick(1000);
-    assert.deepEqual(levels(), [2, 0, 0, 1, 0]);
-    assert.equal(gga.Bubba[0][0], 40);
+    assert.deepEqual(levels(), [3, 0, 0, 1, 0]);
+    assert.equal(gga.Bubba[0][0], 10);
 
-    // The goal buys once affordable.
-    gga.Bubba[0][0] = 80;
+    // Meat Slicer's 40 is still within the cap, so it goes first; then its 50 is over, and the goal buys.
+    gga.Bubba[0][0] = 120;
     mock.timers.tick(1000);
-    assert.equal(levels()[3], 2);
+    assert.deepEqual(levels(), [4, 0, 0, 2, 0]);
+    assert.equal(gga.Bubba[0][0], 0);
     await cheat("automation bubba", false);
 });
 

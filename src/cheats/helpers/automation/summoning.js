@@ -152,8 +152,7 @@ export function runSummoning() {
         const buys = buyCheapestFirst(
             () => (items = buyable(colour)),
             () => gga.Summon[2][colour],
-            saving(colour),
-            `summoning${colour}`
+            saving(colour)
         );
         // At the 100-buy cap, items is the list from before the last buy, so it can't say what the colour needs.
         gates[colour] =
@@ -161,7 +160,7 @@ export function runSummoning() {
                 ? undefined
                 : {
                       ...boardNow(colour, lore),
-                      needed: moneyToBuy(items, saving(colour), `summoning${colour}`),
+                      needed: moneyToBuy(items, saving(colour)),
                       scannedAt: now,
                   };
     });
