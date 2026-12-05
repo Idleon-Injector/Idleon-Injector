@@ -18,6 +18,7 @@ const slots = (...traps) => Array.from({ length: 8 }, (_, i) => traps[i] ?? EMPT
 const claims = [];
 let menu;
 let dungeon;
+let mpBoost; // the Holes MPcostboost the game multiplies every mana cost by
 const setGame = ({
     characterClass = 29,
     eagleEye = 5,
@@ -66,6 +67,8 @@ const setGame = ({
         PlayerMP: mp,
     });
     context["scripts.ActorEvents_345"]._customBlock_Dungon = () => dungeon;
+    mpBoost = 1;
+    context["scripts.ActorEvents_579"]._customBlock_Holes = (name) => (name === "MPcostboost" ? mpBoost : 0);
 };
 // The game's side of a cast: the attack queue casts the selected talent next frame, and 310 opens the trap menu.
 const castLands = () => {
@@ -151,6 +154,8 @@ test("it waits for the cooldown, the mana, closed menus and enough done traps", 
     for (const [change, waiting] of [
         [() => (gga.AttackCooldowns.h[310] = 3), "Eagle Eye's cooldown"],
         [() => (gga.PlayerMP = 1), "mana"],
+        // On map 216 Eagle Eye's 2 MP can cost 4.28.
+        [() => ((gga.PlayerMP = 3), (mpBoost = 2.14)), "mana"],
         [() => (gga.MenuType2 = 45), "a closed menu"],
         [() => (gga.MenuType = 2), "a closed menu"],
         [() => (gga.AttackQueue = 0.5), "the current attack"],

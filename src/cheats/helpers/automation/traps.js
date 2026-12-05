@@ -62,7 +62,9 @@ function castWait() {
     if ((gga.MenuType !== 0 && gga.MenuType !== 6) || gga.MenuType2 !== 0) return "a closed menu";
     if (gga.AttackSelected !== -1 || Number(gga.AttackQueue) !== 0) return "the current attack";
     if (Number(gga.AttackCooldowns.h[EAGLE_EYE]) > 0) return "Eagle Eye's cooldown";
-    if (Number(gga.PlayerMP) < Number(gga.AttackMoveGET.h.EAGLE_EYE.h.manaCost)) return "mana";
+    // The game takes manaCost times the Holes MPcostboost when it casts, without checking the mana again.
+    const cost = events(579)._customBlock_Holes("MPcostboost", 0, 0) * Number(gga.AttackMoveGET.h.EAGLE_EYE.h.manaCost);
+    if (Number(gga.PlayerMP) < cost) return "mana";
     return null;
 }
 
