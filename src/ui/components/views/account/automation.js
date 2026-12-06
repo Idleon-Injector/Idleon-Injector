@@ -804,7 +804,7 @@ export const automationColumns = ({ values = [], selects = [], save = false, sto
             typeof value === "string" ? [value, "5.75rem", "number"] : [value.name, value.width, "number"]
         ),
         ...selects.map(({ title }) => [title, "12rem", "steps"]),
-        // A list whose items have no limit (Refinery's salts) has no stop-at column: `stopAt` null.
+        // A list whose items have no limit (Pets' free pet) has no stop-at column: `stopAt` null.
         ...(stopAt === null ? [] : [[stopAt, "9.5rem", "field"]]),
         ...(save ? [["Save for it", "5.5rem", "switch"]] : []),
         ["On", "2.75rem", "switch"],
