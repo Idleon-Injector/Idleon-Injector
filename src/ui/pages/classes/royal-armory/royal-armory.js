@@ -810,8 +810,10 @@ const OutpostsTab = ({ pending, reload }) => {
                         e.preventDefault();
                         const focused = document.activeElement === clear;
                         await applyValue({ kills: cap.val });
-                        // Pressed from the keyboard, focus moves to the kills before the full line hides the button.
-                        if (focused && kills.val >= cap.val) node.querySelector("input")?.focus();
+                        // Pressed from the keyboard, focus moves to the kills before the full line hides the button,
+                        // unless the player moved focus elsewhere while the save ran.
+                        const stillHere = [clear, document.body].includes(document.activeElement);
+                        if (focused && stillHere && kills.val >= cap.val) node.querySelector("input")?.focus();
                     },
                 });
                 return div(
