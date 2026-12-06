@@ -143,7 +143,7 @@ export const startGaming = () => {
 
 export function runGaming() {
     if (!inMap()) return;
-    buyCheapestFirst(buyable, () => Number(gga.Gaming[0]), cheatConfig.automation.gamingSaving, "gaming");
+    buyCheapestFirst(buyable, () => Number(gga.Gaming[0]), cheatConfig.automation.gamingSaving);
     const station = openStation();
     if (!station) return;
     if (cheatConfig.automation.gamingAutoHarvest) harvest(station);

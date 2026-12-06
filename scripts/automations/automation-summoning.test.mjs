@@ -521,18 +521,18 @@ test("a saved goal finished by the 100th buy of a tick doesn't hold up the next 
     const { summon } = setBoard();
     const real = summon._customBlock_Summoning;
     summon._customBlock_Summoning = (kind, i, ...rest) =>
-        kind === "UpgCost" && (i === 1 || i === 5) ? (i === 5 ? 100 : 1) : real(kind, i, ...rest);
+        kind === "UpgCost" && (i === 1 || i === 5) ? (i === 5 ? 100 : 20) : real(kind, i, ...rest);
     gga.Summon[0][70] = 1; // opens Filler_5
-    gga.Summon[2][WHITE] = 10001;
+    gga.Summon[2][WHITE] = 10020;
     setPicks([
         { id: "5", on: true, save: true, stopAt: 100 }, // the goal, 100 each, bought 100 times
-        { id: "1", on: true }, // 1, waits behind the goal
+        { id: "1", on: true }, // 20, over the 10% cap of 10, waits behind the goal
     ]);
     await cheat("automation summoning", true);
     second();
-    assert.deepEqual([gga.Summon[0][5], gga.Summon[0][1], gga.Summon[2][WHITE]], [100, 0, 1]);
+    assert.deepEqual([gga.Summon[0][5], gga.Summon[0][1], gga.Summon[2][WHITE]], [100, 0, 20]);
     second();
-    assert.equal(gga.Summon[0][1], 1, "the 1 left buys Cheap_Seed on the next tick");
+    assert.equal(gga.Summon[0][1], 1, "the 20 left buys Cheap_Seed on the next tick");
     await cheat("automation summoning", false);
 });
 

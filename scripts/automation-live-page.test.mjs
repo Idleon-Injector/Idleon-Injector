@@ -56,8 +56,8 @@ const orionOff = async () => {
 };
 
 test("the saving % says what the others may spend of the goal", () => {
-    assert.equal(automation.SAVING_DETAIL, "Others may spend this much of the goal first");
-    assert.match(text(row(page, "While saving")), /Others may spend this much of the goal first/);
+    assert.equal(automation.SAVING_DETAIL, "Others are bought first up to this % of the goal's price");
+    assert.match(text(row(page, "While saving")), /Others are bought first up to this % of the goal's price/);
 });
 
 test("an upgrade switched on while Orion is off turns Orion on, and Orion's row says why", async () => {

@@ -12,7 +12,7 @@ export const configDescriptions = {
     "cheatConfig.automation.gaming":
         'Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.gamingSaving":
-        "Automation: while Gaming saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.",
+        "Automation: while Gaming saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.gamingAutoHarvest":
         "Automation: while Gaming is open, harvest a full garden, leaving the plant types locked on the Mutation tab.",
     "cheatConfig.automation.gamingAutoDig": "Automation: while Gaming is open, dig once the shovel is ready.",
@@ -23,15 +23,15 @@ export const configDescriptions = {
     "cheatConfig.automation.orion":
         'Automation: Orion upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.orionSaving":
-        "Automation: while Orion saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.",
+        "Automation: while Orion saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.poppy":
         'Automation: Poppy upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.poppySaving":
-        "Automation: while Poppy saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.",
+        "Automation: while Poppy saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.tarpit":
         'Automation: Tar Pit upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.tarpitSaving":
-        "Automation: while the Tar Pit saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.",
+        "Automation: while the Tar Pit saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.bubbles":
         'Automation: alchemy bubbles to raise, { id: "cauldron:bubble", on, stopAt, pay }; stopAt is the level it goes to, past the target % too; pay is "particles" or left out for materials.',
     "cheatConfig.automation.bubblesTarget":
@@ -43,37 +43,37 @@ export const configDescriptions = {
     "cheatConfig.automation.kitchens":
         'Automation: kitchen upgrades to level, { id: 3 * kitchen + slot (0 Speed, 1 Fire, 2 Luck), on, stopAt, save }; save true is "Save for it".',
     "cheatConfig.automation.kitchenSaving":
-        "Automation: per spice, while the kitchens save for an upgrade, the other kitchen upgrades may spend this % of its cost first, then everything saves for it.",
+        "Automation: per spice, while the kitchens save for an upgrade, the other kitchen upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.meals":
         "Automation: meals to level with their own quantity, { id: meal index, on, stopAt }.",
     "cheatConfig.automation.sneaking":
         'Automation: Ninja Knowledge upgrades to buy with jade, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.sneakingSaving":
-        "Automation: while Sneaking saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.",
+        "Automation: while Sneaking saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.summoning":
         'Automation: summoning upgrades to buy, { id: "upgrade index", on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.summoningSaving":
-        "Automation: per essence colour, while summoning saves for an upgrade, the other summoning upgrades may spend this % of its cost first, then everything saves for it.",
+        "Automation: per essence colour, while summoning saves for an upgrade, the other summoning upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.bubba":
         'Automation: Bubba upgrades to buy with meat, { id, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.bubbaSaving":
-        "Automation: while Bubba saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.",
+        "Automation: while Bubba saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.grimoire":
         'Automation: Grimoire upgrades to buy with bones, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.grimoireSaving":
-        "Automation: while a bone type saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
+        "Automation: while a bone type saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.compass":
         'Automation: Compass upgrades to buy with dust, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it". Only upgrades the Compass shows are bought.',
     "cheatConfig.automation.compassSaving":
-        "Automation: while a dust saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
+        "Automation: while a dust saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.tesseract":
         'Automation: Tesseract upgrades to buy with tachyons, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.tesseractSaving":
-        "Automation: while a tachyon saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
+        "Automation: while a tachyon saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.armory":
         'Automation: Royal Armory upgrades to buy with royal resources, { id: upgrade, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.armorySaving":
-        "Automation: while a royal resource saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
+        "Automation: while a royal resource saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.statues":
         "Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.",
     "cheatConfig.automation.vault":

@@ -12,7 +12,7 @@ import { defineCheat } from "../core/registration.js";
 const SAVE = 'save true is "Save for it"';
 const saving = (what) => ({
     default: 10,
-    description: `Automation: while ${what} saves for an upgrade, the others may spend this % of its cost first, then everything saves for it.`,
+    description: `Automation: while ${what} saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.`,
 });
 
 defineCheat({
@@ -127,7 +127,7 @@ defineCheat({
         kitchenSaving: {
             default: Array(21).fill(10),
             description:
-                "Automation: per spice, while the kitchens save for an upgrade, the other kitchen upgrades may spend this % of its cost first, then everything saves for it.",
+                "Automation: per spice, while the kitchens save for an upgrade, the other kitchen upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
         },
         meals: {
             default: [],
@@ -147,7 +147,7 @@ defineCheat({
         summoningSaving: {
             default: Array(8).fill(10),
             description:
-                "Automation: per essence colour, while summoning saves for an upgrade, the other summoning upgrades may spend this % of its cost first, then everything saves for it.",
+                "Automation: per essence colour, while summoning saves for an upgrade, the other summoning upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
         },
         bubba: {
             default: [],
@@ -161,7 +161,7 @@ defineCheat({
         grimoireSaving: {
             default: 10,
             description:
-                "Automation: while a bone type saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
+                "Automation: while a bone type saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
         },
         compass: {
             default: [],
@@ -170,7 +170,7 @@ defineCheat({
         compassSaving: {
             default: 10,
             description:
-                "Automation: while a dust saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
+                "Automation: while a dust saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
         },
         tesseract: {
             default: [],
@@ -179,7 +179,7 @@ defineCheat({
         tesseractSaving: {
             default: 10,
             description:
-                "Automation: while a tachyon saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
+                "Automation: while a tachyon saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
         },
         armory: {
             default: [],
@@ -188,7 +188,7 @@ defineCheat({
         armorySaving: {
             default: 10,
             description:
-                "Automation: while a royal resource saves for an upgrade, the other upgrades may spend this % of its cost first, then everything saves for it.",
+                "Automation: while a royal resource saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
         },
         statues: {
             default: [],
