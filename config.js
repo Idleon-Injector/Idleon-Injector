@@ -85,6 +85,9 @@ exports.cheatConfig = {
         plunderous: {
             allcharacters: false, // Enables plunderous mob bonuses for all characters
         },
+        dungeonx20: {
+            free: false, // Dungeon x20 runs cost no passes. Off: each run costs 20 passes, like the real x20 run
+        },
         arcade: {
             ArcadeCost: (t) => 0, // Arcade Shop costs. (lower is better)
         },
