@@ -78,6 +78,8 @@ export const configDescriptions = {
         "Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.",
     "cheatConfig.automation.vault":
         "Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.",
+    "cheatConfig.automation.trapsMinReady":
+        "Automation: Critter Traps casts Eagle Eye once at least this many traps, across all characters, are done.",
     "cheatConfig.godlike.respawn": "Mob respawn time (lower is faster)",
     "cheatConfig.minigame.fishing.skipWhale":
         "Fishing: the fish aimbot skips the whale (turn off for megalodon farming)",
