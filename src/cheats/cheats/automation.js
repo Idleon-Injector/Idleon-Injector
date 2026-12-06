@@ -57,7 +57,7 @@ defineCheat({
         },
         refinery: {
             default: [],
-            description: `Automation: refinery salts whose full bars it claims, { id: "Refinery1", on, stopAt }; the id is the salt's item code, stopAt the rank it stops at.`,
+            description: `Automation: refinery salts whose full bars it claims, { id: "Refinery1", on, stopAt }; the id is the salt's item code, stopAt the rank where it switches the salt's auto-refine on (never off).`,
         },
         gaming: {
             default: [],

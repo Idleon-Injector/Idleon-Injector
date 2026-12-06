@@ -1,7 +1,7 @@
 /**
  * Automation › Refinery: which salts the refinery automation claims. While it runs, the full bar of every switched-on
- * salt is claimed so the salt ranks up, as the menu's claim button does, up to its stop-at rank; a salt with auto-refine
- * on is left alone.
+ * salt is claimed so the salt ranks up, as the menu's claim button does, up to its stop-at rank, where its auto-refine is
+ * switched on; a salt with auto-refine on is left alone.
  *
  * Reads readComputed("automation", "refinery") (every salt with its tab, rank, bar and lock) and saves
  * cheatConfig.automation.refinery, one { id: "Refinery1", on, stopAt } per salt.
@@ -26,7 +26,8 @@ import { AccountSection } from "../../../components/views/account/components/Acc
 const { div } = van.tags;
 
 const CHEAT = "automation refinery";
-const DESCRIPTION = "Full salt bars claimed so the salts rank up.";
+const DESCRIPTION =
+    "Full salt bars claimed so the salts rank up. At its stop-at, a salt goes on auto-refine until you turn that off in the game.";
 // The refinery menu's three tabs, three salts each.
 const TABS = ["Combustion", "Synthesis", "Polymerization"];
 const COLUMNS = automationColumns({ values: ["Rank", { name: "Bar", width: "9rem" }], stopAt: "Stop at rank" });

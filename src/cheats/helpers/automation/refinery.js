@@ -3,7 +3,9 @@
  * salt ranks up. A salt with auto-refine on (the player's "don't rank this one") is left alone, and no power switch is touched. When the 8
  * storage slots all hold other salts, storage first goes to the chest as the menu's "send to chest" button sends it.
  * It waits while the refinery menu is open, so it never handles a salt the player is clicking. A salt at its stop-at
- * rank keeps its full bar: the game then runs no more cycles for it (nothing used, nothing made) until it is claimed.
+ * rank gets its auto-refine switched on, as the menu's auto-refine button does (0.01, nothing else set), so it keeps
+ * making salt without ranking; from then on it is left alone like any auto-refine salt. Auto-refine is never switched
+ * off: a stop-at raised later ranks the salt again only once the player turns auto-refine off in the game.
  *
  * Salt i: Refinery[3 + i] = [charge, rank, (unread), power, auto-refine], its product cList.RefineryInfo[i][12].
  * Refinery[0][0] is how many salts are unlocked; Refinery[1] and [2] are the storage slots' items and amounts.
@@ -29,7 +31,7 @@ const hasRoom = (item) => gga.Refinery[1].includes("Blank") || gga.Refinery[1].i
 
 let last = null; // the latest rank-up since it turned on: { name, rank, time }
 let full = false; // the last tick left a full bar for want of storage room
-let stopped = false; // the last tick found every switched-on salt that could rank at its stop-at
+let stopped = false; // the last tick found every switched-on salt at its stop-at or on auto-refine
 
 /** "Send to chest": each slot the chest can take (it holds that item, or has a free slot) goes there. */
 function sendToChest() {
@@ -80,14 +82,16 @@ export function runRefinery() {
     full = false;
     const on = picked();
     let changed = false;
-    let atStop = 0;
+    let done = 0;
     let ranking = 0;
     for (let i = 0; i < Number(gga.Refinery[0][0]); i++) {
         const [charge, rank, , , autoRefine] = gga.Refinery[3 + i].map(Number);
         const entry = on.get(product(i));
-        if (!entry || autoRefine > 0) continue;
-        if (!belowStopAt(rank, entry.stopAt)) {
-            atStop++;
+        if (!entry) continue;
+        if (autoRefine > 0 || !belowStopAt(rank, entry.stopAt)) {
+            // The auto-refine button's "on" value.
+            if (!(autoRefine > 0)) gga.Refinery[3 + i][4] = 0.01;
+            done++;
             continue;
         }
         ranking++;
@@ -103,7 +107,7 @@ export function runRefinery() {
         claim(i, cap);
         changed = true;
     }
-    stopped = atStop > 0 && ranking === 0;
+    stopped = done > 0 && ranking === 0;
     if (!changed) return;
     building._TRIGGEREDtext = "z";
     building._customEvent_RefineryStuff();
@@ -112,7 +116,7 @@ export function runRefinery() {
 export function refineryStatus() {
     if (!picked().size) return "No salt is switched on.";
     if (full) return "Refinery storage is full.";
-    if (stopped) return "Switched-on salts are at their stop-at.";
+    if (stopped) return "Switched-on salts are at their stop-at or on auto-refine.";
     if (!last) return "Waiting for a full bar.";
     const minutes = Math.floor((Date.now() - last.time) / 60000);
     const ago = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;

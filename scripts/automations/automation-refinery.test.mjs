@@ -135,7 +135,7 @@ test("a bar stalled less than one cycle below its cap counts as full; one furthe
     await cheat("automation refinery", false);
 });
 
-test("a salt at or past its stop-at rank keeps its full bar; one below it, an empty one and the others rank", async () => {
+test("a salt at or past its stop-at rank goes on auto-refine, as the menu's button sets it; the rest rank", async () => {
     setRefinery([salt(50, 1), salt(50, 1), salt(200, 2), salt(800, 3), salt(50, 1)]);
     state.updateCheatConfig({
         automation: {
@@ -150,25 +150,47 @@ test("a salt at or past its stop-at rank keeps its full bar; one below it, an em
     });
     await cheat("automation refinery", true);
     second();
-    assert.deepEqual(gga.Refinery[3], salt(50, 1), "at its stop-at");
-    assert.deepEqual(gga.Refinery[4], salt(50, 1), "past its stop-at");
+    assert.deepEqual(gga.Refinery[3], salt(50, 1, 0.01), "at its stop-at: auto-refine on, bar left to the game");
+    assert.deepEqual(gga.Refinery[4], salt(50, 1, 0.01), "past its stop-at");
     assert.deepEqual(gga.Refinery[5], salt(0, 3));
     assert.deepEqual(gga.Refinery[6], salt(0, 4));
     assert.deepEqual(gga.Refinery[7], salt(0, 2));
-    // Refinery3 is now at its stop-at too; the next full bar stays.
+    assert.deepEqual(stored(), ["Refinery3 200", "Refinery4 800", "Refinery5 50"], "nothing claimed from 1 and 2");
+    // Refinery3 is now at its stop-at too: auto-refine goes on and its next full bar isn't claimed.
     gga.Refinery[5][0] = 800;
     second();
-    assert.deepEqual(gga.Refinery[5], salt(800, 3));
+    assert.deepEqual(gga.Refinery[5], salt(800, 3, 0.01));
     await cheat("automation refinery", false);
 });
 
-test("with every switched-on salt at its stop-at, the status says so", async () => {
-    setRefinery([salt(50, 2), salt(50, 1)]);
+test("auto-refine is never switched off: a raised or emptied stop-at leaves the salt alone", async () => {
+    setRefinery([salt(50, 1), salt(50, 1)]);
+    state.updateCheatConfig({ automation: { refinery: [{ id: "Refinery1", on: true, stopAt: 1 }] } });
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1, 0.01));
+    assert.deepEqual(gga.Refinery[4], salt(50, 1), "a switched-off salt keeps its auto-refine as it is");
+    state.updateCheatConfig({ automation: { refinery: [{ id: "Refinery1", on: true, stopAt: 5 }] } });
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1, 0.01));
+    state.updateCheatConfig({ automation: { refinery: [{ id: "Refinery1", on: true }] } });
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1, 0.01));
+    // The player turns it off in the game: the salt ranks again.
+    gga.Refinery[3][4] = 0;
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(0, 2));
+    await cheat("automation refinery", false);
+});
+
+test("with every switched-on salt at its stop-at or on auto-refine, the status says so", async () => {
+    setRefinery([salt(50, 2), salt(50, 1), salt(0, 1, 0.01)]);
     state.updateCheatConfig({
         automation: {
             refinery: [
                 { id: "Refinery1", on: true, stopAt: 2 },
                 { id: "Refinery2", on: true, stopAt: 2 },
+                { id: "Refinery3", on: true },
             ],
         },
     });
@@ -177,7 +199,14 @@ test("with every switched-on salt at its stop-at, the status says so", async () 
     assert.deepEqual(gga.Refinery[4], salt(0, 2));
     assert.equal(status(), "Ranked up Explosive Salts to 2, 0m ago.");
     second();
-    assert.equal(status(), "Switched-on salts are at their stop-at.");
+    assert.deepEqual(gga.Refinery[4], salt(0, 2, 0.01));
+    assert.equal(status(), "Switched-on salts are at their stop-at or on auto-refine.");
+    second();
+    assert.equal(
+        status(),
+        "Switched-on salts are at their stop-at or on auto-refine.",
+        "still, once all are on auto-refine"
+    );
     await cheat("automation refinery", false);
 });
 
