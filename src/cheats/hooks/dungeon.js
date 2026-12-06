@@ -36,7 +36,8 @@ defineHook(
             starting = false;
             happyHour[60] = hour;
             options[93] = weekly;
-            if (free) options[76] = passes;
+            // At 0 passes (and no OptionsListAccount[77] days) dungeon kills give XP only, so a free run keeps 1.
+            if (free) options[76] = Math.max(passes, 1);
         }
     }
 );
