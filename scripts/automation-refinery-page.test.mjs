@@ -1,6 +1,6 @@
 // Automation › Refinery on the fake game: the Refinery switch, then one row per salt under the refinery's three tabs,
-// each with its rank, its bar (charge out of cap), a stop-at rank (issue #444) and a switch; locked salts say so. A
-// switch saves cheatConfig.automation.refinery (a plain list of { id, on, stopAt }, like Shops'); switching a salt on switches Refinery on,
+// each with its rank, its bar (charge out of cap) and a switch; locked salts say so. A switch saves
+// cheatConfig.automation.refinery (a plain list of { id, on }, like Shops'); switching a salt on switches Refinery on,
 // now and at start. Enable all and Disable all act on every salt. The page sits in World 3's place in the Automation
 // section, after Construction.
 import assert from "node:assert/strict";
@@ -51,7 +51,7 @@ test("the page shows the switch, then each salt under its tab with its rank and 
     assert.equal(value(row("Nullo Salt"), "Bar"), "Locked");
     assert.equal(value(row("Nullo Salt"), "Rank"), "");
     assert.equal(kit.checkbox(row("Redox Salts")).attributes["aria-label"], "Claim Redox Salts");
-    assert.equal(kit.field(row("Redox Salts")).attributes["aria-label"], "Redox Salts stop at rank");
+    assert.equal(byClass(tab, "account-field-metric").length, 0, "no stop-at");
 });
 
 test("switching a salt on saves the list like Shops' and switches Refinery on, now and at start", async () => {
@@ -65,21 +65,6 @@ test("switching a salt on saves the list like Shops' and switches Refinery on, n
         () => status(tab, "Refinery") === "On, since a salt was switched on. Waiting for a full bar.",
         () => `the status line, not ${status(tab, "Refinery")}`
     );
-});
-
-test("a stop-at rank saves on Enter; emptied, it saves no stop-at", async () => {
-    await kit.flip(row("Spontaneity Salts"), true);
-    await kit.type(row("Spontaneity Salts"), "12");
-    assert.deepEqual(
-        sent("refinery").find(({ id }) => id === "Refinery3"),
-        { id: "Refinery3", on: true, stopAt: 12 }
-    );
-    await kit.type(row("Spontaneity Salts"), "");
-    assert.deepEqual(
-        sent("refinery").find(({ id }) => id === "Refinery3"),
-        { id: "Refinery3", on: true }
-    );
-    await kit.flip(row("Spontaneity Salts"), false);
 });
 
 test("switching a salt off takes it out of the list; the page reads the saved picks back", async () => {
