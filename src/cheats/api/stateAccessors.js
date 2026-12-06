@@ -23,7 +23,7 @@ import { getAutomationConstruction } from "../helpers/automation/construction.js
 import { getAutomationCooking } from "../helpers/automation/cooking.js";
 import { getAutomationGaming } from "../helpers/automation/gaming.js";
 import { getAutomationRefinery } from "../helpers/automation/refinery.js";
-import { RESOURCES as ROYAL_RESOURCES, getAutomationArmory } from "../helpers/automation/armory.js";
+import { RESOURCES as ROYAL_RESOURCES, getAutomationArmory, outpostRules } from "../helpers/automation/armory.js";
 import { compass } from "../helpers/automation/compass.js";
 import { grimoire } from "../helpers/automation/grimoire.js";
 import { tesseract } from "../helpers/automation/tesseract.js";
@@ -162,6 +162,14 @@ export function readComputed(namespace, name, args = []) {
 
     // The royal resources' names, the ones Automation's Armory uses, for Classes > Royal Armory.
     if (namespace === "royal" && name === "resourceNames") return { value: ROYAL_RESOURCES };
+    // What building an outpost takes, for Classes > Royal Armory's Outposts.
+    if (namespace === "royal" && name === "outpostRules") {
+        try {
+            return { value: outpostRules() };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
 
     if (namespace === "attire" && name === "status") {
         try {

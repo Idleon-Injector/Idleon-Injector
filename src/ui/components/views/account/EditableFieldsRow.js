@@ -163,7 +163,8 @@ export const columnKind = (column) =>
  * @param {(task: () => Promise) => Promise} [opts.runWrite] runs each save, the line's write and read back (a queue the
  *   line shares with another write to the same record)
  * @param {*} [opts.action] the line's own button after its values (Ninja Knowledge's Omni Jade), in the table's last
- *   column (the head names it with ""), so the columns before it line up with the head
+ *   column (the head names it with ""), so the columns before it line up with the head. A function gets
+ *   `{ applyValue }`, so a button that puts a value in the fields (Royal Armory's Clear) saves it as the line's save.
  * A `blank` field (`{ key, blank: true }`) keeps its column empty on a line that hasn't that value, so the columns after
  * it stay in line.
  * @param {string|{val: string}} [opts.setAll] the key of the column its list's Set all sets (Farming's plot Rank), or
@@ -304,7 +305,12 @@ export const ValueTableRow = ({
                                 setFieldFocused,
                             })
                 ),
-                action ? div({ class: "value-cell value-cell--action" }, action) : null
+                action
+                    ? div(
+                          { class: "value-cell value-cell--action" },
+                          typeof action === "function" ? action({ applyValue }) : action
+                      )
+                    : null
             ),
     });
     // The column Set all sets now: a fixed one, or the one picked in the tray (a state).

@@ -42,6 +42,16 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+/* Clear goes once the kills are full, or while the kingdom can't build there (its reason in its place). */
+.outpost-clear button[hidden],
+.outpost-clear .outpost-pick__locked[hidden] {
+    display: none;
+}
+/* The reason runs on one line into the empty room after the column. */
+.outpost-clear .outpost-pick__locked {
+    padding-left: 0;
+    white-space: nowrap;
+}
 
 /* Populate's fields in the tray: one label width, so the numbers line up when the tray stacks them on a phone. */
 .viewport .tabbed-list__tools .outpost-kind .account-setall-row__label {
