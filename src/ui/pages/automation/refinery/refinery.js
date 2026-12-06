@@ -1,9 +1,10 @@
 /**
  * Automation › Refinery: which salts the refinery automation claims. While it runs, the full bar of every switched-on
- * salt is claimed so the salt ranks up, as the menu's claim button does; a salt with auto-refine on is left alone.
+ * salt is claimed so the salt ranks up, as the menu's claim button does, up to its stop-at rank; a salt with auto-refine
+ * on is left alone.
  *
  * Reads readComputed("automation", "refinery") (every salt with its tab, rank, bar and lock) and saves
- * cheatConfig.automation.refinery, one { id: "Refinery1", on } per salt.
+ * cheatConfig.automation.refinery, one { id: "Refinery1", on, stopAt } per salt.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -28,7 +29,7 @@ const CHEAT = "automation refinery";
 const DESCRIPTION = "Full salt bars claimed so the salts rank up.";
 // The refinery menu's three tabs, three salts each.
 const TABS = ["Combustion", "Synthesis", "Polymerization"];
-const COLUMNS = automationColumns({ values: ["Rank", { name: "Bar", width: "9rem" }], stopAt: null });
+const COLUMNS = automationColumns({ values: ["Rank", { name: "Bar", width: "9rem" }], stopAt: "Stop at rank" });
 
 const RefineryAutomationTab = () => {
     const ids = van.state([]);
@@ -44,7 +45,7 @@ const RefineryAutomationTab = () => {
             id,
             name,
             verb: "Claim",
-            stopAtTitle: null,
+            stopAtTitle: "Stop at rank",
             detail: () => (locked() ? "Locked" : ""),
             values: [
                 { name: "Rank", text: () => (salt.val && !locked() ? formatNumber(salt.val.rank) : "") },
@@ -121,6 +122,6 @@ export default definePage({
     world: "automation",
     system: "Refinery",
     description: DESCRIPTION,
-    keywords: ["Refinery", "Salts", "Rank up", "Claim", "Auto-refine"],
+    keywords: ["Refinery", "Salts", "Rank up", "Claim", "Auto-refine", "Stop at"],
     component: RefineryAutomationTab,
 });

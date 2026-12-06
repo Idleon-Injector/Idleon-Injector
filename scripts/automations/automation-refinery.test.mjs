@@ -135,6 +135,52 @@ test("a bar stalled less than one cycle below its cap counts as full; one furthe
     await cheat("automation refinery", false);
 });
 
+test("a salt at or past its stop-at rank keeps its full bar; one below it, an empty one and the others rank", async () => {
+    setRefinery([salt(50, 1), salt(50, 1), salt(200, 2), salt(800, 3), salt(50, 1)]);
+    state.updateCheatConfig({
+        automation: {
+            refinery: [
+                { id: "Refinery1", on: true, stopAt: 1 }, // at
+                { id: "Refinery2", on: true, stopAt: 0 }, // above
+                { id: "Refinery3", on: true, stopAt: 3 }, // below: one more rank
+                { id: "Refinery4", on: true, stopAt: null }, // empty: no limit
+                { id: "Refinery5", on: true },
+            ],
+        },
+    });
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 1), "at its stop-at");
+    assert.deepEqual(gga.Refinery[4], salt(50, 1), "past its stop-at");
+    assert.deepEqual(gga.Refinery[5], salt(0, 3));
+    assert.deepEqual(gga.Refinery[6], salt(0, 4));
+    assert.deepEqual(gga.Refinery[7], salt(0, 2));
+    // Refinery3 is now at its stop-at too; the next full bar stays.
+    gga.Refinery[5][0] = 800;
+    second();
+    assert.deepEqual(gga.Refinery[5], salt(800, 3));
+    await cheat("automation refinery", false);
+});
+
+test("with every switched-on salt at its stop-at, the status says so", async () => {
+    setRefinery([salt(50, 2), salt(50, 1)]);
+    state.updateCheatConfig({
+        automation: {
+            refinery: [
+                { id: "Refinery1", on: true, stopAt: 2 },
+                { id: "Refinery2", on: true, stopAt: 2 },
+            ],
+        },
+    });
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[4], salt(0, 2));
+    assert.equal(status(), "Ranked up Explosive Salts to 2, 0m ago.");
+    second();
+    assert.equal(status(), "Switched-on salts are at their stop-at.");
+    await cheat("automation refinery", false);
+});
+
 test("a locked salt, a rank-0 salt and a salt with auto-refine on stay as they are", async () => {
     setRefinery([salt(50, 0), salt(50, 1, 0.01), salt(50, 1)], 2);
     await cheat("automation refinery", true);
