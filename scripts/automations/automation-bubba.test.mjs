@@ -10,6 +10,14 @@ mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
+// Bubba's menu behavior class: the hook in hooks/events713.js wraps its buy event, which runs the fixture's `buy`.
+class Seal {
+    _customEvent_Bubbathings() {
+        return this.buy();
+    }
+}
+context["scripts.ActorEvents_713"] = Seal;
+(await importRepo("src/cheats/core/hooks.js")).installHooks();
 
 // Five upgrades: [name, ..., max level (999 is none), ..., the menu's line ("@" breaks it; its first part shows)].
 const LINE = "Boosts_Meat_Slice_production_by_+{%,_so_}_more_meat_@_Hold_down_to_buy_fast!";
@@ -52,19 +60,20 @@ const setBubbaGame = () => {
         return 0;
     };
     // Bubba's menu behavior. Like the game, its "Z<i>" event pays and levels without checking the meat (the menu does),
-    // and draws dice and smoked-meat art.
-    const ui = {
+    // and draws dice and smoked-meat art. _GenINFO[153] holds Bubba's figure only while the menu is open, 0 otherwise.
+    const ui = Object.assign(Object.create(Seal.prototype), {
         _TRIGGEREDtext: "",
+        _GenINFO: Object.assign(Array(191).fill(0), { 152: [] }),
         _UIinventory16: Array.from({ length: 96 }, (_, slot) => (slot === 86 ? ["die0", "die1"] : `art${slot}`)),
         _UIinventory16On: Array(96).fill(0),
-        _customEvent_Bubbathings() {
+        buy() {
             const i = Number(this._TRIGGEREDtext.slice(1));
             gga.Bubba[0][0] -= game.costs(i);
             gga.Bubba[1][i] += 1;
             this._UIinventory16On[86] = [1, 0];
             this._UIinventory16On[95] = 1;
         },
-    };
+    });
     gga.PixelHelperActor[26] = { behaviors: { getBehavior: (name) => (name === "ActorEvents_713" ? ui : null) } };
     context["com.stencyl.behavior.Script"].removeImage = (image) => removed.push(image);
     removed.length = 0;
@@ -139,11 +148,80 @@ test("it buys switched-on upgrades cheapest first, each up to its stop-at and ma
     assert.equal(bubba().on, false);
 });
 
+// Open Gift as the game runs it: pay and level, then each held gift in order; the happiness gift (2) bounces Bubba's
+// figure (_GenINFO[153].growTo twice) before the gifts after it (here 6, bonus levels) run.
+const openGift = (ui, gifts, effects) => {
+    const buy = ui.buy;
+    ui.buy = function () {
+        buy.call(this);
+        for (const gift of gifts) {
+            effects.push(gift);
+            if (gift === 2) {
+                this._GenINFO[153].growTo(2.4, 1.68, 0, "linear");
+                this._GenINFO[153].growTo(2, 2, 1, "elasticOut");
+            }
+        }
+    };
+};
+
+test("Open Gift with Bubba's menu closed gives every gift and leaves the menu's figure slot as it was", async () => {
+    const ui = setBubbaGame();
+    gga.Bubba[0][0] = 10;
+    const effects = [];
+    openGift(ui, [2, 6], effects);
+    setBubba([{ id: "0", on: true }]);
+    await cheat("automation bubba", true);
+    mock.timers.tick(1000);
+    assert.deepEqual(levels(), [1, 0, 0, 0, 0]);
+    assert.deepEqual(effects, [2, 6], "the gift after the happiness one runs too");
+    assert.equal(bubba().error, null);
+    assert.equal(ui._GenINFO[153], 0, "closing the menu later recycles what's in the slot: no stand-in left there");
+    assert.equal(bubba().status, "Buying cheapest first; 1 level bought since it started");
+    await cheat("automation bubba", false);
+});
+
+test("with Bubba's menu open, Bubba's own figure takes the bounce and stays in its slot", async () => {
+    const ui = setBubbaGame();
+    gga.MenuType2 = 94;
+    gga.Bubba[0][0] = 10;
+    const figure = {
+        bounces: 0,
+        growTo() {
+            this.bounces++;
+        },
+    };
+    ui._GenINFO[153] = figure;
+    openGift(ui, [2], []);
+    setBubba([{ id: "0", on: true }]);
+    await cheat("automation bubba", true);
+    mock.timers.tick(1000);
+    assert.equal(figure.bounces, 2);
+    assert.equal(ui._GenINFO[153], figure);
+    await cheat("automation bubba", false);
+});
+
+test("a buy event that throws still gets the menu's figure slot back", async () => {
+    const ui = setBubbaGame();
+    gga.Bubba[0][0] = 10;
+    let held;
+    ui.buy = function () {
+        held = this._GenINFO[153];
+        throw new Error("the game broke");
+    };
+    setBubba([{ id: "0", on: true }]);
+    await cheat("automation bubba", true);
+    mock.timers.tick(1000);
+    assert.equal(typeof held.growTo, "function", "the event ran with the stand-in in place");
+    assert.equal(ui._GenINFO[153], 0);
+    assert.equal(bubba().error, "the game broke");
+    await cheat("automation bubba", false);
+});
+
 test("a buy Bubba's event refuses isn't counted as bought", async () => {
     const ui = setBubbaGame();
     gga.Bubba[0][0] = 15;
     // The event takes nothing and levels nothing (as when the meat moved since the price was read).
-    ui._customEvent_Bubbathings = () => {};
+    ui.buy = () => {};
     setBubba([{ id: "0", on: true }]);
     await cheat("automation bubba", true);
     mock.timers.tick(1000);

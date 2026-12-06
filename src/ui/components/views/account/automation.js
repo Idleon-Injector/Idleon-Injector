@@ -302,16 +302,21 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null, what = 
             ).then(() => (checkbox.checked = Boolean(entry.val.on)));
         },
     });
-    const line = () => {
-        const { on, status: said, error, whenOff } = entry.val;
-        // Not knowing whether it runs comes first: an older tick error says nothing about that.
-        if (on === null) return "Unknown: press Refresh";
-        if (error) return `Last error: ${error}`;
+    const doing = () => {
+        const { on, status: said, whenOff } = entry.val;
         if (!on) return whenOff ? `Off. ${whenOff}` : "Off";
         // Switched on by an item's save, not its own switch: say so, so it isn't a surprise (#214).
         const { why } = switchesOf(entry);
         if (why) return said ? `On, since ${why} was switched on. ${said}` : `On, since ${why} was switched on`;
         return said ?? "On";
+    };
+    const line = () => {
+        const { on, error } = entry.val;
+        // Not knowing whether it runs comes first: an older tick error says nothing about that.
+        if (on === null) return "Unknown: press Refresh";
+        // A tick's error stays until the automation is switched on again, so it follows what it's doing instead of
+        // hiding it (Lumi 2026-12-05: one Open Gift error hid "Saving for Fun Gifts", and Bubba looked stuck).
+        return error ? `${String(doing()).replace(/\.$/, "")}. Last error: ${error}` : doing();
     };
     return AccountRow({
         rowClass: column === null ? "automation-row" : "value-row automation-row",

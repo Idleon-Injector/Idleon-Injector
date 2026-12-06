@@ -42,6 +42,7 @@ const clearSealArt = () => {
 const buy = (i) => {
     const before = gga.Bubba[1][i];
     const ui = seal();
+    // The menu-closed figure bounce is handled by the Bubbathings hook (hooks/events713.js).
     ui._TRIGGEREDtext = `Z${i}`;
     ui._customEvent_Bubbathings();
     clearSealArt();
