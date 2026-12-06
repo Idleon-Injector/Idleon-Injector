@@ -8,7 +8,7 @@ export const configDescriptions = {
     "cheatConfig.automation.pets":
         'Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.',
     "cheatConfig.automation.refinery":
-        'Automation: refinery salts whose full bars it claims, { id: "Refinery1", on }; the id is the salt\'s item code.',
+        "Automation: refinery salts whose full bars it claims, { id: \"Refinery1\", on, stopAt }; the id is the salt's item code, stopAt the rank where it switches the salt's auto-refine on (never off).",
     "cheatConfig.automation.gaming":
         'Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.gamingSaving":
