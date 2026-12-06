@@ -5,7 +5,7 @@
  * - gembuylimit, mtx, post, guild, task, quest, star
  * - giant, gems, plunderous, candy, candytime, nodmg, nogamingpop
  * - hidenames, noanim, bigmodel, eventitems, autoloot, perfectobols, autoparty
- * - arcade, eventspins, hoopshop, dartshop, guildpoints, cardcopy, cardpassive, autoboss
+ * - dungeonx20, arcade, eventspins, hoopshop, dartshop, guildpoints, cardcopy, cardpassive, autoboss
  * - votebonus, attire, attirestats, perfectequipped, wardrobestats
  */
 
@@ -50,6 +50,11 @@ defineCheat({
         { name: "bigmodel", category: "Display", message: "set all player model sizes on spawn", configurable: true },
         { name: "eventitems", message: "unlimited event item drops" },
         { name: "autoloot", category: "Items & drops", message: "autoloot immeditely to chest. Check config for more" },
+        {
+            name: "dungeonx20",
+            category: "Items & drops",
+            message: "dungeon runs count x20 alone, any time (see config for free runs)",
+        },
         { name: "autoparty", category: "Tools", message: "Automatically add on screen players to your party" },
         { name: "arcade", message: "arcade cost nullify" },
         { name: "eventspins", message: "Infinite event spins" },
@@ -179,6 +184,12 @@ defineCheat({
         },
         plunderous: {
             allcharacters: { default: false, description: "Enables plunderous mob bonuses for all characters" },
+        },
+        dungeonx20: {
+            free: {
+                default: false,
+                description: "Dungeon x20 runs cost no passes. Off: each run costs 20 passes, like the real x20 run",
+            },
         },
         arcade: {
             ArcadeCost: { default: (t) => 0, description: "Arcade Shop costs. (lower is better)" },

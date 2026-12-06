@@ -111,6 +111,8 @@ export const configDescriptions = {
     "cheatConfig.wide.perfectobols.preferredstat":
         "The stats that should be rolled when using perfectobols (e.g., PRIMARY, STR)",
     "cheatConfig.wide.plunderous.allcharacters": "Enables plunderous mob bonuses for all characters",
+    "cheatConfig.wide.dungeonx20.free":
+        "Dungeon x20 runs cost no passes. Off: each run costs 20 passes, like the real x20 run",
     "cheatConfig.wide.arcade.ArcadeCost": "Arcade Shop costs. (lower is better)",
     "cheatConfig.wide.dartshop.DartsUpgCost": "Dart Shop upgrade costs. (lower is better)",
     "cheatConfig.wide.hoopshop.HoopsUpgCost": "Hoop Shop upgrade costs. (lower is better)",
