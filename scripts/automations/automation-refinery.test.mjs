@@ -152,11 +152,11 @@ test("a salt at or past its stop-at rank goes on auto-refine, as the menu's butt
     second();
     assert.deepEqual(gga.Refinery[3], salt(50, 1, 0.01), "at its stop-at: auto-refine on, bar left to the game");
     assert.deepEqual(gga.Refinery[4], salt(50, 1, 0.01), "past its stop-at");
-    assert.deepEqual(gga.Refinery[5], salt(0, 3));
+    assert.deepEqual(gga.Refinery[5], salt(0, 3, 0.01), "the claim that reaches its stop-at puts it on auto-refine");
     assert.deepEqual(gga.Refinery[6], salt(0, 4));
     assert.deepEqual(gga.Refinery[7], salt(0, 2));
     assert.deepEqual(stored(), ["Refinery3 200", "Refinery4 800", "Refinery5 50"], "nothing claimed from 1 and 2");
-    // Refinery3 is now at its stop-at too: auto-refine goes on and its next full bar isn't claimed.
+    // Refinery3 is on auto-refine now: its next full bar is the game's, not claimed.
     gga.Refinery[5][0] = 800;
     second();
     assert.deepEqual(gga.Refinery[5], salt(800, 3, 0.01));
@@ -196,10 +196,7 @@ test("with every switched-on salt at its stop-at or on auto-refine, the status s
     });
     await cheat("automation refinery", true);
     second();
-    assert.deepEqual(gga.Refinery[4], salt(0, 2));
-    assert.equal(status(), "Ranked up Explosive Salts to 2, 0m ago.");
-    second();
-    assert.deepEqual(gga.Refinery[4], salt(0, 2, 0.01));
+    assert.deepEqual(gga.Refinery[4], salt(0, 2, 0.01), "ranked to its stop-at and on auto-refine in the same tick");
     assert.equal(status(), "Switched-on salts are at their stop-at or on auto-refine.");
     second();
     assert.equal(
@@ -207,6 +204,23 @@ test("with every switched-on salt at its stop-at or on auto-refine, the status s
         "Switched-on salts are at their stop-at or on auto-refine.",
         "still, once all are on auto-refine"
     );
+    await cheat("automation refinery", false);
+});
+
+test("a locked salt switched on (Enable all) keeps the all-stopped status off", async () => {
+    setRefinery([salt(50, 2), salt(0, 0)], 1);
+    state.updateCheatConfig({
+        automation: {
+            refinery: [
+                { id: "Refinery1", on: true, stopAt: 2 },
+                { id: "Refinery2", on: true },
+            ],
+        },
+    });
+    await cheat("automation refinery", true);
+    second();
+    assert.deepEqual(gga.Refinery[3], salt(50, 2, 0.01));
+    assert.equal(status(), "Waiting for a full bar.");
     await cheat("automation refinery", false);
 });
 

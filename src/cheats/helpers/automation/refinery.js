@@ -106,8 +106,15 @@ export function runRefinery() {
         }
         claim(i, cap);
         changed = true;
+        // The claim that reaches the stop-at puts the salt on auto-refine at once, not a tick later.
+        if (!belowStopAt(Number(gga.Refinery[3 + i][1]), entry.stopAt)) {
+            gga.Refinery[3 + i][4] = 0.01;
+            ranking--;
+            done++;
+        }
     }
-    stopped = done > 0 && ranking === 0;
+    // Every switched-on salt counts: a locked one (switched on by Enable all) keeps this off.
+    stopped = done > 0 && ranking === 0 && done === on.size;
     if (!changed) return;
     building._TRIGGEREDtext = "z";
     building._customEvent_RefineryStuff();
