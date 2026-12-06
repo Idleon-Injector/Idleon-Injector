@@ -1606,3 +1606,42 @@ test("outposts: a map's kills save toward building, and a refused Build says why
         gga.RoyalMaps[3] = before;
     }
 });
+
+// #445: Clear fills a map's kills to what building takes, as the line's own save; gone once full.
+test("outposts: Clear fills a map's kills to the requirement and goes; a refused one says why and stays", async () => {
+    const before = copy(gga.RoyalMaps[3]);
+    const { pane } = await openOutposts();
+    const row = rowNamed(pane, "Grassy Ridge");
+    // The cap the field shows ("/ 150"): the requirement, up to a whole kill.
+    const cap = Number(/\d+/.exec(text(byClass(row, "number-input__cap")[0]).replace(/,/g, ""))?.[0]);
+    assert.equal(cap, 181, "the game's 180.4 kills, up to a whole kill");
+    try {
+        const restore = refuseWrites(gga.RoyalMaps[3], 0);
+        try {
+            await click(buttonNamed(row, "Clear"));
+            await settled(row);
+            assert.equal(stateOf(row), "error");
+            assert.equal(gga.RoyalMaps[3][0], 33, "the game kept its kills");
+            assert.ok(buttonNamed(row, "Clear"), "Clear stays to try again");
+        } finally {
+            restore();
+        }
+        await click(buttonNamed(row, "Clear"));
+        await until(() => stateOf(row) === "success", "the save");
+        const filled = gga.RoyalMaps[3][0];
+        assert.equal(filled, cap, "filled to the field's cap");
+        assert.deepEqual([...gga.RoyalMaps[3]], [filled], "only the kills change");
+        assert.equal(showing(fieldsOf(row)[0]).replace(/,/g, ""), String(filled), "the line shows it, no Refresh");
+        assert.equal(buttonNamed(row, "Clear"), undefined, "gone once full");
+    } finally {
+        gga.RoyalMaps[3] = before;
+    }
+});
+
+test("outposts: a map in a world the kingdom doesn't reach says so in Clear's place", async () => {
+    const { pane } = await openOutposts();
+    const row = rowsIn(pane).find((node) => text(node).includes("World 3 locked"));
+    assert.ok(row, "a World 3 map says it");
+    assert.equal(buttonNamed(row, "Clear"), undefined);
+    assert.ok(buttonNamed(rowNamed(pane, "Grassy Ridge"), "Clear") || gga.RoyalMaps[3].length > 1, "World 1 has it");
+});

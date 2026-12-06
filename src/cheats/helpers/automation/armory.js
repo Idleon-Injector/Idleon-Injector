@@ -162,3 +162,14 @@ export function getAutomationArmory() {
         })),
     };
 }
+
+/**
+ * What building an outpost takes, for Classes > Royal Armory's Outposts: how many worlds the kingdom reaches, the
+ * Armory upgrade that adds the World Map's outpost button (its name while it isn't bought, then null), and the kills
+ * each map still being cleared asks for (null for the others), as the game works them out.
+ */
+export const outpostRules = () => ({
+    worlds: royal("MapWorldsUnlocked", 0, 0),
+    tool: royal("MapButtonsUnlock", 1, 0) === 1 ? null : cList.ArmoryUpg[31][0].replace(/_/g, " "),
+    killReq: Array.from(gga.RoyalMaps, (row, map) => (row.length === 1 ? royal("OutpostKillsReq", map, 0) : null)),
+});

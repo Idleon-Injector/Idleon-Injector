@@ -57,7 +57,6 @@ import {
     runBulkSet,
     toInt,
     toNum,
-    unwrapH,
     useWriteStatus,
     writeManyVerified,
     writeVerified,
@@ -355,20 +354,6 @@ const findUnit = (types, maps, unit) =>
 
 const mapName = (mapId, names) => cleanName(names[mapId], `Map ${mapId}`) || `Map ${mapId}`;
 
-// How many kills the game asks for before an outpost can be built on a map.
-const killsToBuild = (mapId, mapDetails, overrides) => {
-    const own = unwrapH(overrides) ?? {};
-    if (Object.prototype.hasOwnProperty.call(own, String(mapId))) return toNum(own[String(mapId)], 0);
-    const detail = toIndexedArray(unwrapH(toIndexedArray(unwrapH(mapDetails[mapId]) ?? [])[0]) ?? []);
-    const w = Math.floor(mapId / 50);
-    return (
-        3 *
-        (25 +
-            5 * mapId +
-            toNum(detail[0], 0) * Math.pow(1.3 - 0.01 * w, 0.2 * (mapId - 50 * w)) * 4 ** w * (1 + 29 * Math.min(1, w)))
-    );
-};
-
 // The built outposts of each world (RoyalMaps as the game holds it). Only W1-W4 have map unit lists the page knows, so
 // only their outposts are populated.
 const builtByWorldOf = (rawMaps) => {
@@ -382,17 +367,17 @@ const builtByWorldOf = (rawMaps) => {
 };
 
 const readOutposts = async () => {
-    const [rawMaps, rawDetails, rawOverrides, rawRoyalG, rawNames, order] = await Promise.all([
+    const [rawMaps, rawRoyalG, rawNames, order, rules] = await Promise.all([
         gga("RoyalMaps"),
-        gga("CustomLists.h.MapDetails"),
-        gga("CustomMaps.h.RG_KillReq.h"),
         gga("RoyalG"),
         readCList("MapDispName"),
         // The shelves' order, which Reset to the game's builds the units from.
         readCList("Research[43]"),
+        // The kills each map asks for, the worlds the kingdom reaches and the World Map's outpost button, as the
+        // game works them out.
+        readComputed("royal", "outpostRules"),
     ]);
     const royalG = toIndexedArray(rawRoyalG ?? []);
-    const details = toIndexedArray(rawDetails ?? []);
     const names = toIndexedArray(rawNames ?? []);
     const unitsOn = new Map();
     Object.entries(MAP_UNIT_ARRAYS).forEach(([world, arrays]) => {
@@ -419,8 +404,10 @@ const readOutposts = async () => {
             const base = { mapId, world, name: mapName(mapId, names), units: unitsOn.get(mapId) ?? [] };
             if (row.length >= BUILT_OUTPOST_LENGTH) return { ...base, kind: "built", row };
             if (row.length === 1 && Number.isFinite(Number(row[0]))) {
-                const killReq = killsToBuild(mapId, details, rawOverrides);
-                return { ...base, kind: "kills", kills: toNum(row[0], 0), killReq };
+                const killReq = toNum(rules.killReq[mapId], 0);
+                const locked =
+                    world > rules.worlds ? `World ${world} locked` : rules.tool ? `Needs ${rules.tool}` : null;
+                return { ...base, kind: "kills", kills: toNum(row[0], 0), killReq, locked };
             }
             return null;
         })
@@ -770,12 +757,14 @@ const OutpostsTab = ({ pending, reload }) => {
         return { node: row, update };
     };
 
-    // ---- A map still being cleared: its kills toward the outpost, the game's requirement as their cap. It opens on
-    // Build, which puts a new outpost on the map.
+    // ---- A map still being cleared: its kills toward the outpost, the game's requirement as their cap. Clear fills them
+    // to it, as a save of the field; it opens on Build, which puts a new outpost on the map.
     const KillsRow = (first) => {
         const outpost = { ...first };
         const { mapId } = outpost;
         const kills = van.state(0);
+        const cap = van.state(Math.ceil(first.killReq));
+        const locked = van.state(first.locked);
         const said = useSaid();
         const build = useWriteStatus();
         const mapWrites = oneAtATime();
@@ -799,7 +788,7 @@ const OutpostsTab = ({ pending, reload }) => {
                     valueState: kills,
                     paths: [path],
                     formatted: true,
-                    max: () => Math.ceil(outpost.killReq),
+                    max: () => cap.val,
                 },
             ],
             read: async () => ({ kills: toInt(await gga(path), { min: 0 }) }),
@@ -811,6 +800,29 @@ const OutpostsTab = ({ pending, reload }) => {
                         throw new Error("Built here now. Refresh.");
                     return task();
                 }),
+            // The least the game takes (its requirement, up to a whole kill), so the save holds a value play reaches.
+            // Gone once the field is full; while the kingdom can't build here yet, its reason is in its place.
+            action: ({ applyValue }) => {
+                const clear = ActionButton({
+                    label: "Clear",
+                    buttonProps: { hidden: () => Boolean(locked.val) || kills.val >= cap.val },
+                    onClick: async (e) => {
+                        e.preventDefault();
+                        const focused = document.activeElement === clear;
+                        await applyValue({ kills: cap.val });
+                        // Pressed from the keyboard, focus moves to the kills before the full line hides the button.
+                        if (focused && kills.val >= cap.val) node.querySelector("input")?.focus();
+                    },
+                });
+                return div(
+                    { class: "outpost-clear" },
+                    span(
+                        { class: "outpost-pick__locked", hidden: () => !locked.val || kills.val >= cap.val },
+                        () => locked.val ?? ""
+                    ),
+                    clear
+                );
+            },
         });
         node.append(
             div(
@@ -849,6 +861,8 @@ const OutpostsTab = ({ pending, reload }) => {
         const update = (next) => {
             Object.assign(outpost, next);
             kills.val = Math.floor(next.kills);
+            cap.val = Math.ceil(next.killReq);
+            locked.val = next.locked;
         };
         return { node, update };
     };
@@ -935,7 +949,7 @@ const OutpostsTab = ({ pending, reload }) => {
                             ),
                             div(
                                 { hidden: () => !counts[w].kills.val },
-                                ValueTableHead({ name: "Still to clear", columns: ["Kills"] }),
+                                ValueTableHead({ name: "Still to clear", columns: ["Kills", ""] }),
                                 kills
                             ),
                         ],

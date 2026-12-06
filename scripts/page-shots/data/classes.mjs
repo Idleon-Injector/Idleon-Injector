@@ -56,6 +56,11 @@ const COMPUTED = {
         ArmoryUpgUNLOCKED: 60,
         ArmoryUpgCost: (p) => 25 * 1.24 ** p * (3 + 5 * p),
         ArmoryUpgBonus: (id) => ARMORY_LV[id] * Number(ARMORY_UPG[id][5]),
+        // The kingdom reaches Worlds 1 and 2, and the World Map's outpost button is bought. A map's kills to build an
+        // outpost are no whole number, as the game's formula gives them.
+        MapWorldsUnlocked: 2,
+        OutpostKillsReq: (map) => 150.4 + 10 * map,
+        MapButtonsUnlock: (b) => (b === 1 ? 1 : 0),
         StatueUpgOdds: (s) => 1 / (10 * Math.ceil(((25 + 15 * s ** 2) * Math.max(1, 1 + (STATUES[s] - 1) / 4)) / 10)),
     },
 };
