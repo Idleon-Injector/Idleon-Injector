@@ -32,7 +32,10 @@ export const PAGE_CHEATS = {
 
     "classes:Compass": [{ cheat: "w6 windwalker", label: "Windwalker boosts" }],
     "classes:Grimoire": [{ cheat: "w6 grimoire", label: "Grimoire boosts" }],
-    "classes:Royal Armory": [{ cheat: "w6 royal", label: "Royal Guardian boosts" }],
+    "classes:Royal Armory": [
+        { cheat: "w6 royal", label: "Royal Guardian boosts" },
+        { cheat: "unlock mapclear", label: "Clear this map for its outpost" },
+    ],
     "classes:Tesseract": [{ cheat: "w6 arcane", label: "Arcane Cultist boosts" }],
 
     "1:Stamps": [{ cheat: "w1 stampcost", label: "Cheaper stamp upgrades" }],

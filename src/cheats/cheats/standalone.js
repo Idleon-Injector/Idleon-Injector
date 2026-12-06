@@ -336,6 +336,42 @@ defineCheat({
             },
         },
         {
+            // A Royal Guardian builds an outpost on a map once its clear (RoyalMaps[map][0], kills the game adds while
+            // the map has no outpost yet) reaches OutpostKillsReq. Set to exactly that, a value play reaches too.
+            name: "mapclear",
+            message: "Clear the map you're on for its Royal Guardian outpost",
+            fn: () => {
+                const character = characterInPlay();
+                // The game's KingdomEnabled: outposts are the playing Royal Guardian's (class 16) only.
+                if (Number(gga.CharacterClass) !== 16) {
+                    const hasGuardian = gga.GetPlayersUsernames.some(
+                        (name) => name !== character && Number(gga.PlayerDATABASE.h[name]?.h.CharacterClass) === 16
+                    );
+                    throw new Error(
+                        hasGuardian ? "Play your Royal Guardian first." : "No Royal Guardian on this account."
+                    );
+                }
+                const royal = (...args) => events(579)._customBlock_RoyalG(...args);
+                const map = gga.CurrentMap;
+                const name = cList.MapDispName[map].replace(/_/g, " ");
+                if (royal("HasOutpost", map, 0) !== 1) throw new Error(`${name} has no outpost.`);
+                // Outposts are built from the World Map's second button, which an Armory upgrade adds.
+                if (royal("MapButtonsUnlock", 1, 0) !== 1)
+                    throw new Error(
+                        `Outposts aren't unlocked yet. Get ${cList.ArmoryUpg[31][0].replace(/_/g, " ")} in the Royal Armory.`
+                    );
+                const world = Math.floor(map / 50);
+                if (world >= royal("MapWorldsUnlocked", 0, 0))
+                    throw new Error(`World ${world + 1} outposts aren't unlocked yet.`);
+                const clear = gga.RoyalMaps[map];
+                if (clear.length > 1) throw new Error(`${name} already has an outpost.`);
+                const needed = royal("OutpostKillsReq", map, 0);
+                if (Number(clear[0]) >= needed) return `${name} is already cleared.`;
+                clear[0] = needed;
+                return `${name} is cleared. Build its outpost.`;
+            },
+        },
+        {
             name: "storagecrafting",
             message: "unlocks craft from storage feature for all items in the anvil",
             fn: () => {
