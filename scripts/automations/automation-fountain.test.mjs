@@ -196,6 +196,18 @@ test("the Fountain tab reads the coins, what each saves for, the stacks and ever
         pick(0, 12).bonus,
         "The fountain fills up 1.25x faster while you are actively standing in this cavern specifically. While you're active here, the fountain fills every 40s"
     );
+    lists[2][2] = row(
+        "Moolahleluja",
+        12,
+        6,
+        1,
+        "You_can_now_find_Moolah_Stacks._@_All_moolah_stacks_you_find_have_a_base_value_of_$,_but_only_get_鉢(Total_Currency_Multi)_which_is:_@_^"
+    );
+    assert.equal(
+        readComputed("automation", "fountain").value.upgrades[42].bonus,
+        "You can now find Moolah Stacks. All moolah stacks you find have a base value of 35, but only get √(Total Currency Multi) which is: 1.224744871391589!x",
+        "Green Water's coins: the root of the multi, drawn as the game's font does"
+    );
     lists[0][5] = row("Stackin'_Silver", 9, 2, 1, "A_number_this_version_doesn't_know:_$");
     assert.equal(
         readComputed("automation", "fountain").value.upgrades[5].bonus,

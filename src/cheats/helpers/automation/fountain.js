@@ -170,6 +170,10 @@ const NUMBERS = {
     52: () => ({ $: commaGame(1 / holes2("Fount_DuckChance", 0, 0)) }),
 };
 
+// The game's text: _ is a space, and its font draws 鉢 as a square root (Green Water's coins get the root of the
+// total currency multi).
+const words = (text) => text.replace(/_/g, " ").split("鉢").join("√");
+
 /**
  * A row's line with the game's numbers in: { its bonus, } the multiplier it makes, then its $, # and ^. The menu shows
  * the line's parts (split by @) one under another; here they make one line: the first part, then each part with a
@@ -194,11 +198,11 @@ function bonus(id) {
         .filter((part, i) => i === 0 || /[{}$#^]/.test(part))
         .map((part) => Object.keys(numbers).reduce((text, mark) => text.split(mark).join(numbers[mark]), part))
         .filter((part) => !/[{}$#^]/.test(part))
-        .map((part) => part.replace(/_/g, " ").trim())
+        .map((part) => words(part).trim())
         .filter(Boolean);
     // Water Bender's menu adds how often the Fountain fills while the character stands in its cavern.
     if (id === 12 && active() > 1)
-        lines.push(`While you're active here, the fountain fills every ${timer(fill() / (speed() * active()))}`);
+        lines.push(words(`While you're active here, the fountain fills every ${timer(fill() / (speed() * active()))}`));
     return lines.map((line, i) => (i < lines.length - 1 && !/[.!?)]$/.test(line) ? `${line}.` : line)).join(" ");
 }
 
