@@ -71,6 +71,31 @@ const onSave = (before, answer = null) => {
     return () => routes.set("/api/config/save", save);
 };
 
+// The server holds `current` for a game that refused it: its config reads say so (heldForGame) until the returned undo.
+// The fake's save never reaches a refusing game, so the test puts the hold where the real server's save would.
+const holdFollower = (current) => {
+    const routes = router.routes.GET;
+    const read = routes.get("/api/config");
+    routes.set("/api/config", (req, res) =>
+        read(
+            req,
+            Object.create(res, {
+                json: { value: (body) => res.json({ ...body, heldForGame: { w1: { companion: { current } } } }) },
+            })
+        )
+    );
+    return () => routes.set("/api/config", read);
+};
+// The next `count` config reads fail, as a server that stopped answering would.
+const failReads = (count) => {
+    const routes = router.routes.GET;
+    const read = routes.get("/api/config");
+    routes.set("/api/config", (req, res) =>
+        count-- > 0 ? res.status(500).json({ error: "Internal server error" }) : read(req, res)
+    );
+    return () => routes.set("/api/config", read);
+};
+
 let root;
 const openPage = async (cheatOn, follower = "4,0,0,0,1", current = "11") => {
     fixture.cheatStates.w1.companion = cheatOn;
@@ -307,7 +332,8 @@ test("cheat on: a pick the game didn't take says why, and the line shows what th
 test("cheat on: a pick the game didn't take can be tried again", async () => {
     await openPage(true);
     const busy = "Configuration saved to config.custom.js. The running game kept its old settings (The game is busy)";
-    const stopBusy = onSave(() => {}, busy);
+    let unhold = () => {};
+    const stopBusy = onSave(() => (unhold = holdFollower("10")), busy);
     try {
         await pick(root, "Frog");
         assert.equal(saveState(root), busy);
@@ -315,7 +341,8 @@ test("cheat on: a pick the game didn't take can be tried again", async () => {
         stopBusy();
     }
     let saves = 0;
-    const stop = onSave(() => saves++);
+    // A save the game takes ends the hold.
+    const stop = onSave(() => (saves++, unhold()));
     try {
         await pick(root, "Frog");
         assert.equal(saves, 1);
@@ -326,6 +353,58 @@ test("cheat on: a pick the game didn't take can be tried again", async () => {
         assert.equal(saves, 1);
     } finally {
         stop();
+        unhold();
+    }
+});
+
+// #408: the page knew of the refusal only from the save's own answer. Its read after the save failed, so it never
+// learned the game kept its old follower, and picking the held pet again did nothing.
+test("cheat on: a refused pick whose read after the save failed can still be tried again", async () => {
+    await openPage(true);
+    const busy = "Configuration saved to config.custom.js. The running game kept its old settings (The game is busy)";
+    let unhold = () => {};
+    let unfail = () => {};
+    // The save is refused and held; the read right after it fails.
+    const stopBusy = onSave(() => {
+        unhold = holdFollower("10");
+        unfail = failReads(1);
+    }, busy);
+    try {
+        await pick(root, "Frog");
+        assert.notEqual(saveState(root), "saved");
+    } finally {
+        stopBusy();
+        unfail();
+    }
+    let saves = 0;
+    const stop = onSave(() => (saves++, unhold()));
+    try {
+        await pick(root, "Frog");
+        assert.equal(saves, 1, "the held pick saves again");
+        assert.equal(saveState(root), "saved");
+        assert.equal(followerName(root), "Frog");
+    } finally {
+        stop();
+        unhold();
+    }
+});
+
+// #408: a page opened after the refusal had nothing in its memory, so the held pick read as the game's.
+test("cheat on: a newly opened page can try a pick the game refused before it opened", async () => {
+    const unhold = holdFollower("10");
+    await openPage(true, undefined, "10");
+    let saves = 0;
+    const stop = onSave(() => (saves++, unhold()));
+    try {
+        assert.equal(followerName(root), "Frog", "the line shows the saved pick");
+        await pick(root, "Frog");
+        assert.equal(saves, 1, "picking it again saves again");
+        assert.equal(saveState(root), "saved");
+        await pick(root, "Frog");
+        assert.equal(saves, 1, "taken now: nothing more to save");
+    } finally {
+        stop();
+        unhold();
     }
 });
 
