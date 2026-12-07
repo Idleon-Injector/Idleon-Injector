@@ -37,7 +37,6 @@ let savedCheatConfig = null;
 // The settings session updates sent ("automation.shops", "wide.votebonus" -> its path): the pages send a change to the
 // game before the file, so these are what the file can lack (#421).
 const sentToSession = new Map();
-const plain = (value) => JSON.parse(JSON.stringify(value ?? null));
 const valueAt = (values, path) => path.reduce((node, key) => node?.[key], values);
 
 const CDP_PORT = 32123;
@@ -181,7 +180,7 @@ function loadConfiguration({ readOnly = false } = {}) {
         omitStartupFilters(cheatConfig, startupCheats);
         migrateAutomationShape(cheatConfig.automation);
         migrateAutomationPriority(cheatConfig);
-        savedCheatConfig = plain(cheatConfig);
+        savedCheatConfig = asJson(cheatConfig);
 
         // Once: the file gets the new list, so the next start reads it as it is.
         startupMigration =
@@ -407,7 +406,8 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     await fs.rename(tempPath, savePath);
     customConfigBroken = false;
     followerUnsaved = false; // the file holds the live follower pick now
-    savedCheatConfig = plain(mergedCheatConfig);
+    savedCheatConfig = asJson(mergedCheatConfig);
+    sentToSession.clear(); // the file holds them now, so a later change in the game alone isn't a page's unsaved edit
     log.info(`Configuration saved to ${savePath}`);
 
     // Only a list the save sent replaces it: without one, uiStartupCheats is this same array, which clearing would empty.
@@ -459,7 +459,8 @@ function unsavedSettings(cheatConfig) {
     for (const [name, path] of sentToSession) paths.set(name, path);
     return [...paths]
         .filter(
-            ([, path]) => !isDeepStrictEqual(plain(valueAt(cheatConfig, path)), valueAt(savedCheatConfig, path) ?? null)
+            ([, path]) =>
+                !isDeepStrictEqual(asJson(valueAt(cheatConfig, path)), valueAt(savedCheatConfig, path) ?? null)
         )
         .map(([name]) => name);
 }
