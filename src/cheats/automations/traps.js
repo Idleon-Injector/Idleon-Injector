@@ -1,10 +1,10 @@
 /**
  * Critter Traps automation: while "automation traps" is on, once enough traps are done, every done trap of every
- * character is claimed with whoever is in play, the Trapper Drone's way (see helpers/automation/traps.js).
+ * character is claimed with whoever is in play, without opening the trap menu (see helpers/automation/traps.js).
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { runTraps, startTraps, stopTraps, trapsStatus } from "../helpers/automation/traps.js";
+import { runTraps, startTraps, trapsStatus } from "../helpers/automation/traps.js";
 
 defineAutomation({
     id: "classes.automation.traps",
@@ -13,6 +13,5 @@ defineAutomation({
     interval: 1000,
     tick: runTraps,
     start: startTraps,
-    stop: stopTraps,
     status: trapsStatus,
 });

@@ -1,8 +1,8 @@
-// Automation › Critter Traps: "automation traps" claims done traps the Trapper Drone's way, with whoever is in play.
-// Once enough traps are done it opens the trap menu as the drone's collect button does (MenuType2 32, delete mode off),
-// then claims every done trap of every character by the menu's "g" + (8 × character + slot) click, and closes it. It
-// needs the drone (TowerInfo[6]) or a character who knows Eagle Eye (talent 310), and waits in a dungeon, while dead,
-// with a menu open and out of game.
+// Automation › Critter Traps: "automation traps" claims done traps with whoever is in play, without opening the trap
+// menu. Once enough traps are done it claims every done trap of every character by the menu's "g" + (8 × character +
+// slot) click, with its delete mode off for the claim and put back after, and leaves any open menu as it is. It needs
+// the Trapper Drone (TowerInfo[6]) or a character who knows Eagle Eye (talent 310), and waits in a dungeon, while dead
+// and out of game.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
@@ -33,17 +33,20 @@ const setGame = ({
     gga.CustomLists.h.MapName = Object.assign(Array(10).fill("Other"), { 3: "Town" });
     claims.length = 0;
     dungeon = -1;
-    // The trap menu, reduced to what the automation relies on: a claim restarts the trap, and in delete mode the
-    // same click empties the slot.
+    // The trap menu's actor, never opened: its click claims (it restarts the trap), and in delete mode the same click
+    // empties the slot. Like the game's, the claim reads nothing of the menu being open.
     menu = {
-        _UIinventoryOn9: Object.assign([], { 44: 0 }),
-        _GenINFO: Object.assign([], { 52: 1 }),
+        _GenINFO: Object.assign([], { 52: 0 }),
         _TRIGGEREDtext: "hef",
         _customEvent_anotherThing() {
             const n = Number(this._TRIGGEREDtext.slice(1));
             const name = gga.GetPlayersUsernames[Math.floor(n / 8)];
             const traps = name === gga.UserInfo[0] ? gga.PlacedTraps : gga.PlayerDATABASE.h[name].h.PldTraps;
-            claims.push({ text: this._TRIGGEREDtext, deleteMode: this._GenINFO[52] });
+            claims.push({
+                text: this._TRIGGEREDtext,
+                deleteMode: this._GenINFO[52],
+                menus: [gga.MenuType, gga.MenuType2],
+            });
             if (this._GenINFO[52] === 1) traps[n % 8] = [...EMPTY];
             else traps[n % 8][2] = 0;
         },
@@ -65,13 +68,8 @@ const setGame = ({
         PixelHelperActor: Object.assign([], { 8: { behaviors: { getBehavior: () => menu } } }),
         MenuType: 0,
         MenuType2: 0,
-        AttackSelected: -1,
     });
     context["scripts.ActorEvents_345"]._customBlock_Dungon = () => dungeon;
-};
-// The game's side: with MenuType2 at 32, ActorEvents_481 draws the trap menu next frame.
-const menuDraws = () => {
-    if (gga.MenuType2 === 32) menu._UIinventoryOn9[44] = 1;
 };
 const traps = () => getAutomations().find(({ id }) => id === "classes.automation.traps");
 const tick = () => mock.timers.tick(1000);
@@ -82,32 +80,57 @@ const turnOff = async () => {
     if (traps().on) await cheat("automation traps");
 };
 
-test("any class opens the trap menu the drone's way and claims every done trap of every character", async () => {
+test("any class claims every done trap of every character in one tick, without opening the menu", async () => {
     setGame();
     await turnOn();
     tick();
-    assert.equal(gga.MenuType2, 32, "the trap menu, as the drone's collect button opens it");
-    assert.equal(menu._GenINFO[52], 0, "with delete mode off");
-    assert.equal(gga.AttackSelected, -1, "nothing is cast");
-    assert.equal(traps().status.startsWith("Claiming"), true);
-    menuDraws();
-    menu._GenINFO[52] = 1; // the drone's remove button turns delete mode on after opening
-    tick();
     // Other is character 0 (its slot 1 is done), Habib character 1 (its slot 0 is done).
     assert.deepEqual(claims, [
-        { text: "g1", deleteMode: 0 },
-        { text: "g8", deleteMode: 0 },
+        { text: "g1", deleteMode: 0, menus: [0, 0] },
+        { text: "g8", deleteMode: 0, menus: [0, 0] },
     ]);
+    assert.deepEqual([gga.MenuType, gga.MenuType2], [0, 0], "no menu opened");
     assert.equal(gga.PlayerDATABASE.h.Other.h.PldTraps[1][2], 0, "the claimed trap restarts, still placed");
     assert.equal(gga.PlacedTraps[0][2], 0);
     assert.equal(gga.PlacedTraps[0][0], 1);
     assert.equal(gga.PlacedTraps[1][2], 100, "a running trap is left alone");
     assert.equal(menu._TRIGGEREDtext, "hef", "the menu's own text is put back");
-    assert.equal(gga.MenuType2, 0, "the menu is closed");
     assert.equal(traps().status, "0 of 1 done · 2 claimed", "short: no autoloot note once nothing is due");
     tick();
-    assert.equal(gga.MenuType2, 0, "nothing done is left, so the menu stays closed");
+    assert.equal(claims.length, 2, "nothing done is left");
     await turnOff();
+});
+
+test("with delete mode left on (the drone's remove button), it still claims, then puts the mode back", async () => {
+    setGame();
+    menu._GenINFO[52] = 1;
+    await turnOn();
+    tick();
+    assert.deepEqual(
+        claims.map(({ deleteMode }) => deleteMode),
+        [0, 0],
+        "each claim with delete mode off"
+    );
+    assert.equal(gga.PlacedTraps[0][0], 1, "the trap is still placed");
+    assert.equal(gga.PlayerDATABASE.h.Other.h.PldTraps[1][0], 1);
+    assert.equal(menu._GenINFO[52], 1, "a menu the player has open keeps its mode");
+    await turnOff();
+});
+
+test("it claims while another menu is open, and leaves that menu as it is", async () => {
+    for (const [menuType, menuType2, which] of [
+        [1, 0, "Items"],
+        [0.1, 2, "the anvil"],
+        [0, 32, "the trap menu itself"],
+    ]) {
+        setGame();
+        Object.assign(gga, { MenuType: menuType, MenuType2: menuType2 });
+        await turnOn();
+        tick();
+        assert.equal(claims.length, 2, which);
+        assert.deepEqual([gga.MenuType, gga.MenuType2], [menuType, menuType2], `${which} stays open`);
+        await turnOff();
+    }
 });
 
 test("it claims with the Trapper Drone or Eagle Eye on any character, and waits with neither", async () => {
@@ -119,14 +142,14 @@ test("it claims with the Trapper Drone or Eagle Eye on any character, and waits 
         setGame(game);
         await turnOn();
         tick();
-        assert.equal(gga.MenuType2, 32, why);
+        assert.equal(claims.length, 2, why);
         await turnOff();
     }
 
     setGame({ drone: 0 });
     await turnOn();
     tick();
-    assert.equal(gga.MenuType2, 0);
+    assert.deepEqual(claims, []);
     assert.equal(traps().status, "Waiting for the Trapper Drone or Eagle Eye");
     await turnOff();
 });
@@ -145,83 +168,34 @@ test("dungeons, death and character select claim nothing", async () => {
         change();
         await turnOn();
         tick();
-        assert.equal(gga.MenuType2, 0, String(change));
+        assert.deepEqual(claims, [], String(change));
         assert.equal(traps().status, status);
         await turnOff();
     }
 });
 
-test("it waits for closed menus and enough done traps", async () => {
-    for (const change of [() => (gga.MenuType2 = 45), () => (gga.MenuType = 2)]) {
-        setGame();
-        change();
-        await turnOn();
-        tick();
-        assert.notEqual(gga.MenuType2, 32, String(change));
-        assert.equal(traps().status, "2 done · waiting for a closed menu · critters drop at the player (autoloot off)");
-        await turnOff();
-    }
-
-    // The attack bar (Q) is open while playing; the drone opens its menu with it open, so this does too.
-    setGame();
-    gga.MenuType = 6;
-    await turnOn();
-    tick();
-    assert.equal(gga.MenuType2, 32);
-    await turnOff();
-
+test("it waits for enough done traps", async () => {
     setGame();
     state.updateCheatConfig({ automation: { trapsMinReady: 3 } });
     await turnOn();
     tick();
-    assert.equal(gga.MenuType2, 0, "2 done traps are fewer than 3");
+    assert.deepEqual(claims, [], "2 done traps are fewer than 3");
     assert.equal(traps().status, "2 of 3 done", "nothing due, so no autoloot note");
     gga.PlacedTraps[1][2] = 3600;
     tick();
-    assert.equal(gga.MenuType2, 32);
+    assert.equal(claims.length, 3);
     state.updateCheatConfig({ automation: { trapsMinReady: 1 } });
     await turnOff();
 });
 
-test("a menu that never draws is closed, and a character change or a death meanwhile claims nothing", async () => {
+test("the autoloot note shows only while a claim is due and wide autoloot is off", async () => {
     setGame();
-    await turnOn();
-    tick();
-    assert.equal(gga.MenuType2, 32);
-    tick();
-    tick();
-    tick();
-    assert.equal(gga.MenuType2, 0, "closed after 3 seconds without the menu");
-    assert.match(traps().status, / · 1 try failed/);
-    assert.deepEqual(claims, []);
-
-    tick();
-    assert.equal(gga.MenuType2, 32, "opened again");
-    menuDraws();
-    gga.UserInfo[0] = "Other";
-    tick();
-    assert.deepEqual(claims, [], "a menu opened for another character claims nothing");
-    assert.equal(gga.MenuType2, 0);
+    await turnOn(); // not ticked yet: the 2 done traps are due
+    assert.equal(traps().status, "2 done · critters drop at the player (autoloot off)");
+    state.cheatState.wide.autoloot = true;
+    assert.equal(traps().status, "2 done", "with wide autoloot they go to the chest");
+    state.cheatState.wide.autoloot = false;
     await turnOff();
-
-    setGame();
-    await turnOn();
-    tick();
-    menuDraws();
-    gga.PlayerMoveMaps[0].h.Habib = 7;
-    tick();
-    assert.deepEqual(claims, [], "a character who died meanwhile claims nothing");
-    assert.equal(gga.MenuType2, 0);
-    await turnOff();
-});
-
-test("turning it off closes a menu it opened", async () => {
-    setGame();
-    await turnOn();
-    tick();
-    assert.equal(gga.MenuType2, 32);
-    await turnOff();
-    assert.equal(gga.MenuType2, 0);
 });
 
 test("the page's read: each character's done and placed traps, and when its next one is done", () => {
@@ -244,16 +218,4 @@ test("with w3 trapping on, the next trap is done sooner by its speed", () => {
         state.cheatState.w3.trapping = false;
     }
     assert.equal(getAutomationTraps().characters[1].next, 600);
-});
-
-test("the autoloot note shows only while a claim is due and wide autoloot is off", async () => {
-    setGame();
-    await turnOn();
-    gga.MenuType2 = 45; // another menu open: the 2 done traps wait
-    tick();
-    assert.equal(traps().status, "2 done · waiting for a closed menu · critters drop at the player (autoloot off)");
-    state.cheatState.wide.autoloot = true;
-    assert.equal(traps().status, "2 done · waiting for a closed menu", "with wide autoloot they go to the chest");
-    state.cheatState.wide.autoloot = false;
-    await turnOff();
 });

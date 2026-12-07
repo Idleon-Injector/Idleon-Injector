@@ -1,13 +1,14 @@
 /**
- * Critter Traps the Trapper Drone's way: with whoever is in play, once enough traps are done, it opens the trap menu
- * as the drone's collect button does (MenuType2 32, delete mode _GenINFO[52] off), then claims every done trap of every
- * character there, as clicking each trap does, and closes it. A claimed trap stays placed and starts again; its
- * critters drop at the player.
+ * Critter Traps: with whoever is in play, once enough traps are done, it claims every done trap of every character as
+ * the trap menu's click on each does, without opening the menu. A claimed trap stays placed and starts again; its
+ * exp goes to its owner and its critters drop at the player.
  *
- * A player opens that menu only with the Trapper Drone built (TowerInfo[6]) or by casting Eagle Eye (talent 310), so
- * it needs one of them: the drone, or a character who knows Eagle Eye. The menu checks no map, class or quest, and its
- * claim already uses the best Eagle Eye on the account (_customBlock_TrappingStuffs), so a cast would give no more.
- * ActorEvents_481 (PixelHelperActor[8]) draws the menu; each trap is its "g" + (8 × character + slot) click. Setting:
+ * A player claims there only with the Trapper Drone built (TowerInfo[6]) or by casting Eagle Eye (talent 310), so it
+ * needs one of them: the drone, or a character who knows Eagle Eye. The claim checks no map, class or quest, and
+ * already uses the best Eagle Eye on the account (_customBlock_TrappingStuffs), so a cast would give no more.
+ * ActorEvents_481 (PixelHelperActor[8]) holds the trap menu's click: "g" + (8 × character + slot) claims a trap, and
+ * its claim reads nothing of the menu being open (checked on the test game 2026-12-07: the same exp and critters as a
+ * claim in the open menu, also with Items or the anvil open, which stay as they were). Setting:
  * cheatConfig.automation.trapsMinReady.
  */
 
@@ -16,14 +17,9 @@ import { cheatConfig, cheatState } from "../../core/state.js";
 import { inMap } from "./engine.js";
 
 const EAGLE_EYE = 310; // TalentIconNames[310]
-const TRAP_MENU = 32;
-// Seconds the menu gets to draw; it draws on the next frame, so missing it means the game didn't open it.
-const OPEN_TICKS = 3;
 const DEAD = 7; // PlayerMoveMaps[0] state the game sets with the death animation
 
 let claimed = 0;
-let missed = 0;
-let pending = null; // { name, ticks } from opening the menu until it is drawn
 
 const trapMenu = () => gga.PixelHelperActor[8].behaviors.getBehavior("ActorEvents_481");
 const minReady = () => Math.max(1, Number(cheatConfig.automation.trapsMinReady) || 1);
@@ -56,63 +52,37 @@ function blocker() {
     return null;
 }
 
-// The drone opens its menu with no other open but the attack bar (MenuType 6, the Q key).
-const menuOpen = () => (gga.MenuType !== 0 && gga.MenuType !== 6) || gga.MenuType2 !== 0;
-
 function claim(menu) {
-    const previous = menu._TRIGGEREDtext;
+    const { _TRIGGEREDtext: text } = menu;
+    // 1 is the menu's delete mode, where the same click throws the trap away. The drone's remove button turns it on
+    // and only its collect button turns it off, so it may still be on with the menu closed: off for each claim, then
+    // as it was, so a menu the player has open keeps its mode.
+    const deleteMode = menu._GenINFO[52];
     let count = 0;
     try {
         traps().forEach((trap, n) => {
             if (!done(trap)) return;
-            // 1 is the menu's delete mode, where the same click throws the trap away. The drone's remove button turns
-            // it on just after opening the menu, so it is cleared before every claim.
             menu._GenINFO[52] = 0;
             menu._TRIGGEREDtext = `g${n}`;
             menu._customEvent_anotherThing();
             count++;
         });
     } finally {
-        menu._TRIGGEREDtext = previous;
+        menu._TRIGGEREDtext = text;
+        menu._GenINFO[52] = deleteMode;
     }
     return count;
 }
 
-// Close the menu this automation opened, if it is still the one open.
-function close() {
-    if (gga.MenuType2 === TRAP_MENU) gga.MenuType2 = 0;
-    pending = null;
-}
-
 export const startTraps = () => {
-    claimed = missed = 0;
-    pending = null;
+    claimed = 0;
 };
 
-export function stopTraps() {
-    if (pending) close();
-}
-
 export function runTraps() {
-    const name = gga.UserInfo[0];
-    if (pending) {
-        // Only the menu this automation opened is used, for the character that opened it.
-        if (pending.name !== name || blocker()) return close();
-        if (gga.MenuType2 === TRAP_MENU && trapMenu()._UIinventoryOn9[44] === 1) {
-            // ponytail: a trap the player is collecting on its map right now (the game waits a second before
-            // resetting it) can be claimed here too and pay twice.
-            claimed += claim(trapMenu());
-            close();
-        } else if (++pending.ticks >= OPEN_TICKS) {
-            missed++;
-            close();
-        }
-        return;
-    }
-    if (blocker() || traps().filter(done).length < minReady() || menuOpen()) return;
-    gga.MenuType2 = TRAP_MENU;
-    trapMenu()._GenINFO[52] = 0;
-    pending = { name, ticks: 0 };
+    if (blocker() || traps().filter(done).length < minReady()) return;
+    // ponytail: a trap the player is collecting on its map right now (the game waits a second before resetting it)
+    // can be claimed here too and pay twice.
+    claimed += claim(trapMenu());
 }
 
 export function trapsStatus() {
@@ -120,17 +90,8 @@ export function trapsStatus() {
     if (reason) return reason;
     const ready = traps().filter(done).length;
     const due = ready >= minReady();
-    const parts = [
-        pending
-            ? "Claiming"
-            : !due
-              ? `${ready} of ${minReady()} done`
-              : menuOpen()
-                ? `${ready} done · waiting for a closed menu`
-                : `${ready} done`,
-    ];
+    const parts = [due ? `${ready} done` : `${ready} of ${minReady()} done`];
     if (claimed) parts.push(`${claimed} claimed`);
-    if (missed) parts.push(missed === 1 ? "1 try failed" : `${missed} tries failed`);
     // Only while it matters: a claim is due and its critters would drop at the player.
     if (!cheatState.wide.autoloot && due) parts.push("critters drop at the player (autoloot off)");
     return parts.join(" · ");
