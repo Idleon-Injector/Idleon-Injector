@@ -9,6 +9,7 @@ import {
     ARMORY_UPG,
     COMPASS_UPG,
     GRIMOIRE_UPG,
+    MEDALLION_MONSTERS,
     ORBLET_MARKET,
     ROYAL_RESOURCES,
     ROYAL_STATUES,
@@ -22,6 +23,9 @@ const levels = (defs, maxAt) =>
         if (max < 999999) return i % 3 === 0 ? max : Math.min(max, 1 + ((i * 7) % max));
         return 5 + ((i * 37) % 240);
     });
+
+// The medallions a player who has fought a while holds: most of the early worlds, a few later ones.
+const MEDALLIONS = MEDALLION_MONSTERS.map(([id]) => id).filter((_, i) => (i < 60 ? i % 4 !== 3 : i % 5 === 0));
 
 // What each path's first upgrade's level shows in the Compass, in order (the game's RANDOlist[105] to [108]).
 const COMPASS_PATHS = [
@@ -75,8 +79,9 @@ export default () => ({
 const data = (grimoire, arcane, compass, armory, statues) => ({
     Grimoire: grimoire,
     Arcane: arcane,
-    // [0] levels, [1] titans slain (1), [2] portals opened.
-    Compass: { 0: compass, 1: [1, 1, 0, 1, 0], 2: [] },
+    // [0] levels, [1] titans slain (1), [2] portals opened, [3] medallions (monster ids).
+    Compass: { 0: compass, 1: [1, 1, 0, 1, 0], 2: [], 3: MEDALLIONS },
+    MonsterDefinitionsGET: { h: Object.fromEntries(MEDALLION_MONSTERS.map(([id, Name]) => [id, { h: { Name } }])) },
     // [0] royal statues, [1] royal resources, [2] armory, [4] node collected, [5] node grades, [23] Lil' Orblet Shop.
     RoyalG: {
         0: statues,
@@ -117,7 +122,15 @@ const data = (grimoire, arcane, compass, armory, statues) => ({
             OrbletMarket: ORBLET_MARKET,
             RoyalResources: ROYAL_RESOURCES,
             Research: { 40: ROYAL_STATUES[0], 41: ROYAL_STATUES[1], 42: ROYAL_STATUES[2], 43: ARMORY_ORDER },
-            RANDOlist: { 105: COMPASS_PATHS[0], 106: COMPASS_PATHS[1], 107: COMPASS_PATHS[2], 108: COMPASS_PATHS[3] },
+            RANDOlist: {
+                105: COMPASS_PATHS[0],
+                106: COMPASS_PATHS[1],
+                107: COMPASS_PATHS[2],
+                108: COMPASS_PATHS[3],
+                112: MEDALLION_MONSTERS.map(([id]) => id),
+            },
+            // Birch Enclave fights the red mushroom: its medallion is World 1's.
+            MapAFKtarget: { 17: "mushR" },
             Titans: list(5, (t) => [`Titan_${t + 1}`]),
         },
     },
