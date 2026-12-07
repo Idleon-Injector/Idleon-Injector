@@ -248,8 +248,9 @@ const validateConfig = (target, source, prefix = "") => {
         const targetValue = Object.prototype.hasOwnProperty.call(target, key) ? target[key] : undefined;
         const sourceValue = source[key];
 
-        // Only validate if the key exists in the default config
-        if (targetValue !== undefined) {
+        // Only validate if the key exists in the default config. A null default ("none", e.g. bubblesLinearLevel) says
+        // nothing about the type, and typeof null is "object": a saved number there must stay.
+        if (targetValue !== undefined && targetValue !== null) {
             const targetType = typeof targetValue;
             const sourceType = typeof sourceValue;
 
