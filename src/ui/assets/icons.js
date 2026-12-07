@@ -425,6 +425,14 @@ const SYSTEM_ICONS = {
         "M10.2 20.5v-7M13.8 20.5v-7",
         "M10.2 15.2h3.6M10.2 18h3.6",
     ],
+    // The Hole's Fountain: a basin on its foot, a spout with water falling to both sides.
+    Fountain: [
+        "M4 13.5h16a8 4 0 0 1-16 0z",
+        "M10 17.2l-1 3.3h6l-1-3.3",
+        "M12 13.5V7",
+        "M12 7c-2.6-1.4-5.3-.6-6.5 2.5M12 7c2.6-1.4 5.3-.6 6.5 2.5",
+        [12, 4.8, 1.2],
+    ],
     // The Slab: a cut stone tablet with its lines, on a base.
     Slab: ["M6 20.5V6l2.5-2.5h7L18 6v14.5", "M4.5 20.5h15", "M9 9h6M9 12.5h6M9 16h4"],
     // World 6 (Lumi: "put all five in", 2026-11-23).

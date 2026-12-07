@@ -144,6 +144,7 @@ export const WORLDS = [
             "Refinery",
             "Cooking",
             "Gaming",
+            "Fountain",
             "Sneaking",
             "Summoning",
             "Sushi Station",
