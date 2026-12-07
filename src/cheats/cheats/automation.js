@@ -50,7 +50,7 @@ defineCheat({
             message:
                 "buy switched-on Royal Armory upgrades with royal resources and roll switched-on statues with parchments",
         },
-        { name: "traps", message: "claim done critter traps with Eagle Eye while a Wind Walker is in play" },
+        { name: "traps", message: "claim done critter traps with whoever is in play, as the Trapper Drone does" },
     ],
     config: {
         // On: switching Pets on pulls the daily free pet, which is what it's for.
@@ -217,7 +217,7 @@ defineCheat({
         trapsMinReady: {
             default: 1,
             description:
-                "Automation: Critter Traps casts Eagle Eye once at least this many traps, across all characters, are done.",
+                "Automation: Critter Traps claims once at least this many traps, across all characters, are done.",
         },
     },
 });

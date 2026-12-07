@@ -576,3 +576,5 @@ const SYSTEM_ICONS = {
         "M11 6.5h8.5M11 12h8.5M11 17.5h5.5",
     ],
 };
+// Automation › Critter Traps shows its system's drawing.
+SYSTEM_ICONS["Critter Traps"] = SYSTEM_ICONS.Traps;

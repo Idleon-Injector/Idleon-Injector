@@ -1,7 +1,8 @@
-// Automation, Classes › Critter Traps: "automation traps" casts Eagle Eye (talent 310) on a Wind Walker (class 29)
-// who knows it, once enough traps are done, then claims every done trap of every character from the trap menu the
-// cast opens, by its "g" + (8 × character + slot) click, with the menu's delete mode off. Nothing is cast in a
-// dungeon, while dead, with a menu open, on cooldown or without the mana.
+// Automation › Critter Traps: "automation traps" claims done traps the Trapper Drone's way, with whoever is in play.
+// Once enough traps are done it opens the trap menu as the drone's collect button does (MenuType2 32, delete mode off),
+// then claims every done trap of every character by the menu's "g" + (8 × character + slot) click, and closes it. It
+// needs the drone (TowerInfo[6]) or a character who knows Eagle Eye (talent 310), and waits in a dungeon, while dead,
+// with a menu open and out of game.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
@@ -9,23 +10,24 @@ import { importRepo, loadGame } from "../known-bugs/index.mjs";
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+const { getAutomationTraps } = await importRepo("src/cheats/helpers/automation/traps.js");
 
 const DONE = [1, 0, 3600, "Critter1", 10, 0, 3600, 50, 0]; // map, x, elapsed, critter, qty, type, length, exp, rare
 const RUNNING = [1, 0, 100, "Critter1", 10, 0, 3600, 50, 0];
 const EMPTY = [-1, 0, 0, 0, 0, 0, 0, 0, 0];
 const slots = (...traps) => Array.from({ length: 8 }, (_, i) => traps[i] ?? EMPTY);
+const talents = (eagleEye) => Object.assign(Array(400).fill(0), { 310: eagleEye });
 
 const claims = [];
 let menu;
 let dungeon;
-let mpBoost; // the Holes MPcostboost the game multiplies every mana cost by
 const setGame = ({
-    characterClass = 29,
-    eagleEye = 5,
+    characterClass = 1, // a Warrior: any class claims
+    drone = 1,
+    eagleEye = 0,
+    otherEagleEye = 0,
     mine = slots(DONE, RUNNING),
     other = slots(RUNNING, DONE),
-    mp = 100,
-    cooldown = 0,
 } = {}) => {
     context["com.stencyl.Engine"].engine.scene = { name: "Town" };
     gga.CustomLists.h.MapName = Object.assign(Array(10).fill("Other"), { 3: "Town" });
@@ -35,7 +37,7 @@ const setGame = ({
     // same click empties the slot.
     menu = {
         _UIinventoryOn9: Object.assign([], { 44: 0 }),
-        _GenINFO: Object.assign([], { 52: 0 }),
+        _GenINFO: Object.assign([], { 52: 1 }),
         _TRIGGEREDtext: "hef",
         _customEvent_anotherThing() {
             const n = Number(this._TRIGGEREDtext.slice(1));
@@ -50,32 +52,26 @@ const setGame = ({
     Object.assign(gga, {
         CurrentMap: 3,
         CharacterClass: characterClass,
-        SkillLevels: Object.assign(Array(400).fill(0), { 310: eagleEye }),
+        TowerInfo: Object.assign(Array(30).fill(0), { 6: drone }),
+        SkillLevels: talents(eagleEye),
         UserInfo: ["Habib"],
         GetPlayersUsernames: ["Other", "Habib"],
         PlacedTraps: mine.map((trap) => [...trap]),
-        PlayerDATABASE: { h: { Other: { h: { PldTraps: other.map((trap) => [...trap]) } } } },
+        PlayerDATABASE: {
+            h: { Other: { h: { PldTraps: other.map((trap) => [...trap]), SkillLevels: talents(otherEagleEye) } } },
+        },
         PlayerMoveMaps: [{ h: { Habib: 0 } }],
         OtherPlayers: { h: { Habib: player } },
         PixelHelperActor: Object.assign([], { 8: { behaviors: { getBehavior: () => menu } } }),
         MenuType: 0,
         MenuType2: 0,
         AttackSelected: -1,
-        AttackQueue: 0,
-        AttackCooldowns: { h: { 310: cooldown } },
-        AttackMoveGET: { h: { EAGLE_EYE: { h: { manaCost: 2 } } } },
-        PlayerMP: mp,
     });
     context["scripts.ActorEvents_345"]._customBlock_Dungon = () => dungeon;
-    mpBoost = 1;
-    context["scripts.ActorEvents_579"]._customBlock_Holes = (name) => (name === "MPcostboost" ? mpBoost : 0);
 };
-// The game's side of a cast: the attack queue casts the selected talent next frame, and 310 opens the trap menu.
-const castLands = () => {
-    if (gga.AttackSelected !== 310) return;
-    gga.AttackSelected = -1;
-    gga.MenuType2 = 32;
-    menu._UIinventoryOn9[44] = 1;
+// The game's side: with MenuType2 at 32, ActorEvents_481 draws the trap menu next frame.
+const menuDraws = () => {
+    if (gga.MenuType2 === 32) menu._UIinventoryOn9[44] = 1;
 };
 const traps = () => getAutomations().find(({ id }) => id === "classes.automation.traps");
 const tick = () => mock.timers.tick(1000);
@@ -86,14 +82,16 @@ const turnOff = async () => {
     if (traps().on) await cheat("automation traps");
 };
 
-test("a Wind Walker casts Eagle Eye and claims every done trap of every character, then closes the menu", async () => {
+test("any class opens the trap menu the drone's way and claims every done trap of every character", async () => {
     setGame();
     await turnOn();
     tick();
-    assert.equal(gga.AttackSelected, 310, "Eagle Eye selected for the attack queue");
-    assert.equal(traps().status.startsWith("Casting Eagle Eye"), true);
-    castLands();
-    menu._GenINFO[52] = 1; // the Trapper Drone's remove button turns delete mode on after opening
+    assert.equal(gga.MenuType2, 32, "the trap menu, as the drone's collect button opens it");
+    assert.equal(menu._GenINFO[52], 0, "with delete mode off");
+    assert.equal(gga.AttackSelected, -1, "nothing is cast");
+    assert.equal(traps().status.startsWith("Claiming"), true);
+    menuDraws();
+    menu._GenINFO[52] = 1; // the drone's remove button turns delete mode on after opening
     tick();
     // Other is character 0 (its slot 1 is done), Habib character 1 (its slot 0 is done).
     assert.deepEqual(claims, [
@@ -108,116 +106,131 @@ test("a Wind Walker casts Eagle Eye and claims every done trap of every characte
     assert.equal(gga.MenuType2, 0, "the menu is closed");
     assert.match(traps().status, /2 traps claimed/);
     tick();
-    assert.equal(gga.AttackSelected, -1, "nothing done is left, so no new cast");
+    assert.equal(gga.MenuType2, 0, "nothing done is left, so the menu stays closed");
     await turnOff();
 });
 
-test("other classes, an unlearned Eagle Eye, dungeons and death cast nothing", async () => {
-    for (const [game, status] of [
-        [{ characterClass: 25 }, "Waiting for a Wind Walker in play"],
-        [{ eagleEye: 0 }, "Waiting for this Wind Walker to learn Eagle Eye"],
+test("it claims with the Trapper Drone or Eagle Eye on any character, and waits with neither", async () => {
+    for (const [game, why] of [
+        [{ drone: 0, eagleEye: 3 }, "Eagle Eye on the character in play"],
+        [{ drone: 0, otherEagleEye: 3 }, "Eagle Eye on another character"],
+        [{ drone: 1 }, "the drone alone"],
     ]) {
         setGame(game);
         await turnOn();
         tick();
-        assert.equal(gga.AttackSelected, -1);
-        assert.equal(traps().status, status);
+        assert.equal(gga.MenuType2, 32, why);
         await turnOff();
     }
 
-    setGame();
-    dungeon = 2;
+    setGame({ drone: 0 });
     await turnOn();
     tick();
-    assert.equal(gga.AttackSelected, -1);
-    assert.equal(traps().status, "Paused in a dungeon");
-    await turnOff();
-
-    setGame();
-    gga.PlayerMoveMaps[0].h.Habib = 7;
-    await turnOn();
-    tick();
-    assert.equal(gga.AttackSelected, -1);
-    assert.equal(traps().status, "Paused while the character is dead");
-    await turnOff();
-
-    setGame();
-    context["com.stencyl.Engine"].engine.scene = { name: "PlayerSelect" };
-    await turnOn();
-    tick();
-    assert.equal(gga.AttackSelected, -1);
-    assert.equal(traps().status, "Waiting for a character to be in game");
+    assert.equal(gga.MenuType2, 0);
+    assert.equal(traps().status, "Waiting for the Trapper Drone or Eagle Eye");
     await turnOff();
 });
 
-test("it waits for the cooldown, the mana, closed menus and enough done traps", async () => {
-    for (const [change, waiting] of [
-        [() => (gga.AttackCooldowns.h[310] = 3), "Eagle Eye's cooldown"],
-        [() => (gga.PlayerMP = 1), "mana"],
-        // On map 216 Eagle Eye's 2 MP can cost 4.28.
-        [() => ((gga.PlayerMP = 3), (mpBoost = 2.14)), "mana"],
-        [() => (gga.MenuType2 = 45), "a closed menu"],
-        [() => (gga.MenuType = 2), "a closed menu"],
-        [() => (gga.AttackQueue = 0.5), "the current attack"],
-        [() => (gga.AttackSelected = 12), "the current attack"],
+test("dungeons, death and character select claim nothing", async () => {
+    for (const [change, status] of [
+        [() => (dungeon = 2), "Paused in a dungeon"],
+        [() => (gga.PlayerMoveMaps[0].h.Habib = 7), "Paused while the character is dead"],
+        [
+            () => (context["com.stencyl.Engine"].engine.scene = { name: "PlayerSelect" }),
+            "Waiting for a character to be in game",
+        ],
+        [() => (gga.OtherPlayers.h = {}), "Waiting for a character to be in game"],
     ]) {
         setGame();
         change();
         await turnOn();
         tick();
-        assert.notEqual(gga.AttackSelected, 310, String(change));
-        assert.match(traps().status, new RegExp(`^2 traps done; waiting for ${waiting} to cast Eagle Eye`));
+        assert.equal(gga.MenuType2, 0, String(change));
+        assert.equal(traps().status, status);
+        await turnOff();
+    }
+});
+
+test("it waits for closed menus and enough done traps", async () => {
+    for (const change of [() => (gga.MenuType2 = 45), () => (gga.MenuType = 2)]) {
+        setGame();
+        change();
+        await turnOn();
+        tick();
+        assert.notEqual(gga.MenuType2, 32, String(change));
+        assert.match(traps().status, /^2 traps done; waiting for a closed menu/);
         await turnOff();
     }
 
-    // The attack bar (Q) is open while playing; the game's skill keys cast from it, so this does too.
+    // The attack bar (Q) is open while playing; the drone opens its menu with it open, so this does too.
     setGame();
     gga.MenuType = 6;
     await turnOn();
     tick();
-    assert.equal(gga.AttackSelected, 310);
+    assert.equal(gga.MenuType2, 32);
     await turnOff();
 
     setGame();
     state.updateCheatConfig({ automation: { trapsMinReady: 3 } });
     await turnOn();
     tick();
-    assert.equal(gga.AttackSelected, -1, "2 done traps are fewer than 3");
+    assert.equal(gga.MenuType2, 0, "2 done traps are fewer than 3");
     assert.match(traps().status, /^2 of 3 traps done/);
     gga.PlacedTraps[1][2] = 3600;
     tick();
-    assert.equal(gga.AttackSelected, 310);
+    assert.equal(gga.MenuType2, 32);
     state.updateCheatConfig({ automation: { trapsMinReady: 1 } });
     await turnOff();
 });
 
-test("a cast that never opens the menu is taken back, and a character change drops it", async () => {
+test("a menu that never draws is closed, and a character change or a death meanwhile claims nothing", async () => {
     setGame();
     await turnOn();
     tick();
-    assert.equal(gga.AttackSelected, 310);
+    assert.equal(gga.MenuType2, 32);
     tick();
     tick();
     tick();
-    assert.equal(gga.AttackSelected, -1, "taken back after 3 seconds without the menu");
-    assert.match(traps().status, /1 cast missed/);
+    assert.equal(gga.MenuType2, 0, "closed after 3 seconds without the menu");
+    assert.match(traps().status, /1 try failed/);
     assert.deepEqual(claims, []);
 
     tick();
-    assert.equal(gga.AttackSelected, 310, "cast again");
-    castLands();
+    assert.equal(gga.MenuType2, 32, "opened again");
+    menuDraws();
     gga.UserInfo[0] = "Other";
-    gga.GetPlayersUsernames = ["Other", "Habib"];
     tick();
     assert.deepEqual(claims, [], "a menu opened for another character claims nothing");
+    assert.equal(gga.MenuType2, 0);
     await turnOff();
-});
 
-test("turning it off takes back a cast that hasn't landed", async () => {
     setGame();
     await turnOn();
     tick();
-    assert.equal(gga.AttackSelected, 310);
+    menuDraws();
+    gga.PlayerMoveMaps[0].h.Habib = 7;
+    tick();
+    assert.deepEqual(claims, [], "a character who died meanwhile claims nothing");
+    assert.equal(gga.MenuType2, 0);
     await turnOff();
-    assert.equal(gga.AttackSelected, -1);
+});
+
+test("turning it off closes a menu it opened", async () => {
+    setGame();
+    await turnOn();
+    tick();
+    assert.equal(gga.MenuType2, 32);
+    await turnOff();
+    assert.equal(gga.MenuType2, 0);
+});
+
+test("the page's read: each character's done and placed traps, and when its next one is done", () => {
+    setGame({ mine: slots(DONE, [1, 0, 3000, "Critter1", 10, 0, 3600, 50, 0], RUNNING), other: slots() });
+    assert.deepEqual(getAutomationTraps().characters, [
+        { name: "Other", done: 0, placed: 0, next: null },
+        { name: "Habib", done: 1, placed: 3, next: 600 },
+    ]);
+    setGame({ mine: slots(DONE) });
+    assert.equal(getAutomationTraps().characters[1].next, null, "all done");
+    assert.equal(getAutomationTraps().status, "Off");
 });

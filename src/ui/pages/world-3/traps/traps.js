@@ -442,6 +442,7 @@ const TrappingTab = () => {
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container traps-tab",
         title: "Traps",
+        automation: { page: "automation.traps" },
         description: "Each character's placed traps. Rare chance tops out at 100.",
         actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
         toolbar: characterSelector.node,

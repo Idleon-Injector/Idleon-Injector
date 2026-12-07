@@ -827,6 +827,25 @@ export const SAVING_DETAIL = "Others are bought first up to this % of the goal's
 /** "Save for it": the engine saves for the cheapest item with it on, and buys the rest with what's left. */
 export const SAVE_FOR_IT = "save";
 
+// A read-only number of a row (PickRow's and ValuesRow's `values`).
+const ValueCell = ({ name, text, quiet = false, cap = null }) =>
+    Cell(
+        name,
+        "number",
+        span(
+            { class: quiet ? "automation-value automation-value--quiet" : "automation-value" },
+            cap ? CappedValue({ value: text, cap }) : text
+        )
+    );
+
+/** A read-only line of a list (Critter Traps' characters): its name, then `values` as PickRow's, with no switch. */
+export const ValuesRow = ({ name, values }) =>
+    AccountRow({
+        rowClass: "value-row automation-values",
+        info: nameWithDetail(name, null),
+        controls: div({ class: "value-cells" }, ...values.map(ValueCell)),
+    });
+
 /**
  * An item's row, one line of its list (see automationColumns): its name with `detail` under it (a node, or a function
  * giving one), led by `bonus` (what it does, in the game's words: RowTitles) when it has one, then `values` ([{ name, text, quiet, cap }]: read-only numbers such as its level and next cost; `quiet` for
@@ -922,16 +941,7 @@ export const PickRow = ({
             QueuedSaveState(field),
             div(
                 { class: "value-cells" },
-                ...values.map(({ name: column, text, quiet = false, cap = null }) =>
-                    Cell(
-                        column,
-                        "number",
-                        span(
-                            { class: quiet ? "automation-value automation-value--quiet" : "automation-value" },
-                            cap ? CappedValue({ value: text, cap }) : text
-                        )
-                    )
-                ),
+                ...values.map(ValueCell),
                 ...pickers,
                 stopAtTitle === null
                     ? null
