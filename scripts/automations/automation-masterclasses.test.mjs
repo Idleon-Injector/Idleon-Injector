@@ -181,6 +181,13 @@ test("the Tesseract tab reads the tachyons in use, each upgrade's bonus and what
     );
 });
 
+test("a line's } is the multiplier with one x, as the game writes it", async () => {
+    const { fillLine } = await importRepo("src/cheats/helpers/automation/masterclass.js");
+    assert.equal(fillLine("}x_Drop_Rate", 50), "1.5x Drop Rate", "the line has its own x after the }");
+    assert.equal(fillLine("}x_Drop_Rate", 5e5), "5,001x Drop Rate");
+    assert.equal(fillLine("+{%_Damage", 50), "+50% Damage");
+});
+
 // ---- Royal Armory ------------------------------------------------------------------------------------------------
 
 // Upgrade ids by shelf position: position p holds id SHELF[p]. The game reads the resource paid and the unlock total

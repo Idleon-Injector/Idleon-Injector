@@ -29,7 +29,8 @@ export function fillLine(line, value) {
     const small = value < 1e9;
     let multiplier = notate(1 + value / 100);
     if (small)
-        multiplier = value < 1e3 ? `${parseFloat((1 + value / 100).toFixed(2))}x` : comma(Math.floor(1 + value / 100));
+        multiplier =
+            value < 1e3 ? String(parseFloat((1 + value / 100).toFixed(2))) : comma(Math.floor(1 + value / 100));
     return String(line)
         .split("{")
         .join(small ? comma(value) : notate(value))
