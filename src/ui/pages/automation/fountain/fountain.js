@@ -147,6 +147,9 @@ const FountainAutomationTab = () => {
         });
         if (!on.length) return "Nothing switched on";
         if (!on.some((upgrade) => upgrade.open)) return "Waiting for an unlock";
+        // The Fountain has no max level, so a stop-at is the only end.
+        const below = (upgrade) => upgrade.level < (picks.get(String(upgrade.id)).stopAt.val ?? Infinity);
+        if (!on.some((upgrade) => upgrade.open && below(upgrade))) return "All at their stop-at";
         const { goal } = coins[c].val;
         if (!goal) return "Buying cheapest first";
         return `Saving for ${cleanName(upgrades.get(goal.id)?.val.name ?? "")} (${costText(goal.cost)})`;

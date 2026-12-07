@@ -103,6 +103,19 @@ test("a stop-at saves with the upgrade's switch, and a locked upgrade can be swi
     assert.equal(statusOf("Greane"), "Waiting for an unlock", "a locked upgrade can't buy yet");
 });
 
+test("a coin whose switched-on upgrades are all at their stop-at says so, not that it buys", async () => {
+    await kit.type(row("Fountain Filling"), "10"); // its level
+    await until(
+        () => statusOf("Bronze") === "All at their stop-at",
+        () => meta("Bronze")
+    );
+    await kit.type(row("Fountain Filling"), "25");
+    await until(
+        () => statusOf("Bronze") === "Buying cheapest first",
+        () => meta("Bronze")
+    );
+});
+
 test("a coin's saving % saves its own place in the list and refuses what isn't 0 to 100", async () => {
     await kit.type(savingRow("Silver"), "30");
     assert.deepEqual(sent("fountainSaving"), [10, 30, 10, 10, 10, 10, 10, 10, 10]);
