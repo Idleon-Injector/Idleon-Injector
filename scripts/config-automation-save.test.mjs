@@ -137,18 +137,18 @@ test("the config read says which automation settings the file lacks, until a sav
         startupCheats: config.getStartupCheats(),
         injectorConfig: config.getInjectorConfig(),
     };
-    const unsaved = () => config.unsavedAutomation(live.cheatConfig);
+    const unsaved = () => config.unsavedSettings(live.cheatConfig);
     assert.deepEqual(unsaved(), [], "what the file loaded is saved");
 
     const shops = [{ id: "0:A", on: true, stopAt: 5 }];
     await config.updateSessionConfiguration({ cheatConfig: { automation: { shops } } }, live, {
         isAttached: async () => false,
     });
-    assert.deepEqual(unsaved(), ["shops"], "the game has it, the file doesn't");
+    assert.deepEqual(unsaved(), ["automation.shops"], "the game has it, the file doesn't");
 
     diskFull = true;
     await assert.rejects(config.saveConfiguration({ cheatConfig: { automation: { orionSaving: 20 } } }));
-    assert.deepEqual(unsaved(), ["shops"], "a failed save changes nothing");
+    assert.deepEqual(unsaved(), ["automation.shops"], "a failed save changes nothing");
 
     diskFull = false;
     await config.saveConfiguration({ cheatConfig: { automation: { orionSaving: 20 } } });
@@ -159,5 +159,91 @@ test("the config read says which automation settings the file lacks, until a sav
 test("a file the injector updated as it loaded (old words) isn't said as lacking anything", (t) => {
     useInstallDir(t, { cheatConfig: { automation: { orion: [], kitchens: [], orionSaving: 10 } }, custom: OLD_FILE });
     const config = start();
-    assert.deepEqual(config.unsavedAutomation(config.getCheatConfig()), []);
+    assert.deepEqual(config.unsavedSettings(config.getCheatConfig()), []);
+});
+
+// #421: Ballot & Meritocracy saves its picks to wide.votebonus, outside automation. The game took a change whose file
+// save then failed, and the next config read still said the file held everything.
+test("a pick saved outside automation is said as unsaved too, until a save writes it", async (t) => {
+    const dir = useInstallDir(t, {
+        cheatConfig: { automation: { shops: [] }, wide: { votebonus: [{ id: "all", on: true }], gems: true } },
+    });
+    let diskFull = false;
+    const fs = {
+        ...fsModule,
+        promises: {
+            ...fsModule.promises,
+            rename: (...args) =>
+                diskFull ? Promise.reject(new Error("EPERM: read-only")) : fsModule.promises.rename(...args),
+        },
+    };
+    const config = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": captureLogger(), fs });
+    config.loadConfiguration();
+    const live = {
+        cheatConfig: config.getCheatConfig(),
+        startupCheats: config.getStartupCheats(),
+        injectorConfig: config.getInjectorConfig(),
+    };
+    const unsaved = () => config.unsavedSettings(live.cheatConfig);
+    const game = { isAttached: async () => true, updateConfig: async () => ({ value: "ok" }) };
+
+    // The page's step: the game takes the picks, then the file save fails.
+    const votebonus = [{ id: "ballot4", on: true }];
+    await config.updateSessionConfiguration({ cheatConfig: { wide: { votebonus } } }, live, game);
+    diskFull = true;
+    await assert.rejects(config.saveConfiguration({ cheatConfig: { wide: { votebonus } } }));
+    assert.deepEqual(unsaved(), ["wide.votebonus"], "the game has it, the file doesn't");
+
+    // A setting the game changed itself (its console) isn't one a page saves: the line doesn't name it.
+    live.cheatConfig.wide.gems = false;
+    assert.deepEqual(unsaved(), ["wide.votebonus"]);
+
+    diskFull = false;
+    await config.saveConfiguration({ cheatConfig: { automation: { shops: [] } } });
+    assert.deepEqual(unsaved(), [], "any save that works writes it");
+    assert.deepEqual(requireFresh(join(dir, "config.custom.js")).cheatConfig.wide.votebonus, votebonus);
+});
+
+// #454 review: a sent function or pattern doesn't break the line, and a page's edit a save wrote is no longer pending.
+test("sent functions and patterns are compared safely, and a saved edit stops being pending", async (t) => {
+    useInstallDir(t, {
+        cheatConfig: { wide: { votebonus: [], gems: true }, godlike: { respawn: () => 1 }, nomore: { items: [] } },
+    });
+    let diskFull = false;
+    const fs = {
+        ...fsModule,
+        promises: {
+            ...fsModule.promises,
+            rename: (...args) =>
+                diskFull ? Promise.reject(new Error("EPERM: read-only")) : fsModule.promises.rename(...args),
+        },
+    };
+    const config = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": captureLogger(), fs });
+    config.loadConfiguration();
+    const live = {
+        cheatConfig: config.getCheatConfig(),
+        startupCheats: config.getStartupCheats(),
+        injectorConfig: config.getInjectorConfig(),
+    };
+    const unsaved = () => config.unsavedSettings(live.cheatConfig);
+    const game = { isAttached: async () => false };
+
+    await config.updateSessionConfiguration({ cheatConfig: { godlike: { respawn: "(t) => 2" } } }, live, game);
+    assert.doesNotThrow(unsaved, "a function setting doesn't break the config read");
+
+    await config.updateSessionConfiguration({ cheatConfig: { nomore: { items: ["/foo/"] } } }, live, game);
+    diskFull = true;
+    await assert.rejects(config.saveConfiguration({ cheatConfig: { wide: { gems: true } } }));
+    assert.ok(unsaved().includes("nomore.items"), "a changed pattern the file lacks is named");
+
+    await config.updateSessionConfiguration(
+        { cheatConfig: { wide: { votebonus: [{ id: "all", on: true }] } } },
+        live,
+        game
+    );
+    diskFull = false;
+    await config.saveConfiguration({ cheatConfig: { wide: { gems: true } } });
+    assert.deepEqual(unsaved(), []);
+    live.cheatConfig.wide.votebonus = [{ id: "ballot2", on: true }]; // the game's console changed it, not a page
+    assert.deepEqual(unsaved(), [], "after a save, a change in the game alone isn't a page's unsaved edit");
 });

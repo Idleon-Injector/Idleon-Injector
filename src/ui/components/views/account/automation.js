@@ -64,15 +64,16 @@ const { div, input, label, span } = van.tags;
 /** Every automation, with its status while it runs. A direct read: inside a step it gives the settled answer. */
 export const readAutomations = () => readComputed("automation", "list");
 
-// The config file lacks an automation setting the game holds: a file save failed after the game took the change. It
-// is one file, so any save that works writes it all again; the pages' reads (readConfig) and saves keep this up to date.
+// The config file lacks a setting the pages saved that the game holds: a file save failed after the game took the
+// change. It is one file, so any save that works writes it all again; the pages' reads (readConfig) and saves keep this
+// up to date.
 const fileBehind = van.state(false);
 const FILE_BEHIND = "Not saved to the config file. Press Enter on a value to save it again.";
 
-/** Read the config, and whether the file holds every automation setting the game does (it says after a reload too). */
+/** Read the config, and whether the file holds every setting the pages saved that the game does (also after a reload). */
 export const readConfig = async () => {
     const config = await fetchConfig();
-    fileBehind.val = config.unsavedAutomation.length > 0;
+    fileBehind.val = config.unsavedSettings.length > 0;
     return config;
 };
 

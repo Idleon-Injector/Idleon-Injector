@@ -110,7 +110,7 @@ export async function automationTabKit() {
             },
             json: (data) => (read = data),
         });
-        const copy = { ...read, startupCheats: [...fake.startup], unsavedAutomation: [...fake.fileLacks] };
+        const copy = { ...read, startupCheats: [...fake.startup], unsavedSettings: [...fake.fileLacks] };
         res.json(structuredClone(fake.serverCopyOnly ? { ...copy, gameRead: false } : copy));
     });
     await loadUi(router);
