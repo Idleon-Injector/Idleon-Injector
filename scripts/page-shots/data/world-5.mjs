@@ -85,7 +85,32 @@ const computed = {
         Fountain_BonTOT: (w, n) => (w === -1 ? 0 : fountainLevel(w, n) * Number(fountainRow(w, n)[6])),
         SpacesOwned: 6,
         MaxStackSize: 8,
+        MaxCoinz: 48,
+        Fount_CurrencyBaseValue: (coin) => 2 * 10 ** coin,
+        Fount_CurrencyALLmulti: 3.4,
+        Fount_CurrencyKEEP: 0.25,
+        FountainBar_REQ: 600,
+        FountainBar_Speed: 2,
+        FountainBar_ActiveSpdMulti: 1.5,
+        Fount_RoyalChance: 0.02,
+        Fount_RoyalMulti: 2.5,
+        Fount_MarblePerFill: 1,
+        Fount_LuckyCoinChance: 0.001,
+        Fount_LuckyCoinValuePER: 25,
+        Fount_DuckMulti: 1.2,
+        Fount_DuckChance: 0.05,
     },
+    // The game's number and time texts take the number as their first argument (the Fountain's lines).
+    _customBlock_CommaNotation: new Proxy({}, { get: (_, n) => Number(n).toLocaleString("en-US") }),
+    _customBlock_NotateNumber: new Proxy(
+        {},
+        { get: (_, n) => (kind) => (kind === "Big" ? String(Math.round(Number(n))) : `${Number(n).toFixed(2)}#`) }
+    ),
+    _customBlock_TimerDisplay: new Proxy(
+        {},
+        { get: (_, n) => `${Math.floor(Number(n) / 60)}m_${Math.round(Number(n) % 60)}s` }
+    ),
+    _customBlock_getLOG: new Proxy({}, { get: (_, n) => Math.log10(Math.max(1, Number(n))) }),
 };
 
 export default () => ({

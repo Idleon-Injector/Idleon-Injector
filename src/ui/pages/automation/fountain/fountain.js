@@ -1,11 +1,12 @@
 /**
- * Automation › Fountain: which W5 Hole Fountain upgrades the Fountain automation buys, a group per water. It also
- * claims every full coin stack. Switched-on upgrades are bought with the Fountain's coins, each coin saving and buying
- * on its own by the shared rule ("Save for it", the saving %), up to each stop-at.
+ * Automation › Fountain: which W5 Hole Fountain upgrades the Fountain automation buys, one tab per water (Blue, Yellow,
+ * Green). It also claims every full coin stack. In a water's tab each of its three coins has its own group, as
+ * Summoning's essences do: what it holds and what it is doing while the automation runs, its saving %, and the
+ * upgrades it buys, each with a stop-at level, "Save for it" and a switch.
  *
  * Reads readComputed("automation", "fountain") ({ waiting, currencies, stacks, upgrades }) and saves
  * cheatConfig.automation.fountain (one { id, on, stopAt, save } per upgrade, id = 20 * water + upgrade) and
- * cheatConfig.automation.fountainSaving.
+ * cheatConfig.automation.fountainSaving (one % per coin, in the order below).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -30,13 +31,19 @@ import {
     useAutomationTab,
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
-import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 
 const { div, span } = van.tags;
 
 const CHEAT = "automation fountain";
-const WATERS = ["Blue Water", "Yellow Water", "Green Water"];
+// The game's coins in Holes[9] order (30 on), which is also the order of fountainSaving; each water buys with three.
+const COINS = ["bronze", "silver", "gold", "dollar", "credit", "treasury", "moolah", "shilling", "greane"];
+const WATERS = [
+    { id: "blue", label: "Blue Water" },
+    { id: "yellow", label: "Yellow Water" },
+    { id: "green", label: "Green Water" },
+];
+const coinsOf = (w) => [3 * w, 3 * w + 1, 3 * w + 2];
 const COLUMNS = automationColumns({
     values: ["Level", { name: "Next level", width: "9.5rem" }],
     save: true,
@@ -57,13 +64,11 @@ const lockText = ({ cavern, name, level }) => {
 const FountainAutomationTab = () => {
     const waiting = van.state(null);
     const ids = van.state([]);
-    const currencies = van.state([]); // [{ name, owned, goal }]
+    const coins = COINS.map(() => van.state({ owned: 0, goal: null }));
     const stacks = van.state(null);
     const upgrades = new Map(); // id -> state of the upgrade as the game last read it
-    const lists = WATERS.map(() => div());
+    const lists = COINS.map(() => div());
     const reconcilers = lists.map(createStaticRowReconciler);
-    const currencyNode = div();
-    const reconcileCurrencies = createStaticRowReconciler(currencyNode);
 
     const UpgradeRow = (id, name) => {
         const upgrade = getOrCreateState(upgrades, id, {});
@@ -80,42 +85,10 @@ const FountainAutomationTab = () => {
                 {
                     name: "Next level",
                     quiet: true,
-                    text: () =>
-                        upgrade.val.open === false
-                            ? "Locked"
-                            : `${costText(upgrade.val.cost ?? 0)} ${upgrade.val.currency ?? ""}`,
+                    text: () => (upgrade.val.open === false ? "Locked" : costText(upgrade.val.cost ?? 0)),
                 },
             ],
         });
-    };
-
-    // Coins a switched-on, unlocked upgrade buys with (Enable all switches on locked ones of every coin).
-    const onWith = (name) =>
-        ids.val.some((id) => {
-            const upgrade = upgrades.get(Number(id))?.val;
-            return upgrade?.currency === name && upgrade.open && picks.get(id).on.val;
-        });
-
-    // A line per coin a switched-on upgrade buys with, while the automation runs: what it is doing.
-    const CurrencyRow = (name) => {
-        const line = () => {
-            if (!automation.val?.on || !onWith(name)) return "";
-            if (waiting.val) return waiting.val;
-            const goal = currencies.val.find((currency) => currency.name === name)?.goal;
-            if (goal) return `Saving for ${cleanName(upgrades.get(goal.id)?.val.name ?? "")} (${costText(goal.cost)})`;
-            return "Buying cheapest first";
-        };
-        return div(
-            { hidden: () => !line() },
-            AccountRow({
-                rowClass: "automation-currency",
-                info: div(
-                    { class: "account-row__name-group" },
-                    span({ class: "account-row__name" }, `${capital(name)} coins`),
-                    span({ class: "automation-row__status", role: "status" }, line)
-                ),
-            })
-        );
     };
 
     const tab = useAutomationTab({
@@ -128,26 +101,39 @@ const FountainAutomationTab = () => {
             saving.sync(automation.fountainSaving);
             // The rows read these states as they are made, so they hold the game's entries first.
             for (const upgrade of data.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
-            WATERS.forEach((_, w) => {
-                const rows = data.upgrades.filter((upgrade) => upgrade.water === w);
-                reconcilers[w](rows.map(({ id }) => id).join("|"), () =>
+            COINS.forEach((coin, c) => {
+                const rows = data.upgrades.filter((upgrade) => upgrade.currency === coin);
+                reconcilers[c](rows.map(({ id }) => id).join("|"), () =>
                     rows.map(({ id, name }) => UpgradeRow(id, name))
                 );
+                coins[c].val = data.currencies.find(({ name }) => name === coin) ?? { owned: 0, goal: null };
             });
-            reconcileCurrencies(data.currencies.map(({ name }) => name).join("|"), () =>
-                data.currencies.map(({ name }) => CurrencyRow(name))
-            );
-            currencies.val = data.currencies;
             stacks.val = data.stacks;
             waiting.val = data.waiting;
             ids.val = data.upgrades.map(({ id }) => String(id));
         },
     });
     const [automation] = tab.entries;
-    // Switching an upgrade on switches Fountain on too (now and at start), in the same save; after every save the page
-    // reads the game again, so the coin lines follow.
+    // Switching an upgrade on switches Fountain on too (now and at start), in the same save. What each coin saves for
+    // changes with every pick, so the page reads the game again after every save.
     const picks = createAutomationPicks("fountain", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("fountainSaving", { afterSave: tab.afterSave });
+
+    // What coin c is doing while the automation runs: paused, nothing on, waiting for a locked upgrade, saving for its
+    // goal, or buying.
+    const statusLine = (c) => {
+        if (!automation.val?.on) return "";
+        if (waiting.val) return waiting.val;
+        const on = ids.val.flatMap((id) => {
+            const upgrade = upgrades.get(Number(id))?.val;
+            return upgrade?.currency === COINS[c] && picks.get(id).on.val ? [upgrade] : [];
+        });
+        if (!on.length) return "Nothing switched on";
+        if (!on.some((upgrade) => upgrade.open)) return "Waiting for an unlock";
+        const { goal } = coins[c].val;
+        if (!goal) return "Buying cheapest first";
+        return `Saving for ${cleanName(upgrades.get(goal.id)?.val.name ?? "")} (${costText(goal.cost)})`;
+    };
 
     const bulk = usePicksBulk({
         targets: () => [[picks, ids.val]],
@@ -161,21 +147,33 @@ const FountainAutomationTab = () => {
 
     tab.load();
 
+    const CoinGroup = (c) =>
+        AccountSection({
+            title: `${capital(COINS[c])} coins`,
+            // What it holds, and while the automation runs, what it is doing.
+            meta: span({ class: "automation-group__meta", role: "status" }, () =>
+                [`${heldText(coins[c].val.owned)} owned`, statusLine(c)].filter(Boolean).join(" · ")
+            ),
+            body: [
+                SettingRow({
+                    setting: saving,
+                    index: c,
+                    name: "While saving",
+                    title: "% of goal",
+                    detail: SAVING_DETAIL,
+                    column: COLUMNS.stopAt,
+                }),
+                lists[c],
+            ],
+        });
+
     return AutomationPage({
         title: "Fountain",
         page: "automation.fountain",
         description:
-            "Claims full coin stacks and buys switched-on upgrades with coins. Pauses while the Fountain is open.",
-        // The full stacks, then what it holds of each coin a switched-on upgrade buys with.
+            "Claims full coin stacks and buys switched-on upgrades, each coin on its own. Pauses while the Fountain is open.",
         total: AutomationStats(() =>
-            stacks.val === null
-                ? []
-                : [
-                      [`${stacks.val.full} / ${stacks.val.spaces}`, "stacks full"],
-                      ...currencies.val
-                          .filter(({ name }) => onWith(name))
-                          .map(({ name, owned }) => [heldText(owned), name]),
-                  ]
+            stacks.val === null ? [] : [[`${stacks.val.full} / ${stacks.val.spaces}`, "stacks full"]]
         ),
         columns: COLUMNS,
         bulk,
@@ -184,24 +182,13 @@ const FountainAutomationTab = () => {
         busy,
         notices: Said({ said: tab.waiting.over(bulk.said), className: "said--line" }),
         what: "the Fountain",
-        body: [
-            AccountSection({
-                title: "Settings",
-                body: [
-                    tab.switches,
-                    currencyNode,
-                    SettingRow({
-                        setting: saving,
-                        name: "While saving",
-                        title: "% of goal",
-                        detail: SAVING_DETAIL,
-                        column: COLUMNS.stopAt,
-                    }),
-                ],
-            }),
-            COLUMNS.head("Upgrade"),
-            ...WATERS.map((title, w) => AccountSection({ title, body: lists[w] })),
-        ],
+        body: [AccountSection({ title: "Settings", body: tab.switches })],
+        tabs: WATERS.map(({ id, label }, w) => ({
+            id,
+            label,
+            columns: COLUMNS,
+            body: [COLUMNS.head("Upgrade"), ...coinsOf(w).map(CoinGroup)],
+        })),
     });
 };
 
@@ -223,5 +210,6 @@ export default definePage({
         "Save for it",
         "Priority",
     ],
+    tabs: WATERS,
     component: FountainAutomationTab,
 });
