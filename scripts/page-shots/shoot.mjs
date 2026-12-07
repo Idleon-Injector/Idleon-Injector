@@ -8,6 +8,7 @@
  *   npm run page-shots -- --only world-1     only the areas whose name contains "world-1"
  *   npm run page-shots -- --pages w1.anvil,w5.gaming   only these pages (a PR's summary shoots the pages it touches)
  *   npm run page-shots -- --widths 400,740,1024,1440   other window widths (default 1440,400)
+ *   npm run page-shots -- --config-copies <dir>   History's config copies from this folder (none by default)
  *
  * Screenshots go to .scratch/page-shots/current (with report.json and, for changed shots, a diff image);
  * the baseline is .scratch/page-shots/baseline. Both stay outside git. Needs Chrome, Edge or Chromium
@@ -57,6 +58,7 @@ const { values: args } = parseArgs({
         pages: { type: "string" },
         threshold: { type: "string", default: String(DIFF_THRESHOLD) },
         widths: { type: "string" },
+        "config-copies": { type: "string" },
     },
 });
 const widths = args.widths
@@ -250,7 +252,7 @@ async function main() {
     const threshold = Number(args.threshold);
     const picked = args.pages ? new Set(args.pages.split(",").map((id) => id.trim())) : null;
     if (!(threshold >= 0 && threshold < 1)) throw new Error("--threshold is a share of pixels, like 0.001.");
-    const api = await startFakeApi();
+    const api = await startFakeApi({ configCopiesDir: args["config-copies"] });
     // ponytail: one retry; a CI runner's Chrome once missed the port wait and failed the layout gate (#235).
     const { client, close } = await launchBrowser().catch((error) => {
         console.warn(`${error.message.replace(/\.$/, "")}. Trying once more.`);
@@ -356,6 +358,9 @@ async function main() {
                 { name: "value-search", open: { view: "SEARCH" } },
                 { name: "devtools", open: { view: "DEVTOOLS" } },
                 { name: "account-options", open: { view: "ACCOUNT_OPTIONS" } },
+                { name: "history/changes", open: { view: "HISTORY" } },
+                { name: "history/save-copies", open: { view: "SAVE_COPIES" } },
+                { name: "history/config-copies", open: { view: "CONFIG_COPIES" } },
                 ...worlds,
             ]
                 .filter((area) => !args.only || area.name.includes(args.only))

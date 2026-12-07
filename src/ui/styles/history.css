@@ -439,6 +439,44 @@
     border-radius: 4px;
 }
 
+/* Config copies: a setting's line holds its name and place, then the copy's value over the value now, as a save
+   value shows them. */
+.config-setting__info {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 0;
+}
+.config-setting__info .account-row__titles {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.config-setting__info .account-row__titles > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* One column down the list, so each value sits over the one above it. */
+.config-setting__values {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    width: min(13rem, 42%);
+    min-width: 0;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+.config-setting__values > * {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* The foot: what the last restore did on the left, Restore all on the right. */
 .save-copy__bar {
     display: flex;
@@ -514,6 +552,26 @@
     .save-value {
         grid-template-columns: minmax(0, 1fr) auto auto;
         gap: 12px;
+    }
+    /* A setting's values go under its name, the copy's first, so the name keeps the line. */
+    .config-setting__info {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
+    .config-setting__values {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 10px;
+        width: auto;
+    }
+    .config-setting__values .save-value__copy {
+        flex: none;
+        max-width: 60%;
+    }
+    .config-setting__values .save-value__now {
+        flex: 1 1 0;
+        text-align: left;
     }
 }
 

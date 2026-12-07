@@ -16,6 +16,8 @@ const {
     objToString,
 } = require("../utils/helpers");
 const { constants, existsSync, readFileSync, promises: fs } = require("fs");
+const { createRequire } = require("module");
+const { takeConfigCopy } = require("../configCopies");
 const { getRuntimePath } = require("../utils/runtimePaths");
 const os = require("os");
 const { isDeepStrictEqual } = require("util");
@@ -115,6 +117,63 @@ function omitStartupFilters(cheats, commands) {
 let startupMigration = null;
 
 /**
+ * Put a config file's settings (`customConfig`, null for none) over `config` (the defaults), in place, as a start reads
+ * config.custom.js: checked against the defaults, then moved to today's names and shapes. Returns the startup list
+ * without its family switches when it had any, else null.
+ */
+function applyCustomConfig(config, customConfig) {
+    if (customConfig?.injectorConfig) {
+        validateConfig(config.injectorConfig, customConfig.injectorConfig, "injectorConfig");
+        config.injectorConfig = deepMerge(config.injectorConfig, customConfig.injectorConfig);
+    }
+
+    if (customConfig?.startupCheats) {
+        if (Array.isArray(customConfig.startupCheats)) {
+            config.startupCheats = union(config.startupCheats, customConfig.startupCheats);
+        } else {
+            log.error("startupCheats must be an array, received '" + typeof customConfig.startupCheats + "'");
+        }
+    }
+
+    if (customConfig?.cheatConfig) {
+        migrateColliderRename(customConfig.cheatConfig);
+        // The caps are gone (2026-12-02): a file from before still has them, so they'd show as settings that
+        // do nothing. Dropped here; the next save writes the file without them.
+        delete customConfig.cheatConfig.maxval;
+        validateConfig(config.cheatConfig, customConfig.cheatConfig, "");
+        config.cheatConfig = deepMerge(config.cheatConfig, customConfig.cheatConfig);
+    }
+
+    const expanded = expandRemovedGroups(config.startupCheats);
+    if (expanded) config.startupCheats = expanded;
+    omitStartupFilters(config.cheatConfig, config.startupCheats);
+    migrateAutomationShape(config.cheatConfig.automation);
+    migrateAutomationPriority(config.cheatConfig);
+    return expanded;
+}
+
+/**
+ * The settings a config file gives over `defaults` (config.js), read as a start reads config.custom.js; read afresh
+ * each time. Used for config copies, which are JavaScript like the file itself.
+ * @returns {{ startupCheats: string[], cheatConfig: Object, injectorConfig: Object }}
+ */
+function readSettingsFile(file, defaults) {
+    const load = createRequire(file);
+    delete load.cache[file];
+    try {
+        const settings = deepClone({
+            startupCheats: defaults.startupCheats,
+            cheatConfig: defaults.cheatConfig,
+            injectorConfig: defaults.injectorConfig,
+        });
+        applyCustomConfig(settings, load(file));
+        return settings;
+    } finally {
+        delete load.cache[file];
+    }
+}
+
+/**
  * Load and merge configuration from base config and custom config files
  * @param {Object} [options]
  * @param {boolean} [options.readOnly] - Never write config.custom.js (the startup list's one-time rewrite is skipped)
@@ -152,41 +211,12 @@ function loadConfiguration({ readOnly = false } = {}) {
             }
         }
 
-        if (customConfig) {
-            if (customConfig.injectorConfig) {
-                validateConfig(config.injectorConfig, customConfig.injectorConfig, "injectorConfig");
-                config.injectorConfig = deepMerge(config.injectorConfig, customConfig.injectorConfig);
-            }
-
-            if (customConfig.startupCheats) {
-                if (Array.isArray(customConfig.startupCheats)) {
-                    config.startupCheats = union(config.startupCheats, customConfig.startupCheats);
-                } else {
-                    log.error("startupCheats must be an array, received '" + typeof customConfig.startupCheats + "'");
-                }
-            }
-
-            if (customConfig.cheatConfig) {
-                migrateColliderRename(customConfig.cheatConfig);
-                // The caps are gone (2026-12-02): a file from before still has them, so they'd show as settings that
-                // do nothing. Dropped here; the next save writes the file without them.
-                delete customConfig.cheatConfig.maxval;
-                validateConfig(config.cheatConfig, customConfig.cheatConfig, "");
-                config.cheatConfig = deepMerge(config.cheatConfig, customConfig.cheatConfig);
-            }
-
-            log.debug("Loaded custom config overrides");
-        }
-
-        const expanded = expandRemovedGroups(config.startupCheats);
-        if (expanded) config.startupCheats = expanded;
+        const expanded = applyCustomConfig(config, customConfig);
+        if (customConfig) log.debug("Loaded custom config overrides");
 
         injectorConfig = config.injectorConfig;
         startupCheats = config.startupCheats;
         cheatConfig = config.cheatConfig;
-        omitStartupFilters(cheatConfig, startupCheats);
-        migrateAutomationShape(cheatConfig.automation);
-        migrateAutomationPriority(cheatConfig);
         savedCheatConfig = asJson(cheatConfig);
 
         // Once: the file gets the new list, so the next start reads it as it is.
@@ -344,17 +374,22 @@ async function readGameConfig(gameBridge, cheatConfig) {
  * that doesn't load.
  * Given the game bridge, the saved cheat settings go to the game too; left with its old ones, the next
  * pullGameConfig would bring them back and the save after it would write them to the file.
- * @returns {Promise<{ brokenFileKeptAs?: string, game?: Object }>} Where a config.custom.js that failed to load
- *   was kept, and how the game took the settings (as updateSessionConfiguration answers)
+ * Each save leaves a copy of the file in config-copies/ (configCopies.js), labelled `copyLabel` when a restore makes it.
+ * @returns {Promise<{ brokenFileKeptAs?: string, game?: Object, copy: string|null }>} Where a config.custom.js that
+ *   failed to load was kept, how the game took the settings (as updateSessionConfiguration answers), and the id of
+ *   the copy this save left (null when it couldn't be kept)
  */
-function saveConfiguration(receivedFullConfig, gameBridge) {
-    const save = () => writeConfiguration(receivedFullConfig, gameBridge);
+function saveConfiguration(receivedFullConfig, gameBridge, copyLabel = null) {
+    const save = () => writeConfiguration(receivedFullConfig, gameBridge, copyLabel);
     // Tracked: a save still succeeds when the game is gone, so the game closing waits for it (shutdown.js).
     return track((saving = saving.then(save, save)));
 }
 let saving = Promise.resolve();
 
-async function writeConfiguration(receivedFullConfig, gameBridge) {
+// The last failure to keep a copy of the file, for History › Config copies; cleared by the next copy kept.
+let copyWarning = null;
+
+async function writeConfiguration(receivedFullConfig, gameBridge, copyLabel = null) {
     const cheatConfig = getCheatConfig();
     const startupCheats = getStartupCheats();
     const injectorConfig = getInjectorConfig();
@@ -427,6 +462,15 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     savedCheatConfig = asJson(mergedCheatConfig);
     sentToSession.clear(); // the file holds them now, so a later change in the game alone isn't a page's unsaved edit
     log.info(`Configuration saved to ${savePath}`);
+    // The save stands whatever happens to its copy; a copy that can't be kept is said on the History page.
+    let copy = null;
+    try {
+        copy = await takeConfigCopy(getRuntimePath("config-copies"), fileContentString.trim(), Date.now(), copyLabel);
+        copyWarning = null;
+    } catch (error) {
+        copyWarning = `A copy of your settings couldn't be kept in ${getRuntimePath("config-copies")}: ${error.message}`;
+        log.warn(copyWarning);
+    }
 
     // Only a list the save sent replaces it: without one, uiStartupCheats is this same array, which clearing would empty.
     if (receivedFullConfig.startupCheats) {
@@ -437,7 +481,7 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     // The file holds what this save sent, so an earlier refused save's value there is no longer the one to keep.
     dropHeld(refusedByGame, parsedUiCheatConfig, sentAny);
     if (filteredInjectorConfig) deepMerge(injectorConfig, filteredInjectorConfig);
-    if (!gameBridge || !receivedFullConfig.cheatConfig) return { brokenFileKeptAs };
+    if (!gameBridge || !receivedFullConfig.cheatConfig) return { brokenFileKeptAs, copy };
     // The file is written, so a game that can't be reached doesn't fail the save. A closed or reloading game
     // throws instead of answering; like one that isn't attached, it gets the saved settings when injected again.
     const game = await applyToGame(gameBridge, parsedUiCheatConfig).catch((error) => {
@@ -450,7 +494,7 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
         const { automation: _automation, ...held } = parsedUiCheatConfig;
         deepMerge(refusedByGame, deepClone(held));
     }
-    return { brokenFileKeptAs, game };
+    return { brokenFileKeptAs, game, copy };
 }
 
 // Notes each setting in `values` (a session update's cheatConfig) as sent: a list or a single value, by its path.
@@ -586,4 +630,6 @@ module.exports = {
     getLinuxTimeout,
     expandRemovedGroups,
     startupMigrationDone: () => startupMigration,
+    readSettingsFile,
+    configCopyWarning: () => copyWarning,
 };

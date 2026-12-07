@@ -27,14 +27,14 @@ import { balanceFrame } from "./Pages.js";
 const { button, div, p, span } = van.tags;
 
 const WORLDS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: `w${n}`, label: `World ${n}` }));
-const TABS = [
+export const TABS = [
     { id: "general", label: "General" },
     ...WORLDS,
     { id: "automation", label: "Automation" },
     { id: "startup", label: "Startup" },
     { id: "injector", label: "Injector" },
 ];
-const tabOf = (top) => (TABS.some((tab) => tab.id === top) ? top : "general");
+export const tabOf = (top) => (TABS.some((tab) => tab.id === top) ? top : "general");
 // General's groups whose descriptions don't name them.
 const GROUP_NAMES = { wide: "Account-wide", godlike: "Godlike", unlock: "Unlocks" };
 const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -53,7 +53,7 @@ const leaves = (node, defaults, path = []) =>
     });
 
 /** The heading a cheat setting sits under: the system its description names ("Owl: ..."), or its group's name. */
-const headingOf = (path, description) => {
+export const headingOf = (path, description) => {
     const named = description.match(/^([A-Za-z][^:]{0,29}):\s/)?.[1];
     if (named) return named;
     if (GROUP_NAMES[path[0]]) return GROUP_NAMES[path[0]];
@@ -79,7 +79,7 @@ const sections = (tabLabel, entries) => {
 };
 
 /** An injector setting's plain name: its description up to its first stop ("Log verbosity level"). */
-const injectorLabel = (key, description) => capital(description.split(/:\s|\.\s|\s\(/)[0].trim() || key);
+export const injectorLabel = (key, description) => capital(description.split(/:\s|\.\s|\s\(/)[0].trim() || key);
 
 export const Config = () => {
     const config = van.state(store.app.config);

@@ -27,7 +27,9 @@ test(
         );
 
         if (loaded) await saveConfiguration({ cheatConfig: { amount: 3 } });
-        const kept = readdirSync(dir).some((file) => readFileSync(join(dir, file), "utf8").includes(broken));
+        const kept = readdirSync(dir, { withFileTypes: true }).some(
+            (entry) => entry.isFile() && readFileSync(join(dir, entry.name), "utf8").includes(broken)
+        );
         assert.ok(kept, "the user's file must still exist somewhere after a save");
     }
 );

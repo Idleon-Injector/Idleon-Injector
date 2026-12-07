@@ -407,6 +407,26 @@ not in play reach the cloud only once each is played.
 Source: [save copies](../src/modules/saveCopies.js), [routes](../src/modules/server/routes/saveCopies.js),
 [game side](../src/cheats/core/saveCopy.js).
 
+## Keep config copies beside config.custom.js, restored through the settings save
+
+Decision: each write of config.custom.js leaves a copy of the file as written in `config-copies/`, one .js file per
+copy named by time. A save less than 5 minutes after the newest copy replaces it, so a burst of changes is one copy; a
+save that changes nothing adds none. Copies are kept like save copies (24 hours, then the newest of each day for 30
+days). The file an older injector wrote, kept once as config.custom.backup.js, lists as "Before 3.0" and is never
+pruned. A copy is read as a start reads config.custom.js and compared with the live settings by their written text,
+one line per setting, each startup cheat on its own. A restore copies the file first ("Before restore") and saves
+the copy's settings through `saveConfiguration`, which leaves the "Restored from ..." copy; a save that fails removes
+the copy before again.
+
+Why: settings save on every change, so the file alone keeps no earlier version, and a player lost theirs. The file
+holds functions and patterns, so only its written text compares them truly. Going through the settings save keeps
+one way to change settings: the running game gets them, and the Settings page shows them.
+
+Trade-off: a setting the copy lacks can't be restored (a save merges and never takes one away), and the steps inside
+a burst are not kept.
+
+Source: [config copies](../src/modules/configCopies.js), [routes](../src/modules/server/routes/configCopies.js).
+
 ## Work out Attire Rack bonuses with the game's own stat code
 
 Decision: `wide attire` adds the chosen outfits' stats by running the game's stat method again with the attire slot

@@ -232,6 +232,8 @@ const SYSTEM_ICONS = {
     ],
     // A copy of the save at each cloud save (History): a clock whose hand runs back.
     "Save copies": ["M4 12a8 8 0 1 0 2.35-5.65L4 8.7", "M4 4.5v4.2h4.2", "M12 8v4.2l2.9 1.8"],
+    // A copy of the settings at each change (History): the same loop back, round one of Settings' sliders.
+    "Config copies": ["M4 12a8 8 0 1 0 2.35-5.65L4 8.7", "M4 4.5v4.2h4.2", "M8.3 12h1.2M14.5 12h1.2", [12, 12, 2.1]],
     // Work that repeats (the glossary's automation): two arrows chasing each other round a loop.
     Automation: [
         "M16.5 3.5 19.5 6.5l-3 3",

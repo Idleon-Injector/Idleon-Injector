@@ -39,6 +39,10 @@ const EXAMPLES = {
     "/save-copies/compare": ["POST", { id: "2026-11-20T00-00-00-000Z_Lumi_Main" }, 404],
     "/save-copies/restore": ["POST", { id: "2026-11-20T00-00-00-000Z_Lumi_Main", select: "all" }, 404],
     "/save-copies/since": ["POST", { ids: ["2026-11-20T00-00-00-000Z_Lumi_Main"] }],
+    // The fake install has no config copies yet.
+    "/config-copies": ["GET"],
+    "/config-copies/compare": ["POST", { id: "2026-11-20T00-00-00-000Z" }, 404],
+    "/config-copies/restore": ["POST", { id: "2026-11-20T00-00-00-000Z", select: "all" }, 404],
     "/changes": ["GET"],
     "/changes/undone": ["POST", { id: "no-such-action", indexes: [0] }, 404],
     // Pictures only come from the real game on the player's PC: the fake one has none.
