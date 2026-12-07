@@ -72,7 +72,7 @@ loadCommonJs("src/modules/server/routes/config.js", { "../../config/configManage
     bridge,
     live
 );
-const { store } = await loadUi(router);
+const { store, requests } = await loadUi(router);
 const api = await importRepo("src/ui/services/api.js");
 const { ConfigHistory } = await importRepo("src/ui/components/views/ConfigHistory.js");
 
@@ -90,10 +90,16 @@ const isHidden = (node) => Boolean(node.hidden ?? node.attributes.hidden);
 
 let root = null;
 /** Open the tab (again): the page reads the list each time it opens. */
+const historyReads = () => requests.filter((request) => request.endsWith("/api/config-history")).length;
 const openTab = async () => {
     root ??= ConfigHistory();
-    store.app.activeTab = "changes-tab";
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const reads = historyReads();
+    // Away and back until the page asks for the list: a switch and its way back in one turn are no switch (VanJS).
+    await until(() => {
+        if (historyReads() > reads) return true;
+        store.app.activeTab = store.app.activeTab === "config-history-tab" ? "changes-tab" : "config-history-tab";
+        return false;
+    }, "the tab to read the list");
     store.app.activeTab = "config-history-tab";
     return root;
 };
@@ -119,13 +125,15 @@ test("before any change: nothing while it reads, then what will show up here", a
     // The list's read waits, so the page is caught mid-read.
     const real = router.routes.GET.get("/api/config-history");
     let release;
+    let arrived = false;
     const gate = new Promise((resolve) => (release = resolve));
     router.get("/api/config-history", async (req, res) => {
+        arrived = true;
         await gate;
         return real(req, res);
     });
     await openTab();
-    await new Promise((resolve) => setImmediate(resolve));
+    await until(() => arrived, "the read to reach the server");
     assert.doesNotMatch(text(root), /No changes yet/, "no empty state while it reads");
     assert.equal(lines().length, 0);
     release();
@@ -274,4 +282,65 @@ test("Your settings before 3.0 is the last line, and Put back makes the settings
     assert.deepEqual([...live.startupCheats], ["a"]);
     await until(() => under(lines().at(-1)) === "Same as your settings now", "nothing left to put back");
     assert.ok(isHidden(undoButton(lines().at(-1))));
+});
+
+test("a setting's own Undo keeps focus: on its button when refused, on the line once undone", async () => {
+    age();
+    await api.saveConfigPart(async () => ({ cheatConfig: { unlock: { islands: "focus" } } }));
+    age();
+    await api.saveConfigPart(async () => ({ cheatConfig: { unlock: { islands: "focus2" } } }));
+    await openTab();
+    await until(() => title(lines()[1]) === "Unlocks: String of IDs for islands to unlock", "the two changes");
+    const [later, line] = lines();
+    await byClass(line, "change-group__head")[0].listeners.click({});
+    const entryButton = (row) => byClass(row, "config-entry__undo")[0];
+
+    // Changed since: the settings are drawn again, and focus is on the same setting's Undo.
+    entryButton(line).focus();
+    await entryButton(line).listeners.click({});
+    await until(() => reason(line) === "Changed since: now focus2", "the refusal");
+    await until(() => globalThis.document.activeElement === entryButton(line), "focus on the new Undo");
+
+    // Undone: its Undo is gone, so focus goes to the line.
+    await byClass(later, "change-group__head")[0].listeners.click({});
+    entryButton(later).focus();
+    await entryButton(later).listeners.click({});
+    await until(() => live.cheatConfig.unlock.islands === "focus", "the undo");
+    await until(
+        () => globalThis.document.activeElement === byClass(later, "change-group__head")[0],
+        "focus on the line's opener"
+    );
+});
+
+test("a list of switches says entries added or taken away while off, not an order change", async () => {
+    const { whatChanged } = await importRepo("src/ui/components/views/ConfigHistory.js");
+    const fountain = ["cheatConfig", "automation", "fountain"];
+    assert.equal(whatChanged({ path: fountain, before: [], after: [{ id: 1, on: false }] }), "1 upgrade added");
+    assert.equal(
+        whatChanged({
+            path: fountain,
+            before: [
+                { id: 1, on: false },
+                { id: 2, on: false },
+            ],
+            after: [],
+        }),
+        "2 upgrades removed"
+    );
+    assert.equal(
+        whatChanged({
+            path: fountain,
+            before: [{ id: 1, on: true }],
+            after: [
+                { id: 1, on: true },
+                { id: 2, on: false },
+            ],
+        }),
+        "1 upgrade added"
+    );
+    const order = [
+        { id: 1, on: false },
+        { id: 2, on: true },
+    ];
+    assert.match(whatChanged({ path: fountain, before: order, after: [...order].reverse() }), /order changed/);
 });

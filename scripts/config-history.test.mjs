@@ -20,7 +20,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { captureLogger, loadCommonJs, request } from "./known-bugs/index.mjs";
+import { captureLogger, loadCommonJs, request, until } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -172,7 +172,7 @@ function start(game = {}, states = { w1: { companion: false } }) {
         executeCheat: async (action, on) => {
             ran.push([action, on]);
             const [world, name] = action.split(" ");
-            states[world][name] = on;
+            if (states[world]) states[world][name] = on; // a drop rule ("nomore Copper") has no state
             return { value: { ok: true, message: `${action} ${on ? "on" : "off"}` } };
         },
         ...game,
@@ -489,4 +489,102 @@ test("a toggle cheat's running state: one word is its family's switch, two words
     assert.equal(toggleState(states, "w1 list"), undefined, "not a switch");
     assert.equal(toggleState(states, "w9 nothing"), undefined);
     assert.equal(toggleState(states, "a b c"), undefined);
+});
+
+test("the copy an undo followed is kept while the undo is, so the undo names only what it put back", async (t) => {
+    const dir = tempDir(t);
+    const now = Date.now();
+    const daysAgo = (days, hour) => {
+        const day = new Date(now);
+        day.setDate(day.getDate() - days);
+        day.setHours(hour, 0, 0, 0);
+        return day.getTime();
+    };
+    await takeConfigCopy(dir, "A0 B0", daysAgo(3, 10));
+    const change = await takeConfigCopy(dir, "A1 B1", daysAgo(3, 11));
+    const later = await takeConfigCopy(dir, "A1 B2", daysAgo(2, 9)); // the undo's own before
+    const undone = await takeConfigCopy(dir, "A0 B2", daysAgo(2, 10), { kind: "undo", of: change });
+    await takeConfigCopy(dir, "A0 B3", now);
+    const kept = (await listConfigCopies(dir)).map((copy) => copy.id);
+    assert.ok(kept.includes(undone));
+    assert.ok(kept.includes(later), "the copy before the undo stays, though not its day's newest");
+});
+
+test("an undo of a startup drop rule turns the rule off in the game, and the file doesn't keep it", async (t) => {
+    useInstall(t, NOW);
+    const game = start();
+    const { router, config, live, ran } = game;
+    await config.saveConfiguration({ startupCheats: ["b", "nomore Copper"] });
+    // The game ran it at start: a read of the game's settings brings its rule into the live ones.
+    live.cheatConfig.nomore = { items: [/^Copper$/, /Iron/] };
+    const [line] = await history(router);
+    assert.deepEqual(
+        line.entries.map((entry) => entry.path),
+        [["startupCheats", "nomore Copper"]]
+    );
+
+    const answer = (await undo(router, line.id)).body;
+    assert.deepEqual([answer.ok, answer.cheatsKept], [true, []]);
+    assert.deepEqual(ran.at(-1), ["nomore Copper", false], "the running rule set off");
+    assert.deepEqual(live.cheatConfig.nomore.items.map(String), ["/Iron/"]);
+    assert.doesNotMatch(readFileSync("config.custom.js", "utf8"), /Copper/);
+});
+
+test("History read before a prune: an undo of a line whose older copy changed since is refused", async (t) => {
+    useInstall(t, NOW);
+    const { router, config, live } = start();
+    await config.saveConfiguration({ cheatConfig: { unlock: { islands: "a" } } });
+    const [line] = await history(router);
+    assert.equal(typeof line.from, "string");
+    const copies = readdirSync("config-copies");
+    const refused = (
+        await request(router, "POST", "/api/config-history/undo", { id: line.id, from: "2020-01-01T00-00-00-000Z" })
+    ).body;
+    assert.deepEqual(refused, { ok: false, error: "History changed. Open it again." });
+    assert.equal(live.cheatConfig.unlock.islands, "a");
+    assert.deepEqual(readdirSync("config-copies"), copies, "nothing saved");
+    const answer = (await request(router, "POST", "/api/config-history/undo", { id: line.id, from: line.from })).body;
+    assert.equal(answer.ok, true);
+    assert.equal(live.cheatConfig.unlock.islands, "y");
+});
+
+test("a save that lands while an undo waits for the game is checked in the undo's own turn: changed since", async (t) => {
+    useInstall(t, NOW);
+    let release;
+    let reading = false;
+    const gate = new Promise((resolve) => (release = resolve));
+    const { router, config, live } = start({
+        // The undo's read of the game's settings waits, as a busy game's does.
+        callHelper: async (name) => {
+            if (name !== "readCheatConfig") return { error: { text: "no" } };
+            reading = true;
+            await gate;
+            return { error: { text: "no" } };
+        },
+    });
+    await config.saveConfiguration({ cheatConfig: { unlock: { islands: "a" } } });
+    reading = false;
+    age();
+    const [line] = await history(router);
+    const undoing = undo(router, line.id);
+    await until(() => reading, "the undo to read the game");
+    // Another page's save, after the undo's read and before its write.
+    const saving = config.saveConfiguration({ cheatConfig: { unlock: { islands: "b" } } });
+    release();
+    const [answer] = await Promise.all([undoing, saving]);
+    assert.equal(answer.body.error, "Changed since");
+    assert.equal(live.cheatConfig.unlock.islands, "b", "the later save stays");
+});
+
+test("an undo request whose body never comes doesn't hold up the undos after it", { timeout: 10000 }, async (t) => {
+    useInstall(t, NOW);
+    const { router, config, live } = start();
+    await config.saveConfiguration({ cheatConfig: { unlock: { islands: "a" } } });
+    const [line] = await history(router);
+    // Its page closed while it waited: the body never arrives.
+    const gone = { json: () => new Promise(() => {}) };
+    void router.routes.POST.get("/api/config-history/undo")(gone, { json() {}, status: () => ({ json() {} }) });
+    const answer = await undo(router, line.id);
+    assert.equal(answer.body.ok, true);
+    assert.equal(live.cheatConfig.unlock.islands, "y");
 });

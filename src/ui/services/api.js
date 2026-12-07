@@ -485,7 +485,7 @@ export async function readComputedMany(namespace, name, argSets = []) {
  * as JSON, a formula or pattern as `{ code }`; a startup cheat's value is whether it was on), and when an undo put it
  * back (`undoneAt`). An undo's own change has `label: { kind: "undo", of }`; "Before 3.0" (config.custom.backup.js),
  * last, goes from that file's settings to the settings now. `warning` is the last failure to keep a copy.
- * @returns {Promise<{ lines: Array<{ id: string, time: number, label: object|null, entries: Array<{ path: string[], before: any, after: any, undoneAt: number|null }> }>, warning: string|null }>}
+ * @returns {Promise<{ lines: Array<{ id: string, from?: string, time: number, label: object|null, entries: Array<{ path: string[], before: any, after: any, undoneAt: number|null }> }>, warning: string|null }>}
  */
 export async function fetchConfigHistory() {
     return _request("/config-history");
@@ -497,15 +497,16 @@ export async function fetchConfigHistory() {
  * off in the game. Nothing is saved when one changed since: `{ ok: false, error, of, changed: [{ path, now }] }`.
  * @param {string} id
  * @param {string[][]} [paths]
+ * @param {string} [from] - the older copy History showed the change from: refused when it was pruned since
  * @returns {Promise<{ ok: boolean, error?: string, undone?: number, gameKeptOld?: boolean, cheatsKept?: string[], of?: number, changed?: Array<{ path: string[], now: any }> }>}
  */
-export const undoConfigChange = (id, paths) =>
+export const undoConfigChange = (id, paths, from) =>
     inConfigTurn(() =>
         // A save: a config read that started before it reads again (fetchConfig).
         _request("/config-history/undo", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id, paths }),
+            body: JSON.stringify({ id, from, paths }),
         }).finally(() => configSaves++)
     );
 

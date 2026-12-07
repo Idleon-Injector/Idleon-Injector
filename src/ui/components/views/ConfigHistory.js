@@ -183,10 +183,15 @@ export const whatChanged = ({ path, before, after }) => {
             ([id, item]) =>
                 was.has(id) && Boolean(item.on) === Boolean(was.get(id).on) && asText(item) !== asText(was.get(id))
         ).length;
+        // Added or taken away while off: neither switched on nor off.
+        const added = [...is].filter(([id, item]) => !item.on && !was.has(id)).length;
+        const removed = [...was].filter(([id, item]) => !item.on && !is.has(id)).length;
         const parts = [
             on && `${plural(on, one, many)} switched on`,
             off && `${on ? off : plural(off, one, many)} switched off`,
             changed && `${on || off ? changed : plural(changed, one, many)} changed`,
+            added && `${on || off || changed ? added : plural(added, one, many)} added`,
+            removed && `${on || off || changed || added ? removed : plural(removed, one, many)} removed`,
         ].filter(Boolean);
         return parts.length ? parts.join(", ") : `${name}: order changed`;
     }
@@ -259,6 +264,7 @@ const Entry = (entry, canUndo, undoOne) =>
                               type: "button",
                               class: "account-btn btn-quiet btn-sm config-entry__undo",
                               "aria-label": `Undo: ${sentence(entry)}`,
+                              "data-path": JSON.stringify(entry.path),
                               onclick: () => void undoOne(entry.path),
                           },
                           "Undo"
@@ -289,8 +295,11 @@ const Line = (data, openId, reload) => {
         if (state.val === "loading") return;
         state.val = "loading";
         reason.val = "";
+        // A setting's own Undo: its settings are drawn again from the next read, so focus is put back after it.
+        const focused = document.activeElement;
+        const entryPath = focused?.classList?.contains("config-entry__undo") ? focused.getAttribute("data-path") : null;
         try {
-            const answer = await undoConfigChange(id(), paths);
+            const answer = await undoConfigChange(id(), paths, data.val.from);
             if (!answer.ok) {
                 reason.val = refusalText(answer);
                 state.val = "refused";
@@ -310,6 +319,14 @@ const Line = (data, openId, reload) => {
             state.val = "refused";
         } finally {
             await reload();
+            if (entryPath !== null) {
+                await new Promise((resolve) => setTimeout(resolve)); // the settings are drawn on the next turn (VanJS)
+                const again = [...row.querySelectorAll(".config-entry__undo")].find(
+                    (node) => node.getAttribute("data-path") === entryPath
+                );
+                // The same setting's Undo when it's still there (refused), else the line it's on.
+                (again ?? opener).focus({ preventScroll: true });
+            }
         }
     };
 

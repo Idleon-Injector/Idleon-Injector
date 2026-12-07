@@ -124,8 +124,13 @@ async function takeConfigCopy(dir, text, time = Date.now(), label = null, previo
         if (!label && newest && !newest.label && time - newest.time < BURST_MS)
             await fs.rm(path.join(dir, `${newest.id}.js`), { force: true });
     }
-    const { expired } = pickExpired(await listConfigCopies(dir), time);
-    // force: a restore's copy and a save's can prune at once.
+    const copies = await listConfigCopies(dir);
+    const expired = new Set(pickExpired(copies, time).expired);
+    // The copy an undo followed stays while the undo does: its change is told from that copy, so it names only what
+    // the undo put back.
+    for (let i = 0; i < copies.length - 1; i++)
+        if (copies[i].label?.kind === "undo" && !expired.has(copies[i].id)) expired.delete(copies[i + 1].id);
+    // force: an undo's copy and a save's can prune at once.
     for (const old of expired) await fs.rm(path.join(dir, `${old}.js`), { force: true });
     return id;
 }
@@ -180,11 +185,18 @@ function diffSettings(before, after, defaults) {
     return changes;
 }
 
+// A drop rule a startup "nomore <item>" made, by its text: an item code's exact rule or a pattern's own.
+const isRuleOf = (command, rule) => {
+    const pattern = command.slice("nomore ".length);
+    return String(rule) === `/^${pattern}$/` || String(rule) === `/${pattern}/`;
+};
+
 /**
  * The save that undoes `changes`, as saveConfiguration takes it: each setting's `before` value in place, and the
- * startup list `startup` (the list now) with each changed cheat turned back.
+ * startup list `startup` (the list now) with each changed cheat turned back. A startup drop rule taken off ("nomore
+ * Copper") also leaves `nomoreItems` (the drop rules now, which hold the running game's), so the file doesn't keep it.
  */
-function undoSave(changes, startup) {
+function undoSave(changes, startup, nomoreItems = []) {
     const save = {};
     let list = null;
     for (const { path: keys, before } of changes) {
@@ -201,6 +213,17 @@ function undoSave(changes, startup) {
         at[keys.at(-1)] = deepClone(before);
     }
     if (list) save.startupCheats = list;
+    const dropped = changes.filter(
+        ({ path: keys, before }) => keys[0] === "startupCheats" && !before && keys[1].startsWith("nomore ")
+    );
+    if (dropped.length) {
+        const items = save.cheatConfig?.nomore?.items ?? nomoreItems;
+        save.cheatConfig ??= {};
+        save.cheatConfig.nomore = {
+            ...save.cheatConfig.nomore,
+            items: items.filter((rule) => !dropped.some(({ path: keys }) => isRuleOf(keys[1], rule))),
+        };
+    }
     return save;
 }
 

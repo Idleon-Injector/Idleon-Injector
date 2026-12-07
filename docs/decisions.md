@@ -413,7 +413,7 @@ Decision: each write of config.custom.js leaves a copy of the file as written in
 copy named by time. A save less than 5 minutes after the newest copy replaces it, so a burst of changes is one copy; a
 save that changes nothing adds none. The file as it was before a save that no copy has (the first save, or a file
 edited by hand) is kept first, so every change has a before. Copies are kept like save copies (24 hours, then the
-newest of each day for 30 days). History › Config history shows each change: what differs between a copy and the copy
+newest of each day for 30 days, and the copy an undo followed while the undo is kept). History › Config history shows each change: what differs between a copy and the copy
 before it, read as a start reads config.custom.js and compared by written text, each startup cheat on its own. Undo
 puts the values from before back through `saveConfiguration` (its copy is the undo's own change, so an undo can be
 undone), refuses when a value changed since, and turns a startup cheat it turned back on or off in the running game.

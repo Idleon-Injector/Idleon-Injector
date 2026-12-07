@@ -81,7 +81,7 @@ function setupConfigHistoryRoutes(app, gameBridge, config, dir = getRuntimePath(
                     settingsOf(copies[i].id),
                     config.defaultConfig
                 );
-                if (entries.length) lines.push({ ...copies[i], entries });
+                if (entries.length) lines.push({ ...copies[i], from: copies[i + 1].id, entries });
             } catch (error) {
                 log.debug(`The change in config copy ${copies[i].id} can't be read: ${error.message}`);
             }
@@ -131,8 +131,9 @@ function setupConfigHistoryRoutes(app, gameBridge, config, dir = getRuntimePath(
         try {
             const lines = await history();
             res.json({
-                lines: lines.map(({ id, time, label, entries }) => ({
+                lines: lines.map(({ id, from, time, label, entries }) => ({
                     id,
+                    from,
                     time,
                     label,
                     entries: entries.map(({ path, before, after, undoneAt }) => ({
@@ -164,7 +165,8 @@ function setupConfigHistoryRoutes(app, gameBridge, config, dir = getRuntimePath(
         let toggled = false;
         for (const { path, before } of commands) {
             const running = toggleState(states.value, path[1]);
-            if (running === undefined || running === before) continue;
+            // A drop rule ("nomore Copper") is set on or off as asked, whatever it is now; other commands only run.
+            if (running === undefined ? !path[1].startsWith("nomore ") : running === before) continue;
             const result = await gameBridge.executeCheat(path[1], before).catch((error) => ({ error }));
             if (result.error || !result.value?.ok) missed.push(path[1]);
             else toggled = true;
@@ -178,59 +180,78 @@ function setupConfigHistoryRoutes(app, gameBridge, config, dir = getRuntimePath(
      * Put back what a change's settings were before it: `paths` (each a setting's path), or every one not undone yet.
      * Nothing is saved when any of them changed since; a setting a page added (no value before) can't be taken away.
      */
-    async function undo(req, res) {
-        const { id, paths } = await req.json();
-        if (typeof id !== "string" || (paths !== undefined && !Array.isArray(paths)))
-            return res.status(400).json({ error: "Missing or invalid id or paths" });
+    async function undo({ id, from, paths }) {
         // The settings the game changed itself (a nomore list from its console) count as now, as the config read does.
         await pullGameConfig(gameBridge, config.cheatConfig);
-        const line = (await history()).find((entry) => entry.id === id);
-        if (!line) return res.json({ ok: false, error: "No longer in History" });
-        const wanted = paths ? new Set(paths.map(keyOf)) : null;
-        const chosen = line.entries.filter((entry) =>
-            wanted ? wanted.has(keyOf(entry.path)) : !entry.undoneAt && entry.before !== undefined
+        let refused = null;
+        let chosen = [];
+        // Checked in the save's own turn: no other save can land between the check and the write.
+        const saved = await saveConfiguration(
+            async () => {
+                const line = (await history()).find((entry) => entry.id === id);
+                if (!line) return ((refused = { ok: false, error: "No longer in History" }), null);
+                // Its older copy was pruned since History was read: the line now holds other changes.
+                if (from !== undefined && line.from !== from)
+                    return ((refused = { ok: false, error: "History changed. Open it again." }), null);
+                const wanted = paths ? new Set(paths.map(keyOf)) : null;
+                chosen = line.entries.filter((entry) =>
+                    wanted ? wanted.has(keyOf(entry.path)) : !entry.undoneAt && entry.before !== undefined
+                );
+                if (!chosen.length) refused = { ok: false, error: "Nothing left to undo" };
+                else if (chosen.some((entry) => entry.undoneAt)) refused = { ok: false, error: "Already undone" };
+                else if (chosen.some((entry) => entry.before === undefined))
+                    refused = { ok: false, error: "Added by a page, so it can't be taken away" };
+                if (refused) return null;
+                // "Before 3.0" goes from the file to the settings now: nothing there can have changed since.
+                const changed = chosen.filter((entry) => !same(liveValue(entry.path), entry.after));
+                if (changed.length) {
+                    refused = {
+                        ok: false,
+                        error: "Changed since",
+                        of: chosen.length,
+                        changed: changed.map((entry) => ({ path: entry.path, now: plain(liveValue(entry.path)) })),
+                    };
+                    return null;
+                }
+                return undoSave(chosen, config.startupCheats, config.cheatConfig.nomore?.items);
+            },
+            gameBridge,
+            { kind: "undo", of: id }
         );
-        if (!chosen.length) return res.json({ ok: false, error: "Nothing left to undo" });
-        if (chosen.some((entry) => entry.undoneAt)) return res.json({ ok: false, error: "Already undone" });
-        if (chosen.some((entry) => entry.before === undefined))
-            return res.json({ ok: false, error: "Added by a page, so it can't be taken away" });
-        // "Before 3.0" goes from the file to the settings now: nothing there can have changed since.
-        const changed = chosen.filter((entry) => !same(liveValue(entry.path), entry.after));
-        if (changed.length)
-            return res.json({
-                ok: false,
-                error: "Changed since",
-                of: chosen.length,
-                changed: changed.map((entry) => ({ path: entry.path, now: plain(liveValue(entry.path)) })),
-            });
-
-        const saved = await saveConfiguration(undoSave(chosen, config.startupCheats), gameBridge, {
-            kind: "undo",
-            of: id,
-        });
+        if (refused) return refused;
         const cheatsKept = await followStartup(chosen);
         log.info(`Undid ${chosen.length} setting(s) of config change ${id}`);
         const game = saved.game;
-        res.json({
+        return {
             ok: true,
             undone: chosen.length,
             gameKeptOld: Boolean(game && !game.gameApplied && !game.contextLost),
             cheatsKept,
-        });
+        };
     }
 
     let running = Promise.resolve();
     /**
-     * { id, paths?: [[...keys]] } -> { ok, undone, gameKeptOld, cheatsKept }: how many settings went back, whether the
+     * { id, from?, paths?: [[...keys]] } -> { ok, undone, gameKeptOld, cheatsKept }: how many settings went back, whether the
      * running game kept its old settings (the file has the undone ones) and the startup cheats it kept running as they
      * were. `{ ok: false, error, of?, changed? }` when nothing was saved: a setting changed since (each with its value
-     * now), already undone, or nothing left. One undo runs at a time.
+     * now), already undone, nothing left, or `from` (the older copy History showed the line from) no longer the line's.
+     * One undo runs at a time.
      */
     app.post("/api/config-history/undo", async (req, res) => {
-        const turn = running.then(() => undo(req, res));
+        // Read before it waits its turn: a request that waits gone (its page closed) can't hold up the undos after it.
+        const body = await req.json().catch(() => null);
+        const { id, from, paths } = body ?? {};
+        if (
+            typeof id !== "string" ||
+            (from !== undefined && typeof from !== "string") ||
+            (paths !== undefined && (!Array.isArray(paths) || !paths.every(Array.isArray)))
+        )
+            return res.status(400).json({ error: "Missing or invalid id, from or paths" });
+        const turn = running.then(() => undo({ id, from, paths }));
         running = turn.catch(() => {});
         try {
-            await turn;
+            res.json(await turn);
         } catch (error) {
             log.error("Error in /api/config-history/undo:", error);
             res.status(500).json({ error: error.message });

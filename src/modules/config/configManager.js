@@ -375,12 +375,17 @@ async function readGameConfig(gameBridge, cheatConfig) {
  * Given the game bridge, the saved cheat settings go to the game too; left with its old ones, the next
  * pullGameConfig would bring them back and the save after it would write them to the file.
  * Each save leaves a copy of the file in config-copies/ (configCopies.js), labelled `copyLabel` when an undo makes it.
+ * `receivedFullConfig` can be a function that answers the save in this save's turn (null for none, which saves
+ * nothing and answers null), so what it checks can't change before it is written.
  * @returns {Promise<{ brokenFileKeptAs?: string, game?: Object, copy: string|null }>} Where a config.custom.js that
  *   failed to load was kept, how the game took the settings (as updateSessionConfiguration answers), and the id of
  *   the copy this save left (null when it couldn't be kept)
  */
 function saveConfiguration(receivedFullConfig, gameBridge, copyLabel = null) {
-    const save = () => writeConfiguration(receivedFullConfig, gameBridge, copyLabel);
+    const save = async () => {
+        const received = typeof receivedFullConfig === "function" ? await receivedFullConfig() : receivedFullConfig;
+        return received === null ? null : writeConfiguration(received, gameBridge, copyLabel);
+    };
     // Tracked: a save still succeeds when the game is gone, so the game closing waits for it (shutdown.js).
     return track((saving = saving.then(save, save)));
 }
