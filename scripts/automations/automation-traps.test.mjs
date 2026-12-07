@@ -104,7 +104,7 @@ test("any class opens the trap menu the drone's way and claims every done trap o
     assert.equal(gga.PlacedTraps[1][2], 100, "a running trap is left alone");
     assert.equal(menu._TRIGGEREDtext, "hef", "the menu's own text is put back");
     assert.equal(gga.MenuType2, 0, "the menu is closed");
-    assert.match(traps().status, /2 traps claimed/);
+    assert.equal(traps().status, "0 of 1 done · 2 claimed", "short: no autoloot note once nothing is due");
     tick();
     assert.equal(gga.MenuType2, 0, "nothing done is left, so the menu stays closed");
     await turnOff();
@@ -158,7 +158,7 @@ test("it waits for closed menus and enough done traps", async () => {
         await turnOn();
         tick();
         assert.notEqual(gga.MenuType2, 32, String(change));
-        assert.match(traps().status, /^2 traps done; waiting for a closed menu/);
+        assert.equal(traps().status, "2 done · waiting for a closed menu · critters drop at the player (autoloot off)");
         await turnOff();
     }
 
@@ -175,7 +175,7 @@ test("it waits for closed menus and enough done traps", async () => {
     await turnOn();
     tick();
     assert.equal(gga.MenuType2, 0, "2 done traps are fewer than 3");
-    assert.match(traps().status, /^2 of 3 traps done/);
+    assert.equal(traps().status, "2 of 3 done", "nothing due, so no autoloot note");
     gga.PlacedTraps[1][2] = 3600;
     tick();
     assert.equal(gga.MenuType2, 32);
@@ -192,7 +192,7 @@ test("a menu that never draws is closed, and a character change or a death meanw
     tick();
     tick();
     assert.equal(gga.MenuType2, 0, "closed after 3 seconds without the menu");
-    assert.match(traps().status, /1 try failed/);
+    assert.match(traps().status, / · 1 try failed/);
     assert.deepEqual(claims, []);
 
     tick();
@@ -233,4 +233,16 @@ test("the page's read: each character's done and placed traps, and when its next
     setGame({ mine: slots(DONE) });
     assert.equal(getAutomationTraps().characters[1].next, null, "all done");
     assert.equal(getAutomationTraps().status, "Off");
+});
+
+test("the autoloot note shows only while a claim is due and wide autoloot is off", async () => {
+    setGame();
+    await turnOn();
+    gga.MenuType2 = 45; // another menu open: the 2 done traps wait
+    tick();
+    assert.equal(traps().status, "2 done · waiting for a closed menu · critters drop at the player (autoloot off)");
+    state.cheatState.wide.autoloot = true;
+    assert.equal(traps().status, "2 done · waiting for a closed menu", "with wide autoloot they go to the chest");
+    state.cheatState.wide.autoloot = false;
+    await turnOff();
 });

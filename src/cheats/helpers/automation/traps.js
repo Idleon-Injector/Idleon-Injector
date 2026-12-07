@@ -119,19 +119,21 @@ export function trapsStatus() {
     const reason = blocker();
     if (reason) return reason;
     const ready = traps().filter(done).length;
+    const due = ready >= minReady();
     const parts = [
         pending
             ? "Claiming"
-            : ready < minReady()
-              ? `${ready} of ${minReady()} traps done`
+            : !due
+              ? `${ready} of ${minReady()} done`
               : menuOpen()
-                ? `${ready} traps done; waiting for a closed menu`
-                : `${ready} traps done`,
+                ? `${ready} done · waiting for a closed menu`
+                : `${ready} done`,
     ];
-    if (!cheatState.wide.autoloot) parts.push("critters drop at the player (wide autoloot is off)");
-    if (claimed) parts.push(claimed === 1 ? "1 trap claimed" : `${claimed} traps claimed`);
+    if (claimed) parts.push(`${claimed} claimed`);
     if (missed) parts.push(missed === 1 ? "1 try failed" : `${missed} tries failed`);
-    return parts.join("; ");
+    // Only while it matters: a claim is due and its critters would drop at the player.
+    if (!cheatState.wide.autoloot && due) parts.push("critters drop at the player (autoloot off)");
+    return parts.join(" · ");
 }
 
 /** What the Critter Traps page shows: every character's done and placed traps, and when its next one is done. */
