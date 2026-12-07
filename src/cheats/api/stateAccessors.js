@@ -33,6 +33,7 @@ import { getAutomationGemShop } from "../helpers/automation/gemshop.js";
 import { getAutomationSneaking } from "../helpers/automation/sneaking.js";
 import { getAutomationSummoning } from "../helpers/automation/summoning.js";
 import { getAutomationVault } from "../helpers/automation/vault.js";
+import { getAutomationTraps } from "../helpers/automation/traps.js";
 import {
     captureWardrobe,
     wardrobeFood,
@@ -104,6 +105,7 @@ const AUTOMATION_TABS = {
     bubbles: getAutomationBubbles,
     construction: getAutomationConstruction,
     vault: getAutomationVault,
+    traps: getAutomationTraps,
 };
 
 const COMPUTED_SOURCES = {

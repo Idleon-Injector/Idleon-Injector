@@ -121,7 +121,7 @@ test("the cheats command lists every command", async () => {
     assert.equal(lines.length, 283);
     assert.ok(lines.includes("automation shops (buy switched-on town shop items into the chest with chest coins)"));
     assert.ok(
-        lines.includes("automation traps (claim done critter traps with Eagle Eye while a Wind Walker is in play)")
+        lines.includes("automation traps (claim done critter traps with whoever is in play, as the Trapper Drone does)")
     );
     assert.ok(lines.includes("drop (drop items)"));
     assert.ok(lines.includes("wide attire (the bonuses of the outfits chosen on the Attire Rack page)"));
