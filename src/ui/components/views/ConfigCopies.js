@@ -132,29 +132,14 @@ const nameOf = (keys) => {
     return settingLabel(key, description ?? "").split(/[,;]\s/)[0] || keys[keys.length - 1];
 };
 
-const oneLine = (text) => text.replace(/\s+/g, " ").replace(/, }/g, " }");
-
 /**
- * A value as the config file writes it, on one line and cut short; the title has it all. When the two
- * values differ late (a long list), both start a word or two before where they differ, or at the entry
- * one of them has more.
+ * A value as the config file writes it, on one line and cut short, or a list's item count; the title has it all.
  */
-const shownValue = (text, other) => {
+const shownValue = (text, count) => {
     if (text === undefined) return { text: "—", full: "Not set" };
-    const line = oneLine(text);
-    const against = other === undefined ? "" : oneLine(other);
-    let differ = 0;
-    while (differ < line.length && line[differ] === against[differ]) differ++;
-    let from = 0;
-    if (other !== undefined && differ > 14) {
-        from = line.startsWith(", {", differ) ? differ + 2 : line.lastIndexOf("{", differ);
-        if (from < differ - 12) {
-            const space = line.indexOf(" ", differ - 12);
-            from = space > -1 && space < differ ? space + 1 : differ - 12;
-        }
-    }
-    const shown = `${from ? "…" : ""}${line.slice(from)}`;
-    return { text: shown.length > 28 ? `${shown.slice(0, 27)}…` : shown, full: text };
+    if (count !== undefined) return { text: count ? `${count} item${count === 1 ? "" : "s"}` : "none", full: text };
+    const line = text.replace(/\s+/g, " ").replace(/, }/g, " }");
+    return { text: line.length > 28 ? `${line.slice(0, 27)}…` : line, full: text };
 };
 
 /** One opened copy: one line per setting that differs from now, with Restore per setting and Restore all. */
@@ -178,8 +163,12 @@ const CopyBody = (copy, onRestored) => {
     const settingLine = (change, restoreButton) => {
         const name = change.path.join("\u0000");
         names.set(name, nameOf(change.path));
-        const then = shownValue(change.copy, change.now);
-        const now = shownValue(change.now, change.copy);
+        const list = change.list ?? {};
+        const then = shownValue(change.copy, list.copy);
+        const now = shownValue(change.now, list.now);
+        // Two lists of one length look alike by their count: say what differs.
+        if (change.list && list.copy === list.now)
+            then.text += ` · ${list.changed ? `${list.changed} changed` : "new order"}`;
         const why = change.restorable ? "" : change.copy === undefined ? "Not in this copy" : "Not a setting now";
         return AccountRow({
             rowClass: `save-key config-setting ${why ? "is-kept" : ""}`,

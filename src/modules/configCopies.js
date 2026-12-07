@@ -139,11 +139,25 @@ const written = (value) =>
     value === undefined ? undefined : typeof value === "boolean" ? (value ? "On" : "Off") : objToString(value);
 
 /**
+ * A list setting's item counts (undefined when that side isn't a list), and how many of the copy's items the list
+ * now lacks, which tells two lists of one length apart.
+ */
+const listOf = (then, now) => {
+    const nowItems = new Set(Array.isArray(now) ? now.map(written) : []);
+    return {
+        copy: Array.isArray(then) ? then.length : undefined,
+        now: Array.isArray(now) ? now.length : undefined,
+        changed: Array.isArray(then) ? then.filter((item) => !nowItems.has(written(item))).length : 0,
+    };
+};
+
+/**
  * Every setting that differs between a copy and the settings now, compared by their written text (functions and
  * patterns by their source). Settings are `{ startupCheats, cheatConfig, injectorConfig }` over the defaults; each
  * startup cheat is a setting of its own, On or Off. A setting the copy lacks can't be restored: a save can't take one
  * away, so only a page's map entry the copy has and the settings now lack is added back.
- * @returns {Array<{ path: string[], copy: string|undefined, now: string|undefined, restorable: boolean }>}
+ * @returns {Array<{ path: string[], copy: string|undefined, now: string|undefined, restorable: boolean,
+ *   list?: { copy: number|undefined, now: number|undefined, changed: number } }>}
  */
 function diffSettings(copy, now, defaults) {
     const changes = [];
@@ -156,8 +170,9 @@ function diffSettings(copy, now, defaults) {
             const name = JSON.stringify(keys);
             if (seen.has(name)) continue;
             seen.add(name);
-            const then = written(valueAt(copy, keys));
-            const current = written(valueAt(now, keys));
+            const [thenValue, nowValue] = [valueAt(copy, keys), valueAt(now, keys)];
+            const then = written(thenValue);
+            const current = written(nowValue);
             if (then === current) continue;
             const inPageMap = isPageMap(valueAt(defaults, keys.slice(0, -1)));
             changes.push({
@@ -165,6 +180,7 @@ function diffSettings(copy, now, defaults) {
                 copy: then,
                 now: current,
                 restorable: then !== undefined && (current !== undefined || inPageMap),
+                ...((Array.isArray(thenValue) || Array.isArray(nowValue)) && { list: listOf(thenValue, nowValue) }),
             });
         }
     }

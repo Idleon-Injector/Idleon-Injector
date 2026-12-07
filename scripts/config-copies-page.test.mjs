@@ -32,7 +32,7 @@ const install = mkdtempSync(join(tmpdir(), "config-copies-page-"));
 copyFileSync(new URL("../config.js", import.meta.url), join(install, "config.js"));
 writeFileSync(
     join(install, "config.custom.js"),
-    `exports.startupCheats = ["b"];\nexports.cheatConfig = { automation: { fountainSaving: [50], shops: [{ id: "shop:1", on: true }, { id: "shop:2", on: true }], orion: [{ id: 1, on: true, stopAt: 5 }] }, unlock: { islands: "now" } };`
+    `exports.startupCheats = ["b"];\nexports.cheatConfig = { automation: { fountainSaving: [50], shops: [{ id: "shop:1", on: true }, { id: "shop:2", on: true }], orion: [{ id: 1, on: true, stopAt: 5 }], vault: [], refinery: [{ id: 2 }, { id: 1 }] }, unlock: { islands: "now" } };`
 );
 const previous = process.cwd();
 process.chdir(install);
@@ -139,7 +139,7 @@ test("each settings save leaves a copy, a burst stays one, and each says what ch
         join(install, "config-copies"),
         `exports.startupCheats = ["a"];
 exports.cheatConfig = {
-    automation: { fountainSaving: [10], shops: [{ id: "shop:1", on: true }, { id: "shop:2", on: false }], vault: [{ id: 2, on: true }], orion: [{ id: 1, on: true, stopAt: 5 }, { id: 2, on: true }] },
+    automation: { fountainSaving: [10], shops: [{ id: "shop:1", on: true }, { id: "shop:2", on: false }], vault: [{ id: 2, on: true }], orion: [{ id: 1, on: true, stopAt: 5 }, { id: 2, on: true }], refinery: [{ id: 1 }, { id: 2 }] },
     unlock: { islands: "then" },
 };`,
         Date.now() - 60 * 60e3
@@ -153,7 +153,7 @@ exports.cheatConfig = {
     await openTab();
     await until(() => lines().length === 3, "the copies to list");
     assert.match(when(lines()[0]), /just now|min ago/);
-    assert.equal(what(lines()[0]), "General › Unlocks, Automation › Shops, 4 more", "the two saves are one copy");
+    assert.equal(what(lines()[0]), "General › Unlocks, Automation › Refinery, 5 more", "the two saves are one copy");
     assert.equal(when(lines().at(-1)), "Before 3.0");
     const [day] = byClass(root, "save-copies__day");
     assert.equal(text(byClass(day, "save-copies__day-name")[0]), "Today");
@@ -170,12 +170,12 @@ test("a copy opens to one line per setting: its value then, and now", async () =
     assert.match(text(islands), /"then"now "now"/);
     assert.ok(settingLine("a"), "a startup cheat is a line of its own");
     assert.match(text(settingLine("a")), /Startup cheatsOnnow Off/);
-    // A long list that differs late shows both values from just before where they differ.
-    const shops = byClass(root, "config-setting").find((row) => /Automation › Shops/.test(text(row)));
-    assert.match(text(shops), /…on: false \}\]now …on: true \}\]/);
-    // A list with one more entry shows that entry.
-    const orion = byClass(root, "config-setting").find((row) => /Automation › Clickers/.test(text(row)));
-    assert.match(text(orion), /…\{ id: 2, on: true \}\]now …/);
+    // A list shows its item count; two lists of one length say what differs.
+    const list = (place) => text(byClass(root, "config-setting").find((row) => place.test(text(row))));
+    assert.match(list(/Automation › Clickers/), /2 itemsnow 1 item/);
+    assert.match(list(/Automation › Upgrade Vault/), /1 itemnow none/);
+    assert.match(list(/Automation › Shops/), /2 items · 1 changednow 2 items/);
+    assert.match(list(/Automation › Refinery/), /2 items · new ordernow 2 items/);
 });
 
 test("Restore puts one setting back with a copy before and after; Restore all and going back", async () => {
