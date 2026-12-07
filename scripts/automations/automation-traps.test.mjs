@@ -235,6 +235,17 @@ test("the page's read: each character's done and placed traps, and when its next
     assert.equal(getAutomationTraps().status, "Off");
 });
 
+test("with w3 trapping on, the next trap is done sooner by its speed", () => {
+    setGame({ mine: slots([1, 0, 3000, "Critter1", 10, 0, 3600, 50, 0]) });
+    state.cheatState.w3.trapping = true; // the default speed is t => t * 10
+    try {
+        assert.equal(getAutomationTraps().characters[1].next, 60, "600 s of trap time take 60 s");
+    } finally {
+        state.cheatState.w3.trapping = false;
+    }
+    assert.equal(getAutomationTraps().characters[1].next, 600);
+});
+
 test("the autoloot note shows only while a claim is due and wide autoloot is off", async () => {
     setGame();
     await turnOn();

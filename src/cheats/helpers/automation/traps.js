@@ -137,17 +137,21 @@ export function trapsStatus() {
 }
 
 /** What the Critter Traps page shows: every character's done and placed traps, and when its next one is done. */
-export const getAutomationTraps = () => ({
-    status: cheatState.automation.traps ? trapsStatus() : "Off",
-    characters: gga.GetPlayersUsernames.map((name) => {
-        const placed = trapsOf(name).filter((trap) => Number(trap[0]) !== -1);
-        const running = placed.filter((trap) => !done(trap)).map((trap) => Number(trap[6]) - Number(trap[2]));
-        return {
-            name,
-            done: placed.filter(done).length,
-            placed: placed.length,
-            // Seconds until its next trap is done, or null with none running.
-            next: running.length ? Math.max(0, Math.min(...running)) : null,
-        };
-    }),
-});
+export const getAutomationTraps = () => {
+    // A trap's time goes up by 1 a second; with "w3 trapping" on, by its speed (hooks/trapping.js).
+    const speed = cheatState.w3.trapping ? Number(cheatConfig.w3.trapping(1)) : 1;
+    return {
+        status: cheatState.automation.traps ? trapsStatus() : "Off",
+        characters: gga.GetPlayersUsernames.map((name) => {
+            const placed = trapsOf(name).filter((trap) => Number(trap[0]) !== -1);
+            const running = placed.filter((trap) => !done(trap)).map((trap) => Number(trap[6]) - Number(trap[2]));
+            return {
+                name,
+                done: placed.filter(done).length,
+                placed: placed.length,
+                // Seconds until its next trap is done, or null with none running.
+                next: running.length ? Math.max(0, Math.min(...running)) / speed : null,
+            };
+        }),
+    };
+};
