@@ -23,6 +23,7 @@ import { getAutomationConstruction } from "../helpers/automation/construction.js
 import { getAutomationCooking } from "../helpers/automation/cooking.js";
 import { getAutomationGaming } from "../helpers/automation/gaming.js";
 import { getAutomationRefinery } from "../helpers/automation/refinery.js";
+import { getAutomationFountain } from "../helpers/automation/fountain.js";
 import { RESOURCES as ROYAL_RESOURCES, getAutomationArmory, outpostRules } from "../helpers/automation/armory.js";
 import { compass } from "../helpers/automation/compass.js";
 import { grimoire } from "../helpers/automation/grimoire.js";
@@ -96,6 +97,7 @@ const AUTOMATION_TABS = {
     armory: getAutomationArmory,
     sneaking: getAutomationSneaking,
     summoning: getAutomationSummoning,
+    fountain: getAutomationFountain,
     cooking: getAutomationCooking,
     gaming: getAutomationGaming,
     refinery: getAutomationRefinery,

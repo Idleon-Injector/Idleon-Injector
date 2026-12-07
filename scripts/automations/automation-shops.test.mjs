@@ -183,6 +183,7 @@ test("automation shops buys switched-on items into the chest each second, cheape
             ["classes.automation.compass", "Compass", false],
             ["w3.automation.construction", "Construction", false],
             ["w4.automation.cooking", "Cooking", false],
+            ["w5.automation.fountain", "Fountain", false],
             ["w5.automation.gaming", "Gaming", false],
             ["account.automation.gemshop", "Gem shop", false],
             ["classes.automation.grimoire", "Grimoire", false],

@@ -36,6 +36,10 @@ defineCheat({
         { name: "gaming", message: "harvest a full garden, dig and buy switched-on Gaming upgrades with bits" },
         { name: "sneaking", message: "buy switched-on Ninja Knowledge upgrades with jade coins" },
         { name: "summoning", message: "buy switched-on summoning board upgrades with essence" },
+        {
+            name: "fountain",
+            message: "claim the W5 Fountain's full coin stacks and buy switched-on Fountain upgrades with coins",
+        },
         { name: "bubba", message: "buy switched-on Bubba upgrades with meat once the run's gift is picked" },
         { name: "grimoire", message: "buy switched-on Grimoire upgrades with bones" },
         { name: "compass", message: "buy switched-on Compass upgrades the Compass shows with dust" },
@@ -148,6 +152,15 @@ defineCheat({
             default: Array(8).fill(10),
             description:
                 "Automation: per essence colour, while summoning saves for an upgrade, the other summoning upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
+        },
+        fountain: {
+            default: [],
+            description: `Automation: Fountain upgrades to buy with coins, { id: 20 * water + upgrade, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
+        },
+        fountainSaving: {
+            default: 10,
+            description:
+                "Automation: while a Fountain coin saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
         },
         bubba: {
             default: [],
