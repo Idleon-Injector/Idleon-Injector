@@ -320,8 +320,45 @@ function refusingGame(t, held) {
         save: (cheatConfig) => request(router, "POST", "/api/config/save", { cheatConfig }),
         update: (cheatConfig) => request(router, "POST", "/api/config/update", { cheatConfig }),
         read: async () => (await request(router, "GET", "/api/config")).body.cheatConfig,
+        held: async () => (await request(router, "GET", "/api/config")).body.heldForGame,
     };
 }
+
+// #408: the Pets page kept the refused follower in its own memory, so a page opened later, or one whose read after the
+// save failed, took the held pick as the game's and a second pick of it did nothing. The read now says what is held.
+test("the config read says which saved settings the injector holds for a game that refused them", async (t) => {
+    const gameSays = { w1: { companion: { current: "11" } }, unlock: { islands: "x" } };
+    const { game, save, held } = refusingGame(t, gameSays);
+    assert.deepEqual(await held(), {}, "nothing held before a refusal");
+
+    await save({ w1: { companion: { current: "10" } } });
+    assert.deepEqual(await held(), { w1: { companion: { current: "10" } } }, "a fresh read says the refused pick");
+    // Still said while the game can't be read: it still runs its old follower.
+    const answer = game.callHelper;
+    game.callHelper = async () => ({ error: { text: "context lost" } });
+    assert.deepEqual(await held(), { w1: { companion: { current: "10" } } });
+    game.callHelper = answer;
+
+    // Picking it again: a save the game takes ends the hold.
+    game.updateConfig = async () => ({ value: "ok" });
+    await save({ w1: { companion: { current: "10" } } });
+    gameSays.w1.companion.current = "10";
+    assert.deepEqual(await held(), {});
+
+    // Refused again, then the game holds it itself (injected again): no longer held.
+    game.updateConfig = async () => ({ value: "Error: The game is busy" });
+    await save({ w1: { companion: { current: "12" } } });
+    assert.deepEqual(await held(), { w1: { companion: { current: "12" } } });
+    gameSays.w1.companion.current = "12";
+    assert.deepEqual(await held(), {});
+});
+
+test("a held pattern is said in the read as text, like the rest of the config", async (t) => {
+    const { save, read, held } = refusingGame(t, { nomore: { items: ["/bar/"] } });
+    await read(); // the injector has nomore once a read takes it from the game
+    await save({ nomore: { items: ["/foo/"] } });
+    assert.deepEqual((await held()).nomore.items, ["/foo/"]);
+});
 
 // CodeRabbit on #389: a refused value stayed held after a later save of another value that the game took.
 test("a save the game takes ends the hold on what it sent, whatever the refused value was", async (t) => {

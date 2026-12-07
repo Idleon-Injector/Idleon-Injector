@@ -32,9 +32,13 @@ let startupCheats = null;
 let cheatConfig = null;
 // config.custom.js exists but couldn't be loaded; the next save keeps it under another name.
 let customConfigBroken = false;
-// cheatConfig.automation as the config file gives it (over the defaults): as loaded, then as each save wrote it.
-let savedAutomation = null;
+// cheatConfig as the config file gives it (over the defaults), as JSON: as loaded, then as each save wrote it.
+let savedCheatConfig = null;
+// The settings session updates sent ("automation.shops", "wide.votebonus" -> its path): the pages send a change to the
+// game before the file, so these are what the file can lack (#421).
+const sentToSession = new Map();
 const plain = (value) => JSON.parse(JSON.stringify(value ?? null));
+const valueAt = (values, path) => path.reduce((node, key) => node?.[key], values);
 
 const CDP_PORT = 32123;
 const WEB_PORT = 8080;
@@ -177,7 +181,7 @@ function loadConfiguration({ readOnly = false } = {}) {
         omitStartupFilters(cheatConfig, startupCheats);
         migrateAutomationShape(cheatConfig.automation);
         migrateAutomationPriority(cheatConfig);
-        savedAutomation = plain(cheatConfig.automation ?? {});
+        savedCheatConfig = plain(cheatConfig);
 
         // Once: the file gets the new list, so the next start reads it as it is.
         startupMigration =
@@ -210,6 +214,7 @@ async function applySessionConfiguration(
     if (receivedFullConfig.cheatConfig) {
         const parsedCheatConfig = reviveRegExps(parseConfigFromJson(receivedFullConfig.cheatConfig));
         deepMerge(cheatConfig, parsedCheatConfig);
+        noteSent(parsedCheatConfig);
     }
 
     if (Array.isArray(receivedFullConfig.startupCheats)) {
@@ -402,7 +407,7 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     await fs.rename(tempPath, savePath);
     customConfigBroken = false;
     followerUnsaved = false; // the file holds the live follower pick now
-    savedAutomation = plain(mergedCheatConfig.automation ?? {});
+    savedCheatConfig = plain(mergedCheatConfig);
     log.info(`Configuration saved to ${savePath}`);
 
     // Only a list the save sent replaces it: without one, uiStartupCheats is this same array, which clearing would empty.
@@ -430,19 +435,37 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     return { brokenFileKeptAs, game };
 }
 
+// Notes each setting in `values` (a session update's cheatConfig) as sent: a list or a single value, by its path.
+const noteSent = (values, path = []) => {
+    for (const [key, value] of Object.entries(values)) {
+        const nested = value && typeof value === "object" && !Array.isArray(value) && !(value instanceof RegExp);
+        if (nested) noteSent(value, [...path, key]);
+        else sentToSession.set([...path, key].join("."), [...path, key]);
+    }
+};
+
 /**
- * The keys of `cheatConfig.automation` (the session, which follows the game) whose value the config file doesn't
- * hold: a change the game took while the file save after it failed. Any save that works writes them all.
+ * The settings the pages save whose value in the session (which follows the game) the config file doesn't hold: a
+ * change the game took while the file save after it failed. Those are every automation setting and every setting a
+ * session update sent (Ballot & Meritocracy's `wide.votebonus`). Any save that works writes them all.
  * @param {Object} cheatConfig - The injector's live cheat config
- * @returns {string[]}
+ * @returns {string[]} Their paths, like "automation.shops"
  */
-function unsavedAutomation(cheatConfig) {
-    if (!savedAutomation) return []; // no file loaded (the fake game's server)
-    const automation = cheatConfig.automation ?? {};
-    return Object.keys(automation).filter(
-        (key) => !isDeepStrictEqual(plain(automation[key]), savedAutomation[key] ?? null)
+function unsavedSettings(cheatConfig) {
+    if (!savedCheatConfig) return []; // no file loaded (the fake game's server)
+    const paths = new Map(
+        Object.keys(cheatConfig.automation ?? {}).map((key) => [`automation.${key}`, ["automation", key]])
     );
+    for (const [name, path] of sentToSession) paths.set(name, path);
+    return [...paths]
+        .filter(
+            ([, path]) => !isDeepStrictEqual(plain(valueAt(cheatConfig, path)), valueAt(savedCheatConfig, path) ?? null)
+        )
+        .map(([name]) => name);
 }
+
+/** What saves wrote that the running game refused, which the injector holds for it (see refusedByGame). */
+const heldForGame = () => refusedByGame;
 
 /**
  * Get the injector configuration
@@ -532,7 +555,8 @@ module.exports = {
     updateSessionConfiguration,
     pullGameConfig,
     saveConfiguration,
-    unsavedAutomation,
+    unsavedSettings,
+    heldForGame,
     getInjectorConfig,
     getStartupCheats,
     getCheatConfig,

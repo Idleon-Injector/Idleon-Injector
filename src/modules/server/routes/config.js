@@ -1,8 +1,9 @@
 const { prepareConfigForJson } = require("../../utils/helpers");
 const {
     pullGameConfig,
+    heldForGame,
     saveConfiguration,
-    unsavedAutomation,
+    unsavedSettings,
     updateSessionConfiguration,
 } = require("../../config/configManager");
 const { createLogger } = require("../../utils/logger");
@@ -30,8 +31,10 @@ function setupConfigRoutes(app, gameBridge, config) {
                 injectorConfig: injectorConfig,
                 defaultConfig: serializableDefaultConfig,
                 gameRead,
-                // Automation settings the game holds but config.custom.js doesn't (a file save failed).
-                unsavedAutomation: unsavedAutomation(cheatConfig),
+                // Settings the pages save that the game holds but config.custom.js doesn't (a file save failed).
+                unsavedSettings: unsavedSettings(cheatConfig),
+                // Saved settings the running game refused: cheatConfig shows them, the game still runs its old ones.
+                heldForGame: prepareConfigForJson(heldForGame()),
             };
             res.json(fullConfigResponse);
         } catch (error) {

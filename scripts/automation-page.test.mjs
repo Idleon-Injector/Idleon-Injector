@@ -154,7 +154,7 @@ router.routes.GET.set("/api/config", async (req, res) => {
         },
         json: (data) => (read = data),
     });
-    read = structuredClone({ ...read, startupCheats: [...fileStartup], unsavedAutomation: [...fileLacks] });
+    read = structuredClone({ ...read, startupCheats: [...fileStartup], unsavedSettings: [...fileLacks] });
     if (hold) await hold;
     configAnswered++;
     res.json(read);
