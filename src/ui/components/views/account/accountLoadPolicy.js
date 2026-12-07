@@ -1,5 +1,6 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { currentPlace, reloadPlace, savesLogged } from "../../../services/changeLog.js";
+import { configSaveCount } from "../../../services/api.js";
 
 /**
  * Shared account-page load helpers.
@@ -34,6 +35,8 @@ export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy =
     let lastTask = null;
     let queue = Promise.resolve();
     let queued = 0;
+    // The config saves answered when the last load started (configSaveCount).
+    let readAt = configSaveCount();
 
     const load = async (task) => {
         error.val = null;
@@ -45,6 +48,7 @@ export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy =
             let reads = 0;
             do {
                 saves = savesLogged;
+                readAt = configSaveCount();
                 result = await task();
             } while (savesLogged !== saves && ++reads < 3);
             return result;
@@ -110,6 +114,16 @@ export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy =
     };
     van.derive(() => {
         if (pending.val && !busy()) queueMicrotask(start);
+    });
+    // Shown again after the config was saved elsewhere since it last read (a History undo, Settings, another page): it
+    // reads again, so it never shows the settings from before. Shown with nothing saved since, it keeps what it read.
+    // ponytail: only on showing; a page in view while a save lands elsewhere is the one saving, or reads on its next show.
+    let shown = true;
+    van.derive(() => {
+        const here = currentPlace();
+        const now = here.view === place.view && here.page === place.page;
+        if (now && !shown && configSaveCount() !== readAt) pending.val = true;
+        shown = now;
     });
 
     return { loading, error, run, reload: () => (pending.val = true), pending };
