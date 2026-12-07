@@ -72,23 +72,24 @@ const holes = () => {
     return parts;
 };
 
-export default () => ({
-    // The Fountain's blocks, priced from the start levels; Green Water (the third) waits for its unlock.
-    computed: {
-        _customBlock_Holes: { CavernsOwned: 16 },
-        _customBlock_Holes2: {
-            Cost_FountainUPG: (w, n) =>
-                Number(fountainRow(w, n)[4]) * Number(fountainRow(w, n)[5]) ** fountainLevel(w, n),
-            Fountain_WatersOwned: 1,
-            Fountain_UpgUnlocked: (w, n) => {
-                const parent = Number(fountainRow(w, n)[1]);
-                return parent === -1 || fountainLevel(w, parent) >= 10 ? 1 : 0;
-            },
-            Fountain_BonTOT: (w, n) => (w === -1 ? 0 : fountainLevel(w, n) * Number(fountainRow(w, n)[6])),
-            SpacesOwned: 6,
-            MaxStackSize: 8,
+// The Fountain's blocks, priced from the start levels; Green Water (the third) waits for its unlock.
+const computed = {
+    _customBlock_Holes: { CavernsOwned: 16 },
+    _customBlock_Holes2: {
+        Cost_FountainUPG: (w, n) => Number(fountainRow(w, n)[4]) * Number(fountainRow(w, n)[5]) ** fountainLevel(w, n),
+        Fountain_WatersOwned: 1,
+        Fountain_UpgUnlocked: (w, n) => {
+            const parent = Number(fountainRow(w, n)[1]);
+            return parent === -1 || fountainLevel(w, parent) >= 10 ? 1 : 0;
         },
+        Fountain_BonTOT: (w, n) => (w === -1 ? 0 : fountainLevel(w, n) * Number(fountainRow(w, n)[6])),
+        SpacesOwned: 6,
+        MaxStackSize: 8,
     },
+};
+
+export default () => ({
+    computed,
     gga: {
         // [0] islands' cloud progress (-1 once unlocked), [1] treasures, [3] artifact tiers.
         Sailing: [
