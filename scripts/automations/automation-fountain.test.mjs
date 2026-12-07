@@ -303,3 +303,19 @@ test("it waits while this character is in the Fountain's cavern, outside the gam
     caverns = 15;
     await untouched("The Fountain isn't unlocked yet");
 });
+
+test("an account whose coin list stops before the Fountain's coins reads them as 0, as the game does", async () => {
+    setFountain();
+    gga.Holes[9] = Array(30).fill(7);
+    setPicks([{ id: id(0, 9), on: true }]);
+    assert.deepEqual(
+        readComputed("automation", "fountain")
+            .value.currencies.slice(0, 2)
+            .map(({ owned }) => owned),
+        [0, 0]
+    );
+    gga.Holes[29][0] = [1, 1, 1];
+    await run([{ id: id(0, 9), on: true }]);
+    assert.equal(gga.Holes[9][SILVER], 60, "the claim adds the coin");
+    assert.equal(gga.Holes[31][0][9], 0, "no bronze: nothing bought");
+});

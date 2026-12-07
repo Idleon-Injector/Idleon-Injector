@@ -29,6 +29,9 @@ const split = (id) => [Math.floor(id / PER_WATER), id % PER_WATER];
 const row = (id) => cList.HoleFountUPG[Math.floor(id / PER_WATER)][id % PER_WATER];
 const level = (id) => Number(gga.Holes[31][Math.floor(id / PER_WATER)][id % PER_WATER]);
 const cost = (id) => holes2("Cost_FountainUPG", ...split(id));
+// What is held of resource i; the Fountain's coins (30 on) aren't in an account's list until the game first adds some,
+// and the game reads a missing one as 0.
+const held = (i) => Number(gga.Holes[9][i] ?? 0);
 
 let bought = 0; // levels bought since the automation turned on
 let claimed = 0; // full stacks claimed since then
@@ -60,8 +63,8 @@ function buy(id) {
     const [water, n] = split(id);
     const coin = 30 + Number(row(id)[3]);
     const price = cost(id);
-    if (!(open(id) && Number(gga.Holes[9][coin]) >= price)) return false;
-    gga.Holes[9][coin] = Number(gga.Holes[9][coin]) - price;
+    if (!(open(id) && held(coin) >= price)) return false;
+    gga.Holes[9][coin] = held(coin) - price;
     gga.Holes[31][water][n] = Math.round(level(id) + 1);
     holes2("Fountain_BonTOT", -1, 0);
     bought++;
@@ -78,10 +81,9 @@ function claim(s) {
     const royal = Number(gga.Holes[34][s]) >= 1;
     for (const coin of stack) {
         const value = holes2("Fount_CurrencyTotValue", coin, 0) * tall;
-        gga.Holes[9][30 + coin] = Number(gga.Holes[9][30 + coin]) + value;
+        gga.Holes[9][30 + coin] = held(30 + coin) + value;
         if (royal)
-            gga.Holes[9][30 + coin] =
-                Number(gga.Holes[9][30 + coin]) + Math.max(1, holes2("Fount_RoyalMulti", 0, 0) - 1) * value;
+            gga.Holes[9][30 + coin] = held(30 + coin) + Math.max(1, holes2("Fount_RoyalMulti", 0, 0) - 1) * value;
         if (behavior.randomFloat() < holes2("Fount_LuckyCoinChance", coin, 0))
             gga.Holes[30][coin] = Math.round(Number(gga.Holes[30][coin]) + 1);
     }
@@ -125,7 +127,7 @@ export const fountain = masterclass({
     max: () => Infinity,
     cost,
     currency: (id) => Number(row(id)[3]),
-    owned: (coin) => Number(gga.Holes[9][30 + coin]),
+    owned: (coin) => held(30 + coin),
     open,
     buy,
     bonus,
