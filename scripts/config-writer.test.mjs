@@ -147,6 +147,41 @@ test("a broken config.custom.js is named in the log and kept when the WebUI save
     assert.equal(readdirSync(dir).filter((file) => file.includes("broken")).length, 1);
 });
 
+test("the first save keeps the file from before as config.custom.backup.js, and later saves leave that copy", async (t) => {
+    const before = 'exports.startupCheats = ["godlike"];\nexports.cheatConfig = { unlock: { islands: "x" } };\n';
+    const dir = useInstall(t, before);
+    const { config } = start();
+    await config.saveConfiguration({ cheatConfig: { unlock: { islands: "y" } } });
+    assert.equal(readFileSync(join(dir, "config.custom.backup.js"), "utf8"), before);
+    await config.saveConfiguration({ cheatConfig: { unlock: { islands: "z" } } });
+    assert.equal(readFileSync(join(dir, "config.custom.backup.js"), "utf8"), before, "only the first save copies");
+    assert.equal(start().config.getCheatConfig().unlock.islands, "z");
+    // A later start, with a copy there, keeps that copy.
+    await start().config.saveConfiguration({ cheatConfig: { unlock: { islands: "w" } } });
+    assert.equal(readFileSync(join(dir, "config.custom.backup.js"), "utf8"), before);
+});
+
+test("a copy another injector in this folder kept first isn't replaced", async (t) => {
+    const before = 'exports.cheatConfig = { unlock: { islands: "x" } };';
+    const dir = useInstall(t, before);
+    const { config } = start();
+    writeFileSync(join(dir, "config.custom.backup.js"), "the other injector's copy");
+    await config.saveConfiguration({ cheatConfig: { unlock: { islands: "y" } } });
+    assert.equal(readFileSync(join(dir, "config.custom.backup.js"), "utf8"), "the other injector's copy");
+    assert.equal(start().config.getCheatConfig().unlock.islands, "y", "the save still went through");
+});
+
+test("a config.custom.js that can't be read starts on the defaults, as a broken one does", (t) => {
+    const dir = useInstall(t);
+    mkdirSync(join(dir, "config.custom.js")); // there, but not a file that reads
+    const { config, lines } = start();
+    assert.equal(config.getCheatConfig().unlock.islands, "abcde_");
+    assert.match(
+        lines.find((line) => line.startsWith("error")),
+        /^error: config.custom.js has an error/
+    );
+});
+
 test("a save that can't be written leaves the old file and the loaded settings as they were", async (t) => {
     const custom = 'exports.cheatConfig = { unlock: { islands: "x" } };';
     const dir = useInstall(t, custom);

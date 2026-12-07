@@ -9,6 +9,7 @@ save-copies/
 
 cheats.js
 config.custom.js
+config.custom.backup.js
 InjectCheatsUI.exe
 .mcp.json
 release/
