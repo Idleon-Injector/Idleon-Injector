@@ -37,10 +37,14 @@ test("the page shows the switch and the stacks, then a tab per water with a grou
         panes.map((pane) => byClass(pane, "account-section__title").map(text)),
         [
             ["Bronze coins", "Silver coins", "Gold coins"],
-            ["Dollar coins", "Credit coins", "Treasury coins"],
-            ["Moolah coins", "Shilling coins", "Greane coins"],
-        ]
+            ["Gold coins", "Dollar coins", "Credit coins", "Treasury coins"],
+            ["Treasury coins", "Moolah coins", "Shilling coins", "Greane coins"],
+        ],
+        "a water's own coins, and another water's coin where one of its upgrades costs that"
     );
+    const yellowGold = byClass(panes[1], "account-section")[0];
+    assert.ok(kit.row(yellowGold, "Marble Filling"), "Marble Filling costs gold");
+    assert.equal(kit.row(byClass(panes[0], "account-section")[2], "Marble Filling"), undefined);
     assert.equal(text(byClass(tab, "account-section__title")[0]), "Settings");
     assert.equal(status(tab, "Fountain"), "Off");
     assert.match(text(tab), /1 \/ 6\s*stacks full/, "one stack holds 8 coins, the most one can");
@@ -102,6 +106,16 @@ test("a stop-at saves with the upgrade's switch, and a locked upgrade can be swi
 test("a coin's saving % saves its own place in the list and refuses what isn't 0 to 100", async () => {
     await kit.type(savingRow("Silver"), "30");
     assert.deepEqual(sent("fountainSaving"), [10, 30, 10, 10, 10, 10, 10, 10, 10]);
+    // Gold's group shows in Blue Water and in Yellow Water (Marble Filling): one % behind both fields.
+    const golds = sections().filter((node) => text(byClass(node, "account-section__title")[0]) === "Gold coins");
+    await kit.type(byClass(golds[1], "automation-setting")[0], "40");
+    assert.deepEqual(sent("fountainSaving"), [10, 30, 40, 10, 10, 10, 10, 10, 10]);
+    await until(
+        () =>
+            String(kit.field(byClass(golds[0], "automation-setting")[0]).value ?? "") === "40" ||
+            String(kit.field(byClass(golds[0], "automation-setting")[0]).attributes.value) === "40",
+        "Blue Water's gold field to follow"
+    );
     const before = kit.updates.length;
     await kit.type(savingRow("Bronze"), "101");
     assert.equal(kit.updates.length, before);
