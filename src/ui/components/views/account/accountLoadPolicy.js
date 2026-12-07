@@ -35,22 +35,26 @@ export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy =
     let lastTask = null;
     let queue = Promise.resolve();
     let queued = 0;
-    // The config saves answered when the last load started (configSaveCount).
+    // The config saves answered when the last load that worked started (configSaveCount).
     let readAt = configSaveCount();
 
     const load = async (task) => {
-        error.val = null;
         try {
             // A save that landed while this load ran may have been read before it landed: read again.
             // ponytail: at most three reads; a page saved into nonstop would show the third read.
             let result;
             let saves;
             let reads = 0;
+            let started;
             do {
                 saves = savesLogged;
-                readAt = configSaveCount();
+                started = configSaveCount();
                 result = await task();
             } while (savesLogged !== saves && ++reads < 3);
+            // Only a read that worked counts, so a page whose read failed reads again when next shown; its error stays
+            // until then.
+            readAt = started;
+            error.val = null;
             return result;
         } catch (caughtError) {
             console.error(`[account-load] ${label} load failed:`, caughtError);

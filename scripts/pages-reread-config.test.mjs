@@ -14,6 +14,7 @@ globalThis.document.body.appendChild = (child) => globalThis.document.body.appen
 const { executeCheatAction, saveConfigFile } = await importRepo("src/ui/services/api.js");
 const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
 const { VIEWS } = await importRepo("src/ui/state/constants.js");
+const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
 
 // Each config read the menu makes.
 let reads = 0;
@@ -41,19 +42,18 @@ const stepsOf = (row) => byClass(row, "step-picker__step");
 const tierOf = (id) => text(stepsOf(rowOf(id)).find((step) => step.attributes["aria-checked"] === "true"));
 const press = (button) => button.listeners.click({ preventDefault() {}, stopPropagation() {}, currentTarget: button });
 await until(() => rows().length > 3, "the pets to load");
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-/** Another view, then the Pets page again, as the sidebar switches them. */
-const away = async () => {
-    store.app.activeTab = VIEWS.HISTORY.id;
-    await settle();
+// The view the menu's derivations last saw: the page's run before this one, as they were made first.
+let seen = store.app.activeTab;
+van.derive(() => (seen = store.app.activeTab));
+/** Another view, then the Pets page again, as the sidebar switches them; each waits until the menu saw it. */
+const show = async (view) => {
+    store.app.activeTab = view;
+    await until(() => seen === view, `the menu to show ${view}`);
 };
-const back = async () => {
-    store.app.activeTab = VIEWS.PAGES.id;
-    await settle();
-};
+const away = () => show(VIEWS.HISTORY.id);
+const back = () => show(VIEWS.PAGES.id);
 
 test("shown again with nothing saved since, the page reads nothing", async () => {
-    await settle();
     const before = reads;
     await away();
     await back();
@@ -94,4 +94,19 @@ test("a save while the page is shown is read on its next showing", async () => {
     await away();
     await back();
     await until(() => tierOf(pet) === "Pets+", "the next showing to read it");
+});
+
+test("a reread that fails on showing says so, and the next showing reads again", async () => {
+    const [pet] = rows().map((row) => Number(row.attributes["data-pet-id"]));
+    await away();
+    await saveConfigFile({ cheatConfig: { w1: { companion: { companions: `${pet}:0` } } } });
+    router.routes.GET.set("/api/config", (req, res) => (reads++, res.status(500).json({ error: "disk gone" })));
+    await back();
+    await until(() => /disk gone/.test(text(page)), "the failed read to show");
+    router.routes.GET.set("/api/config", (req, res) => (reads++, read(req, res)));
+    await away();
+    assert.match(text(page), /disk gone/, "the error stays until a read works");
+    await back();
+    await until(() => tierOf(pet) === "Normal", "the next showing to read again");
+    assert.doesNotMatch(text(page), /disk gone/);
 });
