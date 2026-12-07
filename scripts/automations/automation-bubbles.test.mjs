@@ -10,7 +10,7 @@
 // A fake alchemy menu stands in for the game, paying the way the game's event does with the menu closed: no check.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { importRepo, loadCommonJs, loadGame } from "../known-bugs/index.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -438,4 +438,15 @@ test("the overview lists Bubbles with the other automations that have a label", 
     assert.ok(list.some(({ id, label }) => id === "w2.automation.bubbles" && label === "Bubbles"));
     assert.ok(list.every(({ label }) => label));
     assert.ok(!list.some(({ cheat: name }) => name === "wide autoboss"), "autoboss stays a cheat");
+});
+
+test("a saved level for bubbles without a max survives the config file's startup check (null default)", () => {
+    const { validateConfig } = loadCommonJs("src/modules/utils/helpers.js");
+    const defaults = loadCommonJs("config.js").cheatConfig;
+    const custom = { automation: { bubblesLinearLevel: 300 } };
+    validateConfig(defaults, custom, "");
+    assert.equal(custom.automation.bubblesLinearLevel, 300);
+    const wrong = { automation: { bubblesTarget: "50" } };
+    validateConfig(defaults, wrong, "");
+    assert.equal("bubblesTarget" in wrong.automation, false, "a typed default still refuses the wrong type");
 });
