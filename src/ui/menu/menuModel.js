@@ -142,7 +142,6 @@ export const WORLDS = [
             "Alchemy",
             "Construction",
             "Refinery",
-            "Critter Traps",
             "Cooking",
             "Gaming",
             "Fountain",

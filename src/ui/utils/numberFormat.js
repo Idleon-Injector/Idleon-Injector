@@ -94,12 +94,3 @@ export function formattedStep(value) {
     const exp = Math.floor(Math.log10(n));
     return Math.pow(10, exp - (FORMATTED_PRECISION - 1));
 }
-
-/** A time left in hours, rounded up to the minute: "45m", "1h 12m", "2d 3h". */
-export function formatTimeLeft(hours) {
-    const minutes = Math.ceil(hours * 60);
-    const days = Math.floor(minutes / 1440);
-    const rest = minutes % 1440;
-    if (days) return `${days}d ${Math.floor(rest / 60)}h`;
-    return rest >= 60 ? `${Math.floor(rest / 60)}h ${rest % 60}m` : `${rest}m`;
-}
