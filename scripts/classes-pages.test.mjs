@@ -217,6 +217,7 @@ test("Classes is four systems, each with the game's screens as tabs; their autom
         "Nomadic",
         "Abominations",
         "Dust",
+        "Medallions",
     ]);
     assert.deepEqual(tabsOf("classes.tesseract"), ["Upgrades", "Tachyons", "Map Bonuses"]);
     assert.deepEqual(tabsOf("classes.royalarmory"), [
@@ -553,6 +554,146 @@ test("compass: each path is its tab, and the abominations still to come stay out
     assert.equal(rowsIn(abominations).length, 35, "XXXVI to XLVI are the game's placeholders");
     assert.equal(text(byClass(rowsIn(abominations)[2], "account-row__bonus")[0]), "Tempest Move Speed %");
 });
+
+// ---- Medallions --------------------------------------------------------------------------------------------------
+
+const shownSections = (pane) => byClass(pane, "account-section").filter((section) => !hidden(section));
+const sectionNamed = (pane, title) =>
+    shownSections(pane).find((section) => text(byClass(section, "account-section__title")[0]) === title);
+// A world's "8 / 24", beside its name.
+const countOf = (section) => text(byClass(section, "account-section__note")[0]);
+// The medallions the game holds, put back after a test.
+const withMedallions = async (run) => {
+    const saved = copy(gga.Compass[3]);
+    try {
+        await run();
+    } finally {
+        gga.Compass[3] = saved;
+    }
+};
+
+test("medallions: a switch per medallion under its world, in the game's order, with the game's names", async () => {
+    const { root, pane } = await openPane(COMPASS, "Medallions");
+    const ids = gga.CustomLists.h.RANDOlist[112];
+    assert.equal(rowsIn(pane).length, ids.length);
+    assert.equal(trayLine(root), `All ${ids.length} medallions`);
+    assert.deepEqual(
+        shownSections(pane).map((section) => text(byClass(section, "account-section__title")[0])),
+        ["World 1", "World 2", "World 3", "World 4", "World 5", "World 6", "Bosses and events"]
+    );
+    const world1 = sectionNamed(pane, "World 1");
+    assert.equal(names(world1)[0], "Green Mushroom");
+    assert.ok(names(world1).includes("Crystal Carrot"), "a world's crystal closes its part of the game's list");
+    assert.ok(names(world1).includes("Red Mushroom"), "Birch Enclave fights it");
+    assert.ok(names(world1).includes("Bronze Chest"), "the chest's (W1) is the heading's");
+    assert.ok(names(sectionNamed(pane, "World 3")).includes("Dilapidated Slush"), "mini3a");
+    assert.ok(names(sectionNamed(pane, "Bosses and events")).includes("Baba Yaga"));
+    const owned = new Set(gga.Compass[3]);
+    const world1Ids = ids.filter(
+        (id, i) => i <= ids.indexOf("Crystal0") || ["mushR", "ChestA1", "ChestB1", "ChestC1"].includes(id)
+    );
+    assert.equal(countOf(world1), `${world1Ids.filter((id) => owned.has(id)).length} / ${world1Ids.length}`);
+    // Only an owned one says so.
+    assert.match(text(rowNamed(world1, "Green Mushroom")), /Owned/);
+    assert.doesNotMatch(text(rowNamed(world1, "Slime")), /Owned/);
+});
+
+test("medallions: a switch adds its medallion to the game's list and takes it out again", () =>
+    withMedallions(async () => {
+        const { pane } = await openPane(COMPASS, "Medallions");
+        const before = copy(gga.Compass[3]);
+        const row = rowNamed(pane, "Slime");
+        await flip(row, true);
+        await until(() => gga.Compass[3].includes("slimeG"), "the medallion");
+        assert.deepEqual([...gga.Compass[3]], [...before, "slimeG"], "added at the end, as the game adds one");
+        assert.match(text(row), /Owned/);
+        flip(row, false);
+        await until(() => !gga.Compass[3].includes("slimeG"), "the medallion to go");
+        assert.deepEqual([...gga.Compass[3]], before);
+    }));
+
+test("medallions: a change keeps a medallion the game added while the page was open", () =>
+    withMedallions(async () => {
+        const { pane } = await openPane(COMPASS, "Medallions");
+        gga.Compass[3] = [...gga.Compass[3], "sheep"];
+        const row = rowNamed(pane, "Slime");
+        await flip(row, true);
+        await until(() => gga.Compass[3].includes("slimeG"), "the medallion");
+        assert.ok(gga.Compass[3].includes("sheep") && gga.Compass[3].includes("slimeG"));
+        assert.match(text(rowNamed(pane, "Sheepie")), /Owned/, "the switches show what the game holds after it");
+    }));
+
+test("medallions: a change the game took shows as made even when the read after it fails", () =>
+    withMedallions(async () => {
+        const { pane } = await openPane(COMPASS, "Medallions");
+        // The write lands and is read back; after that, the game's list can't be read.
+        let held = copy(gga.Compass[3]);
+        let readsAfterWrite = null;
+        Object.defineProperty(gga.Compass, 3, {
+            configurable: true,
+            enumerable: true,
+            get: () => (readsAfterWrite === null || readsAfterWrite++ === 0 ? held : undefined),
+            set: (value) => {
+                held = value;
+                readsAfterWrite = 0;
+            },
+        });
+        try {
+            const row = rowNamed(pane, "Slime");
+            await flip(row, true);
+            await until(() => held.includes("slimeG"), "the medallion");
+            await until(() => /Owned/.test(text(row)), "the switch to show it owned");
+        } finally {
+            delete gga.Compass[3];
+            gga.Compass[3] = held;
+        }
+    }));
+
+test("medallions: Unlock world adds that world's on one press, and only them", () =>
+    withMedallions(async () => {
+        const { pane } = await openPane(COMPASS, "Medallions");
+        const world2 = sectionNamed(pane, "World 2");
+        const ids = gga.CustomLists.h.RANDOlist[112];
+        const world2Ids = [
+            ...ids.slice(ids.indexOf("Crystal0") + 1, ids.indexOf("Crystal1") + 1),
+            "ChestA2",
+            "ChestB2",
+            "ChestC2",
+        ];
+        const others = gga.Compass[3].filter((id) => !world2Ids.includes(id));
+        const before = writes();
+        await click(buttonNamed(world2, "Unlock world"));
+        await until(() => world2Ids.every((id) => gga.Compass[3].includes(id)), "World 2's medallions");
+        assert.equal(writes() - before, 1, "one write");
+        assert.deepEqual(
+            [...gga.Compass[3].filter((id) => !world2Ids.includes(id))],
+            [...others],
+            "no other world's medallion is added"
+        );
+        await until(() => countOf(world2) === `${world2Ids.length} / ${world2Ids.length}`, "the count");
+    }));
+
+test("medallions: Unlock all on one press; Lock all asks in the tray, and Cancel keeps them", () =>
+    withMedallions(async () => {
+        const { root, pane } = await openPane(COMPASS, "Medallions");
+        const ids = gga.CustomLists.h.RANDOlist[112];
+        await click(buttonNamed(root, "Unlock all"));
+        await until(() => ids.every((id) => gga.Compass[3].includes(id)), "every medallion");
+        await until(() => !attr(buttonNamed(root, "Lock all"), "disabled"), "Lock all");
+        const before = writes();
+        click(buttonNamed(root, "Lock all"));
+        await tick();
+        assert.equal(trayLine(root), `Lock ${ids.length} medallions?`);
+        click(buttonNamed(root, "Cancel"));
+        await tick();
+        assert.equal(writes(), before, "nothing is written while it asks or after Cancel");
+        assert.equal(trayLine(root), `All ${ids.length} medallions`);
+        click(buttonNamed(root, "Lock all"));
+        await tick();
+        await yes(root);
+        await until(() => gga.Compass[3].length === 0, "every medallion locked");
+        assert.equal(countOf(sectionNamed(pane, "World 1")).split(" / ")[0], "0");
+    }));
 
 test("royal armory: the upgrades on the game's shelves, and the Lil' Orblet Shop in normal case", async () => {
     const { root, pane } = await openPane(ROYAL_ARMORY, "Upgrades");
