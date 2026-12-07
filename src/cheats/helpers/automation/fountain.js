@@ -93,14 +93,15 @@ function claim(s) {
 /** The stacks the Fountain has, and how many coins fill one. */
 const stacks = () => ({ spaces: holes2("SpacesOwned", 0, 0), size: holes2("MaxStackSize", 0, 0) });
 
-// A line of the game's with its { or } filled in; sentences that need the Fountain's other numbers ($, #, ^) are left
-// out, so a row whose only number is one of those shows its first plain sentence.
+// A line of the game's with its { or } filled in, kept short: sentences that need the Fountain's other numbers ($, #,
+// ^) are left out, and so are the later ones without a number (Yellow Water's "Tap the Change Water button..."), so a
+// row whose only number is one of those shows its first plain sentence.
 function bonus(id) {
     const line = String(row(id)[7]);
     const part = line.split("_@_").find((piece) => /[{}]/.test(piece)) ?? line.split("_@_")[0];
     const plain = part
         .split(/(?<=[.!])_/)
-        .filter((sentence) => !/[$#^]/.test(sentence))
+        .filter((sentence, i) => !/[$#^]/.test(sentence) && (i === 0 || /[{}]/.test(sentence)))
         .join("_");
     return /[{}]/.test(plain) ? bonusPart(plain, holes2("Fountain_BonTOT", ...split(id))) : plain.replace(/_/g, " ");
 }

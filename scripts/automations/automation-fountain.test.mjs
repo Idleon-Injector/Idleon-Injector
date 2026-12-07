@@ -28,7 +28,7 @@ const rolls = []; // the next randomFloat() results; 0.99 once they run out (no 
 const setFountain = () => {
     context["com.stencyl.Engine"].engine.scene = { name: "Hole" };
     lists = [water(0), water(1), water(2)];
-    lists[0][0] = row("Yellow_Water", 6, 2, 1000, "Unlock_Yellow_Water._Also,_}x_Currency_Value");
+    lists[0][0] = row("Yellow_Water", 6, 2, 1000, "Unlock_Yellow_Water._Tap_the_button._Also,_}x_Currency_Value");
     lists[0][1] = row("Currency_Booster_I", -1, 2, 15);
     lists[0][2] = row("Penny_Lane", 9, 0, 10, "Increases_the_value_of_Bronze_Coins._@_base_value_of_$");
     lists[0][3] = row("Nickel_and_Diming", 9, 1, 20);
