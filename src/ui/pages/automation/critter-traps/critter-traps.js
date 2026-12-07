@@ -94,6 +94,7 @@ const TrapsAutomationTab = () => {
                         setting: minReady,
                         name: "Claim at",
                         title: "Done traps",
+                        min: 1,
                         max: 100,
                         detail: "Waits until this many traps are done, across all characters.",
                         column: 2,

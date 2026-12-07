@@ -749,7 +749,17 @@ const cellsBefore = (at) => Array.from({ length: at }, () => span({ class: "valu
 
 // The number field of a useQueuedField row, as a cell of the list; the steppers move it by 1, within 0 to `max`. Its
 // save state is the row's (QueuedSaveState), at the row's end.
-const QueuedField = ({ field, draft, parse, title, ariaLabel, placeholder = "", mode = "int", max = Infinity }) => {
+const QueuedField = ({
+    field,
+    draft,
+    parse,
+    title,
+    ariaLabel,
+    placeholder = "",
+    mode = "int",
+    min = 0,
+    max = Infinity,
+}) => {
     const step = (delta) => () => {
         let current;
         try {
@@ -759,7 +769,7 @@ const QueuedField = ({ field, draft, parse, title, ariaLabel, placeholder = "", 
         }
         if (current === null && delta < 0) return;
         const next = Math.round(((current ?? 0) + delta) * 10) / 10;
-        setNumberInputValue(draft, String(Math.min(max, Math.max(0, next))));
+        setNumberInputValue(draft, String(Math.min(max, Math.max(min, next))));
     };
     return div(
         {
@@ -965,8 +975,8 @@ export const PickRow = ({
 /**
  * A setting's row (see createAutomationSetting): its name, `detail` under it, and its field, which saves on Enter or
  * on leaving it, in column `column` of its list (a list's stop-at, so typed numbers line up). The value is a number
- * from 0 to `max`; `mode` "float" allows one decimal. With `empty` (what the empty field says, "None") it may be left
- * empty, saved as null.
+ * from `min` (0 unless given) to `max`; `mode` "float" allows one decimal. With `empty` (what the empty field says,
+ * "None") it may be left empty, saved as null.
  */
 export const SettingRow = ({
     setting,
@@ -974,13 +984,14 @@ export const SettingRow = ({
     name,
     title,
     detail = null,
+    min = 0,
     max = 100,
     mode = "int",
     column = 0,
     empty = null,
 }) => {
     const { value, draft } = setting.get(index);
-    const range = max === Infinity ? "" : ` from 0 to ${max}`;
+    const range = max === Infinity ? (min ? ` from ${min}` : "") : ` from ${min} to ${max}`;
     const number = mode === "float" ? `a number${range}, with one decimal at most` : `a whole number${range}`;
     const words = empty === null ? number : `${number}, or empty`;
     const parse = (raw) => {
@@ -988,7 +999,8 @@ export const SettingRow = ({
         if (text === "" && empty !== null) return null;
         const shape = mode === "float" ? /^\d+(\.\d)?$/ : /^\d+$/;
         // A number too big to store exactly would be saved as a different one.
-        if (!shape.test(text) || !(Number(text) <= Math.min(max, Number.MAX_SAFE_INTEGER))) throw new Error(words);
+        if (!shape.test(text) || !(Number(text) >= min && Number(text) <= Math.min(max, Number.MAX_SAFE_INTEGER)))
+            throw new Error(words);
         return Number(text);
     };
     const field = useQueuedField({
@@ -1015,6 +1027,7 @@ export const SettingRow = ({
                     ariaLabel: `${name} ${title.toLowerCase()}`,
                     placeholder: empty ?? "",
                     mode,
+                    min,
                     max,
                 })
             ),

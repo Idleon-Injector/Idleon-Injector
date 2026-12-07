@@ -82,11 +82,11 @@ test("Claim at saves on Enter as a whole number; one out of range is refused at 
     assert.equal(sent("trapsMinReady"), 4);
     assert.equal(fileSent("trapsMinReady"), 4);
     assert.equal(kit.field(row("Claim at")).attributes["aria-label"], "Claim at done traps");
-    for (const typed of ["101", "-1"]) {
+    for (const typed of ["0", "101", "-1"]) {
         const before = kit.updates.length;
         await kit.type(row("Claim at"), typed);
         assert.equal(kit.updates.length, before, `${typed} isn't sent`);
-        assert.match(text(row("Claim at")), /0 to 100/);
+        assert.match(text(row("Claim at")), /from 1 to 100/);
     }
 });
 
