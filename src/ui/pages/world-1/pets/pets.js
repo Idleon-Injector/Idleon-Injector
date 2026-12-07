@@ -416,6 +416,9 @@ const CompanionsTab = () => {
     const tokens = van.state({ owned: 0, missing: [], picks: [], blacklist: [], ownedPets: [] });
     // Who follows: the injector's pick (the config's) while the cheat is on and there is one, else the game's own.
     const configFollower = van.state(null);
+    // The config's pick is one the running game refused, which the injector holds for it (the config read says so):
+    // the game doesn't follow it, so picking it again saves again.
+    let followerHeld = false;
     const gameFollower = van.state(null);
     const followerOf = () => (cheatEnabled.val && configFollower.val !== null ? configFollower.val : gameFollower.val);
     // Whether the game hands pet pictures over. Without them (no game, a canvas it won't share) rows show names only.
@@ -465,6 +468,7 @@ const CompanionsTab = () => {
         const configured = config?.cheatConfig?.w1?.companion?.companions ?? "";
         const picked = Number.parseInt(config?.cheatConfig?.w1?.companion?.current, 10);
         configFollower.val = Number.isFinite(picked) ? picked : null;
+        followerHeld = config?.heldForGame?.w1?.companion?.current !== undefined;
         // A saved list stays selected while the cheat is off, so the next click can't replace it.
         const allPlus = cheatEnabled.val ? [...validIdSet] : [];
         plusIds.val = new Set(
@@ -483,9 +487,6 @@ const CompanionsTab = () => {
     let followerPicks = 0;
     // The last pick's run: a pick starts once the one before it ended, so what it reads is after that one's save.
     let followerQueue = Promise.resolve();
-    // The pet whose save the game refused with the cheat on: the config holds it but the game doesn't, so picking it
-    // again saves again.
-    let refusedFollower = null;
     // Each read of the game's follower is numbered: one asked before the read the line shows doesn't replace it.
     let followerReads = 0;
     let followerShown = 0;
@@ -530,18 +531,13 @@ const CompanionsTab = () => {
                     // The read just now already shows the line in the cheat's new state.
                     if (cheatEnabled.val !== shownCheat) throw changed();
                     // With the cheat on, the config holding the pet isn't proof the game took it.
-                    if (followerOf() === id && !(cheatEnabled.val && refusedFollower === id))
-                        return { cancelled: true };
+                    if (followerOf() === id && !(cheatEnabled.val && followerHeld)) return { cancelled: true };
                     if (cheatEnabled.val) {
                         // The cheat's pick lives in the config, so it lasts across restarts; the game's follower stays.
                         const { result, config } = await saveConfigPart(() => ({
                             cheatConfig: { w1: { companion: { current: String(id) } } },
                         }));
-                        if (result.message.includes("kept its old settings")) {
-                            refusedFollower = id;
-                            throw new Error(result.message);
-                        }
-                        refusedFollower = null;
+                        if (result.message.includes("kept its old settings")) throw new Error(result.message);
                         await readSelection(config, isNewest);
                         if (!isNewest()) return { cancelled: true };
                         // Turned off meanwhile: the saved pick isn't the pet that follows.
