@@ -152,7 +152,11 @@ exports.cheatConfig = {
     nomore: { items: [/Copper/, /Iron/i] },
     unlock: { islands: "x" },
 };`;
-const NOW = `exports.startupCheats = ["b", "c"];
+// A file 3.0 wrote (its header line), so a save keeps no "Before 3.0" of it.
+const NOW = `/*
+ * Written by Idleon Injector 3.
+ */
+exports.startupCheats = ["b", "c"];
 exports.cheatConfig = { nomore: { items: [/Copper/] }, unlock: { islands: "y" } };`;
 
 /** An install with NOW as config.custom.js and COPY as a copy from 10 minutes ago; returns the copy's id. */
