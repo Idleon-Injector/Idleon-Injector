@@ -102,9 +102,9 @@ test("a break of the page standards' layout rules is flagged as it is said, and 
 });
 
 test("a shot's area is the view area it is in, so --only finds its baseline too; else its world", () => {
-    const names = ["home", "history/changes", "history/config-copies"];
-    assert.equal(areaOf("history/config-copies", names), "history/config-copies");
-    assert.equal(areaOf("history/config-copies-2", names), "history/config-copies");
+    const names = ["home", "history/changes", "history/config-history"];
+    assert.equal(areaOf("history/config-history", names), "history/config-history");
+    assert.equal(areaOf("history/config-history-2", names), "history/config-history");
     assert.equal(areaOf("home", names), "home");
     assert.equal(areaOf("world-1/anvil/production", names), "world-1");
 });

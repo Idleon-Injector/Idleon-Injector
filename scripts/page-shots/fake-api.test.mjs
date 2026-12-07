@@ -45,9 +45,8 @@ const EXAMPLES = {
     "/save-copies/restore": ["POST", { id: "2026-11-20T00-00-00-000Z_Lumi_Main", select: "all" }, 404],
     "/save-copies/since": ["POST", { ids: ["2026-11-20T00-00-00-000Z_Lumi_Main"] }],
     // The fake install has no config copies yet.
-    "/config-copies": ["GET"],
-    "/config-copies/compare": ["POST", { id: "2026-11-20T00-00-00-000Z" }, 404],
-    "/config-copies/restore": ["POST", { id: "2026-11-20T00-00-00-000Z", select: "all" }, 400],
+    "/config-history": ["GET"],
+    "/config-history/undo": ["POST", { id: "2026-11-20T00-00-00-000Z" }, 400],
     "/changes": ["GET"],
     "/changes/undone": ["POST", { id: "no-such-action", indexes: [0] }, 404],
     // Pictures only come from the real game on the player's PC: the fake one has none.
@@ -119,14 +118,14 @@ test("a level a test gives the fake game doesn't carry into the next fixture", (
     assert.equal(fakeGameData().gga.Summon[0][0], start);
 });
 
-test("the fake shows config copies but never restores one: no copy before, no file written", async (t) => {
+test("the fake shows config history but never undoes a change: no copy kept, no file written", async (t) => {
     const dir = mkdtempSync(join(tmpdir(), "fake-config-copies-"));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const copies = join(dir, "config-copies");
     const id = await takeConfigCopy(copies, 'exports.cheatConfig = { unlock: { islands: "x" } };', Date.now());
     const fake = await createFakeApi(undefined, { configCopiesDir: copies });
-    const restore = await request(fake.router, "POST", "/api/config-copies/restore", { id, select: "all" });
-    assert.equal(restore.statusCode, 400);
+    const undo = await request(fake.router, "POST", "/api/config-history/undo", { id });
+    assert.equal(undo.statusCode, 400);
     assert.deepEqual(readdirSync(copies), [`${id}.js`]);
     assert.deepEqual(readdirSync(dir), ["config-copies"]);
 });

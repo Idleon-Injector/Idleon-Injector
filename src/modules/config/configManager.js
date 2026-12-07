@@ -374,7 +374,7 @@ async function readGameConfig(gameBridge, cheatConfig) {
  * that doesn't load.
  * Given the game bridge, the saved cheat settings go to the game too; left with its old ones, the next
  * pullGameConfig would bring them back and the save after it would write them to the file.
- * Each save leaves a copy of the file in config-copies/ (configCopies.js), labelled `copyLabel` when a restore makes it.
+ * Each save leaves a copy of the file in config-copies/ (configCopies.js), labelled `copyLabel` when an undo makes it.
  * @returns {Promise<{ brokenFileKeptAs?: string, game?: Object, copy: string|null }>} Where a config.custom.js that
  *   failed to load was kept, how the game took the settings (as updateSessionConfiguration answers), and the id of
  *   the copy this save left (null when it couldn't be kept)
@@ -386,7 +386,7 @@ function saveConfiguration(receivedFullConfig, gameBridge, copyLabel = null) {
 }
 let saving = Promise.resolve();
 
-// The last failure to keep a copy of the file, for History › Config copies; cleared by the next copy kept.
+// The last failure to keep a copy of the file, for History › Config history; cleared by the next copy kept.
 let copyWarning = null;
 
 async function writeConfiguration(receivedFullConfig, gameBridge, copyLabel = null) {
@@ -437,6 +437,13 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
 `;
     const savePath = getRuntimePath("config.custom.js");
 
+    // The file as it was, for Config history to tell this save's change from ("" for none; not a file that didn't load).
+    const previous = customConfigBroken
+        ? undefined
+        : await fs.readFile(savePath, "utf8").then(
+              (text) => text.trim(),
+              (error) => (error.code === "ENOENT" ? "" : undefined)
+          );
     // Write a temporary file and rename it over the old one, so a crash can't leave a half-written file.
     const tempPath = `${savePath}.tmp`;
     await fs.writeFile(tempPath, fileContentString.trim());
@@ -465,7 +472,13 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     // The save stands whatever happens to its copy; a copy that can't be kept is said on the History page.
     let copy = null;
     try {
-        copy = await takeConfigCopy(getRuntimePath("config-copies"), fileContentString.trim(), Date.now(), copyLabel);
+        copy = await takeConfigCopy(
+            getRuntimePath("config-copies"),
+            fileContentString.trim(),
+            Date.now(),
+            copyLabel,
+            previous
+        );
         copyWarning = null;
     } catch (error) {
         copyWarning = `A copy of your settings couldn't be kept in ${getRuntimePath("config-copies")}: ${error.message}`;

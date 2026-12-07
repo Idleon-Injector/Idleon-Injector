@@ -51,10 +51,10 @@ export const VIEWS = {
         label: "SAVE COPIES",
         sidebarLabel: "SAVE COPIES",
     },
-    CONFIG_COPIES: {
-        id: "config-copies-tab",
-        label: "CONFIG COPIES",
-        sidebarLabel: "CONFIG COPIES",
+    CONFIG_HISTORY: {
+        id: "config-history-tab",
+        label: "CONFIG HISTORY",
+        sidebarLabel: "CONFIG HISTORY",
     },
 };
 

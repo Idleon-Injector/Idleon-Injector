@@ -481,49 +481,33 @@ export async function readComputedMany(namespace, name, argSets = []) {
 }
 
 /**
- * The config copies the injector keeps (one per burst of settings saves), newest first, each with the settings that
- * changed since the copy before it (`since.paths`, or `since.first` for the oldest; null when it can't be read), and
- * the last failure to keep one. "Before 3.0" (config.custom.backup.js) has the id "before-3.0".
- * @returns {Promise<{ copies: Array<{ id: string, time: number, label: object|null, since: { paths: string[][], first: boolean }|null }>, warning: string|null }>}
+ * Every settings change the injector kept, newest first: what each setting was before it and after (`before`/`after`,
+ * as JSON, a formula or pattern as `{ code }`; a startup cheat's value is whether it was on), and when an undo put it
+ * back (`undoneAt`). An undo's own change has `label: { kind: "undo", of }`; "Before 3.0" (config.custom.backup.js),
+ * last, goes from that file's settings to the settings now. `warning` is the last failure to keep a copy.
+ * @returns {Promise<{ lines: Array<{ id: string, time: number, label: object|null, entries: Array<{ path: string[], before: any, after: any, undoneAt: number|null }> }>, warning: string|null }>}
  */
-export async function fetchConfigCopies() {
-    return _request("/config-copies");
+export async function fetchConfigHistory() {
+    return _request("/config-history");
 }
 
 /**
- * Every setting that differs between a config copy and the settings now, as the config file writes it (a switch On or
- * Off; each startup cheat is a setting of its own). Settings not `restorable` are shown only. In the config's turn, so
- * a save the menu asked for before it is in the settings now.
+ * Put back what a change's settings were before it (`paths`, or every one not undone yet), in the config's turn, through
+ * the same save as the Settings page: the running game gets them too, and a startup cheat turned back is turned on or
+ * off in the game. Nothing is saved when one changed since: `{ ok: false, error, of, changed: [{ path, now }] }`.
  * @param {string} id
- * @returns {Promise<{ id: string, changes: Array<{ path: string[], copy?: string, now?: string, restorable: boolean }> }>}
+ * @param {string[][]} [paths]
+ * @returns {Promise<{ ok: boolean, error?: string, undone?: number, gameKeptOld?: boolean, cheatsKept?: string[], of?: number, changed?: Array<{ path: string[], now: any }> }>}
  */
-export const compareConfigCopy = (id) =>
+export const undoConfigChange = (id, paths) =>
     inConfigTurn(() =>
-        _request("/config-copies/compare", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id }),
-        })
-    );
-
-/**
- * Put a config copy's settings back, in the config's turn (after any save the menu asked for before). The injector
- * first copies config.custom.js as it is ("Before restore", the way back), then saves the copy's settings as the
- * Settings page does, so the running game gets them too. `select` is "all" or a list of setting paths.
- * @param {string} id
- * @param {"all" | string[][]} select
- * @returns {Promise<{ ok: boolean, results: Array<{ path: string[], ok: boolean }>, before: string|null, after: string|null, gameKeptOld?: boolean }>}
- */
-export async function restoreConfigCopy(id, select) {
-    return inConfigTurn(() =>
         // A save: a config read that started before it reads again (fetchConfig).
-        _request("/config-copies/restore", {
+        _request("/config-history/undo", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id, select }),
+            body: JSON.stringify({ id, paths }),
         }).finally(() => configSaves++)
     );
-}
 
 /**
  * The save copies the injector keeps (one per cloud save), newest first, and the last failure to store one.

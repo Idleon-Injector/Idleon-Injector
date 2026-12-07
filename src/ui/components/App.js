@@ -18,7 +18,7 @@ import { DevTools } from "./views/DevTools.js";
 import { Search } from "./views/Search.js";
 import { History } from "./views/History.js";
 import { SaveCopies } from "./views/SaveCopies.js";
-import { ConfigCopies } from "./views/ConfigCopies.js";
+import { ConfigHistory } from "./views/ConfigHistory.js";
 import { startChangeLog } from "../services/changeLog.js";
 import { mountAnnouncer } from "./inPlace.js";
 import { setClosedInGame } from "../state/onScreen.js";
@@ -60,7 +60,7 @@ const viewFactories = {
     [VIEWS.SEARCH.id]: Search,
     [VIEWS.HISTORY.id]: History,
     [VIEWS.SAVE_COPIES.id]: SaveCopies,
-    [VIEWS.CONFIG_COPIES.id]: ConfigCopies,
+    [VIEWS.CONFIG_HISTORY.id]: ConfigHistory,
 };
 
 export const App = () => {
