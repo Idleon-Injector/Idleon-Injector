@@ -15,6 +15,7 @@ import { VIEWS } from "../../state/constants.js";
 import { Icons } from "../../assets/icons.js";
 import { compareConfigCopy, fetchConfigCopies, restoreConfigCopy } from "../../services/api.js";
 import { configDescriptions } from "../../config/configDescriptions.js";
+import { cheatName } from "../../menu/cheatNames.js";
 import { settingLabel } from "../SystemCheats.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { AccountRow } from "./account/components/AccountRow.js";
@@ -116,7 +117,7 @@ const labelText = (label) =>
 
 /** A setting's plain name, as the Settings page names it, cut before its details ("Fountain upgrades to buy"). */
 const nameOf = (keys) => {
-    if (keys[0] === "startupCheats") return keys[1];
+    if (keys[0] === "startupCheats") return cheatName({ value: keys[1] }).label; // as the menu names it ("Reach 666")
     if (keys[0] === "injectorConfig")
         return keys[1] === "pinnedCheats"
             ? "Pinned cheats"
