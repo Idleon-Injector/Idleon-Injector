@@ -107,6 +107,8 @@ export async function executeCheatAction(action, on) {
 
 // Goes up as each config save or session update answers.
 let configSaves = 0;
+/** How many config saves and session updates have answered: a page shown again reads again when one came since. */
+export const configSaveCount = () => configSaves;
 
 /**
  * The config. A read that a save answered during reads again (at most twice more), so a page's Refresh that started

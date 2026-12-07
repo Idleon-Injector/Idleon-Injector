@@ -1,5 +1,6 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { currentPlace, reloadPlace, savesLogged } from "../../../services/changeLog.js";
+import { configSaveCount } from "../../../services/api.js";
 
 /**
  * Shared account-page load helpers.
@@ -34,19 +35,26 @@ export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy =
     let lastTask = null;
     let queue = Promise.resolve();
     let queued = 0;
+    // The config saves answered when the last load that worked started (configSaveCount).
+    let readAt = configSaveCount();
 
     const load = async (task) => {
-        error.val = null;
         try {
             // A save that landed while this load ran may have been read before it landed: read again.
             // ponytail: at most three reads; a page saved into nonstop would show the third read.
             let result;
             let saves;
             let reads = 0;
+            let started;
             do {
                 saves = savesLogged;
+                started = configSaveCount();
                 result = await task();
             } while (savesLogged !== saves && ++reads < 3);
+            // Only a read that worked counts, so a page whose read failed reads again when next shown; its error stays
+            // until then.
+            readAt = started;
+            error.val = null;
             return result;
         } catch (caughtError) {
             console.error(`[account-load] ${label} load failed:`, caughtError);
@@ -110,6 +118,16 @@ export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy =
     };
     van.derive(() => {
         if (pending.val && !busy()) queueMicrotask(start);
+    });
+    // Shown again after the config was saved elsewhere since it last read (a History undo, Settings, another page): it
+    // reads again, so it never shows the settings from before. Shown with nothing saved since, it keeps what it read.
+    // ponytail: only on showing; a page in view while a save lands elsewhere is the one saving, or reads on its next show.
+    let shown = true;
+    van.derive(() => {
+        const here = currentPlace();
+        const now = here.view === place.view && here.page === place.page;
+        if (now && !shown && configSaveCount() !== readAt) pending.val = true;
+        shown = now;
     });
 
     return { loading, error, run, reload: () => (pending.val = true), pending };
