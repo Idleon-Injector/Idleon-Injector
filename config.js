@@ -39,7 +39,7 @@ exports.cheatConfig = {
         summoning: [], // Automation: summoning upgrades to buy, { id: "upgrade index", on, stopAt, save }; stopAt is a level, save true is "Save for it".
         summoningSaving: [10, 10, 10, 10, 10, 10, 10, 10], // Automation: per essence colour, while summoning saves for an upgrade, the other summoning upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.
         fountain: [], // Automation: Fountain upgrades to buy with coins, { id: 20 * water + upgrade, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        fountainSaving: 10, // Automation: while a Fountain coin saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.
+        fountainSaving: [10, 10, 10, 10, 10, 10, 10, 10, 10], // Automation: per Fountain coin, while it saves for an upgrade, the other upgrades it buys are bought first while each costs at most this % of the goal's price, then everything saves for it.
         bubba: [], // Automation: Bubba upgrades to buy with meat, { id, on, stopAt, save }; stopAt is a level, save true is "Save for it".
         bubbaSaving: 10, // Automation: while Bubba saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
         grimoire: [], // Automation: Grimoire upgrades to buy with bones, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".

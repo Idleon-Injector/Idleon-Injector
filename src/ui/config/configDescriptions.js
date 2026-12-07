@@ -57,7 +57,7 @@ export const configDescriptions = {
     "cheatConfig.automation.fountain":
         'Automation: Fountain upgrades to buy with coins, { id: 20 * water + upgrade, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.fountainSaving":
-        "Automation: while a Fountain coin saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
+        "Automation: per Fountain coin, while it saves for an upgrade, the other upgrades it buys are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.bubba":
         'Automation: Bubba upgrades to buy with meat, { id, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.bubbaSaving":

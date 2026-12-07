@@ -1,7 +1,7 @@
 // Automation (#443): "automation fountain" claims the W5 Hole Fountain's full coin stacks and buys its switched-on
 // upgrades with coins, the way the Fountain's stack click and buy button do: each coin saving and buying on its own
-// ("Save for it" and one saving %, like the other automations; Lumi's pick 2026-12-06), up to each stop-at, only
-// upgrades the Fountain lets a click buy, only while a character is in game and not in the Fountain's cavern.
+// ("Save for it" and its own saving %, like Summoning), up to each stop-at, only upgrades the Fountain lets a click buy,
+// only while a character is in game and the Fountain's menu is closed (Lumi's pick 2026-12-07).
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
@@ -23,6 +23,7 @@ let caverns; // CavernsOwned: the Fountain is cavern 15
 let stackBonus; // B_UPG 95: % more per coin in the stack
 let luckyChance;
 const recounts = [];
+const cavernEvents = []; // the cavern menu events the automation ran ("e3", "d")
 const rolls = []; // the next randomFloat() results; 0.99 once they run out (no luck)
 
 const setFountain = () => {
@@ -30,10 +31,35 @@ const setFountain = () => {
     lists = [water(0), water(1), water(2)];
     lists[0][0] = row("Yellow_Water", 6, 2, 1000, "Unlock_Yellow_Water._Tap_the_button._Also,_}x_Currency_Value");
     lists[0][1] = row("Currency_Booster_I", -1, 2, 15);
-    lists[0][2] = row("Penny_Lane", 9, 0, 10, "Increases_the_value_of_Bronze_Coins._@_base_value_of_$");
+    lists[0][2] = row(
+        "Penny_Lane",
+        9,
+        0,
+        10,
+        "Increases_the_value_of_Bronze_Coins._@_All_bronze_coins_you_find_have_a_base_value_of_$_@___@_Your_total_Currency_multi:_@_^_@_(Affects_value_of_all_Fountain_money)"
+    );
     lists[0][3] = row("Nickel_and_Diming", 9, 1, 20);
-    lists[0][9] = row("Fountain_Filling", -1, 0, 5);
-    lists[0][12] = row("Water_Bender", 9, 0, 40);
+    lists[0][9] = row(
+        "Fountain_Filling",
+        -1,
+        0,
+        5,
+        "Every_time_the_fountain_fills_up,_it_creates_a_new_coin._@_This_will_happen_in_$_@___@_From_empty,_it_takes:_@_#_to_fill"
+    );
+    lists[0][10] = row(
+        "Extra_Space",
+        2,
+        0,
+        50,
+        "Coins_can_appear_in_$_different_areas_on_the_ground._@_This_means_your_current_max_coin_capacity_is_#_coins"
+    );
+    lists[0][12] = row(
+        "Water_Bender",
+        9,
+        0,
+        40,
+        "The_fountain_fills_up_$x_faster_while_you_are_actively_standing_in_this_cavern_specifically._@_"
+    );
     lists[1][1] = row("Currency_Booster_II", -1, 5, 1);
     Object.assign(gga.CustomLists.h, {
         HoleFountUPG: lists,
@@ -41,6 +67,7 @@ const setFountain = () => {
     });
     Object.assign(gga, {
         CurrentMap: 216,
+        MenuType2: 0,
         UserInfo: ["Me"],
         GetPlayersUsernames: ["Other", "Me"],
         DNSM: { h: {} },
@@ -57,6 +84,23 @@ const setFountain = () => {
     luckyChance = 0;
     recounts.length = 0;
     rolls.length = 0;
+    cavernEvents.length = 0;
+    // The cavern menus' behavior: its stack click "e<s>" claims as the copied steps do (here: just empties the stack).
+    const menu = {
+        _TRIGGEREDtext: "",
+        _customEvent_CavernStuffz3() {
+            cavernEvents.push(this._TRIGGEREDtext);
+            const s = /^e(\d+)$/.exec(this._TRIGGEREDtext)?.[1];
+            if (s !== undefined) gga.Holes[29][s] = [];
+        },
+    };
+    gga.PixelHelperActor[25] = { behaviors: { getBehavior: (name) => name === "ActorEvents_670" && menu } };
+    // The game's number styles, close enough to tell apart.
+    context["scripts.ActorEvents_189"]._customBlock_CommaNotation = (n) => n.toLocaleString("en-US");
+    context["scripts.ActorEvents_124"]._customBlock_NotateNumber = (n, style) =>
+        style === "MultiplierInfo" ? `${Math.round(100 * n) / 100}#` : `${n}!`;
+    context["scripts.ActorEvents_124"]._customBlock_getLOG = Math.log10;
+    context["scripts.ActorEvents_266"]._customBlock_TimerDisplay = (seconds) => `${Math.round(seconds)}s`;
     context["com.stencyl.behavior.Script"].randomFloat = () => rolls.shift() ?? 0.99;
     const events = context["scripts.ActorEvents_579"];
     events._customBlock_Holes = (kind, a) => {
@@ -80,6 +124,12 @@ const setFountain = () => {
         }
         if (kind === "SpacesOwned") return 4;
         if (kind === "MaxStackSize") return 3;
+        if (kind === "MaxCoinz") return 12;
+        if (kind === "Fount_CurrencyBaseValue") return 5 * (a + 1);
+        if (kind === "Fount_CurrencyALLmulti") return 1.5;
+        if (kind === "FountainBar_REQ") return 100;
+        if (kind === "FountainBar_Speed") return 2;
+        if (kind === "FountainBar_ActiveSpdMulti") return 1.25;
         if (kind === "Fount_CurrencyTotValue") return 10 * (a + 1);
         if (kind === "Fount_RoyalMulti") return 5;
         if (kind === "Fount_LuckyCoinChance") return luckyChance;
@@ -87,8 +137,11 @@ const setFountain = () => {
     };
 };
 
+// The saving %: one for every coin, or the list of 9.
 const setPicks = (items, saving = 10) =>
-    state.updateCheatConfig({ automation: { fountain: items, fountainSaving: saving } });
+    state.updateCheatConfig({
+        automation: { fountain: items, fountainSaving: Array.isArray(saving) ? saving : Array(9).fill(saving) },
+    });
 const fountain = () => getAutomations().find(({ id }) => id === "w5.automation.fountain");
 const run = async (items, saving) => {
     setPicks(items, saving);
@@ -123,8 +176,32 @@ test("the Fountain tab reads the coins, what each saves for, the stacks and ever
     assert.deepEqual(pick(0, 3).lock, { name: "Fountain_Filling", level: 10 });
     assert.deepEqual(pick(0, 2).lock, { name: "Fountain_Filling", level: 1 }, "Penny Lane opens at its parent's 1st");
     assert.deepEqual(pick(1, 1).lock, { name: "Yellow_Water", level: 1 }, "Yellow Water opens the second water");
-    assert.equal(pick(0, 0).bonus, "Unlock Yellow Water. Also, 1x Currency Value");
-    assert.equal(pick(0, 2).bonus, "Increases the value of Bronze Coins.", "the $ part needs numbers it can't show");
+    // The lines as the Fountain's menu fills them in, its parts made one line.
+    assert.equal(pick(0, 0).bonus, "Unlock Yellow Water. Tap the button. Also, 1x Currency Value");
+    assert.equal(pick(0, 1).bonus, "+0% bonus");
+    assert.equal(
+        pick(0, 2).bonus,
+        "Increases the value of Bronze Coins. All bronze coins you find have a base value of 5. Your total Currency multi: 1.5x",
+        "the part without a number is left out"
+    );
+    assert.equal(
+        pick(0, 9).bonus,
+        "Every time the fountain fills up, it creates a new coin. This will happen in 40s. From empty, it takes: 50s to fill"
+    );
+    assert.equal(
+        pick(0, 10).bonus,
+        "Coins can appear in 4 different areas on the ground. This means your current max coin capacity is 12 coins"
+    );
+    assert.equal(
+        pick(0, 12).bonus,
+        "The fountain fills up 1.25x faster while you are actively standing in this cavern specifically. While you're active here, the fountain fills every 40s"
+    );
+    lists[0][5] = row("Stackin'_Silver", 9, 2, 1, "A_number_this_version_doesn't_know:_$");
+    assert.equal(
+        readComputed("automation", "fountain").value.upgrades[5].bonus,
+        "",
+        "a part with a number it can't fill is left out"
+    );
 
     caverns = 15;
     assert.deepEqual(readComputed("automation", "fountain").value.upgrades[9].lock, { cavern: true });
@@ -201,6 +278,27 @@ test("Save for it: the others are bought first only while each costs at most the
     assert.deepEqual([gga.Holes[31][0][2], gga.Holes[31][0][12], gga.Holes[9][BRONZE]], [1, 0, 29]);
 });
 
+test("each coin saves with its own saving %", async () => {
+    setFountain();
+    gga.Holes[9][BRONZE] = 39;
+    gga.Holes[9][GOLD] = 30;
+    gga.Holes[31][0][9] = 10;
+    lists[0][19] = row("Mythril_Transience", -1, 2, 40);
+    // Bronze at 0% only saves for Water Bender (40); gold at 50% buys Currency Booster I (15) while saving for
+    // Mythril Transience (40). One % for both would hold one of them up.
+    await run(
+        [
+            { id: id(0, 12), on: true, save: true },
+            { id: id(0, 2), on: true },
+            { id: id(0, 19), on: true, save: true },
+            { id: id(0, 1), on: true },
+        ],
+        [0, 10, 50, 10, 10, 10, 10, 10, 10]
+    );
+    assert.deepEqual([gga.Holes[31][0][2], gga.Holes[9][BRONZE]], [0, 39], "bronze: 0%, Penny Lane (10) waits");
+    assert.deepEqual([gga.Holes[31][0][1], gga.Holes[9][GOLD]], [1, 15], "gold: 50%, Booster I bought");
+});
+
 test("a locked upgrade switched on waits for its unlock, then buys", async () => {
     setFountain();
     gga.Holes[9][BRONZE] = 1e9;
@@ -268,7 +366,7 @@ test("claimed coins pay for buys in the same tick, and the status counts both", 
     await cheat("automation fountain", false);
 });
 
-test("it waits while this character is in the Fountain's cavern, outside the game, and while it is locked", async () => {
+test("it waits while the Fountain's menu is open, outside the game, and while it is locked", async () => {
     const untouched = async (status) => {
         gga.Holes[9][BRONZE] = 100;
         gga.Holes[29][0] = [0, 0, 0];
@@ -282,8 +380,16 @@ test("it waits while this character is in the Fountain's cavern, outside the gam
     };
     setFountain();
     gga.Holes[0][1] = 15;
+    gga.MenuType2 = 69;
     await untouched("Paused while the Fountain is open");
     assert.equal(readComputed("automation", "fountain").value.waiting, "Paused while the Fountain is open");
+    assert.deepEqual(cavernEvents, []);
+
+    setFountain();
+    gga.Holes[0][1] = 3;
+    gga.MenuType2 = 69; // another cavern's menu
+    await run([]);
+    assert.equal(gga.Holes[29][0].length, 0, "another cavern's menu doesn't hold the Fountain up");
 
     setFountain();
     gga.Holes[0][1] = 15;
@@ -302,6 +408,39 @@ test("it waits while this character is in the Fountain's cavern, outside the gam
     setFountain();
     caverns = 15;
     await untouched("The Fountain isn't unlocked yet");
+});
+
+test("in the Fountain's cavern with its menu closed it claims through the stack click and draws a new stack", async () => {
+    setFountain();
+    gga.Holes[0][1] = 15;
+    gga.Holes[29][0] = [0, 0, 0];
+    gga.Holes[29][2] = [0, 0, 0];
+    gga.Holes[29][1] = [0];
+    gga.Holes[9][BRONZE] = 100;
+    gga.Holes[31][0][9] = 10;
+    gga.Holes[31][0][2] = 10; // Penny Lane at 10 opens Extra Space (50)
+    setPicks([{ id: id(0, 10), on: true, stopAt: 1 }]);
+    await cheat("automation fountain", true);
+    mock.timers.tick(1000);
+    assert.equal(fountain().status, "Buying 1 upgrade; 1 level bought, 2 full stacks claimed since it started");
+    await cheat("automation fountain", false);
+    assert.deepEqual(
+        cavernEvents,
+        ["e0", "e2", "d"],
+        "the clicks take the coins off the screen; d draws the new stack"
+    );
+    assert.equal(gga.Holes[29][1].length, 1, "the partial stack stays");
+    assert.equal(gga.Holes[31][0][10], 1);
+
+    setFountain();
+    gga.CurrentMap = 3;
+    gga.CustomLists.h.MapName[3] = "Hole";
+    gga.Holes[9][BRONZE] = 100;
+    gga.Holes[31][0][2] = 10;
+    gga.Holes[29][0] = [0, 0, 0];
+    await run([{ id: id(0, 10), on: true, stopAt: 1 }]);
+    assert.equal(gga.Holes[31][0][10], 1);
+    assert.deepEqual(cavernEvents, [], "away from the Hole: the copied steps, nothing drawn");
 });
 
 test("an account whose coin list stops before the Fountain's coins reads them as 0, as the game does", async () => {

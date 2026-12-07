@@ -157,10 +157,11 @@ defineCheat({
             default: [],
             description: `Automation: Fountain upgrades to buy with coins, { id: 20 * water + upgrade, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
         },
+        // One saving % per coin (bronze, silver, gold, dollar, credit, treasury, moolah, shilling, greane).
         fountainSaving: {
-            default: 10,
+            default: Array(9).fill(10),
             description:
-                "Automation: while a Fountain coin saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
+                "Automation: per Fountain coin, while it saves for an upgrade, the other upgrades it buys are bought first while each costs at most this % of the goal's price, then everything saves for it.",
         },
         bubba: {
             default: [],
