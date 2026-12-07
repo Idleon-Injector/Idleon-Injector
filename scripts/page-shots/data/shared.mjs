@@ -85,14 +85,15 @@ const player = (seed) =>
         Prayers: list(12, (slot) => (slot < 2 ? slot * 2 + seed : -1)),
         // Kills still needed on each map, never more than the map's portal needs (MapDetails).
         KillsLeft2Advance: list(350, (map) => [Math.max(0, 10 + (map % 50) * 5 - ((map * 7 + seed * 3) % 12)), 0]),
-        // [map, x, progress, critter, qty, trap type, time to finish, exp, rare chance]; map -1 = empty.
+        // [map, x, progress, critter, qty, trap type, time to finish, exp, rare chance]; map -1 = empty. Every other
+        // character's third trap is done, and the last character has none placed.
         PldTraps: list(4, (trap) =>
-            trap === 3
+            trap === 3 || seed === PLAYERS.length - 1
                 ? [-1, 0, 0, "", 0, 0, 0, 0, 0]
                 : [
                       trap + 1,
                       300 + trap * 50,
-                      1800 * (trap + 1),
+                      trap === 2 && seed % 2 === 0 ? 7200 : 1800 * (trap + 1),
                       `Critter${((trap + seed) % 6) + 1}`,
                       3 + trap,
                       trap,

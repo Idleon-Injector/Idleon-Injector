@@ -10,7 +10,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
-import { formatNumber } from "../../../utils/numberFormat.js";
+import { formatNumber, formatTimeLeft } from "../../../utils/numberFormat.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
@@ -38,14 +38,6 @@ const CHEAT = "automation construction";
 const SECTIONS = ["Buildings", "Towers", "Shrines"];
 const COLUMNS = automationColumns({ values: ["Level", "Next level"], save: true, stopAt: "Stop at level" });
 
-const timeLeft = (hours) => {
-    const minutes = Math.ceil(hours * 60);
-    const days = Math.floor(minutes / 1440);
-    const rest = minutes % 1440;
-    if (days) return `${days}d ${Math.floor(rest / 60)}h`;
-    return rest >= 60 ? `${Math.floor(rest / 60)}h ${rest % 60}m` : `${rest}m`;
-};
-
 // What the next level is paid with and where the building is in its build.
 const buildLine = (building) => {
     if (!building.unlocked) return `Build ${cleanName(building.previous)} first`;
@@ -54,7 +46,7 @@ const buildLine = (building) => {
     if (building.awaiting) parts.push("built, waiting for salt");
     else if (building.slot >= 0) {
         parts.push(`in slot ${building.slot + 1}`, `${Math.floor(building.percent)}%`);
-        if (building.hoursLeft !== null) parts.push(`${timeLeft(building.hoursLeft)} left`);
+        if (building.hoursLeft !== null) parts.push(`${formatTimeLeft(building.hoursLeft)} left`);
     } else if (building.percent > 0) parts.push(`not in a slot, ${Math.floor(building.percent)}%`);
     return parts.join(" · ");
 };

@@ -134,6 +134,7 @@ test("it is listed on the Automation overview and in World 3's place in the Auto
         "Alchemy",
         "Construction",
         "Refinery",
+        "Critter Traps",
         "Cooking",
     ]);
 });
