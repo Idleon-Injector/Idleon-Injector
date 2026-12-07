@@ -31,8 +31,14 @@ const itemNames = {
     ),
 };
 
+// A Fountain upgrade's level, as Holes[31] starts.
+const fountainLevel = (w, n) => level(n + w, 12);
+const fountainRow = (w, n) => FOUNTAIN_UPGRADES[w][n].map(String);
+
 const holes = () => {
     const parts = list(40, () => []);
+    // Each character's cavern: none stands in the Fountain (15).
+    parts[0] = [3, 7, 0, 1];
     parts[1] = [12, 9, 7, 5, 3, 1, 0, 0];
     parts[2] = parts[1].map((lv) => lv * 1234.5);
     parts[3] = parts[1].map((lv) => Math.floor(lv / 2));
@@ -60,10 +66,55 @@ const holes = () => {
     parts[31] = list(3, (w) => list(FOUNTAIN_UPGRADES[w].length, (n) => level(n + w, 12)));
     parts[32] = list(3, (w) => list(FOUNTAIN_UPGRADES[w].length, (n) => (n + w) % 4));
     parts[33] = [0.62, 0.18, 0];
+    // The Fountain's coin stacks (8 coins make a full one), and their royal crowns.
+    parts[29] = list(16, (s) => [[0, 0, 1, 0, 1, 0, 0, 2], [1, 1, 0], [], [2, 0, 0, 0, 0]][s] ?? []);
+    parts[34] = list(16, (s) => (s === 1 ? 1 : 0));
     return parts;
 };
 
+// The Fountain's blocks, priced from the start levels; Green Water (the third) waits for its unlock.
+const computed = {
+    _customBlock_Holes: { CavernsOwned: 16 },
+    _customBlock_Holes2: {
+        Cost_FountainUPG: (w, n) => Number(fountainRow(w, n)[4]) * Number(fountainRow(w, n)[5]) ** fountainLevel(w, n),
+        Fountain_WatersOwned: 1,
+        Fountain_UpgUnlocked: (w, n) => {
+            const parent = Number(fountainRow(w, n)[1]);
+            return parent === -1 || fountainLevel(w, parent) >= 10 ? 1 : 0;
+        },
+        Fountain_BonTOT: (w, n) => (w === -1 ? 0 : fountainLevel(w, n) * Number(fountainRow(w, n)[6])),
+        SpacesOwned: 6,
+        MaxStackSize: 8,
+        MaxCoinz: 48,
+        Fount_CurrencyBaseValue: (coin) => 2 * 10 ** coin,
+        Fount_CurrencyALLmulti: 3.4,
+        Fount_CurrencyKEEP: 0.25,
+        FountainBar_REQ: 600,
+        FountainBar_Speed: 2,
+        FountainBar_ActiveSpdMulti: 1.5,
+        Fount_RoyalChance: 0.02,
+        Fount_RoyalMulti: 2.5,
+        Fount_MarblePerFill: 1,
+        Fount_LuckyCoinChance: 0.001,
+        Fount_LuckyCoinValuePER: 25,
+        Fount_DuckMulti: 1.2,
+        Fount_DuckChance: 0.05,
+    },
+    // The game's number and time texts take the number as their first argument (the Fountain's lines).
+    _customBlock_CommaNotation: new Proxy({}, { get: (_, n) => Number(n).toLocaleString("en-US") }),
+    _customBlock_NotateNumber: new Proxy(
+        {},
+        { get: (_, n) => (kind) => (kind === "Big" ? String(Math.round(Number(n))) : `${Number(n).toFixed(2)}#`) }
+    ),
+    _customBlock_TimerDisplay: new Proxy(
+        {},
+        { get: (_, n) => `${Math.floor(Number(n) / 60)}m_${Math.round(Number(n) % 60)}s` }
+    ),
+    _customBlock_getLOG: new Proxy({}, { get: (_, n) => Math.log10(Math.max(1, Number(n))) }),
+};
+
 export default () => ({
+    computed,
     gga: {
         // [0] islands' cloud progress (-1 once unlocked), [1] treasures, [3] artifact tiers.
         Sailing: [
