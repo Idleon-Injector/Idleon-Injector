@@ -407,25 +407,29 @@ not in play reach the cloud only once each is played.
 Source: [save copies](../src/modules/saveCopies.js), [routes](../src/modules/server/routes/saveCopies.js),
 [game side](../src/cheats/core/saveCopy.js).
 
-## Keep config copies beside config.custom.js, restored through the settings save
+## Keep config copies beside config.custom.js; each change is undone through the settings save
 
 Decision: each write of config.custom.js leaves a copy of the file as written in `config-copies/`, one .js file per
 copy named by time. A save less than 5 minutes after the newest copy replaces it, so a burst of changes is one copy; a
-save that changes nothing adds none. Copies are kept like save copies (24 hours, then the newest of each day for 30
-days). The file an older injector wrote, kept once as config.custom.backup.js, lists as "Before 3.0" and is never
-pruned. A copy is read as a start reads config.custom.js and compared with the live settings by their written text,
-one line per setting, each startup cheat on its own. A restore copies the file first ("Before restore") and saves
-the copy's settings through `saveConfiguration`, which leaves the "Restored from ..." copy; a save that fails removes
-the copy before again.
+save that changes nothing adds none. The file as it was before a save that no copy has (the first save, or a file
+edited by hand) is kept first, so every change has a before. Copies are kept like save copies (24 hours, then the
+newest of each day for 30 days, and the copy an undo followed while the undo is kept). History › Config history shows each change: what differs between a copy and the copy
+before it, read as a start reads config.custom.js and compared by written text, each startup cheat on its own. Undo
+puts the values from before back through `saveConfiguration` (its copy is the undo's own change, so an undo can be
+undone), refuses when a value changed since, and turns a startup cheat it turned back on or off in the running game.
+The file an older injector wrote, kept once as config.custom.backup.js, is "Your settings before 3.0", put back the
+same way, and is never pruned.
 
-Why: settings save on every change, so the file alone keeps no earlier version, and a player lost theirs. The file
-holds functions and patterns, so only its written text compares them truly. Going through the settings save keeps
-one way to change settings: the running game gets them, and the Settings page shows them.
+Why: settings save on every change, so the file alone keeps no earlier version, and a player lost theirs. A list of
+copies to compare read as "go back to this time", which players took for "undo this change" (Config copies, #463):
+changes with Undo, like History › Changes, say what happened and what Undo does. The file holds functions and
+patterns, so only its written text compares them truly. Going through the settings save keeps one way to change
+settings: the running game gets them, and the Settings page shows them.
 
-Trade-off: a setting the copy lacks can't be restored (a save merges and never takes one away), and the steps inside
-a burst are not kept.
+Trade-off: a setting a page added (no value before) can't be taken away (a save merges and never removes one), the
+steps inside a burst are not kept, and pruned days' changes merge into one.
 
-Source: [config copies](../src/modules/configCopies.js), [routes](../src/modules/server/routes/configCopies.js).
+Source: [config copies](../src/modules/configCopies.js), [routes](../src/modules/server/routes/configHistory.js).
 
 ## Work out Attire Rack bonuses with the game's own stat code
 

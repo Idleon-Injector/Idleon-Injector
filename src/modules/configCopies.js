@@ -1,10 +1,11 @@
 /**
- * Config copies: a copy of config.custom.js after every save, kept on the player's PC, compared with the settings now
- * and restored setting by setting. Each copy is the file as it was written, one .js file per copy, named by time so the
- * folder sorts by time. Saves in a burst (less than 5 minutes after the newest copy) update that copy instead of adding
- * one. Kept like save copies (pickExpired): every copy from the last 24 hours, then the newest of each day for 30 days.
- * The file an older injector wrote, kept once as config.custom.backup.js beside the folder, is the copy "Before 3.0";
- * it is never pruned.
+ * Config history's copies: a copy of config.custom.js after every save, kept on the player's PC. Each change is what
+ * differs between a copy and the one before it, and its undo saves the values from before. Each copy is the file as it
+ * was written, one .js file per copy, named by time so the folder sorts by time. Saves in a burst (less than 5 minutes
+ * after the newest copy) update that copy instead of adding one. The file as it was before a save that no copy has (the
+ * first save, or a file edited by hand) is kept first, as the start the change is told from. Kept like save copies
+ * (pickExpired): every copy from the last 24 hours, then the newest of each day for 30 days. The file an older injector
+ * wrote, kept once as config.custom.backup.js beside the folder, is "Before 3.0"; it is never pruned.
  */
 const fs = require("fs/promises");
 const path = require("path");
@@ -75,7 +76,7 @@ async function beforeThree(dir) {
 }
 
 /** A copy's text, as the file holds it. */
-async function readConfigCopy(dir, id) {
+async function readCopyText(dir, id) {
     const file = fileOf(dir, id);
     if (!file) throw new Error(`No config copy ${id}`);
     return fs.readFile(file, "utf8").catch(() => {
@@ -102,28 +103,37 @@ async function writeConfigCopy(dir, time, text, label = null) {
 }
 
 /**
- * Keep `text` (config.custom.js as just written) as a copy. A copy of a save with the same text as the newest copy adds
- * nothing; one less than 5 minutes after the newest copy of a save replaces it (one copy per burst). A restore's own
- * copies (labelled) are always added, and never replaced. Then the copies retention no longer keeps are deleted.
+ * Keep `text` (config.custom.js as just written) as a copy. `previous`, the file before this save ("" for none), is kept
+ * first (labelled "start") when it isn't the newest copy's text, so the change is told from what the file held. A copy
+ * of a save with the same text as the newest copy adds nothing; one less than 5 minutes after the newest copy of a save
+ * replaces it (one copy per burst). An undo's own copy (labelled) is always added, and never replaced. Then the copies
+ * retention no longer keeps are deleted.
  * @returns {Promise<string>} the copy's id
  */
-async function takeConfigCopy(dir, text, time = Date.now(), label = null) {
-    const [newest] = await listConfigCopies(dir);
+async function takeConfigCopy(dir, text, time = Date.now(), label = null, previous = undefined) {
+    let [newest] = await listConfigCopies(dir);
+    const newestText = newest ? await readCopyText(dir, newest.id) : undefined;
+    if (previous !== undefined && previous !== newestText) {
+        await writeConfigCopy(dir, time - 1, previous, { kind: "start" });
+        [newest] = await listConfigCopies(dir);
+    }
     let id;
-    if (!label && newest && (await readConfigCopy(dir, newest.id)) === text) id = newest.id;
+    if (!label && newest && (await readCopyText(dir, newest.id)) === text) id = newest.id;
     else {
         id = await writeConfigCopy(dir, time, text, label);
         if (!label && newest && !newest.label && time - newest.time < BURST_MS)
             await fs.rm(path.join(dir, `${newest.id}.js`), { force: true });
     }
-    const { expired } = pickExpired(await listConfigCopies(dir), time);
-    // force: a restore's copy and a save's can prune at once.
+    const copies = await listConfigCopies(dir);
+    const expired = new Set(pickExpired(copies, time).expired);
+    // The copy an undo followed stays while the undo does: its change is told from that copy, so it names only what
+    // the undo put back.
+    for (let i = 0; i < copies.length - 1; i++)
+        if (copies[i].label?.kind === "undo" && !expired.has(copies[i].id)) expired.delete(copies[i + 1].id);
+    // force: an undo's copy and a save's can prune at once.
     for (const old of expired) await fs.rm(path.join(dir, `${old}.js`), { force: true });
     return id;
 }
-
-/** Delete a copy (a restore's copy before, when the restore didn't happen). */
-const removeConfigCopy = (dir, id) => fs.unlink(fileOf(dir, id));
 
 const isMap = (value) =>
     value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof RegExp);
@@ -142,95 +152,91 @@ const settingPaths = (node, defaults, keys) =>
         return settingPaths(value, defaults?.[key], [...keys, key]);
     });
 
-/** A value as the config file writes it; a switch is On or Off. */
-const written = (value) =>
-    value === undefined ? undefined : typeof value === "boolean" ? (value ? "On" : "Off") : objToString(value);
+/** A value as the config file writes it (functions and patterns by their source), to tell two values apart. */
+const written = (value) => (value === undefined ? undefined : objToString(value));
+const same = (a, b) => written(a) === written(b);
 
 /**
- * A list setting's item counts (undefined when that side isn't a list), and how many of the copy's items the list
- * now lacks, which tells two lists of one length apart.
+ * Every setting that differs between two sets of settings, compared by their written text. Settings are
+ * `{ startupCheats, cheatConfig, injectorConfig }` over the defaults; each startup cheat is a setting of its own, its
+ * value whether it is on the list. `before` is undefined for a page's map entry `before` lacks (and `after` likewise).
+ * @returns {Array<{ path: string[], before: any, after: any }>}
  */
-const listOf = (then, now) => {
-    const nowItems = new Set(Array.isArray(now) ? now.map(written) : []);
-    return {
-        copy: Array.isArray(then) ? then.length : undefined,
-        now: Array.isArray(now) ? now.length : undefined,
-        changed: Array.isArray(then) ? then.filter((item) => !nowItems.has(written(item))).length : 0,
-    };
-};
-
-/**
- * Every setting that differs between a copy and the settings now, compared by their written text (functions and
- * patterns by their source). Settings are `{ startupCheats, cheatConfig, injectorConfig }` over the defaults; each
- * startup cheat is a setting of its own, On or Off. A setting the copy lacks can't be restored: a save can't take one
- * away, so only a page's map entry the copy has and the settings now lack is added back.
- * @returns {Array<{ path: string[], copy: string|undefined, now: string|undefined, restorable: boolean,
- *   list?: { copy: number|undefined, now: number|undefined, changed: number } }>}
- */
-function diffSettings(copy, now, defaults) {
+function diffSettings(before, after, defaults) {
     const changes = [];
     for (const part of ["cheatConfig", "injectorConfig"]) {
         const seen = new Set();
         for (const keys of [
-            ...settingPaths(copy[part] ?? {}, defaults[part], [part]),
-            ...settingPaths(now[part] ?? {}, defaults[part], [part]),
+            ...settingPaths(before[part] ?? {}, defaults[part], [part]),
+            ...settingPaths(after[part] ?? {}, defaults[part], [part]),
         ]) {
             const name = JSON.stringify(keys);
             if (seen.has(name)) continue;
             seen.add(name);
-            const [thenValue, nowValue] = [valueAt(copy, keys), valueAt(now, keys)];
-            const then = written(thenValue);
-            const current = written(nowValue);
-            if (then === current) continue;
-            const inPageMap = isPageMap(valueAt(defaults, keys.slice(0, -1)));
-            changes.push({
-                path: keys,
-                copy: then,
-                now: current,
-                restorable: then !== undefined && (current !== undefined || inPageMap),
-                ...((Array.isArray(thenValue) || Array.isArray(nowValue)) && { list: listOf(thenValue, nowValue) }),
-            });
+            const [was, is] = [valueAt(before, keys), valueAt(after, keys)];
+            if (!same(was, is)) changes.push({ path: keys, before: was, after: is });
         }
     }
-    for (const command of new Set([...copy.startupCheats, ...now.startupCheats])) {
-        const then = copy.startupCheats.includes(command);
-        if (then === now.startupCheats.includes(command)) continue;
-        changes.push({ path: ["startupCheats", command], copy: written(then), now: written(!then), restorable: true });
+    for (const command of new Set([...before.startupCheats, ...after.startupCheats])) {
+        const was = before.startupCheats.includes(command);
+        if (was !== after.startupCheats.includes(command))
+            changes.push({ path: ["startupCheats", command], before: was, after: !was });
     }
     return changes;
 }
 
-const under = (keys, select) => select.length <= keys.length && select.every((key, i) => key === keys[i]);
-
-/** The changes a restore puts back: "all", or a list of setting paths, each selecting itself and what's under it. */
-const chosenChanges = (changes, select) =>
-    changes.filter(
-        (change) => change.restorable && (select === "all" || select.some((keys) => under(change.path, keys)))
-    );
+// A drop rule a startup "nomore <item>" made, by its text: an item code's exact rule or a pattern's own.
+const isRuleOf = (command, rule) => {
+    const pattern = command.slice("nomore ".length);
+    return String(rule) === `/^${pattern}$/` || String(rule) === `/${pattern}/`;
+};
 
 /**
- * The save that puts `chosen` back, as saveConfiguration takes it: the copy's values in place, and the startup list
- * with the chosen cheats turned as they were (the copy's list itself for "all"). Null when nothing is chosen.
+ * The save that undoes `changes`, as saveConfiguration takes it: each setting's `before` value in place, and the
+ * startup list `startup` (the list now) with each changed cheat turned back. A startup drop rule taken off ("nomore
+ * Copper") also leaves `nomoreItems` (the drop rules now, which hold the running game's), so the file doesn't keep it.
  */
-function restoreSave(chosen, select, copy, now) {
-    if (!chosen.length) return null;
+function undoSave(changes, startup, nomoreItems = []) {
     const save = {};
-    let startup = null;
-    for (const { path: keys } of chosen) {
+    let list = null;
+    for (const { path: keys, before } of changes) {
         if (keys[0] === "startupCheats") {
-            startup ??= [...now.startupCheats];
-            const on = copy.startupCheats.includes(keys[1]);
-            startup = on ? [...startup, keys[1]] : startup.filter((command) => command !== keys[1]);
+            list ??= [...startup];
+            list = before
+                ? [...list.filter((command) => command !== keys[1]), keys[1]]
+                : list.filter((c) => c !== keys[1]);
             continue;
         }
         let at = save;
         for (const key of keys.slice(0, -1)) at = Object.hasOwn(at, key) ? at[key] : (at[key] = {});
-        // A clone: the copy's settings are kept for the next compare, and the save puts these into the live ones.
-        at[keys.at(-1)] = deepClone(valueAt(copy, keys));
+        // A clone: the copy's settings are kept for the next read, and the save puts these into the live ones.
+        at[keys.at(-1)] = deepClone(before);
     }
-    if (startup) save.startupCheats = select === "all" ? [...copy.startupCheats] : startup;
+    if (list) save.startupCheats = list;
+    const dropped = changes.filter(
+        ({ path: keys, before }) => keys[0] === "startupCheats" && !before && keys[1].startsWith("nomore ")
+    );
+    if (dropped.length) {
+        const items = save.cheatConfig?.nomore?.items ?? nomoreItems;
+        save.cheatConfig ??= {};
+        save.cheatConfig.nomore = {
+            ...save.cheatConfig.nomore,
+            items: items.filter((rule) => !dropped.some(({ path: keys }) => isRuleOf(keys[1], rule))),
+        };
+    }
     return save;
 }
+
+/**
+ * A value the WebUI can take as JSON: functions and patterns become `{ code }` (their source), the rest as it is.
+ */
+const plain = (value) => {
+    if (typeof value === "function" || value instanceof RegExp) return { code: String(value) };
+    if (Array.isArray(value)) return value.map(plain);
+    if (value && typeof value === "object")
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]));
+    return value;
+};
 
 module.exports = {
     BEFORE_3,
@@ -238,10 +244,10 @@ module.exports = {
     fileOf,
     listConfigCopies,
     beforeThree,
-    readConfigCopy,
     takeConfigCopy,
-    removeConfigCopy,
     diffSettings,
-    chosenChanges,
-    restoreSave,
+    undoSave,
+    same,
+    plain,
+    valueAt,
 };

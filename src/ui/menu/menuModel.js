@@ -198,9 +198,9 @@ export const AREAS = [
             { label: "Changes", view: "HISTORY", words: ["Undo", "Change log", "Undo all"] },
             { label: "Save copies", view: "SAVE_COPIES", words: ["Backup", "Restore", "Cloud save", "Rollback"] },
             {
-                label: "Config copies",
-                view: "CONFIG_COPIES",
-                words: ["Config history", "Settings history", "Restore settings", "Config backup"],
+                label: "Config history",
+                view: "CONFIG_HISTORY",
+                words: ["Config copies", "Settings history", "Undo settings", "Restore settings", "Config backup"],
             },
         ],
     },

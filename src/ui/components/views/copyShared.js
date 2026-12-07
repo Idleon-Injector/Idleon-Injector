@@ -1,5 +1,5 @@
 /**
- * The pieces History's two copy pages share (Save copies, Config copies): the timeline of copies by day, a copy's
+ * The pieces History's two copy pages share (Save copies): the timeline of copies by day, a copy's
  * line (its time, what changed since the copy before, how long ago or what a restore's copy is), and an opened copy's
  * compare with Restore per line and Restore all at its foot.
  */
