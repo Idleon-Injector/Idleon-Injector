@@ -141,6 +141,7 @@ const MedallionsTab = ({ pending, bulk }) => {
                     : held.filter((id) => !ids.includes(id));
                 if (next.length === held.length) return { cancelled: true };
                 await writeManyVerified([{ path: MEDALLIONS, value: next, expect: raw }]);
+                owned.val = next; // read back by the write, so a failed read after it can't leave the switches stale
                 return { ok: true };
             } finally {
                 await readOwned().then(

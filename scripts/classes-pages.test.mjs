@@ -623,6 +623,32 @@ test("medallions: a change keeps a medallion the game added while the page was o
         assert.match(text(rowNamed(pane, "Sheepie")), /Owned/, "the switches show what the game holds after it");
     }));
 
+test("medallions: a change the game took shows as made even when the read after it fails", () =>
+    withMedallions(async () => {
+        const { pane } = await openPane(COMPASS, "Medallions");
+        // The write lands and is read back; after that, the game's list can't be read.
+        let held = copy(gga.Compass[3]);
+        let readsAfterWrite = null;
+        Object.defineProperty(gga.Compass, 3, {
+            configurable: true,
+            enumerable: true,
+            get: () => (readsAfterWrite === null || readsAfterWrite++ === 0 ? held : undefined),
+            set: (value) => {
+                held = value;
+                readsAfterWrite = 0;
+            },
+        });
+        try {
+            const row = rowNamed(pane, "Slime");
+            await flip(row, true);
+            await until(() => held.includes("slimeG"), "the medallion");
+            await until(() => /Owned/.test(text(row)), "the switch to show it owned");
+        } finally {
+            delete gga.Compass[3];
+            gga.Compass[3] = held;
+        }
+    }));
+
 test("medallions: Unlock world adds that world's on one press, and only them", () =>
     withMedallions(async () => {
         const { pane } = await openPane(COMPASS, "Medallions");
