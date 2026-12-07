@@ -481,6 +481,51 @@ export async function readComputedMany(namespace, name, argSets = []) {
 }
 
 /**
+ * The config copies the injector keeps (one per burst of settings saves), newest first, each with the settings that
+ * changed since the copy before it (`since.paths`, or `since.first` for the oldest; null when it can't be read), and
+ * the last failure to keep one. "Before 3.0" (config.custom.backup.js) has the id "before-3.0".
+ * @returns {Promise<{ copies: Array<{ id: string, time: number, label: object|null, since: { paths: string[][], first: boolean }|null }>, warning: string|null }>}
+ */
+export async function fetchConfigCopies() {
+    return _request("/config-copies");
+}
+
+/**
+ * Every setting that differs between a config copy and the settings now, as the config file writes it (a switch On or
+ * Off; each startup cheat is a setting of its own). Settings not `restorable` are shown only. In the config's turn, so
+ * a save the menu asked for before it is in the settings now.
+ * @param {string} id
+ * @returns {Promise<{ id: string, changes: Array<{ path: string[], copy?: string, now?: string, restorable: boolean }> }>}
+ */
+export const compareConfigCopy = (id) =>
+    inConfigTurn(() =>
+        _request("/config-copies/compare", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+        })
+    );
+
+/**
+ * Put a config copy's settings back, in the config's turn (after any save the menu asked for before). The injector
+ * first copies config.custom.js as it is ("Before restore", the way back), then saves the copy's settings as the
+ * Settings page does, so the running game gets them too. `select` is "all" or a list of setting paths.
+ * @param {string} id
+ * @param {"all" | string[][]} select
+ * @returns {Promise<{ ok: boolean, results: Array<{ path: string[], ok: boolean }>, before: string|null, after: string|null, gameKeptOld?: boolean }>}
+ */
+export async function restoreConfigCopy(id, select) {
+    return inConfigTurn(() =>
+        // A save: a config read that started before it reads again (fetchConfig).
+        _request("/config-copies/restore", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id, select }),
+        }).finally(() => configSaves++)
+    );
+}
+
+/**
  * The save copies the injector keeps (one per cloud save), newest first, and the last failure to store one.
  * @returns {Promise<{ copies: Array<{ id: string, time: number, character: string, size: number }>, warning: string|null }>}
  */

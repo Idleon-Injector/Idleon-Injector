@@ -106,7 +106,11 @@ test("a WebUI save loads back after a restart, on top of the generated config.js
     // Saving again changes nothing: no setting gains or loses a backslash on each save.
     await restarted.saveConfiguration({});
     assert.equal(readFileSync(join(dir, "config.custom.js"), "utf8"), firstFile);
-    assert.deepEqual(readdirSync(dir).sort(), ["config.custom.js", "config.js"], "no temporary file is left");
+    assert.deepEqual(
+        readdirSync(dir).sort(),
+        ["config-copies", "config.custom.js", "config.js"],
+        "no temporary file is left (the folder keeps the config copies)"
+    );
 });
 
 // A page saves only its part, to the file first: a key the injector hasn't seen yet in a map the page fills (a
@@ -143,7 +147,7 @@ test("a broken config.custom.js is named in the log and kept when the WebUI save
     assert.equal(start().config.getCheatConfig().unlock.islands, "a", "the new file loads");
 
     // The new file is good, so the next save just writes it.
-    assert.deepEqual(await config.saveConfiguration({}), { brokenFileKeptAs: undefined });
+    assert.equal((await config.saveConfiguration({})).brokenFileKeptAs, undefined);
     assert.equal(readdirSync(dir).filter((file) => file.includes("broken")).length, 1);
 });
 

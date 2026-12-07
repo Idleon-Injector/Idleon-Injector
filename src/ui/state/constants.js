@@ -51,6 +51,11 @@ export const VIEWS = {
         label: "SAVE COPIES",
         sidebarLabel: "SAVE COPIES",
     },
+    CONFIG_COPIES: {
+        id: "config-copies-tab",
+        label: "CONFIG COPIES",
+        sidebarLabel: "CONFIG COPIES",
+    },
 };
 
 export const IS_ELECTRON = /electron/i.test(navigator.userAgent);

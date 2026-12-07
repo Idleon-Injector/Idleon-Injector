@@ -9,6 +9,7 @@ const { setupSearchRoutes } = require("./routes/search");
 const { setupConfigRoutes } = require("./routes/config");
 const { setupUpdateRoutes } = require("./routes/updates");
 const { setupSaveCopyRoutes } = require("./routes/saveCopies");
+const { setupConfigCopyRoutes } = require("./routes/configCopies");
 const { setupChangeRoutes } = require("./routes/changes");
 const { gameClosed } = require("./wsServer");
 
@@ -25,6 +26,7 @@ const log = createLogger("API");
  * @param {Object} config.injectorConfig - Injector configuration
  * @param {number} config.cdpPort - Chrome DevTools Protocol port
  * @param {string} [config.saveCopiesDir] - Where save copies go (the injector's folder by default)
+ * @param {string} [config.configCopiesDir] - Where config copies are (the injector's folder by default)
  */
 function setupApiRoutes(app, context, client, config) {
     const gameBridge = createGameBridge(client.Runtime, context);
@@ -36,6 +38,7 @@ function setupApiRoutes(app, context, client, config) {
     setupSearchRoutes(app, gameBridge);
     setupConfigRoutes(app, gameBridge, config);
     const saveCopies = setupSaveCopyRoutes(app, gameBridge, config.saveCopiesDir);
+    setupConfigCopyRoutes(app, gameBridge, config, config.configCopiesDir);
     setupChangeRoutes(app);
 
     // Nothing re-attaches after the game closes, so the status stays "game closed" until a restart.

@@ -16,9 +16,10 @@ const { deepClone } = require("../../src/modules/utils/objectUtils.js");
 
 /**
  * Build the router with every API route on the fake game; `game.misses` lists reads the fixture lacked.
- * `saveCopiesDir` is where save copies are read and written (a fresh temporary folder by default).
+ * `saveCopiesDir` is where save copies are read and written (a fresh temporary folder by default), `configCopiesDir`
+ * where config copies are read (a temporary folder that isn't there by default: no copies).
  */
-export async function createFakeApi(fixture, { saveCopiesDir } = {}) {
+export async function createFakeApi(fixture, { saveCopiesDir, configCopiesDir } = {}) {
     const game = await createFakeGame(fixture);
     const config = require("../../config.js");
     const client = {
@@ -37,6 +38,7 @@ export async function createFakeApi(fixture, { saveCopiesDir } = {}) {
         cdpPort: 0,
         // Not the repo's folder; nothing is written there unless the fake game cloud-saves.
         saveCopiesDir: saveCopiesDir ?? path.join(os.tmpdir(), `idleon-fake-save-copies-${process.pid}`),
+        configCopiesDir: configCopiesDir ?? path.join(os.tmpdir(), `idleon-fake-config-copies-${process.pid}`),
     });
     // Later registrations replace earlier ones (TinyRouter keeps one handler per path).
     router.get("/api/update/check", (req, res) =>
@@ -57,6 +59,8 @@ export async function createFakeApi(fixture, { saveCopiesDir } = {}) {
     // The real save writes config.custom.js, then takes the settings into the session and sends them to the game; the
     // fake skips the file.
     router.post("/api/config/save", async (req, res) => res.json(await saveToSession(router, await req.json())));
+    // A restore keeps a copy in the folder before it saves through config.custom.js: the fake shows copies only.
+    router.post("/api/config-copies/restore", (req, res) => res.status(400).json({ error: "Not in the fake game" }));
     return { router, game };
 }
 
@@ -78,8 +82,8 @@ export async function saveToSession(router, body) {
 }
 
 /** Serve the WebUI on the fake API (port 0 picks a free one). */
-export async function startFakeApi({ port = 0, fixture, saveCopiesDir } = {}) {
-    const { router, game } = await createFakeApi(fixture, { saveCopiesDir });
+export async function startFakeApi({ port = 0, fixture, saveCopiesDir, configCopiesDir } = {}) {
+    const { router, game } = await createFakeApi(fixture, { saveCopiesDir, configCopiesDir });
     const server = await startServer(router, port, { runtime: game.runtime, context: "ctx" });
     return { url: `http://localhost:${server.address().port}/`, server, game };
 }

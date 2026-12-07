@@ -1,7 +1,7 @@
 // What the page screenshots flag, from made-up shots.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DIFF_THRESHOLD, flagsFor, summarize } from "./report.mjs";
+import { DIFF_THRESHOLD, areaOf, flagsFor, summarize } from "./report.mjs";
 
 const shot = (name, extra = {}) => ({ name, errors: [], overflow: null, diff: { ratio: 0 }, ...extra });
 
@@ -99,4 +99,12 @@ test("a break of the page standards' layout rules is flagged as it is said, and 
         summary.flagged.map((s) => s.name),
         ["1440/world-1/anvil"]
     );
+});
+
+test("a shot's area is the view area it is in, so --only finds its baseline too; else its world", () => {
+    const names = ["home", "history/changes", "history/config-copies"];
+    assert.equal(areaOf("history/config-copies", names), "history/config-copies");
+    assert.equal(areaOf("history/config-copies-2", names), "history/config-copies");
+    assert.equal(areaOf("home", names), "home");
+    assert.equal(areaOf("world-1/anvil/production", names), "world-1");
 });
