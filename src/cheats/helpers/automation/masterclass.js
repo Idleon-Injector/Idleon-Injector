@@ -1,7 +1,8 @@
 /**
- * What the masterclass automations share (Grimoire, Compass, Tesseract, Royal Armory): switched-on upgrades are bought
- * with the class's currencies (bones, dust, tachyons, royal resources), each currency saving and buying on its own by
- * the shared rule, with one saving % per class, up to each stop-at and max level.
+ * What the masterclass automations share (Grimoire, Compass, Tesseract, Royal Armory), and the Fountain's: switched-on
+ * upgrades are bought with the class's currencies (bones, dust, tachyons, royal resources, the Fountain's coins), each
+ * currency saving and buying on its own by the shared rule, up to each stop-at and max level. The saving % is one per
+ * class, or one per currency when [key + "Saving"] is a list (the Fountain's).
  *
  * A class hands in its game:
  *   key          its settings: cheatConfig.automation[key], one { id, on, stopAt, save } per upgrade, and [key + "Saving"]
@@ -68,7 +69,7 @@ export function masterclass(game) {
         start: () => {
             bought = 0;
         },
-        /** One tick: each currency buys on its own, with the one saving % they share. */
+        /** One tick: each currency buys on its own, with the class's saving % or its own. */
         run: () => {
             if (!inMap() || paused()) return;
             const saving = cheatConfig.automation[`${key}Saving`];
@@ -79,7 +80,7 @@ export function masterclass(game) {
                 buyCheapestFirst(
                     () => upgradesFor(c),
                     () => owned(c),
-                    saving
+                    Array.isArray(saving) ? saving[c] : saving
                 );
         },
         /** How many are switched on, or why nothing buys; then what was bought since it started. */
