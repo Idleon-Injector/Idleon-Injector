@@ -82,6 +82,8 @@ test("a stop-at saves with the upgrade's switch, and a locked upgrade can be swi
     );
     await kit.flip(row("Red Water"), true);
     assert.ok(sent("fountain").some(({ id, on }) => id === "40" && on));
+    assert.equal(coinLine("Greane"), "", "a locked upgrade can't buy yet, so its coin says nothing");
+    assert.doesNotMatch(text(tab), /\d greane/, "nor is it counted beside the title");
 });
 
 test("the saving % saves and refuses what isn't 0 to 100", async () => {

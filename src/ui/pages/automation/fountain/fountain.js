@@ -89,8 +89,12 @@ const FountainAutomationTab = () => {
         });
     };
 
+    // Coins a switched-on, unlocked upgrade buys with (Enable all switches on locked ones of every coin).
     const onWith = (name) =>
-        ids.val.some((id) => upgrades.get(Number(id))?.val.currency === name && picks.get(id).on.val);
+        ids.val.some((id) => {
+            const upgrade = upgrades.get(Number(id))?.val;
+            return upgrade?.currency === name && upgrade.open && picks.get(id).on.val;
+        });
 
     // A line per coin a switched-on upgrade buys with, while the automation runs: what it is doing.
     const CurrencyRow = (name) => {
