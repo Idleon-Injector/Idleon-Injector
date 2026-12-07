@@ -15,7 +15,7 @@ const {
     getDeepDiff,
     objToString,
 } = require("../utils/helpers");
-const { existsSync, readFileSync, promises: fs } = require("fs");
+const { constants, existsSync, readFileSync, promises: fs } = require("fs");
 const { getRuntimePath } = require("../utils/runtimePaths");
 const os = require("os");
 const { isDeepStrictEqual } = require("util");
@@ -131,15 +131,15 @@ function loadConfiguration({ readOnly = false } = {}) {
 
         let customConfig = null;
         customConfigBroken = false;
-        keepFileBefore =
-            existsSync(customConfigPath) &&
-            !existsSync(getRuntimePath("config.custom.backup.js")) &&
-            !readFileSync(customConfigPath, "utf8").includes(WRITTEN_BY_3);
+        keepFileBefore = false;
         if (!existsSync(customConfigPath)) {
             log.info("No config.custom.js found - using defaults");
         } else {
             try {
+                // Read first: a file that can't be read takes the broken-file path, like one that can't be loaded.
+                const text = readFileSync(customConfigPath, "utf8");
                 customConfig = require(customConfigPath);
+                keepFileBefore = !text.includes(WRITTEN_BY_3) && !existsSync(getRuntimePath("config.custom.backup.js"));
             } catch (error) {
                 customConfigBroken = true;
                 const line = error.stack?.match(/config\.custom\.js:(\d+)/)?.[1];
@@ -414,7 +414,10 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     // Once: the file the player had before is kept, so going back to an older injector still has theirs.
     if (keepFileBefore && existsSync(savePath)) {
         const backupPath = getRuntimePath("config.custom.backup.js");
-        await fs.copyFile(savePath, backupPath);
+        // Never over a copy already there (another injector in this folder may have kept it first).
+        await fs.copyFile(savePath, backupPath, constants.COPYFILE_EXCL).catch((error) => {
+            if (error.code !== "EEXIST") throw error;
+        });
         keepFileBefore = false;
         log.info(`Your config.custom.js from before is kept as ${backupPath}`);
     }
