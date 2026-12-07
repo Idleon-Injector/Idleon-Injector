@@ -13,7 +13,12 @@ const {
     chosenChanges,
     restoreSave,
 } = require("../../configCopies");
-const { readSettingsFile, saveConfiguration, configCopyWarning } = require("../../config/configManager");
+const {
+    readSettingsFile,
+    saveConfiguration,
+    configCopyWarning,
+    pullGameConfig,
+} = require("../../config/configManager");
 const { track } = require("../../shutdown");
 
 const log = createLogger("Config copies");
@@ -102,6 +107,8 @@ function setupConfigCopyRoutes(app, gameBridge, config, dir = getRuntimePath("co
         const { id } = await req.json();
         const copy = copySettings(id, res);
         if (!copy) return;
+        // The settings the game changed itself (a nomore list from its console) count as now, as the config read does.
+        await pullGameConfig(gameBridge, config.cheatConfig);
         res.json({ id, changes: diffSettings(copy, now(), config.defaultConfig) });
     });
 
@@ -124,6 +131,7 @@ function setupConfigCopyRoutes(app, gameBridge, config, dir = getRuntimePath("co
         }
         const copy = copySettings(id, res);
         if (!copy) return;
+        await pullGameConfig(gameBridge, config.cheatConfig);
         const chosen = chosenChanges(diffSettings(copy, now(), config.defaultConfig), select);
         const save = restoreSave(chosen, select, copy, now());
         if (!save) return res.json({ ok: true, results: [], before: null, after: null });

@@ -279,12 +279,13 @@ export const CompareBody = ({
             return lines(result.val, restoreButton, openState);
         },
         div(
-            { class: "save-copy__bar", hidden: () => !result.val || failed.val },
+            // The last restore's words stay when the read after it fails: the settings did change.
+            { class: "save-copy__bar", hidden: () => !status.val && (!result.val || failed.val) },
             span(
                 { class: () => `save-copy__status ${refused.val ? "is-refused" : ""}`, role: "status" },
                 () => status.val
             ),
-            () => (result.val && canRestore(result.val) ? restoreButton("all", "all", allTitle) : span())
+            () => (result.val && !failed.val && canRestore(result.val) ? restoreButton("all", "all", allTitle) : span())
         )
     );
     return node;

@@ -231,3 +231,94 @@ test("a restore whose save fails says so and changes nothing", async () => {
     await until(() => lines().length === 9, "the list, with no copy left from the failed restore");
     rmSync("config.custom.js.tmp", { recursive: true });
 });
+
+const api = await importRepo("src/ui/services/api.js");
+/** Replace a route for one test; the returned function puts it back. */
+const swapRoute = (method, path, wrap) => {
+    const original = router.routes[method].get(path);
+    router[method.toLowerCase()](path, wrap(original));
+    return () => router[method.toLowerCase()](path, original);
+};
+
+test("a compare asked for while a settings save runs waits for it, and reads the saved settings", async () => {
+    const { copies } = await api.fetchConfigCopies();
+    let saving = false;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    const order = [];
+    const putSave = swapRoute("POST", "/api/config/save", (original) => async (req, res) => {
+        order.push("save");
+        await gate;
+        return original(req, res);
+    });
+    const putCompare = swapRoute("POST", "/api/config-copies/compare", (original) => async (req, res) => {
+        order.push(saving ? "compare during the save" : "compare after the save");
+        return original(req, res);
+    });
+    try {
+        saving = true;
+        const saved = api.saveConfigPart(async () => ({ cheatConfig: { unlock: { islands: "saved" } } }));
+        const compared = api.compareConfigCopy(copies[copies.length - 1].id);
+        await until(() => order.includes("save"), "the save to reach the server");
+        saving = false;
+        release();
+        const [, { changes }] = await Promise.all([saved, compared]);
+        assert.deepEqual(order, ["save", "compare after the save"]);
+        const islands = changes.find((change) => change.path.join(".") === "cheatConfig.unlock.islands");
+        assert.equal(islands.now, '"saved"');
+    } finally {
+        putSave();
+        putCompare();
+    }
+});
+
+test("a config read that a restore answers during reads again, so the menu shows the restored settings", async () => {
+    const { copies } = await api.fetchConfigCopies();
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    let reads = 0;
+    // The first read takes the settings before the restore, and answers only after it.
+    const putRead = swapRoute("GET", "/api/config", (original) => async (req, res) => {
+        if (++reads > 1) return original(req, res);
+        let answer;
+        const held = { status: () => held, json: (data) => (answer = data) };
+        await original(req, held);
+        await gate;
+        return res.json(answer);
+    });
+    try {
+        const read = api.fetchConfig();
+        await until(() => reads === 1, "the read to start");
+        const before = copies.find((copy) => copy.label?.kind === "before") ?? copies[copies.length - 1];
+        await api.restoreConfigCopy(before.id, "all");
+        release();
+        const config = await read;
+        assert.equal(config.cheatConfig.unlock.islands, live.cheatConfig.unlock.islands);
+        assert.equal(reads, 2, "it read again");
+    } finally {
+        putRead();
+    }
+});
+
+test("a restore whose compare then can't be read still says what it restored", async () => {
+    await openTab();
+    await until(() => lines().length > 3, "the copies to list");
+    // Before 3.0, the oldest: its islands ("old") are no one's since.
+    assert.equal(when(lines().at(-1)), "Before 3.0");
+    await openLine(lines().length - 1);
+    const putCompare = swapRoute(
+        "POST",
+        "/api/config-copies/compare",
+        () => async (req, res) => res.status(500).json({ error: "boom" })
+    );
+    try {
+        await byClass(root, "save-key__restore")[0].listeners.click({});
+        await until(() => /Couldn't read this copy/.test(text(root)), "the read after the restore to fail");
+        assert.match(status(), /^Restored .*“Before restore” on top undoes it\.$/);
+        const [bar] = byClass(root, "save-copy__bar");
+        assert.ok(!(bar.attributes.hidden || bar.hidden), "the restore's words show");
+        assert.equal(byClass(root, "save-copy__restore-all").length, 0, "no Restore all without the settings read");
+    } finally {
+        putCompare();
+    }
+});

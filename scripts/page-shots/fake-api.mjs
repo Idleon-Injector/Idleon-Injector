@@ -59,6 +59,8 @@ export async function createFakeApi(fixture, { saveCopiesDir, configCopiesDir } 
     // The real save writes config.custom.js, then takes the settings into the session and sends them to the game; the
     // fake skips the file.
     router.post("/api/config/save", async (req, res) => res.json(await saveToSession(router, await req.json())));
+    // A restore keeps a copy in the folder before it saves through config.custom.js: the fake shows copies only.
+    router.post("/api/config-copies/restore", (req, res) => res.status(400).json({ error: "Not in the fake game" }));
     return { router, game };
 }
 

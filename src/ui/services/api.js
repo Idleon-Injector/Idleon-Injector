@@ -492,17 +492,19 @@ export async function fetchConfigCopies() {
 
 /**
  * Every setting that differs between a config copy and the settings now, as the config file writes it (a switch On or
- * Off; each startup cheat is a setting of its own). Settings not `restorable` are shown only.
+ * Off; each startup cheat is a setting of its own). Settings not `restorable` are shown only. In the config's turn, so
+ * a save the menu asked for before it is in the settings now.
  * @param {string} id
  * @returns {Promise<{ id: string, changes: Array<{ path: string[], copy?: string, now?: string, restorable: boolean }> }>}
  */
-export async function compareConfigCopy(id) {
-    return _request("/config-copies/compare", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-    });
-}
+export const compareConfigCopy = (id) =>
+    inConfigTurn(() =>
+        _request("/config-copies/compare", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+        })
+    );
 
 /**
  * Put a config copy's settings back, in the config's turn (after any save the menu asked for before). The injector
@@ -514,11 +516,12 @@ export async function compareConfigCopy(id) {
  */
 export async function restoreConfigCopy(id, select) {
     return inConfigTurn(() =>
+        // A save: a config read that started before it reads again (fetchConfig).
         _request("/config-copies/restore", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id, select }),
-        })
+        }).finally(() => configSaves++)
     );
 }
 

@@ -41,7 +41,13 @@ async function listConfigCopies(dir) {
     for (const name of names) {
         const m = FILE.exec(name);
         if (!m) continue;
-        const { size } = await fs.stat(path.join(dir, name));
+        let size;
+        try {
+            ({ size } = await fs.stat(path.join(dir, name)));
+        } catch (error) {
+            if (error.code === "ENOENT") continue; // a save's burst or pruning removed it since the folder was read
+            throw error;
+        }
         let label = null;
         try {
             label = m[5] ? JSON.parse(Buffer.from(m[5], "base64url").toString("utf8")) : null;
@@ -121,7 +127,9 @@ const removeConfigCopy = (dir, id) => fs.unlink(fileOf(dir, id));
 
 const isMap = (value) =>
     value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof RegExp);
-const valueAt = (node, keys) => keys.reduce((at, key) => (isMap(at) ? at[key] : undefined), node);
+// Own keys only: a character named "constructor" that a copy lacks isn't Object's inherited one.
+const valueAt = (node, keys) =>
+    keys.reduce((at, key) => (isMap(at) && Object.hasOwn(at, key) ? at[key] : undefined), node);
 // A map a page fills: its default is {} (the Wardrobe's golden food per character); each entry is a setting.
 const isPageMap = (defaults) => isMap(defaults) && !Object.keys(defaults).length;
 
@@ -216,7 +224,7 @@ function restoreSave(chosen, select, copy, now) {
             continue;
         }
         let at = save;
-        for (const key of keys.slice(0, -1)) at = at[key] ??= {};
+        for (const key of keys.slice(0, -1)) at = Object.hasOwn(at, key) ? at[key] : (at[key] = {});
         // A clone: the copy's settings are kept for the next compare, and the save puts these into the live ones.
         at[keys.at(-1)] = deepClone(valueAt(copy, keys));
     }

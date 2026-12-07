@@ -119,8 +119,11 @@ function useInstall(t, custom) {
     return dir;
 }
 
-/** Start the injector's config (as a restart would) and the Config copies routes over its live settings. */
-function start() {
+/**
+ * Start the injector's config (as a restart would) and the Config copies routes over its live settings; `game` adds to
+ * the game bridge (its settings, read by callHelper).
+ */
+function start(game = {}) {
     const logger = captureLogger();
     const config = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": logger });
     // require caches files by name; a restart is a new process.
@@ -136,6 +139,7 @@ function start() {
     const bridge = {
         isAttached: async () => true,
         updateConfig: async (cheatConfig) => (sent.push(cheatConfig), { value: "ok" }),
+        ...game,
     };
     const router = new TinyRouter();
     loadCommonJs("src/modules/server/routes/configCopies.js", {
@@ -160,10 +164,10 @@ exports.startupCheats = ["b", "c"];
 exports.cheatConfig = { nomore: { items: [/Copper/] }, unlock: { islands: "y" } };`;
 
 /** An install with NOW as config.custom.js and COPY as a copy from 10 minutes ago; returns the copy's id. */
-async function withCopy(t) {
+async function withCopy(t, game) {
     const dir = useInstall(t, NOW);
     const id = await takeConfigCopy(join(dir, "config-copies"), COPY, Date.now() - 10 * MINUTE);
-    return { dir, id, ...start() };
+    return { dir, id, ...start(game) };
 }
 const byPath = (changes) => Object.fromEntries(changes.map((change) => [change.path.join(" › "), change]));
 
@@ -310,4 +314,50 @@ test("Before 3.0 compares and restores like any copy, read as a start reads an o
     assert.equal(live.cheatConfig.unlock.islands, "old");
     const [restored] = await listConfigCopies(join(process.cwd(), "config-copies"));
     assert.deepEqual(restored.label, { kind: "restored", from: "before-3.0" });
+});
+
+test("a setting the game changed itself counts as now, for the compare and Restore all", async (t) => {
+    // In the game's console the player set the islands to the copy's: nothing is left to restore there.
+    const game = {
+        callHelper: async (name) =>
+            name === "readCheatConfig" ? { value: JSON.stringify({ unlock: { islands: "x" } }) } : { error: "no" },
+    };
+    const { id, router } = await withCopy(t, game);
+    const { changes } = (await request(router, "POST", "/api/config-copies/compare", { id })).body;
+    assert.equal(byPath(changes)["cheatConfig › unlock › islands"], undefined);
+    const all = (await restore(router, id, "all")).body;
+    assert.ok(all.ok);
+    assert.equal(
+        all.results.some((entry) => entry.path.join(" › ") === "cheatConfig › unlock › islands"),
+        false
+    );
+});
+
+test("a copy a save removes while the folder is listed is left out, not an error", async (t) => {
+    const dir = tempDir(t);
+    const id = await takeConfigCopy(dir, "exports.cheatConfig = {};", Date.now());
+    const realFs = require("fs/promises");
+    const gone = "2026-01-01T00-00-00-000Z.js"; // listed by the folder read, removed before its stat
+    const { listConfigCopies: list } = loadCommonJs("src/modules/configCopies.js", {
+        "fs/promises": { ...realFs, readdir: async (folder) => [...(await realFs.readdir(folder)), gone] },
+    });
+    assert.deepEqual(
+        (await list(dir)).map((copy) => copy.id),
+        [id]
+    );
+});
+
+test("a character named constructor that a copy lacks isn't a setting it has", () => {
+    const { diffSettings, restoreSave } = require("../src/modules/configCopies");
+    const at = (goldenfood) => ({ wide: { wardrobe: { goldenfood } } });
+    const defaults = { cheatConfig: at({}), injectorConfig: {} };
+    const copy = { cheatConfig: at({ Lumi: 3 }), injectorConfig: {}, startupCheats: [] };
+    const now = { cheatConfig: at({ constructor: 7 }), injectorConfig: {}, startupCheats: [] };
+    const changed = byPath(diffSettings(copy, now, defaults));
+    const constructor = changed["cheatConfig › wide › wardrobe › goldenfood › constructor"];
+    assert.deepEqual([constructor.copy, constructor.restorable], [undefined, false]);
+    // The copy's own constructor entry still restores, as its number.
+    const back = { cheatConfig: at({ constructor: 5 }), injectorConfig: {}, startupCheats: [] };
+    const chosen = diffSettings(back, now, defaults);
+    assert.deepEqual(restoreSave(chosen, "all", back, now).cheatConfig.wide.wardrobe.goldenfood, { constructor: 5 });
 });

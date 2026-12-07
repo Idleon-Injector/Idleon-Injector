@@ -14,6 +14,18 @@ export const DIFF_THRESHOLD = 0.001;
 const missCount = (shot) => Object.keys(shot.misses ?? {}).length;
 
 /**
+ * The area a shot is in, from its path under the width folder: one of `names` it is (or is under, or a numbered
+ * repeat of), else its first folder (a world).
+ */
+export const areaOf = (shot, names) =>
+    names.find(
+        (name) =>
+            shot === name ||
+            shot.startsWith(`${name}/`) ||
+            (/^-\d+$/.test(shot.slice(name.length)) && shot.startsWith(name))
+    ) ?? shot.split("/")[0];
+
+/**
  * Why a shot needs a look, in plain words; empty when it doesn't. A page the fake game lacks data for errors
  * because of that, so its errors aren't flagged (the summary counts it instead); its layout still is.
  */

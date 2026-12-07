@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { startFakeApi } from "./fake-api.mjs";
-import { DIFF_THRESHOLD, flagsFor, summarize } from "./report.mjs";
+import { DIFF_THRESHOLD, areaOf, flagsFor, summarize } from "./report.mjs";
 import { collectLayout, layoutBreaks } from "./layout.mjs";
 
 const require = createRequire(import.meta.url);
@@ -37,6 +37,18 @@ const WIDTHS = [
     { width: 400, height: 800 },
 ];
 const MAX_HEIGHT = 8000;
+/** The areas a menu view opens (the worlds come from the menu); History's three tabs are three areas. */
+const VIEW_AREAS = [
+    { name: "home", open: { view: "HOME" } },
+    { name: "cheats", open: { view: "CHEATS" } },
+    { name: "settings", open: { view: "CONFIG" } },
+    { name: "value-search", open: { view: "SEARCH" } },
+    { name: "devtools", open: { view: "DEVTOOLS" } },
+    { name: "account-options", open: { view: "ACCOUNT_OPTIONS" } },
+    { name: "history/changes", open: { view: "HISTORY" } },
+    { name: "history/save-copies", open: { view: "SAVE_COPIES" } },
+    { name: "history/config-copies", open: { view: "CONFIG_COPIES" } },
+];
 // ponytail: the usual install paths; CHROME_PATH covers anything else.
 const BROWSERS = [
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -238,7 +250,11 @@ async function listPngs(dir) {
                 f.endsWith(".png") &&
                 !f.startsWith("diff/") &&
                 widths.some(({ width }) => f.startsWith(`${width}/`)) &&
-                (!args.only || f.split("/")[1].includes(args.only))
+                (!args.only ||
+                    areaOf(
+                        f.slice(f.indexOf("/") + 1, -".png".length),
+                        VIEW_AREAS.map((area) => area.name)
+                    ).includes(args.only))
         )
         .map((f) => f.slice(0, -4))
         .filter((name) => !pickedShots || isPickedShot(name));
@@ -351,18 +367,7 @@ async function main() {
                     w.pages.filter((p) => picked.has(p.id)).map((p) => [w.name, ...p.path.map(slug)].join("/"))
                 );
             }
-            const areas = [
-                { name: "home", open: { view: "HOME" } },
-                { name: "cheats", open: { view: "CHEATS" } },
-                { name: "settings", open: { view: "CONFIG" } },
-                { name: "value-search", open: { view: "SEARCH" } },
-                { name: "devtools", open: { view: "DEVTOOLS" } },
-                { name: "account-options", open: { view: "ACCOUNT_OPTIONS" } },
-                { name: "history/changes", open: { view: "HISTORY" } },
-                { name: "history/save-copies", open: { view: "SAVE_COPIES" } },
-                { name: "history/config-copies", open: { view: "CONFIG_COPIES" } },
-                ...worlds,
-            ]
+            const areas = [...VIEW_AREAS, ...worlds]
                 .filter((area) => !args.only || area.name.includes(args.only))
                 .map((area) => (picked ? { ...area, pages: (area.pages ?? []).filter((p) => picked.has(p.id)) } : area))
                 .filter((area) => !picked || area.pages.length);

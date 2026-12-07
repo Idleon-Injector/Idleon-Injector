@@ -1,10 +1,15 @@
 // The fake API behind the page screenshots answers every route the WebUI calls, from the fake game's data.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { request } from "../known-bugs/index.mjs";
 import { createFakeApi } from "./fake-api.mjs";
 import { fakeGameData } from "./fake-game-data.mjs";
+
+const { takeConfigCopy } = createRequire(import.meta.url)("../../src/modules/configCopies.js");
 
 const { router, game } = await createFakeApi();
 
@@ -42,7 +47,7 @@ const EXAMPLES = {
     // The fake install has no config copies yet.
     "/config-copies": ["GET"],
     "/config-copies/compare": ["POST", { id: "2026-11-20T00-00-00-000Z" }, 404],
-    "/config-copies/restore": ["POST", { id: "2026-11-20T00-00-00-000Z", select: "all" }, 404],
+    "/config-copies/restore": ["POST", { id: "2026-11-20T00-00-00-000Z", select: "all" }, 400],
     "/changes": ["GET"],
     "/changes/undone": ["POST", { id: "no-such-action", indexes: [0] }, 404],
     // Pictures only come from the real game on the player's PC: the fake one has none.
@@ -112,4 +117,16 @@ test("a level a test gives the fake game doesn't carry into the next fixture", (
     const start = first.gga.Summon[0][0];
     first.gga.Summon[0][0] = start + 5; // a summoning upgrade levelled in one test
     assert.equal(fakeGameData().gga.Summon[0][0], start);
+});
+
+test("the fake shows config copies but never restores one: no copy before, no file written", async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "fake-config-copies-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const copies = join(dir, "config-copies");
+    const id = await takeConfigCopy(copies, 'exports.cheatConfig = { unlock: { islands: "x" } };', Date.now());
+    const fake = await createFakeApi(undefined, { configCopiesDir: copies });
+    const restore = await request(fake.router, "POST", "/api/config-copies/restore", { id, select: "all" });
+    assert.equal(restore.statusCode, 400);
+    assert.deepEqual(readdirSync(copies), [`${id}.js`]);
+    assert.deepEqual(readdirSync(dir), ["config-copies"]);
 });
