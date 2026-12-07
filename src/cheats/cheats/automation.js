@@ -50,7 +50,10 @@ defineCheat({
             message:
                 "buy switched-on Royal Armory upgrades with royal resources and roll switched-on statues with parchments",
         },
-        { name: "traps", message: "claim done critter traps with Eagle Eye while a Wind Walker is in play" },
+        {
+            name: "traps",
+            message: "claim done critter traps with Eagle Eye while a Hunter, Beast Master or Wind Walker is in play",
+        },
     ],
     config: {
         // On: switching Pets on pulls the daily free pet, which is what it's for.

@@ -1,4 +1,4 @@
-// Automation, Classes › Critter Traps: "automation traps" casts Eagle Eye (talent 310) on a Wind Walker (class 29)
+// Automation, Classes › Critter Traps: "automation traps" casts Eagle Eye (talent 310) on a Hunter, Beast Master or Wind Walker (class 21, 25, 29)
 // who knows it, once enough traps are done, then claims every done trap of every character from the trap menu the
 // cast opens, by its "g" + (8 × character + slot) click, with the menu's delete mode off. Nothing is cast in a
 // dungeon, while dead, with a menu open, on cooldown or without the mana.
@@ -112,10 +112,20 @@ test("a Wind Walker casts Eagle Eye and claims every done trap of every characte
     await turnOff();
 });
 
+test("a Hunter and a Beast Master cast Eagle Eye too: it is a Hunter talent", async () => {
+    for (const characterClass of [21, 25]) {
+        setGame({ characterClass });
+        await turnOn();
+        tick();
+        assert.equal(gga.AttackSelected, 310, `class ${characterClass} selects Eagle Eye`);
+        await turnOff();
+    }
+});
+
 test("other classes, an unlearned Eagle Eye, dungeons and death cast nothing", async () => {
     for (const [game, status] of [
-        [{ characterClass: 25 }, "Waiting for a Wind Walker in play"],
-        [{ eagleEye: 0 }, "Waiting for this Wind Walker to learn Eagle Eye"],
+        [{ characterClass: 19 }, "Waiting for a Hunter, Beast Master or Wind Walker in play"], // an Archer
+        [{ eagleEye: 0 }, "Waiting for this character to learn Eagle Eye"],
     ]) {
         setGame(game);
         await turnOn();

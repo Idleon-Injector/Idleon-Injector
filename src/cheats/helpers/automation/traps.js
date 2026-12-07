@@ -1,5 +1,5 @@
 /**
- * Critter Traps by Eagle Eye: while a Wind Walker who knows Eagle Eye is in play, it casts Eagle Eye once enough traps
+ * Critter Traps by Eagle Eye: while a Hunter, Beast Master or Wind Walker who knows Eagle Eye is in play, it casts Eagle Eye once enough traps
  * are done, then claims every done trap of every character from the trap menu the cast opens, as clicking each trap
  * there does. A claimed trap stays placed and starts again; its critters drop at the player.
  *
@@ -12,7 +12,8 @@ import { events, gga } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
 import { inMap } from "./engine.js";
 
-const WIND_WALKER = 29; // ClassNames[29]
+// Eagle Eye is a Hunter talent, so the classes after it have it too: Hunter, Beast Master, Wind Walker (ClassNames).
+const EAGLE_EYE_CLASSES = [21, 25, 29];
 const EAGLE_EYE = 310; // TalentIconNames[310]
 const TRAP_MENU = 32;
 // Seconds the menu gets to open after the cast; it opens on the next frame, so missing it means the cast didn't land.
@@ -42,8 +43,9 @@ function traps() {
 /** Why nothing can be cast or claimed now, or null. */
 function blocker() {
     if (!inMap()) return "Waiting for a character to be in game";
-    if (Number(gga.CharacterClass) !== WIND_WALKER) return "Waiting for a Wind Walker in play";
-    if (!(Number(gga.SkillLevels[EAGLE_EYE]) > 0)) return "Waiting for this Wind Walker to learn Eagle Eye";
+    if (!EAGLE_EYE_CLASSES.includes(Number(gga.CharacterClass)))
+        return "Waiting for a Hunter, Beast Master or Wind Walker in play";
+    if (!(Number(gga.SkillLevels[EAGLE_EYE]) > 0)) return "Waiting for this character to learn Eagle Eye";
     // The skill bar casts Eagle Eye nowhere in a dungeon.
     if (events(345)._customBlock_Dungon() !== -1) return "Paused in a dungeon";
     const name = gga.UserInfo[0];

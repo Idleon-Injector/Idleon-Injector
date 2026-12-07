@@ -1,5 +1,6 @@
 /**
- * Critter Traps automation: while "automation traps" is on and a Wind Walker who knows Eagle Eye is in play, Eagle
+ * Critter Traps automation: while "automation traps" is on and a Hunter, Beast Master or Wind Walker who knows
+ * Eagle Eye is in play, Eagle
  * Eye is cast once enough traps are done, and every done trap of every character is claimed from the menu it opens.
  */
 
