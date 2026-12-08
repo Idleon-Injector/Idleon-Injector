@@ -44,6 +44,7 @@ const held = (i) => Number(gga.Holes[9][i] ?? 0);
 
 let bought = 0; // levels bought since the automation turned on
 let claimed = 0; // full stacks claimed since then
+let losing = []; // the coins whose full stacks are left, last tick
 
 // The Fountain is cavern 15, owned once the explorer villager has opened 16 caverns.
 const unlocked = () => holes("CavernsOwned", 0, 0) > FOUNTAIN;
@@ -236,13 +237,25 @@ export const fountain = masterclass({
 export const startFountain = () => {
     bought = 0;
     claimed = 0;
+    losing = [];
 };
 
-/** One tick: claim every full stack, then buy with what that brought. */
+/**
+ * One tick: claim every full stack, then buy with what that brought. A stack with a coin worth less than 0 is left: a
+ * coin's value is 1 + its LUCKY coins (Holes[30], -1 until the first) times the LUCKY bonus, so once Skilluck takes that
+ * bonus past 100%, a coin with no LUCKY coin yet is worth less than 0 and claiming it takes those coins away.
+ */
 export function runFountain() {
     if (!inMap() || paused()) return;
     const { spaces, size } = stacks();
-    for (let s = 0; s < spaces; s++) if (gga.Holes[29][s].length >= size) claim(s);
+    const left = new Set();
+    for (let s = 0; s < spaces; s++) {
+        if (gga.Holes[29][s].length < size) continue;
+        const below = gga.Holes[29][s].filter((coin) => holes2("Fount_CurrencyTotValue", Number(coin), 0) < 0);
+        if (below.length) below.forEach((coin) => left.add(COINS[coin]));
+        else claim(s);
+    }
+    losing = [...left];
     fountain.run();
 }
 
@@ -256,7 +269,10 @@ export function fountainStatus() {
         bought && (bought === 1 ? "1 level bought" : `${bought} levels bought`),
         claimed && (claimed === 1 ? "1 full stack claimed" : `${claimed} full stacks claimed`),
     ].filter(Boolean);
-    return done.length ? `${buying}; ${done.join(", ")} since it started` : buying;
+    const status = done.length ? `${buying}; ${done.join(", ")} since it started` : buying;
+    return losing.length
+        ? `${status}. Full ${losing.join(" and ")} stacks are left: worth less than 0 until a LUCKY one`
+        : status;
 }
 
 /** For Automation › Fountain: why it waits, the coins (held, what each saves for), the stacks and every upgrade. */

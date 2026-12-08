@@ -22,6 +22,7 @@ let lists;
 let caverns; // CavernsOwned: the Fountain is cavern 15
 let stackBonus; // B_UPG 95: % more per coin in the stack
 let luckyChance;
+let values; // Fount_CurrencyTotValue per coin, where it isn't 10 * (coin + 1)
 const recounts = [];
 const cavernEvents = []; // the cavern menu events the automation ran ("e3", "d")
 const rolls = []; // the next randomFloat() results; 0.99 once they run out (no luck)
@@ -82,6 +83,7 @@ const setFountain = () => {
     caverns = 16;
     stackBonus = 0;
     luckyChance = 0;
+    values = {};
     recounts.length = 0;
     rolls.length = 0;
     cavernEvents.length = 0;
@@ -130,7 +132,7 @@ const setFountain = () => {
         if (kind === "FountainBar_REQ") return 100;
         if (kind === "FountainBar_Speed") return 2;
         if (kind === "FountainBar_ActiveSpdMulti") return 1.25;
-        if (kind === "Fount_CurrencyTotValue") return 10 * (a + 1);
+        if (kind === "Fount_CurrencyTotValue") return values[a] ?? 10 * (a + 1);
         if (kind === "Fount_RoyalMulti") return 5;
         if (kind === "Fount_LuckyCoinChance") return luckyChance;
         return 0;
@@ -358,6 +360,33 @@ test("it claims every full stack the way a click does and leaves the rest", asyn
     );
     assert.deepEqual([gga.Holes[34][1], gga.Holes[34][2]], [1, 0], "a claimed stack loses its crown");
     assert.equal(gga.Holes[9][GOLD], 0, "the partial stack stays");
+});
+
+test("a full stack with a coin worth less than 0 is left, and the status says which", async () => {
+    // Skilluck past +100% with no LUCKY silver coin yet: silver is worth less than 0, and a claim would take silver away.
+    setFountain();
+    values[1] = -12.5;
+    gga.Holes[9][SILVER] = 93;
+    gga.Holes[29][0] = [1, 1, 1];
+    gga.Holes[29][1] = [0, 1, 0]; // one silver among bronze
+    gga.Holes[29][2] = [0, 0, 0];
+    setPicks([]);
+    await cheat("automation fountain", true);
+    mock.timers.tick(1000);
+    assert.equal(gga.Holes[9][SILVER], 93, "no silver taken");
+    assert.deepEqual(gga.Holes[29][0], [1, 1, 1]);
+    assert.deepEqual(gga.Holes[29][1], [0, 1, 0]);
+    assert.equal(gga.Holes[9][BRONZE], 30, "the bronze stack is claimed");
+    assert.equal(
+        fountain().status,
+        "No upgrade is switched on; 1 full stack claimed since it started. Full silver stacks are left: worth less than 0 until a LUCKY one"
+    );
+    // A LUCKY silver coin makes silver worth something again: its stacks are claimed and the note goes.
+    values[1] = 7.5;
+    mock.timers.tick(1000);
+    assert.equal(gga.Holes[9][SILVER], 93 + 3 * 7.5 + 7.5);
+    assert.equal(fountain().status, "No upgrade is switched on; 3 full stacks claimed since it started");
+    await cheat("automation fountain", false);
 });
 
 test("claimed coins pay for buys in the same tick, and the status counts both", async () => {
