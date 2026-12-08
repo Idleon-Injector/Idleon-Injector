@@ -70,6 +70,34 @@ test("a pet-token pick keeps the token's bonus, even when the config lists it", 
     set("w1.companion", false);
 });
 
+// A fight asks the two readers tens of thousands of times: one Void Radius cast on a full map, about 40,000. Parsing the
+// list and the token picks on every ask made each cast and every frame of a fight lag with a long list (3.0.0 to
+// 3.0.3). Counts work, not time.
+test("the list and the token picks are read once per value, not on every ask", () => {
+    set("w1.companion");
+    cheatConfig.w1.companion.companions = Array.from({ length: 180 }, (_, id) => id).join(",");
+    gga.OptionsListAccount[606] = "2,3";
+    const split = String.prototype.split;
+    let splits = 0;
+    String.prototype.split = function (...args) {
+        splits++;
+        return Reflect.apply(split, this, args);
+    };
+    try {
+        for (let ask = 0; ask < 1000; ask++) (bonus(ask % 4), plus(ask % 4));
+    } finally {
+        String.prototype.split = split;
+    }
+    assert.ok(splits < 200, `${splits} splits for 2000 asks`);
+    assert.deepEqual([bonus(1), plus(1), bonus(2), plus(2)], [35, 1, 0, 0]);
+    // A new value is read again.
+    gga.OptionsListAccount[606] = 0;
+    cheatConfig.w1.companion.companions = "2:0";
+    assert.deepEqual([bonus(1), plus(1), bonus(2), plus(2)], [25, 0, 5, 0]);
+    cheatConfig.w1.companion.companions = "";
+    set("w1.companion", false);
+});
+
 test("the game's own exceptions: no pet 918, and pet 0 only from Lv0[14] 2", () => {
     set("w1.companion");
     assert.equal(bonus(918), 0);
