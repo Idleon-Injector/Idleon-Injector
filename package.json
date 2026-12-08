@@ -1,6 +1,6 @@
 {
     "name": "idleon-injector-ui",
-    "version": "3.0.2",
+    "version": "3.0.3",
     "description": "A cheat injector for Legends of Idleon",
     "main": "src/main.js",
     "bin": "src/main.js",
