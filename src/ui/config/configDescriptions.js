@@ -24,6 +24,9 @@ export const configDescriptions = {
         'Automation: where Summoning Autoplay places units. "smart": on the enemies, the nearest first; "board": every row in turn; "top" or "bottom": always that row. Gambit always plays "smart".',
     "cheatConfig.automation.summonPlayBleed":
         "Automation: Summoning Autoplay first places units only along the top lane, letting enemies hit your base until those near it could bring it to 1 HP (half in Gambit, not in Bishop), for up to 60 s, as Seeing Red raises the damage of units placed after, then plays as usual.",
+    "cheatConfig.automation.gamingLoopDelayMin": "Automation: Gaming Loop's shortest pause after a press, in ms.",
+    "cheatConfig.automation.gamingLoopDelayMax":
+        "Automation: Gaming Loop's longest usual pause after a press, in ms; now and then it pauses up to 1.5 s longer.",
     "cheatConfig.automation.shops":
         'Automation: town shop items to buy, { id: "shop:item", on, stopAt }; stopAt is how many the chest should hold.',
     "cheatConfig.automation.gemshop":
