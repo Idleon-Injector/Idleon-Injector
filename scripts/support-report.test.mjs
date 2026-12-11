@@ -80,6 +80,23 @@ test("problems come first, and names, the guild, the user and user folders never
     assert.match(text, /\/home\/<user>\/x/);
 });
 
+test("user folders with spaces, short user names and failure texts are scrubbed too", () => {
+    const text = report.buildReport(
+        base({
+            user: "Li",
+            errors: [
+                { time: 0, text: "Error at C:\\Users\\John Smith\\AppData\\N.js", frame: "", count: 1 },
+                { time: 0, text: "Error at /Users/John Smith/Library/N.js, user Li", frame: "", count: 1 },
+            ],
+            saveKeys: { none: "Couldn't compare: EACCES 'C:\\Users\\John Smith\\save-copies'" },
+        })
+    );
+    for (const secret of ["John", "Smith", " Li"]) assert.ok(!text.includes(secret), secret);
+    assert.match(text, /C:\\Users\\<user>\\AppData/);
+    assert.match(text, /\/Users\/<user>\/Library/);
+    assert.match(text, /Couldn't compare: EACCES 'C:\\Users\\<user>\\save-copies'/);
+});
+
 test("a huge report stays under 8,000 characters and keeps its problems first", () => {
     const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
     const text = report.buildReport(

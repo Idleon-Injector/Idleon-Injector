@@ -74,14 +74,18 @@ export const Support = () => {
             "aria-busy": () => String(building.val),
             onclick: async () => {
                 if (building.val) return;
+                const pressedWithFocus = document.activeElement === copyButton;
                 copySaid.clear();
                 clearTimeout(copiedTimer);
                 copied.val = false;
                 const made = await build(copySaid.say);
                 if (made === null) return;
+                const had = document.activeElement;
                 const ok = await copyText(made);
-                // The old way's hidden field took focus; give it back to the button for keyboard players.
-                copyButton.focus({ preventScroll: true });
+                // The old way's hidden field takes focus and leaves it on nothing: give it back, to the button when the
+                // button lost it while greyed. Focus the player moved elsewhere meanwhile stays there.
+                if (document.activeElement === document.body)
+                    (had === document.body && pressedWithFocus ? copyButton : had)?.focus({ preventScroll: true });
                 if (!ok) return copySaid.say("failed", "Couldn't copy. Try again.");
                 copied.val = true;
                 replay(copyButton, "confirmed");
@@ -118,10 +122,12 @@ export const Support = () => {
             class: "support-peek",
             "aria-expanded": () => String(open.val),
             "aria-controls": "support-report-text",
-            // Each opening builds the report again, so it shows what a copy would paste now.
+            // Each opening builds the report again, so it shows what a copy would paste now, or why it couldn't.
             onclick: () => {
                 open.val = !open.val;
-                if (open.val && !building.val) void build(() => {});
+                if (!open.val) return;
+                text.val = "";
+                if (!building.val) void build(() => {});
             },
         },
         Icons.Chevron({ dir: "down", class: "support-peek__chevron" }),

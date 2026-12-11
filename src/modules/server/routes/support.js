@@ -35,10 +35,16 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
 
     /** Which save keys the player changed since the newest copy of the character in play, by key with a count. */
     const changedSinceCopy = async (character) => {
-        const copy = (await listCopies(dir)).find((entry) => entry.character === character && !entry.label);
+        // Copies are listed by the file name's form of the name (writeCopy in saveCopies.js).
+        const name = String(character).replace(/\W/g, "_");
+        const copy = (await listCopies(dir)).find((entry) => entry.character === name && !entry.label);
         if (!copy) return { none: "No cloud save copy yet." };
+        const before = await readCopy(dir, copy.id);
         const now = JSON.parse(await helper("readSave"));
-        const keys = diffSave(await readCopy(dir, copy.id), now)
+        // Values line up only while that character is in play (the same check as routes/saveCopies.js).
+        if (before.character !== character || now.character !== character)
+            return { none: "Character changed. Copy again." };
+        const keys = diffSave(before, now)
             .map(({ key, changes: list }) => ({ key, n: list.filter((change) => !change.onItsOwn).length }))
             .filter(({ n }) => n > 0);
         return { keys, at: copy.time };

@@ -53,9 +53,10 @@ function scrubber({ players = [], guild = null, user = "" }) {
         .sort((a, b) => b[0].length - a[0].length)
         .forEach(([name, swap]) => swaps.push([word(name), swap]));
     if (typeof guild === "string" && guild.trim().length > 1) swaps.push([word(guild.trim()), "<guild>"]);
-    swaps.push([/([a-z]:[\\/]+(?:users|documents and settings)[\\/]+)[^\\/\s"'`)]+/gi, "$1<user>"]);
-    swaps.push([/(\/(?:Users|home)\/)[^/\s"'`)]+/g, "$1<user>"]);
-    if (user && user.length > 2) swaps.push([word(user), "<user>"]);
+    // The whole folder name, spaces too ("C:\Users\John Smith"): up to the next slash, quote, bracket or line end.
+    swaps.push([/([a-z]:[\\/]+(?:users|documents and settings)[\\/]+)[^\\/\r\n"'`)]+/gi, "$1<user>"]);
+    swaps.push([/(\/(?:Users|home)\/)[^/\r\n"'`)]+/g, "$1<user>"]);
+    if (user) swaps.push([word(user), "<user>"]);
     return (text) => swaps.reduce((line, [find, swap]) => line.replace(find, swap), String(text));
 }
 
@@ -171,6 +172,7 @@ function buildReport(data) {
     ];
     for (const section of sections) {
         section.items = section.items.map((item) => cut(scrub(item)));
+        section.empty = cut(scrub(section.empty)); // a failure's text can carry a path
         section.n ??= section.items.length + (section.more ?? 0);
         section.more ??= 0;
     }

@@ -197,7 +197,23 @@ a.support-open {
         padding-left: calc(1.6em + 14px);
     }
 
+    /* A failure takes its own line under the button, so it reads in one piece. */
+    .viewport .support-steps .account-row__controls {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+
+    .support-said {
+        order: 1;
+    }
+
     .support-said:not(.said--empty) {
+        flex-basis: 100%;
+    }
+
+    .support-said:not(.said--empty),
+    .support-said .said__text {
         white-space: normal;
+        overflow-wrap: anywhere;
     }
 }

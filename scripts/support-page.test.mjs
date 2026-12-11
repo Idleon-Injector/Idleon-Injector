@@ -41,7 +41,7 @@ const classOf = (node) => String(node.attributes?.class ?? node.className ?? "")
 const byClass = (root, name) => find(root, (node) => classOf(node).split(/\s+/).includes(name))[0];
 const text = (node) =>
     typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const has = (node, name) => new RegExp(`\\b${name}\\b`).test(classOf(node));
 
 test("Copy report copies a fresh report, problems first and nothing private, and reads Copied in place", async () => {
     const page = Support();
@@ -70,8 +70,7 @@ test("Copy report copies a fresh report, problems first and nothing private, and
     assert.match(clipboard.text, /! ItemQuantity\[1\] has a fraction/);
     for (const secret of ["Bobby", "Al_ice", "Cozy Club"]) assert.ok(!clipboard.text.includes(secret), secret);
     assert.ok(clipboard.text.length <= 8000);
-    await settle();
-    assert.match(classOf(copy), /is-copied/);
+    await until(() => has(copy, "is-copied"), "Copied");
     assert.equal(copy.attributes.disabled, false);
 });
 
@@ -80,14 +79,12 @@ test("a refused copy says so beside the button, and the next good one clears it"
     const copy = byClass(page, "support-copy");
     clipboard.refuse = true;
     await copy.listeners.click({});
-    await settle();
-    assert.match(text(byClass(page, "support-said")), /Couldn't copy\. Try again\./);
-    assert.doesNotMatch(classOf(copy), /is-copied/);
+    await until(() => /Couldn't copy\. Try again\./.test(text(byClass(page, "support-said"))), "the failure");
+    assert.ok(!has(copy, "is-copied"));
     clipboard.refuse = false;
     await copy.listeners.click({});
-    await settle();
+    await until(() => has(copy, "is-copied"), "Copied");
     assert.doesNotMatch(text(byClass(page, "support-said")), /Couldn't copy/);
-    assert.match(classOf(copy), /is-copied/);
 });
 
 test("presses while the report builds don't start another", async () => {
@@ -103,7 +100,6 @@ test("presses while the report builds don't start another", async () => {
     copy.listeners.click({});
     copy.listeners.click({});
     await first;
-    await settle();
     assert.equal(asked.length, 1);
     router.get("/api/support-report", real);
 });
@@ -114,18 +110,18 @@ test("See what's in it is closed by default and opens the exact text", async () 
     const fold = byClass(page, "support-report");
     assert.equal(peek.attributes["aria-expanded"], "false");
     assert.equal(fold.attributes.hidden, true);
+    const shown = () => {
+        const report = byClass(page, "support-report__text");
+        return report ? text(report) : "";
+    };
     await peek.listeners.click({});
-    await settle();
-    assert.equal(peek.attributes["aria-expanded"], "true");
-    assert.equal(fold.attributes.hidden, false);
-    const shown = text(byClass(page, "support-report__text"));
-    assert.match(shown, /^lumbot help report v1\n/);
+    await until(() => fold.attributes.hidden === false && peek.attributes["aria-expanded"] === "true", "the fold");
+    await until(() => /^lumbot help report v1\n/.test(shown()), "the report");
+    clipboard.text = null;
     await byClass(page, "support-copy").listeners.click({});
-    await settle();
-    assert.equal(text(byClass(page, "support-report__text")), clipboard.text, "it shows what was copied");
+    await until(() => clipboard.text && shown() === clipboard.text, "it shows what was copied");
     await peek.listeners.click({});
-    await settle();
-    assert.equal(fold.attributes.hidden, true);
+    await until(() => fold.attributes.hidden === true, "the fold to close");
 });
 
 test("a report the server can't make says so at the button", async () => {
@@ -133,7 +129,23 @@ test("a report the server can't make says so at the button", async () => {
     router.get("/api/support-report", (req, res) => res.status(500).json({ error: "boom" }));
     const page = Support();
     await byClass(page, "support-copy").listeners.click({});
-    await settle();
-    assert.match(text(byClass(page, "support-said")), /Couldn't make the report\. Try again\./);
+    await until(
+        () => /Couldn't make the report\. Try again\./.test(text(byClass(page, "support-said"))),
+        "the failure"
+    );
+    router.get("/api/support-report", real);
+});
+
+test("opening the fold again when the report fails says so, not the old report", async () => {
+    const real = router.routes.GET.get("/api/support-report");
+    const page = Support();
+    const peek = byClass(page, "support-peek");
+    await peek.listeners.click({});
+    await until(() => byClass(page, "support-report__text"), "the report");
+    await peek.listeners.click({});
+    router.get("/api/support-report", (req, res) => res.status(500).json({ error: "boom" }));
+    await peek.listeners.click({});
+    await until(() => /Couldn't make the report/.test(text(byClass(page, "support-report"))), "the failure");
+    assert.equal(byClass(page, "support-report__text"), undefined);
     router.get("/api/support-report", real);
 });
