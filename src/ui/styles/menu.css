@@ -262,8 +262,8 @@
 
 /* --- NARROW: the in-game overlay --- */
 @media (max-width: 760px) {
-    .sidebar-toggle,
-    .sidebar-collapsed .sidebar-foot {
+    /* The game's menu has no expand; its rail keeps Support at the bottom (#411). */
+    .sidebar-toggle {
         display: none;
     }
 

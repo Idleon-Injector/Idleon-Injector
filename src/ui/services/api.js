@@ -616,3 +616,8 @@ export async function markChangesUndone(id, indexes) {
         body: JSON.stringify({ id, indexes }),
     });
 }
+
+/** The help report's text (#411), built fresh: it reads the whole save, so it may take longer than a page's read. */
+export async function fetchSupportReport() {
+    return _request("/support-report", {}, { timeoutMs: 30000 });
+}

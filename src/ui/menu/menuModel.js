@@ -382,6 +382,13 @@ export const searchEntries = (tree) => {
             });
         }
     }
+    // Support sits on the sidebar's last line and the rail's bottom, not in a list (#411).
+    out.push({
+        label: "Support",
+        where: "",
+        words: ["Help", "Help report", "lumbot", "Bug", "Broken"],
+        target: { view: "SUPPORT" },
+    });
     return out;
 };
 

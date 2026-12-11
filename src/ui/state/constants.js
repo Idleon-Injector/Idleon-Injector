@@ -56,6 +56,11 @@ export const VIEWS = {
         label: "CONFIG HISTORY",
         sidebarLabel: "CONFIG HISTORY",
     },
+    SUPPORT: {
+        id: "support-tab",
+        label: "SUPPORT",
+        sidebarLabel: "SUPPORT",
+    },
 };
 
 export const IS_ELECTRON = /electron/i.test(navigator.userAgent);

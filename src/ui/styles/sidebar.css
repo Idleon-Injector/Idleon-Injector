@@ -315,8 +315,8 @@
     display: none;
 }
 
-/* The last line: GitHub, Discord and Keys at the left (the GitHub mark under the status dot), the collapse chevron at
-   the right. Keys leads with its icon, so its pill is a little shorter on that side. */
+/* The last line: GitHub, Discord, Keys (its key rows, the list on hover) and Support at the left (the GitHub mark under
+   the status dot), the collapse chevron at the right. Support is the line's one word (#411). */
 .sidebar-foot {
     display: flex;
     align-items: center;
@@ -328,8 +328,22 @@
     margin-left: -6px;
 }
 
-.system-keys-button.btn-sm {
-    padding-left: 10px;
+/* Support: a quiet pill like the links around it; open, it takes the sidebar's where-you-are material. Its speech
+   bubble shows only in the rail. */
+.sidebar-foot .system-support-button {
+    margin-left: 4px;
+    text-transform: none;
+}
+.system-support-button__icon {
+    display: none;
+}
+.sidebar-foot .system-support-button.is-on {
+    color: #ffffff;
+    background: var(--c-here);
+    box-shadow:
+        inset 0 0 0 1px var(--c-border),
+        0 1px 0 rgba(0, 0, 0, 0.45),
+        0 6px 14px -8px rgba(0, 0, 0, 0.8);
 }
 
 .sidebar-collapsed .system-shortcuts-button {
@@ -421,8 +435,47 @@
     background: #19172b;
 }
 .sidebar-collapsed .sidebar-foot {
+    flex-direction: column;
+    gap: 2px;
     margin-top: 2px;
     padding: 0;
+}
+/* Support in the rail: its speech bubble as one more entry, over expand; the word stays for screen readers. */
+.sidebar-collapsed .sidebar-foot .system-support-button {
+    justify-content: center;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border-radius: 10px;
+    transition:
+        background-color 150ms var(--ease-soft),
+        color 150ms var(--ease-soft);
+}
+.sidebar-collapsed .system-support-button__icon {
+    display: flex;
+    color: var(--c-text-faint);
+}
+.sidebar-collapsed .system-support-button__icon svg {
+    width: 18px;
+    height: 18px;
+}
+.sidebar-collapsed .system-support-button__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.sidebar-collapsed .sidebar-foot .system-support-button:hover {
+    background: #19172b;
+}
+.sidebar-collapsed .system-support-button:hover .system-support-button__icon {
+    color: var(--c-text-main);
+}
+.sidebar-collapsed .system-support-button.is-on .system-support-button__icon {
+    color: var(--c-accent);
 }
 .sidebar-collapsed .system-status.is-online + .sidebar-foot {
     margin-top: auto;
