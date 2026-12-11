@@ -405,7 +405,8 @@ export const Sidebar = () => {
         MenuNav(),
         SystemStatus(),
 
-        // GitHub, Discord and Keys share the last line with the collapse chevron; the rail keeps only the chevron.
+        // GitHub, Discord, Keys and Support share the last line with the collapse chevron. The rail keeps Support (its
+        // speech bubble) and the chevron; the game's narrow menu only Support (#411).
         div(
             { class: "sidebar-foot" },
             FootLink({
@@ -424,16 +425,34 @@ export const Sidebar = () => {
                 button(
                     {
                         type: "button",
-                        class: "btn-quiet btn-sm system-shortcuts-button system-keys-button",
+                        class: "btn-quiet btn-icon btn-sm system-shortcuts-button system-keys-button",
                         "aria-label": "Keys: keyboard shortcuts",
                     },
-                    Icons.Keys(),
-                    "Keys"
+                    Icons.Keys()
                 ),
                 SHORTCUTS_TOOLTIP_TEXT,
                 "right",
                 () => !isRail(),
                 true
+            ),
+            withTooltip(
+                button(
+                    {
+                        type: "button",
+                        class: () =>
+                            `btn-quiet btn-sm system-support-button ${store.app.activeTab === VIEWS.SUPPORT.id ? "is-on" : ""}`,
+                        "aria-current": () => (store.app.activeTab === VIEWS.SUPPORT.id ? "page" : "false"),
+                        onclick: () => store.openMenu({ view: "SUPPORT" }),
+                    },
+                    span(
+                        { class: "system-support-button__icon", "aria-hidden": "true" },
+                        Icons.System({ name: "Support" })
+                    ),
+                    span({ class: "system-support-button__word" }, "Support")
+                ),
+                "Support",
+                "right",
+                isRail
             ),
             withTooltip(
                 button(

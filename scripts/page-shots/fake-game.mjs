@@ -31,7 +31,7 @@ export async function createFakeGame(fixture = fakeGameData()) {
     const { getGgaKeys, searchGga } = await importRepo("src/cheats/api/search.js");
     const { getBundleCatalog } = await importRepo("src/cheats/helpers/bundles.js");
     const { getHookFailures } = await importRepo("src/cheats/core/hooks.js");
-    const { readSave, takeSaveCopy } = await importRepo("src/cheats/core/saveCopy.js");
+    const { checkSave, readSave, takeSaveCopy } = await importRepo("src/cheats/core/saveCopy.js");
     const { runCheat } = await importRepo("src/cheats/core/registration.js");
 
     const gga = fixture.gga;
@@ -110,6 +110,7 @@ export async function createFakeGame(fixture = fakeGameData()) {
         getHookFailures,
         readSave,
         takeSaveCopy,
+        checkSave,
         cheatStateList: () => structuredClone(fixture.cheatStates ?? {}),
         // Cheats answer without running, but for the ones that only read, which a page shows: Sushi's status says its
         // board is closed, as the game would. A switch is remembered ("godlike food" on), so the menu shows it as left.

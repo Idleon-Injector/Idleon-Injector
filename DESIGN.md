@@ -165,7 +165,7 @@ The WebUI has fourteen icons: the eight below from the concept board, and six dr
 (chevron, star, copy, arrow, pin, key rows). Everywhere else it uses words, or nothing:
 
 - a button that only had an icon has a word now (Edit, Watch, Keys, Refresh, Remove);
-- Keys shows the key rows before its word (Lumi, 2026-12-02);
+- Keys shows only its key rows now, its list as the hover label (Lumi, 2026-12-11, #411: Support took the word);
 - an empty or failed list is text only (`EmptyState`), and a failure leads its title with the warning mark;
 - the brand marks (the logo, GitHub, Discord) and the game's own marks on two game pages (Crown on Rat King, CardTier
   on Card Search) keep their drawings. Discord's mark comes from simple-icons, at a fixed version.
@@ -276,9 +276,16 @@ game's.
   hairline. The status shows there only when something is wrong. A world's code rests in a calmer tone of its colour
   (`--c-world-w1-rest` and on, one lightness and chroma for all seven) and takes its full colour when pointed at or
   where you are.
-- **The sidebar's last line** (Lumi, 2026-12-02): the GitHub mark, Discord's mark right beside it, Keys with its key
-  rows, and the collapse chevron at the right. Each link opens through the injector in the desktop app and says its own
-  failure at the link. The rail keeps only the chevron.
+- **The sidebar's last line** (Lumi, 2026-12-02; Support 2026-12-11, #411): the GitHub mark, Discord's mark right
+  beside it, Keys as its key rows alone (the list as its hover label), then **Support**, the line's one word, and the
+  collapse chevron at the right. Each link opens through the injector in the desktop app and says its own failure at
+  the link. The rail keeps Support, as a speech bubble with "Support" as its hover label, over the chevron; the game's
+  narrow menu has no chevron, so Support is always its last entry. Search finds Support too.
+- **Support** (#411) is a page in the normal frame: "Something broke? lumbot can look at it." and three numbered steps
+  (Copy report, the page's one main button; Open Discord to #ask-lumbot; paste in your lumbot thread). The report is
+  folded away under one small "See what's in it" line, closed by default, because shown in full it scares a new player.
+  Copy report builds a fresh report on each press; it greys while it builds, reads "✓ Copied" in place, and a failed
+  copy says "Couldn't copy. Try again." beside it.
 - **Hover labels** only where there are no words: the icon rail's codes and drawings, an icon-only button, the Keys
   list, and a question or refusal said at the control ("Click again to …"). A small rounded surface one step up, in
   normal case, no edge. A label the pointer gets also shows on keyboard focus.

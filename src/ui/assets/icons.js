@@ -569,6 +569,11 @@ const SYSTEM_ICONS = {
     "Value Search": [[10.5, 10.5, 6.5], "M15.3 15.3 20 20", "M8 9.3h5M8 11.7h5"],
     // DevTools: code brackets around a slash, their corners soft.
     DevTools: ["M8 7.5 4.6 10.9Q3.5 12 4.6 13.1L8 16.5", "M16 7.5l3.4 3.4q1.1 1.1 0 2.2L16 16.5", "M13.5 5.5l-3 13"],
+    // Support: a speech bubble with two lines of words, its tail at the lower left.
+    Support: [
+        "M6.5 4.5h11A2.5 2.5 0 0 1 20 7v7.5a2.5 2.5 0 0 1-2.5 2.5h-4.9l-4.1 3.1V17h-2A2.5 2.5 0 0 1 4 14.5V7a2.5 2.5 0 0 1 2.5-2.5z",
+        "M8.5 9.3h7M8.5 12.7h4.2",
+    ],
     // History's Changes: a timeline, each change a dot with its line.
     Changes: [
         [6.5, 6.5, 1.8],

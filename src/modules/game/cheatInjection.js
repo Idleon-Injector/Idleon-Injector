@@ -12,6 +12,7 @@ const { getRuntimePath } = require("../utils/runtimePaths");
 const { objToString } = require("../utils/helpers");
 const { gameKey } = require("../server/wsServer");
 const { createLogger } = require("../utils/logger");
+const { noteGameError } = require("../supportReport");
 
 const log = createLogger("Injection");
 
@@ -48,8 +49,22 @@ async function setupIntercept(hook, config, startupCheats, cheatConfig, cdpPort)
     await Network.setCacheDisabled({ cacheDisabled: true });
 
     await Page.setBypassCSP({ enabled: true });
+    // The game's red lines (its uncaught errors and console.error calls) go in the help report, with their top frame.
+    // A frame names the script only, not its folder, so no user path comes along.
+    const frameOf = (frame) =>
+        frame &&
+        `${frame.functionName || "(anonymous)"} (${String(frame.url).split(/[\\/]/).pop()}:${frame.lineNumber + 1}:${frame.columnNumber + 1})`;
     Runtime.consoleAPICalled((entry) => {
         log.debug(entry.args.map((arg) => arg.value).join(" "));
+        if (entry.type === "error")
+            noteGameError(
+                entry.args.map((arg) => arg.value ?? arg.description ?? arg.type).join(" "),
+                frameOf(entry.stackTrace?.callFrames?.[0])
+            );
+    });
+    Runtime.exceptionThrown(({ exceptionDetails: details }) => {
+        const frame = details.stackTrace?.callFrames?.[0] ?? (details.url ? details : null);
+        noteGameError(details.exception?.description ?? details.text, frameOf(frame) ?? "");
     });
 
     await Promise.all([Runtime.enable(), Page.enable(), Network.enable(), DOM.enable()]);

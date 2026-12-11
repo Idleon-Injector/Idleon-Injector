@@ -46,6 +46,7 @@ const EXAMPLES = {
     "/save-copies/since": ["POST", { ids: ["2026-11-20T00-00-00-000Z_Lumi_Main"] }],
     // The fake install has no config copies yet.
     "/config-history": ["GET"],
+    "/support-report": ["GET"],
     "/config-history/undo": ["POST", { id: "2026-11-20T00-00-00-000Z" }, 400],
     "/changes": ["GET"],
     "/changes/undone": ["POST", { id: "no-such-action", indexes: [0] }, 404],

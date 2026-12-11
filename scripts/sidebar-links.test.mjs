@@ -61,8 +61,22 @@ test("Discord opens through the injector beside GitHub, and each link says only 
     assert.doesNotMatch(classOf(link("discord")), /is-failed/);
 });
 
-test("Keys shows its key-rows icon before its word", () => {
-    const keys = find(Sidebar(), (node) => classOf(node).includes("system-keys-button"))[0];
+test("Keys is its key rows alone, and Support is the last line's one word, before the chevron (#411)", () => {
+    const foot = find(Sidebar(), (node) => classOf(node).includes("sidebar-foot"))[0];
+    const keys = find(foot, (node) => classOf(node).includes("system-keys-button"))[0];
+    assert.equal(keys.childNodes.length, 1);
     assert.equal(keys.childNodes[0].nodeName, "svg");
-    assert.equal(keys.childNodes[1].data ?? keys.childNodes[1], "Keys");
+    assert.equal(keys.attributes["aria-label"], "Keys: keyboard shortcuts");
+    const names = foot.children.map(
+        (node) => classOf(node).match(/system-(?!shortcuts)\w+-(?:link|button)|sidebar-toggle/)?.[0]
+    );
+    assert.deepEqual(names, [
+        "system-github-link",
+        "system-discord-link",
+        "system-keys-button",
+        "system-support-button",
+        "sidebar-toggle",
+    ]);
+    const word = find(foot.children[3], (node) => classOf(node).includes("system-support-button__word"))[0];
+    assert.equal(word.childNodes[0].data ?? word.childNodes[0], "Support");
 });
