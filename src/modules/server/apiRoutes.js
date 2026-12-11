@@ -11,6 +11,7 @@ const { setupUpdateRoutes } = require("./routes/updates");
 const { setupSaveCopyRoutes } = require("./routes/saveCopies");
 const { setupConfigHistoryRoutes } = require("./routes/configHistory");
 const { setupChangeRoutes } = require("./routes/changes");
+const { setupSupportRoutes } = require("./routes/support");
 const { gameClosed } = require("./wsServer");
 
 const log = createLogger("API");
@@ -39,7 +40,7 @@ function setupApiRoutes(app, context, client, config) {
     setupConfigRoutes(app, gameBridge, config);
     const saveCopies = setupSaveCopyRoutes(app, gameBridge, config.saveCopiesDir);
     setupConfigHistoryRoutes(app, gameBridge, config, config.configCopiesDir);
-    setupChangeRoutes(app);
+    setupSupportRoutes(app, gameBridge, config, setupChangeRoutes(app));
 
     // Nothing re-attaches after the game closes, so the status stays "game closed" until a restart.
     let gameOpen = true;

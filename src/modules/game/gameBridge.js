@@ -1,4 +1,5 @@
 const { objToString } = require("../utils/helpers");
+const { noteCommand } = require("../supportReport");
 
 /** Own argument encoding, context binding, and CDP result decoding for game helpers. */
 function createGameBridge(runtime, context) {
@@ -42,6 +43,8 @@ function createGameBridge(runtime, context) {
 
         /** Run a cheat; `on` sets a toggle cheat instead of flipping it. The value is `{ ok, message }`. */
         executeCheat(action, on) {
+            // Every command run, from the console window or the menu, for the help report.
+            noteCommand(action, on);
             return evaluate(
                 `cheat.call(${context}, ${JSON.stringify(String(action))}, ${JSON.stringify(on ?? null)})`,
                 {

@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+
+const require = createRequire(import.meta.url);
+const report = require("../src/modules/supportReport");
+
+const base = (over = {}) => ({
+    time: Date.UTC(2026, 11, 11, 14, 32),
+    version: "3.0.5",
+    target: "steam",
+    user: "Lumi",
+    game: {
+        gameVersion: 144,
+        character: "Bobby",
+        players: ["Bobby", "Al_ice"],
+        guild: "Cozy Club",
+        problems: [],
+        total: 0,
+    },
+    errors: [],
+    cheatsOn: [],
+    startup: [],
+    settings: [],
+    changes: [],
+    commands: [],
+    saveKeys: { keys: [] },
+    ...over,
+});
+
+test("an empty report names itself, its facts, and says each part is empty", () => {
+    const text = report.buildReport(base());
+    const lines = text.split("\n");
+    assert.equal(lines[0], "lumbot help report v1");
+    assert.equal(lines[1], "Injector 3.0.5 · Steam · Game version 144 · Character 1 of 2");
+    assert.match(text, /## Problems in the save \(0\)\nNone found\./);
+    assert.match(text, /## Red errors from the game \(0\)\nNone since start\./);
+    assert.match(text, /## Recent menu changes \(0\)\nNone this session\./);
+    assert.match(text, /## Changed since the last cloud save \(0\)\nNothing\./);
+});
+
+test("problems come first, and names, the guild, the user and user folders never show", () => {
+    const text = report.buildReport(
+        base({
+            game: {
+                ...base().game,
+                problems: [
+                    { path: "PlayerDATABASE.h.Al_ice.h.ItemQuantity[3]", what: "has a fraction", limit: "" },
+                    { path: "FarmPlot", what: "has 37 rows", limit: "At most 36" },
+                ],
+                total: 2,
+            },
+            errors: [
+                {
+                    time: 0,
+                    text: "TypeError: x of Bobby at C:\\Users\\Lumi\\AppData\\N.js",
+                    frame: "f (N.js:1:2)",
+                    count: 3,
+                },
+            ],
+            commands: [{ time: 0, action: "chng Cozy Club /home/lumi/x bobby" }],
+            changes: [
+                {
+                    time: 0,
+                    label: "Farming plots",
+                    page: "Account",
+                    entries: [{ path: "FarmPlot", before: 36, hasBefore: true, after: 37, character: "Al_ice" }],
+                },
+            ],
+        })
+    );
+    assert.ok(text.indexOf("## Problems") < text.indexOf("## Red errors"));
+    assert.match(text, /! PlayerDATABASE\.h\.Character 2\.h\.ItemQuantity\[3\] has a fraction/);
+    assert.match(text, /! FarmPlot has 37 rows \(At most 36\)/);
+    assert.match(text, /\(3 times\)\n {4}at f \(N\.js:1:2\)/);
+    assert.match(text, /Farming plots, Account: 36 → 37 \(Character 2\)/);
+    for (const secret of ["Bobby", "bobby", "Al_ice", "Cozy Club", "Lumi", "lumi"])
+        assert.ok(!text.includes(secret), secret);
+    assert.match(text, /C:\\Users\\<user>\\AppData/);
+    assert.match(text, /\/home\/<user>\/x/);
+});
+
+test("a huge report stays under 8,000 characters and keeps its problems first", () => {
+    const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+    const text = report.buildReport(
+        base({
+            game: {
+                ...base().game,
+                problems: many(60, (i) => ({ path: `OptionsListAccount[${i}]`, what: "is NaN", limit: "" })),
+                total: 900,
+            },
+            errors: many(20, (i) => ({
+                time: 0,
+                text: `Error ${i} ${"x".repeat(250)}`,
+                frame: "f (N.js:1:2)",
+                count: 1,
+            })),
+            cheatsOn: many(200, (i) => `cheat number ${i}`),
+            startup: many(200, (i) => `startup ${i}`),
+            settings: many(300, (i) => `some.long.setting.name.${i}`),
+            changes: many(300, (i) => ({ time: 0, label: `Label ${i}`, page: "Page", entries: [] })),
+            commands: many(20, (i) => ({ time: 0, action: `command ${i}` })),
+            saveKeys: { keys: many(100, (i) => ({ key: `Key${i}`, n: 2 })) },
+        })
+    );
+    assert.ok(text.length <= report.LIMIT, `${text.length}`);
+    assert.match(text, /## Problems in the save \(900\)\n! OptionsListAccount\[0\] is NaN/);
+    assert.match(text, /## Changed since the last cloud save \(100\)/);
+    assert.match(text, /… \d+ more/);
+});
+
+test("the game's errors keep the last 20 since start, one line per distinct error", () => {
+    for (let i = 0; i < 25; i++) report.noteGameError(`Error ${i}\n    at stack`, "f (N.js:1:1)");
+    report.noteGameError("Error 24", "f (N.js:1:1)");
+    const kept = report.gameErrors();
+    assert.equal(kept.length, 20);
+    assert.equal(kept.at(-1).text, "Error 24");
+    assert.equal(kept.at(-1).count, 2);
+});
+
+test("setting names list the changed paths, and cheats on read like the menu's", () => {
+    assert.deepEqual(report.settingNames({ w1: { companion: { companions: "0,1" } }, list: [1, 2] }), [
+        "w1.companion.companions",
+        "list",
+    ]);
+    assert.deepEqual(report.settingNames(undefined, "injector"), []);
+    assert.deepEqual(
+        report.cheatsOn({ godlike: { reach: true, crit: false }, w1: { companion: { x: 1 }, companions: true } }),
+        ["godlike reach", "w1 companion"]
+    );
+});
+
+test("a game that can't be read says so where the problems go", () => {
+    const text = report.buildReport(
+        base({
+            game: { error: "The game closed. Restart the injector." },
+            saveKeys: { none: "Couldn't read the save." },
+        })
+    );
+    assert.equal(text.split("\n")[1], "Injector 3.0.5 · Steam");
+    assert.match(text, /## Problems in the save\nCouldn't check the save: The game closed/);
+});

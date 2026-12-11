@@ -14,7 +14,10 @@ const isEntry = (entry) =>
     entry.path.length > 0 &&
     (entry.character === null || typeof entry.character === "string");
 
-/** @param {object} app - TinyRouter */
+/**
+ * @param {object} app - TinyRouter
+ * @returns {Array<object>} the log itself, oldest first, for the help report
+ */
 function setupChangeRoutes(app) {
     // Oldest first; each { id, page, label, place, time, entries: [{ path, before, hasBefore, after, character, live, undone }] }.
     const actions = [];
@@ -71,6 +74,8 @@ function setupChangeRoutes(app) {
         stored.undoneAt = Date.now();
         res.json({ ok: true });
     });
+
+    return actions;
 }
 
 module.exports = { setupChangeRoutes };

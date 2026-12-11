@@ -7,6 +7,7 @@
  */
 
 import { gga } from "./globals.js";
+import { buildPath } from "../utils/traverse.js";
 
 // What the game's cloud save (_customBlock_CloudSAVE) reads with getGameAttribute, minus its scratch values (DNSM,
 // DummyList, DummyList2, DummyMap, DummyNumber, DummyText, DummyText3) and the two that go in the copy's header
@@ -49,6 +50,79 @@ export function readSave() {
     const save = {};
     for (const key of SAVE_KEYS) if (key in gga) save[key] = gga[key];
     return JSON.stringify({ character: gga.UserInfo[0], players: gga.GetPlayersUsernames, save }, dropHaxeFields);
+}
+
+// Item amounts are whole numbers; a fraction in one breaks the item (#411).
+const AMOUNT_KEYS = new Set(["ItemQuantity", "ChestQuantity", "EquipmentQuantity"]);
+// Lists the game keeps gaps in: Holes[9] holds slots 10 to 29 empty until their features open (the test account, game
+// version 144), and the game reads them as 0.
+// ponytail: grown from what real saves show; add a key here when its gaps turn out to be the game's own.
+const GAPS_BY_DESIGN = new Set(["Holes"]);
+// A check lists this many problems; the rest are only counted.
+const PROBLEMS_SHOWN = 60;
+
+/**
+ * The help report's check (#411): broken values in the saved keys only, read live (a save copy turns NaN and Infinity
+ * into null). Values the game works out again each frame are left out: players zeroed those, and they came back.
+ * Paths only, never values, besides the one number a hand rule names. The server swaps the names for "Character N".
+ * @returns {{ gameVersion: any, character: string, players: string[], guild: any, problems: Array<{ path: string, what: string, limit: string }>, total: number }}
+ */
+export function checkSave() {
+    const problems = [];
+    let total = 0;
+    const add = (path, what, limit = "") => {
+        if (++total <= PROBLEMS_SHOWN) problems.push({ path, what, limit });
+    };
+    const visited = new Set();
+    const walk = (node, keys, amount, gaps) => {
+        if (typeof node === "number") {
+            if (Number.isNaN(node)) add(buildPath(keys), "is NaN");
+            else if (!Number.isFinite(node)) add(buildPath(keys), `is ${node}`);
+            else if (amount && !Number.isInteger(node))
+                add(buildPath(keys), "has a fraction", "Item amounts are whole");
+            return;
+        }
+        if (!node || typeof node !== "object" || visited.has(node)) return;
+        visited.add(node);
+        if (Array.isArray(node)) {
+            // An empty slot in a list of numbers, or an empty row in a list of rows (Research's rows 14 to 18).
+            const filled = node.filter((value) => value !== null && value !== undefined);
+            const numbers = filled.every((value) => typeof value === "number");
+            if (
+                filled.length < node.length &&
+                filled.length &&
+                (Array.isArray(filled[0]) || !gaps) &&
+                (numbers || filled.every(Array.isArray))
+            )
+                for (let i = 0; i < node.length; i++)
+                    if (node[i] === null || node[i] === undefined) add(buildPath([...keys, String(i)]), "is empty");
+            for (let i = 0; i < node.length; i++) walk(node[i], [...keys, String(i)], amount, gaps);
+            return;
+        }
+        for (const key of Object.keys(node))
+            if (key !== "__id__" && key !== "hx__closures__")
+                walk(node[key], [...keys, key], amount || AMOUNT_KEYS.has(key), gaps);
+    };
+    for (const key of SAVE_KEYS) {
+        if (!(key in gga)) continue;
+        const value = gga[key];
+        walk(value, [key], AMOUNT_KEYS.has(key), GAPS_BY_DESIGN.has(key));
+        // Hand rules for shapes that broke saves. The game has no single right shape: these are the known breaks.
+        if (key === "FarmPlot" && Array.isArray(value) && value.length > 36)
+            add(key, `has ${value.length} rows`, "At most 36");
+        if (key === "FarmCrop" && Array.isArray(value)) add(key, "is a list", "Should be a map");
+        // The game crowns a vial at 13 and stops its upgrades there (N.js: 13 <= CauldronInfo[4][i]).
+        if (key === "CauldronInfo" && Array.isArray(value?.[4]))
+            value[4].forEach((level, i) => level > 13 && add(`${key}[4][${i}]`, `is ${level}`, "Vials go up to 13"));
+    }
+    return {
+        gameVersion: gga.OptionsListAccount[241],
+        character: gga.UserInfo[0],
+        players: [...gga.GetPlayersUsernames],
+        guild: gga.OptionsListAccount[37],
+        problems,
+        total,
+    };
 }
 
 let pending = null;
