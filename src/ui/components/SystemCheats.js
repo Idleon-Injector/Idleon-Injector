@@ -302,10 +302,16 @@ export const CheatRow = (
         const key = setting.path.join(".");
         if (!values.has(key)) values.set(key, van.state(""));
         const state = values.get(key);
-        const stored = at(config.val, setting.path);
+        const stored = at(config.rawVal, setting.path);
         state.val = "on" in setting ? settingIsOn(setting, stored) : String(shownNumber(stored));
         return state;
     };
+    // The settings rows are made again only when which settings there are changes (#321): a new read of the config puts
+    // its numbers in the rows' states, so a focused field keeps its focus and its save state.
+    const shape = van.derive(() =>
+        JSON.stringify([found().settings.map(({ path, on, op }) => [path, on, op]), found().more])
+    );
+    van.derive(() => found().settings.forEach(valueOf));
 
     const row = AccountRow({
         rowClass: () =>
@@ -348,7 +354,8 @@ export const CheatRow = (
     if (extra) row.append(extra({ said, say, clear, value: field && value }));
     row.append(
         div({ class: "row-detail", hidden: () => !isOpen() }, () => {
-            const { settings, more } = found();
+            void shape.val;
+            const { settings, more } = config.rawVal ? settingsOf(cheat.cheat, config.rawVal) : { settings: [], more: 0 };
             return div(
                 ...settings.map((setting) => ("on" in setting ? SettingSwitch : SettingRow)(setting, valueOf(setting))),
                 more
