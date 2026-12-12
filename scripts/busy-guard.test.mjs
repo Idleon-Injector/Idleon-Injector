@@ -345,3 +345,21 @@ test("Construction Buildings: a reload asked for while two level edits save wait
     assert.equal(fieldValue(first), "10");
     assert.equal(fieldValue(second), "11");
 });
+
+test("Slab: a reload asked for while two item switches save waits for both", async (t) => {
+    const before = gga.Cards[1];
+    t.after(() => (gga.Cards[1] = before));
+    gga.Cards[1] = [...before];
+    const root = await openPage("src/ui/pages/world-5/slab/slab.js", (r) => switchRows(r, "").length > 1);
+    const [first, second] = switchRows(root, "");
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Cards[1]"],
+    });
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(gga.Cards[1].length, before.length + 2, "both flips landed");
+    await until(() => wordsOf(first) === "Registered" && wordsOf(second) === "Registered", "both rows to show it");
+});

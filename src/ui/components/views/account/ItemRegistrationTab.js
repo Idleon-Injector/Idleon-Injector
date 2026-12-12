@@ -218,7 +218,8 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
             span({ class: "label" }, "Missing only")
         ),
         load,
-        busy: () => bulk.status.val === "loading",
+        // A reload waits for the flips queued or running (#470).
+        busy: () => bulk.status.val === "loading" || inTurn.busy(),
         tools,
         toolsLabel: () => {
             const n = shown().length;
