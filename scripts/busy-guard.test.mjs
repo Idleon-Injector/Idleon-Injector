@@ -10,6 +10,7 @@ const { router, game } = await createFakeApi();
 await loadUi(router);
 globalThis.requestAnimationFrame = () => {};
 const gga = game.gga;
+const ola = gga.OptionsListAccount;
 const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
 
 const text = (node) =>
@@ -23,18 +24,18 @@ const elements = (node, out = []) => {
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
 const inputs = (row) => elements(row).filter((node) => node.nodeName === "input");
-const button = (root, label) =>
-    elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
 // A value shows in its field (VanJS writes a bound value to the attribute here).
 const fieldValue = (row) => String(inputs(row)[0]?.attributes.value ?? "");
 const rowName = (row) => text(byClass(row, "account-row__name")[0]);
 const findRow = (root, label) => byClass(root, "account-row").find((row) => rowName(row) === label);
 const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
-const saved = (row) => /save-state--(success|error)/.test(saveState(row));
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
         String(node.attributes.class).includes("is-hidden-until-ready")
     );
+const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
+const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
+const switchRows = (root, words) => byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === words);
 
 async function openPage(file, ready) {
     const root = (await importRepo(file)).default.component();
@@ -42,85 +43,131 @@ async function openPage(file, ready) {
     return root;
 }
 
+// The player types a value and presses Enter; resolves once the row says how its save went.
 const commit = (row, value) => {
     const [input] = inputs(row);
     input.value = String(value);
     input.listeners.input({ target: input });
     row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    return until(() => /save-state--(success|error)/.test(saveState(row)), `${rowName(row)}'s save`);
 };
+// The player flips a switch: the browser has already moved the box, then reports the change.
+const flip = (row, on) => switchOf(row).listeners.change({ target: { checked: on } });
 
-// Holds each write until `releaseWrites()`. A read asked for while a write is held is answered by the game at once but
-// arrives only at `releaseReads()`, so a reload started then would still be reading when the next edit's turn comes.
-// `log` lists each write and each read, in the order the game answered them.
-function gateGame(t) {
+// `first()` starts an edit; once its write waits on the game, `second()` starts another (it waits its turn behind the
+// first) and a reload is asked for, as an Undo in History does. Writes then land. `afterWrites` runs once the second
+// write landed: what it changes in the game shows only once the page reads after both edits. Returns the reads made
+// while a write was still running, of the game paths `pageReads` names (the page's load reads them): a reload that
+// waits makes none.
+async function reloadDuringTwoEdits(t, { first, second, afterWrites, pageReads }) {
     const realFetch = globalThis.fetch;
-    const gate = () => {
-        let open;
-        const promise = new Promise((resolve) => (open = resolve));
-        return { promise, open };
-    };
-    const writes = gate();
-    const reads = gate();
-    const log = [];
-    let writing = false;
+    let open;
+    const gate = new Promise((resolve) => (open = resolve));
+    let writing = 0;
+    let written = 0;
+    const readsWhileWriting = [];
     globalThis.fetch = async (url, options) => {
-        if (String(url).includes("write-many")) {
-            writing = true;
-            await writes.promise;
-            writing = false;
-            const answer = await realFetch(url, options);
-            log.push("write");
-            return answer;
+        if (!/\/game\/gga\/(write|delete)/.test(String(url))) {
+            // Only this page's reads: a page an earlier test opened also reads again at the reload.
+            const body = String(options?.body ?? "");
+            if (writing && pageReads.some((path) => body.includes(`"${path}"`))) readsWhileWriting.push(body);
+            return realFetch(url, options);
         }
-        const path = options?.body ? JSON.parse(options.body).path : String(url);
-        const late = writing;
-        const answer = await realFetch(url, options);
-        if (late) await reads.promise;
-        log.push(path);
-        return answer;
+        writing++;
+        try {
+            await gate;
+            return await realFetch(url, options);
+        } finally {
+            writing--;
+            if (++written === 2) afterWrites();
+        }
     };
     t.after(() => {
         globalThis.fetch = realFetch;
-        writes.open();
-        reads.open();
+        open();
     });
-    return { log, writing: () => writing, releaseWrites: writes.open, releaseReads: reads.open };
+
+    const one = first();
+    await until(() => writing > 0, "the first edit's write to reach the game");
+    const two = second();
+    reloadPlace.val = { view: "", page: "" };
+    await new Promise((resolve) => setTimeout(resolve, 20)); // VanJS runs the page's reload watch on a later turn
+    open();
+    await Promise.all([one, two]);
+    return readsWhileWriting;
 }
 
 test("Player Levels: a reload asked for while two level edits save waits for both, then reads", async (t) => {
     const before = gga.Lv0.slice();
     t.after(() => gga.Lv0.splice(0, before.length, ...before));
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => findRow(r, "Mining level"));
-    const first = findRow(root, "Mining level");
-    const second = findRow(root, "Smithing level");
-    const [one, two] = [first, second].map((row) => Number(fieldValue(row)) + 3);
-    const game = gateGame(t);
+    // A skill's level is Lv0[its place in SkillNames + 1].
+    const skills = ["Mining", "Smithing", "Chopping"];
+    const [a, b, c] = skills.map((skill) => gga.CustomLists.h.SkillNames.indexOf(skill) + 1);
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => findRow(r, "Chopping level"));
+    const [first, second, third] = skills.map((skill) => findRow(root, `${skill} level`));
+    const [one, two] = [before[a] + 3, before[b] + 4];
 
-    commit(first, one);
-    await until(game.writing, "the first edit's write to reach the game");
-    commit(second, two); // waits its turn behind the first
-    reloadPlace.val = { view: "", page: "" }; // an Undo in History changed what this page shows
-    await new Promise((resolve) => setTimeout(resolve)); // VanJS runs the page's reload watch on the next turn
-    game.releaseWrites();
-    await until(() => saved(first) && saved(second), "both edits to finish");
-    game.releaseReads();
-    const refresh = button(root, "Refresh");
-    await until(() => game.log.lastIndexOf("gga.GetPlayersUsernames") > game.log.lastIndexOf("write"), "the reload");
-    await until(() => !refresh.attributes.disabled, "the reload to end");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => commit(first, one),
+        second: () => commit(second, two),
+        afterWrites: () => (gga.Lv0[c] = before[c] + 5), // the game moved on
+        pageReads: ["gga.Lv0"],
+    });
+    await until(() => fieldValue(third) === String(before[c] + 5), "the reload to read after both edits");
 
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.match(saveState(first), /save-state--success/);
     assert.match(saveState(second), /save-state--success/, "the queued edit isn't refused");
-    assert.deepEqual(
-        gga.Lv0.filter((level, i) => level !== before[i]),
-        [one, two],
-        "both levels landed (Mining, then Smithing)"
-    );
-    assert.equal(game.log.filter((entry) => entry === "write").length, 2);
-    assert.equal(
-        game.log.indexOf("gga.GetPlayersUsernames"),
-        game.log.lastIndexOf("gga.GetPlayersUsernames"),
-        "one reload, after both writes"
-    );
+    assert.deepEqual([gga.Lv0[a], gga.Lv0[b]], [one, two], "both levels landed");
     assert.equal(fieldValue(first), String(one), "the reload shows what the edits saved");
     assert.equal(fieldValue(second), String(two));
+});
+
+test("Bribes: a reload asked for while two switches save waits for both, then reads", async (t) => {
+    const bribes = gga.BribeStatus;
+    const before = bribes.slice();
+    t.after(() => bribes.splice(0, before.length, ...before));
+    bribes.splice(0, 4, 1, 1, 0, 0);
+    const root = await openPage("src/ui/pages/world-1/bribes/bribes.js", (r) => findRow(r, "Sleeping on the Job"));
+    const [first, second] = ["Mandatory Fire Sale", "Sleeping on the Job"].map((name) => findRow(root, name));
+    const owned = switchRows(root, "Owned")[0]; // bribe 0
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        afterWrites: () => (bribes[0] = 0),
+        pageReads: ["gga.BribeStatus"],
+    });
+    await until(() => wordsOf(owned) === "", "the reload to read after both edits");
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.deepEqual(bribes.slice(2, 4), [1, 1], "both flips landed");
+    assert.equal(wordsOf(first), "Owned");
+    assert.equal(wordsOf(second), "Owned");
+});
+
+test("Event Shop: a reload asked for while two switches save waits for both, then reads", async (t) => {
+    const before = ola[311];
+    t.after(() => (ola[311] = before));
+    const root = await openPage(
+        "src/ui/pages/account/event-shop/event-shop.js",
+        (r) => byClass(r, "state-switch").length > 2
+    );
+    const [first, second, third] = switchRows(root, "");
+    // The third item off, by its letter (the list is in the game's order).
+    const letters = gga.Number2Letter;
+    const thirdLetter = letters.filter((letter) => !String(before).includes(letter))[2];
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        afterWrites: () => (ola[311] += thirdLetter),
+        pageReads: ["gga.OptionsListAccount[311]"],
+    });
+    await until(() => wordsOf(third) === "Owned", "the reload to read after both edits");
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(String(ola[311]).length, String(before).length + 3, "both flips landed");
+    assert.equal(wordsOf(first), "Owned");
+    assert.equal(wordsOf(second), "Owned");
 });

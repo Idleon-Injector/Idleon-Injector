@@ -27,7 +27,10 @@ const STATUS_PATH = "BribeStatus";
  * name under it, and a switch that says "Owned" when on and "Locked" while its set is locked.
  */
 const BribesTab = () => {
-    const { loading, error, run: runLoad } = useAccountLoad({ label: "Bribes" });
+    // A switch flipped while another write runs waits its turn (and reads the game again then), so it isn't lost. A
+    // reload waits for them all.
+    const inTurn = oneAtATime();
+    const { loading, error, run: runLoad } = useAccountLoad({ label: "Bribes", busy: inTurn.busy });
     const busy = van.state(false);
     const message = van.state("");
     const bulk = useWriteStatus();
@@ -70,9 +73,6 @@ const BribesTab = () => {
             throw writes.length > 1 ? new Error(`Some changes may have applied. ${caughtError.message}`) : caughtError;
         }
     };
-
-    // A switch flipped while another write runs waits its turn (and reads the game again then), so it isn't lost.
-    const inTurn = oneAtATime();
 
     // Returns the row's save outcome, so the switch can say why a save failed.
     const setBribe = (entry, enabled) =>
