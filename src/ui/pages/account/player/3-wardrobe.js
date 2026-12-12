@@ -19,7 +19,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { executeCheatAction, fetchConfig, readComputed, saveConfigPart } from "../../../services/api.js";
 import { currentPlace, reloadPlace } from "../../../services/changeLog.js";
-import { useSaid } from "../../../components/inPlace.js";
+import { announce, useSaid } from "../../../components/inPlace.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { useWriteStatus, writeManyVerified } from "../../../components/views/account/accountShared.js";
@@ -80,8 +80,17 @@ const WardrobePage = () => {
     const deleteWrite = sayingItsOwn(useWriteStatus());
     const saveWrite = sayingItsOwn(useWriteStatus());
     const perfectWrite = sayingItsOwn(useWriteStatus());
-    // What the last press did, or why it couldn't, said on the tray's one line: the newest says it.
-    const traySaid = useSaid(6000);
+    // What the last press did, or why it couldn't, said on the tray's one line: the newest says it. That line isn't
+    // read out, and a press that failed or was refused ends cancelled (its button says nothing), so those are read out
+    // here; a done is, by its button.
+    const said = useSaid(6000);
+    const traySaid = {
+        ...said,
+        say: (kind, text) => {
+            said.say(kind, text);
+            if (kind !== "done") announce(text);
+        },
+    };
     const loadoutSaid = traySaid;
     const saveSaid = traySaid;
     const perfectSaid = traySaid;
@@ -411,6 +420,8 @@ const WardrobePage = () => {
             void showPreview();
         },
         search: true,
+        // Every loadout, the class's and all saved ones: two may share a name, so a search can't reach one cut off.
+        limit: Infinity,
         disabled: () => loading.val || !status.val,
         openerClass: "character-picker__opener",
         panelClass: "character-picker__list",

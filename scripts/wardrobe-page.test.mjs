@@ -7,7 +7,13 @@ import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi, saveToSession } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
-import { wardrobeComputed, wardrobeDefinitions, wardrobeGga, wardrobeLists } from "./wardrobe-fixture.mjs";
+import {
+    savedLoadout,
+    wardrobeComputed,
+    wardrobeDefinitions,
+    wardrobeGga,
+    wardrobeLists,
+} from "./wardrobe-fixture.mjs";
 
 const fixture = fakeGameData();
 Object.assign(fixture.gga, wardrobeGga("Lumi_Main", "Lumi_Alt"));
@@ -868,6 +874,8 @@ test("a loadout whose file save failed is saved once when Save is pressed again"
     try {
         await click(button(page, "Save"));
         await until(() => /The config file is locked/.test(text(page)), "the failure");
+        // #321: the tray's line isn't read out, so the failure is.
+        assert.match(byClass(globalThis.document.body, "sr-only").at(-1)?.textContent ?? "", /config file is locked/);
         await settle();
         const unsaved = (await wardrobeConfig()).loadouts.filter((loadout) => loadout.name === "Retry");
         assert.equal(unsaved.length, 0, "the failed save left the session's list as it was");
@@ -881,6 +889,20 @@ test("a loadout whose file save failed is saved once when Save is pressed again"
         await updateSessionConfig({ cheatConfig: { wide: { wardrobe: { loadouts: [] } } } });
         pick(page, "rare-drops");
         await previewShown();
+    }
+});
+
+// #321: the pick showed 60 loadouts at most, so with more saved (100 are allowed, names may repeat) some couldn't be
+// picked or deleted.
+test("every saved loadout can be picked, past 60 of them", async () => {
+    const many = Array.from({ length: 70 }, (_, i) => ({ ...savedLoadout(), id: `saved-farm${i}`, name: "Farm" }));
+    await updateSessionConfig({ cheatConfig: { wide: { wardrobe: { loadouts: many } } } });
+    try {
+        const root = await open();
+        assert.ok(options(root).some((node) => node.attributes["data-id"] === "saved-farm69"), "the 70th one");
+        assert.equal(options(root).filter((node) => /^saved-farm/.test(node.attributes["data-id"])).length, 70);
+    } finally {
+        await updateSessionConfig({ cheatConfig: { wide: { wardrobe: { loadouts: [] } } } });
     }
 });
 
