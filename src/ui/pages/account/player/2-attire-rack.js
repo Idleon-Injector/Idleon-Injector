@@ -32,6 +32,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import {
     createStaticRowReconciler,
     normalCase,
+    oneAtATime,
     useWriteStatus,
     writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
@@ -116,6 +117,7 @@ const AttireRackPage = () => {
 
     // A choice saved since this read began is newer than what it read: the read drops its answer.
     let choiceSaves = 0;
+    const inTurn = oneAtATime();
     // The outfits a config gives: "all", or the known ids of its comma-separated list.
     const chosenIn = (config) => {
         const saved = config?.cheatConfig?.wide?.attire?.outfits ?? "all";
@@ -143,9 +145,12 @@ const AttireRackPage = () => {
     };
 
     // `next(chosen)`: the outfits to give, from the saved choice. Built after a fresh read, so a choice saved from the
-    // Config page meanwhile isn't overwritten. `write`: the status it runs under (the cards have their own).
+    // Config page meanwhile isn't overwritten. `write`: the status it runs under (the cards have their own). One runs
+    // at a time, its cheat switch and read-back included: an older flip's late answer can't turn the cheat back or put
+    // its older choice on the cards after a newer one.
     const writeChoice = (next, write = choiceWrite) =>
-        write.run(
+        inTurn(() =>
+            write.run(
             async () => {
                 choiceSaid.clear();
                 await readChoice();
@@ -178,6 +183,7 @@ const AttireRackPage = () => {
                     void readChoice().catch(() => {});
                 },
             }
+            )
         );
 
     // All off takes every bonus away, now and at start, so it asks in the tray first.

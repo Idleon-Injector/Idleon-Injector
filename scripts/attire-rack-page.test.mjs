@@ -21,10 +21,17 @@ let refuseAttire = 0;
 // While set, every wide attirestats the game would run waits until the release handed to `holdStats(release)` is
 // called; `release(answer)` answers with that instead of running it.
 let holdStats = null;
+// `holdAttire`: a promise the next wide attire toggle waits on before the game runs it.
+let holdAttire = null;
 const toggle = router.routes.POST.get("/api/toggle");
 router.routes.POST.set("/api/toggle", async (req, res) => {
     const { action, on } = await req.json();
     commands.push(action);
+    if (action === "wide attire" && holdAttire) {
+        const held = holdAttire;
+        holdAttire = null;
+        await held;
+    }
     if (action === "wide attirestats" && refuseStats > 0) {
         refuseStats--;
         return res.json({ ok: false, message: "The game is busy" });
@@ -1116,4 +1123,28 @@ test("give everyone answered after a character already got the outfit leaves tha
         gga.EquipmentOrder[0][15] = before.live;
         for (const name of PLAYERS) db[name].h.EquipmentOrder[0][15] = before.saved[name];
     }
+});
+
+// #321: a flip whose cheat switch answered late read its choice back after a newer flip's, and put its older choice on
+// the cards (and the cheat as it left it). Flips run one at a time now: the newer one waits for the older one's end.
+test("a flip that answers late doesn't put its older choice on the cards after a newer flip", async () => {
+    const root = await open();
+    const [first, second] = [names[3], names[4]];
+    const before = [pressed(root, first), pressed(root, second)];
+    const ran = commands.length;
+    const toggles = () => commands.slice(ran).filter((action) => action === "wide attire").length;
+    let release;
+    holdAttire = new Promise((resolve) => (release = resolve));
+    flipCard(root, first);
+    await until(() => toggles() === 1 && !holdAttire, "the first flip's cheat switch to wait");
+    flipCard(root, second);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    release();
+    await until(() => toggles() === 2, "the second flip's cheat switch");
+    // Both read-backs are in once the page is no longer busy saving.
+    await until(() => !String(attrOf(byClass(root, "account-page-pane")[0], "aria-busy")).includes("true"), "the saves");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual([pressed(root, first), pressed(root, second)], [!before[0], !before[1]]);
+    const saved = await savedOutfits();
+    assert.equal(fixture.cheatStates.wide.attire, saved !== "", "the cheat follows the newer choice");
 });
