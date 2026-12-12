@@ -89,3 +89,15 @@ test("a hidden page's panel is placed and shows the search hit once the page sho
     assert.equal(panel.parentNode, pane, "placed beside the page");
     await until(() => String(panel.attributes.class).includes("is-open"), "the search hit opens the panel");
 });
+
+test("a search hit opens the panel of the page search opened, not another page of the system kept hidden", async () => {
+    const page = (id) => ({ ...first.page, id });
+    const placed = (panel) => (createElement("div").append(panel), panel);
+    const kept = placed(SystemCheats(page("kept-hidden"), createElement("div")));
+    const opened = placed(SystemCheats(page("opened"), createElement("div")));
+    const isOpen = (panel) => String(panel.attributes.class).includes("is-open");
+    store.app.menuPage = "opened";
+    hit(first.cheat);
+    await until(() => isOpen(opened), "the opened page's panel to show the hit");
+    assert.equal(isOpen(kept), false, "the hidden page's panel stays as it was");
+});

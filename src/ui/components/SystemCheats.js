@@ -457,8 +457,10 @@ export const SystemCheats = (page, content) => {
     van.derive(() => {
         const { cheat, focus, fill, n } = store.app.cheatFocus;
         const hit = cheats.find((row) => row.cheat === cheat);
-        // Every tab lists the system's cheats; only the hit's own tab shows it (search opens that tab).
-        if (!n || n === shownFocus || !hit || (hit.tab && hit.tab !== page.tab)) return;
+        // Every tab lists the system's cheats; only the hit's own tab shows it (search opens that tab), and only the page
+        // the search opened, not another page of the system still kept hidden (#321).
+        const elsewhere = store.app.menuPage && store.app.menuPage !== page.id;
+        if (!n || n === shownFocus || !hit || (hit.tab && hit.tab !== page.tab) || elsewhere) return;
         shownFocus = n;
         // Once the panel is in the page (a page the hit opens places it a frame or two later): VanJS drops the bindings
         // of a panel that isn't in the page yet when a state changes.
