@@ -162,8 +162,8 @@ const OverviewPage = () => {
             ListPanel({
                 className: "automation-list",
                 body: rowsNode,
-                // ponytail: the tools act on every automation, also while the top bar searches the page; switchAll
-                // takes no list of cheats yet (a shared change in automation.js).
+                // ponytail: the tools act on every automation, also while the top bar searches the page; switchAll's
+                // `only` could take the rows the search shows, if that's wanted.
                 tools: (_, ask) => tools(ask),
                 toolsLabel: () => `All ${list.val.length} ${noun(list.val.length)}`,
                 empty: () => (read.val && !list.val.length ? "No automations yet" : null),
