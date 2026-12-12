@@ -138,6 +138,8 @@ const GardenPart = () => {
             AccountSection({ title: "Upgrades", body: upgradeRows }),
             AccountSection({ title: "Log Book", body: logBookRows })
         ),
+        // A reload waits for the Log Book saves queued or running (#470).
+        busy: bookTurn.busy,
         load: async () => {
             const [rawGaming, rawUpgrades] = await Promise.all([gga("Gaming"), readCList("GamingUpgrades")]);
             const gaming = toIndexedArray(rawGaming ?? []);
@@ -347,7 +349,7 @@ const RatKingPart = ({ pending, reload }) => {
             }),
             AccountSection({ title: "Crowns", body: Array.from({ length: PLANTS }, (_, plant) => PlantRow(plant)) })
         ),
-        busy: () => bulk.status.val === "loading",
+        busy: () => bulk.status.val === "loading" || inTurn.busy(),
         load: async () => {
             const [gaming, sprout, held] = await Promise.all([
                 gga("Gaming[14]"),
@@ -457,7 +459,7 @@ const SuperbitsPart = ({ pending, reload }) => {
 
     return {
         content: div(...BOARDS.map((board, b) => AccountSection({ title: board.label, body: nodes[b] }))),
-        busy: () => bulk.status.val === "loading",
+        busy: () => bulk.status.val === "loading" || inTurn.busy(),
         load: async () => {
             const [encoded, rawLetters, rawDefs] = await Promise.all([
                 gga(SUPERBITS_PATH),

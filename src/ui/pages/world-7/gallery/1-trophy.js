@@ -74,12 +74,12 @@ const TrophyRow = ({ trophy, isOn, onFlip }) =>
     });
 
 const TrophyTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Trophies" });
+    // Changes run one at a time, each from the slots the game holds when its turn comes. A reload waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Trophies", busy: inTurn.busy });
     const slots = van.state([]);
     const trophies = van.state([]);
     const bulk = useWriteStatus();
-    // Changes run one at a time, each from the slots the game holds when its turn comes.
-    const inTurn = oneAtATime();
     const listNode = div();
     const rowOf = new Map();
     let catalog = [];

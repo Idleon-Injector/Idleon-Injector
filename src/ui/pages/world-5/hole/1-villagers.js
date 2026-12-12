@@ -172,7 +172,13 @@ const readVillage = async () => {
 
 const VillagersTab = () => {
     const bulk = useWriteStatus();
-    const { loading, error, run } = useAccountLoad({ label: "Villagers", busy: () => bulk.status.val === "loading" });
+    // A switch's save and Lock all / Unlock all take turns, so neither lands on top of the other. A reload waits for
+    // them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({
+        label: "Villagers",
+        busy: () => bulk.status.val === "loading" || inTurn.busy(),
+    });
     const lists = new Map(TABS.filter((tab) => tab.rows).map((tab) => [tab.id, NumberList()]));
     const readPending = () => loading.val || Boolean(error.val);
 
@@ -183,8 +189,6 @@ const VillagersTab = () => {
     const schematicNode = div();
     const reconcileSchematics = createStaticRowReconciler(schematicNode);
     const unlocked = (schematic) => getUnlocked(schematic.index).val > 0;
-    // A switch's save and Lock all / Unlock all take turns, so neither lands on top of the other.
-    const inTurn = oneAtATime();
     const SchematicRow = (schematic) =>
         AccountToggleRow({
             info: RowTitles({ bonus: schematic.bonus, name: schematic.name }),

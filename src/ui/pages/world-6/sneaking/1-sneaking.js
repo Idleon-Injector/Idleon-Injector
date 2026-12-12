@@ -183,6 +183,8 @@ const JadePart = () => {
 
     return {
         content: listNode,
+        // A reload waits for the flips queued or running (#470).
+        busy: inTurn.busy,
         load: async () => {
             const [rawBought, rawInfo, rawOrder, rawLetters] = await Promise.all([
                 gga(JADE_PATH),

@@ -120,14 +120,14 @@ const ObjectRow = ({ object, isOn, onFlip }) =>
     });
 
 function SpelunkingCavesTab() {
-    const { loading, error, run } = useAccountLoad({ label: "Spelunking Caves" });
+    // Changes run one at a time, each from the list the game holds when its turn comes. A reload waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Spelunking Caves", busy: inTurn.busy });
     const metricStates = Object.fromEntries(CAVE_METRICS.map((metric) => [metric.key, new Map()]));
     const caveRowsState = van.state([]);
     const discovered = van.state([]);
     const objects = van.state([]);
     const bulk = useWriteStatus();
-    // Changes run one at a time, each from the list the game holds when its turn comes.
-    const inTurn = oneAtATime();
     const caveListNode = div();
     const reconcileCaveRows = createStaticRowReconciler(caveListNode);
     const objectListNode = div();
