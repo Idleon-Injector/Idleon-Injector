@@ -151,38 +151,38 @@ const AttireRackPage = () => {
     const writeChoice = (next, write = choiceWrite) =>
         inTurn(() =>
             write.run(
-            async () => {
-                choiceSaid.clear();
-                await readChoice();
-                const ids = outfits.val.map(({ id }) => id);
-                let value;
-                // Chosen outfits also turn the cheat on at every start; none takes it off that list.
-                const { result, config } = await saveConfigPart((now) => {
-                    // From the config as it is in the save's turn, so a choice saved meanwhile isn't overwritten.
-                    const wanted = next(chosenIn(now));
-                    value =
-                        ids.length && ids.every((id) => wanted.has(id))
-                            ? "all"
-                            : ids.filter((id) => wanted.has(id)).join(",");
-                    return {
-                        cheatConfig: { wide: { attire: { outfits: value } } },
-                        startupCheats: startupWith(now.startupCheats, ATTIRE_CHEAT, value !== ""),
-                    };
-                });
-                if (result.message.includes("kept its old settings")) throw new Error(result.message);
-                await executeCheatAction(ATTIRE_CHEAT, value !== "");
-                choiceSaves++;
-                await readChoice(config);
-            },
-            {
-                // Part of it may have landed (the session took the choice): the cards show what is saved now, and a
-                // read started before it (a reload) is older than this one.
-                onError: (caught) => {
-                    choiceSaid.say("failed", caught.message);
+                async () => {
+                    choiceSaid.clear();
+                    await readChoice();
+                    const ids = outfits.val.map(({ id }) => id);
+                    let value;
+                    // Chosen outfits also turn the cheat on at every start; none takes it off that list.
+                    const { result, config } = await saveConfigPart((now) => {
+                        // From the config as it is in the save's turn, so a choice saved meanwhile isn't overwritten.
+                        const wanted = next(chosenIn(now));
+                        value =
+                            ids.length && ids.every((id) => wanted.has(id))
+                                ? "all"
+                                : ids.filter((id) => wanted.has(id)).join(",");
+                        return {
+                            cheatConfig: { wide: { attire: { outfits: value } } },
+                            startupCheats: startupWith(now.startupCheats, ATTIRE_CHEAT, value !== ""),
+                        };
+                    });
+                    if (result.message.includes("kept its old settings")) throw new Error(result.message);
+                    await executeCheatAction(ATTIRE_CHEAT, value !== "");
                     choiceSaves++;
-                    void readChoice().catch(() => {});
+                    await readChoice(config);
                 },
-            }
+                {
+                    // Part of it may have landed (the session took the choice): the cards show what is saved now, and a
+                    // read started before it (a reload) is older than this one.
+                    onError: (caught) => {
+                        choiceSaid.say("failed", caught.message);
+                        choiceSaves++;
+                        void readChoice().catch(() => {});
+                    },
+                }
             )
         );
 

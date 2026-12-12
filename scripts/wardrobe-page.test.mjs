@@ -899,7 +899,10 @@ test("every saved loadout can be picked, past 60 of them", async () => {
     await updateSessionConfig({ cheatConfig: { wide: { wardrobe: { loadouts: many } } } });
     try {
         const root = await open();
-        assert.ok(options(root).some((node) => node.attributes["data-id"] === "saved-farm69"), "the 70th one");
+        assert.ok(
+            options(root).some((node) => node.attributes["data-id"] === "saved-farm69"),
+            "the 70th one"
+        );
         assert.equal(options(root).filter((node) => /^saved-farm/.test(node.attributes["data-id"])).length, 70);
     } finally {
         await updateSessionConfig({ cheatConfig: { wide: { wardrobe: { loadouts: [] } } } });

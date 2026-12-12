@@ -1142,7 +1142,10 @@ test("a flip that answers late doesn't put its older choice on the cards after a
     release();
     await until(() => toggles() === 2, "the second flip's cheat switch");
     // Both read-backs are in once the page is no longer busy saving.
-    await until(() => !String(attrOf(byClass(root, "account-page-pane")[0], "aria-busy")).includes("true"), "the saves");
+    await until(
+        () => !String(attrOf(byClass(root, "account-page-pane")[0], "aria-busy")).includes("true"),
+        "the saves"
+    );
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual([pressed(root, first), pressed(root, second)], [!before[0], !before[1]]);
     const saved = await savedOutfits();
