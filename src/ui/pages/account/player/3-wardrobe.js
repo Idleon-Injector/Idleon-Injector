@@ -198,11 +198,12 @@ const WardrobePage = () => {
             }
             await readSaved();
             const value = await readStatus();
-            await showPreview();
-            // Not saving it doesn't stop the page; the next read tries again.
+            // Before the preview, so its food gets the stack Equip then sets (#415). Not saving it doesn't stop the
+            // page; the next read tries again.
             await Promise.resolve(rememberGolden(value.character, value.foodLimits.golden)).catch((caught) =>
                 loadoutSaid.say("failed", `The golden food stack size wasn't saved: ${caught.message}`)
             );
+            await showPreview();
         });
 
     // After gear changed: the stats again, then the food stacks the game hands back, then the stats once more (golden

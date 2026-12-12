@@ -397,6 +397,25 @@ test("the Food section's line gives the stacks the loadout's food gets", async (
     }
 });
 
+// #415: the first preview used the golden stack recorded before the gear worn now was seen, so it gave a smaller one
+// than Equip then set.
+test("the first preview after opening uses the gear worn's golden stack when it is larger than the one recorded", async () => {
+    const capacity = fixture.computed._customBlock_MaxCapacity;
+    const larger = (await wardrobeConfig()).goldenfood.Lumi_Main + 15000;
+    // The gear worn now gives a larger stack than the one recorded; the loadout's gear gives a small one.
+    fixture.computed._customBlock_MaxCapacity = {
+        cFood: () => (gga.EquipmentOrder[0][1] === "EquipmentWands9" ? 2270 : larger),
+    };
+    try {
+        const root = await open();
+        await until(() => /Stacks: golden/.test(text(root)), "the Food section's line");
+        assert.match(text(root), new RegExp(`Stacks: golden ${larger.toLocaleString("en-US")}, other 2,270`));
+        assert.equal((await wardrobeConfig()).goldenfood.Lumi_Main, larger);
+    } finally {
+        fixture.computed._customBlock_MaxCapacity = capacity;
+    }
+});
+
 test("a larger golden stack saved meanwhile (another tab, the Config page) is kept, not lowered", async () => {
     await settle();
     // Behind the page's back: 90,000 is saved; the page still remembers 25,000.
