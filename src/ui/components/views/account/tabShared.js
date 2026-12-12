@@ -214,8 +214,7 @@ export const TabbedList = ({
             if (asked?.page === page && tabs.some((tab) => tab.id === asked.tab)) activeId.val = asked.tab;
         });
     const showsTools = () =>
-        (Boolean(tools) && (!toolsOn || toolsOn(activeId.val))) ||
-        Boolean(trayTools.shown?.(activeId.val));
+        (Boolean(tools) && (!toolsOn || toolsOn(activeId.val))) || Boolean(trayTools.shown?.(activeId.val));
     // Each tab names the pane it opens and each pane its tab, for assistive technology.
     const key = `tabbed-list-${++listCount}`;
     const tabId = (tab) => `${key}-tab-${tabs.indexOf(tab)}`;
