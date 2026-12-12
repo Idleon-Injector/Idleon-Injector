@@ -149,6 +149,24 @@ test("clam work: Set all refuses a number too big to stay whole, and writes noth
     assert.ok(!requests.slice(since).some((entry) => /write/.test(entry)), "nothing written");
 });
 
+test("menagerie: Set all reads the page again after its write, so the Lumi rate and missions follow", async () => {
+    const root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", (r) =>
+        Boolean(byClass(r, "account-setall-row")[0])
+    );
+    const since = requests.length;
+    type(inputs(byClass(root, "account-setall-row")[0])[0], 5);
+    click(button(byClass(root, "account-setall-row")[0], "Set all"));
+    await wait(30);
+    const yes = byClass(root, "tabbed-list__yes")[0];
+    if (/\?|max under/.test(trayLine(root)) && yes) click(yes);
+    await until(() => gga.Menagerie[0][2] === 5, "the Set all write");
+    const wrote = requests.findIndex((entry, i) => i >= since && /write/.test(entry));
+    await until(
+        () => requests.slice(wrote).some((entry) => /computed\/read/.test(entry)),
+        "the page to read the game again"
+    );
+});
+
 test("event shop: a Refresh that reads a shorter catalog leaves the dropped item out of the count", async (t) => {
     const catalog = gga.CustomLists.h.NinjaInfo[39];
     const kept = [...catalog];
