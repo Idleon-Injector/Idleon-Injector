@@ -40,6 +40,7 @@ import { CappedValue, NumberInput, getNumberInputLiveRaw, setNumberInputValue } 
 import {
     executeCheatAction,
     fetchConfig,
+    inConfigTurn,
     readComputed,
     saveConfigFile,
     updateSessionConfig,
@@ -158,14 +159,16 @@ export const useStillWaiting = () => {
     return { notice, onLate, over };
 };
 
-// The server merges what a save sends into the rest of the file, so only the startup list is read and written back.
-const changeStartup = async (cheat, on) => {
-    const { startupCheats = [] } = await fetchConfig();
-    if (startupCheats.includes(cheat) === on) return;
-    await saveConfigFile({
-        startupCheats: on ? [...startupCheats, cheat] : startupCheats.filter((command) => command !== cheat),
+// The server merges what a save sends into the rest of the file, so only the startup list is read and written back,
+// in the config's turn: a restore or a Settings save can't land between the read and the write and be undone (#465).
+const changeStartup = (cheat, on) =>
+    inConfigTurn(async () => {
+        const { startupCheats = [] } = await fetchConfig();
+        if (startupCheats.includes(cheat) === on) return;
+        await saveConfigFile({
+            startupCheats: on ? [...startupCheats, cheat] : startupCheats.filter((command) => command !== cheat),
+        });
     });
-};
 
 // An automation's entry state -> what the game last said about it (`accepted`), the clicks on its switch whose step
 // hasn't ended (`clicks`), and, when an item's save switched it on, that item's words (`why`: "an upgrade") until the
