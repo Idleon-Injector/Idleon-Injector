@@ -356,7 +356,7 @@ test("a new read of the config keeps a cheat's settings rows, so a focused field
     next.cheatConfig.w3.buildspd = "(t) => t * 25";
     config.val = next;
     await until(() => shown() === "25", "the new number in the same field");
-    assert.equal(settingRow(), before, "the same row, not a new one");
+    assert.ok(settingRow() === before, "the same row, not a new one");
 });
 
 test("a page's cheat row pins from its own pin, and a failed pin is said on that row", async () => {
