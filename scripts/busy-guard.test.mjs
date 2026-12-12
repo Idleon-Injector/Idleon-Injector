@@ -55,11 +55,12 @@ const commit = (row, value) => {
 const flip = (row, on) => switchOf(row).listeners.change({ target: { checked: on } });
 
 // `first()` starts an edit; once its write waits on the game, `second()` starts another (it waits its turn behind the
-// first) and a reload is asked for, as an Undo in History does. Writes then land. `afterWrites` runs once the second
-// write landed: what it changes in the game shows only once the page reads after both edits. Returns the reads made
+// first) and a reload is asked for, as an Undo in History does. Writes then land. `afterWrites` runs once the
+// `writes`th write (the second edit's last) landed: what it changes in the game shows only once the page reads after
+// both edits. Returns the reads made
 // while a write was still running, of the game paths `pageReads` names (the page's load reads them): a reload that
 // waits makes none.
-async function reloadDuringTwoEdits(t, { first, second, afterWrites, pageReads }) {
+async function reloadDuringTwoEdits(t, { first, second, afterWrites = () => {}, writes = 2, pageReads }) {
     const realFetch = globalThis.fetch;
     let open;
     const gate = new Promise((resolve) => (open = resolve));
@@ -79,7 +80,7 @@ async function reloadDuringTwoEdits(t, { first, second, afterWrites, pageReads }
             return await realFetch(url, options);
         } finally {
             writing--;
-            if (++written === 2) afterWrites();
+            if (++written === writes) afterWrites();
         }
     };
     t.after(() => {
@@ -170,4 +171,142 @@ test("Event Shop: a reload asked for while two switches save waits for both, the
     assert.equal(String(ola[311]).length, String(before).length + 3, "both flips landed");
     assert.equal(wordsOf(first), "Owned");
     assert.equal(wordsOf(second), "Owned");
+});
+
+test("Stamps: a reload asked for while two exalted switches save waits for both, then reads", async (t) => {
+    const before = gga.Compass[4];
+    t.after(() => (gga.Compass[4] = before));
+    const root = await openPage("src/ui/pages/world-1/stamps/stamps.js", (r) => findRow(r, "Sword Stamp"));
+    // Not exalted, the first page's first three in its order: codes _0, _2 and _3 (_1 is exalted).
+    const [first, second, third] = switchRows(root, "");
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        afterWrites: () => (gga.Compass[4] = [...gga.Compass[4], "_3"]),
+        pageReads: ["gga.StampLevel"],
+    });
+    await until(() => wordsOf(third) === "Exalted", "the reload to read after both edits");
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.ok(["_0", "_2"].every((code) => gga.Compass[4].includes(code)), "both flips landed");
+    assert.equal(wordsOf(first), "Exalted");
+    assert.equal(wordsOf(second), "Exalted");
+});
+
+test("Bubbles: a reload asked for while two Prisma switches save waits for both, then reads", async (t) => {
+    const before = ola[384];
+    t.after(() => (ola[384] = before));
+    ola[384] = "0";
+    const root = await openPage("src/ui/pages/world-2/alchemy/1-bubbles.js", (r) => switchRows(r, "").length > 2);
+    // The orange cauldron's first three bubbles: codes _0, _1 and _2.
+    const [first, second, third] = switchRows(root, "");
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        afterWrites: () => (ola[384] += ",_2"),
+        pageReads: ["gga.CauldronInfo"],
+    });
+    await until(() => wordsOf(third) === "Prisma", "the reload to read after both edits");
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.ok(["_0", "_1"].every((code) => String(ola[384]).split(",").includes(code)), "both flips landed");
+    assert.equal(wordsOf(first), "Prisma");
+    assert.equal(wordsOf(second), "Prisma");
+});
+
+test("Islands: a reload asked for while two island switches save waits for both, then reads", async (t) => {
+    const before = ola[169];
+    t.after(() => (ola[169] = before));
+    ola[169] = "";
+    const root = await openPage("src/ui/pages/world-2/islands/islands.js", (r) => findRow(r, "Crystal Island"));
+    const [first, second, third] = ["Trash Island", "Rando Island", "Crystal Island"].map((name) => findRow(root, name));
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        afterWrites: () => (ola[169] += "b"),
+        pageReads: ["gga.OptionsListAccount"],
+    });
+    await until(() => wordsOf(third) === "Unlocked", "the reload to read after both edits");
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.ok(["_", "a"].every((token) => String(ola[169]).includes(token)), "both flips landed");
+    assert.equal(wordsOf(first), "Unlocked");
+    assert.equal(wordsOf(second), "Unlocked");
+});
+
+test("Weekly Bosses: a reload asked for while two skin switches save waits for both, then reads", async (t) => {
+    const weekly = gga.WeeklyBoss.h;
+    const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
+    t.after(() => locked.forEach((key) => (weekly[key] = 0)));
+    const root = await openPage(
+        "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
+        (r) => switchRows(r, "").length > 2
+    );
+    const [first, second, third] = switchRows(root, "");
+    let landed = 0;
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        afterWrites: () => {
+            landed = locked.filter((key) => Number(weekly[key]) === 1).length;
+            locked.forEach((key) => (weekly[key] = 1)); // the game unlocked every skin
+        },
+        pageReads: ["gga.WeeklyBoss"],
+    });
+    await until(() => wordsOf(third) === "Unlocked", "the reload to read after both edits");
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(landed, 2, "both flips landed");
+});
+
+test("Hat Rack: a reload asked for while two hat switches save waits for both", async (t) => {
+    const before = { rack: gga.Spelunk[46], slab: gga.Cards[1] };
+    t.after(() => {
+        gga.Spelunk[46] = before.rack;
+        gga.Cards[1] = before.slab;
+    });
+    gga.Spelunk[46] = [];
+    gga.Cards[1] = [];
+    const root = await openPage("src/ui/pages/world-3/hat-rack/hat-rack.js", (r) => switchRows(r, "").length > 1);
+    const [first, second] = switchRows(root, "");
+    const [one, two] = [first, second].map((row) => row.attributes["data-item"]);
+
+    // Each flip writes the hat, the rack's length and the Slab; each change then reads the rack itself.
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Spelunk[46]"],
+    });
+    await until(() => wordsOf(second) === "On rack", "the second hat to show");
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.deepEqual([...gga.Spelunk[46]], [one, two], "both flips landed");
+    assert.equal(wordsOf(first), "On rack");
+});
+
+test("Construction Buildings: a reload asked for while two level edits save waits for both, then reads", async (t) => {
+    const before = gga.TowerInfo.slice();
+    t.after(() => gga.TowerInfo.splice(0, before.length, ...before));
+    const count = 27; // TowerInfo[i + 27] is building i's pending copy
+    for (const i of [0, 1, 2]) gga.TowerInfo[i] = gga.TowerInfo[i + count] = 3;
+    const names = [0, 1, 2].map((i) => gga.CustomLists.h.TowerInfo[i][0].replace(/_/g, " "));
+    const root = await openPage("src/ui/pages/world-3/construction/1-buildings.js", (r) => findRow(r, names[2]));
+    const [first, second, third] = names.map((name) => findRow(root, name));
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => commit(first, 10),
+        second: () => commit(second, 11),
+        afterWrites: () => (gga.TowerInfo[2] = gga.TowerInfo[2 + count] = 12),
+        pageReads: ["gga.TowerInfo"],
+    });
+    await until(() => fieldValue(third) === "12", "the reload to read after both edits");
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.deepEqual([gga.TowerInfo[0], gga.TowerInfo[1]], [10, 11], "both levels landed");
+    assert.equal(fieldValue(first), "10");
+    assert.equal(fieldValue(second), "11");
 });

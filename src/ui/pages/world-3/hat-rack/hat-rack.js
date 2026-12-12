@@ -122,12 +122,12 @@ const HatRow = ({ hat, isOn, onFlip }) =>
     });
 
 const HatRackTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Hat Rack" });
+    // Changes run one at a time, each from the lists the game holds when its turn comes. A reload waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Hat Rack", busy: inTurn.busy });
     const currentRackIds = van.state([]);
     const hats = van.state([]);
     const bulk = useWriteStatus();
-    // Changes run one at a time, each from the lists the game holds when its turn comes.
-    const inTurn = oneAtATime();
     const listNode = div({ class: "account-page-pane" });
     const rowOf = new Map();
     let itemDefsCache = null;

@@ -900,11 +900,11 @@ const BuildingRow = ({ index, name, bonus, maxLevel, levelState, inTurn, splitBy
     });
 
 const ConstructionBuildingsTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Construction Buildings" });
-    const { status: bulkStatus, run: runMaxAll } = useWriteStatus();
     // Row saves and Max all write one at a time: a row saved while Max all runs saves after it, and Max all waits for
-    // a row save that started before it.
+    // a row save that started before it. A reload waits for them.
     const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Construction Buildings", busy: inTurn.busy });
+    const { status: bulkStatus, run: runMaxAll } = useWriteStatus();
     const levelStates = Array.from({ length: BUILDING_COUNT }, () => van.state(0));
     // The buildings whose last row save the game took only in part.
     const splitByRow = new Set();
