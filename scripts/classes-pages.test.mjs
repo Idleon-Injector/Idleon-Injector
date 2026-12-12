@@ -545,7 +545,8 @@ test("grimoire: a Reset all whose hook failed can run the hook again, though eve
         }
         return realFetch(url, options);
     };
-    const now = (node, name) => (typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name]);
+    const now = (node, name) =>
+        typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
     const off = (node) => String(now(node, "aria-disabled")) === "true" || Boolean(now(node, "disabled"));
     try {
         const { root } = await openPane(GRIMOIRE, "Upgrades");
