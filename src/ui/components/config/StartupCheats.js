@@ -21,18 +21,6 @@ const { button, div, input, p } = van.tags;
 const parse = (action) => startupEntry(action, store.data.cheats);
 
 /**
- * The list as the file holds it now, with its entry at `index` changed by `change(list)`. Two entries can be the same
- * action, so the row's own place is checked, never the first match; a list changed elsewhere is refused.
- */
-const changedAt = (index, action, change) => (file) => {
-    const list = file.startupCheats ?? [];
-    // By value: a hand-edited entry can be an object, read back as a new one each time.
-    if (JSON.stringify(list[index]) !== JSON.stringify(action))
-        throw new Error("The list changed elsewhere. Try again.");
-    return { startupCheats: change(list) };
-};
-
-/**
  * @param {{val: object}} config the config as last read; a save puts the one read after it here
  * @returns {{ content: HTMLElement, tools: (ask: Function) => *, label: () => string }}
  */
@@ -44,6 +32,23 @@ export const StartupCheats = (config) => {
         const { config: read } = await saveConfigPart(change);
         config.val = read;
     };
+
+    /**
+     * Save `change(list, index)` at `entry`'s place, in the config's turn, only while the file holds the list as this
+     * page last read it (its own saves keep that up to date) and the entry is still in it. Two entries can be the same
+     * action, so the row's own place counts, never the first match; and a check of that place alone would pass after
+     * another writer took out its twin (#333). A refused change shows the list as it is, so trying again acts on that.
+     */
+    const saveAt = (entry, change) =>
+        save((file) => {
+            const now = file.startupCheats ?? [];
+            // By value: a hand-edited entry can be an object, read back as a new one each time.
+            if (entry.gone || JSON.stringify(now) !== JSON.stringify(list())) {
+                config.val = file;
+                throw new Error("The list changed elsewhere. Try again.");
+            }
+            return { startupCheats: change(now, entry.index) };
+        });
 
     /**
      * One entry: `entry.action` is the list's entry it stands for, kept up to date as the list reads back, and
@@ -69,12 +74,10 @@ export const StartupCheats = (config) => {
                 if (!value) throw new Error("Needs a value");
                 const next = `${command} ${value}`;
                 if (next === action()) return { unchanged: true };
-                const at = entry.index;
-                const was = action();
                 const typed = draft.val;
                 return {
                     write: async () => {
-                        await save(changedAt(at, was, (all) => all.map((item, i) => (i === at ? next : item))));
+                        await saveAt(entry, (all, at) => all.map((item, i) => (i === at ? next : item)));
                         // What reads back, unless the player typed on meanwhile (that saves next).
                         if (draft.rawVal === typed) filled = draft.val = parse(action()).value ?? "";
                     },
@@ -116,10 +119,8 @@ export const StartupCheats = (config) => {
                             const fromKeys = e.detail === 0;
                             // Taking it out asks in place first.
                             if (!clickAgain(e.currentTarget, `remove ${name}`)) return;
-                            const at = entry.index;
-                            const was = action();
                             void run(async () => {
-                                await save(changedAt(at, was, (all) => all.filter((_, i) => i !== at)));
+                                await saveAt(entry, (all, at) => all.filter((_, i) => i !== at));
                                 // From the keyboard, focus goes on to the row that took this one's place.
                                 // After the list has redrawn without it.
                                 if (fromKeys) setTimeout(() => focusAfter(entry.index), 50);
