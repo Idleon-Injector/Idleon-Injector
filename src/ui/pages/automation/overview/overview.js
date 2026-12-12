@@ -74,12 +74,13 @@ const OverviewPage = () => {
         );
     // Which automations a tool switches is decided when its step runs; the list is read back after it, so each row
     // shows what runs, and a failure is said on the page's line, as on every automation page.
-    const setAll = (on) =>
+    // `only`: the automations the question named (Disable all), so one switched on after the answer keeps running.
+    const setAll = (on, only = null) =>
         bulk.run(
             async () => {
                 bulkSaid.clear();
                 try {
-                    await switchAll(on, (cheat) => entries.get(cheat), waiting.onLate);
+                    await switchAll(on, (cheat) => entries.get(cheat), waiting.onLate, only);
                 } finally {
                     await load();
                 }
@@ -109,7 +110,9 @@ const OverviewPage = () => {
                         again: question,
                         // The answer isn't the Disable all button, so the outcome is said for screen readers here.
                         onConfirm: () =>
-                            setAll(false).then(({ ok }) => announce(`Disable all: ${ok ? "done" : "failed"}`)),
+                            setAll(false, running()).then(({ ok }) =>
+                                announce(`Disable all: ${ok ? "done" : "failed"}`)
+                            ),
                     });
                 };
                 question();
