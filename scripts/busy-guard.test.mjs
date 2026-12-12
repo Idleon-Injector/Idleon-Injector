@@ -35,7 +35,8 @@ const pageRead = (root) =>
     );
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
 const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
-const switchRows = (root, words) => byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === words);
+const switchRows = (root, words) =>
+    byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === words);
 
 async function openPage(file, ready) {
     const root = (await importRepo(file)).default.component();
@@ -189,7 +190,10 @@ test("Stamps: a reload asked for while two exalted switches save waits for both,
     await until(() => wordsOf(third) === "Exalted", "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.ok(["_0", "_2"].every((code) => gga.Compass[4].includes(code)), "both flips landed");
+    assert.ok(
+        ["_0", "_2"].every((code) => gga.Compass[4].includes(code)),
+        "both flips landed"
+    );
     assert.equal(wordsOf(first), "Exalted");
     assert.equal(wordsOf(second), "Exalted");
 });
@@ -211,7 +215,10 @@ test("Bubbles: a reload asked for while two Prisma switches save waits for both,
     await until(() => wordsOf(third) === "Prisma", "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.ok(["_0", "_1"].every((code) => String(ola[384]).split(",").includes(code)), "both flips landed");
+    assert.ok(
+        ["_0", "_1"].every((code) => String(ola[384]).split(",").includes(code)),
+        "both flips landed"
+    );
     assert.equal(wordsOf(first), "Prisma");
     assert.equal(wordsOf(second), "Prisma");
 });
@@ -221,7 +228,9 @@ test("Islands: a reload asked for while two island switches save waits for both,
     t.after(() => (ola[169] = before));
     ola[169] = "";
     const root = await openPage("src/ui/pages/world-2/islands/islands.js", (r) => findRow(r, "Crystal Island"));
-    const [first, second, third] = ["Trash Island", "Rando Island", "Crystal Island"].map((name) => findRow(root, name));
+    const [first, second, third] = ["Trash Island", "Rando Island", "Crystal Island"].map((name) =>
+        findRow(root, name)
+    );
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -232,7 +241,10 @@ test("Islands: a reload asked for while two island switches save waits for both,
     await until(() => wordsOf(third) === "Unlocked", "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.ok(["_", "a"].every((token) => String(ola[169]).includes(token)), "both flips landed");
+    assert.ok(
+        ["_", "a"].every((token) => String(ola[169]).includes(token)),
+        "both flips landed"
+    );
     assert.equal(wordsOf(first), "Unlocked");
     assert.equal(wordsOf(second), "Unlocked");
 });

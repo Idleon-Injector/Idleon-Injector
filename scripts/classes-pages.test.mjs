@@ -1827,8 +1827,15 @@ test("medallions: a reload asked for while two switches save waits for both", ()
     withMedallions(async () => {
         const { pane } = await openPane(COMPASS, "Medallions");
         const [slime, sheep] = [rowNamed(pane, "Slime"), rowNamed(pane, "Sheepie")];
-        await reloadWaitsForTwo(() => flip(slime, true), () => flip(sheep, true), "CustomLists.h.RANDOlist[112]");
-        assert.ok(["slimeG", "sheep"].every((id) => gga.Compass[3].includes(id)), "both landed");
+        await reloadWaitsForTwo(
+            () => flip(slime, true),
+            () => flip(sheep, true),
+            "CustomLists.h.RANDOlist[112]"
+        );
+        assert.ok(
+            ["slimeG", "sheep"].every((id) => gga.Compass[3].includes(id)),
+            "both landed"
+        );
         assert.match(text(slime), /Owned/);
         assert.match(text(sheep), /Owned/);
     }));

@@ -129,7 +129,13 @@ const IslandsTab = () => {
     // Every island lives in one string, so unlock writes save one at a time, each from the string the game holds now.
     // A reload waits for them, and for a bulk write.
     const unlocksInTurn = oneAtATime();
-    const { loading, error, run: runLoad, reload, pending } = useAccountLoad({
+    const {
+        loading,
+        error,
+        run: runLoad,
+        reload,
+        pending,
+    } = useAccountLoad({
         label: "Islands",
         busy: () => bulkRunning() || unlocksInTurn.busy(),
     });
