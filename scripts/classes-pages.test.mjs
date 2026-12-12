@@ -531,6 +531,41 @@ test("grimoire: Reset all asks in the tray, writes nothing until the answer, the
     }
 });
 
+// #321: Reset all's hook (the game's level total cleared) failed after every level went to 0, and Reset all turned off,
+// so the hook it still owed couldn't run again from it. It stays pressable, and runs the hook on one press.
+test("grimoire: a Reset all whose hook failed can run the hook again, though every level is 0", async () => {
+    const saved = copy(gga.Grimoire);
+    const realFetch = globalThis.fetch;
+    let refuse = true;
+    let deletes = 0;
+    globalThis.fetch = async (url, options) => {
+        if (String(url).endsWith("/gga/delete")) {
+            deletes++;
+            if (refuse) return new Response(JSON.stringify({ ok: false }), { status: 200 });
+        }
+        return realFetch(url, options);
+    };
+    const now = (node, name) => (typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name]);
+    const off = (node) => String(now(node, "aria-disabled")) === "true" || Boolean(now(node, "disabled"));
+    try {
+        const { root } = await openPane(GRIMOIRE, "Upgrades");
+        click(buttonNamed(root, "Reset all"));
+        await tick();
+        await yes(root);
+        await until(() => gga.Grimoire.slice(0, 52).every((level) => level === 0), "every level at 0");
+        await until(() => /Failed to delete/.test(trayLine(root)), "the hook's failure on the tray's line");
+        assert.equal(off(buttonNamed(root, "Reset all")), false, "Reset all can run the owed hook");
+        refuse = false;
+        const before = deletes;
+        click(buttonNamed(root, "Reset all"));
+        await until(() => deletes > before, "the owed hook to run, without a question");
+        await until(() => off(buttonNamed(root, "Reset all")), "nothing left to reset or owe");
+    } finally {
+        globalThis.fetch = realFetch;
+        saved.forEach((level, n) => (gga.Grimoire[n] = level));
+    }
+});
+
 test("grimoire: AFK Bones is a switch that saves", async () => {
     const { pane } = await openPane(GRIMOIRE, "Bones");
     assert.deepEqual(names(pane), ["Femur", "Ribcage", "Cranium", "Bovinae", "Bones collected", "AFK Bones"]);
