@@ -506,11 +506,16 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
         log.debug(`The game didn't take the saved settings: ${error.message}`);
         return { gameApplied: false, contextLost: true };
     });
-    // What the game refused stays the saved value on the next read of the game. Not automation (#408): its pages take
-    // a read of the game as what the game runs, and handle a refused edit themselves.
+    // What the game refused stays the saved value on the next read of the game. Not the lists the pages send to the
+    // game first (automation.js: every automation list, and Ballot & Meritocracy's wide.votebonus; #408, #457): those
+    // pages take a read of the game as what it runs and handle a refused edit themselves, and a pick the game took
+    // first, refused when this save sent it again, would read back over the game's list.
     if (!game.gameApplied && !game.contextLost) {
-        const { automation: _automation, ...held } = parsedUiCheatConfig;
-        deepMerge(refusedByGame, deepClone(held));
+        const held = deepClone(parsedUiCheatConfig);
+        delete held.automation;
+        if (held.wide) delete held.wide.votebonus;
+        if (held.wide && !Object.keys(held.wide).length) delete held.wide;
+        deepMerge(refusedByGame, held);
     }
     return { brokenFileKeptAs, game, copy };
 }
