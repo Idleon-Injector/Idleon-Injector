@@ -135,8 +135,12 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
     const columnsOf = (tab) => (typeof setAll.columns === "function" ? setAll.columns(tab) : setAll.columns) ?? null;
     const linesOf = (tab) =>
         columnsOf(tab) ? allLinesOf(tab).filter((line) => line.column === setAll.column.val) : allLinesOf(tab);
+    // With a pick of columns the tool stays while the list has lines, so a player can pick another column
+    // (Bubba's free levels have no max where every level has one). The tray shows by the same rule.
+    const shown = (tab) => (columnsOf(tab) ? linesOf(tab).length >= 2 : hasSetAll(linesOf(tab)));
     return {
         linesOf,
+        shown,
         tools: (activeId, ask) => {
             const word = (n) => setAll.word(n, activeId.val);
             const { placeholder } = setAll;
@@ -163,11 +167,8 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
                       })
                     : span();
             });
-            // With a pick of columns the tool stays while the list has lines, so a player can pick another column
-            // (Bubba's free levels have no max where every level has one).
             van.derive(() => {
-                const lines = linesOf(activeId.val);
-                tool.hidden = columnsOf(activeId.val) ? lines.length < 2 : !hasSetAll(lines);
+                tool.hidden = !shown(activeId.val);
                 pick.hidden = tool.hidden || !columnsOf(activeId.val);
             });
             return [pick, tool, ...toNodes(tools?.(activeId, ask))];
@@ -214,7 +215,7 @@ export const TabbedList = ({
         });
     const showsTools = () =>
         (Boolean(tools) && (!toolsOn || toolsOn(activeId.val))) ||
-        (Boolean(trayTools.linesOf) && hasSetAll(trayTools.linesOf(activeId.val)));
+        Boolean(trayTools.shown?.(activeId.val));
     // Each tab names the pane it opens and each pane its tab, for assistive technology.
     const key = `tabbed-list-${++listCount}`;
     const tabId = (tab) => `${key}-tab-${tabs.indexOf(tab)}`;
