@@ -110,7 +110,9 @@ export const UpgradesPart = ({
     // A row's save (one with a hook) and a bulk take turns: none lands between the bulk's read of the levels and its write.
     const saves = oneAtATime();
     // The upgrades whose afterBulk failed: the next Max all or Reset all runs it for them, though no level changes.
+    // `owing` follows its size, so Reset all stays pressable for a hook owed after every level went to 0.
     const owed = new Map();
+    const owing = van.state(0);
 
     const UpgradeRow = (upgrade) => {
         const row = ClampedLevelRow({
@@ -171,8 +173,10 @@ export const UpgradesPart = ({
                         try {
                             await afterBulk(due.map(([, upgrade]) => upgrade));
                             owed.clear();
+                            owing.val = 0;
                         } catch (hookError) {
                             due.forEach(([n, upgrade]) => owed.set(n, upgrade));
+                            owing.val = owed.size;
                             // The write's own failure is the one said.
                             if (!writeError) throw hookError;
                         }
@@ -228,11 +232,13 @@ export const UpgradesPart = ({
                 label: "Reset all",
                 status: bulk.status,
                 variant: "danger",
-                disabled: () => pending() || !shown().some((upgrade) => getLevel(upgrade.n).val > 0),
+                disabled: () => pending() || (!shown().some((upgrade) => getLevel(upgrade.n).val > 0) && !owing.val),
                 onClick: (e) => {
                     e.preventDefault();
                     const entries = shown().filter((upgrade) => getLevel(upgrade.n).val > 0);
                     const n = entries.length;
+                    // Every level is 0 already and only the hook is owed: it lowers nothing, so it runs on the press.
+                    if (!n) return setLevels([], () => 0);
                     ask({
                         question: `Reset ${plural(n, words)} to 0?`,
                         confirmLabel: n === 1 ? "Reset it" : "Reset them",
