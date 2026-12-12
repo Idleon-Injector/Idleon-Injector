@@ -355,7 +355,9 @@ export const CheatRow = (
     row.append(
         div({ class: "row-detail", hidden: () => !isOpen() }, () => {
             void shape.val;
-            const { settings, more } = config.rawVal ? settingsOf(cheat.cheat, config.rawVal) : { settings: [], more: 0 };
+            const { settings, more } = config.rawVal
+                ? settingsOf(cheat.cheat, config.rawVal)
+                : { settings: [], more: 0 };
             return div(
                 ...settings.map((setting) => ("on" in setting ? SettingSwitch : SettingRow)(setting, valueOf(setting))),
                 more

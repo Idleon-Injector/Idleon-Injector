@@ -342,10 +342,7 @@ test("stacked, Active waits while the pointer is in Pinned, so a cheat turned on
 
 test("a new read of the config keeps a cheat's settings rows, so a focused field stays, and shows the new number", async () => {
     const config = van.state(await fetchConfig());
-    const row = CheatRow(
-        { cheat: "w3 buildspd", label: "Build speed" },
-        { openId: van.state("w3 buildspd"), config }
-    );
+    const row = CheatRow({ cheat: "w3 buildspd", label: "Build speed" }, { openId: van.state("w3 buildspd"), config });
     const settingRow = () => find(row, (node) => /system-cheats__setting/.test(classOf(node)))[0];
     await until(settingRow, "the setting's row");
     const before = settingRow();
