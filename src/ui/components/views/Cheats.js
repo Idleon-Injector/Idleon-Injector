@@ -59,8 +59,16 @@ export const Cheats = () => {
     // The config holds the cheats' settings: read now, and again each time the area is shown (Settings may have
     // changed it). Each save reads its own back.
     const config = van.state(null);
+    const loadFailed = van.state(false);
+    const load = () =>
+        fetchConfig()
+            .then((file) => {
+                config.val = file;
+                loadFailed.val = false;
+            })
+            .catch(() => (loadFailed.val = true));
     van.derive(() => {
-        if (store.app.activeTab === VIEWS.CHEATS.id) fetchConfig().then((file) => (config.val = file), () => {});
+        if (store.app.activeTab === VIEWS.CHEATS.id) load();
     });
     const openId = van.state(null);
     const activeId = van.state(CATEGORY_ORDER[0]);
@@ -112,21 +120,24 @@ export const Cheats = () => {
     van.derive(() => {
         const { cheat: value, setting, focus, fill, n } = store.app.cheatFocus;
         const cheats = store.data.cheats;
-        if (!n || n === shownFocus || !cheats.length || isPageCheat(value)) return;
+        if (!n || n === shownFocus || !cheats.length) return;
         shownFocus = n;
-        // A value command's row has no entry of its own in the list: its values carry its group.
-        const found = cheatOf(cheats, value) ?? entriesOf(cheats, value)[0];
-        activeId.val = found?.category || "general";
-        revealFound(() => {
-            const row = list.querySelector(`[data-cheat="${CSS.escape(value)}"]`);
-            const choice = fill && row?.querySelector(".value-fields__choice");
-            if (choice) {
-                choice.value = fill;
-                choice.dispatchEvent(new Event("input"));
-                return choice;
-            }
-            return row;
-        }, focus && !setting);
+        // A page cheat's row is on its page, not here; its setting still opens in the drawer here, and is shown below.
+        if (!isPageCheat(value)) {
+            // A value command's row has no entry of its own in the list: its values carry its group.
+            const found = cheatOf(cheats, value) ?? entriesOf(cheats, value)[0];
+            activeId.val = found?.category || "general";
+            revealFound(() => {
+                const row = list.querySelector(`[data-cheat="${CSS.escape(value)}"]`);
+                const choice = fill && row?.querySelector(".value-fields__choice");
+                if (choice) {
+                    choice.value = fill;
+                    choice.dispatchEvent(new Event("input"));
+                    return choice;
+                }
+                return row;
+            }, focus && !setting);
+        }
         if (setting) revealFound(() => document.querySelector(`[data-config-key="${CSS.escape(setting)}"]`), focus);
     });
 
@@ -156,6 +167,12 @@ export const Cheats = () => {
                         "Config"
                     ),
                 })
+            ),
+            // Without the config the settings aren't known: said here, with a way to read it again (a page's panel's way).
+            div(
+                { class: "system-cheats__failed", hidden: () => !loadFailed.val, role: "status" },
+                span("Couldn't read the settings."),
+                button({ type: "button", class: "btn-quiet btn-sm", onclick: load }, "Try again")
             ),
             list
         )

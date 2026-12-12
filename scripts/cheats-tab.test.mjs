@@ -134,6 +134,53 @@ test("a value field's hint starts with a capital, and what it can't take is said
     await until(() => requests.includes("POST /api/toggle"), "words to run");
 });
 
+test("a config read that fails is said with Try again, and Try again that works brings the settings", async (t) => {
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const realFetch = globalThis.fetch;
+    let down = true;
+    globalThis.fetch = async (url, options) =>
+        down && /\/api\/config$/.test(String(url))
+            ? new Response(JSON.stringify({ error: "down" }), { status: 500 })
+            : realFetch(url, options);
+    const before = store.app.activeTab;
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        store.app.activeTab = before;
+    });
+    const view = Cheats();
+    store.app.activeTab = VIEWS.CHEATS.id;
+    const notice = () => view.querySelector(".system-cheats__failed");
+    await until(() => notice().attributes.hidden === false, "the failure to be said");
+    assert.equal(text(notice()), "Couldn't read the settings.Try again");
+    assert.equal(notice().attributes.role, "status");
+    down = false;
+    const again = elements(notice()).find((node) => node.attributes.type === "button");
+    await again.listeners.click({ currentTarget: again });
+    await until(() => notice().attributes.hidden === true, "Try again to read the settings");
+    await until(() => view.querySelectorAll(".row-opener").length > 0, "the settings openers");
+});
+
+test("a page cheat's setting picked from search is shown and focused in the drawer", async (t) => {
+    const owner = store.data.cheats.find((cheat) => isPageCheat(cheat.value)).value;
+    const key = `cheatConfig.${owner.split(" ").join(".")}.test`;
+    let focused = false;
+    const setting = {
+        offsetParent: {},
+        scrollIntoView() {},
+        classList: { add() {}, remove() {} },
+        addEventListener() {},
+        matches: () => false,
+        querySelectorAll: () => [{ offsetParent: {}, focus: () => (focused = true) }],
+    };
+    globalThis.CSS ??= { escape: (s) => s };
+    const realQuery = globalThis.document.querySelector;
+    globalThis.document.querySelector = (selector) =>
+        selector === `[data-config-key="${key}"]` ? setting : realQuery?.call(globalThis.document, selector);
+    t.after(() => (globalThis.document.querySelector = realQuery));
+    store.openMenu({ view: "CHEATS", cheat: owner, setting: key, focus: true });
+    await until(() => focused, "the setting's field to take focus");
+});
+
 test("a run keeps nothing in the browser: no favorites, no recents", () => {
     assert.equal(store.data.favoriteCheats, undefined);
     assert.equal(store.data.recentCheats, undefined);
