@@ -136,10 +136,15 @@ export function functionSource(game, name) {
 
 // A hash of a game function's code that ignores the minifier's renaming: identifiers of up to three characters that
 // aren't property names (e, t, Na, ...) all count as the same name. Property names, strings and numbers count.
+// The minified file breaks lines at random places, so a line break doesn't count either: it becomes a space between
+// two word characters and nothing elsewhere.
 export function fingerprint(game, name) {
     const src = functionSource(game, name);
     if (src === null) return null;
-    const normal = src.replace(/(?<![.\w$])[A-Za-z_$][\w$]{0,2}(?![\w$])/g, "_");
+    const normal = src
+        .replace(/(?<=[\w$])\s*\n\s*(?=[\w$])/g, " ")
+        .replace(/\s*\n\s*/g, "")
+        .replace(/(?<![.\w$])[A-Za-z_$][\w$]{0,2}(?![\w$])/g, "_");
     return createHash("sha256").update(normal).digest("hex").slice(0, 16);
 }
 

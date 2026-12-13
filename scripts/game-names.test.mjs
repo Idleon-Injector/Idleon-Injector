@@ -116,6 +116,16 @@ test("fingerprint: ignores the minifier renaming, sees real changes", () => {
     assert.notEqual(fingerprint(GAME.replace("b.h.Cards", "b.h.Cards2"), "_customBlock_Gallery"), before);
 });
 
+// Game version 145: 8 of the 35 functions the watch flagged had only moved line breaks (#491).
+test("fingerprint: a line break the minifier moved isn't a change", () => {
+    const before = fingerprint(GAME, "_customBlock_Gallery");
+    const moved = (from, to) => fingerprint(GAME.replace(from, to), "_customBlock_Gallery");
+    assert.equal(moved("==d)return b.h", "==d)\nreturn b.h"), before, "between a bracket and a word");
+    assert.equal(moved("return b.h", "return\nb.h"), before, "between two words, where it stands for a space");
+    assert.equal(moved("Cards;return", "Cards;\r\n  return"), before, "with the whitespace around it");
+    assert.notEqual(moved("return b.h", "returnb.h"), before, "a space that goes away is still a change");
+});
+
 test("check: a name that isn't in the pinned list is reported", () => {
     const names = new Map([
         ["gga:Holes", new Set(["a.js"])],
