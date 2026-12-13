@@ -85,6 +85,15 @@ test("names: event methods are collected, and a hooked one is named with its cla
     }
 });
 
+test("names: a hooked method is named with its class whatever order the hook's keys are in", () => {
+    const names = namesInSource(`
+        defineHook({ id: "a", method: "_event_3", early: "scripts.ActorEvents_312" }, f);
+        defineHook({ method: "_customEvent_X", id: "b", target: () => events(498).prototype }, f);
+    `);
+    assert.ok(names.has("method:scripts.ActorEvents_312._event_3"));
+    assert.ok(names.has("method:scripts.ActorEvents_498._customEvent_X"));
+});
+
 test("names: a bare method name a hook also names with its class becomes the class's name", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "game-names-"));
     try {
@@ -180,6 +189,11 @@ test("game lookup: event methods, a class's own one found in that class", () => 
     assert.equal(inGame(EVENTS, "method:scripts.ActorEvents_312._customEvent_PostOfficeIMG"), false);
     assert.equal(inGame(EVENTS, "method:scripts.ActorEvents_1._event_3"), false);
     assert.equal(inGame(EVENTS, "method:_event_9"), false, "a longer name ending in it isn't it");
+    assert.equal(
+        inGame(`${EVENTS}x={_customBlock_Gone:function(){}};`, "method:_customBlock_Gone"),
+        false,
+        "a static block is only k._customBlock_X=function"
+    );
     assert.equal(functionSource(EVENTS, "_customEvent_PostOfficeIMG"), '{return d+"}"}');
     assert.equal(functionSource(EVENTS, "scripts.ActorEvents_312._event_3"), "{return this._GenINFO[2]}");
 });

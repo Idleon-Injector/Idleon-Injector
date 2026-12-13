@@ -58,11 +58,15 @@ export function namesInSource(text) {
         // defineHook({ target: () => firebase, method: "playButton" }) wraps firebase.playButton, and
         // defineHook({ target: () => gga, property: "GemsOwned" }) hooks gga.GemsOwned.
         .replace(/\btarget\s*:\s*\(\)\s*=>\s*([\w$.()]+)\s*,\s*(?:method|property)\s*:\s*["'`](\w+)["'`]/g, "$1.$2")
-        // defineHook({ early: "scripts.ActorEvents_340", method: "_event_1sec" }) hooks events(340).prototype._event_1sec.
-        .replace(
-            /\bearly\s*:\s*["'`]scripts\.ActorEvents_(\d+)["'`]\s*,\s*method\s*:\s*["'`](\w+)["'`]/g,
-            "$& events($1).prototype.$2"
-        )
+        // defineHook({ early: "scripts.ActorEvents_340", method: "_event_1sec" }) hooks events(340).prototype._event_1sec,
+        // with its keys in any order.
+        .replace(/\{[^{}]*\}/g, (obj) => {
+            const n = obj.match(
+                /\bearly\s*:\s*["'`]scripts\.ActorEvents_(\d+)["'`]|\btarget\s*:\s*\(\)\s*=>\s*events\((\d+)\)\.prototype\b/
+            );
+            const method = obj.match(/\bmethod\s*:\s*["'`](\w+)["'`]/);
+            return n && method ? `${obj} events(${n[1] ?? n[2]}).prototype.${method[1]}` : obj;
+        })
         // for (const method of ["_event_Click", ...]) { defineHook({ early: "scripts.ActorEvents_203", method }) }
         // hooks each listed method of that class.
         .replace(
@@ -148,7 +152,7 @@ const includesName = (game, text) => {
 const IN_GAME = {
     class: (g, x) => g.includes(`["${x}"]=`),
     // A static block (k._customBlock_X=function) or a prototype method (_customEvent_X:function).
-    method: (g, x) => functionAt(g, x) >= 0 || functionAt(g, x, ":") >= 0,
+    method: (g, x) => functionAt(g, x) >= 0 || (!x.startsWith("_customBlock_") && functionAt(g, x, ":") >= 0),
     behavior: (g, x) => functionAt(g, x) >= 0,
     // A function, or a list it keeps (u.messageQueue=[]).
     firebase: (g, x) => functionAt(g, x) >= 0 || functionAt(g, x, ":") >= 0 || g.includes(`.${x}=[]`),
