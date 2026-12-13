@@ -509,6 +509,89 @@ test("Villagers: a reload asked for while two schematic switches save waits for 
     await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
 });
 
+// Review of #485: a bulk action that landed in part read the page again at once, beside the switch queued behind it.
+test("Villagers: the read after an Unlock all that failed waits for a switch flipped meanwhile", async (t) => {
+    const before = gga.Holes[13].slice();
+    t.after(() => gga.Holes[13].splice(0, before.length, ...before));
+    gga.Holes[13].fill(0);
+    const root = await openPage("src/ui/pages/world-5/hole/1-villagers.js", (r) => paneOf(r, "engineer"));
+    const row = switchRows(paneOf(root, "engineer"), "")[0];
+    const realFetch = globalThis.fetch;
+    let failBulk, landFlip;
+    const bulkGate = new Promise((resolve) => (failBulk = resolve));
+    const flipGate = new Promise((resolve) => (landFlip = resolve));
+    let writes = 0;
+    let flipWriting = false;
+    // From Unlock all failing until the switch landed: a read of the page then may answer from before the switch.
+    let watching = false;
+    const readsWhileWriting = [];
+    globalThis.fetch = async (url, options) => {
+        if (!/\/game\/gga\/(write|delete)/.test(String(url))) {
+            if (watching && String(options?.body ?? "").includes('"gga.Holes"')) readsWhileWriting.push(options.body);
+            return realFetch(url, options);
+        }
+        if (++writes === 1) {
+            await bulkGate;
+            throw new Error("The game didn't answer");
+        }
+        flipWriting = true;
+        try {
+            await flipGate;
+            return await realFetch(url, options);
+        } finally {
+            flipWriting = false;
+            watching = false;
+        }
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        failBulk();
+        landFlip();
+    });
+
+    clickOn(buttonIn(root, "Unlock all"));
+    await until(() => writes === 1, "Unlock all's write to reach the game");
+    flip(row, true);
+    watching = true;
+    failBulk();
+    await until(() => flipWriting, "the switch's write, once Unlock all failed");
+    await new Promise((resolve) => setTimeout(resolve, 30)); // a read that doesn't wait starts by now
+    landFlip();
+    await until(() => wordsOf(row) === "Unlocked", "the switch to show it");
+    assert.deepEqual(readsWhileWriting, [], "the read waited for the switch");
+});
+
+// Review of #485: Refresh read at once while a switch's save was queued or running.
+test("Cape Vine: Refresh waits while a cape switch saves", async (t) => {
+    keep(t, gga.Spelunk, 54, []);
+    const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js", (r) => switchRows(r, "").length > 1);
+    const refresh = buttonIn(root, "Refresh");
+    const disabled = () => {
+        const value = refresh.attributes.disabled;
+        return Boolean(typeof value === "function" ? value() : value);
+    };
+    const realFetch = globalThis.fetch;
+    let land;
+    const gate = new Promise((resolve) => (land = resolve));
+    let writing = false;
+    globalThis.fetch = async (url, options) => {
+        if (!/\/game\/gga\/write/.test(String(url))) return realFetch(url, options);
+        writing = true;
+        await gate;
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        land();
+    });
+    const row = switchRows(root, "")[0];
+    flip(row, true);
+    await until(() => writing, "the switch's write to reach the game");
+    await until(disabled, "Refresh to wait");
+    land();
+    await until(() => wordsOf(row) === "On vine" && !disabled(), "the save to land and Refresh to come back");
+});
+
 const organicButtons = (root) =>
     elements(root).filter((node) => node.nodeName === "button" && text(node).trim() === "Organic");
 

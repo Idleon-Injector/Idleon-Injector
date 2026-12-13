@@ -38,14 +38,12 @@ const TABS = [
 const SlabTab = () => {
     const parts = new Map();
     const busy = () => [...parts.values()].some((part) => part.busy());
-    const { loading, error, run } = useAccountLoad({ label: "Slab", busy });
-    const pending = () => loading.val || Boolean(error.val);
+    const { loading, error, run, reload, pending: reloadPending } = useAccountLoad({ label: "Slab", busy });
+    const pending = () => loading.val || reloadPending.val || Boolean(error.val);
     const load = () => run(() => loadParts(parts));
+    // A part's reload after a bulk write that landed in part waits for the writes still queued (#470).
     for (const tab of TABS)
-        parts.set(
-            tab.id,
-            ItemRegistrationPart({ label: tab.label, historyPath: tab.historyPath, pending, reload: load })
-        );
+        parts.set(tab.id, ItemRegistrationPart({ label: tab.label, historyPath: tab.historyPath, pending, reload }));
     const activeId = van.state(TABS[0].id);
 
     load();

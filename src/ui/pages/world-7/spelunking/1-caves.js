@@ -263,7 +263,7 @@ function SpelunkingCavesTab() {
         rootClass: "tab-container scroll-container spelunking-caves-tab",
         title: "Caves",
         description: "Each cave's records, and the destroyed objects you have discovered.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
         state: { loading, error },
         loadingText: "Reading the caves",
         errorTitle: "Couldn't read the caves",

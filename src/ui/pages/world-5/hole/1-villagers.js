@@ -175,12 +175,12 @@ const VillagersTab = () => {
     // A switch's save and Lock all / Unlock all take turns, so neither lands on top of the other. A reload waits for
     // them.
     const inTurn = oneAtATime();
-    const { loading, error, run } = useAccountLoad({
+    const { loading, error, run, reload, pending } = useAccountLoad({
         label: "Villagers",
         busy: () => bulk.status.val === "loading" || inTurn.busy(),
     });
     const lists = new Map(TABS.filter((tab) => tab.rows).map((tab) => [tab.id, NumberList()]));
-    const readPending = () => loading.val || Boolean(error.val);
+    const readPending = () => loading.val || pending.val || Boolean(error.val);
 
     // The Engineer's schematics: a switch each.
     const getUnlocked = createIndexedStateGetter(0);
@@ -247,7 +247,8 @@ const VillagersTab = () => {
                 })
             )
         );
-        if (!result.ok && !result.cancelled) await load();
+        // Once the switches queued behind it landed too (#470).
+        if (!result.ok && !result.cancelled) reload();
     };
     const tools = (_activeId, ask) => {
         const lockAll = ActionButton({
@@ -288,7 +289,10 @@ const VillagersTab = () => {
         rootClass: "tab-container scroll-container",
         title: "Villagers",
         description: "The villagers, and each one's own screen.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || bulk.status.val === "loading" }),
+        actions: RefreshButton({
+            onRefresh: load,
+            disabled: () => loading.val || bulk.status.val === "loading" || inTurn.busy(),
+        }),
         state: { loading, error },
         loadingText: "Reading the village",
         errorTitle: "Couldn't read the village",

@@ -207,7 +207,7 @@ const CapeVineTab = () => {
         title: "Cape Vine",
         description:
             "Capes on Cathie's vine. Taking one off also takes it off your Slab, so the game doesn't put it back.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
         state: { loading, error },
         loadingText: "Reading the cape vine",
         errorTitle: "Couldn't read the cape vine",

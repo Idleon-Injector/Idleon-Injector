@@ -300,7 +300,7 @@ const SmithyTab = () => {
         rootClass: "tab-container scroll-container",
         title: "Armor Smithy",
         description: "Armor sets unlocked in the Smithy. A set worn in full counts too.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
         state: { loading, error },
         loadingText: "Reading the smithy",
         errorTitle: "Couldn't read the smithy",

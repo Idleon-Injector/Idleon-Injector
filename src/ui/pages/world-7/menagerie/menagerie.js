@@ -330,7 +330,7 @@ const MenagerieTab = () => {
             span({ class: "amount-left__value" }, () => formatNumber(lumiRate.val)),
             " Lumi per hour"
         ),
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || saving.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || saving.val || inTurn.busy() }),
         state: { loading, error },
         loadingText: "Reading the menagerie",
         errorTitle: "Couldn't read the menagerie",

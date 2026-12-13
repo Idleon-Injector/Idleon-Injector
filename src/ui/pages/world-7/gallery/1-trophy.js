@@ -182,7 +182,7 @@ const TrophyTab = () => {
         rootClass: "tab-container scroll-container",
         title: "Trophy",
         description: "The trophies in your gallery. One goes in the first empty slot.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
         state: { loading, error },
         loadingText: "Reading the gallery",
         errorTitle: "Couldn't read the gallery",
