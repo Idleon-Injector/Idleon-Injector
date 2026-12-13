@@ -26,10 +26,11 @@ import { resolveNumberInput, toInt, writeVerified } from "../../../components/vi
 
 const { div, span } = van.tags;
 
-// The game draws each muncher's name as a picture (OM_NameA0.png and on), so the names are written here.
-const MUNCHERS = ["Muncher 1", "Muncher 2", "Muncher 3", "Muncher 4", "Muncher 5", "Muncher 6", "Muncher 7"];
+// The game draws each muncher's name as a picture over its menu ("Sparkie" over "Ore Muncher", OM_NameA0.png and on), so
+// the names are written here; a tab is the first word, its full name a search word.
+const MUNCHERS = ["Sparkie", "Lunarite", "Vampirium", "Evermere", "Bauble", "Topazium", "Behemoure"];
 const FOODS = 5;
-const TABS = MUNCHERS.map((label, m) => ({ id: `muncher-${m}`, label }));
+const TABS = MUNCHERS.map((label, m) => ({ id: `muncher-${m}`, label, keywords: [`${label} Ore Muncher`] }));
 
 const rankPath = (m) => `Research[19][${2 * m}]`;
 const foodPath = (m, k) => `Research[20][${5 * m + k}]`;
