@@ -40,11 +40,20 @@ const PATTERNS = [
     ["class", /\bearly\s*:\s*["'`](scripts\.ActorEvents_\d+)["'`]/g],
 ];
 // ponytail: a name that only reaches the game through a variable or another helper isn't seen. The mod model (#14-#18)
-// declares names in one place; the collector reads those declarations (defineHook so far).
+// declares names in one place; the collector reads those declarations (defineHook so far). Until then a list of names
+// the code passes on that way (["HolesBuildings", "CosmoUpgrades"].map((path) => readCList(path))) carries a
+// "// game names: <kind>" comment right above it, and each string's leading name counts.
+const LIST = /\/\/\s*game names:\s*(\w+)[^[]*\[((?:\s*(?:"[^"]*"|'[^']*'|`[^`]*`)\s*,?)*)\s*\]/g;
 
 // The game names one source file uses, as "kind:name" strings. Comments and import lines are skipped: a comment
 // naming "firebase.js" or an import of "./gga.js" isn't a dependency. A // after a colon is a URL, not a comment.
-export function namesInSource(text) {
+export function namesInSource(text, file = "source") {
+    const found = new Set();
+    const lists = [...text.matchAll(LIST)];
+    if (lists.length !== (text.match(/\/\/\s*game names:/g) ?? []).length || lists.some(([, kind]) => !Object.hasOwn(IN_GAME, kind))) {
+        throw new Error(`${file}: a "// game names: <kind>" comment needs a known kind and a list of strings below it`);
+    }
+    for (const [, kind, list] of lists) for (const [, n] of list.matchAll(/["'`](\w+)/g)) found.add(`${kind}:${n}`);
     const code = text
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/(?<![:"'`\\])\/\/.*$/gm, "")
@@ -52,7 +61,6 @@ export function namesInSource(text) {
         // defineHook({ target: () => firebase, method: "playButton" }) wraps firebase.playButton, and
         // defineHook({ target: () => gga, property: "GemsOwned" }) hooks gga.GemsOwned.
         .replace(/\btarget\s*:\s*\(\)\s*=>\s*([\w$.()]+)\s*,\s*(?:method|property)\s*:\s*["'`](\w+)["'`]/g, "$1.$2");
-    const found = new Set();
     for (const [kind, re, toName = (n) => n] of PATTERNS) {
         for (const m of code.matchAll(re)) if (!OWN_NAMES.has(m[1])) found.add(`${kind}:${toName(m[1])}`);
     }
@@ -68,7 +76,7 @@ export function collectNames(dir = root) {
             if (e.isDirectory()) walk(p);
             else if (p.endsWith(".js") && !p.includes(`${path.sep}vendor${path.sep}`)) {
                 const rel = path.relative(dir, p).replaceAll("\\", "/");
-                for (const n of namesInSource(fs.readFileSync(p, "utf8"))) {
+                for (const n of namesInSource(fs.readFileSync(p, "utf8"), rel)) {
                     if (!names.has(n)) names.set(n, new Set());
                     names.get(n).add(rel);
                 }

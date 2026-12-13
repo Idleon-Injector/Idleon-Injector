@@ -56,6 +56,32 @@ test("names: a defineHook declaration names the game method, property or early c
     ]);
 });
 
+// The re-pin for game version 145 dropped names the code only passes on through lists (#495, #497).
+test("names: a list under a // game names: comment counts, each string's leading name", () => {
+    const names = namesInSource(`
+        const lists = await Promise.all(
+            // game names: clist
+            ["HolesInfo[20]", 'HolesBuildings', \`Cosmo[\${g}]\`].map((path) => readCList(path))
+        );
+        // game names: gga
+        // prettier-ignore
+        const KEYS = [
+            "StarSignsUnlocked", "Tess",
+        ];
+    `);
+    assert.deepEqual([...names].sort(), [
+        "clist:Cosmo",
+        "clist:HolesBuildings",
+        "clist:HolesInfo",
+        "gga:StarSignsUnlocked",
+        "gga:Tess",
+    ]);
+    const bad = /needs a known kind and a list of strings/;
+    assert.throws(() => namesInSource('// game names: clist\nconst x = [list, "A"];', "a.js"), /^Error: a\.js: /);
+    assert.throws(() => namesInSource('// game names: clist\nconst x = [list, "A"];'), bad, "not only strings");
+    assert.throws(() => namesInSource('// game names: cList\nconst x = ["A"];'), bad, "an unknown kind");
+});
+
 test("names: comments, imports, class names and the injector's own names don't count", () => {
     const names = namesInSource(`
         import { thing } from "./gga.js";
