@@ -156,9 +156,9 @@ test("menagerie: Set all reads the page again after its write, so the Lumi rate 
     const since = requests.length;
     type(inputs(byClass(root, "account-setall-row")[0])[0], 5);
     click(button(byClass(root, "account-setall-row")[0], "Set all"));
-    await wait(30);
-    const yes = byClass(root, "tabbed-list__yes")[0];
-    if (/\?|max under/.test(trayLine(root)) && yes) click(yes);
+    const asked = () => /\?|max under/.test(trayLine(root));
+    await until(() => gga.Menagerie[0][2] === 5 || asked(), "the Set all write or its question");
+    if (asked()) click(byClass(root, "tabbed-list__yes")[0]);
     await until(() => gga.Menagerie[0][2] === 5, "the Set all write");
     const wrote = requests.findIndex((entry, i) => i >= since && /write/.test(entry));
     await until(
