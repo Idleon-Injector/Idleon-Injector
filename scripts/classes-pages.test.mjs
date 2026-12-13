@@ -557,9 +557,17 @@ test("grimoire: a Reset all whose hook failed can run the hook again, though eve
         await until(() => /Failed to delete/.test(trayLine(root)), "the hook's failure on the tray's line");
         assert.equal(off(buttonNamed(root, "Reset all")), false, "Reset all can run the owed hook");
         refuse = false;
+        // #486 review: a level the game raised meanwhile shows once the owed hook ran, and Reset all stays on for it.
+        gga.Grimoire[1] = 7;
         const before = deletes;
         click(buttonNamed(root, "Reset all"));
         await until(() => deletes > before, "the owed hook to run, without a question");
+        const row = rowNamed(root, "Wraith Accuracy");
+        await until(() => showing(fieldsOf(row)[0]) === "7", "the row to show the level the game holds");
+        assert.equal(off(buttonNamed(root, "Reset all")), false, "a level is left to reset");
+        await click(buttonNamed(root, "Reset all"));
+        await tick();
+        await yes(root);
         await until(() => off(buttonNamed(root, "Reset all")), "nothing left to reset or owe");
     } finally {
         globalThis.fetch = realFetch;

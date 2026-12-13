@@ -184,8 +184,9 @@ export const UpgradesPart = ({
                 if (writeError) throw writeError;
             })
         );
-        // Some of it may have landed: the rows show what the game holds.
-        if (!result.ok && !result.cancelled) await reload();
+        // Some of it may have landed: the rows show what the game holds. A run of only an owed hook (Reset all with
+        // every row at 0) has no rows to show its read in, so it reads the game too: a level raised meanwhile shows.
+        if ((!result.ok && !result.cancelled) || !entries.length) await reload();
     };
 
     return {
