@@ -152,6 +152,7 @@ const TABS = [
 const readVillage = async () => {
     const [rawHoles, ...lists] = await Promise.all([
         gga("Holes"),
+        // game names: clist
         ...["HolesInfo[20]", "HolesInfo[68]", "HolesBuildings", "HolesInfo[40]", "CosmoUpgrades", "HolesInfo[54]"].map(
             (path) => readCList(path)
         ),

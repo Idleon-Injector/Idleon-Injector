@@ -914,6 +914,9 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
         await until(() => bought.length === 1 && buyable(root) === 0, "the second bundle bought");
         assert.deepEqual(bought, [second], "only the bundle shown when it was asked");
         assert.equal(received[first] ?? 0, 0, "the first one stays not owned");
+        // #321: a Buy all that worked is read out, as its failures are.
+        const spoken = () => byClass(globalThis.document.body, "sr-only").at(-1)?.textContent;
+        await until(() => spoken() === "Buy all: done", "the done read out");
     } finally {
         globalThis.fetch = realFetch;
         for (const code of bought) received[code] = 0;

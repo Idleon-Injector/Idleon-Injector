@@ -811,6 +811,32 @@ test("review: a switch flipped while the overview's Disable all asks makes it as
     await until(() => !getAutomations().some(({ on }) => on), "both to stop");
 });
 
+// #321 (from #323): Disable all stopped every running automation, also one the question didn't name (switched on in
+// the game after the page read its list). It stops only the ones it asked about.
+test("the overview's Disable all stops only the automations its question named", async () => {
+    await testKit();
+    switchAutomation("account.automation.shops", true);
+    switchAutomation("test.kit", false);
+    fileStartup = ["automation shops"];
+    await settle();
+    await until(() => button(overview, "Refresh"), "the page's last read to end");
+    await button(overview, "Refresh").listeners.click({ preventDefault() {} });
+    await until(() => row(overview, "Test kit") && button(overview, "Disable all"), "both rows and Disable all");
+    await button(overview, "Disable all").listeners.click({ preventDefault() {} });
+    await settle();
+    assert.ok(text(overview).includes("Disable 1 automation, now and at start?"));
+    // Meanwhile the game starts Test kit; the page hasn't read it yet.
+    switchAutomation("test.kit", true);
+    await answerYes(overview);
+    await until(() => !getAutomations().some(({ id, on }) => id === "account.automation.shops" && on), "Shops to stop");
+    await settle();
+    assert.ok(
+        getAutomations().some(({ id, on }) => id === "test.kit" && on),
+        "Test kit, which it didn't ask about, keeps running"
+    );
+    switchAutomation("test.kit", false);
+});
+
 // A second reader's review of 99dacf9: each sequence it reproduced.
 const fieldText = (name) => {
     const input = field(name);
