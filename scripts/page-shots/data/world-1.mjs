@@ -78,17 +78,54 @@ const OWL_TEXTS = [
     ["Nah", "Catch_+{_more_Bluefin_Fish_every_100_seconds", "1000"],
 ];
 
+// The Resource Fund (game version 145): its rows [name, resource, cost tier, bonus type, amount, _], a start of Mining
+// and Class, and Choppin's stand-ins (one name, the menu's "coming soon"), which the page leaves out.
+const FUND_MINING = [
+    ["Starting_Copper_Investment", "Copper", "0", "0", "10", "_"],
+    ["Small_Stash_of_Copper", "Copper", "1", "0", "15", "_"],
+    ["Starting_Iron_Investment", "Iron", "0", "1", "10", "_"],
+    ["Two_Fiddy_Iron", "Iron", "2", "2", "5", "_"],
+    ["Grand_Iron_Deposit", "Iron", "3", "6", "10", "_"],
+    ["Unstoppable_Behemoure_Billionaire", "Ore14", "9", "1", "1000", "_"],
+];
+const FUND_STAND_IN = list(3, () => ["More_Ore", "OakTree", "5", "0", "10", "_"]);
+const FUND_CLASS = [
+    ["Small_Copper_Class_Grant", "Copper", "3", "0", "10", "_"],
+    ["Medium_Copper_Class_Trust", "Copper", "6", "0", "25", "_"],
+    ["Large_Copper_Class_Endowment", "Copper", "8", "1", "25", "_"],
+];
+const FUND_LINES = [
+    "+{_Base_Mining_Efficiency +{%_Mining_Efficiency +}x_Mining_Efficiency +{_Carry_Capacity_for_Ores +{%_Forge_Speed +{_Forge_Capacity +{%_Mining_EXP_Gain +{%_Mining_AFK_Gains_Rate".split(
+        " "
+    ),
+    list(8, () => "+{_Filler"),
+    list(8, () => "+{_Filler"),
+    list(8, () => "+{_Filler"),
+    "+{_Base_Damage +{%_Total_Damage +{%_Coins_from_Mobs +{%_Class_EXP_Gain +{%_Drop_Rate +{_Carry_Cap_for_Mats +{%_Filler +{%_Filler".split(
+        " "
+    ),
+    "10 100 250 1000 5000 20000 100000 1000000 25000000 1000000000".split(" "),
+];
+
 export default () => ({
     gga: {
+        // Resource Fund rows owned (1), by tab; [5] and [6] are the menu's scroll and view.
+        ResFund: [[1, 1, 0, 1, 0, 0], [0, 0, 0], [], [], [1, 0, 0], [0, 0, 0, 0, 0], [0, 0]],
         StampLevel: list(3, (tab) => list(STAMP_COUNTS[tab], (i) => (i * 7 + tab * 3) % 60)),
         StampLevelMAX: list(3, (tab) => list(STAMP_COUNTS[tab], () => 60)),
         StatueLevels: list(STATUES.length, (i) => [i * 12 + 1, i * 345]),
         StatueG: list(STATUES.length, (i) => i % 3),
         // Each stamp's name and bonus, as the game defines them.
         ItemDefinitionsGET: h(
-            Object.fromEntries(
-                Object.entries(STAMPS).map(([key, [displayName, desc]]) => [key, h({ displayName, desc_line1: desc })])
-            )
+            Object.fromEntries([
+                ...Object.entries(STAMPS).map(([key, [displayName, desc]]) => [
+                    key,
+                    h({ displayName, desc_line1: desc }),
+                ]),
+                ...Object.entries({ Copper: "Copper_Ore", Iron: "Iron_Ore", Ore14: "Behemoure_Ore" }).map(
+                    ([key, displayName]) => [key, h({ displayName })]
+                ),
+            ])
         ),
         // Bribes owned (1), not owned (0) or locked (-1): sets 1 and 2 bought in part, set 3 open, the rest locked.
         BribeStatus: list(BRIBES.length, (i) => (i < 6 ? (i % 3 ? 1 : 0) : i < 13 ? i % 2 : i < 20 ? 0 : -1)),
@@ -118,6 +155,8 @@ export default () => ({
                 StarQuests: STAR_QUESTS,
                 CompanionDB: COMPANIONS,
                 CompanionSetsInfo: COMPANION_SETS,
+                ResourceFund: [FUND_MINING, FUND_STAND_IN, [], [], FUND_CLASS],
+                ResourceFundInfo: FUND_LINES,
                 // Rows 0-8 are Orion's upgrades (World 1), 9-20 Poppy's and 21-28 the Tar Pit's (World 2);
                 // [name, ..., feathers or fish produced that unlock it, the game's texts].
                 Owlz: [
@@ -144,7 +183,7 @@ export default () => ({
         ),
     },
     computed: {
-        _customBlock_Stuff2: { PetBonusTokensOwned: 2 },
+        _customBlock_Stuff2: { PetBonusTokensOwned: 2, ResFund_BonTOT: 0 },
         _customBlock_GetTalentNumber: { 1: talentNumber },
         // Orion's next level: a price that grows with the row and its level; feathers made per second.
         _customBlock_Summoning: {

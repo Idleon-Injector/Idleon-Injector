@@ -121,6 +121,8 @@ const COMPUTED_SOURCES = {
     dream: { eventId: 579, method: "_customBlock_Dreamstuff" },
     skillStats: { eventId: 12, method: "_customBlock_SkillStats" },
     thingies: { eventId: 579, method: "_customBlock_Thingies" },
+    // readComputed("stuff2", "ResFund_BonTOT", [-1, 0]) counts the Resource Fund's bonuses again, as its buy does.
+    stuff2: { eventId: 579, method: "_customBlock_Stuff2" },
     minehead: { eventId: 579, method: "_customBlock_Minehead" },
     farming: { eventId: 579, method: "_customBlock_FarmingStuffs" },
     // A talent's number as the game uses it: readComputed("talent", "1", [281]) is GetTalentNumber(1, 281).
