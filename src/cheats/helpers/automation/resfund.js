@@ -52,7 +52,7 @@ function liveRows() {
 const unowned = () => (rows ??= liveRows()).filter(({ tab, row }) => Number(gga.ResFund[tab][row]) !== 1);
 
 export const startResfund = () => {
-    rows = liveRows();
+    rows = null; // sorted again on the first tick
     bought = 0;
     last = null;
 };
