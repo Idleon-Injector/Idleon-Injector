@@ -112,6 +112,21 @@ test("a cloud save makes one copy on disk, and nothing more until the next save"
     assert.equal(copy.save.CustomLists, undefined, "nor are its static lists");
 });
 
+// Game version 145 saves Daily Gifts and the Resource Fund; the copy keeps them by their game names, as the rest
+// (the cloud save calls DailyGifts "DailyGift").
+test("a copy has the save parts game version 145 added: Daily Gifts, its plushies and the Resource Fund", async () => {
+    const added = { DailyGifts: [[1, 2], [3]], DailyGiftPlush: [0, 1], ResFund: [[5, 0], [2]] };
+    Object.assign(gga, added);
+    try {
+        const app = server();
+        const id = await cloudSave(app);
+        const copy = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(app.dir, `${id}.json.gz`))));
+        for (const [key, value] of Object.entries(added)) assert.deepEqual(copy.save[key], value, key);
+    } finally {
+        for (const key of Object.keys(added)) delete gga[key];
+    }
+});
+
 test("retention over 31 days of saves every 4 minutes: the last 24 hours, then the newest copy of each day", () => {
     const now = Date.parse("2026-11-20T12:00:00Z");
     const HOUR = 3600e3;
