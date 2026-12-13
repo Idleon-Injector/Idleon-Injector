@@ -71,14 +71,14 @@ const readMilestones = async () => {
 const itemNumber = (itemId) => Number(/\d+$/.exec(itemId)?.[0] ?? 0);
 
 const CapeVineTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Cape Vine" });
+    // Changes run one at a time, each from the vine the game holds when its turn comes. A reload waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Cape Vine", busy: inTurn.busy });
     const vineIds = van.state([]);
     const capes = van.state([]);
     const packVines = van.state(0);
     const goldenOwned = van.state(1);
     const bulk = useWriteStatus();
-    // Changes run one at a time, each from the vine the game holds when its turn comes.
-    const inTurn = oneAtATime();
     const listNode = div();
     const rowOf = new Map();
 
@@ -207,7 +207,7 @@ const CapeVineTab = () => {
         title: "Cape Vine",
         description:
             "Capes on Cathie's vine. Taking one off also takes it off your Slab, so the game doesn't put it back.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
         state: { loading, error },
         loadingText: "Reading the cape vine",
         errorTitle: "Couldn't read the cape vine",
