@@ -33,6 +33,7 @@ const WASH_MS = 800;
 // its list holds when the page names it.
 const AUTOMATION_PAGES = {
     pets: "Pets",
+    dailygifts: "Daily Gifts",
     refinery: "Refinery",
     gaming: "Gaming",
     shops: "Shops",

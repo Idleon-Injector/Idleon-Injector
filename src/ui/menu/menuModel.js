@@ -30,6 +30,7 @@ export const WORLDS = [
             "Clickers",
             "Event Shop",
             "Ballot & Meritocracy",
+            "Daily Gifts",
             "Quests",
         ],
     },
@@ -154,6 +155,7 @@ export const WORLDS = [
             "Shops",
             "Gem shop",
             "Upgrade Vault",
+            "Daily Gifts",
         ],
     },
 ];

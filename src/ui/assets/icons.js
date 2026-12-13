@@ -342,6 +342,13 @@ const SYSTEM_ICONS = {
         "M3.5 7h17v3.2a1.8 1.8 0 0 0 0 3.6V17h-17v-3.2a1.8 1.8 0 0 0 0-3.6z",
         "M15 8.5v1M15 11.5v1M15 14.5v1",
     ],
+    // A gift box with its lid lifted, a star rising out of it.
+    "Daily Gifts": [
+        "M4.5 12.5h15v8h-15z",
+        "M3.5 9.5h17v3h-17z",
+        "M12 9.5v11",
+        "M12 2.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.9l2-.3z",
+    ],
     // The week's vote: a ticked slip going into the ballot box.
     "Ballot & Meritocracy": [
         "M3.5 12h17",

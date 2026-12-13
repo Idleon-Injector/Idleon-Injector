@@ -24,6 +24,7 @@ export const PAGE_CHEATS = {
         { cheat: "buy", label: "Buy a gem shop pack" },
         { cheat: "unbuy", label: "Un-buy a gem shop pack" },
     ],
+    "account:Daily Gifts": [{ cheat: "giftcode", label: "Redeem a gift code" }],
     "account:Clickers": [
         { cheat: "w1 owl", label: "Orion boosts", tab: "Orion" },
         { cheat: "w2 roo", label: "Poppy boosts", tab: "Poppy" },

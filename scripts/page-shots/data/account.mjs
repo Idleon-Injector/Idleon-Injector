@@ -260,6 +260,9 @@ export default () => ({
         // 317: opals bought from the gem shop today.
         // 453: Meritocracy's bonus this week.
         OptionsListAccount: { 311: "_bcf", 317: 1, 330: 48200, 331: 9100, 332: 650, 333: 0, 453: 4 },
+        // Daily Gifts: [1][3] days claimed and [1][4] this week, [2] its claimed days, [3] unopened boxes, [6] the gift
+        // codes used (the first).
+        DailyGifts: [list(8, () => 0), [0, 0, 0, 12, 20436], [1, 1, 0, 0, 0, 0, 0], [], [], [0], [1, 0, 0, 0, 0]],
         CustomLists: {
             h: {
                 ShopNames: SHOP_MAPS.map((_, shop) => shopItems(shop)),
@@ -316,6 +319,14 @@ export default () => ({
                     String(50 + i),
                     String(i % 10),
                 ]),
+                // The gift codes the gift menu takes (game version 145): [code, what it gives].
+                GiftCodes: [
+                    ["DOGGIEFTW", "10_Event_PTS_&_5_Arcade_Cosmic_Balls_&_2_Arcade_Omega_Balls"],
+                    ["DIGDUGWOW", "5_Mining_Gifts"],
+                    ["IREADGOOD", "5_Mining_Gifts"],
+                    ["GRIFFYBIT", "5_Mining_Gifts_&_300_Gems_&_10_Event_PTS"],
+                    ["QPZRYUIOG", "Hey_code_digger_lets_keep_these_codes_between_us_aight_homie"],
+                ],
                 // Event shop: "name@effect", cost, pairs.
                 NinjaInfo: { 38: BALLOT, 39: EVENT_SHOP, 41: MERITOCRACY },
                 Research: {
@@ -327,6 +338,8 @@ export default () => ({
         },
     },
     computed: {
+        // Daily Gifts: a Wednesday, in the week that started on Sunday, day 20436.
+        _customBlock_DailyGifts: { Calendar_CurrentDay: 20439, Calendar_RootDay: 20436 },
         _customBlock_Summoning: {
             VotingBonuszMulti: 1.25,
             MeritocBonuszMulti: 0.25,
