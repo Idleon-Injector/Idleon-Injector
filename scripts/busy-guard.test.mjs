@@ -125,6 +125,29 @@ test("Player Levels: a reload asked for while two level edits save waits for bot
     assert.equal(fieldValue(second), String(two));
 });
 
+// The second edit joins the row's save loop instead of the page's queue: between the two writes the page has nothing
+// queued, and a reload that started there would make the row read as unavailable, so its second value never saved.
+test("Player Levels: two edits on one row both save when a reload is asked for between them", async (t) => {
+    const before = gga.Lv0.slice();
+    t.after(() => gga.Lv0.splice(0, before.length, ...before));
+    const a = gga.CustomLists.h.SkillNames.indexOf("Mining") + 1;
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => findRow(r, "Mining level"));
+    const row = findRow(root, "Mining level");
+    const [one, two] = [before[a] + 3, before[a] + 4];
+
+    await reloadDuringTwoEdits(t, {
+        first: () => commit(row, one),
+        second: () => commit(row, two),
+        pageReads: ["gga.Lv0"],
+    });
+    await until(
+        () => gga.Lv0[a] === two,
+        () => `the second edit to land (level ${gga.Lv0[a]}, want ${two})`,
+        2000
+    );
+    await until(() => fieldValue(row) === String(two), "the row to show the second edit");
+});
+
 test("Bribes: a reload asked for while two switches save waits for both, then reads", async (t) => {
     const bribes = gga.BribeStatus;
     const before = bribes.slice();
