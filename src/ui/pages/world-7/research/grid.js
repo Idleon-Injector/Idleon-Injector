@@ -31,8 +31,17 @@ const GRID_HEIGHT = 12;
 const GRID_TILE_COUNT = GRID_WIDTH * GRID_HEIGHT;
 
 const isRenderableGridName = (name) => name.trim().toLowerCase() !== "name";
-// What a square does: its first line, without the number the game works out from its level and shape.
-const squareBonus = (raw) => bonusText(String(raw ?? "").split(/(?<=[.!?])_|_@_/)[0]);
+// What a square does: its first line, then its "Also" bonus when it has one, without the numbers the game works out
+// from its level and shape. "(i.e._Clothing)" isn't a sentence's end; a first line of marks only ("<") is left out.
+const squareBonus = (raw) => {
+    const [first, ...rest] = String(raw ?? "")
+        .replace(/\(i\.e\._/g, "(")
+        .split(/(?<=[.!?])_|_@_/);
+    const also = rest.map((part) => part.replace(/^@_/, "")).find((part) => /^Also[,_]/.test(part));
+    return [/[a-z]/i.test(first) && bonusText(first), also && bonusText(also.replace(/^Also,?_/, ""))]
+        .filter(Boolean)
+        .join(" · ");
+};
 const getTileFillPercent = (level, maxLevel) => {
     if (maxLevel <= 0) return 0;
     return Math.max(0, Math.min(100, (Number(level) / Number(maxLevel)) * 100));

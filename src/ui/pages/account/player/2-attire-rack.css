@@ -1,5 +1,6 @@
-/* Give everyone: its pick opens in place under the tray's tools, across the tray, the outfits in columns. */
-.viewport .tabbed-list__tools-row > .attire-everyone__list {
+/* Give everyone: its pick opens in place under the tray's tools, across the tray, the outfits in columns. Its tab's
+   tools wrapper (toolsPerTab) lays out as part of the tray's row, so the list is a flex item of that row. */
+.viewport .tabbed-list__tools-row .attire-everyone__list {
     flex: 1 1 100%;
     margin-top: 0;
 }
