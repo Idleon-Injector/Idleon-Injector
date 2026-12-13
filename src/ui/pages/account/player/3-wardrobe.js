@@ -19,7 +19,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { executeCheatAction, fetchConfig, readComputed, saveConfigPart } from "../../../services/api.js";
 import { currentPlace, reloadPlace } from "../../../services/changeLog.js";
-import { useSaid } from "../../../components/inPlace.js";
+import { announce, useSaid } from "../../../components/inPlace.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { useWriteStatus, writeManyVerified } from "../../../components/views/account/accountShared.js";
@@ -80,8 +80,17 @@ const WardrobePage = () => {
     const deleteWrite = sayingItsOwn(useWriteStatus());
     const saveWrite = sayingItsOwn(useWriteStatus());
     const perfectWrite = sayingItsOwn(useWriteStatus());
-    // What the last press did, or why it couldn't, said on the tray's one line: the newest says it.
-    const traySaid = useSaid(6000);
+    // What the last press did, or why it couldn't, said on the tray's one line: the newest says it. That line isn't
+    // read out, and a press that failed or was refused ends cancelled (its button says nothing), so those are read out
+    // here; a done is, by its button.
+    const said = useSaid(6000);
+    const traySaid = {
+        ...said,
+        say: (kind, text) => {
+            said.say(kind, text);
+            if (kind !== "done") announce(text);
+        },
+    };
     const loadoutSaid = traySaid;
     const saveSaid = traySaid;
     const perfectSaid = traySaid;
@@ -137,16 +146,22 @@ const WardrobePage = () => {
 
     // The largest golden food stack seen for a character, so a loadout's golden food keeps that size. A larger one
     // saved meanwhile (another tab, the Config page) stays.
-    const rememberGolden = (character, quantity) =>
-        quantity > (Number(goldenFood[character]) || 0)
-            ? persist((wardrobe) => ({
-                  ...wardrobe,
-                  goldenfood: {
-                      ...wardrobe.goldenfood,
-                      [character]: Math.max(Number(wardrobe.goldenfood[character]) || 0, quantity),
-                  },
-              }))
-            : undefined;
+    const rememberGolden = async (character, quantity) => {
+        if (quantity <= (Number(goldenFood[character]) || 0)) return;
+        try {
+            await persist((wardrobe) => ({
+                ...wardrobe,
+                goldenfood: {
+                    ...wardrobe.goldenfood,
+                    [character]: Math.max(Number(wardrobe.goldenfood[character]) || 0, quantity),
+                },
+            }));
+        } catch (caught) {
+            // Not saved: the page still plans with the stack it saw, and its next load tries saving it again.
+            goldenFood = { ...goldenFood, [character]: Math.max(Number(goldenFood[character]) || 0, quantity) };
+            throw caught;
+        }
+    };
 
     // --- The game ---
 
@@ -154,9 +169,13 @@ const WardrobePage = () => {
         const value = await readComputed("wardrobe", "status", [{ goldenFood }]);
         if (!value || !Array.isArray(value.presets)) throw new Error("The game didn't send the Wardrobe");
         status.val = value;
-        const ids = [...value.presets, ...savedChoices()].map(({ id }) => id);
-        if (!ids.includes(selected.val)) selected.val = ids[0] ?? "";
+        keepPick();
         return value;
+    };
+    // The pick stays while the page still lists it (another tab may have deleted a saved loadout); else the first one.
+    const keepPick = () => {
+        const ids = [...status.val.presets, ...savedChoices()].map(({ id }) => id);
+        if (!ids.includes(selected.val)) selected.val = ids[0] ?? "";
     };
 
     const planFor = () =>
@@ -198,11 +217,16 @@ const WardrobePage = () => {
             }
             await readSaved();
             const value = await readStatus();
-            await showPreview();
-            // Not saving it doesn't stop the page; the next read tries again.
-            await Promise.resolve(rememberGolden(value.character, value.foodLimits.golden)).catch((caught) =>
+            // The plan shown was for the gear before this read.
+            preview.val = null;
+            // Before the preview, so its food gets the stack Equip then sets (#415). Not saving it doesn't stop the
+            // page; the next read tries again.
+            await rememberGolden(value.character, value.foodLimits.golden).catch((caught) =>
                 loadoutSaid.say("failed", `The golden food stack size wasn't saved: ${caught.message}`)
             );
+            // The save read the saved loadouts again.
+            keepPick();
+            await showPreview();
         });
 
     // After gear changed: the stats again, then the food stacks the game hands back, then the stats once more (golden
@@ -268,7 +292,10 @@ const WardrobePage = () => {
                 // gear matches now.
                 const thisRun = `${plan.character}\n${asked}`;
                 if (!plan.writes.length && unfinishedFood !== thisRun) {
-                    loadoutSaid.say("done", `${plan.character} already wears ${plan.name}. Nothing changed.`);
+                    const same = `${plan.character} already wears ${plan.name}. Nothing changed.`;
+                    loadoutSaid.say("done", same);
+                    // It ends cancelled, so its button says nothing: it's read out here.
+                    announce(same);
                     return { cancelled: true };
                 }
                 if (plan.writes.length) await writeManyVerified(plan.writes, { character: plan.character });
@@ -411,6 +438,8 @@ const WardrobePage = () => {
             void showPreview();
         },
         search: true,
+        // Every loadout, the class's and all saved ones: two may share a name, so a search can't reach one cut off.
+        limit: Infinity,
         disabled: () => loading.val || !status.val,
         openerClass: "character-picker__opener",
         panelClass: "character-picker__list",

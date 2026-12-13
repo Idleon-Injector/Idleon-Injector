@@ -320,6 +320,8 @@ const ExoticPart = () => {
                 body: listNode,
             })
         ),
+        // A reload waits for the Organic Label presses queued or running (#470).
+        busy: inTurn.busy,
         load: async () => {
             const [rawLevels, rawInfo] = await Promise.all([gga("FarmUpg"), readCList("MarketExoticInfo")]);
             await readLabels();
@@ -440,7 +442,8 @@ const TABS = [
 
 const FarmingTab = () => {
     const parts = new Map();
-    const { loading, error, run } = useAccountLoad({ label: "Farming" });
+    const busy = () => [...parts.values()].some((part) => part.busy?.());
+    const { loading, error, run } = useAccountLoad({ label: "Farming", busy });
     const load = () => run(() => loadParts(parts));
     for (const tab of TABS) parts.set(tab.id, tab.part());
 
@@ -450,7 +453,7 @@ const FarmingTab = () => {
         rootClass: "tab-container scroll-container farming-tab",
         title: "Farming",
         description: "Plots, crops, the markets, Land Rank and stickers.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy() }),
         state: { loading, error },
         loadingText: "Reading farming",
         errorTitle: "Couldn't read farming",

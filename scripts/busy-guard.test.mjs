@@ -345,3 +345,341 @@ test("Construction Buildings: a reload asked for while two level edits save wait
     assert.equal(fieldValue(first), "10");
     assert.equal(fieldValue(second), "11");
 });
+
+test("Armor Smithy: a reload asked for while two set switches save waits for both", async (t) => {
+    const before = ola[379];
+    t.after(() => (ola[379] = before));
+    ola[379] = "0";
+    const root = await openPage(
+        "src/ui/pages/world-3/armor-smithy/armor-smithy.js",
+        (r) => switchRows(r, "").length > 1
+    );
+    const [first, second] = switchRows(root, "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.OptionsListAccount[379]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(ola[379], `0,${first.attributes["data-set"]},${second.attributes["data-set"]}`, "both flips landed");
+    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
+});
+
+test("Slab: a reload asked for while two item switches save waits for both", async (t) => {
+    const before = gga.Cards[1];
+    t.after(() => (gga.Cards[1] = before));
+    gga.Cards[1] = [...before];
+    const root = await openPage("src/ui/pages/world-5/slab/slab.js", (r) => switchRows(r, "").length > 1);
+    const [first, second] = switchRows(root, "");
+
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Cards[1]"],
+    });
+
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(gga.Cards[1].length, before.length + 2, "both flips landed");
+    await until(() => wordsOf(first) === "Registered" && wordsOf(second) === "Registered", "both rows to show it");
+});
+
+// ---- Worlds 4 to 7 -------------------------------------------------------------------------------------------------
+
+// A tab's pane on a page with tabs.
+const paneOf = (root, tab) => elements(root).find((node) => node.attributes["data-tab"] === tab);
+// Puts `list[index]` back after the test, and starts it at `start`.
+const keep = (t, list, index, start) => {
+    const before = list[index];
+    t.after(() => (list[index] = before));
+    list[index] = start;
+};
+
+test("Cape Vine: a reload asked for while two cape switches save waits for both", async (t) => {
+    keep(t, gga.Spelunk, 54, []);
+    const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js", (r) => switchRows(r, "").length > 1);
+    const [first, second] = switchRows(root, "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Spelunk[54]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.deepEqual(
+        [...gga.Spelunk[54]].sort(),
+        [first, second].map((row) => row.attributes["data-item"]).sort(),
+        "both flips landed"
+    );
+    await until(() => wordsOf(first) === "On vine" && wordsOf(second) === "On vine", "both rows to show it");
+});
+
+const clickOn = (node) =>
+    (node.listeners.click ?? node.onclick)({ preventDefault() {}, currentTarget: node, target: node });
+const buttonIn = (root, label) =>
+    elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
+
+test("Sailing: a reload asked for while two captain removals run waits for both", async (t) => {
+    const before = gga.Captains.map((captain) => [...captain]);
+    t.after(() => (gga.Captains = before.map((captain) => [...captain])));
+    const captains = (r) => byClass(paneOf(r, "captains"), "account-row");
+    const named = (r, name) => captains(r).find((row) => rowName(row) === name);
+    const root = await openPage("src/ui/pages/world-5/sailing/sailing.js", (r) => named(r, "Captain 8"));
+    // Captains 7 and 8 sail no boat on the fake game (boats take captains 1 to 6). "Remove it" removes without the
+    // question once it shows.
+    const removeOf = (name) => buttonIn(named(root, name), "Remove it");
+    const [seven, eight] = [removeOf("Captain 7"), removeOf("Captain 8")];
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => clickOn(eight),
+        second: () => clickOn(seven),
+        pageReads: ["gga.Captains"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both removals");
+    assert.deepEqual([gga.Captains[6][0], gga.Captains[7][0]], [-1, -1], "both removals landed");
+    await until(() => !named(root, "Captain 7") && !named(root, "Captain 8"), "both rows to go");
+});
+
+// One Gaming page for its three tests: a page opened before reads again at the reload too, and isn't busy.
+let gaming = null;
+// It reads the game again, so it shows what the test set.
+const openGaming = async () => {
+    if (!gaming)
+        return (gaming = await openPage("src/ui/pages/world-5/gaming/gaming.js", (r) => paneOf(r, "superbits")));
+    const refresh = elements(gaming).find((node) => node.nodeName === "button" && text(node).trim() === "Refresh");
+    await refresh.listeners.click({ preventDefault() {}, currentTarget: refresh, target: refresh });
+    return gaming;
+};
+
+test("Gaming: a reload asked for while two Log Book counts save waits for both", async (t) => {
+    keep(t, gga.Gaming, 11, "");
+    const root = await openGaming();
+    const book = byClass(root, "account-section").find((section) =>
+        text(byClass(section, "account-section__title")[0]).includes("Log Book")
+    );
+    const [first, second] = byClass(book, "account-row");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => commit(first, 1),
+        second: () => commit(second, 2),
+        pageReads: ["gga.Gaming"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(String(gga.Gaming[11]).slice(0, 2), "ab", "both counts landed");
+    await until(() => fieldValue(first) === "1" && fieldValue(second) === "2", "both rows to show it");
+});
+
+test("Gaming: a reload asked for while two Rat King crowns save waits for both", async (t) => {
+    keep(t, gga.Research, 11, []);
+    const root = await openGaming();
+    // Two plants' base-form crowns (each plant's first switch, All, sets every crown of it).
+    const [first, second] = switchRows(paneOf(root, "ratking"), "").filter((row) => rowName(row) === "Base form");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Gaming[14]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(gga.Research[11].length, 2, "both flips landed");
+    await until(() => wordsOf(first) === "Reclaimed" && wordsOf(second) === "Reclaimed", "both rows to show it");
+});
+
+test("Gaming: a reload asked for while two superbits save waits for both", async (t) => {
+    keep(t, gga.Gaming, 12, "");
+    const root = await openGaming();
+    const [first, second] = switchRows(paneOf(root, "superbits"), "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Gaming[12]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(String(gga.Gaming[12]).length, 2, "both flips landed");
+    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
+});
+
+test("Villagers: a reload asked for while two schematic switches save waits for both", async (t) => {
+    const before = gga.Holes[13].slice();
+    t.after(() => gga.Holes[13].splice(0, before.length, ...before));
+    const root = await openPage("src/ui/pages/world-5/hole/1-villagers.js", (r) => paneOf(r, "engineer"));
+    const [first, second] = switchRows(paneOf(root, "engineer"), "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Holes"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(gga.Holes[13].filter((value, i) => value !== before[i]).length, 2, "both flips landed");
+    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
+});
+
+// Review of #485: a bulk action that landed in part read the page again at once, beside the switch queued behind it.
+test("Villagers: the read after an Unlock all that failed waits for a switch flipped meanwhile", async (t) => {
+    const before = gga.Holes[13].slice();
+    t.after(() => gga.Holes[13].splice(0, before.length, ...before));
+    gga.Holes[13].fill(0);
+    const root = await openPage("src/ui/pages/world-5/hole/1-villagers.js", (r) => paneOf(r, "engineer"));
+    const row = switchRows(paneOf(root, "engineer"), "")[0];
+    const realFetch = globalThis.fetch;
+    let failBulk, landFlip;
+    const bulkGate = new Promise((resolve) => (failBulk = resolve));
+    const flipGate = new Promise((resolve) => (landFlip = resolve));
+    let writes = 0;
+    let flipWriting = false;
+    // From Unlock all failing until the switch landed: a read of the page then may answer from before the switch.
+    let watching = false;
+    const readsWhileWriting = [];
+    globalThis.fetch = async (url, options) => {
+        if (!/\/game\/gga\/(write|delete)/.test(String(url))) {
+            if (watching && String(options?.body ?? "").includes('"gga.Holes"')) readsWhileWriting.push(options.body);
+            return realFetch(url, options);
+        }
+        if (++writes === 1) {
+            await bulkGate;
+            throw new Error("The game didn't answer");
+        }
+        flipWriting = true;
+        try {
+            await flipGate;
+            return await realFetch(url, options);
+        } finally {
+            flipWriting = false;
+            watching = false;
+        }
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        failBulk();
+        landFlip();
+    });
+
+    clickOn(buttonIn(root, "Unlock all"));
+    await until(() => writes === 1, "Unlock all's write to reach the game");
+    flip(row, true);
+    watching = true;
+    failBulk();
+    await until(() => flipWriting, "the switch's write, once Unlock all failed");
+    await new Promise((resolve) => setTimeout(resolve, 30)); // a read that doesn't wait starts by now
+    landFlip();
+    await until(() => wordsOf(row) === "Unlocked", "the switch to show it");
+    assert.deepEqual(readsWhileWriting, [], "the read waited for the switch");
+});
+
+// Review of #485: Refresh read at once while a switch's save was queued or running.
+test("Cape Vine: Refresh waits while a cape switch saves", async (t) => {
+    keep(t, gga.Spelunk, 54, []);
+    const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js", (r) => switchRows(r, "").length > 1);
+    const refresh = buttonIn(root, "Refresh");
+    const disabled = () => {
+        const value = refresh.attributes.disabled;
+        return Boolean(typeof value === "function" ? value() : value);
+    };
+    const realFetch = globalThis.fetch;
+    let land;
+    const gate = new Promise((resolve) => (land = resolve));
+    let writing = false;
+    globalThis.fetch = async (url, options) => {
+        if (!/\/game\/gga\/write/.test(String(url))) return realFetch(url, options);
+        writing = true;
+        await gate;
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        land();
+    });
+    const row = switchRows(root, "")[0];
+    flip(row, true);
+    await until(() => writing, "the switch's write to reach the game");
+    await until(disabled, "Refresh to wait");
+    land();
+    await until(() => wordsOf(row) === "On vine" && !disabled(), "the save to land and Refresh to come back");
+});
+
+const organicButtons = (root) =>
+    elements(root).filter((node) => node.nodeName === "button" && text(node).trim() === "Organic");
+
+test("Farming: a reload asked for while two Organic presses save waits for both", async (t) => {
+    keep(t, gga.Spelunk, 50, []);
+    const root = await openPage("src/ui/pages/world-6/farming/farming.js", (r) => organicButtons(r).length > 1);
+    const [first, second] = organicButtons(root);
+    const press = (node) => node.listeners.click({ preventDefault() {}, currentTarget: node, target: node });
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => press(first),
+        second: () => press(second),
+        pageReads: ["gga.Spelunk[50]"],
+    });
+    await until(() => gga.Spelunk[50].length === 2, "both presses to land");
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+});
+
+test("Sneaking: a reload asked for while two Jade Emporium switches save waits for both", async (t) => {
+    keep(t, gga.Ninja[102], 9, "");
+    const root = await openPage("src/ui/pages/world-6/sneaking/1-sneaking.js", (r) => paneOf(r, "jade"));
+    const [first, second] = switchRows(paneOf(root, "jade"), "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Ninja[102][9]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(String(gga.Ninja[102][9]).length, 2, "both flips landed");
+    await until(() => wordsOf(first) === "Bought" && wordsOf(second) === "Bought", "both rows to show it");
+});
+
+test("Summoning: a reload asked for while two win switches save waits for both", async (t) => {
+    keep(t, gga.Summon, 1, []);
+    const root = await openPage("src/ui/pages/world-6/summoning/1-summoning.js", (r) => switchRows(r, "").length > 1);
+    const [first, second] = switchRows(root, "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Summon[1]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(gga.Summon[1].length, 2, "both flips landed");
+    await until(() => wordsOf(first) === "Won" && wordsOf(second) === "Won", "both rows to show it");
+});
+
+test("Trophies: a reload asked for while two trophy switches save waits for both", async (t) => {
+    const before = gga.Spelunk[16].slice();
+    t.after(() => (gga.Spelunk[16] = before));
+    gga.Spelunk[16] = before.map(() => -1);
+    const root = await openPage("src/ui/pages/world-7/gallery/1-trophy.js", (r) => switchRows(r, "").length > 1);
+    const [first, second] = switchRows(root, "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Spelunk[16]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(gga.Spelunk[16].filter((slot) => slot !== -1).length, 2, "both flips landed");
+    await until(() => wordsOf(first) === "In gallery" && wordsOf(second) === "In gallery", "both rows to show it");
+});
+
+test("Menagerie: a reload asked for while two unlock switches save waits for both", async (t) => {
+    const before = structuredClone(gga.Menagerie);
+    t.after(() => gga.Menagerie.splice(0, gga.Menagerie.length, ...before));
+    const root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", (r) => switchRows(r, "").length > 1);
+    const [first, second] = switchRows(root, "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Menagerie"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
+    assert.notDeepEqual(gga.Menagerie, before, "the flips landed");
+});
+
+test("Spelunking Caves: a reload asked for while two object switches save waits for both", async (t) => {
+    const before = gga.Spelunk[6];
+    t.after(() => (gga.Spelunk[6] = before));
+    gga.Spelunk[6] = [...before];
+    const root = await openPage("src/ui/pages/world-7/spelunking/1-caves.js", (r) => switchRows(r, "").length > 1);
+    const [first, second] = switchRows(root, "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.Spelunk[6]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(gga.Spelunk[6].length, before.length + 2, "both flips landed");
+    await until(() => wordsOf(first) === "Discovered" && wordsOf(second) === "Discovered", "both rows to show it");
+});

@@ -17,6 +17,11 @@
 .viewport .cheats-list {
     max-width: var(--page-measure);
 }
+/* A settings read that failed, above the list at its width (the notice a page's cheats panel has). */
+.viewport .cheats-view > .system-cheats__failed {
+    flex: 0 0 auto;
+    max-width: var(--page-measure);
+}
 .viewport .cheats-list > .tabbed-list {
     flex: 0 1 auto;
     min-height: 0;

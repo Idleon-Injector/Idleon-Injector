@@ -16,7 +16,7 @@ import {
     useWriteStatus,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
-import { Said, useSaid } from "../../../components/inPlace.js";
+import { Said, announce, useSaid } from "../../../components/inPlace.js";
 
 const { div, img, span } = van.tags;
 
@@ -91,8 +91,8 @@ const BundleRow = ({ bundle, state, buyAllStatus, onBuy, onUnbuy }) =>
     AccountRow({
         // A starter pack is a card, its name and switch under its picture, like the game's offers menu (bundles.css).
         rowClass: bundle.starter ? "bundle-row bundle-card" : "bundle-row",
-        // The game's code stays off the page; the row keeps it for search and its own tests.
-        rowProps: { "data-change-label": bundle.name, "data-code": bundle.code },
+        // The game's code stays off the page; the row keeps it for the page search ("bun_a") and its own tests.
+        rowProps: { "data-change-label": bundle.name, "data-code": bundle.code, "data-search": bundle.code },
         info: div(
             { class: "account-row__name-group" },
             bundle.picture ? BundlePicture(bundle) : null,
@@ -204,8 +204,12 @@ const BundlesTab = () => {
                 quiet: true,
                 lowers: asked,
                 again: askBuy,
-                // The bundles the answer confirmed, though the search changes while it runs.
-                onConfirm: () => buyAllBundles(getBuyableBundles(tabId)),
+                // The bundles the answer confirmed, though the search changes while it runs. The tray reads out a
+                // failure; a Buy all that worked is read out here, as Disable all's is.
+                onConfirm: () =>
+                    buyAllBundles(getBuyableBundles(tabId)).then(
+                        (result) => result?.ok && !result.cancelled && announce("Buy all: done")
+                    ),
             });
         };
         askBuy();
@@ -341,7 +345,7 @@ const BundlesTab = () => {
 
             // One bought or queued meanwhile (its own Buy) is left out.
             const bundles = confirmed.filter(isBuyable);
-            if (!bundles.length) return;
+            if (!bundles.length) return { cancelled: true };
 
             let queueTail = Promise.resolve();
             const queueSequentially = (task) => {

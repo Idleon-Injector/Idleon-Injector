@@ -24,7 +24,13 @@ const OWN_NAMES = new Set(["_isPatched", "gga", "cheatConfig", "injectorConfig"]
 // kind -> [regex over source text, how the captured name becomes the game name]
 const PATTERNS = [
     ["class", /\bevents\((\d+)\)/g, (n) => `scripts.ActorEvents_${n}`],
-    ["method", /["'.](_customBlock_\w+)/g],
+    ["method", /["'.](_(?:customBlock|customEvent|event)_\w+)/g],
+    // A hooked prototype method is named with its class: "_event_3" alone is defined in a dozen classes.
+    [
+        "method",
+        /\bevents\((\d+)\)\.prototype\.(_(?:customBlock|customEvent|event)_\w+)/g,
+        (n, m) => `scripts.ActorEvents_${n}.${m}`,
+    ],
     // Not inside a longer dotted name: "com.stencyl.behavior.Script" is a class name, not a behavior.
     ["behavior", /(?<![.\w$])behavior\.(\w+)/g],
     ["firebase", /(?<![.\w$])firebase\.(\w+)/g],
@@ -40,21 +46,61 @@ const PATTERNS = [
     ["class", /\bearly\s*:\s*["'`](scripts\.ActorEvents_\d+)["'`]/g],
 ];
 // ponytail: a name that only reaches the game through a variable or another helper isn't seen. The mod model (#14-#18)
-// declares names in one place; the collector reads those declarations (defineHook so far).
+// declares names in one place; the collector reads those declarations (defineHook so far). Until then a list of names
+// the code passes on that way (["HolesBuildings", "CosmoUpgrades"].map((path) => readCList(path))) carries a
+// "// game names: clist" (or gga) comment right above it, other comment lines allowed between, and each string's
+// leading name counts.
+const LIST =
+    /\/\/\s*game names:\s*(\w+)[^\n]*\n(?:[ \t]*\/\/[^\n]*\n)*[^[\n]*\[((?:\s*(?:"[^"]*"|'[^']*'|`[^`]*`)(?:\s*,)?)*)\s*\]/g;
 
 // The game names one source file uses, as "kind:name" strings. Comments and import lines are skipped: a comment
 // naming "firebase.js" or an import of "./gga.js" isn't a dependency. A // after a colon is a URL, not a comment.
-export function namesInSource(text) {
-    const code = text
-        .replace(/\/\*[\s\S]*?\*\//g, "")
+export function namesInSource(text, file = "source") {
+    const uncommented = text.replace(/\/\*[\s\S]*?\*\//g, "");
+    const lists = [...uncommented.matchAll(LIST)];
+    // Counted loosely, so a misspelled marker fails the check instead of being skipped.
+    if (
+        lists.length !== (uncommented.match(/\/\/\s*game[\s-]*names\s*:/gi) ?? []).length ||
+        lists.some(([, kind]) => kind !== "clist" && kind !== "gga")
+    ) {
+        throw new Error(`${file}: a "// game names: clist" or "gga" comment needs a list of strings right below it`);
+    }
+    const found = new Set();
+    for (const [, kind, list] of lists) {
+        for (const s of list.matchAll(/"([^"]*)"|'([^']*)'|`([^`]*)`/g)) {
+            found.add(`${kind}:${(s[1] ?? s[2] ?? s[3]).match(/^\w*/)[0]}`);
+        }
+    }
+    const code = uncommented
         .replace(/(?<![:"'`\\])\/\/.*$/gm, "")
         .replace(/^\s*(?:import|export)\b[^;]*?\bfrom\s*["'][^"']*["'];?/gm, "")
         // defineHook({ target: () => firebase, method: "playButton" }) wraps firebase.playButton, and
         // defineHook({ target: () => gga, property: "GemsOwned" }) hooks gga.GemsOwned.
-        .replace(/\btarget\s*:\s*\(\)\s*=>\s*([\w$.()]+)\s*,\s*(?:method|property)\s*:\s*["'`](\w+)["'`]/g, "$1.$2");
-    const found = new Set();
+        .replace(/\btarget\s*:\s*\(\)\s*=>\s*([\w$.()]+)\s*,\s*(?:method|property)\s*:\s*["'`](\w+)["'`]/g, "$1.$2")
+        // defineHook({ early: "scripts.ActorEvents_340", method: "_event_1sec" }) hooks events(340).prototype._event_1sec,
+        // with its keys in any order.
+        .replace(/\{[^{}]*\}/g, (obj) => {
+            const n = obj.match(
+                /\bearly\s*:\s*["'`]scripts\.ActorEvents_(\d+)["'`]|\btarget\s*:\s*\(\)\s*=>\s*events\((\d+)\)\.prototype\b/
+            );
+            const method = obj.match(/\bmethod\s*:\s*["'`](\w+)["'`]/);
+            return n && method ? `${obj} events(${n[1] ?? n[2]}).prototype.${method[1]}` : obj;
+        })
+        // for (const method of ["_event_Click", ...]) { defineHook({ early: "scripts.ActorEvents_203", method }) }
+        // hooks each listed method of that class.
+        .replace(
+            /\bfor\s*\(\s*const\s+method\s+of\s*\[([^\]]*)\]\s*\)\s*\{\s*defineHook\(\s*\{([^}]*)\}/g,
+            (all, list, decl) => {
+                const n = decl.match(/\bevents\((\d+)\)\.prototype\b|\bearly\s*:\s*["'`]scripts\.ActorEvents_(\d+)/);
+                if (!n || !/\bmethod\s*(?:,|$)/.test(decl)) return all;
+                const methods = [...list.matchAll(/["'`](\w+)["'`]/g)].map(
+                    (m) => ` events(${n[1] ?? n[2]}).prototype.${m[1]}`
+                );
+                return all + methods.join("");
+            }
+        );
     for (const [kind, re, toName = (n) => n] of PATTERNS) {
-        for (const m of code.matchAll(re)) if (!OWN_NAMES.has(m[1])) found.add(`${kind}:${toName(m[1])}`);
+        for (const m of code.matchAll(re)) if (!OWN_NAMES.has(m[1])) found.add(`${kind}:${toName(...m.slice(1))}`);
     }
     return found;
 }
@@ -68,7 +114,7 @@ export function collectNames(dir = root) {
             if (e.isDirectory()) walk(p);
             else if (p.endsWith(".js") && !p.includes(`${path.sep}vendor${path.sep}`)) {
                 const rel = path.relative(dir, p).replaceAll("\\", "/");
-                for (const n of namesInSource(fs.readFileSync(p, "utf8"))) {
+                for (const n of namesInSource(fs.readFileSync(p, "utf8"), rel)) {
                     if (!names.has(n)) names.set(n, new Set());
                     names.get(n).add(rel);
                 }
@@ -76,14 +122,34 @@ export function collectNames(dir = root) {
         }
     };
     for (const d of SOURCE_DIRS) walk(path.join(dir, d));
+    // A bare method name that a hook also names with its class (menu._customEvent_X() and a hook on
+    // events(481).prototype._customEvent_X) is that one method: keep the class's name, with both files.
+    for (const [n, files] of names) {
+        const bare = n.startsWith("method:scripts.") && `method:${n.slice(n.lastIndexOf(".") + 1)}`;
+        if (!names.has(bare)) continue;
+        for (const f of names.get(bare)) files.add(f);
+        names.delete(bare);
+    }
     return names;
 }
 
 // Where `.<name>=function` (or `<name>:function` with `sep` ":") starts its "function" keyword, or -1. The game's file
 // has line breaks in odd places, for example between "=" and "function".
+// A name with its class ("scripts.ActorEvents_340._event_1sec") is looked up as `<method>:function` in that class's
+// prototype, which runs from its `.__name__="scripts.ActorEvents_340"` to the next class's.
 export function functionAt(game, name, sep = "=") {
+    const dot = name.lastIndexOf(".");
+    if (dot > 0) {
+        const start = game.indexOf(`.__name__="${name.slice(0, dot)}"`);
+        if (start < 0) return -1;
+        const end = game.indexOf('.__name__="', start + 1);
+        const at = functionAt(game.slice(start, end < 0 ? game.length : end), name.slice(dot + 1), ":");
+        return at < 0 ? -1 : start + at;
+    }
     const head = sep === "=" ? `.${name}=` : `${name}:`;
     for (let i = game.indexOf(head); i >= 0; i = game.indexOf(head, i + 1)) {
+        // "_event_3:" must not match inside "Shop_event_3:".
+        if (sep === ":" && /[\w$]/.test(game[i - 1] ?? "")) continue;
         let k = i + head.length;
         while (k < game.length && /\s/.test(game[k])) k++;
         if (game.startsWith("function", k)) return k;
@@ -103,7 +169,8 @@ const includesName = (game, text) => {
 // unanchored \w+ regex takes minutes on.
 const IN_GAME = {
     class: (g, x) => g.includes(`["${x}"]=`),
-    method: (g, x) => functionAt(g, x) >= 0,
+    // A static block (k._customBlock_X=function) or a prototype method (_customEvent_X:function).
+    method: (g, x) => functionAt(g, x) >= 0 || (!x.startsWith("_customBlock_") && functionAt(g, x, ":") >= 0),
     behavior: (g, x) => functionAt(g, x) >= 0,
     // A function, or a list it keeps (u.messageQueue=[]).
     firebase: (g, x) => functionAt(g, x) >= 0 || functionAt(g, x, ":") >= 0 || g.includes(`.${x}=[]`),
@@ -116,9 +183,13 @@ export const inGame = (game, name) => {
     return IN_GAME[kind](game, rest.join(":"));
 };
 
-// The source of `.<name>=function(...){...}`, from its first brace to the matching one, skipping strings and comments.
+// The source of `.<name>=function(...){...}` (or `<name>:function`), from its first brace to the matching one,
+// skipping strings and comments.
+// ponytail: a bare `<name>:function` defined in more than one class reads the first; hooks name their class, so only
+// a helper's call (menu._customEvent_X()) is bare, and every such name is defined once today.
 export function functionSource(game, name) {
-    const at = functionAt(game, name);
+    let at = functionAt(game, name);
+    if (at < 0) at = functionAt(game, name, ":");
     if (at < 0) return null;
     const open = game.indexOf("{", at);
     let depth = 0;
@@ -136,10 +207,15 @@ export function functionSource(game, name) {
 
 // A hash of a game function's code that ignores the minifier's renaming: identifiers of up to three characters that
 // aren't property names (e, t, Na, ...) all count as the same name. Property names, strings and numbers count.
+// The minified file breaks lines at random places, so a line break doesn't count either: it becomes a space where the
+// code needs one (between two word characters, "+ +" or "- -") and nothing elsewhere.
 export function fingerprint(game, name) {
     const src = functionSource(game, name);
     if (src === null) return null;
-    const normal = src.replace(/(?<![.\w$])[A-Za-z_$][\w$]{0,2}(?![\w$])/g, "_");
+    const normal = src
+        .replace(/(?<=[\w$])\s*\n\s*(?=[\w$])|(?<=\+)\s*\n\s*(?=\+)|(?<=-)\s*\n\s*(?=-)/g, " ")
+        .replace(/\s*\n\s*/g, "")
+        .replace(/(?<![.\w$])[A-Za-z_$][\w$]{0,2}(?![\w$])/g, "_");
     return createHash("sha256").update(normal).digest("hex").slice(0, 16);
 }
 

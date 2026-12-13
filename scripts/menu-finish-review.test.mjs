@@ -118,6 +118,41 @@ test("a question is dropped when the page search changes, and still when the tab
     assert.equal(label(), "All rows");
 });
 
+test("a column pick's Set all shows its tray too, when every line has a max and nothing else is in it", async () => {
+    const { registerSetAllLine } = await importRepo("src/ui/components/views/account/EditableNumberRow.js");
+    const { div } = van.tags;
+    const pane = div();
+    for (const n of [1, 2]) {
+        const row = div({ class: "account-row" });
+        registerSetAllLine(row, {
+            row,
+            valueState: van.state(n),
+            cap: () => 10,
+            min: () => 0,
+            path: () => `Cooking[${n}]`,
+            column: "speed",
+            disabled: () => false,
+        });
+        pane.append(row);
+    }
+    const list = TabbedList({
+        name: "Capped columns",
+        tabs: [{ id: "a", label: "A", content: pane }],
+        setAll: {
+            word: (n) => (n === 1 ? "kitchen" : "kitchens"),
+            columns: [
+                { value: "speed", label: "Speed" },
+                { value: "fire", label: "Fire" },
+            ],
+            column: van.state("speed"),
+        },
+    });
+    await tick();
+    const setAllTool = byClass(list, "account-setall-row")[0];
+    assert.equal(Boolean(setAllTool.hidden), false, "the tool shows, so another column can be picked");
+    assert.equal(Boolean(byClass(list, "tabbed-list__tools")[0].hidden), false, "and the tray holding it shows");
+});
+
 test("the page search skips a row whose box the page hides", () => {
     // Just what the search reads: the rows, the boxes around them and their computed display.
     const box = (display, parentElement, cls = "") => ({
