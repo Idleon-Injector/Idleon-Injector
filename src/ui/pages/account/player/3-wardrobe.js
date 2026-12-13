@@ -277,7 +277,10 @@ const WardrobePage = () => {
                 // gear matches now.
                 const thisRun = `${plan.character}\n${asked}`;
                 if (!plan.writes.length && unfinishedFood !== thisRun) {
-                    loadoutSaid.say("done", `${plan.character} already wears ${plan.name}. Nothing changed.`);
+                    const same = `${plan.character} already wears ${plan.name}. Nothing changed.`;
+                    loadoutSaid.say("done", same);
+                    // It ends cancelled, so its button says nothing: it's read out here.
+                    announce(same);
                     return { cancelled: true };
                 }
                 if (plan.writes.length) await writeManyVerified(plan.writes, { character: plan.character });

@@ -167,8 +167,13 @@ const EventShopTab = () => {
                     // A write that failed may have landed: the list shows what the game holds now. When that can't
                     // be read either, the switches wait for a Refresh instead of showing what may be old.
                     if (!attempted) throw caught;
-                    const read = await readSnapshot().then(applySnapshot, () => (ready.val = false));
-                    if (read === false) throw new Error(`${caught.message} It may have saved. Refresh.`);
+                    const read = await readSnapshot()
+                        .then(applySnapshot)
+                        .then(
+                            () => true,
+                            () => (ready.val = false)
+                        );
+                    if (!read) throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
                     throw caught;
                 } finally {
                     busy.val = false;

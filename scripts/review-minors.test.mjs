@@ -270,7 +270,7 @@ test("event shop: a write that can't be checked holds the switches until a Refre
         return realFetch(url, options);
     };
     box.listeners.change({ target: { checked: true } });
-    await until(() => /It may have saved\. Refresh\./.test(text(root)), "the switch to say it may have saved");
+    await until(() => /[^.]\. It may have saved\. Refresh\./.test(text(root)), "the switch to say it may have saved");
     assert.ok(attrOf(box, "disabled"), "the switches wait for a Refresh");
     globalThis.fetch = realFetch;
     click(button(root, "Refresh"));

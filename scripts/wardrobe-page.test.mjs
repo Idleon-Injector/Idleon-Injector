@@ -339,6 +339,11 @@ test("Save keeps what the character wears as a loadout, in the config file, and 
     const equip = realButton(again, "Equip");
     await equip.listeners.click({ currentTarget: equip, preventDefault() {} });
     await until(() => /Lumi_Main already wears Drop farm\. Nothing changed\./.test(text(again)), "Equip to say so");
+    // #484 review: it ends cancelled, so its button says nothing; it's read out.
+    assert.equal(
+        byClass(globalThis.document.body, "sr-only").at(-1)?.textContent,
+        "Lumi_Main already wears Drop farm. Nothing changed."
+    );
     assert.deepEqual(after(since, "write"), []);
 
     const remove = button(page, "Delete");

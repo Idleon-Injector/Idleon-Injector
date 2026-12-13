@@ -1138,7 +1138,7 @@ test("a flip that answers late doesn't put its older choice on the cards after a
     flipCard(root, first);
     await until(() => toggles() === 1 && !holdAttire, "the first flip's cheat switch to wait");
     flipCard(root, second);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await until(() => pressed(root, second) === !before[1], "the second flip to show while it waits its turn");
     release();
     await until(() => toggles() === 2, "the second flip's cheat switch");
     // Both read-backs are in once the page is no longer busy saving.
@@ -1146,7 +1146,6 @@ test("a flip that answers late doesn't put its older choice on the cards after a
         () => !String(attrOf(byClass(root, "account-page-pane")[0], "aria-busy")).includes("true"),
         "the saves"
     );
-    await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual([pressed(root, first), pressed(root, second)], [!before[0], !before[1]]);
     const saved = await savedOutfits();
     assert.equal(fixture.cheatStates.wide.attire, saved !== "", "the cheat follows the newer choice");

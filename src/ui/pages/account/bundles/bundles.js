@@ -345,7 +345,7 @@ const BundlesTab = () => {
 
             // One bought or queued meanwhile (its own Buy) is left out.
             const bundles = confirmed.filter(isBuyable);
-            if (!bundles.length) return;
+            if (!bundles.length) return { cancelled: true };
 
             let queueTail = Promise.resolve();
             const queueSequentially = (task) => {
