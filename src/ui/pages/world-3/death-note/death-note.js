@@ -327,14 +327,15 @@ const DeathNoteTab = () => {
             crystalSkulls.val = 0;
             return next;
         },
-        // Progress toward the next skull, not a cap: "of", never a slash. Gone once the skulls run out.
+        // Progress toward the next skull, not a cap: "of", never a slash. Once the skulls run out it goes, and its line
+        // stays empty so the name doesn't move.
         renderInfo: () =>
             RowTitles({
                 name: "Celestial Skulls",
                 note: span(() =>
                     skullCap.val !== null && skulls.val < skullCap.val
                         ? `Crystal Skulls · ${formatNumber(crystalSkulls.val)} of ${formatNumber(crystalSkullsNeeded(skulls.val))}`
-                        : ""
+                        : "\u00a0"
                 ),
             }),
         adjustInput: (raw, delta, current) =>
@@ -462,7 +463,8 @@ const DeathNoteTab = () => {
     const body = div(
         { class: "account-list account-list--tabbed" },
         // The skulls are one number of their own, not one of the minibosses' kills Set all fills: their own short panel.
-        ListPanel({ className: "dn-skulls", body: skullsRow, short: true }),
+        // Wrapped like the Player page's money row, so the list's first-row spacing lands on the wrapper, not the row.
+        ListPanel({ className: "dn-skulls", body: div(skullsRow), short: true }),
         TabbedList({
             name: "Death Note",
             wrap: true,

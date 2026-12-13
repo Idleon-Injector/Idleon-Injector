@@ -442,7 +442,8 @@ test("Death Note: Max fills the skulls to the mobs' count, past which there's no
     click(buttonIn(row, "Max"));
     await until(() => gga.OptionsListAccount[670] === 28, "Max to save");
     assert.equal(gga.DNSM.h.CelSkl_T, "Nah");
-    await until(() => skullNote(row) === "", "the progress to go once the skulls run out");
+    // Its line stays, empty, so the name doesn't move.
+    await until(() => skullNote(row) === "\u00a0", "the progress to go once the skulls run out");
 });
 
 test("Death Note: a skull count over the cap is refused beside the field and writes nothing", async () => {
