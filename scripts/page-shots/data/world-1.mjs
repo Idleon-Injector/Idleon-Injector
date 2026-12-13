@@ -1,10 +1,32 @@
-/** World 1: stamps, anvil, forge, statues, star signs, pets, bribes, owl. */
+/** World 1: stamps, anvil, forge, statues, star signs, pets, bribes, ore munchers, owl. */
 import { h, list } from "./helpers.mjs";
-import { BRIBES, COMPANIONS, COMPANION_SETS, PET_NAMES, STAMPS, STAR_QUESTS, STATUES } from "./world-1-game.mjs";
+import {
+    BRIBES,
+    COMPANIONS,
+    COMPANION_SETS,
+    ORE_MUNCH,
+    PET_NAMES,
+    STAMPS,
+    STAR_QUESTS,
+    STATUES,
+} from "./world-1-game.mjs";
 // Talent 281 adds this many Anvil points per 10 Smithing levels. Shared by every call, so two calls compare equal.
 const talentNumber = (talent) => (talent === 281 ? 2 : 0);
 // How many stamps each page has in the game (Combat, Skills, Misc).
 const STAMP_COUNTS = ["A", "B", "C"].map((page) => Object.keys(STAMPS).filter((key) => key[5] === page).length);
+// Each Ore Muncher's [rank, EXP] and its five foods' levels: the first three past every food's rank, then lower ones.
+const MUNCHER_RANKS = [31, 26, 18, 9, 4, 1, 0];
+const FOOD_LEVELS = list(35, (i) => (MUNCHER_RANKS[Math.floor(i / 5)] ? (i * 37) % 140 : 0));
+// The game's own numbers in a line: CommaNotation(n), and NotateNumber(n, how): "MultiplierInfo" two places and "#",
+// "Small" one place.
+const commaNotation = new Proxy({}, { get: (_, n) => Math.round(Number(n)).toLocaleString("en-US") });
+const notateNumber = new Proxy(
+    {},
+    {
+        get: (_, n) => (how) =>
+            how === "MultiplierInfo" ? `${Number(n).toFixed(2)}#` : `${Math.round(Number(n) * 10) / 10}`,
+    }
+);
 const OWL_LEVELS = [14, 3, 9, 6, 2, 0, 1, 0, 0];
 // One function for every read, so the data is the same each time it's built.
 const owlCost = (i) => 25 * 6 ** i * 1.4 ** OWL_LEVELS[i];
@@ -99,6 +121,7 @@ export default () => ({
         // − (90 + 50 + 25) = 12, as the game works it out.
         AnvilPAstats: [12, 40, 30, 90, 50, 25],
         FurnaceLevels: [5, 10, 15, 20, 25, 30],
+        Research: { 19: MUNCHER_RANKS.flatMap((rank) => [rank, rank * 3]), 20: FOOD_LEVELS },
         // Star signs: [players who finished it, as letters; claimed].
         StarSignProg: list(STAR_QUESTS.length, (i) => [["_ab", "_", "", "_abc"][i % 4], i % 3 === 0 ? 1 : 0]),
         // Pet bonus tokens picked, as "id,id". 253: feathers, 254-262: Orion's upgrade levels, 263: feathers produced
@@ -118,6 +141,7 @@ export default () => ({
                 StarQuests: STAR_QUESTS,
                 CompanionDB: COMPANIONS,
                 CompanionSetsInfo: COMPANION_SETS,
+                OreMunch: ORE_MUNCH,
                 // Rows 0-8 are Orion's upgrades (World 1), 9-20 Poppy's and 21-28 the Tar Pit's (World 2);
                 // [name, ..., feathers or fish produced that unlock it, the game's texts].
                 Owlz: [
@@ -145,6 +169,15 @@ export default () => ({
     },
     computed: {
         _customBlock_Stuff2: { PetBonusTokensOwned: 2 },
+        // A food's bonus is its bonus per level times its level, as the game's OreMunch("UpgBonus", m, k) works it out.
+        _customBlock_OreMunch: {
+            UpgBonus: (m, k) => Number(ORE_MUNCH[m][k][3]) * FOOD_LEVELS[5 * m + k],
+            RankREQ_forBonus: (k) => [0, 0, 5, 15, 25][k],
+            EXP_perHR: 3.4,
+            CostReduxPerRank: 1 + FOOD_LEVELS[6],
+        },
+        _customBlock_CommaNotation: commaNotation,
+        _customBlock_NotateNumber: notateNumber,
         _customBlock_GetTalentNumber: { 1: talentNumber },
         // Orion's next level: a price that grows with the row and its level; feathers made per second.
         _customBlock_Summoning: {
