@@ -150,6 +150,7 @@ export const WORLDS = [
         systems: [
             "Overview",
             "Pets",
+            "Resource Fund",
             "Alchemy",
             "Construction",
             "Refinery",

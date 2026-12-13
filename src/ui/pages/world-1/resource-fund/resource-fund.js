@@ -280,6 +280,7 @@ const ResourceFundTab = () => {
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container",
         title: "Resource Fund",
+        automation: { page: "automation.resfund" },
         description: "Mr Pigibank's upgrades, owned without paying. Turning one off takes its bonus away.",
         actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy.val }),
         state: { loading, error },
