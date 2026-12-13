@@ -757,6 +757,10 @@
 .viewport .tabbed-list__body {
     padding-bottom: 6px;
 }
+/* A short panel without tools holds only its rows: their fill sits as far from its top as from its sides and bottom. */
+.viewport .tabbed-list.is-short:not(.has-tools) .tabbed-list__body {
+    padding-top: 4px;
+}
 /* The index ("#0") steps back: small and quiet, so the bonus leads. */
 .viewport .tabbed-list .account-row__index {
     align-self: flex-start;
