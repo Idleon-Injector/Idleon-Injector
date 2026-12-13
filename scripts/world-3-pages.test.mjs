@@ -403,6 +403,102 @@ test("Death Note: a switch while the live kills save leaves the new character's 
     }
 });
 
+// Celestial Skulls: one capped number in its own panel above the tabs, the Crystal Skulls toward the next under its name.
+const DEATH_NOTE = "src/ui/pages/world-3/death-note/death-note.js";
+const skullsRowOf = (root) => byClass(byClass(root, "dn-skulls")[0], "account-row")[0];
+const openSkulls = async () => {
+    const root = await openPage(DEATH_NOTE, (r) => /\/ 28/.test(text(skullsRowOf(r) ?? "")));
+    return { root, row: skullsRowOf(root) };
+};
+const skullNote = (row) => text(byClass(row, "account-row__note")[0]);
+const setSkulls = (skulls, crystal) => {
+    gga.OptionsListAccount[670] = skulls;
+    gga.OptionsListAccount[671] = crystal;
+};
+
+test("Death Note: the skulls show capped at the Death Note mobs, with the Crystal Skulls toward the next", async () => {
+    setSkulls(3, 2);
+    const { row } = await openSkulls();
+    assert.match(text(row), /Celestial Skulls/);
+    // 28 mobs in the fake game's Death Note; the next skull needs 1 + 3 + 2·floor(3/10) = 4.
+    assert.equal(skullNote(row), "Crystal Skulls · 2 of 4");
+    assert.ok(buttonIn(row, "Max"), "a capped value has Max");
+});
+
+test("Death Note: a typed skull count saves, starts its Crystal Skulls at 0 and names the next skull's mob", async () => {
+    setSkulls(3, 2);
+    const { row } = await openSkulls();
+    await typeAndEnter(row, 12);
+    assert.match(classes(byClass(row, "save-state")[0]), /save-state--success/);
+    assert.equal(gga.OptionsListAccount[670], 12);
+    assert.equal(gga.OptionsListAccount[671], 0);
+    assert.equal(gga.DNSM.h.CelSkl_T, "mob12", "skull 12 targets the 13th mob, counting from 0");
+    assert.equal(skullNote(row), "Crystal Skulls · 0 of 15");
+});
+
+test("Death Note: Max fills the skulls to the mobs' count, past which there's no target and no progress", async () => {
+    setSkulls(3, 2);
+    const { row } = await openSkulls();
+    click(buttonIn(row, "Max"));
+    await until(() => gga.OptionsListAccount[670] === 28, "Max to save");
+    assert.equal(gga.DNSM.h.CelSkl_T, "Nah");
+    await until(() => skullNote(row) === "", "the progress to go once the skulls run out");
+});
+
+test("Death Note: a skull count over the cap is refused beside the field and writes nothing", async () => {
+    setSkulls(3, 2);
+    const { row } = await openSkulls();
+    await typeAndEnter(row, 29);
+    assert.match(text(byClass(row, "save-state__label")[0]), /max 28/);
+    assert.equal(gga.OptionsListAccount[670], 3);
+    assert.equal(gga.OptionsListAccount[671], 2);
+});
+
+test("Death Note: the same count the game holds keeps its Crystal Skulls", async () => {
+    setSkulls(3, 2);
+    const { row } = await openSkulls();
+    gga.OptionsListAccount[670] = 7; // the player claims skulls meanwhile
+    gga.OptionsListAccount[671] = 5;
+    const [input] = elements(row).filter((node) => node.nodeName === "input");
+    input.value = "7";
+    input.listeners.input({ target: input });
+    row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    await until(() => skullNote(row) === "Crystal Skulls · 5 of 8", "the game's Crystal Skulls to show");
+    assert.equal(gga.OptionsListAccount[671], 5);
+});
+
+test("Death Note: a refused skull save says so on the row and shows what the game holds", async () => {
+    setSkulls(3, 2);
+    const { row } = await openSkulls();
+    const restore = failWrites(/OptionsListAccount/);
+    try {
+        await quietly(() => typeAndEnter(row, 10));
+    } finally {
+        restore();
+    }
+    assert.match(classes(byClass(row, "save-state")[0]), /save-state--error/);
+    assert.equal(gga.OptionsListAccount[670], 3);
+    assert.equal(skullNote(row), "Crystal Skulls · 2 of 4");
+    await typeAndEnter(row, 10); // returns at once: the row still shows the error
+    await until(() => classes(byClass(row, "save-state")[0]).includes("save-state--success"), "trying again to work");
+    assert.equal(gga.OptionsListAccount[670], 10);
+});
+
+test("Death Note: Set all sets the minibosses' kills and leaves the skulls alone", async () => {
+    setSkulls(3, 2);
+    const { root } = await openSkulls();
+    const setAllRow = byClass(root, "account-setall-row")[0];
+    const button = buttonIn(setAllRow, "Set all");
+    setAllRow.querySelector = () => button; // the fake DOM has no selectors; the page asks for its button
+    const [input] = elements(setAllRow).filter((node) => node.nodeName === "input");
+    input.value = "500";
+    input.listeners.input({ target: input });
+    click(button);
+    await until(() => gga.Ninja[105].every((kills) => kills === 500), "Set all to land");
+    assert.equal(gga.OptionsListAccount[670], 3);
+    assert.equal(gga.OptionsListAccount[671], 2);
+});
+
 const openLibrary = async () => {
     const root = await openPage("src/ui/pages/world-3/library/library.js", (r) =>
         byClass(r, "talent-row").some((row) => elements(row).some((node) => node.nodeName === "input"))
