@@ -350,7 +350,13 @@ const MenagerieTab = () => {
                 tools: toolsPerTab({ unlocks: unlockTools }),
                 toolsOn: (id) => id === "unlocks",
                 toolsLabel: (activeId) => (activeId.val === "unlocks" ? `All ${unlockCount.val} unlocks` : ""),
-                setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
+                setAll: {
+                    word: (n) => (n === 1 ? "line" : "lines"),
+                    placeholder: "Value",
+                    // Its one write skips save(), so the page reads the game after it, worked or not: the Lumi
+                    // rate and the missions' targets and progress follow what it wrote (#321).
+                    onDone: () => void save(() => null),
+                },
             })
         ),
     });
