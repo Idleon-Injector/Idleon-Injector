@@ -107,6 +107,18 @@ test("collider settings saved under w5 before the rename load under w3", (t) => 
     assert.equal(cheatConfig.w5.collider, undefined);
 });
 
+test("a startup list with w5 collider runs it as w3 collider, once", (t) => {
+    useInstallDir(t, {
+        custom: 'exports.startupCheats = ["w5 collider", "w3 collider", "w5 collider AtomCost 0", "w5 colliders"];',
+    });
+    const config = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": captureLogger() });
+    config.loadConfiguration();
+    const list = config.getStartupCheats();
+    assert.equal(list.filter((command) => command === "w3 collider").length, 1, "twice would turn it back off");
+    assert.ok(list.includes("w3 collider AtomCost 0") && list.includes("w5 colliders"));
+    assert.ok(!list.some((command) => /^w5 collider(?= |$)/.test(command)));
+});
+
 test("search finds a cheat by its old name and opens its page, with no group switch in the list", () => {
     const tree = buildMenuTree([
         {

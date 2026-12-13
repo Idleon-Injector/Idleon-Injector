@@ -84,6 +84,14 @@ function migrateColliderRename(cheats) {
     delete cheats.w5.collider;
 }
 
+/** Its startup list can hold `w5 collider` too, or both names: they run as one `w3 collider`, so it isn't flipped off. */
+function migrateColliderStartup(list) {
+    const renamed = list.map((command) =>
+        typeof command === "string" ? command.replace(/^w5 collider(?= |$)/, "w3 collider") : command
+    );
+    return [...new Set(renamed)];
+}
+
 /**
  * The family switches (w1-w7, wide, godlike, unlock, upstones) are gone (#23): a startup list that holds one gets the
  * cheats it turned on in its place, each once. Returns the new list, or null when there was nothing to replace.
@@ -144,6 +152,7 @@ function applyCustomConfig(config, customConfig) {
         config.cheatConfig = deepMerge(config.cheatConfig, customConfig.cheatConfig);
     }
 
+    config.startupCheats = migrateColliderStartup(config.startupCheats);
     const expanded = expandRemovedGroups(config.startupCheats);
     if (expanded) config.startupCheats = expanded;
     omitStartupFilters(config.cheatConfig, config.startupCheats);
