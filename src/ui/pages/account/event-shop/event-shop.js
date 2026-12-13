@@ -164,8 +164,16 @@ const EventShopTab = () => {
                     await writeVerified(OWNERSHIP_PATH, next);
                     applySnapshot({ catalog: snapshot.catalog, ownership: next });
                 } catch (caught) {
-                    // A write that failed may have landed: the list shows what the game holds now.
-                    if (attempted) await readSnapshot().then(applySnapshot, () => {});
+                    // A write that failed may have landed: the list shows what the game holds now. When that can't
+                    // be read either, the switches wait for a Refresh instead of showing what may be old.
+                    if (!attempted) throw caught;
+                    const read = await readSnapshot()
+                        .then(applySnapshot)
+                        .then(
+                            () => true,
+                            () => (ready.val = false)
+                        );
+                    if (!read) throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
                     throw caught;
                 } finally {
                     busy.val = false;

@@ -240,3 +240,40 @@ test("reduced motion stills the world tabs' panes too, after the rule that anima
     );
     assert.ok(animated >= 0 && still > animated, "the reduced-motion rule comes after the animation, in the same file");
 });
+
+// #321: a write whose answer was lost, and whose read after it failed too, left the old ownership on screen with the
+// switches still usable. Now the switches wait for a Refresh, and the switch says the write may have saved.
+test("event shop: a write that can't be checked holds the switches until a Refresh", async (t) => {
+    const realFetch = globalThis.fetch;
+    const kept = gga.OptionsListAccount[311];
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        gga.OptionsListAccount[311] = kept;
+    });
+    const root = await openPage("src/ui/pages/account/event-shop/event-shop.js", (r) =>
+        /^All \d+ items/.test(trayLine(r))
+    );
+    const switches = () => elements(root).filter((node) => node.attributes.role === "switch");
+    const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
+    const box = switches().find((node) => !isOn(node));
+    let wrote = false;
+    globalThis.fetch = async (url, options) => {
+        const path = options?.body ? JSON.parse(options.body).path : null;
+        const ownership = String(path).includes("OptionsListAccount[311]");
+        if (String(url).endsWith("/gga/write") && ownership) {
+            wrote = true;
+            await realFetch(url, options); // it lands; its answer is lost
+            return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
+        }
+        if (wrote && String(url).endsWith("/gga/read") && ownership)
+            return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
+        return realFetch(url, options);
+    };
+    box.listeners.change({ target: { checked: true } });
+    await until(() => /[^.]\. It may have saved\. Refresh\./.test(text(root)), "the switch to say it may have saved");
+    assert.ok(attrOf(box, "disabled"), "the switches wait for a Refresh");
+    globalThis.fetch = realFetch;
+    click(button(root, "Refresh"));
+    await until(() => !attrOf(box, "disabled"), "a Refresh to free them");
+    assert.ok(isOn(box), "the Refresh shows the item the write owned");
+});
