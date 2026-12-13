@@ -53,7 +53,9 @@ const numericInput = (raw, integer) => {
 };
 
 const MenagerieTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Menagerie" });
+    // A write asked for while another runs waits its turn, then reads the game again. A reload waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Menagerie", busy: inTurn.busy });
     const saving = van.state(false);
     const lumiRate = van.state(0);
     const states = new Map();
@@ -65,8 +67,6 @@ const MenagerieTab = () => {
     // Fields always stay usable, so a Refresh moves nothing; switches stay usable while a save runs (and while it reads
     // the game again after), and only a load of the page itself, or a failed one, holds them.
     const disabled = () => loading.val && !saving.val;
-    // A write asked for while another runs waits its turn, then reads the game again.
-    const inTurn = oneAtATime();
     const unlockCount = van.state(0);
 
     const load = async () =>
@@ -335,7 +335,7 @@ const MenagerieTab = () => {
             span({ class: "amount-left__value" }, () => formatNumber(lumiRate.val)),
             " Lumi per hour"
         ),
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || saving.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || saving.val || inTurn.busy() }),
         state: { loading, error },
         loadingText: "Reading the menagerie",
         errorTitle: "Couldn't read the menagerie",

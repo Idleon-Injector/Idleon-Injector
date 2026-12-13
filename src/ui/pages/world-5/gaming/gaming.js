@@ -138,6 +138,8 @@ const GardenPart = () => {
             AccountSection({ title: "Upgrades", body: upgradeRows }),
             AccountSection({ title: "Log Book", body: logBookRows })
         ),
+        // A reload waits for the Log Book saves queued or running (#470).
+        busy: bookTurn.busy,
         load: async () => {
             const [rawGaming, rawUpgrades] = await Promise.all([gga("Gaming"), readCList("GamingUpgrades")]);
             const gaming = toIndexedArray(rawGaming ?? []);
@@ -322,7 +324,7 @@ const RatKingPart = ({ pending, reload }) => {
         const result = await bulk.run(() =>
             change((next) => ids.forEach((id) => (claim ? next.add(id) : next.delete(id))))
         );
-        if (!result.ok && !result.cancelled) await reload();
+        if (!result.ok && !result.cancelled) reload();
     };
 
     return {
@@ -347,7 +349,7 @@ const RatKingPart = ({ pending, reload }) => {
             }),
             AccountSection({ title: "Crowns", body: Array.from({ length: PLANTS }, (_, plant) => PlantRow(plant)) })
         ),
-        busy: () => bulk.status.val === "loading",
+        busy: () => bulk.status.val === "loading" || inTurn.busy(),
         load: async () => {
             const [gaming, sprout, held] = await Promise.all([
                 gga("Gaming[14]"),
@@ -452,12 +454,12 @@ const SuperbitsPart = ({ pending, reload }) => {
                 unlock
             )
         );
-        if (!result.ok && !result.cancelled) await reload();
+        if (!result.ok && !result.cancelled) reload();
     };
 
     return {
         content: div(...BOARDS.map((board, b) => AccountSection({ title: board.label, body: nodes[b] }))),
-        busy: () => bulk.status.val === "loading",
+        busy: () => bulk.status.val === "loading" || inTurn.busy(),
         load: async () => {
             const [encoded, rawLetters, rawDefs] = await Promise.all([
                 gga(SUPERBITS_PATH),
@@ -688,11 +690,12 @@ const TABS = [
 const GamingTab = () => {
     const parts = new Map();
     const busy = () => [...parts.values()].some((part) => part.busy?.());
-    const { loading, error, run } = useAccountLoad({ label: "Gaming", busy });
+    const { loading, error, run, reload, pending: reloadPending } = useAccountLoad({ label: "Gaming", busy });
     // After a read that failed, what the tabs show may be old: their tools wait for one that works.
-    const pending = () => loading.val || Boolean(error.val);
+    const pending = () => loading.val || reloadPending.val || Boolean(error.val);
     const load = () => run(() => loadParts(parts));
-    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload: load }));
+    // A part's reload after a bulk write that landed in part waits for the writes still queued (#470).
+    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload }));
     const partOf = (id) => parts.get(id);
 
     load();
