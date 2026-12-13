@@ -137,16 +137,22 @@ const WardrobePage = () => {
 
     // The largest golden food stack seen for a character, so a loadout's golden food keeps that size. A larger one
     // saved meanwhile (another tab, the Config page) stays.
-    const rememberGolden = (character, quantity) =>
-        quantity > (Number(goldenFood[character]) || 0)
-            ? persist((wardrobe) => ({
-                  ...wardrobe,
-                  goldenfood: {
-                      ...wardrobe.goldenfood,
-                      [character]: Math.max(Number(wardrobe.goldenfood[character]) || 0, quantity),
-                  },
-              }))
-            : undefined;
+    const rememberGolden = async (character, quantity) => {
+        if (quantity <= (Number(goldenFood[character]) || 0)) return;
+        try {
+            await persist((wardrobe) => ({
+                ...wardrobe,
+                goldenfood: {
+                    ...wardrobe.goldenfood,
+                    [character]: Math.max(Number(wardrobe.goldenfood[character]) || 0, quantity),
+                },
+            }));
+        } catch (caught) {
+            // Not saved: the page still plans with the stack it saw, and its next load tries saving it again.
+            goldenFood = { ...goldenFood, [character]: Math.max(Number(goldenFood[character]) || 0, quantity) };
+            throw caught;
+        }
+    };
 
     // --- The game ---
 
@@ -154,9 +160,13 @@ const WardrobePage = () => {
         const value = await readComputed("wardrobe", "status", [{ goldenFood }]);
         if (!value || !Array.isArray(value.presets)) throw new Error("The game didn't send the Wardrobe");
         status.val = value;
-        const ids = [...value.presets, ...savedChoices()].map(({ id }) => id);
-        if (!ids.includes(selected.val)) selected.val = ids[0] ?? "";
+        keepPick();
         return value;
+    };
+    // The pick stays while the page still lists it (another tab may have deleted a saved loadout); else the first one.
+    const keepPick = () => {
+        const ids = [...status.val.presets, ...savedChoices()].map(({ id }) => id);
+        if (!ids.includes(selected.val)) selected.val = ids[0] ?? "";
     };
 
     const planFor = () =>
@@ -198,11 +208,15 @@ const WardrobePage = () => {
             }
             await readSaved();
             const value = await readStatus();
+            // The plan shown was for the gear before this read.
+            preview.val = null;
             // Before the preview, so its food gets the stack Equip then sets (#415). Not saving it doesn't stop the
             // page; the next read tries again.
-            await Promise.resolve(rememberGolden(value.character, value.foodLimits.golden)).catch((caught) =>
+            await rememberGolden(value.character, value.foodLimits.golden).catch((caught) =>
                 loadoutSaid.say("failed", `The golden food stack size wasn't saved: ${caught.message}`)
             );
+            // The save read the saved loadouts again.
+            keepPick();
             await showPreview();
         });
 

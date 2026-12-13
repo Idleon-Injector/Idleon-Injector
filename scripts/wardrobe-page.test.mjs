@@ -413,6 +413,91 @@ test("the first preview after opening uses the gear worn's golden stack when it 
         assert.equal((await wardrobeConfig()).goldenfood.Lumi_Main, larger);
     } finally {
         fixture.computed._customBlock_MaxCapacity = capacity;
+        await updateSessionConfig({
+            cheatConfig: { wide: { wardrobe: { goldenfood: { Lumi_Main: larger - 15000 } } } },
+        });
+    }
+});
+
+// Review of #480: a golden stack save that failed put the smaller recorded stack back, so the preview used it.
+test("the first preview uses the gear worn's golden stack when saving it failed", async () => {
+    const capacity = fixture.computed._customBlock_MaxCapacity;
+    const recorded = (await wardrobeConfig()).goldenfood.Lumi_Main;
+    const larger = recorded + 15000;
+    fixture.computed._customBlock_MaxCapacity = {
+        cFood: () => (gga.EquipmentOrder[0][1] === "EquipmentWands9" ? 2270 : larger),
+    };
+    failSaves = 1;
+    try {
+        const root = await open();
+        await until(() => /wasn't saved: The config file is locked/.test(text(root)), "the failure");
+        await until(() => /Stacks: golden/.test(text(root)), "the Food section's line");
+        assert.match(text(root), new RegExp(`Stacks: golden ${larger.toLocaleString("en-US")}, other 2,270`));
+        assert.equal((await wardrobeConfig()).goldenfood.Lumi_Main, recorded, "nothing saved");
+    } finally {
+        failSaves = 0;
+        fixture.computed._customBlock_MaxCapacity = capacity;
+    }
+});
+
+// Review of #480: the golden stack save reads the saved loadouts again; one deleted in another tab meanwhile stayed
+// picked, so the preview failed.
+test("a saved loadout deleted in another tab while the page saves the golden stack isn't previewed", async () => {
+    // A page of its own: the shared one would keep the stack it saw but couldn't save.
+    const root = await open();
+    const capacity = fixture.computed._customBlock_MaxCapacity;
+    const recorded = (await wardrobeConfig()).goldenfood.Lumi_Main;
+    const name = elements(root).find((node) => node.attributes["aria-label"] === "Loadout name");
+    name.listeners.input({ target: { value: "Gone soon" } });
+    await click(button(root, "Save"));
+    await until(() => /Added Gone soon/.test(text(root)), "the loadout to be saved and picked");
+    await previewShown(root);
+    fixture.computed._customBlock_MaxCapacity = { cFood: () => recorded + 15000 };
+    failSaves = 1;
+    onFail = () => updateSessionConfig({ cheatConfig: { wide: { wardrobe: { loadouts: [] } } } });
+    try {
+        await click(button(root, "Refresh"));
+        await until(() => /wasn't saved/.test(text(root)), "the golden stack save to fail");
+        await previewShown(root);
+        assert.ok(!options(root).some((node) => optionLabel(node) === "Gone soon"), "the deleted loadout is gone");
+        assert.ok(!button(root, "Delete"), "a loadout the game lists is picked, not a saved one");
+    } finally {
+        failSaves = 0;
+        onFail = null;
+        fixture.computed._customBlock_MaxCapacity = capacity;
+        await updateSessionConfig({
+            cheatConfig: { wide: { wardrobe: { loadouts: [], goldenfood: { Lumi_Main: recorded } } } },
+        });
+    }
+});
+
+// Review of #480: on a reload, the plan of the gear from before stayed shown while the golden stack saved.
+test("a reload doesn't show the plan from before while it saves the golden stack", async () => {
+    // A page of its own: the shared one would keep the stack it saw but couldn't save.
+    const root = await open();
+    await previewShown(root);
+    const capacity = fixture.computed._customBlock_MaxCapacity;
+    const recorded = (await wardrobeConfig()).goldenfood.Lumi_Main;
+    fixture.computed._customBlock_MaxCapacity = { cFood: () => recorded + 15000 };
+    let release;
+    let saving = false;
+    failSaves = 1;
+    onFail = () => {
+        saving = true;
+        return new Promise((resolve) => (release = resolve));
+    };
+    try {
+        const refreshed = click(button(root, "Refresh"));
+        await until(() => saving, "the golden stack save");
+        assert.ok(!titles(root).includes("Tools"), "the old plan is gone");
+        release();
+        await refreshed;
+        await previewShown(root);
+    } finally {
+        release?.();
+        failSaves = 0;
+        onFail = null;
+        fixture.computed._customBlock_MaxCapacity = capacity;
     }
 });
 
