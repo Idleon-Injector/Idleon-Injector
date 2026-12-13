@@ -346,6 +346,25 @@ test("Construction Buildings: a reload asked for while two level edits save wait
     assert.equal(fieldValue(second), "11");
 });
 
+test("Armor Smithy: a reload asked for while two set switches save waits for both", async (t) => {
+    const before = ola[379];
+    t.after(() => (ola[379] = before));
+    ola[379] = "0";
+    const root = await openPage(
+        "src/ui/pages/world-3/armor-smithy/armor-smithy.js",
+        (r) => switchRows(r, "").length > 1
+    );
+    const [first, second] = switchRows(root, "");
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => flip(first, true),
+        second: () => flip(second, true),
+        pageReads: ["gga.OptionsListAccount[379]"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
+    assert.equal(ola[379], `0,${first.attributes["data-set"]},${second.attributes["data-set"]}`, "both flips landed");
+    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
+});
+
 test("Slab: a reload asked for while two item switches save waits for both", async (t) => {
     const before = gga.Cards[1];
     t.after(() => (gga.Cards[1] = before));
@@ -391,6 +410,31 @@ test("Cape Vine: a reload asked for while two cape switches save waits for both"
         "both flips landed"
     );
     await until(() => wordsOf(first) === "On vine" && wordsOf(second) === "On vine", "both rows to show it");
+});
+
+const clickOn = (node) =>
+    (node.listeners.click ?? node.onclick)({ preventDefault() {}, currentTarget: node, target: node });
+const buttonIn = (root, label) =>
+    elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
+
+test("Sailing: a reload asked for while two captain removals run waits for both", async (t) => {
+    const before = gga.Captains.map((captain) => [...captain]);
+    t.after(() => (gga.Captains = before.map((captain) => [...captain])));
+    const captains = (r) => byClass(paneOf(r, "captains"), "account-row");
+    const named = (r, name) => captains(r).find((row) => rowName(row) === name);
+    const root = await openPage("src/ui/pages/world-5/sailing/sailing.js", (r) => named(r, "Captain 8"));
+    // Captains 7 and 8 sail no boat on the fake game (boats take captains 1 to 6). "Remove it" removes without the
+    // question once it shows.
+    const removeOf = (name) => buttonIn(named(root, name), "Remove it");
+    const [seven, eight] = [removeOf("Captain 7"), removeOf("Captain 8")];
+    const readsWhileWriting = await reloadDuringTwoEdits(t, {
+        first: () => clickOn(eight),
+        second: () => clickOn(seven),
+        pageReads: ["gga.Captains"],
+    });
+    assert.deepEqual(readsWhileWriting, [], "the reload waited for both removals");
+    assert.deepEqual([gga.Captains[6][0], gga.Captains[7][0]], [-1, -1], "both removals landed");
+    await until(() => !named(root, "Captain 7") && !named(root, "Captain 8"), "both rows to go");
 });
 
 // One Gaming page for its three tests: a page opened before reads again at the reload too, and isn't busy.

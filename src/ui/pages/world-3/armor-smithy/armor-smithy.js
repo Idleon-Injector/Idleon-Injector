@@ -214,12 +214,12 @@ const SmithyRow = ({ set, isOn, onFlip }) =>
     });
 
 const SmithyTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Smithy" });
+    // Changes run one at a time, each from the sets the game holds when its turn comes. A reload waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Smithy", busy: inTurn.busy });
     const currentStoredSetKeys = van.state([]);
     const sets = van.state([]);
     const bulk = useWriteStatus();
-    // Changes run one at a time, each from the sets the game holds when its turn comes.
-    const inTurn = oneAtATime();
     const listNode = div({ class: "account-page-pane" });
     const reconcileRows = createStaticRowReconciler(listNode);
     const rowOf = new Map();
