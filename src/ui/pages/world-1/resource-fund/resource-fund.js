@@ -203,7 +203,10 @@ const ResourceFundTab = () => {
                     await writeManyVerified(
                         targets.map((entry) => ({ path: `ResFund[${entry.tab}][${entry.row}]`, value: owned ? 1 : 0 }))
                     );
-                    await readComputed("stuff2", "ResFund_BonTOT", [-1, 0]);
+                    // The Stamps menu counts them again when it opens, so a recount that fails is said, not undone.
+                    await readComputed("stuff2", "ResFund_BonTOT", [-1, 0]).catch(() => {
+                        throw new Error("Saved. Bonuses update when you open Stamps.");
+                    });
                     for (const entry of targets) rows.get(entry.key).owned.val = owned;
                 } catch (caught) {
                     // A write that failed may have landed: the list shows what the game holds now.
