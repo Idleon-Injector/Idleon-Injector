@@ -222,7 +222,9 @@ test("the settings notice waits for the cheat list: without it, only the list's 
     const realFetch = globalThis.fetch;
     let refused = 0;
     globalThis.fetch = (url, options) =>
-        /\/api\/config$/.test(String(url)) ? (refused++, Promise.reject(new TypeError("down"))) : realFetch(url, options);
+        /\/api\/config$/.test(String(url))
+            ? (refused++, Promise.reject(new TypeError("down")))
+            : realFetch(url, options);
     const cheats = store.data.cheats;
     const before = store.app.activeTab;
     t.after(() => {
