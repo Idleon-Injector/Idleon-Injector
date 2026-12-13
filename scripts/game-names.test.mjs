@@ -60,6 +60,41 @@ test("names: a defineHook declaration names the game method, property or early c
     ]);
 });
 
+// The re-pin for game version 145 dropped names the code only passes on through lists (#495, #497).
+test("names: a list under a // game names: comment counts, each string's leading name", () => {
+    const names = namesInSource(`
+        const lists = await Promise.all(
+            // game names: clist
+            ["HolesInfo[20]", 'HolesBuildings', \`Cosmo[\${g}]\`].map((path) => readCList(path))
+        );
+        // game names: gga
+        // prettier-ignore
+        const KEYS = [
+            "StarSignsUnlocked", "Tess's",
+        ];
+        /* game names: gga
+        const OLD = ["Gone"]; */
+    `);
+    assert.deepEqual([...names].sort(), [
+        "clist:Cosmo",
+        "clist:HolesBuildings",
+        "clist:HolesInfo",
+        "gga:StarSignsUnlocked",
+        "gga:Tess",
+    ]);
+    const bad = /needs a list of strings right below it/;
+    const fails = (text, why) => assert.throws(() => namesInSource(text), bad, why);
+    assert.throws(() => namesInSource('// game names: clist\nconst x = [list, "A"];', "a.js"), /^Error: a\.js: /);
+    fails('// game names: clist\nconst x = [list, "A"];', "not only strings");
+    fails('// game names: cList\nconst x = ["A"];', "an unknown kind");
+    fails('// game names: method\nconst x = ["scripts.ActorEvents_340._event_1sec"];', "a kind with dotted names");
+    fails('// Game names: clist\nconst x = ["A"];', "a misspelled marker");
+    fails('// game names: gga\nconst x = keys();\nconst labels = ["Save"];', "a list further down");
+    const start = Date.now();
+    fails(`// game names: gga\nconst x = [${'"A"  '.repeat(30)}, y];`, "strings with no commas");
+    assert.ok(Date.now() - start < 1000, "a broken list fails fast");
+});
+
 test("names: event methods are collected, and a hooked one is named with its class", () => {
     const names = namesInSource(`
         menu._customEvent_PostOfficeIMG(); shout("_customEvent_RG_Stuff");
@@ -173,6 +208,19 @@ test("fingerprint: ignores the minifier renaming, sees real changes", () => {
         before
     );
     assert.notEqual(fingerprint(GAME.replace("b.h.Cards", "b.h.Cards2"), "_customBlock_Gallery"), before);
+});
+
+// Game version 145: 8 of the 35 functions the watch flagged had only moved line breaks (#491).
+test("fingerprint: a line break the minifier moved isn't a change", () => {
+    const before = fingerprint(GAME, "_customBlock_Gallery");
+    const moved = (from, to) => fingerprint(GAME.replace(from, to), "_customBlock_Gallery");
+    assert.equal(moved("==d)return b.h", "==d)\nreturn b.h"), before, "between a bracket and a word");
+    assert.equal(moved("return b.h", "return\nb.h"), before, "between two words, where it stands for a space");
+    assert.equal(moved("Cards;return", "Cards;\r\n  return"), before, "with the whitespace around it");
+    assert.notEqual(moved("return b.h", "returnb.h"), before, "a space that goes away is still a change");
+    const plus = (code) => fingerprint(GAME.replace("return b.h.Cards", code), "_customBlock_Gallery");
+    assert.equal(plus("return d+\n+b"), plus("return d+ +b"), "between + and +, where it stands for a space");
+    assert.notEqual(plus("return d+ +b"), plus("return d++b"));
 });
 
 // Two classes that both define _event_3 in their prototype, the way the game's code does.
