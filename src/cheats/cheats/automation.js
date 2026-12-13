@@ -32,6 +32,7 @@ defineCheat({
         },
         { name: "cooking", message: "level switched-on kitchen upgrades with spices and meals with themselves" },
         { name: "pets", message: "pull the daily free pet when it's ready" },
+        { name: "resfund", message: "buy Resource Fund upgrades your ores pay for, cheapest first" },
         { name: "refinery", message: "claim the full bars of switched-on salts so they rank up" },
         { name: "gaming", message: "harvest a full garden, dig and buy switched-on Gaming upgrades with bits" },
         { name: "sneaking", message: "buy switched-on Ninja Knowledge upgrades with jade coins" },
