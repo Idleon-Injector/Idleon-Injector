@@ -100,6 +100,7 @@ export const CHEAT_NAMES = {
     "wide bigmodel": { label: "Player model size", hint: "size" },
 
     // Tools
+    giftcode: { label: "Redeem a gift code", hint: "code" },
     noob: { label: "Kill your character" },
     update: { label: "Update the injector" },
     "wide autoparty": { label: "Party with players nearby" },

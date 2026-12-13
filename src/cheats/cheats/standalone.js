@@ -16,6 +16,7 @@ import { dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
 import { bundleSlots, freeInventorySlots, outfitBundles, unbuyBundle } from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
+import { redeemGiftCode } from "../helpers/dailyGifts.js";
 
 // The OG-drop function that we all love
 defineCheat({
@@ -507,5 +508,20 @@ defineCheat({
         return waiting
             ? `${code} un-bought. ${waiting === 1 ? "1 item waits" : `${waiting} items wait`} in its slots.`
             : `${code} un-bought.`;
+    },
+});
+
+// Redeem a Daily Gifts code (see redeemGiftCode)
+defineCheat({
+    name: "giftcode",
+    category: "Tools",
+    message: "Redeem a Daily Gifts code once, as typing it in the gift menu does. Usage: giftcode [code]",
+    needsParam: true,
+    fn: function (params) {
+        const code = params[0];
+        if (!code) {
+            return "No code was given, provide a code";
+        }
+        return `${code.toUpperCase()} redeemed: ${redeemGiftCode(code)}`;
     },
 });

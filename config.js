@@ -11,6 +11,10 @@ exports.cheatConfig = {
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
     automation: {
         pets: [{ id: "daily", on: true }], // Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.
+        dailygifts: [
+            { id: "claim", on: true },
+            { id: "open", on: true },
+        ], // Automation: what Daily Gifts does, { id: "claim", on } for today's box and { id: "open", on } for unopened boxes.
         refinery: [], // Automation: refinery salts whose full bars it claims, { id: "Refinery1", on, stopAt }; the id is the salt's item code, stopAt the rank where it switches the salt's auto-refine on (never off).
         gaming: [], // Automation: Gaming upgrades to buy with bits, { id: "fertilizer0", on, stopAt, save }; stopAt is a level, save true is "Save for it".
         gamingSaving: 10, // Automation: while Gaming saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
