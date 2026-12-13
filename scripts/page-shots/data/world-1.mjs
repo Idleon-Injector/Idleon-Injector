@@ -27,6 +27,18 @@ const notateNumber = new Proxy(
             how === "MultiplierInfo" ? `${Number(n).toFixed(2)}#` : `${Math.round(Number(n) * 10) / 10}`,
     }
 );
+// A food's bonus is its bonus per level times its level, as the game's OreMunch("UpgBonus", m, k) works it out. Shared
+// by every call, so two calls compare equal.
+const ORE_MUNCH_COMPUTED = {
+    _customBlock_OreMunch: {
+        UpgBonus: (m, k) => Number(ORE_MUNCH[m][k][3]) * FOOD_LEVELS[5 * m + k],
+        RankREQ_forBonus: (k) => [0, 0, 5, 15, 25][k],
+        EXP_perHR: 3.4,
+        CostReduxPerRank: 1 + FOOD_LEVELS[6],
+    },
+    _customBlock_CommaNotation: commaNotation,
+    _customBlock_NotateNumber: notateNumber,
+};
 const OWL_LEVELS = [14, 3, 9, 6, 2, 0, 1, 0, 0];
 // One function for every read, so the data is the same each time it's built.
 const owlCost = (i) => 25 * 6 ** i * 1.4 ** OWL_LEVELS[i];
@@ -169,15 +181,7 @@ export default () => ({
     },
     computed: {
         _customBlock_Stuff2: { PetBonusTokensOwned: 2 },
-        // A food's bonus is its bonus per level times its level, as the game's OreMunch("UpgBonus", m, k) works it out.
-        _customBlock_OreMunch: {
-            UpgBonus: (m, k) => Number(ORE_MUNCH[m][k][3]) * FOOD_LEVELS[5 * m + k],
-            RankREQ_forBonus: (k) => [0, 0, 5, 15, 25][k],
-            EXP_perHR: 3.4,
-            CostReduxPerRank: 1 + FOOD_LEVELS[6],
-        },
-        _customBlock_CommaNotation: commaNotation,
-        _customBlock_NotateNumber: notateNumber,
+        ...ORE_MUNCH_COMPUTED,
         _customBlock_GetTalentNumber: { 1: talentNumber },
         // Orion's next level: a price that grows with the row and its level; feathers made per second.
         _customBlock_Summoning: {

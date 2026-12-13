@@ -74,7 +74,10 @@ test("ore munchers: seven tabs, each with its rank and its five foods, the bonus
         "All Ore Munchers gain 3.4 EXP per AFK Hour claimed!"
     );
     const maxes = elements(root).filter((node) => node.nodeName === "button" && text(node).trim() === "Max");
-    assert.ok(maxes.every((button) => attr(button, "hidden")), "no Max shows");
+    assert.ok(
+        maxes.every((button) => attr(button, "hidden")),
+        "no Max shows"
+    );
     assert.ok(!text(root).includes(" / "), "no cap after a level");
 });
 
