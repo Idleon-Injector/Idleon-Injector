@@ -10,6 +10,7 @@ const { store } = await loadUi(router);
 globalThis.CSS = { escape: (s) => s };
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
+const { VIEWS } = await importRepo("src/ui/state/constants.js");
 
 // Frames run only when the test runs them.
 let frames = [];
@@ -52,8 +53,11 @@ const [first, second] = Object.entries(PAGE_CHEATS)
         const [world, system] = key.split(":");
         return { page: { world, system, id: key }, cheat: list.find((row) => !row.tab).cheat };
     });
-const hit = (cheat) =>
-    (store.app.cheatFocus = { cheat, setting: "", focus: false, fill: "", n: store.app.cheatFocus.n + 1 });
+// A hit found on a page opens the menu's pages, as store.openMenu does.
+const hit = (cheat) => {
+    store.app.cheatFocus = { cheat, setting: "", focus: false, fill: "", n: store.app.cheatFocus.n + 1 };
+    store.app.activeTab = VIEWS.PAGES.id;
+};
 
 test("a panel whose page never shows stops asking for frames, with a search hit waiting", async () => {
     await store.loadCheats();
@@ -100,4 +104,17 @@ test("a search hit opens the panel of the page search opened, not another page o
     hit(first.cheat);
     await until(() => isOpen(opened), "the opened page's panel to show the hit");
     assert.equal(isOpen(kept), false, "the hidden page's panel stays as it was");
+});
+
+test("a page cheat's setting picked from search opens in the Cheats area, not on the page last visited", async () => {
+    const page = (id) => ({ ...first.page, id });
+    const placed = (panel) => (createElement("div").append(panel), panel);
+    const last = placed(SystemCheats(page("last-visited"), createElement("div")));
+    const isOpen = (panel) => String(panel.attributes.class).includes("is-open");
+    store.app.menuPage = "last-visited";
+    store.app.activeTab = VIEWS.CHEATS.id;
+    store.app.cheatFocus = { cheat: first.cheat, setting: "x", focus: false, fill: "", n: store.app.cheatFocus.n + 1 };
+    // VanJS runs its derives on a 0 ms timer set at the change; this one, set after it, runs after them.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(isOpen(last), false, "the page's panel stays as it was");
 });

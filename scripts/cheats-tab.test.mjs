@@ -8,6 +8,8 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 const { router } = await createFakeApi();
 const { store, requests } = await loadUi(router);
 globalThis.requestAnimationFrame = () => 0;
+// The fake DOM has no CSS.escape; the search hits a test opens use it.
+globalThis.CSS ??= { escape: (s) => s };
 // A browser's field always holds text; the fake DOM's has none until it's set.
 Object.getPrototypeOf(globalThis.document.createElement("input")).value = "";
 await store.loadCheats();
@@ -172,13 +174,92 @@ test("a page cheat's setting picked from search is shown and focused in the draw
         matches: () => false,
         querySelectorAll: () => [{ offsetParent: {}, focus: () => (focused = true) }],
     };
-    globalThis.CSS ??= { escape: (s) => s };
     const realQuery = globalThis.document.querySelector;
     globalThis.document.querySelector = (selector) =>
         selector === `[data-config-key="${key}"]` ? setting : realQuery?.call(globalThis.document, selector);
-    t.after(() => (globalThis.document.querySelector = realQuery));
+    const { activeTab, cheatFocus, configDrawerOpen, configForcedPath } = store.app;
+    t.after(() => {
+        if (realQuery) globalThis.document.querySelector = realQuery;
+        else delete globalThis.document.querySelector;
+        Object.assign(store.app, { activeTab, cheatFocus, configDrawerOpen, configForcedPath });
+    });
     store.openMenu({ view: "CHEATS", cheat: owner, setting: key, focus: true });
     await until(() => focused, "the setting's field to take focus");
+});
+
+test("an older config read that ends last changes nothing: no old failure over the settings", async (t) => {
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const realFetch = globalThis.fetch;
+    const answers = [];
+    globalThis.fetch = (url, options) =>
+        /\/api\/config$/.test(String(url))
+            ? new Promise((resolve, reject) => answers.push({ resolve, reject }))
+            : realFetch(url, options);
+    const before = store.app.activeTab;
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        store.app.activeTab = before;
+    });
+    // Away from the area, so only this view reads, and only on Try again.
+    store.app.activeTab = VIEWS.PAGES.id;
+    const view = Cheats();
+    const notice = () => view.querySelector(".system-cheats__failed");
+    const again = elements(notice()).find((node) => node.attributes.type === "button");
+    again.listeners.click({ currentTarget: again });
+    await until(() => answers.length === 1, "the first read");
+    again.listeners.click({ currentTarget: again });
+    await until(() => answers.length === 2, "Try again's read");
+    answers[1].resolve(await realFetch("/api/config"));
+    await until(() => view.querySelectorAll(".row-opener").length > 0, "the newer read's settings");
+    answers[0].reject(new TypeError("down"));
+    // A refused fetch settles in promise steps only, so one turn of the event loop lets the older read finish.
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(notice().attributes.hidden, true, "the older failure isn't said");
+});
+
+test("the settings notice waits for the cheat list: without it, only the list's own message shows", async (t) => {
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const realFetch = globalThis.fetch;
+    let refused = 0;
+    globalThis.fetch = (url, options) =>
+        /\/api\/config$/.test(String(url)) ? (refused++, Promise.reject(new TypeError("down"))) : realFetch(url, options);
+    const cheats = store.data.cheats;
+    const before = store.app.activeTab;
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        store.data.cheats = cheats;
+        store.app.activeTab = before;
+    });
+    store.data.cheats = [];
+    const view = Cheats();
+    store.app.activeTab = VIEWS.CHEATS.id;
+    const notice = () => view.querySelector(".system-cheats__failed");
+    await until(() => refused > 0, "the config read");
+    // A refused fetch settles in promise steps only, so one turn of the event loop lets the read finish.
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(notice().attributes.hidden, true, "no settings notice without a list");
+    store.data.cheats = cheats;
+    await until(() => notice().attributes.hidden === false, "the notice once the list is there");
+});
+
+test("a name two items share asks which one, even where words go through", async (t) => {
+    const { ValueFields } = await importRepo("src/ui/components/ValueFields.js");
+    const cheats = store.data.cheats;
+    t.after(() => (store.data.cheats = cheats));
+    store.data.cheats = [
+        ...cheats,
+        { value: "nomore StonePremWIS", message: "Premium Stone", category: "general" },
+        { value: "nomore StonePremSTR", message: "Premium Stone", category: "general" },
+    ];
+    const { element, read } = ValueFields("nomore", "Stop an item dropping");
+    const choice = element.querySelector(".value-fields__choice");
+    const typeIn = (words) => choice.listeners.input({ target: { value: words } });
+    typeIn("Premium Stone");
+    assert.equal(read().refuse, "More than one item has that name. Pick one.");
+    typeIn("premium stone (stonepremstr)");
+    assert.equal(read().action, "nomore StonePremSTR");
+    typeIn("StonePrem");
+    assert.equal(read().action, "nomore StonePrem", "a pattern still goes through");
 });
 
 test("a run keeps nothing in the browser: no favorites, no recents", () => {

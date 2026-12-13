@@ -16,6 +16,7 @@
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
+import { VIEWS } from "../state/constants.js";
 import { fetchConfig, saveConfigPart } from "../services/api.js";
 import { parseFunction, generateFunctionString, FUNCTION_TYPES } from "../utils/functionParser.js";
 import { configDescriptions, configShortNames, configSwitches } from "../config/configDescriptions.js";
@@ -384,6 +385,28 @@ export const SIDE = { gap: 32, min: 288, max: 336 };
 let shownFocus = 0;
 
 /**
+ * The cheats' config, read on `load()`; a failed read sets `loadFailed` until one works. Only the newest read's answer
+ * counts, so an older one that ends last can't put back old numbers or a failure that no longer holds.
+ */
+export const useCheatsConfig = () => {
+    const config = van.state(null);
+    const loadFailed = van.state(false);
+    let reads = 0;
+    const load = () => {
+        const read = ++reads;
+        return fetchConfig().then(
+            (file) => {
+                if (read !== reads) return;
+                config.val = file;
+                loadFailed.val = false;
+            },
+            () => read === reads && (loadFailed.val = true)
+        );
+    };
+    return { config, loadFailed, load };
+};
+
+/**
  * The panel for one page. It sits beside the page when the page leaves room for it, else under the page's title as one
  * line that opens it. Returns null for a page whose system has no cheats.
  */
@@ -396,15 +419,7 @@ export const SystemCheats = (page, content) => {
     const openId = van.state(null);
     // The config: the settings' numbers, read again each time the page is shown (the Config page may have changed
     // them). Each save reads its own back.
-    const config = van.state(null);
-    const loadFailed = van.state(false);
-    const load = () =>
-        fetchConfig()
-            .then((file) => {
-                config.val = file;
-                loadFailed.val = false;
-            })
-            .catch(() => (loadFailed.val = true));
+    const { config, loadFailed, load } = useCheatsConfig();
     load();
     whenShown(page.id, load);
 
@@ -461,7 +476,9 @@ export const SystemCheats = (page, content) => {
         const hit = cheats.find((row) => row.cheat === cheat);
         // Every tab lists the system's cheats; only the hit's own tab shows it (search opens that tab), and only the page
         // the search opened, not another page of the system still kept hidden (#321).
-        const elsewhere = store.app.menuPage && store.app.menuPage !== page.id;
+        // A page cheat's setting opens in the Cheats area's drawer, not on its page.
+        const elsewhere =
+            store.app.activeTab !== VIEWS.PAGES.id || (store.app.menuPage && store.app.menuPage !== page.id);
         if (!n || n === shownFocus || !hit || (hit.tab && hit.tab !== page.tab) || elsewhere) return;
         shownFocus = n;
         // Once the panel is in the page (a page the hit opens places it a frame or two later): VanJS drops the bindings

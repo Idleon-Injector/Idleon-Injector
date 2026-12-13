@@ -10,10 +10,9 @@ import van from "../../vendor/van-1.6.0.js";
 import vanX from "../../vendor/van-x-0.6.3.js";
 import store from "../../state/store.js";
 import { CATEGORY_ORDER, VIEWS } from "../../state/constants.js";
-import { fetchConfig } from "../../services/api.js";
 import { Loader } from "../Loader.js";
 import { EmptyState } from "../EmptyState.js";
-import { CheatRow } from "../SystemCheats.js";
+import { CheatRow, useCheatsConfig } from "../SystemCheats.js";
 import { TabbedList } from "./account/tabShared.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { balanceFrame } from "./Pages.js";
@@ -58,15 +57,7 @@ export const cheatGroups = (cheats) => {
 export const Cheats = () => {
     // The config holds the cheats' settings: read now, and again each time the area is shown (Settings may have
     // changed it). Each save reads its own back.
-    const config = van.state(null);
-    const loadFailed = van.state(false);
-    const load = () =>
-        fetchConfig()
-            .then((file) => {
-                config.val = file;
-                loadFailed.val = false;
-            })
-            .catch(() => (loadFailed.val = true));
+    const { config, loadFailed, load } = useCheatsConfig();
     van.derive(() => {
         if (store.app.activeTab === VIEWS.CHEATS.id) load();
     });
@@ -169,8 +160,9 @@ export const Cheats = () => {
                 })
             ),
             // Without the config the settings aren't known: said here, with a way to read it again (a page's panel's way).
+            // Only over a list: while the list loads or fails, its own message says so.
             div(
-                { class: "system-cheats__failed", hidden: () => !loadFailed.val, role: "status" },
+                { class: "system-cheats__failed", hidden: () => !loadFailed.val || !store.data.cheats.length, role: "status" },
                 span("Couldn't read the settings."),
                 button({ type: "button", class: "btn-quiet btn-sm", onclick: load }, "Try again")
             ),
