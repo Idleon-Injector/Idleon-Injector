@@ -1786,3 +1786,101 @@ test("outposts: a map in a world the kingdom doesn't reach says so in Clear's pl
     assert.equal(buttonNamed(row, "Clear"), undefined);
     assert.ok(buttonNamed(rowNamed(pane, "Grassy Ridge"), "Clear") || gga.RoyalMaps[3].length > 1, "World 1 has it");
 });
+
+// ---- #470: a reload (an Undo in History) waits for the changes queued or running ----------------------------------
+
+// Two changes, the second queued behind the first, then a reload asked for while the first still writes: the page's
+// load (it reads `loadPath`) waits until both landed. The same page opened by an earlier test reads again at once, so
+// a reload asked for first, with nothing writing, counts them all; while the change writes, the page tested doesn't.
+const reloadWaitsForTwo = async (first, second, loadPath) => {
+    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+    const isLoad = (body) => body.includes(`"gga.${loadPath}"`);
+    const realFetch = globalThis.fetch;
+    let all = 0;
+    let running = 0;
+    globalThis.fetch = async (url, options) => {
+        if (isLoad(String(options?.body ?? ""))) all++;
+        running++;
+        try {
+            return await realFetch(url, options);
+        } finally {
+            running--;
+        }
+    };
+    reloadPlace.val = { view: "", page: "" };
+    await until(() => all > 0, "the pages opened before to read again");
+    // Those reloads end before the held phase, so none of their reads counts there.
+    await until(() => running === 0, "those reloads to end");
+    globalThis.fetch = realFetch;
+    const hold = holdWritesTo(() => true);
+    try {
+        const changes = [first()];
+        await until(() => hold.held() > 0, "the first change to reach the game");
+        changes.push(second());
+        reloadPlace.val = { view: "", page: "" };
+        await tick();
+        await tick();
+        // ponytail: fewer than all, not all but one: Royal Armory's pages share one unit queue, so all of them wait.
+        assert.ok(hold.reads.filter(isLoad).length < all, "no reload of this page while a change writes");
+        hold.release();
+        await Promise.all(changes);
+    } finally {
+        hold.release();
+    }
+};
+
+test("medallions: a reload asked for while two switches save waits for both", () =>
+    withMedallions(async () => {
+        const { pane } = await openPane(COMPASS, "Medallions");
+        const [slime, sheep] = [rowNamed(pane, "Slime"), rowNamed(pane, "Sheepie")];
+        await reloadWaitsForTwo(
+            () => flip(slime, true),
+            () => flip(sheep, true),
+            "CustomLists.h.RANDOlist[112]"
+        );
+        assert.ok(
+            ["slimeG", "sheep"].every((id) => gga.Compass[3].includes(id)),
+            "both landed"
+        );
+        assert.match(text(slime), /Owned/);
+        assert.match(text(sheep), /Owned/);
+    }));
+
+test("outposts: a reload asked for while two slot picks save waits for both", async () => {
+    const before = gga.RoyalMaps[1][11];
+    try {
+        const { pane } = await openOutposts();
+        const outpost = opened(outpostRow(pane, "Grassy Path"));
+        await reloadWaitsForTwo(
+            () => click(stepNamed(lineIn(outpost, "Slot 1"), "Trader")),
+            () => click(stepNamed(lineIn(outpost, "Slot 2"), "Guard")),
+            "RoyalMaps"
+        );
+        await until(() => gga.RoyalMaps[1][11] === 342211111, "both picks in the game");
+        assert.equal(picked(lineIn(outpost, "Slot 1")), "Trader");
+        assert.equal(picked(lineIn(outpost, "Slot 2")), "Guard");
+    } finally {
+        gga.RoyalMaps[1][11] = before;
+    }
+});
+
+test("royal armory: a reload asked for while two upgrade saves run waits for both", async () => {
+    const levels = gga.RoyalG[2];
+    const saved = copy(levels);
+    try {
+        const { pane } = await openPane(ROYAL_ARMORY, "Upgrades");
+        // The first two shelves, neither of which rebuilds the units.
+        const [first, second] = rowsIn(pane);
+        const [a, b] = gga.CustomLists.h.Research[43];
+        const [one, two] = [a, b].map((n) => (Number(levels[n] ?? 0) === 0 ? 1 : 0));
+        await reloadWaitsForTwo(
+            () => (typeAndEnter(first, one), settled(first)),
+            () => (typeAndEnter(second, two), settled(second)),
+            "RoyalG[2]"
+        );
+        assert.deepEqual([stateOf(first), stateOf(second)], ["success", "success"]);
+        assert.deepEqual([Number(levels[a]), Number(levels[b])], [one, two], "both landed");
+    } finally {
+        saved.forEach((level, n) => (levels[n] = level));
+    }
+});

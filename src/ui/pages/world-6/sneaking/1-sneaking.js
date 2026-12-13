@@ -183,6 +183,8 @@ const JadePart = () => {
 
     return {
         content: listNode,
+        // A reload waits for the flips queued or running (#470).
+        busy: inTurn.busy,
         load: async () => {
             const [rawBought, rawInfo, rawOrder, rawLetters] = await Promise.all([
                 gga(JADE_PATH),
@@ -243,7 +245,7 @@ const CharmsPart = ({ pending, reload }) => {
                 getPath: (charm) => `${CHARMS_PATH}[${charm.n}]`,
             })
         );
-        if (!result.ok && !result.cancelled) await reload();
+        if (!result.ok && !result.cancelled) reload();
     };
 
     return {
@@ -323,11 +325,12 @@ const TABS = [
 const SneakingTab = () => {
     const parts = new Map();
     const busy = () => [...parts.values()].some((part) => part.busy?.());
-    const { loading, error, run } = useAccountLoad({ label: "Sneaking", busy });
+    const { loading, error, run, reload, pending: reloadPending } = useAccountLoad({ label: "Sneaking", busy });
     // After a read that failed, what the tabs show may be old: their tools wait for one that works.
-    const pending = () => loading.val || Boolean(error.val);
+    const pending = () => loading.val || reloadPending.val || Boolean(error.val);
     const load = () => run(() => loadParts(parts));
-    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload: load }));
+    // A part's reload after a bulk write that landed in part waits for the writes still queued (#470).
+    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload }));
 
     load();
 

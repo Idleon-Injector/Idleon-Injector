@@ -82,7 +82,10 @@ const readSnapshot = async () => {
 };
 
 const EventShopTab = () => {
-    const { loading, error, run: runLoad } = useAccountLoad({ label: "Event Shop" });
+    // A switch flipped while another write runs waits its turn (and reads the game again then), so it isn't lost. A
+    // reload waits for them all.
+    const inTurn = oneAtATime();
+    const { loading, error, run: runLoad } = useAccountLoad({ label: "Event Shop", busy: inTurn.busy });
     const busy = van.state(false);
     const ready = van.state(false);
     const bulk = useWriteStatus();
@@ -136,9 +139,6 @@ const EventShopTab = () => {
             busy.val = false;
         }
     };
-
-    // A switch flipped while another write runs waits its turn (and reads the game again then), so it isn't lost.
-    const inTurn = oneAtATime();
 
     // Owns (or removes) the items `indexes` names, from the letters the game holds now. Returns the save's outcome, so a
     // switch can say why it failed.

@@ -186,7 +186,8 @@ export const UpgradesPart = ({
 
     return {
         content: div({ class: "field-columns" }, listNode),
-        busy: () => bulk.status.val === "loading",
+        // A reload waits for the saves queued or running (#470).
+        busy: () => bulk.status.val === "loading" || saves.busy(),
         load: async () => {
             const [rawLevels, rawDefs, rawOrder] = await Promise.all([
                 gga(levelsPath),

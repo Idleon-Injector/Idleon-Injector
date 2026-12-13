@@ -34,7 +34,10 @@ const { div, span } = van.tags;
  * then the characters. Unlock all and Lock all (asks) in the tray act on the skins the top bar's search shows.
  */
 const WeeklyBossTab = () => {
-    const { loading, error, run: runLoad } = useAccountLoad({ label: "Weekly Boss" });
+    // A switch flipped (or a pick made) while another write runs waits its turn and reads the game again then, so it
+    // isn't lost. A reload waits for them all.
+    const inTurn = oneAtATime();
+    const { loading, error, run: runLoad } = useAccountLoad({ label: "Weekly Boss", busy: inTurn.busy });
     const busy = van.state(false);
     const message = van.state("");
     const trophies = van.state(0);
@@ -253,10 +256,6 @@ const WeeklyBossTab = () => {
             message.val = `Saved and verified, but refresh failed. ${caughtError.message}`;
         }
     };
-
-    // A switch flipped (or a pick made) while another write runs waits its turn and reads the game again then, so it
-    // isn't lost.
-    const inTurn = oneAtATime();
 
     // Returns the row's save outcome, so the switch can say why a save failed. inTurn orders it after any save
     // running, so only a page that can't be written (loading, failed read) refuses it, and the switch says so.
