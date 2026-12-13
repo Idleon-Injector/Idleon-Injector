@@ -57,6 +57,8 @@ export const bundleSlots = {
     ban_l: 1,
     ban_n: 2,
     ban_o: 1,
+    ban_p: 2,
+    ban_q: 1,
 };
 
 /**
