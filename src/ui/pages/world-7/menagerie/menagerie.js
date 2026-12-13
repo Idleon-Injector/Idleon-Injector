@@ -86,9 +86,13 @@ const MenagerieTab = () => {
             const upgrades = toIndexedArray(rawUpgrades);
             const caves = toIndexedArray(rawCaves);
             // The lists come from the game and grow with it (v145 added a 34th mission). Row i of a list saves to
-            // Menagerie[group][i], so the page refuses only a save without a slot for every row, or without the
-            // fixed slots the other rows write to; an uninitialized save fails here too.
+            // Menagerie[group][i], as the game reads it, so the page refuses a save without a slot for every row, or
+            // without the fixed slots the other rows write to; an uninitialized save fails here too. A list shorter
+            // than v145's (34 missions, 25 unlocks, 25 boosts) has moved or gone, so the page refuses it too.
             if (
+                missions.length < 34 ||
+                unlocks.length < 25 ||
+                upgrades.length < 25 ||
                 menagerie.length < 8 ||
                 menagerie[0].length < 16 ||
                 menagerie[1].length < missions.length ||

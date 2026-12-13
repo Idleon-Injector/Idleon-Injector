@@ -427,6 +427,29 @@ test("Menagerie: a save without a slot for every mission refuses to load, so no 
     }
 });
 
+test("Menagerie: a save without a slot for every unlock refuses to load too", async () => {
+    const root = await openPage(MENAGERIE, menagerieRead);
+    const slots = Menagerie[2].splice(20);
+    try {
+        await buttonNamed(root, "Refresh").listeners.click({ preventDefault() {} });
+        await until(() => /isn't what the injector knows/.test(text(root)), "the page to refuse");
+    } finally {
+        Menagerie[2].push(...slots);
+    }
+});
+
+test("Menagerie: an unlock list the game moved or emptied refuses to load, not an empty tab", async () => {
+    const lists = game.gga.CustomLists.h.Research;
+    const unlockList = lists[56];
+    lists[56] = [];
+    try {
+        const root = await openPage(MENAGERIE, (node) => /isn't what the injector knows/.test(text(node)));
+        assert.match(text(root), /isn't what the injector knows/);
+    } finally {
+        lists[56] = unlockList;
+    }
+});
+
 // Caves: every object with a Discovered switch (the Hat Rack's way). A flip is a click: the change log hears it first.
 const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";
 const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
