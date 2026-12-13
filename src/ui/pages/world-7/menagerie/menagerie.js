@@ -71,47 +71,48 @@ const MenagerieTab = () => {
 
     const load = async () =>
         run(async () => {
-            const [rawMenagerie, green, rawMissions, rawUnlocks, rawUpgrades, rawCaves, rate, progress, targets] =
-                await Promise.all([
-                    gga("Menagerie"),
-                    gga("Spelunk[17][28]"),
-                    readCList("Research[52]"),
-                    readCList("Research[56]"),
-                    readCList("Research[57]"),
-                    readCList("Spelunky[6]"),
-                    readComputed("menagerie", "LumiGainRate", [0, 0]),
-                    readComputedMany(
-                        "menagerie",
-                        "MissionProg",
-                        Array.from({ length: 33 }, (_, i) => [i, 0])
-                    ),
-                    readComputedMany(
-                        "menagerie",
-                        "Cost",
-                        Array.from({ length: 33 }, (_, i) => [0, i])
-                    ),
-                ]);
+            const [rawMenagerie, green, rawMissions, rawUnlocks, rawUpgrades, rawCaves, rate] = await Promise.all([
+                gga("Menagerie"),
+                gga("Spelunk[17][28]"),
+                readCList("Research[52]"),
+                readCList("Research[56]"),
+                readCList("Research[57]"),
+                readCList("Spelunky[6]"),
+                readComputed("menagerie", "LumiGainRate", [0, 0]),
+            ]);
             const menagerie = toIndexedArray(rawMenagerie).map(toIndexedArray);
             const missions = toIndexedArray(rawMissions);
             const unlocks = toIndexedArray(rawUnlocks);
             const upgrades = toIndexedArray(rawUpgrades);
             const caves = toIndexedArray(rawCaves);
+            // The lists come from the game and grow with it (v145 added a 34th mission). Row i of a list saves to
+            // Menagerie[group][i], so the page refuses only a save without a slot for every row, or without the
+            // fixed slots the other rows write to; an uninitialized save fails here too.
             if (
                 menagerie.length < 8 ||
                 menagerie[0].length < 16 ||
-                menagerie[1].length < 33 ||
-                menagerie[2].length < 25 ||
-                menagerie[3].length < 25 ||
+                menagerie[1].length < missions.length ||
+                menagerie[2].length < unlocks.length ||
+                menagerie[3].length < upgrades.length ||
                 menagerie[4].length < 14 ||
                 menagerie[5].length < 9 ||
                 menagerie[6].length < 17 ||
-                menagerie[7].length < 17 ||
-                missions.length !== 33 ||
-                unlocks.length !== 25 ||
-                upgrades.length !== 25
+                menagerie[7].length < 17
             ) {
                 throw new Error("The game's Menagerie isn't what the injector knows.");
             }
+            const [progress, targets] = await Promise.all([
+                readComputedMany(
+                    "menagerie",
+                    "MissionProg",
+                    missions.map((_, i) => [i, 0])
+                ),
+                readComputedMany(
+                    "menagerie",
+                    "Cost",
+                    missions.map((_, i) => [0, i])
+                ),
+            ]);
             unlockCount.val = unlocks.length;
             for (let group = 0; group < 8; group++) {
                 menagerie[group].forEach((value, index) => {
@@ -237,7 +238,7 @@ const MenagerieTab = () => {
                 disabled,
                 status, // nothing else on the row reads out saving and saved
                 onFlip: (on) => {
-                    // "All 25 unlocks saved." no longer holds once one changes.
+                    // "All N unlocks saved." no longer holds once one changes.
                     bulkMessage.val = "";
                     return write(() => save(() => writeVerified(path, on ? 1 : 0)));
                 },
@@ -275,7 +276,7 @@ const MenagerieTab = () => {
 
     const bulk = useWriteStatus();
     const bulkMessage = van.state("");
-    const ALL_SAVED = "All 25 unlocks saved.";
+    const allSaved = () => `All ${unlockCount.val} unlocks saved.`;
     const unlockAll = ActionButton({
         label: () => (bulk.status.val === "loading" ? "Unlocking…" : "Unlock all"),
         status: bulk.status,
@@ -294,7 +295,7 @@ const MenagerieTab = () => {
                     ),
                 {
                     onSuccess: () => {
-                        bulkMessage.val = ALL_SAVED;
+                        bulkMessage.val = allSaved();
                     },
                     onError: (error) => {
                         bulkMessage.val = error.message;
@@ -310,7 +311,7 @@ const MenagerieTab = () => {
             { class: "tabbed-list__tool-group" },
             unlockAll,
             span({ class: "account-write-feedback", role: "status" }, () =>
-                bulkMessage.val === ALL_SAVED &&
+                bulkMessage.val === allSaved() &&
                 Array.from({ length: unlockCount.val }, (_, i) => state(`Menagerie[2][${i}]`).val).some(
                     (value) => !(value >= 1)
                 )
