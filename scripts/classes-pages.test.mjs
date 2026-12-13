@@ -1797,15 +1797,21 @@ const reloadWaitsForTwo = async (first, second, loadPath) => {
     const isLoad = (body) => body.includes(`"gga.${loadPath}"`);
     const realFetch = globalThis.fetch;
     let all = 0;
-    globalThis.fetch = (url, options) => {
+    let running = 0;
+    globalThis.fetch = async (url, options) => {
         if (isLoad(String(options?.body ?? ""))) all++;
-        return realFetch(url, options);
+        running++;
+        try {
+            return await realFetch(url, options);
+        } finally {
+            running--;
+        }
     };
     reloadPlace.val = { view: "", page: "" };
-    await tick();
-    await tick();
+    await until(() => all > 0, "the pages opened before to read again");
+    // Those reloads end before the held phase, so none of their reads counts there.
+    await until(() => running === 0, "those reloads to end");
     globalThis.fetch = realFetch;
-    await new Promise((resolve) => setTimeout(resolve, 50)); // those reloads end
     const hold = holdWritesTo(() => true);
     try {
         const changes = [first()];
