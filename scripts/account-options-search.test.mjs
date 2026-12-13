@@ -164,3 +164,19 @@ test("with Hide AI guesses on, the page keeps a guessed slot the search picked, 
     await settle();
     assert.ok(slots().includes(40), "a guess the search picks while the switch is on shows");
 });
+
+// Game v145: the Crystal Skull drop needs riftBonus 12 (Rift[0] >= 65, Rift 65 cleared), and the Drop Rate and Research
+// EXP bonuses are (skulls - 19)% and 3 x (skulls - 39)%, so the 20th and 40th skulls already count.
+test("v145: the Celestial Skulls slots say when they unlock and from which skull each bonus counts", () => {
+    assert.deepEqual(
+        [SCHEMA[670].name, SCHEMA[671].name],
+        ["Celestial Skulls", "Celestial Skulls - Crystal Skulls found"]
+    );
+    assert.match(SCHEMA[670].description, /once Rift 65 is cleared/);
+    assert.match(
+        SCHEMA[670].description,
+        /from the 20th on, each also gives \+1% Drop Rate, and from the 40th on also \+3%/
+    );
+    assert.deepEqual(rowsMatching("celestial skull"), ["670", "671"], "the page's search finds both");
+    for (const index of [334, 335, 336]) assert.match(SCHEMA[index].description, /\(77 targets\)/);
+});
