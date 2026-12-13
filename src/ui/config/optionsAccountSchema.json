@@ -2028,19 +2028,19 @@
     },
     "334": {
         "name": "Grimoire - knockout! stacks",
-        "description": "Targets beaten in order for the Grimoire's Knockout! upgrade, one stack each (78 targets). Each stack adds Wraith damage.",
+        "description": "Targets beaten in order for the Grimoire's Knockout! upgrade, one stack each (77 targets). Each stack adds Wraith damage.",
         "type": "number",
         "verified": true
     },
     "335": {
         "name": "Grimoire - elimination! stacks",
-        "description": "Targets beaten in order for the Grimoire's Elimination! upgrade, one stack each (78 targets). Each stack adds Wraith damage.",
+        "description": "Targets beaten in order for the Grimoire's Elimination! upgrade, one stack each (77 targets). Each stack adds Wraith damage.",
         "type": "number",
         "verified": true
     },
     "336": {
         "name": "Grimoire - annihilation! stacks",
-        "description": "Targets beaten in order for the Grimoire's Annihilation! upgrade, one stack each (78 targets). Each stack adds Wraith damage.",
+        "description": "Targets beaten in order for the Grimoire's Annihilation! upgrade, one stack each (77 targets). Each stack adds Wraith damage.",
         "type": "number",
         "verified": true
     },
@@ -4086,6 +4086,18 @@
     "669": {
         "name": "Cape Vine - Golden Vine Milestones",
         "description": "Golden Vines earned at Cathie's Cape Vine. The next one needs class level 1000 + 500 x this. Golden Vines owned = 1 + this, plus 3 with the Cape Vine bundle.",
+        "type": "number",
+        "verified": true
+    },
+    "670": {
+        "name": "Celestial Skulls",
+        "description": "Celestial Skulls owned, unlocked after Rift 66. Each gives +5% class EXP; past 20 each also gives +1% Drop Rate, and past 40 also +3% Research EXP. Max Multikill tier is 49 + this. The next skull's target needs 1e12 x 1.2^this kills.",
+        "type": "number",
+        "verified": true
+    },
+    "671": {
+        "name": "Celestial Skulls - Crystal Skulls found",
+        "description": "Crystal Skulls (item Quest121) found toward the next Celestial Skull. The next skull needs 1 + skulls + 2 x (skulls / 10, rounded down) of them; the drop chance scales with Drop Rate. Claiming a Celestial Skull resets this to 0.",
         "type": "number",
         "verified": true
     }
