@@ -803,24 +803,27 @@ test("bundles: every pack the game lists is in the catalog, in the game's order,
     assert.ok(at("bon_h") < at("bon_i"), "Squirrel Pack came out before World 7 Pack");
     const pack = (code) => getBundleCatalog().find((bundle) => bundle.code === code);
     assert.deepEqual(
-        ["ban_n", "ban_o"].map((code) => [pack(code).name, pack(code).slots, pack(code).notOutYet]),
+        ["ban_n", "ban_o", "ban_p", "ban_q"].map((code) => [pack(code).name, pack(code).slots, pack(code).notOutYet]),
         [
             ["Halloween Pack", 2, false],
             ["Cathie's Big Day Pack", 1, false],
+            // v145's mining update packs: the game keeps their names only in the pack pictures.
+            ["New pack (ban_p)", 2, false],
+            ["New pack (ban_q)", 1, false],
         ]
     );
 
-    messages.ban_p = "A pack from a later game update.";
+    messages.ban_z = "A pack from a later game update.";
     try {
         assert.deepEqual(codes(), gameOrder(), "it comes after the packs before it");
-        assert.equal(at("ban_p"), at("ban_o") + 1);
-        assert.equal(pack("ban_p").name, "New pack (ban_p)", "named by its code until it has a name");
+        assert.equal(at("ban_z"), at("ban_q") + 1);
+        assert.equal(pack("ban_z").name, "New pack (ban_z)", "named by its code until it has a name");
         assert.ok(
-            getAllBundles().some(([, code]) => code === "ban_p"),
+            getAllBundles().some(([, code]) => code === "ban_z"),
             "the buy cheat's suggestions have it too"
         );
     } finally {
-        delete messages.ban_p;
+        delete messages.ban_z;
     }
 });
 
