@@ -70,8 +70,10 @@ test("names: a list under a // game names: comment counts, each string's leading
         // game names: gga
         // prettier-ignore
         const KEYS = [
-            "StarSignsUnlocked", "Tess",
+            "StarSignsUnlocked", "Tess's",
         ];
+        /* game names: gga
+        const OLD = ["Gone"]; */
     `);
     assert.deepEqual([...names].sort(), [
         "clist:Cosmo",
@@ -80,10 +82,17 @@ test("names: a list under a // game names: comment counts, each string's leading
         "gga:StarSignsUnlocked",
         "gga:Tess",
     ]);
-    const bad = /needs a known kind and a list of strings/;
+    const bad = /needs a list of strings right below it/;
+    const fails = (text, why) => assert.throws(() => namesInSource(text), bad, why);
     assert.throws(() => namesInSource('// game names: clist\nconst x = [list, "A"];', "a.js"), /^Error: a\.js: /);
-    assert.throws(() => namesInSource('// game names: clist\nconst x = [list, "A"];'), bad, "not only strings");
-    assert.throws(() => namesInSource('// game names: cList\nconst x = ["A"];'), bad, "an unknown kind");
+    fails('// game names: clist\nconst x = [list, "A"];', "not only strings");
+    fails('// game names: cList\nconst x = ["A"];', "an unknown kind");
+    fails('// game names: method\nconst x = ["scripts.ActorEvents_340._event_1sec"];', "a kind with dotted names");
+    fails('// Game names: clist\nconst x = ["A"];', "a misspelled marker");
+    fails('// game names: gga\nconst x = keys();\nconst labels = ["Save"];', "a list further down");
+    const start = Date.now();
+    fails(`// game names: gga\nconst x = [${'"A"  '.repeat(30)}, y];`, "strings with no commas");
+    assert.ok(Date.now() - start < 1000, "a broken list fails fast");
 });
 
 test("names: event methods are collected, and a hooked one is named with its class", () => {
@@ -209,6 +218,9 @@ test("fingerprint: a line break the minifier moved isn't a change", () => {
     assert.equal(moved("return b.h", "return\nb.h"), before, "between two words, where it stands for a space");
     assert.equal(moved("Cards;return", "Cards;\r\n  return"), before, "with the whitespace around it");
     assert.notEqual(moved("return b.h", "returnb.h"), before, "a space that goes away is still a change");
+    const plus = (code) => fingerprint(GAME.replace("return b.h.Cards", code), "_customBlock_Gallery");
+    assert.equal(plus("return d+\n+b"), plus("return d+ +b"), "between + and +, where it stands for a space");
+    assert.notEqual(plus("return d+ +b"), plus("return d++b"));
 });
 
 // Two classes that both define _event_3 in their prototype, the way the game's code does.

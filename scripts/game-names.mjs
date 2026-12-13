@@ -48,23 +48,30 @@ const PATTERNS = [
 // ponytail: a name that only reaches the game through a variable or another helper isn't seen. The mod model (#14-#18)
 // declares names in one place; the collector reads those declarations (defineHook so far). Until then a list of names
 // the code passes on that way (["HolesBuildings", "CosmoUpgrades"].map((path) => readCList(path))) carries a
-// "// game names: <kind>" comment right above it, and each string's leading name counts.
-const LIST = /\/\/\s*game names:\s*(\w+)[^[]*\[((?:\s*(?:"[^"]*"|'[^']*'|`[^`]*`)\s*,?)*)\s*\]/g;
+// "// game names: clist" (or gga) comment right above it, other comment lines allowed between, and each string's
+// leading name counts.
+const LIST =
+    /\/\/\s*game names:\s*(\w+)[^\n]*\n(?:[ \t]*\/\/[^\n]*\n)*[^[\n]*\[((?:\s*(?:"[^"]*"|'[^']*'|`[^`]*`)(?:\s*,)?)*)\s*\]/g;
 
 // The game names one source file uses, as "kind:name" strings. Comments and import lines are skipped: a comment
 // naming "firebase.js" or an import of "./gga.js" isn't a dependency. A // after a colon is a URL, not a comment.
 export function namesInSource(text, file = "source") {
-    const found = new Set();
-    const lists = [...text.matchAll(LIST)];
+    const uncommented = text.replace(/\/\*[\s\S]*?\*\//g, "");
+    const lists = [...uncommented.matchAll(LIST)];
+    // Counted loosely, so a misspelled marker fails the check instead of being skipped.
     if (
-        lists.length !== (text.match(/\/\/\s*game names:/g) ?? []).length ||
-        lists.some(([, kind]) => !Object.hasOwn(IN_GAME, kind))
+        lists.length !== (uncommented.match(/\/\/\s*game[\s-]*names\s*:/gi) ?? []).length ||
+        lists.some(([, kind]) => kind !== "clist" && kind !== "gga")
     ) {
-        throw new Error(`${file}: a "// game names: <kind>" comment needs a known kind and a list of strings below it`);
+        throw new Error(`${file}: a "// game names: clist" or "gga" comment needs a list of strings right below it`);
     }
-    for (const [, kind, list] of lists) for (const [, n] of list.matchAll(/["'`](\w+)/g)) found.add(`${kind}:${n}`);
-    const code = text
-        .replace(/\/\*[\s\S]*?\*\//g, "")
+    const found = new Set();
+    for (const [, kind, list] of lists) {
+        for (const s of list.matchAll(/"([^"]*)"|'([^']*)'|`([^`]*)`/g)) {
+            found.add(`${kind}:${(s[1] ?? s[2] ?? s[3]).match(/^\w*/)[0]}`);
+        }
+    }
+    const code = uncommented
         .replace(/(?<![:"'`\\])\/\/.*$/gm, "")
         .replace(/^\s*(?:import|export)\b[^;]*?\bfrom\s*["'][^"']*["'];?/gm, "")
         // defineHook({ target: () => firebase, method: "playButton" }) wraps firebase.playButton, and
@@ -200,13 +207,13 @@ export function functionSource(game, name) {
 
 // A hash of a game function's code that ignores the minifier's renaming: identifiers of up to three characters that
 // aren't property names (e, t, Na, ...) all count as the same name. Property names, strings and numbers count.
-// The minified file breaks lines at random places, so a line break doesn't count either: it becomes a space between
-// two word characters and nothing elsewhere.
+// The minified file breaks lines at random places, so a line break doesn't count either: it becomes a space where the
+// code needs one (between two word characters, "+ +" or "- -") and nothing elsewhere.
 export function fingerprint(game, name) {
     const src = functionSource(game, name);
     if (src === null) return null;
     const normal = src
-        .replace(/(?<=[\w$])\s*\n\s*(?=[\w$])/g, " ")
+        .replace(/(?<=[\w$])\s*\n\s*(?=[\w$])|(?<=\+)\s*\n\s*(?=\+)|(?<=-)\s*\n\s*(?=-)/g, " ")
         .replace(/\s*\n\s*/g, "")
         .replace(/(?<![.\w$])[A-Za-z_$][\w$]{0,2}(?![\w$])/g, "_");
     return createHash("sha256").update(normal).digest("hex").slice(0, 16);
