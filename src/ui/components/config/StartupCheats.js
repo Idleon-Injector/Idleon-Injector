@@ -37,13 +37,15 @@ export const StartupCheats = (config) => {
      * Save `change(list, index)` at `entry`'s place, in the config's turn, only while the file holds the list as this
      * page last read it (its own saves keep that up to date) and the entry is still in it. Two entries can be the same
      * action, so the row's own place counts, never the first match; and a check of that place alone would pass after
-     * another writer took out its twin (#333). A refused change shows the list as it is, so trying again acts on that.
+     * another writer took out its twin (#333). `removals` is how many entries the row had taken out when the player
+     * asked: a Remove confirmed again while its first one saved would otherwise take out the entry that took its place.
+     * A refused change shows the list as it is, so trying again acts on that.
      */
-    const saveAt = (entry, change) =>
+    const saveAt = (entry, change, removals = entry.removals) =>
         save((file) => {
             const now = file.startupCheats ?? [];
             // By value: a hand-edited entry can be an object, read back as a new one each time.
-            if (entry.gone || JSON.stringify(now) !== JSON.stringify(list())) {
+            if (entry.gone || entry.removals !== removals || JSON.stringify(now) !== JSON.stringify(list())) {
                 config.val = file;
                 throw new Error("The list changed elsewhere. Try again.");
             }
@@ -119,8 +121,10 @@ export const StartupCheats = (config) => {
                             const fromKeys = e.detail === 0;
                             // Taking it out asks in place first.
                             if (!clickAgain(e.currentTarget, `remove ${name}`)) return;
+                            const removals = entry.removals;
                             void run(async () => {
-                                await saveAt(entry, (all, at) => all.filter((_, i) => i !== at));
+                                await saveAt(entry, (all, at) => all.filter((_, i) => i !== at), removals);
+                                entry.removals++;
                                 // From the keyboard, focus goes on to the row that took this one's place.
                                 // After the list has redrawn without it.
                                 if (fromKeys) setTimeout(() => focusAfter(entry.index), 50);
@@ -153,7 +157,7 @@ export const StartupCheats = (config) => {
             const { command } = parse(action);
             seen[command] = (seen[command] ?? 0) + 1;
             const key = `${command}#${seen[command]}`;
-            const entry = entries.get(key) ?? { action: van.state(action) };
+            const entry = entries.get(key) ?? { action: van.state(action), removals: 0 };
             entry.action.val = action;
             entry.index = index;
             next.set(key, entry);
