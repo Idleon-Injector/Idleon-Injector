@@ -21,7 +21,8 @@ const WORLDS = 7;
 const TASKS = 8;
 const MERITS = 6;
 const ACHIEVEMENTS = 70;
-const CARD_REGIONS = 13;
+// The game's 14 card regions, each known by its first card picture's letter (CardsA0 ... CardsY0).
+const CARD_REGIONS = "ABCDEFGHIJKXZY";
 const VAULT = 30;
 const ARMORY = 70;
 
@@ -277,8 +278,8 @@ export default () => ({
                 ),
                 AchieveOrderingz: list(WORLDS, () => []),
                 // Per region: [monster, ?, base cards needed].
-                CardStuff: list(CARD_REGIONS, (r) =>
-                    list(2, (i) => [MONSTERS[r * 2 + i] ?? "Blank", "0", String(5 + r * 3)])
+                CardStuff: list(CARD_REGIONS.length, (r) =>
+                    list(2, (i) => [MONSTERS[r * 2 + i] ?? "Blank", CARD_REGIONS[r] + i, String(5 + r * 3)])
                 ),
                 // Wardrobe: gear and tool kinds, the crafted items, card set bonuses and obol slot shapes.
                 EquiptypeGens: [
@@ -286,7 +287,7 @@ export default () => ({
                     ["aPick", "aHatchet", "aFishingRod", "aBugNet", "aTrap", "aSkull"],
                 ],
                 ItemToCraftNAME: [["EquipmentShirts36", "EquipmentPants27"]],
-                CardSets: list(CARD_REGIONS, (r) => [`{%_${fakeName(r + 9)}_Set`, "6"]),
+                CardSets: list(CARD_REGIONS.length, (r) => [`{%_${fakeName(r + 9)}_Set`, "6"]),
                 ObolShapes: ["Circle", "Square", "Hexagon", "Sparkle"],
                 ObolXYcoords: [list(4, (i) => [0, 0, String(i)]), list(4, (i) => [0, 0, String(i)])],
                 // The vault's own upgrades (account-game.mjs): names, maxes and lines.
