@@ -4091,7 +4091,7 @@
     },
     "670": {
         "name": "Celestial Skulls",
-        "description": "Celestial Skulls owned, unlocked after Rift 66. Each gives +5% class EXP; past 20 each also gives +1% Drop Rate, and past 40 also +3% Research EXP. Max Multikill tier is 49 + this. The next skull's target needs 1e12 x 1.2^this kills.",
+        "description": "Celestial Skulls owned, unlocked once Rift 65 is cleared. Each gives +5% class EXP; from the 20th on, each also gives +1% Drop Rate, and from the 40th on also +3% Research EXP. Max Multikill tier is 49 + this. The next skull's target needs 1e12 x 1.2^this kills.",
         "type": "number",
         "verified": true
     },
