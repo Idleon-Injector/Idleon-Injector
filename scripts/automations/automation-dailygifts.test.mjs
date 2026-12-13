@@ -252,3 +252,17 @@ test("giftcode gives a code's rewards once, as typing it does", async () => {
     assert.equal(unknown.ok, false);
     assert.match(unknown.message, /No gift code NOPE/);
 });
+
+test("a reward that throws doesn't leave its box to be opened again", async () => {
+    // Plushie0, then the nametag, whose give throws.
+    setGame({ boxes: [0, 1], rolls: [7, 1, 7, 7, 7], claim: false });
+    context["scripts.ActorEvents_266"]._customBlock_GiveItem = () => {
+        throw new Error("no item map");
+    };
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.DailyGifts[3], []);
+    tick();
+    assert.deepEqual(gga.DailyGiftPlush[0].slice(0, 9), [7, 1, 0, 0, 0, 0, -1, -1, -1], "Plushie0 given once");
+    await turnOff();
+});

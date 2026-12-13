@@ -65,6 +65,9 @@ export function openGiftBox() {
     const rewards = [];
     for (let i = gifts("RewardQTY", Number(boxes[1])); i > 0; i--)
         rewards.push(cList.GiftsSets[set][gifts("RewardType", set)]);
+    // The box goes before its rewards are given (the menu does it after): a reward that throws can't leave the box to
+    // be opened, and its other rewards given, again on the next tick.
+    boxes.splice(0, 2);
     for (const reward of rewards) {
         if (reward.startsWith("Plushie")) {
             const plush = gga.DailyGiftPlush[set];
@@ -86,7 +89,6 @@ export function openGiftBox() {
             gga.OptionsListAccount[74] = Math.round(Number(gga.OptionsListAccount[74]) + balls);
         }
     }
-    boxes.splice(0, 2);
     gifts("PlushieOwned", 0, -1);
     gifts("BonusQtyBase", 0, -1);
     return rewards;
