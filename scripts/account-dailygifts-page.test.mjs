@@ -109,5 +109,7 @@ test("it's in the Account section after Ballot & Meritocracy, with the giftcode 
     const account = WORLDS.find((world) => world.id === "account").systems;
     assert.equal(account[account.indexOf("Ballot & Meritocracy") + 1], "Daily Gifts");
     const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
-    assert.deepEqual(PAGE_CHEATS["account:Daily Gifts"], [{ cheat: "giftcode", label: "Redeem a gift code" }]);
+    assert.deepEqual(PAGE_CHEATS["account:Daily Gifts"], [
+        { cheat: "giftcode", label: "Redeem a gift code", hint: "code" },
+    ]);
 });
