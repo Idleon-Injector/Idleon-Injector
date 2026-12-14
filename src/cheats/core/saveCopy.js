@@ -11,8 +11,9 @@ import { gga } from "./globals.js";
 // What the game's cloud save (_customBlock_CloudSAVE) reads with getGameAttribute, minus its scratch values (DNSM,
 // DummyList, DummyList2, DummyMap, DummyNumber, DummyText, DummyText3) and the two that go in the copy's header
 // (UserInfo, GetPlayersUsernames). Other characters are in PlayerDATABASE.
-// ponytail: a fixed list from the game version of 2026-11; a key a game update adds is missing from the copies until
-// it is added here, and one it removes is skipped.
+// ponytail: a fixed list from game version 145 (2026-12); a key a game update adds is missing from the copies until
+// it is added here, and one it removes is skipped (the Game update watch reports it).
+// game names: gga
 // prettier-ignore
 const SAVE_KEYS = [
     "AFKtarget", "AchieveReg", "AnvilCraftStatus", "AnvilPA", "AnvilPAselect", "AnvilPAstats", "ArcUnclaim",
@@ -20,7 +21,8 @@ const SAVE_KEYS = [
     "BossInfo", "Breeding", "BribeStatus", "Bubba", "BuffsActive", "BugInfo", "BundlesReceived", "Captains",
     "CardPreset", "Cards", "CauldronBubbles", "CauldronInfo", "CauldronJobs", "CauldronP2W", "CharacterClass",
     "ChestMap", "ChestOrder", "ChestQuantity", "CloudsaveTimer", "CogMap", "CogOrder", "Compass", "CookMaster",
-    "Cooking", "CurrenciesOwned", "CurrentMap", "Divinity", "DoOnceREAL", "Dream", "DungUpg", "EquipmentMap",
+    "Cooking", "CurrenciesOwned", "CurrentMap", "DailyGiftPlush", "DailyGifts", "Divinity", "DoOnceREAL", "Dream",
+    "DungUpg", "EquipmentMap",
     "EquipmentOrder", "EquipmentQuantity", "Exp0", "ExpReq0", "FamilyValuesMap", "FarmCrop", "FarmPlot", "FarmRank",
     "FarmUpg", "FlagUnlock", "FlagsPlaced", "FoodCooldowns", "FoodSlotsOwned", "ForgeIntervalProgress",
     "ForgeItemOrder", "ForgeItemQuantity", "FurnaceLevels", "Gaming", "GamingSprout", "GemItemsPurchased", "GemsOwned",
@@ -30,8 +32,8 @@ const SAVE_KEYS = [
     "ObolEquippedMap", "ObolEquippedOrder", "ObolInventoryMap", "ObolInventoryOrder", "ObolInventorySlotsOwned",
     "OptionsList", "OptionsListAccount", "PersonalValuesMap", "Pets", "PetsStored", "PlacedTraps", "PlayerDATABASE",
     "PlayerStuff", "PostOfficeInfo", "PrayersActive", "PrayersUnlocked", "Printer", "PrinterXtra", "QuestComplete",
-    "QuestHelperMenu", "QuestStatus", "Refinery", "Research", "RespawnTime", "Ribbon", "Rift", "RoyalG", "RoyalMaps",
-    "SailChests", "Sailing", "SaltLick", "ServerGemsReceived", "ShopStock", "ShrineInfo", "SkillLevels",
+    "QuestHelperMenu", "QuestStatus", "Refinery", "ResFund", "Research", "RespawnTime", "Ribbon", "Rift", "RoyalG",
+    "RoyalMaps", "SailChests", "Sailing", "SaltLick", "ServerGemsReceived", "ShopStock", "ShrineInfo", "SkillLevels",
     "SkillLevelsMAX", "Spelunk", "StampLevel", "StampLevelMAX", "StarSignProg", "StarSignsUnlocked", "StatueG",
     "StatueLevels", "SteamAchieve", "Summon", "Sushi", "TalPresetATTACKS", "TalPresetLISTS", "Tasks", "Territory",
     "Tess", "TimeAway", "TotemInfo", "TowerInfo", "UpgVault", "WeeklyBoss",

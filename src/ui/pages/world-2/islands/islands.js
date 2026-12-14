@@ -126,7 +126,19 @@ const IslandsTab = () => {
     // The tray's tools share one status, so a bulk write runs alone.
     const bulk = useWriteStatus();
     const bulkRunning = () => bulk.status.val === "loading";
-    const { loading, error, run: runLoad, reload, pending } = useAccountLoad({ label: "Islands", busy: bulkRunning });
+    // Every island lives in one string, so unlock writes save one at a time, each from the string the game holds now.
+    // A reload waits for them, and for a bulk write.
+    const unlocksInTurn = oneAtATime();
+    const {
+        loading,
+        error,
+        run: runLoad,
+        reload,
+        pending,
+    } = useAccountLoad({
+        label: "Islands",
+        busy: () => bulkRunning() || unlocksInTurn.busy(),
+    });
     const valueStates = new Map();
     const unlocksState = van.state("");
     const bribeState = van.state(0);
@@ -147,8 +159,6 @@ const IslandsTab = () => {
             });
         });
 
-    // Every island lives in one string, so unlock writes save one at a time, each from the string the game holds now.
-    const unlocksInTurn = oneAtATime();
     // `next`: the new string, or a function from the string the game holds to the new one.
     const writeUnlocks = (next, { batch = false } = {}) =>
         unlocksInTurn(async () => {

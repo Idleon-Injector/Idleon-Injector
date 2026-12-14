@@ -1,10 +1,44 @@
-/** World 1: stamps, anvil, forge, statues, star signs, pets, bribes, owl. */
+/** World 1: stamps, anvil, forge, statues, star signs, pets, bribes, ore munchers, owl. */
 import { h, list } from "./helpers.mjs";
-import { BRIBES, COMPANIONS, COMPANION_SETS, PET_NAMES, STAMPS, STAR_QUESTS, STATUES } from "./world-1-game.mjs";
+import {
+    BRIBES,
+    COMPANIONS,
+    COMPANION_SETS,
+    ORE_MUNCH,
+    PET_NAMES,
+    STAMPS,
+    STAR_QUESTS,
+    STATUES,
+} from "./world-1-game.mjs";
 // Talent 281 adds this many Anvil points per 10 Smithing levels. Shared by every call, so two calls compare equal.
 const talentNumber = (talent) => (talent === 281 ? 2 : 0);
 // How many stamps each page has in the game (Combat, Skills, Misc).
 const STAMP_COUNTS = ["A", "B", "C"].map((page) => Object.keys(STAMPS).filter((key) => key[5] === page).length);
+// Each Ore Muncher's [rank, EXP] and its five foods' levels: the first three past every food's rank, then lower ones.
+const MUNCHER_RANKS = [31, 26, 18, 9, 4, 1, 0];
+const FOOD_LEVELS = list(35, (i) => (MUNCHER_RANKS[Math.floor(i / 5)] ? (i * 37) % 140 : 0));
+// The game's own numbers in a line: CommaNotation(n), and NotateNumber(n, how): "MultiplierInfo" two places and "#",
+// "Small" one place.
+const commaNotation = new Proxy({}, { get: (_, n) => Math.round(Number(n)).toLocaleString("en-US") });
+const notateNumber = new Proxy(
+    {},
+    {
+        get: (_, n) => (how) =>
+            how === "MultiplierInfo" ? `${Number(n).toFixed(2)}#` : `${Math.round(Number(n) * 10) / 10}`,
+    }
+);
+// A food's bonus is its bonus per level times its level, as the game's OreMunch("UpgBonus", m, k) works it out. Shared
+// by every call, so two calls compare equal.
+const ORE_MUNCH_COMPUTED = {
+    _customBlock_OreMunch: {
+        UpgBonus: (m, k) => Number(ORE_MUNCH[m][k][3]) * FOOD_LEVELS[5 * m + k],
+        RankREQ_forBonus: (k) => [0, 0, 5, 15, 25][k],
+        EXP_perHR: 3.4,
+        CostReduxPerRank: 1 + FOOD_LEVELS[6],
+    },
+    _customBlock_CommaNotation: commaNotation,
+    _customBlock_NotateNumber: notateNumber,
+};
 const OWL_LEVELS = [14, 3, 9, 6, 2, 0, 1, 0, 0];
 // One function for every read, so the data is the same each time it's built.
 const owlCost = (i) => 25 * 6 ** i * 1.4 ** OWL_LEVELS[i];
@@ -78,17 +112,54 @@ const OWL_TEXTS = [
     ["Nah", "Catch_+{_more_Bluefin_Fish_every_100_seconds", "1000"],
 ];
 
+// The Resource Fund (game version 145): its rows [name, resource, cost tier, bonus type, amount, _], a start of Mining
+// and Class, and Choppin's stand-ins (one name, the menu's "coming soon"), which the page leaves out.
+const FUND_MINING = [
+    ["Starting_Copper_Investment", "Copper", "0", "0", "10", "_"],
+    ["Small_Stash_of_Copper", "Copper", "1", "0", "15", "_"],
+    ["Starting_Iron_Investment", "Iron", "0", "1", "10", "_"],
+    ["Two_Fiddy_Iron", "Iron", "2", "2", "5", "_"],
+    ["Grand_Iron_Deposit", "Iron", "3", "6", "10", "_"],
+    ["Unstoppable_Behemoure_Billionaire", "Ore14", "9", "1", "1000", "_"],
+];
+const FUND_STAND_IN = list(3, () => ["More_Ore", "OakTree", "5", "0", "10", "_"]);
+const FUND_CLASS = [
+    ["Small_Copper_Class_Grant", "Copper", "3", "0", "10", "_"],
+    ["Medium_Copper_Class_Trust", "Copper", "6", "0", "25", "_"],
+    ["Large_Copper_Class_Endowment", "Copper", "8", "1", "25", "_"],
+];
+const FUND_LINES = [
+    "+{_Base_Mining_Efficiency +{%_Mining_Efficiency +}x_Mining_Efficiency +{_Carry_Capacity_for_Ores +{%_Forge_Speed +{_Forge_Capacity +{%_Mining_EXP_Gain +{%_Mining_AFK_Gains_Rate".split(
+        " "
+    ),
+    list(8, () => "+{_Filler"),
+    list(8, () => "+{_Filler"),
+    list(8, () => "+{_Filler"),
+    "+{_Base_Damage +{%_Total_Damage +{%_Coins_from_Mobs +{%_Class_EXP_Gain +{%_Drop_Rate +{_Carry_Cap_for_Mats +{%_Filler +{%_Filler".split(
+        " "
+    ),
+    "10 100 250 1000 5000 20000 100000 1000000 25000000 1000000000".split(" "),
+];
+
 export default () => ({
     gga: {
+        // Resource Fund rows owned (1), by tab; [5] and [6] are the menu's scroll and view.
+        ResFund: [[1, 1, 0, 1, 0, 0], [0, 0, 0], [], [], [1, 0, 0], [0, 0, 0, 0, 0], [0, 0]],
         StampLevel: list(3, (tab) => list(STAMP_COUNTS[tab], (i) => (i * 7 + tab * 3) % 60)),
         StampLevelMAX: list(3, (tab) => list(STAMP_COUNTS[tab], () => 60)),
         StatueLevels: list(STATUES.length, (i) => [i * 12 + 1, i * 345]),
         StatueG: list(STATUES.length, (i) => i % 3),
         // Each stamp's name and bonus, as the game defines them.
         ItemDefinitionsGET: h(
-            Object.fromEntries(
-                Object.entries(STAMPS).map(([key, [displayName, desc]]) => [key, h({ displayName, desc_line1: desc })])
-            )
+            Object.fromEntries([
+                ...Object.entries(STAMPS).map(([key, [displayName, desc]]) => [
+                    key,
+                    h({ displayName, desc_line1: desc }),
+                ]),
+                ...Object.entries({ Copper: "Copper_Ore", Iron: "Iron_Ore", Ore14: "Behemoure_Ore" }).map(
+                    ([key, displayName]) => [key, h({ displayName })]
+                ),
+            ])
         ),
         // Bribes owned (1), not owned (0) or locked (-1): sets 1 and 2 bought in part, set 3 open, the rest locked.
         BribeStatus: list(BRIBES.length, (i) => (i < 6 ? (i % 3 ? 1 : 0) : i < 13 ? i % 2 : i < 20 ? 0 : -1)),
@@ -99,6 +170,7 @@ export default () => ({
         // − (90 + 50 + 25) = 12, as the game works it out.
         AnvilPAstats: [12, 40, 30, 90, 50, 25],
         FurnaceLevels: [5, 10, 15, 20, 25, 30],
+        Research: { 19: MUNCHER_RANKS.flatMap((rank) => [rank, rank * 3]), 20: FOOD_LEVELS },
         // Star signs: [players who finished it, as letters; claimed].
         StarSignProg: list(STAR_QUESTS.length, (i) => [["_ab", "_", "", "_abc"][i % 4], i % 3 === 0 ? 1 : 0]),
         // Pet bonus tokens picked, as "id,id". 253: feathers, 254-262: Orion's upgrade levels, 263: feathers produced
@@ -118,6 +190,9 @@ export default () => ({
                 StarQuests: STAR_QUESTS,
                 CompanionDB: COMPANIONS,
                 CompanionSetsInfo: COMPANION_SETS,
+                ResourceFund: [FUND_MINING, FUND_STAND_IN, [], [], FUND_CLASS],
+                ResourceFundInfo: FUND_LINES,
+                OreMunch: ORE_MUNCH,
                 // Rows 0-8 are Orion's upgrades (World 1), 9-20 Poppy's and 21-28 the Tar Pit's (World 2);
                 // [name, ..., feathers or fish produced that unlock it, the game's texts].
                 Owlz: [
@@ -144,7 +219,8 @@ export default () => ({
         ),
     },
     computed: {
-        _customBlock_Stuff2: { PetBonusTokensOwned: 2 },
+        _customBlock_Stuff2: { PetBonusTokensOwned: 2, ResFund_BonTOT: 0 },
+        ...ORE_MUNCH_COMPUTED,
         _customBlock_GetTalentNumber: { 1: talentNumber },
         // Orion's next level: a price that grows with the row and its level; feathers made per second.
         _customBlock_Summoning: {

@@ -74,12 +74,13 @@ const OverviewPage = () => {
         );
     // Which automations a tool switches is decided when its step runs; the list is read back after it, so each row
     // shows what runs, and a failure is said on the page's line, as on every automation page.
-    const setAll = (on) =>
+    // `only`: the automations the question named (Disable all), so one switched on after the answer keeps running.
+    const setAll = (on, only = null) =>
         bulk.run(
             async () => {
                 bulkSaid.clear();
                 try {
-                    await switchAll(on, (cheat) => entries.get(cheat), waiting.onLate);
+                    await switchAll(on, (cheat) => entries.get(cheat), waiting.onLate, only);
                 } finally {
                     await load();
                 }
@@ -109,7 +110,9 @@ const OverviewPage = () => {
                         again: question,
                         // The answer isn't the Disable all button, so the outcome is said for screen readers here.
                         onConfirm: () =>
-                            setAll(false).then(({ ok }) => announce(`Disable all: ${ok ? "done" : "failed"}`)),
+                            setAll(false, running()).then(({ ok }) =>
+                                announce(`Disable all: ${ok ? "done" : "failed"}`)
+                            ),
                     });
                 };
                 question();
@@ -159,8 +162,8 @@ const OverviewPage = () => {
             ListPanel({
                 className: "automation-list",
                 body: rowsNode,
-                // ponytail: the tools act on every automation, also while the top bar searches the page; switchAll
-                // takes no list of cheats yet (a shared change in automation.js).
+                // ponytail: the tools act on every automation, also while the top bar searches the page; switchAll's
+                // `only` could take the rows the search shows, if that's wanted.
                 tools: (_, ask) => tools(ask),
                 toolsLabel: () => `All ${list.val.length} ${noun(list.val.length)}`,
                 empty: () => (read.val && !list.val.length ? "No automations yet" : null),

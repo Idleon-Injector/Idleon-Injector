@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
+    collectNames,
     compare,
     findWebGameUrl,
     fingerprint,
@@ -54,6 +58,96 @@ test("names: a defineHook declaration names the game method, property or early c
         "firebase:playButton",
         "gga:GemsOwned",
     ]);
+});
+
+// The re-pin for game version 145 dropped names the code only passes on through lists (#495, #497).
+test("names: a list under a // game names: comment counts, each string's leading name", () => {
+    const names = namesInSource(`
+        const lists = await Promise.all(
+            // game names: clist
+            ["HolesInfo[20]", 'HolesBuildings', \`Cosmo[\${g}]\`].map((path) => readCList(path))
+        );
+        // game names: gga
+        // prettier-ignore
+        const KEYS = [
+            "StarSignsUnlocked", "Tess's",
+        ];
+        /* game names: gga
+        const OLD = ["Gone"]; */
+    `);
+    assert.deepEqual([...names].sort(), [
+        "clist:Cosmo",
+        "clist:HolesBuildings",
+        "clist:HolesInfo",
+        "gga:StarSignsUnlocked",
+        "gga:Tess",
+    ]);
+    const bad = /needs a list of strings right below it/;
+    const fails = (text, why) => assert.throws(() => namesInSource(text), bad, why);
+    assert.throws(() => namesInSource('// game names: clist\nconst x = [list, "A"];', "a.js"), /^Error: a\.js: /);
+    fails('// game names: clist\nconst x = [list, "A"];', "not only strings");
+    fails('// game names: cList\nconst x = ["A"];', "an unknown kind");
+    fails('// game names: method\nconst x = ["scripts.ActorEvents_340._event_1sec"];', "a kind with dotted names");
+    fails('// Game names: clist\nconst x = ["A"];', "a misspelled marker");
+    fails('// game names: gga\nconst x = keys();\nconst labels = ["Save"];', "a list further down");
+    const start = Date.now();
+    fails(`// game names: gga\nconst x = [${'"A"  '.repeat(30)}, y];`, "strings with no commas");
+    assert.ok(Date.now() - start < 1000, "a broken list fails fast");
+});
+
+test("names: event methods are collected, and a hooked one is named with its class", () => {
+    const names = namesInSource(`
+        menu._customEvent_PostOfficeIMG(); shout("_customEvent_RG_Stuff");
+        defineHook({ id: "a", target: () => events(498).prototype, method: "_customEvent_DungeonStuffsZ" }, f);
+        defineHook({ id: "b", early: "scripts.ActorEvents_340", method: "_event_1sec" }, f);
+        for (const method of ["init", "_event_STORAGECHEST"]) {
+            // Around: a comment between the loop and the hook.
+            defineHook({ id: "c", early: "scripts.ActorEvents_116", method, around: true }, f);
+        }
+        for (const method of ["_event_Updating"]) {
+            defineHook({ id: "d", target: () => events(91).prototype, method }, f);
+        }
+    `);
+    for (const n of [
+        "method:_customEvent_PostOfficeIMG",
+        "method:_customEvent_RG_Stuff",
+        "method:scripts.ActorEvents_498._customEvent_DungeonStuffsZ",
+        "method:scripts.ActorEvents_340._event_1sec",
+        "method:scripts.ActorEvents_116._event_STORAGECHEST",
+        "method:scripts.ActorEvents_91._event_Updating",
+    ]) {
+        assert.ok(names.has(n), n);
+    }
+});
+
+test("names: a hooked method is named with its class whatever order the hook's keys are in", () => {
+    const names = namesInSource(`
+        defineHook({ id: "a", method: "_event_3", early: "scripts.ActorEvents_312" }, f);
+        defineHook({ method: "_customEvent_X", id: "b", target: () => events(498).prototype }, f);
+    `);
+    assert.ok(names.has("method:scripts.ActorEvents_312._event_3"));
+    assert.ok(names.has("method:scripts.ActorEvents_498._customEvent_X"));
+});
+
+test("names: a bare method name a hook also names with its class becomes the class's name", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "game-names-"));
+    try {
+        fs.mkdirSync(path.join(dir, "src/cheats"), { recursive: true });
+        fs.mkdirSync(path.join(dir, "src/ui"));
+        fs.writeFileSync(path.join(dir, "src/cheats/helper.js"), "menu._customEvent_anotherThing();");
+        fs.writeFileSync(
+            path.join(dir, "src/cheats/hook.js"),
+            'defineHook({ id: "x", target: () => events(481).prototype, method: "_customEvent_anotherThing" }, f);'
+        );
+        const names = collectNames(dir);
+        assert.equal(names.has("method:_customEvent_anotherThing"), false);
+        assert.deepEqual([...names.get("method:scripts.ActorEvents_481._customEvent_anotherThing")].sort(), [
+            "src/cheats/helper.js",
+            "src/cheats/hook.js",
+        ]);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test("names: comments, imports, class names and the injector's own names don't count", () => {
@@ -114,6 +208,51 @@ test("fingerprint: ignores the minifier renaming, sees real changes", () => {
         before
     );
     assert.notEqual(fingerprint(GAME.replace("b.h.Cards", "b.h.Cards2"), "_customBlock_Gallery"), before);
+});
+
+// Game version 145: 8 of the 35 functions the watch flagged had only moved line breaks (#491).
+test("fingerprint: a line break the minifier moved isn't a change", () => {
+    const before = fingerprint(GAME, "_customBlock_Gallery");
+    const moved = (from, to) => fingerprint(GAME.replace(from, to), "_customBlock_Gallery");
+    assert.equal(moved("==d)return b.h", "==d)\nreturn b.h"), before, "between a bracket and a word");
+    assert.equal(moved("return b.h", "return\nb.h"), before, "between two words, where it stands for a space");
+    assert.equal(moved("Cards;return", "Cards;\r\n  return"), before, "with the whitespace around it");
+    assert.notEqual(moved("return b.h", "returnb.h"), before, "a space that goes away is still a change");
+    const plus = (code) => fingerprint(GAME.replace("return b.h.Cards", code), "_customBlock_Gallery");
+    assert.equal(plus("return d+\n+b"), plus("return d+ +b"), "between + and +, where it stands for a space");
+    assert.notEqual(plus("return d+ +b"), plus("return d++b"));
+});
+
+// Two classes that both define _event_3 in their prototype, the way the game's code does.
+const EVENTS = [
+    'A["scripts.ActorEvents_232"]=ga;ga.__name__="scripts.ActorEvents_232";ga.prototype=E(oa.prototype,{',
+    '_event_3:function(){return this._GenINFO[1]},_customEvent_PostOfficeIMG:function(d){return d+"}"}});',
+    'A["scripts.ActorEvents_312"]=ka;ka.__name__="scripts.ActorEvents_312";ka.prototype=E(oa.prototype,{',
+    "_DummyText:null,Shop_event_9:function(){return 0},_event_3:\nfunction(d,b){return this._GenINFO[2]}});",
+].join("");
+
+test("game lookup: event methods, a class's own one found in that class", () => {
+    assert.ok(inGame(EVENTS, "method:_customEvent_PostOfficeIMG"));
+    assert.ok(inGame(EVENTS, "method:scripts.ActorEvents_312._event_3"));
+    assert.equal(inGame(EVENTS, "method:scripts.ActorEvents_312._customEvent_PostOfficeIMG"), false);
+    assert.equal(inGame(EVENTS, "method:scripts.ActorEvents_1._event_3"), false);
+    assert.equal(inGame(EVENTS, "method:_event_9"), false, "a longer name ending in it isn't it");
+    assert.equal(
+        inGame(`${EVENTS}x={_customBlock_Gone:function(){}};`, "method:_customBlock_Gone"),
+        false,
+        "a static block is only k._customBlock_X=function"
+    );
+    assert.equal(functionSource(EVENTS, "_customEvent_PostOfficeIMG"), '{return d+"}"}');
+    assert.equal(functionSource(EVENTS, "scripts.ActorEvents_312._event_3"), "{return this._GenINFO[2]}");
+});
+
+test("fingerprint: a class's event method changes only with that class's code", () => {
+    const before = fingerprint(EVENTS, "scripts.ActorEvents_312._event_3");
+    assert.equal(fingerprint(EVENTS.replace("_GenINFO[1]", "_GenINFO[7]"), "scripts.ActorEvents_312._event_3"), before);
+    assert.notEqual(
+        fingerprint(EVENTS.replace("_GenINFO[2]", "_GenINFO[7]"), "scripts.ActorEvents_312._event_3"),
+        before
+    );
 });
 
 test("check: a name that isn't in the pinned list is reported", () => {

@@ -27,7 +27,7 @@
  *       picks.sync(config.cheatConfig.automation.sneaking);   // the accepted list; queued edits still show
  *       error.val = null;                                    // the newest read worked: an older failure goes
  *   }, waiting.onLate));   // waiting = useStillWaiting(): said on the page's line (waiting.over), not as a failure
- *   switchAutomation(cheat, on, onLate), ensureOn(cheat, onLate), switchAll(on, entryOf, onLate)   // for buttons
+ *   switchAutomation(cheat, on, onLate), ensureOn(cheat, onLate), switchAll(on, entryOf, onLate, only)   // for buttons
  *
  * Inside a step, call the game and the file directly (readAutomations, readComputed, fetchConfig, ...): never await
  * inTurn, switchAutomation, ensureOn, switchAll or a page's queued load, which would wait for the step itself and hold
@@ -239,12 +239,14 @@ export const ensureOn = (cheat, onLate = null) => inTurn(() => ensureNow(cheat),
  * say) for on, those on now or at start for off. Decided when the step runs, after every switch asked for before it.
  * One that fails doesn't stop the rest; the first failure is thrown once all were tried. `entryOf(cheat)` gives the
  * entry state a page shows for an automation, so it shows the game's answer even if the page's read after it fails.
+ * `only`: the cheats a question named (Disable all's), so one switched on after the answer is left running.
  */
-export const switchAll = (on, entryOf = () => null, onLate = null) =>
+export const switchAll = (on, entryOf = () => null, onLate = null, only = null) =>
     inTurn(async () => {
         const [automations, { startupCheats = [] }] = await Promise.all([readAutomations(), fetchConfig()]);
         let failure = null;
         for (const { cheat, on: running, startup } of automations) {
+            if (only && !only.includes(cheat)) continue;
             if (running === on && startupCheats.includes(cheat) === (on && startup)) continue;
             await switchNow(cheat, on, entryOf(cheat), startup).catch((error) => (failure ??= error));
         }

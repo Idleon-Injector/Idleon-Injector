@@ -215,6 +215,40 @@ test("card search: a refused All to says why on the tray's line, and the next pr
     await until(() => trayLine(root) === "All 2 cards in Blunder Hills", "the retry to clear it");
 });
 
+// Game v145 put Extreme Resources in at region 10 (#491): a region goes by its first card picture's letter, not its place.
+test("card regions: a region the game puts in shifts no names, and one the page doesn't know shows in Other cards", async () => {
+    const lists = gga.CustomLists.h;
+    const stuff = lists.CardStuff;
+    lists.CardStuff = [
+        [
+            ["mob90", "Q0", "5"],
+            ["mob91", "Q1", "5"],
+            ["mob92", "Q2", "5"],
+        ],
+        ...stuff,
+    ];
+    gga.Cards[0].h.mob90 = 3;
+    try {
+        const root = await openPage(CARDS);
+        const parts = elements(root).filter((node) => node.attributes.role === "group");
+        assert.deepEqual(
+            parts.map((node) => node.attributes["aria-label"]),
+            [
+                ...["Blunder Hills", "Yum-Yum Desert", "Easy Resources", "Medium Resources", "Frostbite Tundra"],
+                ...["Hard Resources", "Hyperion Nebula", "Smolderin' Plateau", "Spirited Valley", "Shimmerfin Deep"],
+                ...["Extreme Resources", "Dungeons", "Bosses and Nightmares", "Events", "Other cards"],
+            ]
+        );
+        assert.equal(trayLine(root), "All 2 cards in Blunder Hills", "not the unknown region's 3");
+        const part = (name) => parts.find((node) => node.attributes["aria-label"] === name);
+        await until(() => byClass(part("Events"), "account-row").length === 2, "the last region's cards under Events");
+        assert.match(text(part("Other cards")), /mob90/, "the unknown region's card the account has");
+    } finally {
+        lists.CardStuff = stuff;
+        delete gga.Cards[0].h.mob90;
+    }
+});
+
 const BUNDLES = "src/ui/pages/account/bundles/bundles.js";
 // A bundle is a switch: on is owned. A flip buys it (on) or marks it not received (off).
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
@@ -803,24 +837,27 @@ test("bundles: every pack the game lists is in the catalog, in the game's order,
     assert.ok(at("bon_h") < at("bon_i"), "Squirrel Pack came out before World 7 Pack");
     const pack = (code) => getBundleCatalog().find((bundle) => bundle.code === code);
     assert.deepEqual(
-        ["ban_n", "ban_o"].map((code) => [pack(code).name, pack(code).slots, pack(code).notOutYet]),
+        ["ban_n", "ban_o", "ban_p", "ban_q"].map((code) => [pack(code).name, pack(code).slots, pack(code).notOutYet]),
         [
             ["Halloween Pack", 2, false],
             ["Cathie's Big Day Pack", 1, false],
+            // v145's mining update packs: the game keeps their names only in the pack pictures.
+            ["New pack (ban_p)", 2, false],
+            ["New pack (ban_q)", 1, false],
         ]
     );
 
-    messages.ban_p = "A pack from a later game update.";
+    messages.ban_z = "A pack from a later game update.";
     try {
         assert.deepEqual(codes(), gameOrder(), "it comes after the packs before it");
-        assert.equal(at("ban_p"), at("ban_o") + 1);
-        assert.equal(pack("ban_p").name, "New pack (ban_p)", "named by its code until it has a name");
+        assert.equal(at("ban_z"), at("ban_q") + 1);
+        assert.equal(pack("ban_z").name, "New pack (ban_z)", "named by its code until it has a name");
         assert.ok(
-            getAllBundles().some(([, code]) => code === "ban_p"),
+            getAllBundles().some(([, code]) => code === "ban_z"),
             "the buy cheat's suggestions have it too"
         );
     } finally {
-        delete messages.ban_p;
+        delete messages.ban_z;
     }
 });
 
@@ -911,6 +948,9 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
         await until(() => bought.length === 1 && buyable(root) === 0, "the second bundle bought");
         assert.deepEqual(bought, [second], "only the bundle shown when it was asked");
         assert.equal(received[first] ?? 0, 0, "the first one stays not owned");
+        // #321: a Buy all that worked is read out, as its failures are.
+        const spoken = () => byClass(globalThis.document.body, "sr-only").at(-1)?.textContent;
+        await until(() => spoken() === "Buy all: done", "the done read out");
     } finally {
         globalThis.fetch = realFetch;
         for (const code of bought) received[code] = 0;

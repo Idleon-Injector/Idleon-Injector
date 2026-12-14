@@ -70,7 +70,7 @@ export default () => ({
         // [0] core values, [1] missions, [2] unlocks, [3] upgrades, [4] cave materials, [5] scurge, [6], [7] omni jade.
         Menagerie: {
             0: list(16, (i) => (i === 0 ? 125000 : i * 7)),
-            1: list(33, (i) => i % 4),
+            1: list(50, (i) => i % 4),
             2: list(25, (i) => (i < 12 ? 1 : 0)),
             3: list(25, (i) => level(i, 20)),
             4: list(14, (i) => i * 300),
