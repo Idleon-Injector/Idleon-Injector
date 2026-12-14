@@ -4,12 +4,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { ASSUMPTIONS, PINS_PATH, checkAssumptions, indexedRows, rowPin } from "./game-assumptions.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // A tiny game: two cList lists, the cloud save and two gem packs' free slot checks, as the minified code has them.
 const GAME = [
     'a.CardStuff=function(){return[[["Copper","A0"]],[["Iron","X0"]]]};',
-    'a.Research=function(){return[["r0"],["r1","x"],["r2"]]};',
+    'a.Research=function(){return[["r0"],["r1","x","y"],["r2"]]};',
     'k._customBlock_CloudSAVE=function(){var b=a.engine.getGameAttribute("Cards");b=a.engine.getGameAttribute("DummyList");',
     'b=a.engine.getGameAttribute("ResFund")};',
     'c="ban_p"==b[2]?1!=a.engine.getGameAttribute("BundlesReceived").h.ban_p&&2<=\nq._customBlock_OpenInvSpace():',
@@ -40,6 +43,7 @@ test("assumptions: a long list and a map name only what changed", () => {
     const assumptions = [
         { where: "s.js", what: "keys", actual: () => [...keys, "New"], expected: keys.slice(1) },
         { where: "m.js", what: "slots", actual: () => ({ a: 1, b: 2 }), expected: { a: 1, c: 1 } },
+        { where: "o.js", what: "same slots, other order", actual: () => ({ b: 2, a: 1 }), expected: { a: 1, b: 2 } },
     ];
     assert.deepEqual(checkAssumptions(GAME, { assumptions, ...none }), [
         "- s.js: keys: the game has [K0, New] that the injector doesn't",
@@ -60,19 +64,22 @@ test("assumptions: save keys and gem pack slots are read from the game's code an
 });
 
 test("assumptions: a list row read by place is flagged when a row put in before it moves it", () => {
-    assert.equal(rowPin(GAME, "Research[1]"), '"r1"');
+    const pin = '["r1","x","y"]';
+    assert.equal(rowPin(GAME, "Research[1]"), pin);
     const rows = new Map([["Research[1]", new Set(["src/ui/pages/x.js"])]]);
     const moved = GAME.replace('[["r0"],', '[["r0"],["inserted"],');
-    assert.deepEqual(checkAssumptions(GAME, { assumptions: [], pins: { "Research[1]": '"r1"' }, rows }), []);
-    assert.deepEqual(checkAssumptions(moved, { assumptions: [], pins: { "Research[1]": '"r1"' }, rows }), [
-        '- src/ui/pages/x.js: cList.Research[1] started with "r1", now "inserted": a row put in or taken out before it moves it',
+    const grown = GAME.replace('["r1","x","y"]', '["r1","x","y","z"]');
+    assert.deepEqual(checkAssumptions(GAME, { assumptions: [], pins: { "Research[1]": pin }, rows }), []);
+    assert.deepEqual(checkAssumptions(grown, { assumptions: [], pins: { "Research[1]": pin }, rows }), []);
+    assert.deepEqual(checkAssumptions(moved, { assumptions: [], pins: { "Research[1]": pin }, rows }), [
+        '- src/ui/pages/x.js: cList.Research[1] started with ["r1","x","y"], now ["inserted"]: a row put in or taken out before it moves it',
     ]);
 });
 
 test("assumptions: every expectation read from the injector's files still reads (no game needed)", () => {
     for (const a of ASSUMPTIONS) {
         if (typeof a.expected === "function")
-            assert.doesNotThrow(() => a.expected((file) => fs.readFileSync(file, "utf8")), a.where);
+            assert.doesNotThrow(() => a.expected((file) => fs.readFileSync(path.join(ROOT, file), "utf8")), a.where);
     }
 });
 
@@ -87,7 +94,10 @@ test("assumptions: the command exits 1 with a readable list when something no lo
     const file = path.join(dir, "N.js");
     fs.writeFileSync(file, GAME);
     try {
-        execFileSync(process.execPath, ["scripts/game-assumptions.mjs", file], { encoding: "utf8", stdio: "pipe" });
+        execFileSync(process.execPath, [path.join(ROOT, "scripts", "game-assumptions.mjs"), file], {
+            encoding: "utf8",
+            stdio: "pipe",
+        });
         assert.fail("exited 0");
     } catch (err) {
         assert.equal(err.status, 1);

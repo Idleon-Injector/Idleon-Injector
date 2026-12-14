@@ -4,13 +4,15 @@
 //
 //   node scripts/game-assumptions.mjs [N.js path or URL]       (default: the web game) exit 1 with a list of what no
 //                                                              longer holds, 0 when everything does
-//   node scripts/game-assumptions.mjs pin [N.js path or URL]   re-pin the list rows the code reads by place
-//                                                              (game-assumptions.json), once the code is fixed
+//   node scripts/game-assumptions.mjs pin [N.js path or URL]   pin list rows the code reads by place and that
+//                                                              aren't pinned yet (game-assumptions.json)
+//   node scripts/game-assumptions.mjs pin --all [N.js ...]     re-pin every row, once the code is fixed for a
+//                                                              game update
 //
 // Each entry names the place in the injector, what the game's code says now (`actual`) and what the injector expects
-// (`expected`: a value, or read from the injector's own file so the two can't drift). `atLeast` entries hold while
+// (`expected`: a value typed here, or for long lists read from the injector's own file). `atLeast` entries hold while
 // the game has at least that many. A page that assumes a fixed count or copies a game list adds an entry here; a
-// list row read by place (cList.Research[52]) is found by itself and needs only a re-pin.
+// list row read by place (cList.Research[52]) is found by itself and needs only a pin.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -118,10 +120,11 @@ export const ASSUMPTIONS = [
         where: "src/ui/pages/account/cards/cards.js (CARD_REGIONS)",
         what: "card regions, by their first card's letter (cList.CardStuff)",
         actual: (game) => readList(game, "CardStuff").map((region) => letterOf(region[0][1])),
-        expected: (src) =>
-            [...src("src/ui/pages/account/cards/cards.js").matchAll(/^\s*\["([A-Z]+)", "[^"]*"\],$/gm)].map(
-                (m) => m[1]
-            ),
+        expected: (src) => {
+            const block = src("src/ui/pages/account/cards/cards.js").match(/\bCARD_REGIONS = \[([\s\S]*?)\n\]/)?.[1];
+            if (block === undefined) throw new Error("no CARD_REGIONS list");
+            return [...block.matchAll(/\["([A-Z]+)", "[^"]*"\]/g)].map((m) => m[1]);
+        },
     },
     {
         where: "src/cheats/helpers/wardrobe/presets.js (cardSet)",
@@ -255,9 +258,11 @@ export const ASSUMPTIONS = [
     },
 ];
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const show = (value) => (Array.isArray(value) ? `[${value.join(", ")}]` : JSON.stringify(value));
+// Maps compare by their entries, whatever order their keys come in.
+const canonical = (value) => JSON.stringify(isObject(value) ? Object.entries(value).sort() : value);
+const same = (a, b) => canonical(a) === canonical(b);
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const show = (value) => (Array.isArray(value) ? `[${value.join(", ")}]` : JSON.stringify(value));
 
 // The difference in plain words. A long list or a map names only what changed.
 function describe(expected, actual, atLeast) {
@@ -274,14 +279,14 @@ function describe(expected, actual, atLeast) {
         const parts = [];
         if (added.length) parts.push(`the game has ${show(added)} that the injector doesn't`);
         if (gone.length) parts.push(`the injector has ${show(gone)} that the game doesn't`);
-        return parts.join("; ") || "same entries in a different order";
+        if (parts.length) return parts.join("; ");
     }
     return `the injector expects ${atLeast ? "at least " : ""}${show(expected)}, the game has ${show(actual)}`;
 }
 
 // Rows of a game list the code reads by a fixed place (cList.Research[52], readCList("Spelunky[36]")) -> the files.
 // A row the game puts in before it moves every later one, as v145's card set at 10 did. Each row's first entry is
-// pinned in game-assumptions.json, so a moved row shows as a changed first entry.
+// pinned in game-assumptions.json, so a moved row shows as changed first entries.
 const ROW = /(?:\bcList\.|\breadCList\(\s*["'`])(\w+)\[(\d+)\]/g;
 export function indexedRows(dir = root) {
     const rows = new Map();
@@ -304,11 +309,12 @@ export function indexedRows(dir = root) {
 }
 
 export const PINS_PATH = path.join(root, "scripts", "game-assumptions.json");
-// A row's first entry, short: the row's name or its first value.
+// A row's first three entries, short: enough that two rows starting with the same number ("0") still differ, and a
+// row that only grows at its end keeps its pin.
 export const rowPin = (game, row) => {
     const [, list, i] = /^(\w+)\[(\d+)\]$/.exec(row);
     const value = readList(game, list)[Number(i)];
-    return value === undefined ? null : JSON.stringify(Array.isArray(value) ? value[0] : value).slice(0, 80);
+    return value === undefined ? null : JSON.stringify(Array.isArray(value) ? value.slice(0, 3) : value).slice(0, 100);
 };
 
 // What no longer holds, one readable line each. `src` reads an injector file by its path from the repo root.
@@ -349,12 +355,19 @@ export function checkAssumptions(
 
 async function main(args) {
     const pin = args[0] === "pin";
-    const source = pin ? args[1] : args[0];
+    const all = pin && args[1] === "--all";
+    const source = args[Number(pin) + Number(all)];
     const { text, meta } = await loadGame(source ?? (await findWebGameUrl()));
     if (pin) {
-        const rows = Object.fromEntries([...indexedRows().keys()].map((row) => [row, rowPin(text, row)]));
+        // Without --all a row already pinned keeps its pin, so a moved row nobody fixed yet stays reported.
+        const old = all || !fs.existsSync(PINS_PATH) ? {} : JSON.parse(fs.readFileSync(PINS_PATH, "utf8")).rows;
+        const rows = {};
+        for (const row of indexedRows().keys()) rows[row] = row in old ? old[row] : rowPin(text, row);
+        const added = Object.keys(rows).filter((row) => !(row in old));
         fs.writeFileSync(PINS_PATH, `${JSON.stringify({ game: meta, rows }, null, 4)}\n`);
-        console.log(`game-assumptions.json: ${Object.keys(rows).length} rows pinned from ${meta.source}`);
+        console.log(
+            `game-assumptions.json: ${added.length} of ${Object.keys(rows).length} rows pinned from ${meta.source}`
+        );
         return 0;
     }
     const broken = checkAssumptions(text);
