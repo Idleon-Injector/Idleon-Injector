@@ -181,3 +181,38 @@ test("waits while the Stamps menu is open, and outside a map", async () => {
     assert.ok(world.removed.length > 0, "buys once both clear");
     await turnOff();
 });
+
+test("never buys from a tab the menu refuses, even one the game filled with real names", async () => {
+    setGame({ chest: [["Copper", 1e6]] });
+    gga.CustomLists.h.ResourceFund[2] = [["Real_Looking_Fishing_Grant", "Copper", "0", "0", "10", "_"]];
+    gga.ResFund[2] = [0];
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.ResFund[2], [0], "Fishing stays locked, as the menu's popup 187 keeps it");
+    assert.deepEqual(gga.ResFund[4], [1], "the Class tab still buys");
+    await turnOff();
+});
+
+test("a row whose cost tier the game doesn't list is left, as the menu leaves it", async () => {
+    setGame({ chest: [["Copper", 1e6]] });
+    gga.CustomLists.h.ResourceFund[4] = [["Unpriced_Class_Grant", "Copper", "99", "0", "10", "_"]];
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.ResFund[4], [0]);
+    assert.ok(!world.removed.some(([, amount]) => !Number.isFinite(amount)), "no removeitems with NaN");
+    await turnOff();
+});
+
+test("once the last upgrade is bought, it says every upgrade is owned", async () => {
+    setGame({
+        chest: [
+            ["Copper", 1e6],
+            ["Iron", 1e6],
+            ["Ore14", 1e6],
+        ],
+    });
+    await turnOn();
+    tick();
+    assert.equal(automation().status, "Every upgrade is owned.");
+    await turnOff();
+});
