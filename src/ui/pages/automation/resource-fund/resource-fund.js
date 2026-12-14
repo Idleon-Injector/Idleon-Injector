@@ -1,7 +1,7 @@
 /**
  * Automation › Resource Fund: the automation's one switch, with its line saying what it is doing (the next upgrade, the
  * one it last bought, or why it waits), and how many of the Resource Fund's upgrades are owned beside the title. There
- * is nothing to pick: it buys every upgrade the account's ores pay for, cheapest first, on every tab the game sells.
+ * is nothing to pick: it buys every upgrade the account's ores pay for, cheapest first, on every tab the menu opens.
  *
  * Reads readComputed("automation", "resfund") ({ status, owned, total }).
  */
