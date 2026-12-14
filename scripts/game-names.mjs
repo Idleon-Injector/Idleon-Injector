@@ -249,14 +249,18 @@ export const fetchFresh = (url) =>
     fetch(`${url}${url.includes("?") ? "&" : "?"}fresh=${Date.now()}`, { headers: { "cache-control": "no-cache" } });
 
 // The game's version: the number its code compares with OptionsListAccount[241] when a save loads
-// ("145>=c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[241])"), or null if that check moved.
+// ("145>=c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[241])"), or null if that check moved. The minifier
+// breaks lines anywhere outside a string, so each spot is read with its whitespace taken out.
 export function gameVersion(game) {
-    const at = game.indexOf('getGameAttribute("OptionsListAccount")[241])');
-    const m =
-        at < 0
-            ? null
-            : game.slice(Math.max(0, at - 60), at).match(/(\d+)\s*>=\s*[\w$]+\.asNumber\(\s*[\w$]+\.engine\.$/);
-    return m ? Number(m[1]) : null;
+    const check = /(\d+)>=[\w$]+\.asNumber\([\w$]+\.engine\.getGameAttribute\("OptionsListAccount"\)\[241\]\)/;
+    for (let i = game.indexOf('"OptionsListAccount"'); i >= 0; i = game.indexOf('"OptionsListAccount"', i + 1)) {
+        const m = game
+            .slice(Math.max(0, i - 80), i + 40)
+            .replace(/\s+/g, "")
+            .match(check);
+        if (m) return Number(m[1]);
+    }
+    return null;
 }
 
 // The web game's N.js. Its folder (ytGl5oc in 2026) can change, so it's read from the site's "Play" link, which
@@ -296,16 +300,22 @@ export function compare(names, pinned, game) {
 
 // The issue for a new game version, or for code that breaks something, or null. Its title carries the version
 // ("v146") and the code's id, so the watcher can tell it already reported them. A version it can't read counts as new.
+// `version` is set when the issue only reports a newer version: one such issue per version is enough. Code that breaks
+// something gets its own issue per code id, also within a version already reported.
 export function watchIssue({ missing, changed }, meta, names, pinnedVersion) {
+    const broken = missing.length > 0 || changed.length > 0;
     const newVersion = meta.version === null || meta.version !== pinnedVersion;
-    if (!newVersion && !missing.length && !changed.length) return null;
+    if (!newVersion && !broken) return null;
+    const newer = meta.version !== null && (pinnedVersion === null || meta.version > pinnedVersion);
     const id = meta.sha256.slice(0, 12);
-    const day = meta.lastModified ? new Date(meta.lastModified).toISOString().slice(0, 10) : "new version";
+    const day = meta.lastModified ? `${new Date(meta.lastModified).toISOString().slice(0, 10)} ` : "";
     const version = meta.version === null ? "" : `v${meta.version} `;
     const counts = [];
     if (missing.length) counts.push(`${missing.length} missing game name${missing.length > 1 ? "s" : ""}`);
     if (changed.length) counts.push(`${changed.length} changed game function${changed.length > 1 ? "s" : ""}`);
-    if (!counts.length) counts.push(meta.version === null ? "version unreadable" : "new game version");
+    if (!counts.length) {
+        counts.push(meta.version === null ? "version unreadable" : newer ? "new game version" : "older game version");
+    }
     const lines = [
         `The web game's code changed (\`N.js\` from ${meta.lastModified ?? "an unknown date"}, sha256 \`${id}\`).`,
     ];
@@ -314,8 +324,13 @@ export function watchIssue({ missing, changed }, meta, names, pinnedVersion) {
             "",
             "The watch couldn't read the game's version: the check against `OptionsListAccount[241]` moved. Fix `gameVersion` in `scripts/game-names.mjs`."
         );
-    } else if (newVersion) {
+    } else if (newer) {
         lines.push("", `Game version ${meta.version} (pinned: ${pinnedVersion ?? "none"}).`);
+    } else if (newVersion) {
+        lines.push(
+            "",
+            `Game version ${meta.version} is older than the pinned ${pinnedVersion}: the game went back a version.`
+        );
     }
     if (!missing.length && !changed.length) {
         lines.push(
@@ -344,8 +359,8 @@ export function watchIssue({ missing, changed }, meta, names, pinnedVersion) {
     // injector names isn't a known problem until someone finds one.
     return {
         id,
-        version: newVersion ? meta.version : null,
-        title: `Game update ${version}${day} (${id}): ${counts.join(", ")}`,
+        version: newer && !broken ? meta.version : null,
+        title: `Game update ${version}${day}(${id}): ${counts.join(", ")}`,
         body: lines.join("\n"),
         labels: missing.length || changed.length ? ["known-problem"] : [],
     };
@@ -368,16 +383,17 @@ const GITHUB = {
 };
 
 // One watch run: report a game version, and each version of its code that breaks something, once. A version or code id
-// already in a "Game update" issue title (open or closed) is skipped. A version older than the pinned one is a stale
-// copy from a cache, so the run fails instead of reporting it.
+// already in a "Game update" issue title (open or closed) is skipped. A version older than the pinned one can be a stale
+// copy from a cache, so it's downloaded again; still older, the game went back a version, and that's reported once.
 export async function watch({ names, pinned, source, load = loadGame, github = GITHUB, log = console.log }) {
-    const { text, meta } = await load(source);
     const pinnedVersion = pinned.game?.version ?? null;
-    if (meta.version !== null && pinnedVersion !== null && meta.version < pinnedVersion) {
-        throw new Error(
-            `Got game version ${meta.version}, older than the pinned ${pinnedVersion}: a stale cached copy.`
-        );
+    const older = ({ meta }) => meta.version !== null && pinnedVersion !== null && meta.version < pinnedVersion;
+    let got = await load(source);
+    if (older(got)) {
+        log(`Got game version ${got.meta.version}, older than the pinned ${pinnedVersion}. Downloading again.`);
+        got = await load(source);
     }
+    const { text, meta } = got;
     const issue = watchIssue(compare(names, pinned, text), meta, names, pinnedVersion);
     if (!issue) return log(`The game's code (v${meta.version}, ${meta.sha256.slice(0, 12)}) matches the pinned build.`);
     const reported = github

@@ -370,7 +370,7 @@ test("watch: a new game version opens an issue even when nothing the injector na
 test("watch: a new version that also changes functions keeps the function list and the known-problem label", () => {
     const off = compare(NAMES, PINNED, NEW_VERSION.replace("b.h.Cards", "b.h.Cards2"));
     const issue = watchIssue(off, { version: 145, sha256: "abcdef0123456789" }, NAMES, 144);
-    assert.equal(issue.title, "Game update v145 new version (abcdef012345): 1 changed game function");
+    assert.equal(issue.title, "Game update v145 (abcdef012345): 1 changed game function");
     assert.deepEqual(issue.labels, ["known-problem"]);
     assert.match(issue.body, /- `_customBlock_Gallery`/);
 });
@@ -378,51 +378,78 @@ test("watch: a new version that also changes functions keeps the function list a
 test("watch: a version it can't read is reported, so the watch never goes blind quietly", () => {
     const off = compare(NAMES, PINNED, GAME.replace("144>=", ""));
     const issue = watchIssue(off, { version: null, sha256: "abcdef0123456789" }, NAMES, 144);
-    assert.equal(issue.title, "Game update new version (abcdef012345): version unreadable");
+    assert.equal(issue.title, "Game update (abcdef012345): version unreadable");
     assert.match(issue.body, /couldn't read the game's version/);
 });
 
-test("watch: one issue per new version, also across re-runs and hotfixes of that version", async () => {
+test("version: a line break between any two parts of the check doesn't hide it", () => {
+    const check = 'else if(146>=c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[241]))';
+    for (const at of ["146>=".length, "146>=c.".length, "146>=c.asNumber(a.engine.".length]) {
+        const broken = `${check.slice(0, 8)}${check.slice(8, 8 + at)}\n${check.slice(8 + at)}`;
+        assert.equal(gameVersion(broken), 146, broken);
+    }
+});
+
+const runner = (titles, logs) => {
+    const github = { issueTitles: () => titles, openIssue: ({ title }) => (titles.push(title), `#${titles.length}`) };
+    return (text, meta, load = async () => ({ text, meta })) =>
+        watch({ names: NAMES, pinned: PINNED, source: "x", load, github, log: (m) => logs.push(m) });
+};
+
+test("watch: one issue per new version across re-runs; code that breaks something still gets its own", async () => {
     // #491 reported v145 before titles carried the version; its code id still matches.
     const titles = ["Game update 2026-12-13 (924781a74846): 35 changed game functions", "Unrelated v146 talk"];
-    const github = { issueTitles: () => titles, openIssue: ({ title }) => (titles.push(title), `#${titles.length}`) };
     const logs = [];
-    const run = (text, meta) =>
-        watch({
-            names: NAMES,
-            pinned: PINNED,
-            source: "x",
-            load: async () => ({ text, meta }),
-            github,
-            log: (m) => logs.push(m),
-        });
+    const run = runner(titles, logs);
     await run(NEW_VERSION, { version: 145, sha256: "924781a74846c288" });
     const v146 = GAME.replace("144>=", "146>=");
     await run(v146, { version: 146, sha256: "1111111111110000" });
     await run(v146, { version: 146, sha256: "1111111111110000" });
+    // A quiet v146 build that changes nothing: still the version already reported.
+    await run(`${v146};`, { version: 146, sha256: "4444444444440000" });
+    // A v146 hotfix that changes a hooked function: lumbot has to tell players, so it opens its own labelled issue.
+    await run(v146.replace("b.h.Cards", "b.h.Cards2"), { version: 146, sha256: "2222222222220000" });
     await run(v146.replace("b.h.Cards", "b.h.Cards2"), { version: 146, sha256: "2222222222220000" });
     assert.deepEqual(logs, [
         "Already reported: v145 924781a74846",
         "Opened #3",
         "Already reported: v146 111111111111",
-        "Already reported: v146 222222222222",
+        "Already reported: v146 444444444444",
+        "Opened #4",
+        "Already reported: 222222222222",
     ]);
-    assert.equal(titles[2], "Game update v146 new version (111111111111): new game version");
+    assert.equal(titles[2], "Game update v146 (111111111111): new game version");
+    assert.equal(titles[3], "Game update v146 (222222222222): 1 changed game function");
 });
 
-test("watch: the pinned version opens nothing; an older one is a stale cached copy and fails the run", async () => {
-    const github = { issueTitles: () => [], openIssue: () => assert.fail("no issue") };
+test("watch: the pinned version opens nothing", async () => {
     const logs = [];
-    const run = (text, version) =>
-        watch({
-            names: NAMES,
-            pinned: PINNED,
-            source: "x",
-            load: async () => ({ text, meta: { version, sha256: "3333333333330000" } }),
-            github,
-            log: (m) => logs.push(m),
-        });
-    await run(GAME, 144);
+    await runner([], logs)(GAME, { version: 144, sha256: "3333333333330000" });
     assert.deepEqual(logs, ["The game's code (v144, 333333333333) matches the pinned build."]);
-    await assert.rejects(run(GAME.replace("144>=", "143>="), 143), /older than the pinned 144: a stale cached copy/);
+});
+
+test("watch: an older version is downloaded again; a stale copy then reports nothing", async () => {
+    const logs = [];
+    const titles = [];
+    const answers = [
+        { text: GAME.replace("144>=", "143>="), meta: { version: 143, sha256: "5555555555550000" } },
+        { text: GAME, meta: { version: 144, sha256: "3333333333330000" } },
+    ];
+    await runner(titles, logs)(null, null, async () => answers.shift());
+    assert.deepEqual(titles, []);
+    assert.deepEqual(logs, [
+        "Got game version 143, older than the pinned 144. Downloading again.",
+        "The game's code (v144, 333333333333) matches the pinned build.",
+    ]);
+});
+
+test("watch: a version that stays older is the game going back, reported once", async () => {
+    const logs = [];
+    const titles = [];
+    const run = runner(titles, logs);
+    const v143 = { text: GAME.replace("144>=", "143>="), meta: { version: 143, sha256: "5555555555550000" } };
+    await run(null, null, async () => v143);
+    await run(null, null, async () => v143);
+    assert.deepEqual(titles, ["Game update v143 (555555555555): older game version"]);
+    assert.equal(logs.at(-1), "Already reported: 555555555555");
 });
