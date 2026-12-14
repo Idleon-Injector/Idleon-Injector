@@ -67,14 +67,33 @@ const PROBLEMS_SHOWN = 60;
  * The help report's check (#411): broken values in the saved keys only, read live (a save copy turns NaN and Infinity
  * into null). Values the game works out again each frame are left out: players zeroed those, and they came back.
  * Paths only, never values, besides the one number a hand rule names. The server swaps the names for "Character N".
- * @returns {{ gameVersion: any, character: string, players: string[], guild: any, problems: Array<{ path: string, what: string, limit: string }>, total: number }}
+ * A run of neighbours with the same problem (every vial at 20, a row of NaNs) is one problem: "CauldronInfo[4][0…86]",
+ * with its `count`.
+ * @returns {{ gameVersion: any, character: string, players: string[], guild: any, problems: Array<{ path: string, what: string, limit: string, count: number }>, total: number }}
  */
 export function checkSave() {
     const problems = [];
     let total = 0;
     const add = (path, what, limit = "") => {
-        if (++total <= PROBLEMS_SHOWN) problems.push({ path, what, limit });
+        total++;
+        const [, list, index] = /^(.*)\[(\d+)\]$/.exec(path) ?? [];
+        const last = problems[problems.length - 1];
+        if (list && last?.list === list && last.what === what && last.limit === limit && last.to === index - 1) {
+            last.to++;
+            last.count++;
+            last.path = `${list}[${last.from}…${last.to}]`;
+        } else if (problems.length < PROBLEMS_SHOWN)
+            problems.push({
+                path,
+                what,
+                limit,
+                count: 1,
+                ...(list && { list, from: Number(index), to: Number(index) }),
+            });
     };
+    // The character in play's own entry in PlayerDATABASE holds its live keys, which are checked as they are: walking
+    // it too would name every problem twice.
+    const inPlay = gga.UserInfo[0];
     const visited = new Set();
     const walk = (node, keys, amount, gaps) => {
         if (typeof node === "number") {
@@ -102,7 +121,11 @@ export function checkSave() {
             return;
         }
         for (const key of Object.keys(node))
-            if (key !== "__id__" && key !== "hx__closures__")
+            if (
+                key !== "__id__" &&
+                key !== "hx__closures__" &&
+                !(keys.length === 2 && keys[0] === "PlayerDATABASE" && key === inPlay)
+            )
                 walk(node[key], [...keys, key], amount || AMOUNT_KEYS.has(key), gaps);
     };
     for (const key of SAVE_KEYS) {
@@ -122,7 +145,7 @@ export function checkSave() {
         character: gga.UserInfo[0],
         players: [...gga.GetPlayersUsernames],
         guild: gga.OptionsListAccount[37],
-        problems,
+        problems: problems.map(({ path, what, limit, count }) => ({ path, what, limit, count })),
         total,
     };
 }

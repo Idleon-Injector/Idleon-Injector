@@ -184,3 +184,34 @@ test("a save key the last copy doesn't hold isn't listed as changed", async (t) 
     await handler({}, { json: (value) => (body = value), status: () => ({ json: (value) => (body = value) }) });
     assert.match(body.text, /## Changed since the last cloud save \(1, saved [^)]+\)\nTasks \(1 value\)$/);
 });
+
+test("the save check names a run of the same problem once, and the character in play's copy not at all", async () => {
+    const { createFakeApi } = await import("./page-shots/fake-api.mjs");
+    const { fakeGameData } = await import("./page-shots/fake-game-data.mjs");
+    const { importRepo } = await import("./known-bugs/index.mjs");
+    const fixture = fakeGameData();
+    const vials = [6, ...Array(86).fill(20), 3];
+    Object.assign(fixture.gga, {
+        UserInfo: ["Bobby"],
+        GetPlayersUsernames: ["Bobby", "Al_ice"],
+        CauldronInfo: [[], [], [], [], vials],
+        EquipmentQuantity: [[], [], [1, 15016.8]],
+        PlayerDATABASE: {
+            h: {
+                Bobby: { h: { EquipmentQuantity: [[], [], [1, 15016.8]] } },
+                Al_ice: { h: { ItemQuantity: [1, NaN] } },
+            },
+        },
+    });
+    await createFakeApi(fixture);
+    const { checkSave } = await importRepo("src/cheats/core/saveCopy.js");
+    const game = checkSave();
+    const lines = game.problems.map((p) => `${p.path} ${p.what} ${p.count}`);
+    assert.ok(lines.includes("CauldronInfo[4][1…86] is 20 86"), lines.join("\n"));
+    assert.ok(lines.includes("EquipmentQuantity[2][1] has a fraction 1"), lines.join("\n"));
+    assert.ok(lines.includes("PlayerDATABASE.h.Al_ice.h.ItemQuantity[1] is NaN 1"), lines.join("\n"));
+    assert.ok(!lines.some((line) => line.includes("Bobby")), lines.join("\n"));
+    const text = report.buildReport(base({ game: { ...game, problems: game.problems } }));
+    assert.match(text, /! CauldronInfo\[4\]\[1…86\] \(86 values\) is 20 \(Vials go up to 13\)/);
+    assert.doesNotMatch(text, /… \d+ more/, "a run's values aren't counted as more");
+});

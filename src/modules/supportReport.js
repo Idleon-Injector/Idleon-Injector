@@ -123,13 +123,17 @@ function buildReport(data) {
 
     const problems = game?.error
         ? [`Couldn't check the save: ${game.error}`]
-        : game.problems.map((p) => `! ${p.path} ${p.what}${p.limit ? ` (${p.limit})` : ""}`);
+        : game.problems.map(
+              (p) =>
+                  `! ${p.path}${p.count > 1 ? ` (${p.count} values)` : ""} ${p.what}${p.limit ? ` (${p.limit})` : ""}`
+          );
     const sections = [
         {
             title: "Problems in the save",
             n: game?.error ? false : game.total,
             items: problems,
-            more: game?.error ? 0 : game.total - game.problems.length,
+            // A problem can stand for a run of values (checkSave's count).
+            more: game?.error ? 0 : game.total - game.problems.reduce((n, p) => n + (p.count ?? 1), 0),
             empty: "None found.",
         },
         {
