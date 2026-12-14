@@ -16,17 +16,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import vm from "node:vm";
 import { findWebGameUrl, functionSource, loadGame } from "./game-names.mjs";
+import { lists, packSlots } from "./game-update/lib.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// One of the game's lists (the cList ones): `.Name=function(){return[...]}` with only literals in it. Run in an empty
-// context, so it can only build the list.
+// One of the game's lists (the cList ones), read once per game file.
+let cached = { game: null, lists: null };
 export const readList = (game, name) => {
-    const src = functionSource(game, name);
-    if (!src?.startsWith("{return[")) throw new Error(`cList.${name} isn't in the game's code as a list`);
-    return vm.runInNewContext(`(function()${src})()`, Object.create(null), { timeout: 5000 });
+    if (cached.game !== game) cached = { game, lists: lists(game) };
+    if (!cached.lists.has(name)) throw new Error(`cList.${name} isn't in the game's code as a list`);
+    return cached.lists.get(name);
 };
 
 // The strings of the first `const NAME = [...]` in an injector file.
@@ -38,16 +38,6 @@ const stringsOf = (text, name) => {
 
 const sorted = (list) => [...list].sort();
 const letterOf = (cardId) => /^[A-Z]*/.exec(cardId)[0];
-
-// The free inventory slots each gem shop pack asks for before it opens: `"ban_p"==x[2]?1!=...BundlesReceived.h.ban_p
-// &&2<=..._customBlock_OpenInvSpace()`. A pack that asks for none is left out.
-const packSlots = (game) => {
-    const out = {};
-    const re =
-        /"(b[uoa]n_\w)"==[\w$]+\[2\]\?1!=[\w$.]+\.getGameAttribute\("BundlesReceived"\)\.h\.\1&&(?:(\d+)<=[\w$.]+\._customBlock_OpenInvSpace\(\))?/g;
-    for (const m of game.replace(/\n/g, "").matchAll(re)) if (m[2]) out[m[1]] = Number(m[2]);
-    return out;
-};
 
 // What the game's cloud save reads, minus the scratch values and the two that go in a save copy's header.
 const NOT_SAVE_DATA = new Set([
@@ -86,7 +76,7 @@ export const ASSUMPTIONS = [
     {
         where: "src/cheats/helpers/bundles.js (bundleSlots)",
         what: "free inventory slots each gem pack needs",
-        actual: (game) => packSlots(game),
+        actual: (game) => Object.fromEntries([...packSlots(game)].filter(([, slots]) => slots > 0)),
         expected: (src) => {
             const text = src("src/cheats/helpers/bundles.js").match(/bundleSlots = \{([^}]*)\}/)[1];
             const slots = Object.fromEntries([...text.matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], Number(m[2])]));
