@@ -246,6 +246,19 @@ export const ASSUMPTIONS = [
         actual: (game) => readList(game, "OreMunch").map((foods) => foods.length),
         expected: (src) => stringsOf(src("src/ui/pages/world-1/ore-munchers/ore-munchers.js"), "MUNCHERS").map(() => 5),
     },
+    {
+        where: "src/cheats/helpers/automation/shops.js (reached)",
+        what: "the world map's gates: world w opens with the town portal of the world before, KillsLeft2Advance[50 * (w - 2)]",
+        actual: (game) =>
+            Object.fromEntries(
+                [
+                    ...game.matchAll(
+                        /0>=\w+\.asNumber\(\w+\.engine\.getGameAttribute\("KillsLeft2Advance"\)\[(\d+)\]\[0\]\)&&\s*\(this\._GenINFO\[58\]=(\d+)\)/g
+                    ),
+                ].map((m) => [m[2], Number(m[1])])
+            ),
+        expected: { 2: 0, 3: 50, 4: 100, 5: 150, 6: 200, 7: 250 },
+    },
 ];
 
 // Maps compare by their entries, whatever order their keys come in.
