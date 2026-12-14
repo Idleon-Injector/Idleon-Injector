@@ -20,15 +20,26 @@ fixture.computed._customBlock_Stuff2.ResFund_BonTOT = (tab) => {
     return 0;
 };
 const { router } = await createFakeApi(fixture);
-// How many of the next write-many calls the game refuses.
+// How many of the next write-many calls the game refuses, and how many reads it then doesn't answer.
 let refuse = 0;
+let failReads = 0;
+let failReadsAfterRefusal = 0;
 const writeMany = router.routes.POST.get("/api/game/gga/write-many");
 router.routes.POST.set("/api/game/gga/write-many", async (req, res) => {
     if (refuse > 0) {
         refuse--;
+        failReads = failReadsAfterRefusal;
         return res.status(500).json({ error: "The game is busy" });
     }
     return writeMany(req, res);
+});
+const read = router.routes.POST.get("/api/game/gga/read");
+router.routes.POST.set("/api/game/gga/read", async (req, res) => {
+    if (failReads > 0) {
+        failReads--;
+        return res.status(500).json({ error: "No answer" });
+    }
+    return read(req, res);
 });
 await loadUi(router);
 globalThis.document.body = globalThis.document.createElement("body");
@@ -155,6 +166,13 @@ test("a refused write is said on its switch, and the page shows what the game ho
     assert.equal(fund[0][1], 0);
 });
 
+test("an undo of Resource Fund flags clears the game's bonus total, so the game counts it again", async () => {
+    const { clearCaches } = await importRepo("src/ui/components/views/account/undo.js");
+    fixture.gga.DNSM.h.ResFund_TOT = [[5]];
+    assert.equal(await clearCaches(["ResFund[0][2]"]), true);
+    assert.equal(fixture.gga.DNSM.h.ResFund_TOT, undefined);
+});
+
 test("a recount that fails keeps the save and says the bonuses wait for Stamps", async () => {
     recountFails = true;
     try {
@@ -169,4 +187,25 @@ test("a recount that fails keeps the save and says the bonuses wait for Stamps",
     } finally {
         recountFails = false;
     }
+});
+
+test("a refused write whose read-back fails too says it may have saved, and the switches wait for a Refresh", async () => {
+    // The read before the write answers; the write and the read after it don't.
+    const name = "Starting Iron Investment";
+    refuse = 1;
+    failReadsAfterRefusal = 3;
+    try {
+        await flip(name, !owned(name));
+        await until(() => byClass(rowNamed(name), "is-failed").length, "the error");
+        assert.equal(
+            text(byClass(rowNamed(name), "state-switch__words")[0]),
+            "The game is busy. It may have saved. Refresh."
+        );
+        assert.ok(checkbox(rowNamed(name)).attributes.disabled, "switches wait for a Refresh");
+    } finally {
+        failReads = 0;
+        failReadsAfterRefusal = 0;
+    }
+    await tool("Refresh").listeners.click({ preventDefault() {} });
+    await until(() => !checkbox(rowNamed(name)).attributes.disabled, "the Refresh");
 });

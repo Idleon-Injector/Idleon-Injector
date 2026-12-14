@@ -36,10 +36,12 @@ import {
 const { div } = van.tags;
 // The menu's tabs, drawn as pictures in the game: it names them nowhere in its text.
 const TAB_NAMES = ["Mining", "Choppin", "Fishing", "Catching", "Class"];
+// The tabs the menu opens: its click (_event_STAMPS2) refuses 1 to 3 (popup 187), whose rows are stand-ins.
+const TABS = [0, 4];
 // The cost tiers' list in ResourceFundInfo, after one bonus list per tab.
 const COSTS = 5;
 
-const tabName = (tab) => TAB_NAMES[tab] ?? `Part ${tab + 1}`;
+const tabName = (tab) => TAB_NAMES[tab];
 const keyOf = (tab, row) => `${tab}:${row}`;
 const upgradeWord = (n) => `upgrade${n === 1 ? "" : "s"}`;
 // The menu's line for a bonus: "+{_Base_Mining_Efficiency" with the amount, "+}x_..." with its multiplier (1.05).
@@ -63,12 +65,9 @@ const readSnapshot = async () => {
     const owned = toIndexedArray(unwrapH(rawOwned)).map((flags) => toIndexedArray(unwrapH(flags)));
     if (!fund.length || info.length <= COSTS) throw new Error("The game sent no Resource Fund. Refresh.");
 
-    // A part the game hasn't opened yet is filled with stand-ins that share a name ("More_Ore"): only parts whose names
-    // are all different show, so one the game fills shows without a change here.
-    // ponytail: a name check, not the menu's own lock (a click handler); revisit if a real part repeats a name.
-    const live = fund
-        .map((rows, tab) => ({ tab, rows }))
-        .filter(({ rows }) => rows.length && new Set(rows.map((row) => row?.[0])).size === rows.length);
+    // ponytail: the menu's lock copied as a list; when the game opens another tab, add it to TABS.
+    const live = TABS.map((tab) => ({ tab, rows: fund[tab] ?? [] }));
+    if (live.some(({ rows }) => !rows.length)) throw new Error("The game sent no Resource Fund. Refresh.");
 
     const resources = [...new Set(live.flatMap(({ rows }) => rows.map((row) => String(row[1]))))];
     const items = await readGgaEntries("ItemDefinitionsGET.h", resources, ["displayName"]);
@@ -209,8 +208,16 @@ const ResourceFundTab = () => {
                     });
                     for (const entry of targets) rows.get(entry.key).owned.val = owned;
                 } catch (caught) {
-                    // A write that failed may have landed: the list shows what the game holds now.
-                    if (attempted) await readSnapshot().then(applySnapshot, () => {});
+                    // A write that failed may have landed: the list shows what the game holds now. When that can't
+                    // be read either, the switches wait for a Refresh instead of showing what may be old.
+                    if (!attempted) throw caught;
+                    const read = await readSnapshot()
+                        .then(applySnapshot)
+                        .then(
+                            () => true,
+                            () => (ready.val = false)
+                        );
+                    if (!read) throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
                     throw caught;
                 } finally {
                     busy.val = false;
@@ -291,9 +298,6 @@ export default definePage({
     system: "Resource Fund",
     description: "Which Resource Fund upgrades are owned.",
     keywords: ["Mr Pigibank", "Stamps", "Pigibank"],
-    tabs: [
-        { id: "0", label: "Mining" },
-        { id: "4", label: "Class" },
-    ],
+    tabs: TABS.map((tab) => ({ id: String(tab), label: TAB_NAMES[tab] })),
     component: ResourceFundTab,
 });
