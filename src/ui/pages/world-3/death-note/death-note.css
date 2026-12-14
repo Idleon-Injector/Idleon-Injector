@@ -4,3 +4,9 @@
     font-size: 1rem;
     font-weight: 600;
 }
+
+/* The Celestial Skulls sit in their own short panel over the tabs, a step apart, so the tray speaks only for the kills. */
+.viewport .tabbed-list.dn-skulls {
+    flex: none;
+    margin-bottom: 12px;
+}

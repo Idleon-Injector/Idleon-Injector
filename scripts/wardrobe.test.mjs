@@ -23,6 +23,7 @@ const { captureWardrobe, validateSavedWardrobe } = await importRepo("src/cheats/
 const { foodStackLimits, keychainRoll } = await importRepo("src/cheats/helpers/wardrobe/planner.js");
 const { planPerfectEquipment } = await importRepo("src/cheats/helpers/wardrobe/perfect.js");
 const { arcaneRoll, tempestRoll } = await importRepo("src/cheats/helpers/wardrobe/special.js");
+const { wardrobePresets } = await importRepo("src/cheats/helpers/wardrobe/presets.js");
 
 const read = (name, args = {}) => {
     const result = readComputed("wardrobe", name, [args]);
@@ -109,7 +110,7 @@ test("a saved loadout's plan is unique path writes that land as written and chan
     assert.deepEqual(gga.Cards[2], ["w7b7", "wolfB", "B", "B", "B", "B", "B", "B"]);
     assert.deepEqual(gga.CardPreset[0], gga.Cards[2]);
     assert.deepEqual(gga.PlayerDATABASE.h.Lumi.h.CardEquip, gga.Cards[2]);
-    assert.deepEqual(gga.Cards[3].h, { "{%_Card_Set_7": 30 }, "set 7 at card level 5, x6");
+    assert.deepEqual(gga.Cards[3].h, { "{%_Fight_AFK_Gain_Rate": 30 }, "set 7 at card level 5, x6");
     assert.deepEqual(gga.PlayerDATABASE.h.Lumi.h.CSetEq.h, gga.Cards[3].h);
     assert.deepEqual(gga.Lab[1].slice(0, 3), [3, 4, -1]);
     // Obols: "Keep" keeps, "Blank" empties, a locked slot stays locked.
@@ -260,6 +261,48 @@ test("save current: the loadout worn now comes back as a valid saved loadout tha
     const plan = read("preview", { loadout: { ...captured, name: "Mine" } });
     assert.ok(!plan.writes.some((write) => write.path === "EquipmentOrder[0][1]"), "the worn sword is kept");
     assert.match(plan.notes.join("\n"), /Diabolical Flesh Ripper: class or special-equipment requirement not met/);
+});
+
+// Game v145 put a card set in at place 10 (#491): sets go by bonus key, so a set the game inserts can't shift them.
+test("card sets: saved and predefined loadouts keep their set when the game inserts one before it", () => {
+    reset();
+    gga.Cards[3].h = { "{%_Fight_AFK_Gain_Rate": 12 };
+    const captured = read("capture");
+    assert.equal(captured.version, 2);
+    assert.equal(captured.cardSet, "{%_Fight_AFK_Gain_Rate", "the set's bonus key, not its place");
+    gga.Cards[3].h = { "{%_Not_A_Set": 1 };
+    assert.throws(() => read("capture"), /Current card set is unknown/);
+    reset();
+
+    const lists = gga.CustomLists.h;
+    const [stuff, sets] = [lists.CardStuff, lists.CardSets];
+    lists.CardStuff = [[["Blank", "0", "0"]], ...stuff];
+    lists.CardSets = [["{%_New_Set", "9"], ...sets];
+    try {
+        save(read("preview", { loadout: savedLoadout() }).writes);
+        assert.deepEqual(gga.Cards[3].h, { "{%_Fight_AFK_Gain_Rate": 30 }, "the same set, now at place 8");
+        reset();
+        const plan = read("preview", { loadout: savedLoadout({ cardSet: "{%_Gone_Set" }) });
+        assert.match(plan.notes.join("\n"), /Card set not found in this game version; kept current set\./);
+    } finally {
+        [lists.CardStuff, lists.CardSets] = [stuff, sets];
+        reset();
+    }
+
+    // Version 1 kept the place: from 10 on, a place saved before v145 (its id dates it) is the set one further on.
+    const bossDps = wardrobePresets.find((preset) => preset.cardSetName === "Bosses n Nightmares").cardSet;
+    const old = (cardSet, id = "saved-mxi00000abc") => validateSavedWardrobe(savedLoadout({ version: 1, cardSet, id }));
+    assert.equal(bossDps, "{%_Dmg,_Drop,_and_EXP");
+    assert.equal(old(11).cardSet, bossDps, "Bosses n Nightmares, saved before v145");
+    assert.equal(old(11, "saved-" + Date.UTC(2026, 11, 14).toString(36) + "x").cardSet, "{%_more_Dungeon_Credits");
+    assert.equal(old(10).cardSet, "{%_more_Dungeon_Credits");
+    assert.equal(old(12).cardSet, "{%_Drop_Rate");
+    assert.equal(old(7).cardSet, "{%_Fight_AFK_Gain_Rate", "places below 10 didn't move");
+    assert.equal(old(-1).cardSet, -1);
+    assert.equal(old(11).version, 2);
+    assert.throws(() => old(14), /Invalid saved loadout/, "the empty place after the last set");
+    assert.throws(() => old("11"), /Invalid saved loadout/);
+    assert.throws(() => validateSavedWardrobe(savedLoadout({ cardSet: 7 })), /Invalid saved loadout/);
 });
 
 test("after a loadout lands: wide wardrobestats works the stats out again, then each food stack gets its size", async () => {

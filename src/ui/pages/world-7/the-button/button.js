@@ -49,8 +49,11 @@ const ButtonPage = () => {
         { class: "account-list account-list--tabbed" },
         ListPanel({
             short: true,
-            body: BUTTON_FIELDS.map((field) =>
-                ButtonRow({ field, fieldState: getOrCreateState(fieldStates, field.index), onWrite })
+            // Wrapped, so the list's first-row spacing lands on the wrapper and the first row stays centred.
+            body: div(
+                ...BUTTON_FIELDS.map((field) =>
+                    ButtonRow({ field, fieldState: getOrCreateState(fieldStates, field.index), onWrite })
+                )
             ),
         })
     );
