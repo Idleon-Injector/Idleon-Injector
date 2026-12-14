@@ -99,19 +99,78 @@ test("shift: rows put in or taken out in the middle, with or without a placehold
 });
 
 test("kept code: keeps a code once, and the code before it is the newest other kept one", () => {
-    const a = (name, created_at, expired = false) => ({ name, created_at, expired, run: 1 });
+    const a = (name, created_at, more = {}) => ({
+        name,
+        created_at,
+        expired: false,
+        run: 1,
+        branch: "master",
+        ownRepo: true,
+        ...more,
+    });
     const artifacts = [
         a("game-code-v144-aaaaaaaaaaaa", "2026-12-01T00:00:00Z"),
         a("pr-summary", "2026-12-14T00:00:00Z"),
         a("game-code-v145-bbbbbbbbbbbb", "2026-12-13T21:20:00Z"),
-        a("game-code-v143-cccccccccccc", "2026-12-10T00:00:00Z", true),
+        a("game-code-v143-cccccccccccc", "2026-12-10T00:00:00Z", { expired: true }),
     ];
-    assert.deepEqual(pickKept(artifacts, "game-code-v146-dddddddddddd"), {
+    assert.deepEqual(pickKept(artifacts, "game-code-v146-dddddddddddd", "master"), {
         keep: true,
         previous: artifacts[2],
     });
-    assert.deepEqual(pickKept(artifacts, "game-code-v145-bbbbbbbbbbbb"), { keep: false, previous: artifacts[0] });
+    assert.deepEqual(pickKept(artifacts, "game-code-v145-bbbbbbbbbbbb", "master"), {
+        keep: false,
+        previous: artifacts[0],
+    });
     // An expired copy is gone: keep the code again.
-    assert.equal(pickKept(artifacts, "game-code-v143-cccccccccccc").keep, true);
-    assert.deepEqual(pickKept([], "game-code-v145-bbbbbbbbbbbb"), { keep: true, previous: null });
+    assert.equal(pickKept(artifacts, "game-code-v143-cccccccccccc", "master").keep, true);
+    assert.deepEqual(pickKept([], "game-code-v145-bbbbbbbbbbbb", "master"), { keep: true, previous: null });
+});
+
+test("kept code: copies from another branch or a fork's pull request don't count", () => {
+    const a = (name, created_at, more) => ({
+        name,
+        created_at,
+        expired: false,
+        run: 1,
+        branch: "master",
+        ownRepo: true,
+        ...more,
+    });
+    const real = a("game-code-v145-bbbbbbbbbbbb", "2026-12-13T00:00:00Z", {});
+    const artifacts = [
+        real,
+        a("game-code-v999-ffffffffffff", "2026-12-14T00:00:00Z", { ownRepo: false }),
+        a("game-code-v998-eeeeeeeeeeee", "2026-12-14T01:00:00Z", { branch: "ci/try" }),
+    ];
+    assert.deepEqual(pickKept(artifacts, "game-code-v146-dddddddddddd", "master"), { keep: true, previous: real });
+    assert.equal(pickKept(artifacts, "game-code-v999-ffffffffffff", "master").keep, true);
+});
+
+test("shift: one equal row after a change isn't enough to call it a shift", () => {
+    assert.equal(shiftOf([1, 2, "X"], [1, "X", "Y"]), null);
+});
+
+test("report: an odd monster definition is kept as text instead of stopping the report", () => {
+    const monster = (v) => `d.addNewMonster("Frog",{Name:"Frog",Damages:${v}});`;
+    const { files } = report(`${OLD}\n${monster("1")}`, `${NEW}\n${monster("q.foo")}`, FACTS);
+    assert.match(
+        files["monsters.md"],
+        /\*\*Frog\*\* \(Frog\): Damages: 1 -> \(none\); unreadable: \(none\) -> \{Name:"Frog",Damages:q\.foo\}/
+    );
+});
+
+test("report: a line break between + and + isn't a change; a hooked second definition counts as hooked", () => {
+    assert.match(
+        report(OLD, OLD.replace("return b+1", "return b+ +1"), FACTS).summary,
+        /Hooked functions changed \(1 of 1\)/
+    );
+    assert.match(
+        report(OLD.replace("return b+1", "return b+ +1"), OLD.replace("return b+1", "return b+\n+1"), FACTS).summary,
+        /Hooked functions changed \(0 of 1\)/
+    );
+    const old = `${OLD}\nm._customBlock_Gallery=function(d){return d};`;
+    const second = report(old, old.replace("return d}", "return d+1}"), FACTS);
+    assert.match(second.summary, /Hooked functions changed \(1 of 1\): _customBlock_Gallery#2/);
+    assert.ok(second.files["funcs/_customBlock_Gallery_2.diff"]);
 });

@@ -42,6 +42,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
                   CODE: ${{ steps.watch.outputs.code }}
                   ISSUE: ${{ steps.watch.outputs.issue }}
+                  SOURCE: ${{ inputs.source }}
               run: node scripts/game-update/kept-code.mjs "$CODE" "$RUNNER_TEMP/old"
 
             - name: Keep this version's game code
@@ -78,7 +79,14 @@ jobs:
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
               run: |
                   if [ -n "$REPORT_URL" ]; then
-                      head -c 60000 "$RUNNER_TEMP/report/summary.md" > comment.md
+                      # A comment holds 65536 characters: a longer summary is cut at a whole line.
+                      summary="$RUNNER_TEMP/report/summary.md"
+                      if [ "$(wc -c < "$summary")" -gt 60000 ]; then
+                          head -c 60000 "$summary" | sed '$d' > comment.md
+                          printf '\n(Cut here: the full report has the rest.)\n' >> comment.md
+                      else
+                          cp "$summary" comment.md
+                      fi
                       printf '\nThe full report (functions with diffs, lists, items, monsters, Account Options, gem packs, new strings): %s\n' "$REPORT_URL" >> comment.md
                   else
                       printf 'No change report: no kept code of an older version, or the report failed. See %s, or run `node scripts/game-update/report.mjs <old N.js> <new N.js>` by hand.\n' "$RUN_URL" > comment.md

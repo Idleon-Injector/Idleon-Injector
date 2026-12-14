@@ -19,14 +19,16 @@ const STR = String.raw`"(?:[^"\\\n]|\\[\s\S])*"`;
 const NUM = String.raw`-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?`;
 const literal = (v) => (v[0] === '"' ? decodeString(v.slice(1, -1)) : String(Number(v)));
 
-// The {...} body of the function whose definition starts at `at`.
+// The {...} body of the function whose definition starts at `at`, skipping strings and comments.
 export function functionSourceAt(t, at) {
     const open = t.indexOf("{", at);
     let depth = 0;
     for (let i = open; i < t.length; i++) {
         const c = t[i];
-        if (c === '"' || c === "'") {
+        if (c === '"' || c === "'" || c === "`") {
             for (i++; i < t.length && t[i] !== c; i++) if (t[i] === "\\") i++;
+        } else if (c === "/" && t[i + 1] === "*") {
+            i = t.indexOf("*/", i + 2) + 1;
         } else if (c === "{") depth++;
         else if (c === "}" && --depth === 0) return t.slice(open, i + 1);
     }
@@ -46,8 +48,13 @@ export function definitions(t) {
         last = m.index + m[0].length;
         if (m[1] === "Monster") {
             // addNewMonster("key",{Name:"...",...,Type:G.MONSTER_TYPE}): an object literal after the key.
-            const obj = functionSourceAt(t, last - 1).replace(/[\w$]{1,3}\.([A-Z_]+)\b/g, '"$1"');
-            out.monsters.set(m[2], vm.runInNewContext(`(${obj})`, Object.create(null), { timeout: 1000 }));
+            // A definition that isn't plain literals is kept as its text, so one odd monster doesn't stop the report.
+            const obj = (functionSourceAt(t, last - 1) ?? "").replace(/[\w$]{1,3}\.([A-Z_]+)\b/g, '"$1"');
+            try {
+                out.monsters.set(m[2], vm.runInNewContext(`(${obj})`, Object.create(null), { timeout: 1000 }));
+            } catch {
+                out.monsters.set(m[2], { Name: m[2], unreadable: obj.slice(0, 300) });
+            }
             continue;
         }
         const fields = { _kind: m[1] };
@@ -117,12 +124,13 @@ export function diffMaps(a, b) {
     return { added, removed, changed };
 }
 
-// Function code normalised the way game-names.mjs fingerprint does: short identifiers (the minifier's names) become _,
-// and a line break becomes a space only between two word characters. split() puts one statement per line for a diff.
+// Function code with the minifier's noise taken out, like game-names.mjs fingerprint: short identifiers become _ (here
+// keywords like "if" stay, so the diffs read better), and a line break becomes a space only where the code needs one
+// (between two word characters, "+ +" or "- -"). split() puts one statement per line for a diff.
 export const normal = (src) =>
     src
         .replace(/\s*\n\s*/g, "\uE000")
-        .replace(/(?<=[\w$])\uE000(?=[\w$])/g, " ")
+        .replace(/(?<=[\w$])\uE000(?=[\w$])|(?<=\+)\uE000(?=\+)|(?<=-)\uE000(?=-)/g, " ")
         .replace(/\uE000/g, "")
         .replace(/(?<![.\w$])(?!(?:if|for|var|new|do|in|try|let)(?![\w$]))[A-Za-z_$][\w$]{0,2}(?![\w$])/g, "_");
 export const split = (src) =>

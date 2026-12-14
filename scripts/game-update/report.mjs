@@ -46,7 +46,8 @@ export function shiftOf(a, b) {
             [b, a, -1],
         ]) {
             const rest = Math.min(from.length - at, to.length - at - k);
-            if (rest >= 1 && same(from.slice(at, at + rest), to.slice(at + k, at + k + rest)))
+            // Two rows at least: one equal row after a change is as likely a changed row plus one at the end.
+            if (rest >= 2 && same(from.slice(at, at + rest), to.slice(at + k, at + k + rest)))
                 return { at, k: sign * k };
         }
     }
@@ -232,7 +233,7 @@ export function report(o, n, facts, { steam = null, oldName = "old", newName = "
     const changedF = [...fO.keys()].filter((k) => fN.has(k) && L.normal(fO.get(k)) !== L.normal(fN.get(k)));
     const addedF = [...fN.keys()].filter((k) => !fO.has(k));
     const removedF = [...fO.keys()].filter((k) => !fN.has(k));
-    const changedHooked = changedF.filter((k) => hooked.has(k));
+    const changedHooked = changedF.filter((k) => hooked.has(k.split("#")[0]));
     const pinnedOff = [...hooked].filter(
         (f) => facts.pinned.fingerprints[f] !== null && fingerprint(n, f) !== facts.pinned.fingerprints[f]
     );
