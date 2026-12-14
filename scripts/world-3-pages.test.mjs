@@ -425,14 +425,15 @@ test("Death Note: the skulls show capped at the Death Note mobs, with the Crysta
     assert.ok(buttonIn(row, "Max"), "a capped value has Max");
 });
 
-test("Death Note: a typed skull count saves, starts its Crystal Skulls at 0 and names the next skull's mob", async () => {
+test("Death Note: a typed skull count saves, starts its Crystal Skulls at 0 and lets the game work out the next mob", async () => {
     setSkulls(3, 2);
+    gga.DNSM.h.CelSkl_T = "mob3";
     const { row } = await openSkulls();
     await typeAndEnter(row, 12);
     assert.match(classes(byClass(row, "save-state")[0]), /save-state--success/);
     assert.equal(gga.OptionsListAccount[670], 12);
     assert.equal(gga.OptionsListAccount[671], 0);
-    assert.equal(gga.DNSM.h.CelSkl_T, "mob12", "skull 12 targets the 13th mob, counting from 0");
+    assert.ok(!("CelSkl_T" in gga.DNSM.h), "the game works out the next skull's mob again once its copy is gone");
     assert.equal(skullNote(row), "Crystal Skulls · 0 of 15");
 });
 
@@ -441,7 +442,6 @@ test("Death Note: Max fills the skulls to the mobs' count, past which there's no
     const { row } = await openSkulls();
     click(buttonIn(row, "Max"));
     await until(() => gga.OptionsListAccount[670] === 28, "Max to save");
-    assert.equal(gga.DNSM.h.CelSkl_T, "Nah");
     // Its line stays, empty, so the name doesn't move.
     await until(() => skullNote(row) === "\u00a0", "the progress to go once the skulls run out");
 });
@@ -466,6 +466,31 @@ test("Death Note: the same count the game holds keeps its Crystal Skulls", async
     row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
     await until(() => skullNote(row) === "Crystal Skulls · 5 of 8", "the game's Crystal Skulls to show");
     assert.equal(gga.OptionsListAccount[671], 5);
+});
+
+test("Death Note: trying again after the count saved but the old mob stayed clears the mob", async () => {
+    setSkulls(3, 2);
+    const { row } = await openSkulls();
+    setSkulls(12, 0); // the try before saved the count, and the old mob stayed
+    gga.DNSM.h.CelSkl_T = "mob3";
+    const [input] = elements(row).filter((node) => node.nodeName === "input");
+    input.value = "12";
+    input.listeners.input({ target: input });
+    row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    await until(() => skullNote(row) === "Crystal Skulls · 0 of 15", "the game's count to show");
+    assert.ok(!("CelSkl_T" in gga.DNSM.h), "the old mob goes");
+    assert.equal(gga.OptionsListAccount[670], 12);
+});
+
+test("Death Note: Undo of a skull save puts the count and Crystal Skulls back and clears the mob again", async () => {
+    setSkulls(3, 2);
+    const { row } = await openSkulls();
+    await typeAndEnter(row, 12);
+    assert.match(classes(byClass(row, "save-state")[0]), /save-state--success/);
+    gga.DNSM.h.CelSkl_T = "mob12"; // the game worked out the new mob meanwhile
+    await byClass(row, "save-state__undo")[0].listeners.click({});
+    await until(() => gga.OptionsListAccount[670] === 3 && !("CelSkl_T" in gga.DNSM.h), "the undo to land");
+    assert.equal(gga.OptionsListAccount[671], 2);
 });
 
 test("Death Note: a refused skull save says so on the row and shows what the game holds", async () => {

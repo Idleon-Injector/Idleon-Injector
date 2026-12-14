@@ -17,7 +17,8 @@
  * Celestial Skulls:
  *   gga.OptionsListAccount[670]                 - skulls claimed; skull N targets the N-th Death Note mob
  *   gga.OptionsListAccount[671]                 - Crystal Skulls found toward the next skull
- *   gga.DNSM.h.CelSkl_T                         - the mob the next skull targets, "Nah" once they run out
+ *   gga.DNSM.h.CelSkl_T                         - the mob the next skull targets, "Nah" once they run out; the game
+ *                                                 works it out again from [670] whenever it's missing
  *
  * The game's pages are tabs: Minibosses, then World 1 to World 7. A world's mob opens its characters' kills in place
  * under its row (one open at a time); minibosses are account-wide kill counts. The skulls sit in a short panel above.
@@ -25,7 +26,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readGgaEntries } from "../../../services/api.js";
+import { deleteGga, gga, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
@@ -61,6 +62,7 @@ const DN_SUBTABS = [
 
 const SKULLS_PATH = "OptionsListAccount[670]";
 const CRYSTAL_SKULLS_PATH = "OptionsListAccount[671]";
+const SKULL_TARGET_PATH = "DNSM.h.CelSkl_T";
 // The game's Celestial_SkullsReq: the Crystal Skulls the next skull needs.
 const crystalSkullsNeeded = (skulls) => 1 + skulls + 2 * Math.floor(skulls / 10);
 // An account option the game hasn't used yet holds 0 or "".
@@ -273,10 +275,10 @@ const buildStaticMeta = async () => {
         mobIndex,
     }));
 
-    // Every mob of every Death Note group in the game's order, the way the game counts them for the skulls' targets.
-    const skullTargets = deathNoteGroups.flatMap((group) => toIndexedArray(group ?? []).map(String));
+    // One skull per entry of every Death Note group, blanks included: the game's Celestial_TargetName counts them so.
+    const skullCount = deathNoteGroups.reduce((sum, group) => sum + toIndexedArray(group ?? []).length, 0);
 
-    return { worlds, skullTargets };
+    return { worlds, skullCount };
 };
 
 const DeathNoteTab = () => {
@@ -302,27 +304,38 @@ const DeathNoteTab = () => {
         },
         write: async (next) => {
             const [before, crystal] = (await Promise.all([gga(SKULLS_PATH), gga(CRYSTAL_SKULLS_PATH)])).map(readCount);
-            // The game already holds it (the player claimed skulls since the read): the panel shows what it holds.
-            if (before === next) {
-                skulls.val = before;
-                crystalSkulls.val = crystal;
-                return { cancelled: true };
-            }
+            let failed = null;
             try {
-                await writeManyVerified([
-                    { path: SKULLS_PATH, value: next },
-                    // A new skull count starts its Crystal Skulls at 0, as claiming a skull does in game.
-                    { path: CRYSTAL_SKULLS_PATH, value: 0 },
-                    // The game works out the next skull's mob only when a skull is claimed, so it learns it here.
-                    { path: "DNSM.h.CelSkl_T", value: staticMeta.skullTargets[next] ?? "Nah" },
-                ]);
+                // The game already holds it (the player claimed skulls since the read, or a try before saved it).
+                if (before !== next) {
+                    await writeManyVerified([
+                        { path: SKULLS_PATH, value: next },
+                        // A new skull count starts its Crystal Skulls at 0, as claiming a skull does in game.
+                        { path: CRYSTAL_SKULLS_PATH, value: 0 },
+                    ]);
+                }
             } catch (caught) {
+                failed = caught;
+            }
+            // The game works out the next skull's mob from the count whenever its copy is gone, so it goes after
+            // every try: whatever count the game holds now, its mob follows, and Undo puts it back the same way.
+            const targetCleared = await deleteGga(SKULL_TARGET_PATH).then(
+                () => true,
+                () => false
+            );
+            if (failed) {
                 // Part of it may have saved: the panel shows what the game holds now.
                 const now = await Promise.all([gga(SKULLS_PATH), gga(CRYSTAL_SKULLS_PATH)])
                     .then((values) => values.map(readCount))
                     .catch(() => null);
                 if (now) [skulls.val, crystalSkulls.val] = now;
-                throw caught;
+                throw failed;
+            }
+            if (!targetCleared) throw new Error("Couldn't set the next skull's mob. Try again.");
+            if (before === next) {
+                skulls.val = before;
+                crystalSkulls.val = crystal;
+                return { cancelled: true };
             }
             crystalSkulls.val = 0;
             return next;
@@ -387,7 +400,7 @@ const DeathNoteTab = () => {
                 ]);
             skulls.val = readCount(rawSkulls);
             crystalSkulls.val = readCount(rawCrystalSkulls);
-            skullCap.val = staticMeta.skullTargets.length;
+            skullCap.val = staticMeta.skullCount;
 
             const currentPlayerName = String(currentPlayer ?? "");
             const hasRealCurrentPlayer = !SENTINEL_PLAYER_NAMES.has(currentPlayerName);

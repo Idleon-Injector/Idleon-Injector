@@ -71,6 +71,7 @@ const CACHES = [
     [/^OptionsListAccount\[319\]$|^Summon\[1\](\[|$)/, "DNSM.h.SummWinBonus"],
     [/^Grimoire(\[|$)/, "DNSM.h.GrimoireTotLV"],
     [/^MapBon(\[|$)/, "DNSM.h.ArcMultBon"],
+    [/^OptionsListAccount\[670\]$/, "DNSM.h.CelSkl_T"],
 ];
 // Resolves to false when the game didn't clear one: the values are back by then, so that is a warning, not a
 // failure, and nothing is tried again (a Refresh reads the totals the game holds).
