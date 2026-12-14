@@ -385,6 +385,7 @@ const GITHUB = {
 // One watch run: report a game version, and each version of its code that breaks something, once. A version or code id
 // already in a "Game update" issue title (open or closed) is skipped. A version older than the pinned one can be a stale
 // copy from a cache, so it's downloaded again; still older, the game went back a version, and that's reported once.
+// Returns the code it checked and the issue it opened (its URL), if any.
 export async function watch({ names, pinned, source, load = loadGame, github = GITHUB, log = console.log }) {
     const pinnedVersion = pinned.game?.version ?? null;
     const older = ({ meta }) => meta.version !== null && pinnedVersion !== null && meta.version < pinnedVersion;
@@ -395,13 +396,21 @@ export async function watch({ names, pinned, source, load = loadGame, github = G
     }
     const { text, meta } = got;
     const issue = watchIssue(compare(names, pinned, text), meta, names, pinnedVersion);
-    if (!issue) return log(`The game's code (v${meta.version}, ${meta.sha256.slice(0, 12)}) matches the pinned build.`);
+    if (!issue) {
+        log(`The game's code (v${meta.version}, ${meta.sha256.slice(0, 12)}) matches the pinned build.`);
+        return { text, meta };
+    }
     const reported = github
         .issueTitles()
         .filter((t) => t.startsWith("Game update"))
         .some((t) => t.includes(`(${issue.id})`) || (issue.version !== null && t.includes(` v${issue.version} `)));
-    if (reported) return log(`Already reported: ${issue.version === null ? "" : `v${issue.version} `}${issue.id}`);
-    log(`Opened ${github.openIssue(issue)}`);
+    if (reported) {
+        log(`Already reported: ${issue.version === null ? "" : `v${issue.version} `}${issue.id}`);
+        return { text, meta };
+    }
+    const opened = github.openIssue(issue);
+    log(`Opened ${opened}`);
+    return { text, meta, opened };
 }
 
 const where = (names, n) => [...names.get(n)].join(", ");
@@ -420,7 +429,18 @@ async function main([command = "check", source]) {
         return 0;
     }
     if (command === "watch") {
-        await watch({ names, pinned: readPinned(), source: source ?? (await findWebGameUrl()) });
+        const { text, meta, opened } = await watch({
+            names,
+            pinned: readPinned(),
+            source: source ?? (await findWebGameUrl()),
+        });
+        // In the workflow: keep the code for the change report and the next update, and tell the next steps.
+        if (process.env.GAME_CODE_DIR) {
+            const code = `game-code-v${meta.version ?? "unknown"}-${meta.sha256.slice(0, 12)}`;
+            fs.mkdirSync(process.env.GAME_CODE_DIR, { recursive: true });
+            fs.writeFileSync(path.join(process.env.GAME_CODE_DIR, `${code}.js`), text);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `code=${code}\nissue=${opened ?? ""}\n`);
+        }
         return 0;
     }
     if (command === "update") {

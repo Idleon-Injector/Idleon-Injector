@@ -26,11 +26,64 @@ jobs:
                   node-version-file: .nvmrc
 
             # Opens one issue per new game version, and one per version of the code that breaks a name or changes a hooked function.
+            # Saves the code it checked in GAME_CODE_DIR and outputs its name (code) and the issue it opened (issue).
             - name: Compare the game's code with the pinned names
+              id: watch
               env:
                   GH_TOKEN: ${{ github.token }}
                   SOURCE: ${{ inputs.source }}
+                  GAME_CODE_DIR: ${{ runner.temp }}/game
               run: node scripts/game-names.mjs watch $SOURCE
+
+            # The old code for the report can't be downloaded once the game updates, so every version's code is kept.
+            - name: Find the kept game code
+              id: kept
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  CODE: ${{ steps.watch.outputs.code }}
+                  ISSUE: ${{ steps.watch.outputs.issue }}
+              run: node scripts/game-update/kept-code.mjs "$CODE" "$RUNNER_TEMP/old"
+
+            - name: Keep this version's game code
+              if: steps.kept.outputs.keep == 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: ${{ steps.watch.outputs.code }}
+                  path: ${{ runner.temp }}/game/${{ steps.watch.outputs.code }}.js
+                  retention-days: 90
+
+            - name: Write the change report
+              if: steps.watch.outputs.issue != '' && steps.kept.outputs.old != ''
+              env:
+                  OLD: ${{ steps.kept.outputs.old }}
+                  CODE: ${{ steps.watch.outputs.code }}
+              run: node scripts/game-update/report.mjs "$OLD" "$RUNNER_TEMP/game/$CODE.js" "$RUNNER_TEMP/report"
+
+            - name: Upload the change report
+              id: report
+              if: steps.watch.outputs.issue != '' && steps.kept.outputs.old != ''
+              uses: actions/upload-artifact@v7
+              with:
+                  name: game-update-report-${{ steps.watch.outputs.code }}
+                  path: ${{ runner.temp }}/report
+                  retention-days: 90
+
+            # Also when the report failed or had no old code, so the issue says why it has no report.
+            - name: Post the report on the issue
+              if: always() && steps.watch.outputs.issue != ''
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  ISSUE: ${{ steps.watch.outputs.issue }}
+                  REPORT_URL: ${{ steps.report.outputs.artifact-url }}
+                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+              run: |
+                  if [ -n "$REPORT_URL" ]; then
+                      head -c 60000 "$RUNNER_TEMP/report/summary.md" > comment.md
+                      printf '\nThe full report (functions with diffs, lists, items, monsters, Account Options, gem packs, new strings): %s\n' "$REPORT_URL" >> comment.md
+                  else
+                      printf 'No change report: no kept code of an older version, or the report failed. See %s, or run `node scripts/game-update/report.mjs <old N.js> <new N.js>` by hand.\n' "$RUN_URL" > comment.md
+                  fi
+                  gh issue comment "$ISSUE" --body-file comment.md
 
             # GitHub switches off scheduled workflows after 60 days without repo activity; enabling resets that timer.
             - name: Keep the schedule on
