@@ -237,3 +237,53 @@ test("the save check names a run of the same problem once, and the character in 
     assert.match(text, /! CauldronInfo\[4\]\[1…86\] \(86 values\) is 20 \(Vials go up to 13\)/);
     assert.doesNotMatch(text, /… \d+ more/, "a run's values aren't counted as more");
 });
+
+test("a name at the end of a long error or command is taken out whole, not cut first", () => {
+    // A long user folder shrinks to <user>, which pulls a cut name into the part the report shows.
+    report.noteGameError(`C:\\Users\\${"u".repeat(20)}\\${"x".repeat(265)} Bobby did it`);
+    report.noteCommand(`/home/${"u".repeat(20)}/${"y".repeat(268)} Bobby`);
+    const text = report.buildReport(base({ errors: report.gameErrors(), commands: report.commandsRun() }));
+    assert.ok(!/bobb/i.test(text));
+});
+
+test("a removed problem line counts all the values it stood for", () => {
+    const problems = Array.from({ length: 60 }, (_, i) => ({
+        path: `OptionsListAccount[${i}] ${"z".repeat(200)}`,
+        what: "is NaN",
+        limit: "",
+        count: 10,
+    }));
+    const text = report.buildReport(base({ game: { ...base().game, problems, total: 600 } }));
+    const listed = text.match(/^! /gm).length;
+    assert.ok(listed < 60);
+    assert.match(text, new RegExp(`… ${600 - listed * 10} more`));
+});
+
+test("after the game closes, names from the last readable report are still taken out, or the free text stays out", async () => {
+    const { setupSupportRoutes } = require("../src/modules/server/routes/support");
+    report.noteCommand("chng PlayerDATABASE.h.Bobby");
+    report.noteGameError("TypeError at Bobby");
+    let check = {
+        value: { gameVersion: 145, character: "Bobby", players: ["Bobby"], guild: null, problems: [], total: 0 },
+    };
+    const gameBridge = {
+        callHelper: async (name) => (name === "checkSave" ? check : { error: { text: "The game closed." } }),
+    };
+    const config = { injectorConfig: {}, startupCheats: [], cheatConfig: {}, defaultConfig: {} };
+    const handlers = [];
+    for (let i = 0; i < 2; i++) setupSupportRoutes({ get: (route, fn) => handlers.push(fn) }, gameBridge, config, []);
+    const ask = async (handler) => {
+        let body;
+        await handler({}, { json: (value) => (body = value), status: () => ({ json: (value) => (body = value) }) });
+        return body.text;
+    };
+    await ask(handlers[0]);
+    check = { error: { text: "The game closed." } };
+    const remembered = await ask(handlers[0]);
+    assert.ok(!remembered.includes("Bobby"));
+    assert.match(remembered, /chng PlayerDATABASE\.h\.Character 1/);
+    const never = await ask(handlers[1]);
+    assert.ok(!never.includes("Bobby"));
+    assert.match(never, /## Red errors from the game\nHidden while the game can't be read\./);
+    assert.match(never, /## Commands run this session\nHidden while the game can't be read\./);
+});

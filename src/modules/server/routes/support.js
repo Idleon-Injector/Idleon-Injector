@@ -53,9 +53,13 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
         return { keys, at: copy.time };
     };
 
+    // The names the last readable check gave, so a report made after the game closed still takes them out.
+    let known = null;
+
     app.get("/api/support-report", async (req, res) => {
         try {
             const game = await helper("checkSave").catch((error) => ({ error: error.message }));
+            if (!game.error) known = { players: game.players, guild: game.guild };
             const states = await helper("cheatStateList").catch((error) => ({ error: error.message }));
             const saveKeys = game.error
                 ? { none: "Couldn't read the save." }
@@ -68,6 +72,7 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
                 target: (config.injectorConfig.target || "steam").toLowerCase(),
                 user: userName(),
                 game,
+                known,
                 errors: gameErrors(),
                 cheatsOn: states.error ? [] : cheatsOn(states),
                 cheatsOnError: states.error ? `Couldn't read: ${states.error}` : undefined,

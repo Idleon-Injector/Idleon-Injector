@@ -18,7 +18,8 @@ const commands = []; // oldest first: { time, action }
 
 /** A red error from the game's console; the same one again moves to the end and counts. */
 function noteGameError(text, frame = "") {
-    text = String(text).split("\n")[0].slice(0, LINE);
+    // Whole: the report cuts each line after it takes names out, so a name never ends up half cut and unmatched.
+    text = String(text).split("\n")[0];
     const at = errors.findIndex((error) => error.text === text && error.frame === frame);
     const error = at < 0 ? { text, frame, count: 0 } : errors.splice(at, 1)[0];
     error.time = Date.now();
@@ -30,7 +31,7 @@ function noteGameError(text, frame = "") {
 /** A cheat command run from the console window or the menu; `on` when the menu set a switch rather than flipped it. */
 function noteCommand(action, on) {
     const set = typeof on === "boolean" ? (on ? " (on)" : " (off)") : "";
-    commands.push({ time: Date.now(), action: String(action).slice(0, LINE) + set });
+    commands.push({ time: Date.now(), action: String(action) + set });
     if (commands.length > KEPT) commands.shift();
 }
 
@@ -109,8 +110,12 @@ function changeLine(action, characterOf) {
  */
 function buildReport(data) {
     const { game, user = "" } = data;
-    const scrub = scrubber({ players: game?.players, guild: game?.guild, user });
-    const players = game?.players ?? [];
+    // Names from the last report that could read the game, when this one can't (routes/support.js keeps them).
+    const names = game?.players ? game : data.known;
+    const scrub = scrubber({ players: names?.players, guild: names?.guild, user });
+    const players = names?.players ?? [];
+    // Without any names to take out, the free text parts stay out of the report.
+    const hidden = names ? null : "Hidden while the game can't be read.";
     const characterOf = (name) => (name && players.includes(name) ? `Character ${players.indexOf(name) + 1}` : "");
 
     const at = players.indexOf(game?.character);
@@ -134,18 +139,20 @@ function buildReport(data) {
             items: problems,
             // A problem can stand for a run of values (checkSave's count).
             more: game?.error ? 0 : game.total - game.problems.reduce((n, p) => n + (p.count ?? 1), 0),
+            weights: game?.error ? [] : game.problems.map((p) => p.count ?? 1),
             empty: "None found.",
         },
         {
             title: "Red errors from the game",
-            items: data.errors
+            n: hidden ? false : undefined,
+            items: (hidden ? [] : data.errors)
                 .slice()
                 .reverse()
                 .map(
                     (e) =>
                         `${clock(e.time)} ${e.text}${e.count > 1 ? ` (${e.count} times)` : ""}${e.frame ? `\n    at ${e.frame}` : ""}`
                 ),
-            empty: "None since start.",
+            empty: hidden ?? "None since start.",
         },
         { title: "Cheats on", items: data.cheatsOn, join: ", ", empty: data.cheatsOnError ?? "None." },
         { title: "Startup cheats", items: data.startup, join: ", ", empty: "None." },
@@ -161,11 +168,12 @@ function buildReport(data) {
         },
         {
             title: "Commands run this session",
-            items: data.commands
+            n: hidden ? false : undefined,
+            items: (hidden ? [] : data.commands)
                 .slice()
                 .reverse()
                 .map((c) => `${hhmm(c.time)} ${c.action}`),
-            empty: "None.",
+            empty: hidden ?? "None.",
         },
         {
             title: "Changed since the last cloud save",
@@ -199,7 +207,8 @@ function buildReport(data) {
             const section = sections[i];
             while (section.items.length > floor && text.length > LIMIT) {
                 section.items.pop();
-                section.more++;
+                // A problem line can stand for a run of values.
+                section.more += section.weights?.[section.items.length] ?? 1;
                 text = render();
             }
         }
