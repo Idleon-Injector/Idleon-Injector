@@ -42,7 +42,6 @@ const TABS = [0, 4];
 const COSTS = 5;
 
 const tabName = (tab) => TAB_NAMES[tab];
-const keyOf = (tab, row) => `${tab}:${row}`;
 const upgradeWord = (n) => `upgrade${n === 1 ? "" : "s"}`;
 // The menu's line for a bonus: "+{_Base_Mining_Efficiency" with the amount, "+}x_..." with its multiplier (1.05).
 const bonusLine = (line, amount) =>
@@ -51,8 +50,6 @@ const bonusLine = (line, amount) =>
             .replace("{", amount.toLocaleString("en-US"))
             .replace("}", (1 + amount / 100).toFixed(2))
     );
-// Ores are named "Copper Ore" as items; the note says the ore ("10 Copper"), as the upgrades' own names do.
-const resourceName = (raw, id) => cleanName(raw, id).replace(/ Ore$/, "");
 
 const readSnapshot = async () => {
     const [rawFund, rawInfo, rawOwned] = await Promise.all([
@@ -90,10 +87,11 @@ const readSnapshot = async () => {
             return {
                 tab,
                 row: index,
-                key: keyOf(tab, index),
+                key: `${tab}:${index}`,
                 name: cleanName(name),
                 bonus: bonusLine(line, Number(amount)),
-                cost: `${formatNumber(cost)} ${resourceName(unwrapH(items[resource])?.displayName, resource)}`,
+                // Ores are named "Copper Ore" as items; the note says the ore ("10 Copper"), as the names do.
+                cost: `${formatNumber(cost)} ${cleanName(unwrapH(items[resource])?.displayName, resource).replace(/ Ore$/, "")}`,
             };
         }),
     }));
