@@ -71,6 +71,7 @@ const CACHES = [
     [/^OptionsListAccount\[319\]$|^Summon\[1\](\[|$)/, "DNSM.h.SummWinBonus"],
     [/^Grimoire(\[|$)/, "DNSM.h.GrimoireTotLV"],
     [/^MapBon(\[|$)/, "DNSM.h.ArcMultBon"],
+    [/^OptionsListAccount\[670\]$/, "DNSM.h.CelSkl_T"],
     // Stuff2("ResFund_BonTOT") counts the bonuses again when this is gone.
     [/^ResFund(\[|$)/, "DNSM.h.ResFund_TOT"],
 ];

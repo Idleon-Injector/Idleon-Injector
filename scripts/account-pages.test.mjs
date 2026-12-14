@@ -215,6 +215,40 @@ test("card search: a refused All to says why on the tray's line, and the next pr
     await until(() => trayLine(root) === "All 2 cards in Blunder Hills", "the retry to clear it");
 });
 
+// Game v145 put Extreme Resources in at region 10 (#491): a region goes by its first card picture's letter, not its place.
+test("card regions: a region the game puts in shifts no names, and one the page doesn't know shows in Other cards", async () => {
+    const lists = gga.CustomLists.h;
+    const stuff = lists.CardStuff;
+    lists.CardStuff = [
+        [
+            ["mob90", "Q0", "5"],
+            ["mob91", "Q1", "5"],
+            ["mob92", "Q2", "5"],
+        ],
+        ...stuff,
+    ];
+    gga.Cards[0].h.mob90 = 3;
+    try {
+        const root = await openPage(CARDS);
+        const parts = elements(root).filter((node) => node.attributes.role === "group");
+        assert.deepEqual(
+            parts.map((node) => node.attributes["aria-label"]),
+            [
+                ...["Blunder Hills", "Yum-Yum Desert", "Easy Resources", "Medium Resources", "Frostbite Tundra"],
+                ...["Hard Resources", "Hyperion Nebula", "Smolderin' Plateau", "Spirited Valley", "Shimmerfin Deep"],
+                ...["Extreme Resources", "Dungeons", "Bosses and Nightmares", "Events", "Other cards"],
+            ]
+        );
+        assert.equal(trayLine(root), "All 2 cards in Blunder Hills", "not the unknown region's 3");
+        const part = (name) => parts.find((node) => node.attributes["aria-label"] === name);
+        await until(() => byClass(part("Events"), "account-row").length === 2, "the last region's cards under Events");
+        assert.match(text(part("Other cards")), /mob90/, "the unknown region's card the account has");
+    } finally {
+        lists.CardStuff = stuff;
+        delete gga.Cards[0].h.mob90;
+    }
+});
+
 const BUNDLES = "src/ui/pages/account/bundles/bundles.js";
 // A bundle is a switch: on is owned. A flip buys it (on) or marks it not received (off).
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");

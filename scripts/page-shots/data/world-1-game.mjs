@@ -3131,3 +3131,80 @@ export const BRIBES = [
         "41&0",
     ],
 ];
+
+// The Ore Munchers' foods (cList.OreMunch, game v145): [name, cost, cost growth, bonus per level, the menu's line].
+export const ORE_MUNCH = [
+    [
+        ["Sparkie_Bites", "100", "1.15", "5", "Multiplies_your_Mining_EXP_Gain_by_}x"],
+        ["Sizzling_Sparkie_Skewers", "500", "1.15", "1", "All_Ore_Munchers_gain_$_EXP_per_AFK_Hour_claimed!"],
+        ["Sparkie_Roast_with_Gravy", "2500", "1.17", "5", "Boosts_your_Artifact_Find_Chance_in_Sailing_by_}x"],
+        ["Smoked_Flintil_Rib_Platter", "1000", "1.10", "3", "Increases_your_Equinox_Bar_Fill_Rate_in_World_3_by_+{%"],
+        ["Flintil_Brisket_with_Gravy", "5000", "1.12", "10", "Multiplies_your_Bit_Gain_in_Gaming_by_}x"],
+    ],
+    [
+        ["Lunarite_Cheese_Chunks", "100", "1.15", "10", "Boosts_your_total_Mining_Efficiency_by_}x"],
+        ["Toasted_Lunarite_Dumplings", "500", "41.2", "1", "Each_Ore_Muncher_Rank_reduces_their_Feed_Cost_by_+$%"],
+        ["Lunarite_Pizza_with_Extra_Zs", "2500", "1.12", "10", "Boosts_your_total_Spelunking_POW_by_}x"],
+        ["Buttery_Celestium_Croissants", "1000", "1.18", "5", "Boosts_your_Research_EXP_Gain_by_+{%"],
+        [
+            "Celestium_Breakfast_Buffet",
+            "5000",
+            "1.14",
+            "20",
+            "Boosts_currency_gain_for_DB,_WW,_and_AC_Masterclasses_by_}x",
+        ],
+    ],
+    [
+        ["Faberge_Eggwhites", "100", "1.15", "10", "Multiplies_your_Mining_EXP_Gain_by_}x"],
+        ["Deviled_Faberge_Eggs", "500", "1.15", "2", "Boosts_the_EXP_Gain_for_all_Ore_Munchers_by_+{%"],
+        ["Faberge_Omelet_with_Hash_Greys", "2500", "1.13", "25", "Boosts_Ninja_Stealth_in_Sneaking_by_}x"],
+        [
+            "Extra-Rare_Vampirium_Steak_Platter",
+            "1000",
+            "1.18",
+            "10",
+            "Boosts_Cooking_Mastery_EXP_Gain_in_Cooking_by_}x",
+        ],
+        [
+            "Vampirium_Prime_Rib_with_Blood_Sauce_on_the_Side",
+            "5000",
+            "1.16",
+            "5",
+            "Boosts_Minehead_Currency_Gain_in_Research_by_}x",
+        ],
+    ],
+    [
+        ["Glausse_Cookie_Clusters", "100", "1.15", "15", "Boosts_your_total_Mining_Efficiency_by_}x"],
+        ["Glazed_Glausse_Donuts", "500", "1.20", "2", "Reduces_the_Feed_Cost_of_all_Ore_Munchers_by_}x"],
+        ["Glausse_Pancakes_with_Maple_Syrup", "2500", "1.16", "5", "Boosts_Sushi_Bucks_Gain_in_Research_by_}x"],
+        ["Garf-Style_Evermere_Lasagna", "1000", "1.13", "10", "Boosts_all_Essence_Gain_in_Summoning_by_}x"],
+        [
+            "Evermere_Pasta_Buffet_with_Garlic_Bread",
+            "5000",
+            "1.50",
+            "1",
+            "Boosts_Hour_Lumi_Gains_in_the_Menagerie_by_}x",
+        ],
+    ],
+    [
+        ["Molt_Nuggets", "100", "1.15", "20", "Multiplies_your_Mining_EXP_Gain_by_}x"],
+        ["Extra_Spicy_Molt_Wings", "500", "1.15", "5", "Boosts_the_EXP_Gain_for_all_Ore_Munchers_by_+{%"],
+        ["Molt_Melt_with_Grilled_Onions", "2500", "1.08", "15", "Boosts_Orion,_Poppy,_and_Bubba_currency_gains_by_}x"],
+        ["Triple_Layer_Bauble_Cake", "1000", "1.14", "5", "Boosts_Jelly_Operator_Bloodcell_gain_in_Research_by_}x"],
+        ["Bauble_Brownie_Sundae_with_Sprinkles", "5000", "1.15", "0", "Munch_munch_munch..._hmmm?"],
+    ],
+    [
+        ["Gemerald_Gummies", "100", "1.15", "25", "Boosts_your_total_Mining_Efficiency_by_}x"],
+        ["Crispy_Gemerald_Spring_Rolls", "500", "1.20", "5", "Reduces_the_Feed_Cost_of_all_Ore_Munchers_by_}x"],
+        ["Gemerald_Pesto_Pasta_with_Chicken", "2500", "1.15", "0", "Munch_munch_munch..._hmmm?"],
+        ["Honey_Glazed_Topazium_Ham", "1000", "1.15", "0", "Munch_munch_munch..._hmmm?"],
+        ["Topazium_Roast_with_24_Carat_Gold_Shavings", "5000", "1.15", "0", "Munch_munch_munch..._hmmm?"],
+    ],
+    [
+        ["Quartz_Crackers", "100", "1.15", "30", "Boosts_your_total_Mining_Efficiency_by_}x"],
+        ["Sugar_Coated_Quartz_Pretzels", "500", "1.15", "10", "Boosts_the_EXP_Gain_for_all_Ore_Munchers_by_+{%"],
+        ["Quartz_Quiche_with_Triple_Bypass_Bacon", "2500", "1.15", "0", "Munch_munch_munch..._hmmm?"],
+        ["Double_Stacked_Behemoure_Burgers", "1000", "1.15", "0", "Munch_munch_munch..._hmmm?"],
+        ["Behemoure_Barbecue_Buffet", "5000", "1.15", "0", "Munch_munch_munch..._hmmm?"],
+    ],
+];

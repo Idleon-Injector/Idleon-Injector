@@ -16,6 +16,7 @@ import { getPetTokens } from "../helpers/petTokens.js";
 import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
+import { oreMunchFoods } from "../helpers/oreMunch.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
@@ -189,6 +190,15 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "votebonus" && name === "status") {
         try {
             return { value: voteBonusStatus() };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // Each Ore Muncher's foods with their bonus as the game's menu writes it, for World 1 > Ore Munchers.
+    if (namespace === "oreMunch" && name === "foods") {
+        try {
+            return { value: oreMunchFoods() };
         } catch (error) {
             return { error: error.message };
         }

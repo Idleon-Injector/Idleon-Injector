@@ -276,6 +276,12 @@ const SYSTEM_ICONS = {
         "M5 7v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V7",
         "M5 12v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5",
     ],
+    // Ore Munchers: a lump of ore with a bite out of it, two crumbs falling.
+    "Ore Munchers": [
+        "M18.8 11.2 19.5 15.2 14.8 19.5H8L4.5 14.5 5.8 8.2 10.6 5h3a2.1 2.1 0 0 0 3 2.8 2.1 2.1 0 0 0 2.2 3.4z",
+        [20.2, 5, 0.7],
+        [21.4, 8.2, 0.5],
+    ],
     // World 2.
     Alchemy: [
         "M9.5 3.5h5",
@@ -342,6 +348,13 @@ const SYSTEM_ICONS = {
     "Event Shop": [
         "M3.5 7h17v3.2a1.8 1.8 0 0 0 0 3.6V17h-17v-3.2a1.8 1.8 0 0 0 0-3.6z",
         "M15 8.5v1M15 11.5v1M15 14.5v1",
+    ],
+    // A gift box with its lid lifted, a star rising out of it.
+    "Daily Gifts": [
+        "M4.5 12.5h15v8h-15z",
+        "M3.5 9.5h17v3h-17z",
+        "M12 9.5v11",
+        "M12 2.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.9l2-.3z",
     ],
     // The week's vote: a ticked slip going into the ballot box.
     "Ballot & Meritocracy": [
