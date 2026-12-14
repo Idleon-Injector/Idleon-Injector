@@ -461,6 +461,50 @@ test("a refused automation list reads as the game's, while a refused cheat setti
     assert.equal(config.w1.companion.current, "10", "the follower the file holds, as before");
 });
 
+// #457: Ballot & Meritocracy sends a pick to the game first, then to the file, whose save sends it to the game again.
+// A game that refused that second send left the list held, so a read put it over the game's list.
+test("a Ballot pick the game took, then refused when the file save sent it again, isn't held", async (t) => {
+    const gameSays = { wide: { votebonus: [{ id: "all", on: true }] }, w1: { companion: { current: "11" } } };
+    const { game, save, update, read, held } = refusingGame(t, gameSays);
+    const refuse = game.updateConfig;
+    game.updateConfig = async (sent) => {
+        gameSays.wide.votebonus = sent.wide.votebonus;
+        return { value: "Config updated in game." };
+    };
+    await update({ wide: { votebonus: [{ id: "ballot4", on: true }] } });
+    game.updateConfig = refuse;
+    assert.match((await save({ wide: { votebonus: [{ id: "ballot4", on: true }] } })).body.message, /kept its old/);
+    // The game can't be read for a moment: the injector's copy is all there is, but nothing is held for the game.
+    const answer = game.callHelper;
+    game.callHelper = async () => ({ error: { text: "context lost" } });
+    assert.deepEqual(await held(), {}, "a pick the game took first is the game's");
+    game.callHelper = answer;
+    // The game changed it itself since (its console): a read shows the game's list, not the pick sent before.
+    gameSays.wide.votebonus = [{ id: "ballot2", on: true }];
+    assert.deepEqual((await read()).wide.votebonus, [{ id: "ballot2", on: true }]);
+});
+
+// The pages that send to the game first are the automation lists' (automation.*) and those a page puts elsewhere with
+// createAutomationPicks' `path`. A new one needs leaving out of the hold in saveConfiguration, beside wide.votebonus.
+test("no list a page sends to the game first is held after a refusal", async (t) => {
+    const pages = new URL("../src/ui/pages/", import.meta.url);
+    const paths = [["automation", "shops"]];
+    for (const file of readdirSync(pages, { recursive: true }).filter((name) => name.endsWith(".js"))) {
+        const code = readFileSync(new URL(file.replaceAll("\\", "/"), pages), "utf8");
+        if (!code.includes("createAutomationPicks(")) continue;
+        for (const [, group, key] of code.matchAll(/path: \["(\w+)", "(\w+)"\]/g)) paths.push([group, key]);
+    }
+    assert.ok(
+        paths.some(([group, key]) => group === "wide" && key === "votebonus"),
+        "Ballot's list is found"
+    );
+    const { save, held } = refusingGame(t, {});
+    for (const [group, key] of paths) {
+        assert.match((await save({ [group]: { [key]: [{ id: "x", on: true }] } })).body.message, /kept its old/);
+        assert.deepEqual(await held(), {}, `${group}.${key} isn't held`);
+    }
+});
+
 // Review of #127: a config read during a save's game update merged the game's old value over the one just saved,
 // and the next partial save wrote that old value to the file.
 test("a config read while a save updates the game keeps the saved value, in the injector and the file", async (t) => {

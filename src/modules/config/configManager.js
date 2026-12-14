@@ -84,6 +84,14 @@ function migrateColliderRename(cheats) {
     delete cheats.w5.collider;
 }
 
+/** Its startup list can hold `w5 collider` too, or both names: they run as one `w3 collider`, so it isn't flipped off. */
+function migrateColliderStartup(list) {
+    const renamed = list.map((command) =>
+        typeof command === "string" ? command.replace(/^w5 collider(?= |$)/, "w3 collider") : command
+    );
+    return [...new Set(renamed)];
+}
+
 /**
  * The family switches (w1-w7, wide, godlike, unlock, upstones) are gone (#23): a startup list that holds one gets the
  * cheats it turned on in its place, each once. Returns the new list, or null when there was nothing to replace.
@@ -144,6 +152,7 @@ function applyCustomConfig(config, customConfig) {
         config.cheatConfig = deepMerge(config.cheatConfig, customConfig.cheatConfig);
     }
 
+    config.startupCheats = migrateColliderStartup(config.startupCheats);
     const expanded = expandRemovedGroups(config.startupCheats);
     if (expanded) config.startupCheats = expanded;
     omitStartupFilters(config.cheatConfig, config.startupCheats);
@@ -506,11 +515,16 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
         log.debug(`The game didn't take the saved settings: ${error.message}`);
         return { gameApplied: false, contextLost: true };
     });
-    // What the game refused stays the saved value on the next read of the game. Not automation (#408): its pages take
-    // a read of the game as what the game runs, and handle a refused edit themselves.
+    // What the game refused stays the saved value on the next read of the game. Not the lists the pages send to the
+    // game first (automation.js: every automation list, and Ballot & Meritocracy's wide.votebonus; #408, #457): those
+    // pages take a read of the game as what it runs and handle a refused edit themselves, and a pick the game took
+    // first, refused when this save sent it again, would read back over the game's list.
     if (!game.gameApplied && !game.contextLost) {
-        const { automation: _automation, ...held } = parsedUiCheatConfig;
-        deepMerge(refusedByGame, deepClone(held));
+        const held = deepClone(parsedUiCheatConfig);
+        delete held.automation;
+        if (held.wide) delete held.wide.votebonus;
+        if (held.wide && !Object.keys(held.wide).length) delete held.wide;
+        deepMerge(refusedByGame, held);
     }
     return { brokenFileKeptAs, game, copy };
 }
