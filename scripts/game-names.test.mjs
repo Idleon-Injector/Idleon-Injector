@@ -6,8 +6,10 @@ import test from "node:test";
 import {
     collectNames,
     compare,
+    fetchFresh,
     findWebGameUrl,
     fingerprint,
+    gameVersion,
     functionSource,
     inGame,
     namesInSource,
@@ -170,6 +172,7 @@ const GAME = [
     "c.runLater=function(e,t){return e+t};",
     'q.h.OptionsListAccount=[];var z="SlabItemSort";',
     "u.messageQueue=[];u.CAP=32;",
+    'else if(144>=c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[241]))f();',
 ].join("");
 
 test("game lookup: each kind, including a line break between = and function", () => {
@@ -281,27 +284,32 @@ test("watch: finds the game's code through the site's Play link", async () => {
 });
 
 const PINNED = {
+    game: { version: 144 },
     fingerprints: { _customBlock_Gallery: fingerprint(GAME, "_customBlock_Gallery"), runLater: null },
 };
 const NAMES = new Map([
     ["method:_customBlock_Gallery", new Set(["src/cheats/hooks/events579.js"])],
-    ["gga:OptionsListAccount", new Set(["src/ui/a.js"])],
+    ["gga:SlabItemSort", new Set(["src/ui/a.js"])],
 ]);
 
 test("watch: a version that matches opens nothing", () => {
     const off = compare(NAMES, PINNED, GAME);
     assert.deepEqual(off, { missing: [], changed: [] });
-    assert.equal(watchIssue(off, { sha256: "a".repeat(64) }, NAMES), null);
+    assert.equal(watchIssue(off, { version: 144, sha256: "a".repeat(64) }, NAMES, 144), null);
 });
 
 test("watch: missing names and changed functions are listed with their files", () => {
-    const game = GAME.replace("q.h.OptionsListAccount", "q.h.OptionsListAccount2").replace("b.h.Cards", "b.h.Cards2");
+    const game = GAME.replace("SlabItemSort", "SlabItemSort2").replace("b.h.Cards", "b.h.Cards2");
     const off = compare(NAMES, PINNED, game);
-    assert.deepEqual(off, { missing: ["gga:OptionsListAccount"], changed: ["_customBlock_Gallery"] });
-    const issue = watchIssue(off, { sha256: "0123456789abcdef", lastModified: "Sun, 01 Nov 2026 23:16:58 GMT" }, NAMES);
-    assert.equal(issue.title, "Game update 2026-11-01 (0123456789ab): 1 missing game name, 1 changed game function");
+    assert.deepEqual(off, { missing: ["gga:SlabItemSort"], changed: ["_customBlock_Gallery"] });
+    const meta = { version: 144, sha256: "0123456789abcdef", lastModified: "Sun, 01 Nov 2026 23:16:58 GMT" };
+    const issue = watchIssue(off, meta, NAMES, 144);
+    assert.equal(
+        issue.title,
+        "Game update v144 2026-11-01 (0123456789ab): 1 missing game name, 1 changed game function"
+    );
     assert.deepEqual(issue.labels, ["known-problem"], "lumbot tells players about known-problem issues");
-    assert.match(issue.body, /- `gga:OptionsListAccount` in src\/ui\/a\.js/);
+    assert.match(issue.body, /- `gga:SlabItemSort` in src\/ui\/a\.js/);
     assert.match(issue.body, /- `_customBlock_Gallery`/);
 });
 
@@ -311,8 +319,8 @@ test("watch: one issue per game version, never a duplicate", async () => {
         issueTitles: () => titles,
         openIssue: ({ title }) => (titles.push(title), `#${titles.length}`),
     };
-    const broken = GAME.replace("q.h.OptionsListAccount", "q.h.Renamed");
-    const load = async () => ({ text: broken, meta: { sha256: "feedfacecafe0000" } });
+    const broken = GAME.replace("SlabItemSort", "Renamed");
+    const load = async () => ({ text: broken, meta: { version: 144, sha256: "feedfacecafe0000" } });
     const logs = [];
     const run = () => watch({ names: NAMES, pinned: PINNED, source: "x", load, github, log: (m) => logs.push(m) });
     await run();
@@ -326,4 +334,95 @@ test("watch: a game file that can't be loaded fails the run", async () => {
         throw new Error("https://www.legendsofidleon.com/ytGl5oc/N.js: HTTP 404");
     };
     await assert.rejects(watch({ names: NAMES, pinned: PINNED, source: "x", load, github: {} }), /HTTP 404/);
+});
+
+test("version: the number the game compares with OptionsListAccount[241]", () => {
+    assert.equal(gameVersion(GAME), 144);
+    // The minifier renames the variables and breaks lines anywhere.
+    assert.equal(gameVersion('if(145>=\nXy.asNumber(b.engine.getGameAttribute("OptionsListAccount")[241]))'), 145);
+    assert.equal(gameVersion('x=c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[241])'), null);
+    assert.equal(gameVersion("no check at all"), null);
+});
+
+test("download: skips caches with a no-cache header and a query string", async (t) => {
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (url, init) => (calls.push([url, init]), "res"));
+    await fetchFresh("https://x.test/N.js");
+    await fetchFresh("https://x.test/?a=1");
+    assert.match(calls[0][0], /^https:\/\/x\.test\/N\.js\?fresh=\d+$/);
+    assert.match(calls[1][0], /^https:\/\/x\.test\/\?a=1&fresh=\d+$/);
+    assert.equal(calls[0][1].headers["cache-control"], "no-cache");
+});
+
+const NEW_VERSION = GAME.replace("144>=", "145>=");
+
+test("watch: a new game version opens an issue even when nothing the injector names changed", () => {
+    const off = compare(NAMES, PINNED, NEW_VERSION);
+    assert.deepEqual(off, { missing: [], changed: [] });
+    const meta = { version: 145, sha256: "abcdef0123456789", lastModified: "Sun, 13 Dec 2026 21:05:31 GMT" };
+    const issue = watchIssue(off, meta, NAMES, 144);
+    assert.equal(issue.title, "Game update v145 2026-12-13 (abcdef012345): new game version");
+    assert.deepEqual(issue.labels, [], "nothing known to be broken yet");
+    assert.match(issue.body, /Game version 145 \(pinned: 144\)/);
+    assert.match(issue.body, /No game name went missing and no hooked function changed/);
+});
+
+test("watch: a new version that also changes functions keeps the function list and the known-problem label", () => {
+    const off = compare(NAMES, PINNED, NEW_VERSION.replace("b.h.Cards", "b.h.Cards2"));
+    const issue = watchIssue(off, { version: 145, sha256: "abcdef0123456789" }, NAMES, 144);
+    assert.equal(issue.title, "Game update v145 new version (abcdef012345): 1 changed game function");
+    assert.deepEqual(issue.labels, ["known-problem"]);
+    assert.match(issue.body, /- `_customBlock_Gallery`/);
+});
+
+test("watch: a version it can't read is reported, so the watch never goes blind quietly", () => {
+    const off = compare(NAMES, PINNED, GAME.replace("144>=", ""));
+    const issue = watchIssue(off, { version: null, sha256: "abcdef0123456789" }, NAMES, 144);
+    assert.equal(issue.title, "Game update new version (abcdef012345): version unreadable");
+    assert.match(issue.body, /couldn't read the game's version/);
+});
+
+test("watch: one issue per new version, also across re-runs and hotfixes of that version", async () => {
+    // #491 reported v145 before titles carried the version; its code id still matches.
+    const titles = ["Game update 2026-12-13 (924781a74846): 35 changed game functions", "Unrelated v146 talk"];
+    const github = { issueTitles: () => titles, openIssue: ({ title }) => (titles.push(title), `#${titles.length}`) };
+    const logs = [];
+    const run = (text, meta) =>
+        watch({
+            names: NAMES,
+            pinned: PINNED,
+            source: "x",
+            load: async () => ({ text, meta }),
+            github,
+            log: (m) => logs.push(m),
+        });
+    await run(NEW_VERSION, { version: 145, sha256: "924781a74846c288" });
+    const v146 = GAME.replace("144>=", "146>=");
+    await run(v146, { version: 146, sha256: "1111111111110000" });
+    await run(v146, { version: 146, sha256: "1111111111110000" });
+    await run(v146.replace("b.h.Cards", "b.h.Cards2"), { version: 146, sha256: "2222222222220000" });
+    assert.deepEqual(logs, [
+        "Already reported: v145 924781a74846",
+        "Opened #3",
+        "Already reported: v146 111111111111",
+        "Already reported: v146 222222222222",
+    ]);
+    assert.equal(titles[2], "Game update v146 new version (111111111111): new game version");
+});
+
+test("watch: the pinned version opens nothing; an older one is a stale cached copy and fails the run", async () => {
+    const github = { issueTitles: () => [], openIssue: () => assert.fail("no issue") };
+    const logs = [];
+    const run = (text, version) =>
+        watch({
+            names: NAMES,
+            pinned: PINNED,
+            source: "x",
+            load: async () => ({ text, meta: { version, sha256: "3333333333330000" } }),
+            github,
+            log: (m) => logs.push(m),
+        });
+    await run(GAME, 144);
+    assert.deepEqual(logs, ["The game's code (v144, 333333333333) matches the pinned build."]);
+    await assert.rejects(run(GAME.replace("144>=", "143>="), 143), /older than the pinned 144: a stale cached copy/);
 });

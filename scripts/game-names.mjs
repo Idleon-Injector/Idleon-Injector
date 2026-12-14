@@ -6,7 +6,9 @@
 //                                                 the web game), fail on missing ones, rewrite game-names.json and
 //                                                 list the hooked game functions whose code changed
 //   node scripts/game-names.mjs watch [N.js]     (the Game update watch workflow) compare the game's code with
-//                                                 game-names.json; open one GitHub issue per game version that is off
+//                                                 game-names.json; open one GitHub issue per new game version, and
+//                                                 one per version of the code that breaks a name or changes a hooked
+//                                                 function
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -242,9 +244,24 @@ export function buildPinned(names, game, meta) {
     return { game: meta, names: byKind, fingerprints };
 }
 
+// A download that skips every cache on the way: on 2026-12-13 a plain fetch got the old N.js minutes after the update.
+export const fetchFresh = (url) =>
+    fetch(`${url}${url.includes("?") ? "&" : "?"}fresh=${Date.now()}`, { headers: { "cache-control": "no-cache" } });
+
+// The game's version: the number its code compares with OptionsListAccount[241] when a save loads
+// ("145>=c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[241])"), or null if that check moved.
+export function gameVersion(game) {
+    const at = game.indexOf('getGameAttribute("OptionsListAccount")[241])');
+    const m =
+        at < 0
+            ? null
+            : game.slice(Math.max(0, at - 60), at).match(/(\d+)\s*>=\s*[\w$]+\.asNumber\(\s*[\w$]+\.engine\.$/);
+    return m ? Number(m[1]) : null;
+}
+
 // The web game's N.js. Its folder (ytGl5oc in 2026) can change, so it's read from the site's "Play" link, which
 // lives in one of the scripts the landing page loads.
-export async function findWebGameUrl(fetchText = async (url) => (await fetch(url)).text()) {
+export async function findWebGameUrl(fetchText = async (url) => (await fetchFresh(url)).text()) {
     const landing = await fetchText(`${SITE}/`);
     for (const [, script] of landing.matchAll(/(?:href|src)="(\/[^"]+\.js)"/g)) {
         const folder = (await fetchText(`${SITE}${script}`)).match(/className:"[^"]*Play[^"]*",href:"\/([\w-]+)\/"/);
@@ -256,13 +273,13 @@ export async function findWebGameUrl(fetchText = async (url) => (await fetch(url
 async function loadGame(source) {
     if (!/^https?:/.test(source)) {
         const text = fs.readFileSync(source, "utf8");
-        return { text, meta: { source: path.basename(source), sha256: sha256(text) } };
+        return { text, meta: { source: path.basename(source), version: gameVersion(text), sha256: sha256(text) } };
     }
-    const res = await fetch(source);
+    const res = await fetchFresh(source);
     if (!res.ok) throw new Error(`${source}: HTTP ${res.status}`);
     const text = await res.text();
     const meta = { source, etag: res.headers.get("etag"), lastModified: res.headers.get("last-modified") };
-    return { text, meta: { ...meta, sha256: sha256(text) } };
+    return { text, meta: { ...meta, version: gameVersion(text), sha256: sha256(text) } };
 }
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
@@ -277,18 +294,35 @@ export function compare(names, pinned, game) {
     return { missing, changed };
 }
 
-// The issue for a game version that breaks something, or null. Its title carries the version id, so the watcher can
-// tell it already reported that version.
-export function watchIssue({ missing, changed }, meta, names) {
-    if (!missing.length && !changed.length) return null;
+// The issue for a new game version, or for code that breaks something, or null. Its title carries the version
+// ("v146") and the code's id, so the watcher can tell it already reported them. A version it can't read counts as new.
+export function watchIssue({ missing, changed }, meta, names, pinnedVersion) {
+    const newVersion = meta.version === null || meta.version !== pinnedVersion;
+    if (!newVersion && !missing.length && !changed.length) return null;
     const id = meta.sha256.slice(0, 12);
     const day = meta.lastModified ? new Date(meta.lastModified).toISOString().slice(0, 10) : "new version";
+    const version = meta.version === null ? "" : `v${meta.version} `;
     const counts = [];
     if (missing.length) counts.push(`${missing.length} missing game name${missing.length > 1 ? "s" : ""}`);
     if (changed.length) counts.push(`${changed.length} changed game function${changed.length > 1 ? "s" : ""}`);
+    if (!counts.length) counts.push(meta.version === null ? "version unreadable" : "new game version");
     const lines = [
         `The web game's code changed (\`N.js\` from ${meta.lastModified ?? "an unknown date"}, sha256 \`${id}\`).`,
     ];
+    if (meta.version === null) {
+        lines.push(
+            "",
+            "The watch couldn't read the game's version: the check against `OptionsListAccount[241]` moved. Fix `gameVersion` in `scripts/game-names.mjs`."
+        );
+    } else if (newVersion) {
+        lines.push("", `Game version ${meta.version} (pinned: ${pinnedVersion ?? "none"}).`);
+    }
+    if (!missing.length && !changed.length) {
+        lines.push(
+            "",
+            "No game name went missing and no hooked function changed. Lists, shop slots and save keys can still have moved, so check what changed before closing this."
+        );
+    }
     if (missing.length) {
         lines.push("", "Missing from the game's code. The code that uses them is broken until it's fixed:");
         for (const n of missing) lines.push(`- \`${n}\` in ${[...(names.get(n) ?? [])].join(", ")}`);
@@ -306,12 +340,14 @@ export function watchIssue({ missing, changed }, meta, names) {
         "",
         "Opened by the Game update watch workflow."
     );
-    // known-problem: lumbot tells players about open issues with this label.
+    // known-problem: lumbot tells players about open issues with this label. A new version that touches nothing the
+    // injector names isn't a known problem until someone finds one.
     return {
         id,
-        title: `Game update ${day} (${id}): ${counts.join(", ")}`,
+        version: newVersion ? meta.version : null,
+        title: `Game update ${version}${day} (${id}): ${counts.join(", ")}`,
         body: lines.join("\n"),
-        labels: ["known-problem"],
+        labels: missing.length || changed.length ? ["known-problem"] : [],
     };
 }
 
@@ -331,12 +367,24 @@ const GITHUB = {
         ).trim(),
 };
 
-// One watch run: report a game version once. A version already in an issue title (open or closed) is skipped.
+// One watch run: report a game version, and each version of its code that breaks something, once. A version or code id
+// already in a "Game update" issue title (open or closed) is skipped. A version older than the pinned one is a stale
+// copy from a cache, so the run fails instead of reporting it.
 export async function watch({ names, pinned, source, load = loadGame, github = GITHUB, log = console.log }) {
     const { text, meta } = await load(source);
-    const issue = watchIssue(compare(names, pinned, text), meta, names);
-    if (!issue) return log(`The game's code (${meta.sha256.slice(0, 12)}) matches the pinned names and fingerprints.`);
-    if (github.issueTitles().some((t) => t.includes(`(${issue.id})`))) return log(`Already reported: ${issue.id}`);
+    const pinnedVersion = pinned.game?.version ?? null;
+    if (meta.version !== null && pinnedVersion !== null && meta.version < pinnedVersion) {
+        throw new Error(
+            `Got game version ${meta.version}, older than the pinned ${pinnedVersion}: a stale cached copy.`
+        );
+    }
+    const issue = watchIssue(compare(names, pinned, text), meta, names, pinnedVersion);
+    if (!issue) return log(`The game's code (v${meta.version}, ${meta.sha256.slice(0, 12)}) matches the pinned build.`);
+    const reported = github
+        .issueTitles()
+        .filter((t) => t.startsWith("Game update"))
+        .some((t) => t.includes(`(${issue.id})`) || (issue.version !== null && t.includes(` v${issue.version} `)));
+    if (reported) return log(`Already reported: ${issue.version === null ? "" : `v${issue.version} `}${issue.id}`);
     log(`Opened ${github.openIssue(issue)}`);
 }
 
