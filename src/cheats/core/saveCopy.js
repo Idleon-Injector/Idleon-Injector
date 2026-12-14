@@ -114,9 +114,17 @@ export function checkSave() {
                 filled.length &&
                 (Array.isArray(filled[0]) || !gaps) &&
                 (numbers || filled.every(Array.isArray))
-            )
+            ) {
+                // An empty row says the shape a filled one has, every value 0 (no values leave the save), so the
+                // report shows what fills it: CauldronInfo[8][0] went null and the game threw on it.
+                // ponytail: rows of numbers only, and only when that shape is short; a deeper or longer one isn't said.
+                const shape =
+                    Array.isArray(filled[0]) && JSON.stringify(filled[0], (k, v) => (typeof v === "number" ? 0 : v));
+                const like = shape && /^[[\]0,]+$/.test(shape) && shape.length <= 80 ? `A filled one: ${shape}` : "";
                 for (let i = 0; i < node.length; i++)
-                    if (node[i] === null || node[i] === undefined) add(buildPath([...keys, String(i)]), "is empty");
+                    if (node[i] === null || node[i] === undefined)
+                        add(buildPath([...keys, String(i)]), "is empty", like);
+            }
             for (let i = 0; i < node.length; i++) walk(node[i], [...keys, String(i)], amount, gaps);
             return;
         }

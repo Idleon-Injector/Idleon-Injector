@@ -194,7 +194,23 @@ test("the save check names a run of the same problem once, and the character in 
     Object.assign(fixture.gga, {
         UserInfo: ["Bobby"],
         GetPlayersUsernames: ["Bobby", "Al_ice"],
-        CauldronInfo: [[], [], [], [], vials],
+        CauldronInfo: [
+            [],
+            [],
+            [],
+            [],
+            vials,
+            [],
+            [],
+            [],
+            [
+                null,
+                [
+                    [21, 170],
+                    [9, 170],
+                ],
+            ],
+        ],
         EquipmentQuantity: [[], [], [1, 15016.8]],
         PlayerDATABASE: {
             h: {
@@ -211,6 +227,12 @@ test("the save check names a run of the same problem once, and the character in 
     assert.ok(lines.includes("EquipmentQuantity[2][1] has a fraction 1"), lines.join("\n"));
     assert.ok(lines.includes("PlayerDATABASE.h.Al_ice.h.ItemQuantity[1] is NaN 1"), lines.join("\n"));
     assert.ok(!lines.some((line) => line.includes("Bobby")), lines.join("\n"));
+    const empty = game.problems.find((p) => p.path === "CauldronInfo[8][0]");
+    assert.deepEqual(
+        [empty.what, empty.limit],
+        ["is empty", "A filled one: [[0,0],[0,0]]"],
+        "the shape, never the values"
+    );
     const text = report.buildReport(base({ game: { ...game, problems: game.problems } }));
     assert.match(text, /! CauldronInfo\[4\]\[1…86\] \(86 values\) is 20 \(Vials go up to 13\)/);
     assert.doesNotMatch(text, /… \d+ more/, "a run's values aren't counted as more");
