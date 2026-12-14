@@ -135,7 +135,8 @@ export default () => ({
             ),
         },
         // [34] the game's busy flag, clear.
-        OptionsListAccount: { 34: 0, 379: "0,COPPER_SET,GOLD_SET" },
+        // [670] Celestial Skulls and [671] the Crystal Skulls found toward the next (Death Note).
+        OptionsListAccount: { 34: 0, 379: "0,COPPER_SET,GOLD_SET", 670: 3, 671: 2 },
         PixelHelperActor: { 8: { behaviors: { getBehavior: constructionMenu } } },
         CustomMaps: {
             h: {

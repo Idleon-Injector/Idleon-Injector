@@ -308,12 +308,17 @@ export function planWardrobe(
     put(`CardPreset[${presetIndex}]`, cards.slice());
     put(`${savedPath}CardPreset[${presetIndex}]`, cards.slice());
     let setMap = {};
-    if (preset.cardSet !== -1) {
-        const setCards = lists.CardStuff[preset.cardSet].filter((row) => row[0] !== "Blank");
+    // The set by its bonus key; set i's cards are the game's card region i.
+    const setIndex = preset.cardSet === -1 ? -1 : lists.CardSets.findIndex((row) => row[0] === preset.cardSet);
+    if (preset.cardSet !== -1 && setIndex < 0) {
+        notes.push("Card set not found in this game version; kept current set.");
+        setMap = { ...a.Cards[3].h };
+    } else if (setIndex !== -1) {
+        const setCards = lists.CardStuff[setIndex].filter((row) => row[0] !== "Blank");
         const levels = setCards.map((row) => Number(cardLevel(row[0])));
         if (!levels.length || levels.some((l) => !Number.isFinite(l) || l < 0))
             throw new Error("Card set level is unavailable.");
-        const set = lists.CardSets[preset.cardSet];
+        const set = lists.CardSets[setIndex];
         const value = Math.round(Math.floor(levels.reduce((s, v) => s + v, 0) / levels.length) * Number(set[1]));
         if (!(value > 0)) {
             notes.push("Card set bonus is not unlocked; kept current set.");

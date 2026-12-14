@@ -27,10 +27,11 @@ import { createCharacterSelector } from "../../../components/views/account/compo
 const { div } = van.tags;
 
 const PlayerTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Player" });
+    // A save asked for while another runs waits its turn, and reads the game again then. A reload waits for them all.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Player", busy: inTurn.busy });
     const selected = van.state("");
     const current = van.state("");
-    const busy = van.state(false);
     const message = van.state("");
     const values = new Map();
     const moneyRows = div();
@@ -42,7 +43,7 @@ const PlayerTab = () => {
     const characterSelector = createCharacterSelector({
         id: "player-character",
         selected,
-        disabled: () => loading.val || busy.val,
+        disabled: () => loading.val || inTurn.busy(),
         onChange: (event) => {
             selected.val = event.target.value;
             load();
@@ -54,8 +55,6 @@ const PlayerTab = () => {
                 : "Not in play. Switch to them in game before you close it, or changes are lost.",
     });
 
-    // A save asked for while another runs waits its turn, and reads the game again then.
-    const inTurn = oneAtATime();
     // The line clears when a save is asked for, not at its turn, so the warning of a failed save before it stays.
     // `changes`: [index, value] pairs, the index null for money; they save in one write (a row's, or Set all's).
     const setValues = (name, changes) => {
@@ -67,7 +66,6 @@ const PlayerTab = () => {
         // Its write joins its own row's action after the reads below, though another row's save waits meanwhile:
         // so the row offers Undo.
         const inOwnAction = captureGesture();
-        busy.val = true;
         try {
             const active = await readCharacterInPlay(current.val);
             if (name !== selected.val) throw new Error(CHARACTER_CHANGED);
@@ -99,8 +97,6 @@ const PlayerTab = () => {
                     ? caught.message
                     : `${caught.message} Some values may have saved; Refresh shows them.`;
             throw caught;
-        } finally {
-            busy.val = false;
         }
     };
 
@@ -149,7 +145,7 @@ const PlayerTab = () => {
     };
 
     const load = async () => {
-        if (busy.val) return;
+        if (inTurn.busy()) return;
         // Cleared by the player's own load only: the read again after a save that landed in part keeps its warning.
         message.val = "";
         await run(async () => {
@@ -211,7 +207,7 @@ const PlayerTab = () => {
         rootClass: "tab-container scroll-container",
         title: "Levels",
         description: "A character's levels and money. A new level starts its XP at 0; talent points stay.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy.val }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
         toolbar: characterSelector.node,
         state: { loading, error },
         loadingText: "Reading the character",

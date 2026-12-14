@@ -3124,6 +3124,7 @@ export const MISSIONS = [
     "Achieve_{_Deathnote_PTS_for_the_Bosses_Page",
     "Achieve_a_total_Sigil_LV_of_{",
     "Achieve_{_total_Killroy_Prime_kills",
+    "Claim_{_Celestial_Skulls_from_the_Rift",
 ];
 
 export const MENAGERIE_UNLOCKS = [

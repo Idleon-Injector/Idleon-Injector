@@ -55,6 +55,12 @@ const isRowField = (node) =>
  * the game again, so the row shows what the game now holds. When the fields edit one of several things (the selected
  * tile, say), `subject()` names it: Undo stays with the thing it saved, so it goes when the fields move on.
  */
+// Save loops running on any row. A second edit on a row joins its save loop, not the page's queue, so between the
+// loop's writes the page has nothing queued: a reload waits for this too, or it would start there and the row, then
+// loading, would skip its next value (#483).
+const rowSaves = van.state(0);
+export const rowSaving = () => rowSaves.val > 0;
+
 export const useAutoSave = ({ prepare, capture = null, revert = null, successMs = SUCCESS_MS, subject = null }) => {
     const status = van.state(null);
     const reason = van.state("");
@@ -214,6 +220,7 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         }
         const loop = { again: false, commit };
         saveLoops++;
+        rowSaves.val++;
         loop.turn = inTurn(async () => {
             let outcome = { ok: false, cancelled: true };
             do {
@@ -224,6 +231,7 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
             return outcome;
         }).finally(() => {
             saveLoops--;
+            rowSaves.val--;
             if (lastSave === loop) lastSave = null;
         });
         lastSave = loop;

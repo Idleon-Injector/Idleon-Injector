@@ -14,18 +14,24 @@
  *   gga.Ninja[105]                              - array of kill counts (one per miniboss, account-wide)
  *   gga.MonsterDefinitionsGET.h[mobId].Name     - mob display name
  *
+ * Celestial Skulls:
+ *   gga.OptionsListAccount[670]                 - skulls claimed; skull N targets the N-th Death Note mob
+ *   gga.OptionsListAccount[671]                 - Crystal Skulls found toward the next skull
+ *   gga.DNSM.h.CelSkl_T                         - the mob the next skull targets, "Nah" once they run out; the game
+ *                                                 works it out again from [670] whenever it's missing
+ *
  * The game's pages are tabs: Minibosses, then World 1 to World 7. A world's mob opens its characters' kills in place
- * under its row (one open at a time); minibosses are account-wide kill counts.
+ * under its row (one open at a time); minibosses are account-wide kill counts. The skulls sit in a short panel above.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readGgaEntries } from "../../../services/api.js";
+import { deleteGga, gga, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
+import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import {
     adjustFormattedIntInput,
     cleanName,
@@ -41,7 +47,7 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { TabbedList } from "../../../components/views/account/tabShared.js";
+import { ListPanel, TabbedList } from "../../../components/views/account/tabShared.js";
 
 const { button, div, span } = van.tags;
 
@@ -53,6 +59,18 @@ const DN_SUBTABS = [
     { id: "miniboss", label: "Minibosses", worldKey: MINIBOSS_WORLD_KEY },
     ...WORLD_LABELS.map((worldKey) => ({ id: worldKey.toLowerCase(), label: worldKey, worldKey })),
 ];
+
+const SKULLS_PATH = "OptionsListAccount[670]";
+const CRYSTAL_SKULLS_PATH = "OptionsListAccount[671]";
+const SKULL_TARGET_PATH = "DNSM.h.CelSkl_T";
+// The game's Celestial_SkullsReq: the Crystal Skulls the next skull needs.
+const crystalSkullsNeeded = (skulls) => 1 + skulls + 2 * Math.floor(skulls / 10);
+// An account option the game hasn't used yet holds 0 or "".
+const readCount = (raw) => {
+    const value = raw === "" || raw === null || raw === undefined ? 0 : Number(raw);
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error("Couldn't read the Celestial Skulls. Refresh.");
+    return value;
+};
 
 const playerDbKillsLeftPath = (playerName, mapIndex) =>
     `PlayerDATABASE.h[${playerName}].h.KillsLeft2Advance[${mapIndex}][0]`;
@@ -257,7 +275,10 @@ const buildStaticMeta = async () => {
         mobIndex,
     }));
 
-    return { worlds };
+    // One skull per entry of every Death Note group, blanks included: the game's Celestial_TargetName counts them so.
+    const skullCount = deathNoteGroups.reduce((sum, group) => sum + toIndexedArray(group ?? []).length, 0);
+
+    return { worlds, skullCount };
 };
 
 const DeathNoteTab = () => {
@@ -267,6 +288,73 @@ const DeathNoteTab = () => {
     const openMob = van.state(null);
     const paneStores = new Map();
     let staticMeta = null;
+    const skulls = van.state(0);
+    const crystalSkulls = van.state(0);
+    // The skulls run out with the mobs they target; unknown until the page has read the game.
+    const skullCap = van.state(null);
+
+    const skullsRow = EditableNumberRow({
+        valueState: skulls,
+        cap: () => skullCap.val,
+        disabled: () => skullCap.val === null,
+        normalize: (raw) => {
+            const next = resolveFormattedIntInput(raw, null, { min: 0 });
+            if (next !== null && next > skullCap.val) throw new Error(`max ${skullCap.val}`);
+            return next;
+        },
+        write: async (next) => {
+            const [before, crystal] = (await Promise.all([gga(SKULLS_PATH), gga(CRYSTAL_SKULLS_PATH)])).map(readCount);
+            let failed = null;
+            try {
+                // The game already holds it (the player claimed skulls since the read, or a try before saved it).
+                if (before !== next) {
+                    await writeManyVerified([
+                        { path: SKULLS_PATH, value: next },
+                        // A new skull count starts its Crystal Skulls at 0, as claiming a skull does in game.
+                        { path: CRYSTAL_SKULLS_PATH, value: 0 },
+                    ]);
+                }
+            } catch (caught) {
+                failed = caught;
+            }
+            // The game works out the next skull's mob from the count whenever its copy is gone, so it goes after
+            // every try: whatever count the game holds now, its mob follows, and Undo puts it back the same way.
+            const targetCleared = await deleteGga(SKULL_TARGET_PATH).then(
+                () => true,
+                () => false
+            );
+            if (failed) {
+                // Part of it may have saved: the panel shows what the game holds now.
+                const now = await Promise.all([gga(SKULLS_PATH), gga(CRYSTAL_SKULLS_PATH)])
+                    .then((values) => values.map(readCount))
+                    .catch(() => null);
+                if (now) [skulls.val, crystalSkulls.val] = now;
+                throw failed;
+            }
+            if (!targetCleared) throw new Error("Couldn't set the next skull's mob. Try again.");
+            if (before === next) {
+                skulls.val = before;
+                crystalSkulls.val = crystal;
+                return { cancelled: true };
+            }
+            crystalSkulls.val = 0;
+            return next;
+        },
+        // Progress toward the next skull, not a cap: "of", never a slash. Once the skulls run out it goes, and its line
+        // stays empty so the name doesn't move.
+        renderInfo: () =>
+            RowTitles({
+                name: "Celestial Skulls",
+                note: span(() =>
+                    skullCap.val !== null && skulls.val < skullCap.val
+                        ? `Crystal Skulls · ${formatNumber(crystalSkulls.val)} of ${formatNumber(crystalSkullsNeeded(skulls.val))}`
+                        : "\u00a0"
+                ),
+            }),
+        adjustInput: (raw, delta, current) =>
+            Math.max(0, Math.min(skullCap.val, (resolveFormattedIntInput(raw, null, { min: 0 }) ?? current) + delta)),
+        inputProps: { "aria-label": "Celestial Skulls" },
+    });
 
     const getKillState = (mobId, playerName) => getOrCreateState(killStates, `${mobId}:${playerName}`);
     const getPaneStore = (worldKey) => {
@@ -301,12 +389,18 @@ const DeathNoteTab = () => {
         run(async () => {
             if (!staticMeta) staticMeta = await buildStaticMeta();
 
-            const [currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills] = await Promise.all([
-                readCharacterInPlay(),
-                gga("GetPlayersUsernames"),
-                gga("KillsLeft2Advance"),
-                gga("Ninja[105]"),
-            ]);
+            const [currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills, rawSkulls, rawCrystalSkulls] =
+                await Promise.all([
+                    readCharacterInPlay(),
+                    gga("GetPlayersUsernames"),
+                    gga("KillsLeft2Advance"),
+                    gga("Ninja[105]"),
+                    gga(SKULLS_PATH),
+                    gga(CRYSTAL_SKULLS_PATH),
+                ]);
+            skulls.val = readCount(rawSkulls);
+            crystalSkulls.val = readCount(rawCrystalSkulls);
+            skullCap.val = staticMeta.skullCount;
 
             const currentPlayerName = String(currentPlayer ?? "");
             const hasRealCurrentPlayer = !SENTINEL_PLAYER_NAMES.has(currentPlayerName);
@@ -381,6 +475,9 @@ const DeathNoteTab = () => {
 
     const body = div(
         { class: "account-list account-list--tabbed" },
+        // The skulls are one number of their own, not one of the minibosses' kills Set all fills: their own short panel.
+        // Wrapped like the Player page's money row, so the list's first-row spacing lands on the wrapper, not the row.
+        ListPanel({ className: "dn-skulls", body: div(skullsRow), short: true }),
         TabbedList({
             name: "Death Note",
             wrap: true,
@@ -399,7 +496,7 @@ const DeathNoteTab = () => {
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container",
         title: "Death Note",
-        description: "Kills of each Death Note mob on every character, and miniboss kills.",
+        description: "Kills of each Death Note mob on every character, miniboss kills and Celestial Skulls.",
         actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
         state: { loading, error },
         loadingText: "Reading the death note",
@@ -414,6 +511,6 @@ export default definePage({
     world: 3,
     system: "Death Note",
     description: "Kills per map and miniboss for the Death Note.",
-    keywords: ["Kills", "Minibosses"],
+    keywords: ["Kills", "Minibosses", "Celestial Skulls", "Crystal Skulls"],
     component: DeathNoteTab,
 });

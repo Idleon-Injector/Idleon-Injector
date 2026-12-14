@@ -246,6 +246,13 @@ const SYSTEM_ICONS = {
         "M5 13a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v2H5z",
         "M6 19h12",
     ],
+    // Mr Pigibank, the Resource Fund's keeper: a piggy bank with its coin slot.
+    "Resource Fund": [
+        "M4.5 12.5c0-2.8 2.9-5 6.5-5h2c1.9 0 3.6.7 4.6 1.8l1.9-.8v2.6c.4.4.7.9.8 1.4h1.2v2.5h-1.4c-.5 1-1.4 1.9-2.6 2.4v2.1H15v-1.5h-4v1.5H8.5v-2.1c-2.4-.9-4-2.7-4-4.9z",
+        "M10.5 10h3",
+        "M4.6 11.6C3.6 11.6 3 11 3 10.2",
+        [16.6, 11.6, 0.3],
+    ],
     Anvil: [
         "M3 6h13.5c.5 2.3 2.2 3.6 4.5 4H15a2 2 0 0 0-2 2v2h-2v-2a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2z",
         "M8.5 18.5 10 14h4l1.5 4.5",
@@ -268,6 +275,12 @@ const SYSTEM_ICONS = {
         "M5 7c0-1.4 3.1-2.5 7-2.5s7 1.1 7 2.5-3.1 2.5-7 2.5S5 8.4 5 7z",
         "M5 7v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V7",
         "M5 12v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5",
+    ],
+    // Ore Munchers: a lump of ore with a bite out of it, two crumbs falling.
+    "Ore Munchers": [
+        "M18.8 11.2 19.5 15.2 14.8 19.5H8L4.5 14.5 5.8 8.2 10.6 5h3a2.1 2.1 0 0 0 3 2.8 2.1 2.1 0 0 0 2.2 3.4z",
+        [20.2, 5, 0.7],
+        [21.4, 8.2, 0.5],
     ],
     // World 2.
     Alchemy: [
@@ -335,6 +348,13 @@ const SYSTEM_ICONS = {
     "Event Shop": [
         "M3.5 7h17v3.2a1.8 1.8 0 0 0 0 3.6V17h-17v-3.2a1.8 1.8 0 0 0 0-3.6z",
         "M15 8.5v1M15 11.5v1M15 14.5v1",
+    ],
+    // A gift box with its lid lifted, a star rising out of it.
+    "Daily Gifts": [
+        "M4.5 12.5h15v8h-15z",
+        "M3.5 9.5h17v3h-17z",
+        "M12 9.5v11",
+        "M12 2.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.9l2-.3z",
     ],
     // The week's vote: a ticked slip going into the ballot box.
     "Ballot & Meritocracy": [

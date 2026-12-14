@@ -100,9 +100,9 @@ export const wardrobeLists = () => ({
     RANDOlist: { 9: ["1", "50", "100", "200", "300", "400", "600", "800"] },
     PrayerInfo: list(20, (i) => [`Prayer_${["of_Zeal", "of_Might", "of_Luck", "of_Haste"][i % 4]}_${i}`]),
     ChipDesc: list(25, (i) => [`Chip_${["Grounded", "Silkrode", "Gold", "Omega"][i % 4]}_${i}`]),
-    // Set 7 (Smolderin' Plateau) holds the first cards.
-    CardStuff: list(8, (s) => (s === 7 ? CARDS.map((id) => [id, "0", "5"]) : [["Blank", "0", "0"]])),
-    CardSets: list(8, (s) => [`{%_Card_Set_${s}`, "6"]),
+    // Set 7 (Smolderin' Plateau) holds the first cards; the planner finds it by its bonus key.
+    CardStuff: list(14, (s) => (s === 7 ? CARDS.map((id) => [id, "0", "5"]) : [["Blank", "0", "0"]])),
+    CardSets: list(14, (s) => [s === 7 ? "{%_Fight_AFK_Gain_Rate" : `{%_Card_Set_${s}`, "6"]),
     ObolShapes: ["Circle", "Square", "Hexagon", "Sparkle"],
     // [group][slot][2]: the shape of each obol slot.
     ObolXYcoords: [list(4, (i) => [0, 0, String(i)]), list(4, (i) => [0, 0, String(i)])],
@@ -183,7 +183,7 @@ export const wardrobeComputed = () => ({
 
 /** A saved loadout for this character, as the page keeps it in cheatConfig.wide.wardrobe.loadouts. */
 export const savedLoadout = (fields = {}) => ({
-    version: 1,
+    version: 2,
     id: "saved-test1",
     name: "Drop farm",
     description: "Player-made loadout",
@@ -210,7 +210,7 @@ export const savedLoadout = (fields = {}) => ({
     food: ["FoodG9", "FoodHealth1", "Blank", "Blank", "Blank", "Blank"],
     chips: [3, 4, -1, -1, -1, -1, -1],
     cards: ["w7b7", "wolfB", "B", "B", "B", "B", "B", "B"],
-    cardSet: 7,
+    cardSet: "{%_Fight_AFK_Gain_Rate",
     prayers: [0, 3, ...list(10, () => -1)],
     obolSlots: [
         ["ObolHyper0", "ObolHyperB0", "Keep", "ObolKruk"],

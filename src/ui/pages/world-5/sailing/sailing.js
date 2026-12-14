@@ -384,6 +384,8 @@ const CaptainsPart = ({ pending, reload }) => {
                 AccountSection({ title: "Recruitment pool", body: [head(), poolNode] })
             )
         ),
+        // A reload waits for the removals queued or running (#470).
+        busy: removeTurn.busy,
         load: async () => {
             const [rawCaptains, rawKinds] = await Promise.all([gga("Captains"), readCList("CaptainBonuses")]);
             kinds.val = toIndexedArray(rawKinds ?? []).map((raw, index) => {

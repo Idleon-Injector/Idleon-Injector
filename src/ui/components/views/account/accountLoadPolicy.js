@@ -1,6 +1,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { currentPlace, reloadPlace, savesLogged } from "../../../services/changeLog.js";
 import { configSaveCount } from "../../../services/api.js";
+import { rowSaving } from "./autoSave.js";
 
 /**
  * Shared account-page load helpers.
@@ -16,7 +17,7 @@ import { configSaveCount } from "../../../services/api.js";
  * loading/error transitions and page-level logging.
  *
  * Loads run one after another, so the newest one answers last and its values stay. `busy()` (reactive) says a page
- * write is running, such as a bulk action: a reload waits for it.
+ * write is running, such as a bulk action: a reload waits for it, and for any row's save loop (`rowSaving`).
  *
  * @param {{ label?: string, fallbackMessage?: string, busy?: () => boolean }} [opts]
  * @returns {{
@@ -112,12 +113,12 @@ export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy =
     });
     // Started from a microtask: a derive that sets a state it reads stops listening to it (VanJS).
     const start = () => {
-        if (!pending.rawVal || busy() || !lastTask) return;
+        if (!pending.rawVal || busy() || rowSaving() || !lastTask) return;
         pending.val = false;
         void run(lastTask);
     };
     van.derive(() => {
-        if (pending.val && !busy()) queueMicrotask(start);
+        if (pending.val && !busy() && !rowSaving()) queueMicrotask(start);
     });
     // Shown again after the config was saved elsewhere since it last read (a History undo, Settings, another page): it
     // reads again, so it never shows the settings from before. Shown with nothing saved since, it keeps what it read.

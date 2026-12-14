@@ -37,13 +37,14 @@ const normalize = (text) =>
 
 // What a row is found by: its name and bonus (`.account-row__info`, all of it, a name that opens the row included), or,
 // for a row that keeps its name elsewhere (a tile), its own words without its buttons. Pieces join with spaces ("#1"
-// and "Egg" stay apart); save marks and hidden text never count, so "undo" doesn't find every row.
+// and "Egg" stay apart); save marks and hidden text never count, so "undo" doesn't find every row. A row's
+// `data-search` adds words it is found by that the page doesn't show (a bundle's code).
 const rowText = (row) => {
     const info = row.querySelector(".account-row__info");
     const byInfo = Boolean(info?.textContent.trim());
     const skip = byInfo ? "[role=status], [hidden]" : "button, [role=status], [hidden]";
     const walker = document.createTreeWalker(byInfo ? info : row, NodeFilter.SHOW_TEXT);
-    const parts = [];
+    const parts = row.dataset?.search ? [row.dataset.search] : [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.parentElement.closest(skip)) parts.push(node.data);
     }
