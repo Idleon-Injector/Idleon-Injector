@@ -14,7 +14,10 @@ const GIFT_MENU = 111;
 const HOUR = 3600e3;
 
 const minutes = (ms) => Math.ceil(ms / 60e3);
-const duration = (ms) => (ms >= HOUR ? `${Math.floor(minutes(ms) / 60)}h ${minutes(ms) % 60}m` : `${minutes(ms)}m`);
+const duration = (ms) => {
+    const m = minutes(ms);
+    return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+};
 const switchedOn = (id) => Boolean(cheatConfig.automation.dailygifts.find((entry) => String(entry.id) === id)?.on);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "es"}`;
 

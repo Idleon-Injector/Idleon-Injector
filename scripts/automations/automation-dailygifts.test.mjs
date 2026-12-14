@@ -118,6 +118,11 @@ test("a day not yet claimed: today's box, the total, the plushies' gains and the
     assert.equal(game.hud._GenINFO[164], 0);
     // 10:00 UTC: the next day starts at 08:00 UTC, in 22 hours.
     assert.equal(status(), "Next gift in 22h 0m.");
+    // 59m30s left reads as the hour, not "60m".
+    const now = gga.TimeAway.h.GlobalTime;
+    gga.TimeAway.h.GlobalTime += 22 * 3600 - 3570;
+    assert.equal(status(), "Next gift in 1h 0m.");
+    gga.TimeAway.h.GlobalTime = now;
     tick();
     tick();
     assert.deepEqual(gga.DailyGifts[3], [0, 0], "the same day claims nothing again");
@@ -248,6 +253,7 @@ test("giftcode gives a code's rewards once, as typing it does", async () => {
     assert.equal(gga.DailyGifts[3].length, 20);
     assert.equal(gga.GemsOwned, 400);
 
+    assert.equal((await cheat("giftcode")).ok, false, "no code is a failure");
     const unknown = await cheat("giftcode NOPE");
     assert.equal(unknown.ok, false);
     assert.match(unknown.message, /No gift code NOPE/);

@@ -519,9 +519,7 @@ defineCheat({
     needsParam: true,
     fn: function (params) {
         const code = params[0];
-        if (!code) {
-            return "No code was given, provide a code";
-        }
+        if (!code) throw new Error("No code was given, provide a code");
         return `${code.toUpperCase()} redeemed: ${redeemGiftCode(code)}`;
     },
 });
