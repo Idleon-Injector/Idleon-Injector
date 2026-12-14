@@ -112,7 +112,7 @@ const setShopGame = () => {
         ChestQuantity: [40, 0, 0, 5, 0],
         ChestSlotsOwned: 4,
         MoneyBANK: 1000,
-        // Every world reached: a world's first map has no kills left to advance.
+        // Every world reached: each town's portal to the next world is open.
         KillsLeft2Advance: Array.from({ length: 350 }, () => [0]),
     });
     const prices = { CopperOre: 2, Sword: 100, Bread: 5, Cloth: 1 };
@@ -226,7 +226,10 @@ test("automation shops buys switched-on items into the chest each second, cheape
 
 test("a shop in a world the account hasn't reached is locked and buys nothing", async () => {
     setShopGame();
-    gga.KillsLeft2Advance[100][0] = 7; // W3 not reached yet
+    // Like the game's world map: W3 is reached once W2's town portal (map 50, portal 0) is open. W3's own
+    // portal on to W4 (map 100) is still closed, which doesn't lock W3's shop.
+    gga.KillsLeft2Advance[50][0] = 1; // W3 not reached yet
+    gga.KillsLeft2Advance[100][0] = 1;
     assert.deepEqual(
         readComputed("automation", "shops").value.map(({ world, locked }) => [world, locked]),
         [
@@ -251,7 +254,7 @@ test("a shop in a world the account hasn't reached is locked and buys nothing", 
     mock.timers.tick(1000);
     assert.deepEqual(given.at(-1), ["CopperOre", 10, "YESputInChest8910nocap"]);
 
-    gga.KillsLeft2Advance[100][0] = 0; // now reached
+    gga.KillsLeft2Advance[50][0] = 0; // now reached
     mock.timers.tick(1000);
     assert.deepEqual(given.at(-1), ["Bread", 50, "YESputInChest8910nocap"]);
     await cheat("automation shops", false);
