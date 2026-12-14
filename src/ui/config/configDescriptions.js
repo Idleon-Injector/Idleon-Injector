@@ -7,6 +7,8 @@ export const configDescriptions = {
     "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
     "cheatConfig.automation.pets":
         'Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.',
+    "cheatConfig.automation.dailygifts":
+        'Automation: what Daily Gifts does, { id: "claim", on } for today\'s box and { id: "open", on } for unopened boxes.',
     "cheatConfig.automation.refinery":
         "Automation: refinery salts whose full bars it claims, { id: \"Refinery1\", on, stopAt }; the id is the salt's item code, stopAt the rank where it switches the salt's auto-refine on (never off).",
     "cheatConfig.automation.gaming":

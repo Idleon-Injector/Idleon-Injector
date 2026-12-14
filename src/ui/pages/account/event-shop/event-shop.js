@@ -82,7 +82,10 @@ const readSnapshot = async () => {
 };
 
 const EventShopTab = () => {
-    const { loading, error, run: runLoad } = useAccountLoad({ label: "Event Shop" });
+    // A switch flipped while another write runs waits its turn (and reads the game again then), so it isn't lost. A
+    // reload waits for them all.
+    const inTurn = oneAtATime();
+    const { loading, error, run: runLoad } = useAccountLoad({ label: "Event Shop", busy: inTurn.busy });
     const busy = van.state(false);
     const ready = van.state(false);
     const bulk = useWriteStatus();
@@ -137,9 +140,6 @@ const EventShopTab = () => {
         }
     };
 
-    // A switch flipped while another write runs waits its turn (and reads the game again then), so it isn't lost.
-    const inTurn = oneAtATime();
-
     // Owns (or removes) the items `indexes` names, from the letters the game holds now. Returns the save's outcome, so a
     // switch can say why it failed.
     const setOwnership = (owned, indexes, write = useWriteStatus()) =>
@@ -164,8 +164,16 @@ const EventShopTab = () => {
                     await writeVerified(OWNERSHIP_PATH, next);
                     applySnapshot({ catalog: snapshot.catalog, ownership: next });
                 } catch (caught) {
-                    // A write that failed may have landed: the list shows what the game holds now.
-                    if (attempted) await readSnapshot().then(applySnapshot, () => {});
+                    // A write that failed may have landed: the list shows what the game holds now. When that can't
+                    // be read either, the switches wait for a Refresh instead of showing what may be old.
+                    if (!attempted) throw caught;
+                    const read = await readSnapshot()
+                        .then(applySnapshot)
+                        .then(
+                            () => true,
+                            () => (ready.val = false)
+                        );
+                    if (!read) throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
                     throw caught;
                 } finally {
                     busy.val = false;

@@ -16,6 +16,7 @@ import { getPetTokens } from "../helpers/petTokens.js";
 import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
+import { oreMunchFoods } from "../helpers/oreMunch.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
@@ -33,6 +34,7 @@ import { getAutomationGemShop } from "../helpers/automation/gemshop.js";
 import { getAutomationSneaking } from "../helpers/automation/sneaking.js";
 import { getAutomationSummoning } from "../helpers/automation/summoning.js";
 import { getAutomationVault } from "../helpers/automation/vault.js";
+import { getAutomationResfund } from "../helpers/automation/resfund.js";
 import { getAutomationTraps } from "../helpers/automation/traps.js";
 import {
     captureWardrobe,
@@ -105,6 +107,7 @@ const AUTOMATION_TABS = {
     bubbles: getAutomationBubbles,
     construction: getAutomationConstruction,
     vault: getAutomationVault,
+    resfund: getAutomationResfund,
     traps: getAutomationTraps,
 };
 
@@ -121,6 +124,8 @@ const COMPUTED_SOURCES = {
     dream: { eventId: 579, method: "_customBlock_Dreamstuff" },
     skillStats: { eventId: 12, method: "_customBlock_SkillStats" },
     thingies: { eventId: 579, method: "_customBlock_Thingies" },
+    // readComputed("stuff2", "ResFund_BonTOT", [-1, 0]) counts the Resource Fund's bonuses again, as its buy does.
+    stuff2: { eventId: 579, method: "_customBlock_Stuff2" },
     minehead: { eventId: 579, method: "_customBlock_Minehead" },
     farming: { eventId: 579, method: "_customBlock_FarmingStuffs" },
     // A talent's number as the game uses it: readComputed("talent", "1", [281]) is GetTalentNumber(1, 281).
@@ -187,6 +192,15 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "votebonus" && name === "status") {
         try {
             return { value: voteBonusStatus() };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // Each Ore Muncher's foods with their bonus as the game's menu writes it, for World 1 > Ore Munchers.
+    if (namespace === "oreMunch" && name === "foods") {
+        try {
+            return { value: oreMunchFoods() };
         } catch (error) {
             return { error: error.message };
         }

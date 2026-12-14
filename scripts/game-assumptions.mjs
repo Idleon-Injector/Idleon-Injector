@@ -1,0 +1,379 @@
+// What the injector assumes about the game's lists and counts, checked against one version of the game's code.
+// A game update that adds a mission, inserts a card set or asks a gem pack for more free slots breaks pages that
+// expect the old count or copied the old list (5 of the 7 breakages of the v145 update on 2026-12-13 were that).
+//
+//   node scripts/game-assumptions.mjs [N.js path or URL]       (default: the web game) exit 1 with a list of what no
+//                                                              longer holds, 0 when everything does
+//   node scripts/game-assumptions.mjs pin [N.js path or URL]   pin list rows the code reads by place and that
+//                                                              aren't pinned yet (game-assumptions.json)
+//   node scripts/game-assumptions.mjs pin --all [N.js ...]     re-pin every row, once the code is fixed for a
+//                                                              game update
+//
+// Each entry names the place in the injector, what the game's code says now (`actual`) and what the injector expects
+// (`expected`: a value typed here, or for long lists read from the injector's own file). `atLeast` entries hold while
+// the game has at least that many. A page that assumes a fixed count or copies a game list adds an entry here; a
+// list row read by place (cList.Research[52]) is found by itself and needs only a pin.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { findWebGameUrl, functionSource, loadGame } from "./game-names.mjs";
+import { lists, packSlots } from "./game-update/lib.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// One of the game's lists (the cList ones), read once per game file.
+let cached = { game: null, lists: null };
+export const readList = (game, name) => {
+    if (cached.game !== game) cached = { game, lists: lists(game) };
+    if (!cached.lists.has(name)) throw new Error(`cList.${name} isn't in the game's code as a list`);
+    return cached.lists.get(name);
+};
+
+// The strings of the first `const NAME = [...]` in an injector file.
+const stringsOf = (text, name) => {
+    const list = text.match(new RegExp(`\\b${name}\\s*=\\s*\\[([^\\]]*)\\]`))?.[1];
+    if (list === undefined) throw new Error(`no ${name} list`);
+    return [...list.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+};
+
+const sorted = (list) => [...list].sort();
+const letterOf = (cardId) => /^[A-Z]*/.exec(cardId)[0];
+
+// What the game's cloud save reads, minus the scratch values and the two that go in a save copy's header.
+const NOT_SAVE_DATA = new Set([
+    "DNSM",
+    "DummyList",
+    "DummyList2",
+    "DummyMap",
+    "DummyNumber",
+    "DummyText",
+    "DummyText3",
+    "UserInfo",
+    "GetPlayersUsernames",
+]);
+const cloudSaveKeys = (game) => {
+    const src = functionSource(game, "_customBlock_CloudSAVE");
+    if (!src) throw new Error("_customBlock_CloudSAVE isn't in the game's code");
+    const keys = new Set([...src.matchAll(/getGameAttribute\("(\w+)"\)/g)].map((m) => m[1]));
+    return sorted([...keys].filter((k) => !NOT_SAVE_DATA.has(k)));
+};
+
+// The Account Options slots the game reads by number.
+const accountSlots = (game) =>
+    sorted(
+        new Set(
+            [...game.replace(/\n/g, "").matchAll(/getGameAttribute\("OptionsListAccount"\)\[(\d+)\]/g)].map((m) => m[1])
+        )
+    );
+
+export const ASSUMPTIONS = [
+    {
+        where: "src/cheats/core/saveCopy.js (SAVE_KEYS)",
+        what: "save keys a save copy keeps",
+        actual: (game) => cloudSaveKeys(game),
+        expected: (src) => sorted(stringsOf(src("src/cheats/core/saveCopy.js"), "SAVE_KEYS")),
+    },
+    {
+        where: "src/cheats/helpers/bundles.js (bundleSlots)",
+        what: "free inventory slots each gem pack needs",
+        actual: (game) => Object.fromEntries([...packSlots(game)].filter(([, slots]) => slots > 0)),
+        expected: (src) => {
+            const text = src("src/cheats/helpers/bundles.js").match(/bundleSlots = \{([^}]*)\}/)[1];
+            const slots = Object.fromEntries([...text.matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], Number(m[2])]));
+            // The starter packs ask for none; the injector keeps one free so their cape doesn't replace an item.
+            for (const pack of ["bon_w", "bon_x", "bon_y"]) delete slots[pack];
+            return slots;
+        },
+    },
+    {
+        where: "src/ui/pages/world-7/menagerie/menagerie.js",
+        what: "Menagerie missions (cList.Research[52])",
+        actual: (game) => readList(game, "Research")[52].length,
+        expected: 34,
+        atLeast: true,
+    },
+    {
+        where: "src/ui/pages/world-7/menagerie/menagerie.js",
+        what: "Menagerie unlocks (cList.Research[56])",
+        actual: (game) => readList(game, "Research")[56].length,
+        expected: 25,
+        atLeast: true,
+    },
+    {
+        where: "src/ui/pages/world-7/menagerie/menagerie.js",
+        what: "Menagerie boosts (cList.Research[57])",
+        actual: (game) => readList(game, "Research")[57].length,
+        expected: 25,
+        atLeast: true,
+    },
+    {
+        where: "src/ui/pages/account/cards/cards.js (CARD_REGIONS)",
+        what: "card regions, by their first card's letter (cList.CardStuff)",
+        actual: (game) => readList(game, "CardStuff").map((region) => letterOf(region[0][1])),
+        expected: (src) => {
+            const block = src("src/ui/pages/account/cards/cards.js").match(/\bCARD_REGIONS = \[([\s\S]*?)\n\]/)?.[1];
+            if (block === undefined) throw new Error("no CARD_REGIONS list");
+            return [...block.matchAll(/\["([A-Z]+)", "[^"]*"\]/g)].map((m) => m[1]);
+        },
+    },
+    {
+        where: "src/cheats/helpers/wardrobe/presets.js (cardSet)",
+        what: "preset card sets missing from cList.CardSets",
+        actual: (game, src) => {
+            const keys = new Set(readList(game, "CardSets").map((row) => row[0]));
+            const used = src("src/cheats/helpers/wardrobe/presets.js").matchAll(/cardSet: "([^"]+)"/g);
+            return sorted(new Set([...used].map((m) => m[1]).filter((key) => !keys.has(key))));
+        },
+        expected: [],
+    },
+    {
+        where: "src/cheats/helpers/wardrobe/planner.js",
+        what: "card sets paired with card regions by place (cList.CardSets rows that aren't blank vs cList.CardStuff)",
+        actual: (game) => {
+            const sets = readList(game, "CardSets").filter((row) => row[0] !== "_").length;
+            return sets === readList(game, "CardStuff").length ? "paired" : `${sets} sets`;
+        },
+        expected: "paired",
+    },
+    {
+        where: "src/ui/config/optionsAccountSchema.json",
+        what: "Account Options slots the game reads that the schema doesn't name",
+        actual: (game, src) => {
+            const schema = JSON.parse(src("src/ui/config/optionsAccountSchema.json"));
+            return accountSlots(game).filter((slot) => !(slot in schema));
+        },
+        expected: [],
+    },
+    {
+        where: "src/ui/pages/world-2/alchemy/4-sigils.js (SIGIL_COUNT)",
+        what: "sigils (cList.SigilDesc)",
+        actual: (game) => readList(game, "SigilDesc").length,
+        expected: 24,
+    },
+    {
+        where: "src/ui/pages/world-3/construction/1-buildings.js (BUILDING_COUNT), src/cheats/cheats/standalone.js",
+        what: "construction buildings (cList.TowerInfo); TowerInfo saves levels at 0-26 and max levels at 27-53",
+        actual: (game) => readList(game, "TowerInfo").length,
+        expected: 27,
+    },
+    {
+        where: "src/ui/pages/world-3/refinery/refinery.js (REFINERY_COUNT)",
+        what: "refinery salts (cList.RefineryInfo)",
+        actual: (game) => readList(game, "RefineryInfo").length,
+        expected: 9,
+    },
+    {
+        where: "src/ui/pages/world-5/divinity/god.js (GOD_COUNT)",
+        what: "gods (cList.GodsInfo)",
+        actual: (game) => readList(game, "GodsInfo").length,
+        expected: 10,
+    },
+    {
+        where: "src/ui/pages/world-7/research/observations.js (OBSERVATION_COUNT)",
+        what: "research observations (cList.Occurrences)",
+        actual: (game) => readList(game, "Occurrences").length,
+        expected: 80,
+    },
+    {
+        where: "src/ui/pages/account/clickers/3-bubba.js",
+        what: "Bubba upgrades, traits, gifts and smoke bonuses (cList.BubbaUpg, Spelunky[36], [39], [34])",
+        actual: (game) => {
+            const spelunky = readList(game, "Spelunky");
+            return [readList(game, "BubbaUpg").length, spelunky[36].length, spelunky[39].length, spelunky[34].length];
+        },
+        expected: [28, 6, 6, 5],
+    },
+    {
+        where: "src/ui/pages/world-6/emperor/emperor.js",
+        what: "Emperor bonus descriptions, amounts and fight mapping (cList.EmperorBon)",
+        actual: (game) => readList(game, "EmperorBon").map((row) => row.length),
+        expected: [12, 12, 48],
+    },
+    {
+        where: "src/cheats/cheats/dangerous.js (chips), src/cheats/cheats/worlds.js",
+        what: "lab chips (cList.ChipDesc); the cheats loop over chips 0-21",
+        actual: (game) => readList(game, "ChipDesc").length,
+        expected: 22,
+    },
+    {
+        where: "src/ui/pages/world-6/farming/farming.js (MARKET_SIZE)",
+        what: "farming market upgrades, 2 markets of 8 (cList.MarketInfo)",
+        actual: (game) => readList(game, "MarketInfo").length,
+        expected: 16,
+    },
+    {
+        where: "src/ui/pages/world-4/breeding/4-territory.js (TERRITORY_COUNT)",
+        what: "rows of cList.TerritoryInfo when TERRITORY_COUNT (26) was set",
+        actual: (game) => readList(game, "TerritoryInfo").length,
+        expected: 29,
+    },
+    {
+        where: "src/ui/pages/world-1/resource-fund/resource-fund.js (TABS), src/cheats/helpers/automation/resfund.js",
+        what: "Resource Fund tabs and the size of the placeholder tabs Choppin, Fishing, Catching (cList.ResourceFund)",
+        actual: (game) => {
+            const tabs = readList(game, "ResourceFund");
+            return [tabs.length, ...tabs.slice(1, 4).map((tab) => tab.length)];
+        },
+        expected: [5, 9, 15, 10],
+    },
+    {
+        where: "src/cheats/helpers/automation/clickers.js",
+        what: "owl upgrades: Orion rows 0-8, Poppy 9-20, Tar Pit 21-28 (cList.Owlz)",
+        actual: (game) => readList(game, "Owlz").length,
+        expected: 29,
+    },
+    {
+        where: "src/ui/pages/world-5/sailing/sailing.js (ISLAND_NAMES)",
+        what: "sailing islands, named by the page (cList.IslandInfo)",
+        actual: (game) => readList(game, "IslandInfo").length,
+        expected: (src) => stringsOf(src("src/ui/pages/world-5/sailing/sailing.js"), "ISLAND_NAMES").length,
+    },
+    {
+        where: "src/ui/pages/world-3/worship/worship.js (WORSHIP_TOTEM_NAMES)",
+        what: "worship totems, named by the page (cList.WorshipInfo)",
+        actual: (game) => readList(game, "WorshipInfo").length,
+        expected: (src) => stringsOf(src("src/ui/pages/world-3/worship/worship.js"), "WORSHIP_TOTEM_NAMES").length,
+    },
+    {
+        where: "src/ui/pages/world-3/death-note/death-note.js (WORLD_LABELS)",
+        what: "Death Note worlds (cList.DeathNoteMobs)",
+        actual: (game) => readList(game, "DeathNoteMobs").length,
+        expected: (src) => stringsOf(src("src/ui/pages/world-3/death-note/death-note.js"), "WORLD_LABELS").length,
+    },
+    {
+        where: "src/ui/pages/world-1/ore-munchers/ore-munchers.js (MUNCHERS)",
+        what: "ore munchers and their foods (cList.OreMunch)",
+        actual: (game) => readList(game, "OreMunch").map((foods) => foods.length),
+        expected: (src) => stringsOf(src("src/ui/pages/world-1/ore-munchers/ore-munchers.js"), "MUNCHERS").map(() => 5),
+    },
+];
+
+// Maps compare by their entries, whatever order their keys come in.
+const canonical = (value) => JSON.stringify(isObject(value) ? Object.entries(value).sort() : value);
+const same = (a, b) => canonical(a) === canonical(b);
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const show = (value) => (Array.isArray(value) ? `[${value.join(", ")}]` : JSON.stringify(value));
+
+// The difference in plain words. A long list or a map names only what changed.
+function describe(expected, actual, atLeast) {
+    if (isObject(expected) && isObject(actual)) {
+        const keys = sorted(new Set([...Object.keys(expected), ...Object.keys(actual)]));
+        const changed = keys.filter((k) => expected[k] !== actual[k]);
+        return changed
+            .map((k) => `${k}: the injector has ${expected[k] ?? "none"}, the game ${actual[k] ?? "none"}`)
+            .join("; ");
+    }
+    if (Array.isArray(expected) && Array.isArray(actual) && Math.max(expected.length, actual.length) > 16) {
+        const added = actual.filter((x) => !expected.includes(x));
+        const gone = expected.filter((x) => !actual.includes(x));
+        const parts = [];
+        if (added.length) parts.push(`the game has ${show(added)} that the injector doesn't`);
+        if (gone.length) parts.push(`the injector has ${show(gone)} that the game doesn't`);
+        if (parts.length) return parts.join("; ");
+    }
+    return `the injector expects ${atLeast ? "at least " : ""}${show(expected)}, the game has ${show(actual)}`;
+}
+
+// Rows of a game list the code reads by a fixed place (cList.Research[52], readCList("Spelunky[36]")) -> the files.
+// A row the game puts in before it moves every later one, as v145's card set at 10 did. Each row's first entry is
+// pinned in game-assumptions.json, so a moved row shows as changed first entries.
+const ROW = /(?:\bcList\.|\breadCList\(\s*["'`])(\w+)\[(\d+)\]/g;
+export function indexedRows(dir = root) {
+    const rows = new Map();
+    const walk = (d) => {
+        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, e.name);
+            if (e.isDirectory()) walk(p);
+            else if (p.endsWith(".js") && !p.includes(`${path.sep}vendor${path.sep}`)) {
+                const rel = path.relative(dir, p).replaceAll("\\", "/");
+                for (const [, list, i] of fs.readFileSync(p, "utf8").matchAll(ROW)) {
+                    const row = `${list}[${i}]`;
+                    if (!rows.has(row)) rows.set(row, new Set());
+                    rows.get(row).add(rel);
+                }
+            }
+        }
+    };
+    for (const d of ["src/cheats", "src/ui"]) walk(path.join(dir, d));
+    return new Map([...rows].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+export const PINS_PATH = path.join(root, "scripts", "game-assumptions.json");
+// A row's first three entries, short: enough that two rows starting with the same number ("0") still differ, and a
+// row that only grows at its end keeps its pin.
+export const rowPin = (game, row) => {
+    const [, list, i] = /^(\w+)\[(\d+)\]$/.exec(row);
+    const value = readList(game, list)[Number(i)];
+    return value === undefined ? null : JSON.stringify(Array.isArray(value) ? value.slice(0, 3) : value).slice(0, 100);
+};
+
+// What no longer holds, one readable line each. `src` reads an injector file by its path from the repo root.
+export function checkAssumptions(
+    game,
+    {
+        assumptions = ASSUMPTIONS,
+        pins = JSON.parse(fs.readFileSync(PINS_PATH, "utf8")).rows,
+        rows = indexedRows(),
+        src = (file) => fs.readFileSync(path.join(root, file), "utf8"),
+    } = {}
+) {
+    const broken = [];
+    for (const a of assumptions) {
+        try {
+            const expected = typeof a.expected === "function" ? a.expected(src) : a.expected;
+            const actual = a.actual(game, src);
+            if (a.atLeast ? actual >= expected : same(actual, expected)) continue;
+            broken.push(`- ${a.where}: ${a.what}: ${describe(expected, actual, a.atLeast)}`);
+        } catch (err) {
+            broken.push(`- ${a.where}: ${a.what}: couldn't read it (${err.message})`);
+        }
+    }
+    for (const [row, pinned] of Object.entries(pins)) {
+        const where = `${[...(rows.get(row) ?? ["(no longer used)"])].join(", ")}: cList.${row}`;
+        try {
+            const now = rowPin(game, row);
+            if (now !== pinned)
+                broken.push(
+                    `- ${where} started with ${pinned}, now ${now}: a row put in or taken out before it moves it`
+                );
+        } catch (err) {
+            broken.push(`- ${where}: couldn't read it (${err.message})`);
+        }
+    }
+    return broken;
+}
+
+async function main(args) {
+    const pin = args[0] === "pin";
+    const all = pin && args[1] === "--all";
+    const source = args[Number(pin) + Number(all)];
+    const { text, meta } = await loadGame(source ?? (await findWebGameUrl()));
+    if (pin) {
+        // Without --all a row already pinned keeps its pin, so a moved row nobody fixed yet stays reported.
+        const old = all || !fs.existsSync(PINS_PATH) ? {} : JSON.parse(fs.readFileSync(PINS_PATH, "utf8")).rows;
+        const rows = {};
+        for (const row of indexedRows().keys()) rows[row] = row in old ? old[row] : rowPin(text, row);
+        const added = Object.keys(rows).filter((row) => !(row in old));
+        fs.writeFileSync(PINS_PATH, `${JSON.stringify({ game: meta, rows }, null, 4)}\n`);
+        console.log(
+            `game-assumptions.json: ${added.length} of ${Object.keys(rows).length} rows pinned from ${meta.source}`
+        );
+        return 0;
+    }
+    const broken = checkAssumptions(text);
+    const total = ASSUMPTIONS.length + Object.keys(JSON.parse(fs.readFileSync(PINS_PATH, "utf8")).rows).length;
+    if (!broken.length) {
+        console.log(`game assumptions: all ${total} hold for ${meta.source}`);
+        return 0;
+    }
+    console.error(`${broken.length} of ${total} game assumptions don't hold for ${meta.source}:`);
+    for (const line of broken) console.error(line);
+    return 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    process.exitCode = await main(process.argv.slice(2)).catch((err) => {
+        console.error(err.message);
+        return 1;
+    });
+}

@@ -148,7 +148,9 @@ const StampRow = ({ page, order, name, bonus, step, levelState, maxLevelState, e
 };
 
 const StampsTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Stamps" });
+    // Exalted flips save in turn (saveExalted); a reload waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Stamps", busy: inTurn.busy });
     const exaltedCodes = van.state(new Set());
     const levelStatesByPage = PAGE_LETTERS.map(() => []);
     const maxLevelStatesByPage = PAGE_LETTERS.map(() => []);
@@ -178,7 +180,6 @@ const StampsTab = () => {
     // Every exalted stamp lives in one list, so flips save one at a time, each from the list the game holds now:
     // a stamp exalted in the game, or by a flip still saving, isn't written over. The game refuses the write
     // ("changed since") if the list changed after the read. Either way the switches then show what the game holds.
-    const inTurn = oneAtATime();
     const saveExalted = (change) =>
         inTurn(async () => {
             try {

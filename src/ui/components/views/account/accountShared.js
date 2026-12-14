@@ -492,17 +492,24 @@ export const runBulkSet = async ({
  * Runs a page's writes one after another: a write asked for while another runs waits its turn instead of being
  * dropped, so a switch flipped on one row while another row saves still saves. Each task reads the game again
  * when its turn comes.
+ *
+ * `busy()` (reactive) is true while a write is queued or running. A page passes it to `useAccountLoad({ busy })`, so a
+ * reload waits and reads after them (#470).
  */
 export const oneAtATime = () => {
     let last = Promise.resolve();
-    return (task) => {
+    const waiting = van.state(0);
+    const inTurn = (task) => {
         // The write is named after, and offers Undo beside, the control that asked for it, even when it waits.
         const inGesture = captureGesture();
         const run = () => inGesture(task);
+        waiting.val++;
         const next = last.then(run, run);
-        last = next.catch(() => {});
+        last = next.catch(() => {}).then(() => waiting.val--);
         return next;
     };
+    inTurn.busy = () => waiting.val > 0;
+    return inTurn;
 };
 
 /**

@@ -101,6 +101,53 @@ test("of two same entries, a row edits and removes only its own", async () => {
     assert.deepEqual(await fileList(), [`${PARAM} 1 2`], "the first stays");
 });
 
+// #333: another writer took out the first of two same entries while this row's Remove waited its turn.
+test("of two same entries, a Remove whose list changed meanwhile is refused and shows the list as it is", async () => {
+    const { rows } = await open(["godlike", "godlike", "godlike reach"]);
+    const first = rows()[0];
+    const remove = byClass(first, "settings-row__reset")[0];
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    const other = saveConfigPart(() => ({ startupCheats: ["godlike", "godlike reach"] }));
+    await remove.listeners.click({ detail: 1, currentTarget: remove });
+    await other;
+    const state = () => String(byClass(first, "save-state")[0].attributes.class);
+    await until(() => state().includes("save-state--error"), "the Remove to be refused");
+    assert.deepEqual(await fileList(), ["godlike", "godlike reach"], "the other godlike stays");
+    await until(() => rows().length === 2, "the rows to show the list as it is now");
+});
+
+// A second Remove confirmed on the same row while the first saves would take out the twin that took its place.
+for (const twins of [
+    ["godlike", "godlike"],
+    [`${PARAM} 1 2`, `${PARAM} 3 4`],
+]) {
+    test(`a Remove confirmed again while the row's first one saves is refused (${twins[1]})`, async () => {
+        const { rows } = await open(twins);
+        const first = rows()[0];
+        const remove = byClass(first, "settings-row__reset")[0];
+        for (let i = 0; i < 4; i++) remove.listeners.click({ detail: 1, currentTarget: remove });
+        const state = () => String(byClass(first, "save-state")[0].attributes.class);
+        await until(() => state().includes("save-state--error"), "the second Remove to be refused");
+        assert.deepEqual(await fileList(), [twins[1]], "the twin stays");
+    });
+}
+
+test("a value saved while another row's save runs still saves: the page's own save isn't a change elsewhere", async () => {
+    const { rows } = await open([`${PARAM} 1 2`, `${PARAM} 1 2`]);
+    const enter = (row, value) => {
+        const field = inputOf(row);
+        field.value = value;
+        field.listeners.input({ target: field });
+        controlsOf(row).listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
+    };
+    const [first, second] = rows();
+    enter(first, "3 4");
+    enter(second, "5 6");
+    const saved = (row) => String(byClass(row, "save-state")[0].attributes.class).includes("save-state--success");
+    await until(() => saved(first) && saved(second), "both values to save");
+    assert.deepEqual(await fileList(), [`${PARAM} 3 4`, `${PARAM} 5 6`]);
+});
+
 test("an entry that isn't a command shows as written, and Remove takes it", async () => {
     const { rows } = await open([5, { odd: true }, "godlike reach"]);
     for (const left of [2, 1]) {

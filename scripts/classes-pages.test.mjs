@@ -531,6 +531,50 @@ test("grimoire: Reset all asks in the tray, writes nothing until the answer, the
     }
 });
 
+// #321: Reset all's hook (the game's level total cleared) failed after every level went to 0, and Reset all turned off,
+// so the hook it still owed couldn't run again from it. It stays pressable, and runs the hook on one press.
+test("grimoire: a Reset all whose hook failed can run the hook again, though every level is 0", async () => {
+    const saved = copy(gga.Grimoire);
+    const realFetch = globalThis.fetch;
+    let refuse = true;
+    let deletes = 0;
+    globalThis.fetch = async (url, options) => {
+        if (String(url).endsWith("/gga/delete")) {
+            deletes++;
+            if (refuse) return new Response(JSON.stringify({ ok: false }), { status: 200 });
+        }
+        return realFetch(url, options);
+    };
+    const now = (node, name) =>
+        typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
+    const off = (node) => String(now(node, "aria-disabled")) === "true" || Boolean(now(node, "disabled"));
+    try {
+        const { root } = await openPane(GRIMOIRE, "Upgrades");
+        click(buttonNamed(root, "Reset all"));
+        await tick();
+        await yes(root);
+        await until(() => gga.Grimoire.slice(0, 52).every((level) => level === 0), "every level at 0");
+        await until(() => /Failed to delete/.test(trayLine(root)), "the hook's failure on the tray's line");
+        assert.equal(off(buttonNamed(root, "Reset all")), false, "Reset all can run the owed hook");
+        refuse = false;
+        // #486 review: a level the game raised meanwhile shows once the owed hook ran, and Reset all stays on for it.
+        gga.Grimoire[1] = 7;
+        const before = deletes;
+        click(buttonNamed(root, "Reset all"));
+        await until(() => deletes > before, "the owed hook to run, without a question");
+        const row = rowNamed(root, "Wraith Accuracy");
+        await until(() => showing(fieldsOf(row)[0]) === "7", "the row to show the level the game holds");
+        assert.equal(off(buttonNamed(root, "Reset all")), false, "a level is left to reset");
+        await click(buttonNamed(root, "Reset all"));
+        await tick();
+        await yes(root);
+        await until(() => off(buttonNamed(root, "Reset all")), "nothing left to reset or owe");
+    } finally {
+        globalThis.fetch = realFetch;
+        saved.forEach((level, n) => (gga.Grimoire[n] = level));
+    }
+});
+
 test("grimoire: AFK Bones is a switch that saves", async () => {
     const { pane } = await openPane(GRIMOIRE, "Bones");
     assert.deepEqual(names(pane), ["Femur", "Ribcage", "Cranium", "Bovinae", "Bones collected", "AFK Bones"]);
@@ -1785,4 +1829,102 @@ test("outposts: a map in a world the kingdom doesn't reach says so in Clear's pl
     assert.ok(row, "a World 3 map says it");
     assert.equal(buttonNamed(row, "Clear"), undefined);
     assert.ok(buttonNamed(rowNamed(pane, "Grassy Ridge"), "Clear") || gga.RoyalMaps[3].length > 1, "World 1 has it");
+});
+
+// ---- #470: a reload (an Undo in History) waits for the changes queued or running ----------------------------------
+
+// Two changes, the second queued behind the first, then a reload asked for while the first still writes: the page's
+// load (it reads `loadPath`) waits until both landed. The same page opened by an earlier test reads again at once, so
+// a reload asked for first, with nothing writing, counts them all; while the change writes, the page tested doesn't.
+const reloadWaitsForTwo = async (first, second, loadPath) => {
+    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+    const isLoad = (body) => body.includes(`"gga.${loadPath}"`);
+    const realFetch = globalThis.fetch;
+    let all = 0;
+    let running = 0;
+    globalThis.fetch = async (url, options) => {
+        if (isLoad(String(options?.body ?? ""))) all++;
+        running++;
+        try {
+            return await realFetch(url, options);
+        } finally {
+            running--;
+        }
+    };
+    reloadPlace.val = { view: "", page: "" };
+    await until(() => all > 0, "the pages opened before to read again");
+    // Those reloads end before the held phase, so none of their reads counts there.
+    await until(() => running === 0, "those reloads to end");
+    globalThis.fetch = realFetch;
+    const hold = holdWritesTo(() => true);
+    try {
+        const changes = [first()];
+        await until(() => hold.held() > 0, "the first change to reach the game");
+        changes.push(second());
+        reloadPlace.val = { view: "", page: "" };
+        await tick();
+        await tick();
+        // ponytail: fewer than all, not all but one: Royal Armory's pages share one unit queue, so all of them wait.
+        assert.ok(hold.reads.filter(isLoad).length < all, "no reload of this page while a change writes");
+        hold.release();
+        await Promise.all(changes);
+    } finally {
+        hold.release();
+    }
+};
+
+test("medallions: a reload asked for while two switches save waits for both", () =>
+    withMedallions(async () => {
+        const { pane } = await openPane(COMPASS, "Medallions");
+        const [slime, sheep] = [rowNamed(pane, "Slime"), rowNamed(pane, "Sheepie")];
+        await reloadWaitsForTwo(
+            () => flip(slime, true),
+            () => flip(sheep, true),
+            "CustomLists.h.RANDOlist[112]"
+        );
+        assert.ok(
+            ["slimeG", "sheep"].every((id) => gga.Compass[3].includes(id)),
+            "both landed"
+        );
+        assert.match(text(slime), /Owned/);
+        assert.match(text(sheep), /Owned/);
+    }));
+
+test("outposts: a reload asked for while two slot picks save waits for both", async () => {
+    const before = gga.RoyalMaps[1][11];
+    try {
+        const { pane } = await openOutposts();
+        const outpost = opened(outpostRow(pane, "Grassy Path"));
+        await reloadWaitsForTwo(
+            () => click(stepNamed(lineIn(outpost, "Slot 1"), "Trader")),
+            () => click(stepNamed(lineIn(outpost, "Slot 2"), "Guard")),
+            "RoyalMaps"
+        );
+        await until(() => gga.RoyalMaps[1][11] === 342211111, "both picks in the game");
+        assert.equal(picked(lineIn(outpost, "Slot 1")), "Trader");
+        assert.equal(picked(lineIn(outpost, "Slot 2")), "Guard");
+    } finally {
+        gga.RoyalMaps[1][11] = before;
+    }
+});
+
+test("royal armory: a reload asked for while two upgrade saves run waits for both", async () => {
+    const levels = gga.RoyalG[2];
+    const saved = copy(levels);
+    try {
+        const { pane } = await openPane(ROYAL_ARMORY, "Upgrades");
+        // The first two shelves, neither of which rebuilds the units.
+        const [first, second] = rowsIn(pane);
+        const [a, b] = gga.CustomLists.h.Research[43];
+        const [one, two] = [a, b].map((n) => (Number(levels[n] ?? 0) === 0 ? 1 : 0));
+        await reloadWaitsForTwo(
+            () => (typeAndEnter(first, one), settled(first)),
+            () => (typeAndEnter(second, two), settled(second)),
+            "RoyalG[2]"
+        );
+        assert.deepEqual([stateOf(first), stateOf(second)], ["success", "success"]);
+        assert.deepEqual([Number(levels[a]), Number(levels[b])], [one, two], "both landed");
+    } finally {
+        saved.forEach((level, n) => (levels[n] = level));
+    }
 });

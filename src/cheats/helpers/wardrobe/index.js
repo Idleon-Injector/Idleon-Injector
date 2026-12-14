@@ -164,8 +164,9 @@ export function captureWardrobe(a = gga, lists = cList) {
     const equipment = a.EquipmentOrder[0].slice(0, 16);
     for (const slot of [8, 10, 12, 14]) equipment[slot] = "Keep";
     const setKeys = Object.keys(a.Cards[3].h);
-    const cardSet = setKeys.length ? lists.CardSets.findIndex((row) => row[0] === setKeys[0]) : -1;
-    if (setKeys.length && cardSet < 0) throw new Error("Current card set is unknown; nothing saved.");
+    const cardSet = setKeys.length ? setKeys[0] : -1;
+    if (setKeys.length && !lists.CardSets.some((row) => row[0] === cardSet))
+        throw new Error("Current card set is unknown; nothing saved.");
     const baseClass = wardrobeClass(Number(a.CharacterClass));
     const keychainStats = {};
     for (const slot of [9, 11]) {
@@ -177,7 +178,7 @@ export function captureWardrobe(a = gga, lists = cList) {
         }
     }
     return validateSavedWardrobe({
-        version: 1,
+        version: 2,
         id: "saved-" + Date.now().toString(36) + Math.random().toString(36).slice(2),
         name: "My loadout",
         description: "Saved from " + a.UserInfo[0],
@@ -195,6 +196,34 @@ export function captureWardrobe(a = gga, lists = cList) {
     });
 }
 
+// The card sets' bonus keys in game v145. v145 (web code of 2026-12-13 21:05 UTC) put Skill Exp (Multi) in at place 10.
+const V145_CARD_SETS = [
+    "{%_EXP_if_below_Lv_50",
+    "{%_All_Food_Effect",
+    "{%_Skill_Efficiency",
+    "{%_Skill_EXP_Gain",
+    "{%_DEF_and_ACC",
+    "{%_Skill_AFK_Gain_Rate",
+    "{%_Crit_Chance",
+    "{%_Fight_AFK_Gain_Rate",
+    "{%_Multikill_Per_Tier",
+    "{%_Class_Exp_(Multi)",
+    "{%_Skill_Exp_(Multi)",
+    "{%_more_Dungeon_Credits",
+    "{%_Dmg,_Drop,_and_EXP",
+    "{%_Drop_Rate",
+];
+const V145_AT = Date.UTC(2026, 11, 13, 21, 5, 31);
+// A version 1 loadout's set: its place in the game's list when it was saved, which its id dates ("saved-" and
+// Date.now() in base 36). A place from 10 on, saved before v145, is the set one further on now. -1: no set.
+const cardSetOfPlace = (place, id) => {
+    if (place === -1) return -1;
+    const savedAt = parseInt(id.slice(6, 14), 36);
+    return Number.isInteger(place) && place >= 0
+        ? V145_CARD_SETS[place < 10 || savedAt >= V145_AT ? place : place + 1]
+        : undefined;
+};
+
 /** A saved loadout as the planner takes it, or an Error when it isn't one (a hand-edited config, say). */
 export function validateSavedWardrobe(value) {
     const fail = () => {
@@ -202,7 +231,7 @@ export function validateSavedWardrobe(value) {
     };
     if (
         !value ||
-        value.version !== 1 ||
+        ![1, 2].includes(value.version) ||
         typeof value.id !== "string" ||
         !/^saved-[a-z0-9-]{1,80}$/.test(value.id) ||
         typeof value.name !== "string" ||
@@ -224,12 +253,12 @@ export function validateSavedWardrobe(value) {
         !ids(value.food, 6) ||
         !ids(value.cards, 8) ||
         !nums(value.chips, 7) ||
-        !nums(value.prayers, 12) ||
-        !Number.isInteger(value.cardSet) ||
-        value.cardSet < -1 ||
-        value.cardSet > 1000
+        !nums(value.prayers, 12)
     )
         fail();
+    // Version 2 keeps the set's bonus key (or -1); version 1 kept its place in cList.CardSets.
+    const cardSet = value.version === 2 ? value.cardSet : cardSetOfPlace(value.cardSet, value.id);
+    if (cardSet !== -1 && (typeof cardSet !== "string" || !cardSet || cardSet.length > 100)) fail();
     if (![8, 10, 14].every((slot) => value.equipment[slot] === "Keep")) fail();
     if (
         !Array.isArray(value.classes) ||
@@ -278,7 +307,7 @@ export function validateSavedWardrobe(value) {
     }
     return JSON.parse(
         JSON.stringify({
-            version: 1,
+            version: 2,
             id: value.id,
             name: value.name.trim(),
             description: "Player-made loadout",
@@ -289,7 +318,7 @@ export function validateSavedWardrobe(value) {
             food: value.food,
             chips: value.chips,
             cards: value.cards,
-            cardSet: value.cardSet,
+            cardSet,
             prayers: value.prayers,
             obolSlots: value.obolSlots,
             keychainStats,

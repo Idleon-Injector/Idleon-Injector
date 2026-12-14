@@ -380,6 +380,76 @@ test("Menagerie: Undo all after Unlock all takes back 'All 25 unlocks saved.'", 
     assert.equal(unlockLine(root), "");
 });
 
+// The game's mission list (cList, not the save): v145 has 34, and the next update may add more.
+const missionList = game.gga.CustomLists.h.Research[52];
+const missionRows = (root) =>
+    byClass(root, "account-row").filter((row) =>
+        /^Mission \d+ completions$/.test(String(inputs(row)[0]?.attributes["aria-label"]))
+    );
+
+test("Menagerie: all 34 missions show, and the 34th saves to its own slot", async () => {
+    assert.equal(missionList.length, 34);
+    const root = await openPage(MENAGERIE, menagerieRead);
+    const rows = missionRows(root);
+    assert.equal(rows.length, 34);
+    const last = rows[33];
+    assert.match(text(last), /Claim 340 Celestial Skulls from the Rift/);
+    assert.match(text(last), /99 of 340/);
+    const [field] = inputs(last);
+    focus(field);
+    type(field, 7);
+    press(last, field, "Enter");
+    await settled(last);
+    assert.equal(stateOf(last), "success");
+    assert.equal(Menagerie[1][33], 7);
+});
+
+test("Menagerie: a mission the game adds later shows without a page change", async () => {
+    const root = await openPage(MENAGERIE, menagerieRead);
+    missionList.push("Find_{_new_things");
+    try {
+        await buttonNamed(root, "Refresh").listeners.click({ preventDefault() {} });
+        await until(() => missionRows(root).length === 35, "the 35th mission to show");
+        assert.match(text(missionRows(root)[34]), /Find 350 new things/);
+    } finally {
+        missionList.pop();
+    }
+});
+
+test("Menagerie: a save without a slot for every mission refuses to load, so no row writes elsewhere", async () => {
+    const root = await openPage(MENAGERIE, menagerieRead);
+    const slots = Menagerie[1].splice(30);
+    try {
+        await buttonNamed(root, "Refresh").listeners.click({ preventDefault() {} });
+        await until(() => /isn't what the injector knows/.test(text(root)), "the page to refuse");
+    } finally {
+        Menagerie[1].push(...slots);
+    }
+});
+
+test("Menagerie: a save without a slot for every unlock refuses to load too", async () => {
+    const root = await openPage(MENAGERIE, menagerieRead);
+    const slots = Menagerie[2].splice(20);
+    try {
+        await buttonNamed(root, "Refresh").listeners.click({ preventDefault() {} });
+        await until(() => /isn't what the injector knows/.test(text(root)), "the page to refuse");
+    } finally {
+        Menagerie[2].push(...slots);
+    }
+});
+
+test("Menagerie: an unlock list the game moved or emptied refuses to load, not an empty tab", async () => {
+    const lists = game.gga.CustomLists.h.Research;
+    const unlockList = lists[56];
+    lists[56] = [];
+    try {
+        const root = await openPage(MENAGERIE, (node) => /isn't what the injector knows/.test(text(node)));
+        assert.match(text(root), /isn't what the injector knows/);
+    } finally {
+        lists[56] = unlockList;
+    }
+});
+
 // Caves: every object with a Discovered switch (the Hat Rack's way). A flip is a click: the change log hears it first.
 const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";
 const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
