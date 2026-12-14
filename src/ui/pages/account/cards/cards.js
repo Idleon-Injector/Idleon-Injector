@@ -2,7 +2,7 @@
  * Account - Cards
  *
  * Every card's amount (gga.Cards[0].h, by monster id), in the game's card regions (cList.CardStuff). A region is
- * picked on the list's head ("Region [Blunder Hills]", 13 of them, more than tabs hold); each card's line has its
+ * picked on the list's head ("Region [Blunder Hills]", 14 of them, more than tabs hold); each card's line has its
  * amount and its tier, a step picker that sets the amount to the tier's least (base cards needed x 1, 3, 5, 16, 459,
  * 14645, plus one). The tray's All to gives the region's cards one tier, asking first when that lowers one; Set all
  * gives them one amount. Cards the game names nowhere are a last "Other cards" part.
@@ -37,22 +37,26 @@ const { div, span } = van.tags;
 const CARD_PATH = "Cards[0].h";
 const TIER_MULTIPLIERS = [1, 3, 5, 16, 459, 14645];
 const TIERS = TIER_MULTIPLIERS.map((_, i) => ({ value: i + 1, label: String(i + 1) }));
-// The game's card regions in its order; a world's region is that world's name, as in the sidebar.
+// The game's card regions in its order, each known by the letter of its first card's picture (CardsA0, CardsK1), so a
+// region the game puts in (v145's Extreme Resources at 10) can't shift the names. A world's region is that world's
+// name, as in the sidebar.
+// ponytail: a region not listed here shows its cards in Other cards, by id, until it's added.
 const CARD_REGIONS = [
-    "Blunder Hills",
-    "Yum-Yum Desert",
-    "Easy Resources",
-    "Medium Resources",
-    "Frostbite Tundra",
-    "Hard Resources",
-    "Hyperion Nebula",
-    "Smolderin' Plateau",
-    "Spirited Valley",
-    "Shimmerfin Deep",
-    "Dungeons",
-    "Bosses and Nightmares",
-    "Events",
-];
+    ["A", "Blunder Hills"],
+    ["B", "Yum-Yum Desert"],
+    ["C", "Easy Resources"],
+    ["D", "Medium Resources"],
+    ["E", "Frostbite Tundra"],
+    ["F", "Hard Resources"],
+    ["G", "Hyperion Nebula"],
+    ["H", "Smolderin' Plateau"],
+    ["I", "Spirited Valley"],
+    ["J", "Shimmerfin Deep"],
+    ["K", "Extreme Resources"],
+    ["X", "Dungeons"],
+    ["Z", "Bosses and Nightmares"],
+    ["Y", "Events"],
+].map(([letter, name]) => ({ key: `region-${letter}`, letter, name }));
 const OTHER = { key: "other", name: "Other cards" };
 
 const toUnwrappedIndexedArray = (value) => toIndexedArray(unwrapH(value));
@@ -100,8 +104,10 @@ const buildCardData = async (rawCards, rawCardStuff) => {
     const accountIds = Object.keys(accountCards);
     const matchedIds = new Set();
 
-    const regions = CARD_REGIONS.map((name, regionIndex) => {
-        const cards = toUnwrappedIndexedArray(toUnwrappedIndexedArray(rawCardStuff)[regionIndex])
+    const gameRegions = toUnwrappedIndexedArray(rawCardStuff).map(toUnwrappedIndexedArray);
+    const letterOf = (region) => /^[A-Z]*/.exec(toUnwrappedIndexedArray(region[0])[1] ?? "")[0];
+    const regions = CARD_REGIONS.map(({ key, letter, name }) => {
+        const cards = (gameRegions.find((region) => letterOf(region) === letter) ?? [])
             .map((rawDefinition) => {
                 const definition = toUnwrappedIndexedArray(rawDefinition);
                 const monsterId = String(definition[0] ?? "").trim();
@@ -120,7 +126,7 @@ const buildCardData = async (rawCards, rawCardStuff) => {
             })
             .filter(Boolean);
 
-        return { key: `region-${regionIndex}`, index: regionIndex, name, cards };
+        return { key, name, cards };
     });
 
     const monsterIds = regions.flatMap((region) => region.cards.map((card) => card.monsterId));
@@ -164,7 +170,7 @@ const CardsTab = () => {
     const amountStates = new Map();
     const parts = van.state([]);
     // A pane per part, kept: its rows keep their saves and Undo across a refresh.
-    const panes = [...CARD_REGIONS.map((_, i) => `region-${i}`), OTHER.key].map((key) => {
+    const panes = [...CARD_REGIONS, OTHER].map(({ key }) => {
         const node = div({ class: "account-page-pane" });
         return { key, node, reconcile: createStaticRowReconciler(node), cards: [] };
     });
@@ -220,12 +226,11 @@ const CardsTab = () => {
                 busy: () => bulk.status.val === "loading",
                 setAll: { word: cardWord, placeholder: "Amount" },
                 tabs: [
-                    ...CARD_REGIONS.map((name, i) => ({
-                        id: `region-${i}`,
+                    ...[...CARD_REGIONS, OTHER].map(({ key, name }) => ({
+                        id: key,
                         label: name,
-                        content: paneOf(`region-${i}`).node,
+                        content: paneOf(key).node,
                     })),
-                    { id: OTHER.key, label: OTHER.name, content: paneOf(OTHER.key).node },
                 ],
                 // A region's cards to one tier: each card's least amount for it. Lowering asks first.
                 tools: (activeId, ask) =>

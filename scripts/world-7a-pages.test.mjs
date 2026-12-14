@@ -466,6 +466,17 @@ test("The Button: a number below 0 is refused and nothing is written", async () 
     assert.equal(gga.OptionsListAccount[594], before);
 });
 
+// The list's first-row spacing (`.tabbed-list__body > :first-child`) lands on a wrapper, so the first row stays centred.
+test("The Button: its rows sit in one wrapper inside the list, not straight in it", async () => {
+    const page = await openPage("src/ui/pages/world-7/the-button/button.js", (root) =>
+        Boolean(findRow(root, "Presses done"))
+    );
+    const [body] = byClass(page, "tabbed-list__body");
+    const children = body.childNodes.filter((node) => node.nodeType === 1);
+    assert.equal(children.length, 1);
+    assert.ok(children[0].childNodes.includes(findRow(page, "Presses done")));
+});
+
 test("Caves: Add all saves the list in one write, with the old list for its Undo", async () => {
     const before = [...gga.Spelunk[6]];
     const page = await openPage("src/ui/pages/world-7/spelunking/1-caves.js", (root) =>

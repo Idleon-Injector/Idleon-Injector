@@ -7,7 +7,7 @@
 
 import { OLD_NAMES, isPageCheat, pageRowOf } from "./pageCheats.js";
 import { cheatOf, familyOf } from "./cheatIndex.js";
-import { VALUE_COMMANDS, valueCommandOf, valueOf } from "./valueCommands.js";
+import { VALUE_COMMANDS, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
 
 /**
  * The worlds and their systems in game order, with IdleonToolbox names. A page's `system` must be one of these.
@@ -30,6 +30,7 @@ export const WORLDS = [
             "Clickers",
             "Event Shop",
             "Ballot & Meritocracy",
+            "Daily Gifts",
             "Quests",
         ],
     },
@@ -39,7 +40,17 @@ export const WORLDS = [
         label: "World 1",
         name: "Blunder Hills",
         folder: "world-1",
-        systems: ["Stamps", "Anvil", "Forge", "Statues", "Star Signs", "Pets", "Bribes"],
+        systems: [
+            "Stamps",
+            "Resource Fund",
+            "Anvil",
+            "Forge",
+            "Statues",
+            "Star Signs",
+            "Pets",
+            "Bribes",
+            "Ore Munchers",
+        ],
     },
     {
         id: 2,
@@ -139,6 +150,7 @@ export const WORLDS = [
         systems: [
             "Overview",
             "Pets",
+            "Resource Fund",
             "Alchemy",
             "Construction",
             "Refinery",
@@ -154,6 +166,7 @@ export const WORLDS = [
             "Shops",
             "Gem shop",
             "Upgrade Vault",
+            "Daily Gifts",
         ],
     },
 ];
@@ -417,6 +430,13 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
     const groups = new Map();
     for (const cheat of cheats)
         if (!groups.has(cheat.value.split(" ")[0])) groups.set(cheat.value.split(" ")[0], groups.size);
+    // A value's name as its field suggests it (a shared name carries its code), read once per command.
+    const shownNames = new Map();
+    const shownName = (command, code) => {
+        if (!shownNames.has(command))
+            shownNames.set(command, new Map(valuesOf(command, cheats).map((value) => [value.code, value.name])));
+        return shownNames.get(command).get(code);
+    };
     const out = cheats.map((cheat) => {
         const value = cheat.value;
         const base = value.split(" ")[0];
@@ -430,7 +450,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         // row (in the Cheats area or a page's panel), with the value put in its field (#23).
         const valueCommand = VALUE_COMMANDS[value] ? value : valueCommandOf(value);
         if (valueCommand) {
-            const fill = value === valueCommand ? "" : valueOf(valueCommand, cheat).name;
+            const fill = value === valueCommand ? "" : shownName(valueCommand, valueOf(valueCommand, cheat).code);
             return {
                 kind: "Cheat",
                 group: groups.get(base),

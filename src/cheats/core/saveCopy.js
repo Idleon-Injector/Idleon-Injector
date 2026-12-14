@@ -12,7 +12,8 @@ import { gga } from "./globals.js";
 // DummyList, DummyList2, DummyMap, DummyNumber, DummyText, DummyText3) and the two that go in the copy's header
 // (UserInfo, GetPlayersUsernames). Other characters are in PlayerDATABASE.
 // ponytail: a fixed list from game version 145 (2026-12); a key a game update adds is missing from the copies until
-// it is added here, and one it removes is skipped.
+// it is added here, and one it removes is skipped (the Game update watch reports it).
+// game names: gga
 // prettier-ignore
 const SAVE_KEYS = [
     "AFKtarget", "AchieveReg", "AnvilCraftStatus", "AnvilPA", "AnvilPAselect", "AnvilPAstats", "ArcUnclaim",

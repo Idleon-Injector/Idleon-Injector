@@ -471,6 +471,7 @@ const readCaverns = async () => {
     const [rawHoles, lists, options] = await Promise.all([
         gga("Holes"),
         Promise.all(
+            // game names: clist
             [
                 "HolesInfo[32]",
                 "HolesInfo[59]",

@@ -19,7 +19,7 @@ const { div, input, label: labelTag, span } = van.tags;
  * @param {string} opts.label "Slab" or "Greenstack", for the load's messages
  * @param {string} opts.historyPath the game's list of items in (Cards[1], GreenStacks)
  * @param {() => boolean} opts.pending true while the page reads the game, or after a read that failed
- * @param {() => Promise<*>} opts.reload reads the whole page again
+ * @param {() => void} opts.reload reads the whole page again once its writes landed
  * @returns {{content: *, filter: *, load: () => Promise<void>, busy: () => boolean, tools: Function,
  *   toolsLabel: () => string}}
  */
@@ -162,7 +162,7 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
                 return need.length ? applyHistory(history, need, registered) : { cancelled: true };
             })
         );
-        if (!result.ok && !result.cancelled) await reload();
+        if (!result.ok && !result.cancelled) reload();
     };
 
     const tools = (ask) => {
@@ -218,7 +218,8 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
             span({ class: "label" }, "Missing only")
         ),
         load,
-        busy: () => bulk.status.val === "loading",
+        // A reload waits for the flips queued or running (#470).
+        busy: () => bulk.status.val === "loading" || inTurn.busy(),
         tools,
         toolsLabel: () => {
             const n = shown().length;
