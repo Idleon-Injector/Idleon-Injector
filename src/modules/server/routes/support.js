@@ -45,6 +45,9 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
         if (before.character !== character || now.character !== character)
             return { none: "Character changed. Copy again." };
         const keys = diffSave(before, now)
+            // A key the copy doesn't hold was added to the copies after it was made (v145's DailyGifts, ResFund): the
+            // player didn't change it.
+            .filter(({ key }) => key in before.save)
             .map(({ key, changes: list }) => ({ key, n: list.filter((change) => !change.onItsOwn).length }))
             .filter(({ n }) => n > 0);
         return { keys, at: copy.time };

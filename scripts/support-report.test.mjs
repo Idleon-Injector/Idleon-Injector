@@ -157,3 +157,30 @@ test("a game that can't be read says so where the problems go", () => {
     assert.equal(text.split("\n")[1], "Injector 3.0.5 · Steam");
     assert.match(text, /## Problems in the save\nCouldn't check the save: The game closed/);
 });
+
+test("a save key the last copy doesn't hold isn't listed as changed", async (t) => {
+    const fs = require("node:fs");
+    const os = require("node:os");
+    const path = require("node:path");
+    const { writeCopy } = require("../src/modules/saveCopies");
+    const { setupSupportRoutes } = require("../src/modules/server/routes/support");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "support-report-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const players = ["Bobby"];
+    // A copy made before v145 added DailyGifts to the copies.
+    await writeCopy(dir, Date.now() - 60000, JSON.stringify({ character: "Bobby", players, save: { Tasks: [1] } }));
+    const now = { character: "Bobby", players, save: { Tasks: [2], DailyGifts: [[0, 0]] } };
+    const helpers = {
+        checkSave: { gameVersion: 145, character: "Bobby", players, guild: null, problems: [], total: 0 },
+        cheatStateList: {},
+        readSave: JSON.stringify(now),
+    };
+    let handler;
+    const app = { get: (route, fn) => (handler = fn) };
+    const gameBridge = { callHelper: async (name) => ({ value: helpers[name] }) };
+    const config = { saveCopiesDir: dir, injectorConfig: {}, startupCheats: [], cheatConfig: {}, defaultConfig: {} };
+    setupSupportRoutes(app, gameBridge, config, []);
+    let body;
+    await handler({}, { json: (value) => (body = value), status: () => ({ json: (value) => (body = value) }) });
+    assert.match(body.text, /## Changed since the last cloud save \(1, saved [^)]+\)\nTasks \(1 value\)$/);
+});
