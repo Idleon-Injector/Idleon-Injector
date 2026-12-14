@@ -63,8 +63,18 @@ export const ValueFields = (command, label) => {
     const read = () => {
         const name = text.val.trim();
         if (!name) return { refuse: `Needs ${withArticle(spec.noun)}`, field: choice };
-        const code = codeOf(name, values.val) ?? (spec.anyText ? name : null);
-        if (!code) return { refuse: `Not ${withArticle(spec.noun)}.`, field: choice };
+        // A name two values share ("Premium Stone") needs its code, which the list shows after it.
+        const shared =
+            values.val.filter((value) => value.name.toLowerCase() === `${name} (${value.code})`.toLowerCase()).length >
+            1;
+        const code = codeOf(name, values.val) ?? (spec.anyText && !shared ? name : null);
+        if (!code)
+            return {
+                refuse: shared
+                    ? `More than one ${spec.noun} has that name. Pick one.`
+                    : `Not ${withArticle(spec.noun)}.`,
+                field: choice,
+            };
         const number = count.val.trim();
         if (spec.amountNeeded && !number) return { refuse: `Needs ${AMOUNT_WORDS[spec.amount]}`, field: amount };
         if (number && notANumber(number)) return { refuse: notANumber(number), field: amount };

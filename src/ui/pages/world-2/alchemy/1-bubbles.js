@@ -99,7 +99,9 @@ const BubbleRow = ({ bubble, cauldron, prismaSet, setPrisma }) => {
 };
 
 const BubblesTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Bubbles" });
+    // Prisma flips save in turn (setPrisma); a reload waits for them.
+    const prismaInTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Bubbles", busy: prismaInTurn.busy });
     const prismaSet = van.state(new Set());
     // What each tab's tools act on: its bubbles with their level states and rows, kept by load.
     const bubblesByCauldron = van.state(CAULDRONS.map(() => []));
@@ -111,7 +113,6 @@ const BubblesTab = () => {
     // Every bubble's Prisma lives in one string, so flips save one at a time, each from the string the game holds now:
     // a bubble made prisma in the game, or by a flip still saving, isn't written over. `run` is the row's or the
     // tray's, so the save state shows where the player acted.
-    const prismaInTurn = oneAtATime();
     const setPrisma = (codes, prisma, runIn, ...runArgs) =>
         runIn(
             () =>

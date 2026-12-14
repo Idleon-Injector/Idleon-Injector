@@ -223,12 +223,14 @@ const ALL_LABELS = [
     "Compass",
     "Construction",
     "Cooking",
+    "Daily Gifts",
     "Fountain",
     "Gaming",
     "Gem shop",
     "Grimoire",
     "Pets",
     "Refinery",
+    "Resource Fund",
     "Shops",
     "Sneaking",
     "Summoning",
@@ -246,12 +248,14 @@ const ALL_CHEATS = [
     "automation compass",
     "automation construction",
     "automation cooking",
+    "automation dailygifts",
     "automation fountain",
     "automation gaming",
     "automation gemshop",
     "automation grimoire",
     "automation pets",
     "automation refinery",
+    "automation resfund",
     "automation shops",
     "automation sneaking",
     "automation summoning",
@@ -490,7 +494,7 @@ test("Shops: Enable all and Disable all act on the open world only, as the tray'
 
 // CodeRabbit's review of #105.
 const ui = await importRepo("src/ui/components/views/account/automation.js");
-const { fetchConfig } = await importRepo("src/ui/services/api.js");
+const { fetchConfig, saveConfigPart } = await importRepo("src/ui/services/api.js");
 const gameShops = async () => (await fetchConfig()).cheatConfig.automation.shops;
 const statusOf = (root) => text(byClass(row(root, "Shops"), "automation-row__status")[0]);
 const freshPicks = async () => {
@@ -512,6 +516,21 @@ test("review: a startup change and an item save that overlap both reach the conf
     );
     await picks.set("0:item1", { stopAt: null });
     await ui.switchAutomation("automation shops", false);
+});
+
+test("#465: a startup switch can't put back the list a Settings save or a restore wrote while it read", async () => {
+    await ui.switchAutomation("automation shops", false);
+    const before = [...fileStartup];
+    slowSave = 20;
+    // The restore is asked for first and reaches the file while the switch reads the list.
+    await Promise.all([
+        saveConfigPart(() => ({ startupCheats: ["restored"] })),
+        ui.switchAutomation("automation shops", true),
+    ]);
+    slowSave = 0;
+    assert.deepEqual(fileStartup, ["restored", "automation shops"]);
+    await ui.switchAutomation("automation shops", false);
+    await saveConfigPart(() => ({ startupCheats: before }));
 });
 
 test("review: a failed save doesn't undo an edit made after it", async () => {
@@ -807,6 +826,32 @@ test("review: a switch flipped while the overview's Disable all asks makes it as
     assert.ok(!commands.slice(since).some(([, on]) => on === false), "nothing stopped yet");
     await answerYes(overview);
     await until(() => !getAutomations().some(({ on }) => on), "both to stop");
+});
+
+// #321 (from #323): Disable all stopped every running automation, also one the question didn't name (switched on in
+// the game after the page read its list). It stops only the ones it asked about.
+test("the overview's Disable all stops only the automations its question named", async () => {
+    await testKit();
+    switchAutomation("account.automation.shops", true);
+    switchAutomation("test.kit", false);
+    fileStartup = ["automation shops"];
+    await settle();
+    await until(() => button(overview, "Refresh"), "the page's last read to end");
+    await button(overview, "Refresh").listeners.click({ preventDefault() {} });
+    await until(() => row(overview, "Test kit") && button(overview, "Disable all"), "both rows and Disable all");
+    await button(overview, "Disable all").listeners.click({ preventDefault() {} });
+    await settle();
+    assert.ok(text(overview).includes("Disable 1 automation, now and at start?"));
+    // Meanwhile the game starts Test kit; the page hasn't read it yet.
+    switchAutomation("test.kit", true);
+    await answerYes(overview);
+    await until(() => !getAutomations().some(({ id, on }) => id === "account.automation.shops" && on), "Shops to stop");
+    await settle();
+    assert.ok(
+        getAutomations().some(({ id, on }) => id === "test.kit" && on),
+        "Test kit, which it didn't ask about, keeps running"
+    );
+    switchAutomation("test.kit", false);
 });
 
 // A second reader's review of 99dacf9: each sequence it reproduced.

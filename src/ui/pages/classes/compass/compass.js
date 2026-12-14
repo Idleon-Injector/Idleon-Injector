@@ -191,7 +191,8 @@ const MedallionsTab = ({ pending, bulk }) => {
 
     return {
         content: div({ class: "account-page-pane" }, ...groups.map(Group)),
-        busy: () => bulk.status.val === "loading",
+        // A reload waits for the changes queued or running (#470).
+        busy: () => bulk.status.val === "loading" || inTurn.busy(),
         load: async () => {
             const [rawList, rawTargets] = await Promise.all([
                 gga("CustomLists.h.RANDOlist[112]"),

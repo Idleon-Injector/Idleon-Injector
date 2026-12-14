@@ -19,6 +19,7 @@ import {
     searchEntries,
     searchMenu,
 } from "../src/ui/menu/menuModel.js";
+import { codeOf, valuesOf } from "../src/ui/menu/valueCommands.js";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -365,6 +366,24 @@ test("a name with every typed word ranks above one that has only some of them", 
     assert.equal(top("damage multiply"), "multiply damage", "in any order");
     assert.equal(top("multiply dam"), "multiply damage", "while it's typed");
     assert.equal(top("tower damage"), "w3 towerdamage", "a name match still wins for the other cheat");
+});
+
+test("two values with one name are told apart by their code, in the field and in what search fills in", () => {
+    const cheats = [
+        { value: "drop", message: "Drop an item", category: "general", needsParam: true },
+        { value: "drop StonePremWIS", message: "Premium Stone", category: "general" },
+        { value: "drop StonePremSTR", message: "Premium Stone", category: "general" },
+        { value: "drop Copper", message: "Copper Ore", category: "general" },
+    ];
+    const values = valuesOf("drop", cheats);
+    assert.deepEqual(
+        values.map(({ name }) => name),
+        ["Premium Stone (StonePremWIS)", "Premium Stone (StonePremSTR)", "Copper Ore"]
+    );
+    assert.equal(codeOf("Premium Stone (StonePremSTR)", values), "StonePremSTR");
+    const fill = cheatSearchEntries(cheats, {}).find((entry) => entry.command === "drop StonePremSTR").target.fill;
+    assert.equal(fill, "Premium Stone (StonePremSTR)");
+    assert.equal(codeOf(fill, values), "StonePremSTR", "the search's pick runs the one it named");
 });
 
 // #216: a past limited gem shop item is found on its own system's page by the shop's words and its own name.

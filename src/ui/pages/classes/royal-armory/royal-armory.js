@@ -959,7 +959,8 @@ const OutpostsTab = ({ pending, reload }) => {
                 )
             )
         ),
-        busy: () => unitsBulk.status.val === "loading",
+        // A reload waits for the unit and slot changes queued or running (#470).
+        busy: () => unitsBulk.status.val === "loading" || unitWrites.busy(),
         load: async () => {
             const next = await readOutposts();
             worldNodes.forEach((_, w) => {

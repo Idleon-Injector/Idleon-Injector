@@ -340,6 +340,22 @@ test("stacked, Active waits while the pointer is in Pinned, so a cheat turned on
     delete pinned.offsetTop;
 });
 
+test("a new read of the config keeps a cheat's settings rows, so a focused field stays, and shows the new number", async () => {
+    const config = van.state(await fetchConfig());
+    const row = CheatRow({ cheat: "w3 buildspd", label: "Build speed" }, { openId: van.state("w3 buildspd"), config });
+    const settingRow = () => find(row, (node) => /system-cheats__setting/.test(classOf(node)))[0];
+    await until(settingRow, "the setting's row");
+    const before = settingRow();
+    const field = find(before, (node) => node.nodeName === "input")[0];
+    const shown = () => String(field.value ?? field.attributes.value);
+    await until(() => shown() === "10", "the number from the file");
+    const next = structuredClone(config.val);
+    next.cheatConfig.w3.buildspd = "(t) => t * 25";
+    config.val = next;
+    await until(() => shown() === "25", "the new number in the same field");
+    assert.ok(settingRow() === before, "the same row, not a new one");
+});
+
 test("a page's cheat row pins from its own pin, and a failed pin is said on that row", async () => {
     await reset();
     const row = CheatRow(

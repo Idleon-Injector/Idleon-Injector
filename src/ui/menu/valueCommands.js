@@ -44,9 +44,21 @@ export const valueOf = (command, cheat) => {
     return { code, name: (spec.name ? spec.name(message, code) : message) || code };
 };
 
-/** A value command's values from the cheat list, in the list's order. */
-export const valuesOf = (command, cheats) =>
-    cheats.filter((cheat) => cheat.value.startsWith(`${command} `)).map((cheat) => valueOf(command, cheat));
+/**
+ * A value command's values from the cheat list, in the list's order. A name two codes share ("Premium Stone", WIS and
+ * STR) carries its code after it, "Premium Stone (StonePremSTR)", so picking it runs that one.
+ */
+export const valuesOf = (command, cheats) => {
+    const values = cheats
+        .filter((cheat) => cheat.value.startsWith(`${command} `))
+        .map((cheat) => valueOf(command, cheat));
+    const codes = new Map();
+    for (const { name, code } of values)
+        codes.set(name.toLowerCase(), (codes.get(name.toLowerCase()) ?? new Set()).add(code));
+    return values.map((value) =>
+        codes.get(value.name.toLowerCase()).size > 1 ? { ...value, name: `${value.name} (${value.code})` } : value
+    );
+};
 
 /** What the player typed, as the code the command takes: a code or a name, any case; null when it is neither. */
 export const codeOf = (typed, values) => {
