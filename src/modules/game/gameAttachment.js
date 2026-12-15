@@ -228,7 +228,14 @@ function resolveBrowserPath(injectorConfig = getInjectorConfig()) {
         if (existsSync(injectorConfig.browserPath)) {
             return injectorConfig.browserPath;
         }
-        throw new Error(`Configured browserPath does not exist: ${injectorConfig.browserPath}`);
+        // A Windows path written with single backslashes in config.custom.js loses them: "C:\Users\..." reads "C:Users...".
+        const lostSlashes = /^[a-z]:[^\\/]/i.test(injectorConfig.browserPath);
+        throw new Error(
+            `Configured browserPath does not exist: ${injectorConfig.browserPath}` +
+                (lostSlashes
+                    ? '. Write the path with / instead of \\, like "C:/Program Files/Google/Chrome/Application/chrome.exe"'
+                    : "")
+        );
     }
 
     const candidates = DEFAULT_BROWSER_PATHS[os.platform()] || [];
@@ -327,10 +334,21 @@ async function attachToWeb() {
         args.push("--disable-gpu");
     }
 
-    log.info("Launching browser");
-    spawn(browserPath, args, { detached: true, stdio: "ignore" });
-
-    const browserUrl = await waitForCdpEndpoint(timeout);
+    log.info(`Launching browser: ${browserPath}`);
+    // A browser that can't start fails the attach instead of crashing the injector (an "error" nobody listens to does).
+    const browser = spawn(browserPath, args, { detached: true, stdio: "ignore" });
+    const failed = new Promise((_, reject) =>
+        browser.on("error", (error) =>
+            reject(new Error(`Couldn't start the browser at ${browserPath}: ${error.message}`))
+        )
+    );
+    const browserUrl = await Promise.race([waitForCdpEndpoint(timeout), failed]).catch((error) => {
+        if (!error.message.startsWith("Timeout")) throw error;
+        throw new Error(
+            `The browser at ${browserPath} started but didn't let the injector connect within ${timeout / 1000} seconds. ` +
+                "Set browserPath to a Chromium-based browser (Chrome, Edge, Brave), or leave it empty, and try again."
+        );
+    });
     // Only for the in-game menu: without it (or without the web UI) the game's site needs no way to localhost.
     if (getCheatConfig().ingameUI && injectorConfig.enableUI)
         await allowMenuFrame(browserUrl, new URL(idleonUrl).origin);

@@ -307,6 +307,7 @@ function createLogger(moduleName) {
 }
 
 module.exports = {
+    LOG_DIR,
     createLogger,
     resetLogLevel,
     setActivePrompt,

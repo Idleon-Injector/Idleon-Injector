@@ -134,7 +134,7 @@ test("a broken config.custom.js is named in the log and kept when the WebUI save
     assert.deepEqual(
         lines.filter((line) => line.startsWith("error")),
         [
-            "error: config.custom.js has an error on line 2: Unexpected token ','. Your settings in it are not " +
+            `error: ${join(process.cwd(), "config.custom.js")} has an error on line 2: Unexpected token ','. Your settings in it are not ` +
                 "loaded, so the injector is using the default settings. Fix the file and restart the injector. If you " +
                 "save settings in the WebUI first, your file is kept as config.custom.broken-<date and time>.js and a " +
                 "new config.custom.js is started.",
@@ -182,7 +182,7 @@ test("a config.custom.js that can't be read starts on the defaults, as a broken 
     assert.equal(config.getCheatConfig().unlock.islands, "abcde_");
     assert.match(
         lines.find((line) => line.startsWith("error")),
-        /^error: config.custom.js has an error/
+        /^error: .*config\.custom\.js has an error/
     );
 });
 
@@ -199,7 +199,7 @@ test("a save that can't be written leaves the old file and the loaded settings a
 test("a missing config.custom.js is reported as missing, and reading a closed game changes nothing", async (t) => {
     useInstall(t);
     const { config, lines } = start();
-    assert.ok(lines.includes("info: No config.custom.js found - using defaults"));
+    assert.ok(lines.includes(`info: No ${join(process.cwd(), "config.custom.js")} found - using defaults`));
     const before = JSON.stringify(config.getCheatConfig());
     await config.pullGameConfig(
         {
@@ -725,4 +725,35 @@ exports.cheatConfig = { nomore: { items: [/^Copper.*$/] } };
     await config.pullGameConfig(bridge, config.getCheatConfig());
     await config.saveConfiguration({});
     assert.deepEqual(start().config.getCheatConfig().nomore.items.map(String), ["/^Copper.*$/"]);
+});
+
+test("a path with single backslashes is named with its fix, and the log says which file was read", (t) => {
+    const dir = useInstall(
+        t,
+        'exports.injectorConfig = {\n    browserPath: "D:\\idle\\ungoogledchromium64\\chrome.exe",\n};\n'
+    );
+    const { lines } = start();
+    assert.match(
+        lines.find((line) => line.startsWith("error")),
+        /config\.custom\.js has an error on line 2: Invalid Unicode escape sequence\. Write paths with \/ instead of \\/
+    );
+    writeFileSync(
+        join(dir, "config.custom.js"),
+        'exports.injectorConfig = {\n    browserPath: "D:/idle/chrome.exe",\n};\n'
+    );
+    const fixed = start();
+    assert.ok(fixed.lines.includes(`info: Settings from ${join(process.cwd(), "config.custom.js")}`));
+    assert.equal(fixed.config.getInjectorConfig().browserPath, "D:/idle/chrome.exe");
+});
+
+test("a broken config.js names its full path and says to put the download's back", (t) => {
+    const dir = useInstall(t);
+    writeFileSync(join(dir, "config.js"), 'exports.injectorConfig = {\n    browserPath: "C:\\Users\\x",\n};\n');
+    assert.throws(
+        () => start(),
+        (error) =>
+            error.message.includes(
+                `${join(process.cwd(), "config.js")} has an error on line 2: Invalid hexadecimal escape sequence. Write paths with / instead of \\`
+            ) && error.message.includes("Put back config.js from the download")
+    );
 });

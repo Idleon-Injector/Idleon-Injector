@@ -41,7 +41,7 @@ function load({ refuse = [], ingameUI = true, enableUI = true } = {}) {
         },
     };
     const { attachToTarget } = loadCommonJs("src/modules/game/gameAttachment.js", {
-        child_process: { spawn: () => ({ unref() {} }) },
+        child_process: { spawn: () => ({ on() {}, unref() {} }) },
         http,
         "chrome-remote-interface": cdp,
         "../config/configManager": {

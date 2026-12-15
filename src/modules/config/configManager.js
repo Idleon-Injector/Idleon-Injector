@@ -182,6 +182,10 @@ function readSettingsFile(file, defaults) {
     }
 }
 
+// "D:\ungoogled..." in a config file reads as a broken \u code: single backslashes in a path are the usual cause.
+const pathHint = (error) =>
+    /escape/i.test(error.message) ? 'Write paths with / instead of \\, like "C:/Users/you/chrome.exe". ' : "";
+
 /**
  * Load and merge configuration from base config and custom config files
  * @param {Object} [options]
@@ -193,7 +197,16 @@ function loadConfiguration({ readOnly = false } = {}) {
         const configPath = getRuntimePath("config.js");
         const customConfigPath = getRuntimePath("config.custom.js");
 
-        config = require(configPath);
+        try {
+            config = require(configPath);
+        } catch (error) {
+            const line = error.stack?.match(/config\.js:(\d+)/)?.[1];
+            throw new Error(
+                `${configPath} has an error${line ? ` on line ${line}` : ""}: ${error.message}. ` +
+                    pathHint(error) +
+                    "Put back config.js from the download: your own settings go in config.custom.js."
+            );
+        }
 
         defaultConfig = deepClone(config);
 
@@ -201,18 +214,20 @@ function loadConfiguration({ readOnly = false } = {}) {
         customConfigBroken = false;
         keepFileBefore = false;
         if (!existsSync(customConfigPath)) {
-            log.info("No config.custom.js found - using defaults");
+            log.info(`No ${customConfigPath} found - using defaults`);
         } else {
             try {
                 // Read first: a file that can't be read takes the broken-file path, like one that can't be loaded.
                 const text = readFileSync(customConfigPath, "utf8");
                 customConfig = require(customConfigPath);
+                log.info(`Settings from ${customConfigPath}`);
                 keepFileBefore = !text.includes(WRITTEN_BY_3) && !existsSync(getRuntimePath("config.custom.backup.js"));
             } catch (error) {
                 customConfigBroken = true;
                 const line = error.stack?.match(/config\.custom\.js:(\d+)/)?.[1];
                 log.error(
-                    `config.custom.js has an error${line ? ` on line ${line}` : ""}: ${error.message}. ` +
+                    `${customConfigPath} has an error${line ? ` on line ${line}` : ""}: ${error.message}. ` +
+                        pathHint(error) +
                         "Your settings in it are not loaded, so the injector is using the default settings. " +
                         "Fix the file and restart the injector. If you save settings in the WebUI first, your file " +
                         "is kept as config.custom.broken-<date and time>.js and a new config.custom.js is started."
