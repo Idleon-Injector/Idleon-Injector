@@ -3,7 +3,7 @@
  *
  * World-specific cheats organized by world (W1-W7):
  * - W1: anvil, forge, stampcost, smith, companion, follower, owl
- * - W2: boss, roo, alchemy, vialrng, vialattempt, sigilspeed, killroyreset
+ * - W2: boss, roo, alchemy, vialrng, vialattempt, sigilspeed, arcadespeed, killroyreset
  * - W3: mobdeath, towerdamage, refinery, trapping, prayer, shrines, etc.
  * - W4: breeding, spice, kitchens, lab, arena, mainframe, ribbon, chips, etc.
  * - W5: sailing, endercaptains, gaming, divinity, holes, jargems
@@ -90,6 +90,7 @@ defineCheat({
         { name: "vialrng", message: "vial unlock upon rolling 1+" },
         { name: "vialattempt", message: "unlimited vial attempts" },
         { name: "sigilspeed", message: "fast sigil research (see config)" },
+        { name: "arcadespeed", message: "faster arcade balls (see config)" },
         {
             name: "killroyreset",
             message: "reset killroy weekly progress",
@@ -148,6 +149,11 @@ defineCheat({
             LiquidCap: { default: (t) => t * 2, description: "Alchemy: Liquid storage capacity" },
             LiquidHRrate: { default: (t) => t * 4, description: "Alchemy: Liquid generation speed" },
             sigilspeed: { default: (t) => t * 10, description: "Alchemy: Sigil research speed" },
+        },
+        arcadespeed: {
+            default: 5,
+            short: "Arcade speed",
+            description: "Arcade: how many times faster the balls move, 1 (the game's own speed) to 20",
         },
     },
 });

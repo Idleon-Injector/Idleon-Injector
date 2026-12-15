@@ -67,9 +67,12 @@ const new116 = gameClass(116, ["init", "_event_STORAGECHEST", "_event_AttacksPag
         this._GeneralINFO = indexes(10);
     },
 });
-const new510 = gameClass(510, ["init"], {
+const new510 = gameClass(510, ["init", "_event_Pachi"], {
     init() {
         this._GenINFO = indexes(140);
+    },
+    _event_Pachi() {
+        this.steps++;
     },
 });
 const new670 = gameClass(
@@ -182,6 +185,33 @@ function eventActor() {
     actor.init();
     return actor;
 }
+
+test("w2 arcadespeed: the arcade takes the configured steps a frame, the rolling die only its own", () => {
+    const steps = ({ speed = 5, menu = 35, die = -1, on = true } = {}) => {
+        const actor = new510({ _GenINFO: indexes(140), steps: 0 });
+        actor._GenINFO[29] = die;
+        gga.MenuType2 = menu;
+        cheatState.w2.arcadespeed = on;
+        cheatConfig.w2.arcadespeed = speed;
+        actor._event_Pachi();
+        return actor.steps;
+    };
+    const { MenuType2 } = gga;
+
+    assert.equal(cheatConfig.w2.arcadespeed, 5, "the default");
+    assert.equal(steps(), 5);
+    assert.equal(steps({ on: false }), 1, "off: the game's own speed");
+    assert.equal(steps({ menu: 0 }), 1, "with the arcade closed nothing extra runs");
+    assert.equal(steps({ die: 1 }), 1, "the die rolls at its own speed");
+    assert.equal(steps({ die: 0.5 }), 5, "a die that waits to be clicked doesn't slow the balls");
+    assert.equal(steps({ speed: 20 }), 20);
+    assert.equal(steps({ speed: 1e9 }), 20, "a huge number can't freeze the game");
+    for (const speed of [1, 0, -3, NaN, null]) assert.equal(steps({ speed }), 1, `${speed} is normal speed`);
+
+    cheatState.w2.arcadespeed = false;
+    cheatConfig.w2.arcadespeed = 5;
+    gga.MenuType2 = MenuType2;
+});
 
 test("scratch and wisdom: every zone is revealed and insta matches never run out", () => {
     const actor = eventActor();

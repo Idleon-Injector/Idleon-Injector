@@ -21,6 +21,7 @@
  *
  * Also here, because it hooks Poing's method: wide nogamingpop (ActorEvents_577) - hides the gaming popups.
  * And w5 instantnuggets (ActorEvents_577 and runLater) - the shovel's nugget rolls all at once.
+ * And w2 arcadespeed (ActorEvents_510) - the arcade's balls move several steps a frame.
  * And wide mtx (ActorEvents_670, beside the event hooks) - extra event plays cost no gems.
  */
 
@@ -628,3 +629,20 @@ defineHook({ id: "minigame", target: () => events(741).prototype, method: "_even
 
     return base;
 });
+
+const ARCADE_MENU = 35;
+const MAX_SPEED = 20;
+
+// _event_Pachi moves every ball, launch and bonus-round drop one fixed step, so running it again is the same play with
+// the same odds, only sooner. _GenINFO[29] is 1 while the bonus die rolls: that keeps its speed, or its faces change
+// too fast to stop it on a 6.
+// Around: the step itself has to run several times.
+defineHook(
+    { id: "w2.arcadespeed", target: () => events(510).prototype, method: "_event_Pachi", around: true },
+    function (callOriginal) {
+        callOriginal();
+        if (!cheatState.w2.arcadespeed || gga.MenuType2 !== ARCADE_MENU || this._GenINFO[29] === 1) return;
+        const steps = Math.min(cheatConfig.w2.arcadespeed, MAX_SPEED);
+        for (let step = 1; step < steps; step++) callOriginal();
+    }
+);

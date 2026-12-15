@@ -53,6 +53,7 @@ export const PAGE_CHEATS = {
     ],
     "2:Arcade Shop": [
         { cheat: "wide arcade", label: "Free arcade upgrades" },
+        { cheat: "w2 arcadespeed", label: "Faster arcade" },
         { cheat: "jackpot", label: "Hit the jackpot" },
     ],
     "2:Post Office": [{ cheat: "wide post", label: "Free post orders" }],
