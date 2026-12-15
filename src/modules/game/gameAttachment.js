@@ -339,7 +339,15 @@ async function attachToWeb() {
     const browser = spawn(browserPath, args, { detached: true, stdio: "ignore" });
     const failed = new Promise((_, reject) =>
         browser.on("error", (error) =>
-            reject(new Error(`Couldn't start the browser at ${browserPath}: ${error.message}`))
+            reject(
+                new Error(
+                    `Couldn't start the browser at ${browserPath}: ${error.message}` +
+                        // Seen 2026-12-15: a browser in a folder the injector's Windows user may not run from.
+                        (/EACCES|EPERM/.test(error.code)
+                            ? ". Windows didn't allow it: check that folder's permissions, or start the injector as administrator"
+                            : "")
+                )
+            )
         )
     );
     const browserUrl = await Promise.race([waitForCdpEndpoint(timeout), failed]).catch((error) => {

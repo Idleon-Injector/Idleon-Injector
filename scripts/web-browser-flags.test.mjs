@@ -95,11 +95,14 @@ test("a Windows path whose backslashes were lost says to write it with /", async
 test("a browser that can't start is an error naming it, not a crash", async () => {
     const spawn = () => {
         const handlers = {};
-        setImmediate(() => handlers.error(new Error("spawn EACCES")));
+        setImmediate(() => handlers.error(Object.assign(new Error("spawn EACCES"), { code: "EACCES" })));
         return { on: (event, fn) => (handlers[event] = fn), unref() {} };
     };
     const { attachToTarget } = loadWeb({ spawn });
-    await assert.rejects(attachToTarget(), new RegExp(`Couldn't start the browser at .*: spawn EACCES`));
+    await assert.rejects(
+        attachToTarget(),
+        new RegExp(`Couldn't start the browser at .*: spawn EACCES\\. Windows didn't allow it`)
+    );
 });
 
 test("a browser that never answers says so and what to change", async () => {
