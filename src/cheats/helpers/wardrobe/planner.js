@@ -107,7 +107,7 @@ export function planWardrobe(
                     ? portalRing(a)
                     : id
         ),
-        preset.tools.map((id, slot) => (id === "BestTool" ? bestWardrobeTool(a, definitions, slot) : id)),
+        preset.tools.map((id, slot) => (id === "BestTool" ? bestWardrobeTool(a, definitions, lists, slot) : id)),
         preset.food,
     ];
     if (!Number.isInteger(Number(a.FoodSlotsOwned))) throw new Error("Food slot data is unavailable.");
@@ -175,7 +175,7 @@ export function planWardrobe(
                             required +
                             "; current level is " +
                             current;
-                        const fallback = group === 1 ? bestWardrobeTool(a, definitions, slot) : "Blank";
+                        const fallback = group === 1 ? bestWardrobeTool(a, definitions, lists, slot) : "Blank";
                         if (fallback === "Blank") {
                             notes.push(reason + ". Kept current item.");
                             rows.push("Keep current item");
@@ -416,12 +416,23 @@ export function foodStackWrites(attributes, limits) {
     return writes;
 }
 
-export function bestWardrobeTool(a, definitions, slot) {
+// The game lists items before their update is out (v145's Brimstone gear): the anvil has their recipe and its cost, but no
+// crafting level yet.
+function unreleasedItems({ ItemToCraftNAME: names, ItemToCraftEXP: levels }) {
+    const inAnvil = (released) =>
+        names.flatMap((tab, i) => tab.filter((_, recipe) => Boolean(levels[i][recipe]) === released));
+    const released = new Set(inAnvil(true));
+    return new Set(inAnvil(false).filter((id) => !released.has(id)));
+}
+
+export function bestWardrobeTool(a, definitions, lists, slot) {
     const skill = [1, 3, 4, 6, 7, 9, 0][slot];
     const level = Number(a.Lv0[skill]);
     if (!Number.isFinite(level)) throw new Error("Tool skill level is unavailable.");
+    const unreleased = unreleasedItems(lists);
     const candidates = Object.entries(definitions).filter(
-        ([, { h: d }]) =>
+        ([id, { h: d }]) =>
+            !unreleased.has(id) &&
             d.typeGen === TOOL_TYPES[slot] &&
             Number.isFinite(Number(d.lvReqToEquip)) &&
             Number(d.lvReqToEquip) <= level &&

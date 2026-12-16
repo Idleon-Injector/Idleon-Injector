@@ -20,7 +20,7 @@ const { hookFailures, error } = await setup();
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 const { writePaths, readPath } = await importRepo("src/cheats/utils/pathResolver.js");
 const { captureWardrobe, validateSavedWardrobe } = await importRepo("src/cheats/helpers/wardrobe/index.js");
-const { foodStackLimits, keychainRoll } = await importRepo("src/cheats/helpers/wardrobe/planner.js");
+const { bestWardrobeTool, foodStackLimits, keychainRoll } = await importRepo("src/cheats/helpers/wardrobe/planner.js");
 const { planPerfectEquipment } = await importRepo("src/cheats/helpers/wardrobe/perfect.js");
 const { arcaneRoll, tempestRoll } = await importRepo("src/cheats/helpers/wardrobe/special.js");
 const { wardrobePresets } = await importRepo("src/cheats/helpers/wardrobe/presets.js");
@@ -451,4 +451,31 @@ test("special gear rolls: arcane by drop quality, tempest by the world it drops 
         AwesomeStats: 1,
     });
     assert.throws(() => tempestRoll("EquipmentBowsTempest2", -1), /No unlocked world/);
+});
+
+test("the best tool skips one the game hasn't released: a recipe without a crafting level", () => {
+    const { ItemToCraftNAME: names, ItemToCraftEXP: levels } = gga.CustomLists.h;
+    const pickaxe = (id, lv) => {
+        gga.ItemDefinitionsGET.h[id] = structuredClone(gga.ItemDefinitionsGET.h.EquipmentTools15);
+        Object.assign(gga.ItemDefinitionsGET.h[id].h, { displayName: id, lvReqToEquip: lv });
+    };
+    const best = () =>
+        bestWardrobeTool({ ...gga, Lv0: Array(20).fill(500) }, gga.ItemDefinitionsGET.h, gga.CustomLists.h, 0);
+    // v145's Brimstone Pickaxe: in the anvil's list, with a cost and no level.
+    pickaxe("EquipmentTools17", 130);
+    names.push(["EquipmentTools16", "EquipmentTools17"]);
+    levels.push([["85", "1000"]]);
+    try {
+        assert.equal(best(), "EquipmentTools15");
+        levels[1].push(["90", "1000"]); // the update that releases it
+        assert.equal(best(), "EquipmentTools17");
+        // A tool that isn't crafted (a drop, a shop's) has no recipe at all and stays a pick.
+        pickaxe("EquipmentTools99", 140);
+        assert.equal(best(), "EquipmentTools99");
+    } finally {
+        names.pop();
+        levels.pop();
+        delete gga.ItemDefinitionsGET.h.EquipmentTools17;
+        delete gga.ItemDefinitionsGET.h.EquipmentTools99;
+    }
 });

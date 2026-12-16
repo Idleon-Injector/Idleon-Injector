@@ -96,6 +96,12 @@ export const wardrobeLists = () => ({
         ["aPick", "aHatchet", "aFishingRod", "aBugNet", "aTrap", "aSkull"],
     ],
     ItemToCraftNAME: [["EquipmentShirts36", "EquipmentPants27"]],
+    ItemToCraftEXP: [
+        [
+            ["70", "1000"],
+            ["70", "1000"],
+        ],
+    ],
     // [9]: the wizard levels that open each prayer slot.
     RANDOlist: { 9: ["1", "50", "100", "200", "300", "400", "600", "800"] },
     PrayerInfo: list(20, (i) => [`Prayer_${["of_Zeal", "of_Might", "of_Luck", "of_Haste"][i % 4]}_${i}`]),
