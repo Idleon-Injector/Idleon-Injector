@@ -163,13 +163,18 @@ export function getAutomationArmory() {
     };
 }
 
+// A map without an outpost. One the game added after the account's outposts were set up has an empty row, the same as a
+// map that can't have one: the game's own rule tells them apart.
+const unbuilt = (row, map) =>
+    row.length === 1 || (row.length === 0 && map < cList.MapDetails.length && royal("HasOutpost", map, 0) === 1);
+
 /**
  * What building an outpost takes, for Classes > Royal Armory's Outposts: how many worlds the kingdom reaches, the
  * Armory upgrade that adds the World Map's outpost button (its name while it isn't bought, then null), and the kills
- * each map still being cleared asks for (null for the others), as the game works them out.
+ * each map without an outpost asks for (null for the others), as the game works them out.
  */
 export const outpostRules = () => ({
     worlds: royal("MapWorldsUnlocked", 0, 0),
     tool: royal("MapButtonsUnlock", 1, 0) === 1 ? null : cList.ArmoryUpg[31][0].replace(/_/g, " "),
-    killReq: Array.from(gga.RoyalMaps, (row, map) => (row.length === 1 ? royal("OutpostKillsReq", map, 0) : null)),
+    killReq: Array.from(gga.RoyalMaps, (row, map) => (unbuilt(row, map) ? royal("OutpostKillsReq", map, 0) : null)),
 });
