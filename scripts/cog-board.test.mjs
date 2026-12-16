@@ -92,6 +92,59 @@ test("finds the best layout where it can be worked out by hand", () => {
     assert.equal(Math.round(arrangeCogs("exp").after), Math.round(EXP * (1.4 + 1.4 + 1) * 1.15));
 });
 
+// A real board: two complete four-part cogs, eight strong boosters and one character far ahead of the rest.
+const PART = { a: 856, c: 221, d: 39, h: "everything", e: 1.25, f: 20 };
+const AROUND = { e: 123, f: 148, h: "around" };
+const REAL = {
+    12: ["CogZA00", PART],
+    13: ["CogZA01", PART],
+    14: ["CogZA00", PART],
+    15: ["CogZA01", PART],
+    16: ["Cog1A00", { a: 55 }],
+    24: ["CogZA02", PART],
+    25: ["CogZA03", PART],
+    26: ["CogZA02", PART],
+    27: ["CogZA03", PART],
+    36: ["Player_a", { a: 179, c: 46 }],
+    37: ["CogY", AROUND],
+    38: ["CogY", AROUND],
+    39: ["CogY", AROUND],
+    40: ["Player_b", { a: 143, c: 38 }],
+    48: ["Player_c", { a: 368, c: 84 }],
+    49: ["CogY", AROUND],
+    50: ["Player_d", { a: 199, c: 50 }],
+    51: ["CogY", AROUND],
+    52: ["Player_e", { a: 143, c: 38 }],
+    60: ["Player_f", { a: 593, c: 126 }],
+    61: ["CogY", AROUND],
+    62: ["CogY", AROUND],
+    63: ["CogY", AROUND],
+    64: ["Player_g", { a: 127, c: 34 }],
+    74: ["Player_h", { a: 220, c: 54 }],
+    75: ["Player_i", { a: 12067, c: 1632 }],
+    96: ["Player_j", { a: 39, c: 12 }],
+};
+
+test("on a real board the search ends within 1% of one 50 times as long, wherever the cogs stood", () => {
+    const BEST = 178710; // what four searches of 30 million swaps agree on, each from another layout
+    let seed = 3;
+    const random = (below) => (seed = (seed * 48271) % 2147483647) % below;
+    for (let round = 0; round < 4; round++) {
+        const cogs = { 96: REAL[96] };
+        for (const [spot, cog] of Object.entries(REAL)) {
+            let to = Number(spot);
+            if (round && to < 96)
+                do to = random(96);
+                while (cogs[to]);
+            cogs[to] = cog;
+        }
+        board(cogs);
+        const { after } = arrangeCogs("build");
+        assert.ok(after > BEST * 0.99, `start ${round}: ${after}`);
+        assert.equal(rates().build, after);
+    }
+});
+
 test("cogs only go on unlocked spots", () => {
     board({ ...MIXED, 0: undefined, 1: undefined, 5: undefined, 40: undefined, 2: ["Cog1A00", { a: 100 }] }, 4);
     arrangeCogs("build");
@@ -105,17 +158,33 @@ test("cogs only go on unlocked spots", () => {
     assert.deepEqual(layout(), start);
 });
 
-test("a complete four-part cog stays together", () => {
-    const part = { a: 800, e: 1.25, f: 20, h: "everything" };
-    board({
-        ...MIXED,
-        12: ["CogZA00", part],
-        13: ["CogZA01", part],
-        24: ["CogZA02", part],
-        25: ["CogZA03", part],
-    });
-    arrangeCogs("build");
-    assert.deepEqual([12, 13, 24, 25].map((spot) => gga.CogOrder[spot]), ["CogZA00", "CogZA01", "CogZA02", "CogZA03"]); // prettier-ignore
+const squares = () =>
+    gga.CogOrder.filter(
+        (_, spot) =>
+            spot < 84 && spot % 12 < 11 && [0, 1, 12, 13].every((part, i) => gga.CogOrder[spot + part] === `CogZA0${i}`)
+    ).length;
+
+test("a four-part cog is put together where it pays, and one that's complete stays where it is", () => {
+    // Each part of a complete one gives every character 20% EXP.
+    const parts = [0, 1, 2, 3].map((i) => [`CogZA0${i}`, { ...PART }]);
+    const loose = { 3: parts[2], 50: parts[0], 108: parts[1], 120: parts[3] };
+    const characters = { 30: ["Player_one", { a: 10 }], 70: ["Player_two", { a: 10 }] };
+    board({ ...loose, ...characters });
+    const cogs = everyCog().map((cog) => cog.split(" ")[0]);
+    assert.equal(arrangeCogs("exp").after, 2 * EXP * 1.8 * (1 + (4 * 39) / 100));
+    assert.equal(squares(), 1);
+    assert.deepEqual(everyCog().map((cog) => cog.split(" ")[0]), cogs); // prettier-ignore
+
+    board({ 12: parts[0], 13: parts[1], 24: parts[2], 25: parts[3], ...characters, 108: ["Cog1A00", { a: 100 }] });
+    for (const goal of ["build", "flaggy", "exp"]) {
+        arrangeCogs(goal);
+        assert.deepEqual([12, 13, 24, 25].map((spot) => gga.CogOrder[spot]), ["CogZA00", "CogZA01", "CogZA02", "CogZA03"], goal); // prettier-ignore
+    }
+    // One corner locked: no square fits, so the parts count on their own.
+    board({ ...loose, ...characters }, 12);
+    arrangeCogs("exp");
+    assert.equal(squares(), 0);
+    assert.equal(rates().exp, 2 * EXP * (1 + (4 * 39) / 100));
 });
 
 test("an empty board and shelf change nothing", () => {

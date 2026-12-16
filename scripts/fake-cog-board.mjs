@@ -30,6 +30,14 @@ export function cogMenu(gga, exp) {
         _GenINFO: [],
         _customEvent_WorkbenchStuff2() {
             assert.equal(this._TRIGGEREDtext, "m");
+            const name = (spot) => gga.CogOrder[spot];
+            for (let spot = 0; spot < 96; spot++)
+                if (name(spot).startsWith("CogZA0")) for (const key of "hef") delete gga.CogMap[spot].h[key];
+            for (let spot = 0; spot < 84; spot++) {
+                const square = [spot, spot + 1, spot + 12, spot + 13];
+                if (spot % 12 === 11 || !square.every((part, i) => name(part) === `CogZA0${i}`)) continue;
+                for (const part of square) Object.assign(gga.CogMap[part].h, { h: "everything", e: 1.25, f: 20 });
+            }
             const spots = gga.CogMap.map((cog) => ({ ...cog.h }));
             const boosted = (spot, stat, boost) =>
                 number(spots[spot][stat]) *
