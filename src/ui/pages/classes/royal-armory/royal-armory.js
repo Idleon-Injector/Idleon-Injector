@@ -403,7 +403,9 @@ const readOutposts = async () => {
             if (!Array.isArray(row) || world > WORLDS) return null;
             const base = { mapId, world, name: mapName(mapId, names), units: unitsOn.get(mapId) ?? [] };
             if (row.length >= BUILT_OUTPOST_LENGTH) return { ...base, kind: "built", row };
-            if (row.length === 1 && Number.isFinite(Number(row[0]))) {
+            // A map the game added later has no kills saved yet (an empty row): the game's rules give it a requirement.
+            const isNew = row.length === 0 && Number.isFinite(rules.killReq[mapId]);
+            if (isNew || (row.length === 1 && Number.isFinite(Number(row[0])))) {
                 const killReq = toNum(rules.killReq[mapId], 0);
                 const locked =
                     world > rules.worlds ? `World ${world} locked` : rules.tool ? `Needs ${rules.tool}` : null;
@@ -770,6 +772,8 @@ const OutpostsTab = ({ pending, reload }) => {
         const mapWrites = oneAtATime();
         const isOpen = () => openMap.val === mapId;
         const path = `RoyalMaps[${mapId}][0]`;
+        // A map the game added later is an empty row until its first kills, so those save as the whole row.
+        let isEmpty = false;
         const node = ValueTableRow({
             name: outpost.name,
             info: button(
@@ -787,6 +791,7 @@ const OutpostsTab = ({ pending, reload }) => {
                     label: "Kills",
                     valueState: kills,
                     paths: [path],
+                    writes: (value) => (isEmpty ? [{ path: `RoyalMaps[${mapId}]`, value: [value] }] : null),
                     formatted: true,
                     max: () => cap.val,
                 },
@@ -798,6 +803,7 @@ const OutpostsTab = ({ pending, reload }) => {
                     const record = await gga(`RoyalMaps[${mapId}]`);
                     if (Array.isArray(record) && record.length >= BUILT_OUTPOST_LENGTH)
                         throw new Error("Built here now. Refresh.");
+                    isEmpty = Array.isArray(record) && record.length === 0;
                     return task();
                 }),
             // The least the game takes (its requirement, up to a whole kill), so the save holds a value play reaches.
