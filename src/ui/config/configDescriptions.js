@@ -18,6 +18,12 @@ export const configDescriptions = {
     "cheatConfig.automation.gamingAutoHarvest":
         "Automation: while Gaming is open, harvest a full garden, leaving the plant types locked on the Mutation tab.",
     "cheatConfig.automation.gamingAutoDig": "Automation: while Gaming is open, dig once the shovel is ready.",
+    "cheatConfig.automation.summonPlayEndless":
+        "Automation: Summoning Autoplay keeps playing Endless until you're out of attempts: the next wave after a win, the same one again after a loss.",
+    "cheatConfig.automation.summonPlayPlacement":
+        'Automation: where Summoning Autoplay places units. "smart": on the enemies, the nearest first; "board": every row in turn; "top" or "bottom": always that row. Gambit always plays "smart".',
+    "cheatConfig.automation.summonPlayBleed":
+        "Automation: Summoning Autoplay first places units only along the top lane, letting enemies hit your base until those near it could bring it to 1 HP (half in Gambit, not in Bishop), for up to 60 s, as Seeing Red raises the damage of units placed after, then plays as usual.",
     "cheatConfig.automation.shops":
         'Automation: town shop items to buy, { id: "shop:item", on, stopAt }; stopAt is how many the chest should hold.',
     "cheatConfig.automation.gemshop":
