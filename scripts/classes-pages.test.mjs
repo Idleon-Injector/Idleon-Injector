@@ -16,7 +16,8 @@ const ROYAL_ARMORY = "src/ui/pages/classes/royal-armory/royal-armory.js";
 // The automation tab reads the game again every few seconds while one runs; that timer mustn't keep the file running.
 const setIntervalReal = globalThis.setInterval;
 globalThis.setInterval = (...args) => setIntervalReal(...args).unref();
-const { router, game } = await createFakeApi(fakeGameData());
+const fixture = fakeGameData();
+const { router, game } = await createFakeApi(fixture);
 const { requests } = await loadUi(router);
 globalThis.document.body = globalThis.document.createElement("body");
 globalThis.document.body.appendChild = (child) => globalThis.document.body.append(child);
@@ -1820,6 +1821,31 @@ test("outposts: Clear fills a map's kills to the requirement and goes; a refused
         assert.equal(buttonNamed(row, "Clear"), undefined, "gone once full");
     } finally {
         gga.RoyalMaps[3] = before;
+    }
+});
+
+test("outposts: a map the game added later (an empty row) starts at 0 kills, clears and builds", async () => {
+    const map = 17;
+    assert.equal(gga.RoyalMaps[map].length, 0, "an empty row to start with");
+    fixture.computed._customBlock_RoyalG.HasOutpost = (m) => Number(m === map);
+    try {
+        const { pane } = await openOutposts();
+        const name = gga.CustomLists.h.MapDispName[map].replace(/_/g, " ");
+        const row = rowNamed(pane, name);
+        assert.ok(row, "listed");
+        assert.equal(showing(fieldsOf(row)[0]), "0");
+        assert.equal(gga.RoyalMaps[map].length, 0, "opening the page changes nothing");
+        await click(buttonNamed(row, "Clear"));
+        await until(() => stateOf(row) === "success", "the save");
+        assert.deepEqual([...gga.RoyalMaps[map]], [321], "the game's 320.4 kills, up to a whole kill");
+        gga.RoyalMaps[map] = [];
+        const again = await openOutposts();
+        await click(buttonNamed(rowNamed(again.pane, name), name));
+        await click(buttonNamed(again.pane, "Build"));
+        await until(() => gga.RoyalMaps[map].length === 13, "the outpost");
+    } finally {
+        delete fixture.computed._customBlock_RoyalG.HasOutpost;
+        gga.RoyalMaps[map] = [];
     }
 });
 

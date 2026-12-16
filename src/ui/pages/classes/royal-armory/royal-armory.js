@@ -403,7 +403,9 @@ const readOutposts = async () => {
             if (!Array.isArray(row) || world > WORLDS) return null;
             const base = { mapId, world, name: mapName(mapId, names), units: unitsOn.get(mapId) ?? [] };
             if (row.length >= BUILT_OUTPOST_LENGTH) return { ...base, kind: "built", row };
-            if (row.length === 1 && Number.isFinite(Number(row[0]))) {
+            // A map the game added later has no kills saved yet (an empty row): the game's rules give it a requirement.
+            const isNew = row.length === 0 && Number.isFinite(rules.killReq[mapId]);
+            if (isNew || (row.length === 1 && Number.isFinite(Number(row[0])))) {
                 const killReq = toNum(rules.killReq[mapId], 0);
                 const locked =
                     world > rules.worlds ? `World ${world} locked` : rules.tool ? `Needs ${rules.tool}` : null;
