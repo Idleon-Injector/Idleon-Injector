@@ -167,6 +167,26 @@ test("menagerie: Set all reads the page again after its write, so the Lumi rate 
     );
 });
 
+test("menagerie: the page opens when the game can't work out the Lumi rate, and a Refresh brings the rate back", async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options) =>
+        String(options?.body).includes("LumiGainRate")
+            ? new Response(JSON.stringify({ error: "Computed helper threw (menagerie.LumiGainRate)" }), { status: 500 })
+            : realFetch(url, options);
+    let root;
+    try {
+        root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", (r) =>
+            Boolean(byClass(r, "account-setall-row")[0])
+        );
+        assert.equal(text(byClass(root, "amount-left")[0]), "Couldn't read Lumi per hour");
+        assert.ok(inputs(root).length > 10, "the rows to edit");
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    click(button(root, "Refresh"));
+    await until(() => /^\d.* Lumi per hour$/.test(text(byClass(root, "amount-left")[0])), "the rate after a Refresh");
+});
+
 test("research grid: a square's Also bonus shows after its first line, and Well Dressed isn't cut at (i.e.", async () => {
     const tiles = (root) => byClass(root, "research-grid-tile");
     const root = await openPage("src/ui/pages/world-7/research/grid.js", (r) => tiles(r).length > 3);
