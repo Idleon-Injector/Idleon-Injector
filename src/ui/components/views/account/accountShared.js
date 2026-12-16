@@ -513,8 +513,9 @@ export const oneAtATime = () => {
 };
 
 /**
- * The newest useWriteStatus run to start or fail: `{ anchor, reason }`, the control that ran it and, once it failed,
- * why (null while it runs). A tray says its own tool's reason until that tool's next try (ToolsTray).
+ * The newest useWriteStatus run to start or fail: `{ run, anchor, reason }`, the run itself (an object of its own), the
+ * control that ran it and, once it failed, why (null while it runs). A tray says its own tool's reason until that tool's
+ * next try (ToolsTray).
  */
 export const lastRun = van.state(null);
 
@@ -569,7 +570,8 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
         }
 
         status.val = loadingState;
-        lastRun.val = { anchor, reason: null };
+        const thisRun = {};
+        lastRun.val = { run: thisRun, anchor, reason: null };
         // A press's announcement (ActionButton) tells its own run from an earlier one's result by this count.
         const id = (status.runs = (status.runs ?? 0) + 1);
         const by = status.pressedBy;
@@ -595,7 +597,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
         } catch (error) {
             const reason = error?.message || "Couldn't save. Try again.";
             end("error", reason);
-            lastRun.val = { anchor, reason };
+            lastRun.val = { run: thisRun, anchor, reason };
             if (id === status.runs) status.val = errorState;
             if (typeof onError === "function") onError(error);
             if (errorMs > 0 && id === status.runs) scheduleClear(errorMs);

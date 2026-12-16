@@ -62,6 +62,10 @@ export async function createFakeGame(fixture = fakeGameData()) {
                 exists: (path) => !/^assets\/data\/(bon_q|bon_w|bon_x|bon_y)\.png$/.test(path),
                 getLibrary: () => ({ cachedImages: { h: {} } }),
             },
+            // The game's string map, which a longer chest fills its new slots with.
+            "haxe.ds.StringMap": class {
+                h = {};
+            },
             // The pets the account owns, as the game's server copy lists them ("id,x,y,z,plus").
             // `messageQueue`: the messages sent to the game (addToMessageQueue) that it hasn't taken yet.
             // The follower is the server's entry; a new one (a place in the owned list) arrives a moment after it's asked
@@ -124,8 +128,9 @@ export async function createFakeGame(fixture = fakeGameData()) {
                 state.cheatState.w1.companion = Boolean(fixture.cheatStates?.w1?.companion);
                 return runCheat(action, {});
             }
-            // A gift code runs the real command: its rewards are writes to the fake game's lists.
-            if (action.startsWith("giftcode ")) return runCheat(action, {});
+            // A gift code runs the real command: its rewards are writes to the fake game's lists. So do the bags and
+            // chests Storage switches.
+            if (/^(giftcode|bags|chests) /.test(action)) return runCheat(action, {});
             // Un-buy a pack as the game does: its received mark goes (the game also tidies the slots it gave).
             if (action.startsWith("unbuy ")) {
                 const code = action.slice("unbuy ".length);

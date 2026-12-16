@@ -18,6 +18,12 @@ export const configDescriptions = {
     "cheatConfig.automation.gamingAutoHarvest":
         "Automation: while Gaming is open, harvest a full garden, leaving the plant types locked on the Mutation tab.",
     "cheatConfig.automation.gamingAutoDig": "Automation: while Gaming is open, dig once the shovel is ready.",
+    "cheatConfig.automation.summonPlayEndless":
+        "Automation: Summoning Autoplay keeps playing Endless until you're out of attempts: the next wave after a win, the same one again after a loss.",
+    "cheatConfig.automation.summonPlayPlacement":
+        'Automation: where Summoning Autoplay places units. "smart": on the enemies, the nearest first; "board": every row in turn; "top" or "bottom": always that row. Gambit always plays "smart".',
+    "cheatConfig.automation.summonPlayBleed":
+        "Automation: Summoning Autoplay first places units only along the top lane, letting enemies hit your base until those near it could bring it to 1 HP (half in Gambit, not in Bishop), for up to 60 s, as Seeing Red raises the damage of units placed after, then plays as usual.",
     "cheatConfig.automation.shops":
         'Automation: town shop items to buy, { id: "shop:item", on, stopAt }; stopAt is how many the chest should hold.',
     "cheatConfig.automation.gemshop":
@@ -360,6 +366,7 @@ export const configDescriptions = {
     "cheatConfig.w5.holes.Fount_RoyalMulti": "Fountain: Royal stack value multiplier",
     "cheatConfig.w5.holes.Fount_MarblePerFill": "Fountain: Marble gained per Yellow Water fill",
     "cheatConfig.w5.holes.Fount_MarbleizeCost": "Fountain: Upgrade marbleization costs. (lower is better)",
+    "cheatConfig.w5.holes.FountainBar_Speed": "Fountain: Fill speed of all three waters (coins, marble and ducks)",
     "cheatConfig.w6.farming.GrowthReq": "Farming: Plant growth time. (lower is better)",
     "cheatConfig.w6.farming.OGunlocked":
         "Farming: Overgrowth shop unlock state (0 = locked, 1 = unlocked). No change until you set it",
@@ -783,6 +790,7 @@ export const configShortNames = {
     "cheatConfig.w5.holes.Fount_RoyalMulti": "Royal stack value",
     "cheatConfig.w5.holes.Fount_MarblePerFill": "Marble per fill",
     "cheatConfig.w5.holes.Fount_MarbleizeCost": "Marbleize cost",
+    "cheatConfig.w5.holes.FountainBar_Speed": "Fountain fill speed",
     "cheatConfig.w6.summoning.ManaRegen": "Mana regen",
     "cheatConfig.w6.summoning.UnitSpd": "Ally speed",
     "cheatConfig.w6.summoning.SummUpgBonus": "Upgrade bonuses",

@@ -471,7 +471,7 @@ const BundlesTab = () => {
                     // As seen in game: the cape goes on when the cape slot is free, else into the inventory.
                     starter: () =>
                         span(
-                            { class: "bundles-tools-note" },
+                            { class: "tabbed-list__tools-note" },
                             "Buying one puts its cape and any outfit on the character in play, or the cape in the inventory if one is worn."
                         ),
                 }),

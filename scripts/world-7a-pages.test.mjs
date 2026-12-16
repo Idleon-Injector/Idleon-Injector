@@ -245,6 +245,39 @@ test("Undo of a Jelly cell level clears the game's cached cell total", async () 
     assert.equal(total(), 2);
 });
 
+test("Jelly Operator: a Set all refused at once says why on its own tab, after one that saved on another", async (t) => {
+    const before = [7, 15, 16, 17].map((i) => [i, [...gga.Research[i]]]);
+    t.after(() => before.forEach(([i, levels]) => (gga.Research[i] = levels)));
+    const page = await openPage("src/ui/pages/world-7/jelly-operator/jelly-operator.js", (root) =>
+        Boolean(findRow(root, "Amoeba"))
+    );
+    const openTab = (label) =>
+        elements(page)
+            .find((node) => node.attributes.role === "tab" && text(node) === label)
+            .listeners.click();
+    const line = () => text(byClass(page, "tabbed-list__tools-label")[0]);
+    const setAll = (value) => {
+        const tool = byClass(page, "account-setall-row")[0];
+        const field = elements(tool).find((node) => node.nodeName === "input");
+        field.value = String(value);
+        field.listeners.input({ target: field });
+        const apply = button(tool, "Set all");
+        return apply.listeners.click({ preventDefault() {}, currentTarget: apply });
+    };
+    openTab("Cells");
+    await until(() => /cells$/.test(line()), "the Cells tab");
+    await setAll(300);
+    await until(() => gga.Research[16][0] === 300 && /cells$/.test(line()), "the cell levels to save");
+    openTab("Upgrades");
+    await until(() => /lines$/.test(line()), "the Upgrades tab");
+    await setAll(999999999);
+    await until(() => button(page, "Stop at max"), "the question about the lines with a max");
+    await button(page, "Stop at max").listeners.click();
+    await until(() => /^Max \d+\.$/.test(line()), "the reason on the Upgrades tab");
+    openTab("Cells");
+    await until(() => /cells$/.test(line()), "the Cells tab's own line");
+});
+
 test("Undo from History clears the Bubba and Jelly cached totals with neither page open", async () => {
     const { writeManyVerified } = await importRepo("src/ui/components/views/account/accountShared.js");
     const { fetchChanges } = await importRepo("src/ui/services/api.js");
