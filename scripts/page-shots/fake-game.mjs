@@ -50,6 +50,9 @@ export async function createFakeGame(fixture = fakeGameData()) {
             // As in the game, the scene name is the engine scene's (getScene().name).
             "com.stencyl.behavior.Script": {
                 getCurrentSceneName: () => context["com.stencyl.Engine"].engine.scene.name,
+                // What stands in the scene, per type: nothing unless the fixture puts it there.
+                getActorType: (id) => id,
+                getActorsOfType: (id) => fixture.actors?.[id] ?? [],
             },
             "scripts.CustomMapsREAL": { GemPopupBundleMessages: () => ({ h: fixture.bundleMessages ?? {} }) },
             // The game's files have a banner for every pack but Robot Pack (game of 2026-11-21), which isn't sold yet,

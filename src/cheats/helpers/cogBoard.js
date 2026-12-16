@@ -11,7 +11,7 @@
  *   a character's EXP = b × (1 + its spot's f / 100) × (1 + the board's d / 100); off the board it has no f.
  */
 
-import { cList, events, gga } from "../core/globals.js";
+import { behavior, cList, events, gga } from "../core/globals.js";
 import { characterInPlay } from "./wardrobe/perfect.js";
 
 const WIDTH = 12;
@@ -147,6 +147,17 @@ export function arrangeCells(cogs, open, shelf, { base, fixed }, tries = TRIES) 
     return { layout, score: best, before };
 }
 
+/**
+ * Refuses while the player holds a cog. The held cog (an actor of type 131, pixel type 3) puts the name and stats it was
+ * picked up with into the spot it's dropped on, so moving cogs under it would double one or lose one.
+ */
+function needsFreeHand() {
+    const holds = (actor) =>
+        actor && !actor.dead && !actor.recycled && actor.behaviors.getBehavior("ActorEvents_131")._PixelType === 3;
+    if (behavior.getActorsOfType(behavior.getActorType(131)).some(holds))
+        throw new Error("Put the cog you're holding down first.");
+}
+
 /** Works the board out again, as the game does after a cog is moved. */
 function recalculate() {
     const bench = menu();
@@ -198,6 +209,7 @@ let last = null;
  */
 export function arrangeCogs(goal) {
     characterInPlay();
+    needsFreeHand();
     const { label, value, boost, rate } = GOALS[goal];
     recalculate(); // the characters' stats with their levels of now
     const before = rate();
@@ -247,6 +259,7 @@ export function arrangeCogs(goal) {
 /** Puts every cog back where it was before the last arrangement. */
 export function undoArrangeCogs() {
     characterInPlay();
+    needsFreeHand();
     if (!last) throw new Error("Nothing to undo.");
     if (last.order.some((name, spot) => gga.CogOrder[spot] !== name)) throw new Error("The board changed since.");
     moveCogs(last.moves.map(([to, from]) => [from, to]));

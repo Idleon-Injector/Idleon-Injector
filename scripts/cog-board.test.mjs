@@ -169,6 +169,22 @@ test("undo refuses a board that changed since", () => {
     assert.deepEqual(layout(), now);
 });
 
+test("while a cog is held nothing moves; once it's dropped, arranging works again", () => {
+    board(MIXED);
+    const start = layout();
+    const cog = { recycled: false, behaviors: { getBehavior: () => ({ _PixelType: 3 }) } };
+    fixture.actors = { 131: [cog] };
+    assert.throws(() => arrangeCogs("build"), /Put the cog you're holding down first/);
+    assert.deepEqual(layout(), start);
+    cog.recycled = true; // dropped: the game keeps the actor to use again
+    arrangeCogs("build");
+    cog.recycled = false;
+    assert.throws(undoArrangeCogs, /Put the cog you're holding down first/);
+    delete fixture.actors;
+    undoArrangeCogs();
+    assert.deepEqual(layout(), start);
+});
+
 test("at character select nothing happens", () => {
     board(MIXED);
     const [start, name] = [layout(), gga.UserInfo[0]];
