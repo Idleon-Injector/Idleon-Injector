@@ -367,7 +367,7 @@ const ConstructionAutomation = () => {
 };
 
 export default definePage({
-    id: PAGE_ID,
+    id: "automation.construction", // PAGE_ID written out: scripts/pr-summary.mjs reads it here
     world: "automation",
     system: "Construction",
     description:
