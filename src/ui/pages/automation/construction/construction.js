@@ -318,7 +318,7 @@ const useCogs = () => {
                 ...RATES.map(({ value, label }, i) =>
                     ValuesRow({
                         name: label,
-                        values: [{ name: "Per hour", text: () => formatNumber(board.val?.rates?.[value] ?? 0) }],
+                        values: [{ name: "Per hour", text: () => board.val?.rates?.[value] ?? "0" }],
                         action: arrangeButtons[i],
                     })
                 ),
