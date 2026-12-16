@@ -20,6 +20,7 @@ import { oreMunchFoods } from "../helpers/oreMunch.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
+import { getAutomationCogs } from "../helpers/automation/cogs.js";
 import { getAutomationConstruction } from "../helpers/automation/construction.js";
 import { getAutomationCooking } from "../helpers/automation/cooking.js";
 import { getAutomationGaming } from "../helpers/automation/gaming.js";
@@ -106,6 +107,7 @@ const AUTOMATION_TABS = {
     refinery: getAutomationRefinery,
     bubbles: getAutomationBubbles,
     construction: getAutomationConstruction,
+    cogs: getAutomationCogs,
     vault: getAutomationVault,
     resfund: getAutomationResfund,
     traps: getAutomationTraps,

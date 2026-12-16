@@ -24,12 +24,15 @@ const TRIES = 1_000_000; // swaps tried per run, see arrangeCells
 
 // The game's asNumber: what isn't a number counts as 0.
 const num = (value) => Number(value) || 0;
-const isCharacter = (name) => String(name).startsWith("Player_");
+export const isCharacter = (name) => String(name).startsWith("Player_");
 const isOpen = (spot) => num(gga.FlagUnlock[spot]) <= UNLOCKED;
+/** The board spots that take cogs. */
+export const openSpots = () => [...Array(BOARD).keys()].filter(isOpen);
 
-// The construction menu's behavior. _GenINFO: [3] its tab, [6] the shelf page, [8] each spot's stats with its boosts,
-// [12] the build rate, EXP % and flaggy rate.
+// The construction menu's behavior; the game makes it anew with every map. _GenINFO: [3] its tab, [6] the shelf page,
+// [8] each spot's stats with its boosts, [12] the build rate, EXP % and flaggy rate, [20] 1 while a click deletes a cog.
 const menu = () => gga.PixelHelperActor[8].behaviors.getBehavior("ActorEvents_481");
+const boardShown = () => gga.MenuType2 === 28 && menu()._GenINFO[3] === 1;
 const workbench = (...args) => num(events(345)._customBlock_WorkbenchStuff(...args));
 
 /** The EXP the game pays, as it last worked it out: only to characters on the board or making cogs. */
@@ -44,6 +47,20 @@ const GOALS = {
     flaggy: { label: "Flaggy rate", value: "c", boost: "g", rate: () => num(menu()._GenINFO[12][2]) },
     exp: { label: "Construction EXP", value: "b", boost: "f", rate: characterExp },
 };
+
+/** The rates by goal, as the game last worked them out and pays them; null until it has. */
+export const cogRates = () =>
+    gga.PixelHelperActor[8]?.behaviors && menu()?._GenINFO?.[8]?.length
+        ? Object.fromEntries(Object.entries(GOALS).map(([goal, { rate }]) => [goal, rate()]))
+        : null;
+
+/** A character's own build speed or EXP, without the board's boosts; its flaggy rate follows its build speed. */
+export const characterStat = (name, goal) =>
+    workbench(
+        goal === "exp" ? "PlayerConExp" : "PlayerBuildSpd",
+        gga.GetPlayersUsernames.indexOf(name.slice("Player_".length)),
+        0
+    );
 
 // Each pattern's row in the game's CogMatrices: the [columns, rows] away it reaches.
 const MATRIX = { adjacent: 0, diagonal: 1, left: 2, right: 3, up: 4, down: 5, corners: 8, around: 10 };
@@ -185,14 +202,25 @@ function arrangeCells(cogs, open, shelf, fixed) {
 }
 
 /**
- * Refuses while the player holds a cog. The held cog (an actor of type 131, pixel type 3) puts the name and stats it was
- * picked up with into the spot it's dropped on, so moving cogs under it would double one or lose one.
+ * The player holds a cog. The held cog (an actor of type 131, pixel type 3) puts the name and stats it was picked up with
+ * into the spot it's dropped on, so moving cogs under it would double one or lose one.
  */
+export const holdsCog = () =>
+    behavior
+        .getActorsOfType(behavior.getActorType(131))
+        .some(
+            (actor) =>
+                actor &&
+                !actor.dead &&
+                !actor.recycled &&
+                actor.behaviors.getBehavior("ActorEvents_131")._PixelType === 3
+        );
+
+/** The next click on the open board deletes a cog for good: nothing should move under it. */
+export const deletesCogs = () => boardShown() && menu()._GenINFO[20] === 1;
+
 function needsFreeHand() {
-    const holds = (actor) =>
-        actor && !actor.dead && !actor.recycled && actor.behaviors.getBehavior("ActorEvents_131")._PixelType === 3;
-    if (behavior.getActorsOfType(behavior.getActorType(131)).some(holds))
-        throw new Error("Put the cog you're holding down first.");
+    if (holdsCog()) throw new Error("Put the cog you're holding down first.");
 }
 
 /** Works the board out again, as the game does after a cog is moved. */
@@ -208,7 +236,7 @@ function recalculate() {
  */
 function redraw(moves) {
     const bench = menu();
-    if (gga.MenuType2 !== 28 || bench._GenINFO[3] !== 1) return;
+    if (!boardShown()) return;
     const pageStart = SHELF + 15 * bench._GenINFO[6];
     for (const [spot] of moves) {
         const name = String(gga.CogOrder[spot]);
@@ -241,7 +269,7 @@ const reverse = (moves) => moves.map(([to, from]) => [from, to]);
  * What sits in every spot, with its stats: cogs share names. The stats are compared, not the objects, as the game loads
  * new ones with every character. A character's own stats change all the time, its name says it all.
  */
-const boardNow = () =>
+export const boardNow = () =>
     gga.CogOrder.map((name, spot) => {
         if (name === "Blank" || isCharacter(name)) return name;
         const stats = gga.CogMap[spot].h;
@@ -255,9 +283,11 @@ let last = null;
  * Arranges the cog board for a goal.
  *
  * @param {string} goal - `build`, `flaggy` or `exp`
+ * @param {boolean} [undo] - false for the automation's: they leave nothing to undo, as it would put back a board from
+ *   long ago, and end what there was
  * @returns {{ label: string, before: number, after: number }} the game's own rate, before and after
  */
-export function arrangeCogs(goal) {
+export function arrangeCogs(goal, undo = true) {
     characterInPlay();
     needsFreeHand();
     const { label, value, boost, rate } = GOALS[goal];
@@ -280,7 +310,7 @@ export function arrangeCogs(goal) {
 
     const isExp = goal === "exp";
     // The game writes a character's boosted EXP over its own, so that one is asked for.
-    const expOf = (name) => workbench("PlayerConExp", gga.GetPlayersUsernames.indexOf(name.slice(7)), 0);
+    const expOf = (name) => characterStat(name, "exp");
     const reaches = {};
     const reach = (pattern) =>
         (reaches[pattern] ??= Array.from({ length: BOARD }, (_, spot) => reachOf(pattern, spot)));
@@ -312,19 +342,25 @@ export function arrangeCogs(goal) {
         moveCogs(moves);
         // The game rounds each character's EXP down, so a little gain can come out as a loss.
         if (rate() < before) moveCogs(reverse(moves));
-        else last = { moves, board: boardNow() };
+        else last = undo ? { moves, board: boardNow() } : null;
     }
     return { label, before, after: rate() };
 }
+
+function changedSince() {
+    const now = boardNow();
+    return last.board.some((cog, spot) => now[spot] !== cog) || last.moves.some(([to]) => to < BOARD && !isOpen(to));
+}
+
+/** An arrangement can be undone: there is one, and the board hasn't changed since. */
+export const canUndoCogs = () => last !== null && !changedSince();
 
 /** Puts every cog back where it was before the last arrangement. */
 export function undoArrangeCogs() {
     characterInPlay();
     needsFreeHand();
     if (!last) throw new Error("Nothing to undo.");
-    const now = boardNow();
-    if (last.board.some((cog, spot) => now[spot] !== cog) || last.moves.some(([to]) => to < BOARD && !isOpen(to)))
-        throw new Error("The board changed since.");
+    if (changedSince()) throw new Error("The board changed since.");
     moveCogs(reverse(last.moves));
     last = null;
 }

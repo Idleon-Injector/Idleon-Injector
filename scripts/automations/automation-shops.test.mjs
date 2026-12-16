@@ -180,6 +180,7 @@ test("automation shops buys switched-on items into the chest each second, cheape
             ["w1.automation.orion", "Orion", false],
             ["w2.automation.poppy", "Poppy", false],
             ["w2.automation.tarpit", "Tar Pit", false],
+            ["w3.automation.cogs", "Cogs", false],
             ["classes.automation.compass", "Compass", false],
             ["w3.automation.construction", "Construction", false],
             ["w4.automation.cooking", "Cooking", false],

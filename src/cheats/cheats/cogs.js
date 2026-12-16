@@ -4,6 +4,7 @@
 
 import { defineCheat } from "../core/registration.js";
 import { events } from "../core/globals.js";
+import { cheatState } from "../core/state.js";
 import { arrangeCogs, undoArrangeCogs } from "../helpers/cogBoard.js";
 
 const big = (value) => events(124)._customBlock_NotateNumber(value, "Big");
@@ -14,11 +15,13 @@ defineCheat({
     message: "Arrange your cogs for the best rate: cogs build, cogs flaggy or cogs exp. cogs undo puts them back",
     needsParam: true,
     fn: ([goal]) => {
+        if (!["build", "flaggy", "exp", "undo"].includes(goal)) throw new Error("Use cogs build, flaggy, exp or undo.");
+        // The automation would arrange the board over again.
+        if (cheatState.automation.cogs) throw new Error("Switch Cogs automation off first.");
         if (goal === "undo") {
             undoArrangeCogs();
             return "Every cog is back where it was.";
         }
-        if (!["build", "flaggy", "exp"].includes(goal)) throw new Error("Use cogs build, flaggy, exp or undo.");
         const { label, before, after } = arrangeCogs(goal);
         return after > before
             ? `${label}: ${big(before)} to ${big(after)} per hour.`

@@ -1,25 +1,12 @@
 // The cog board's Arrange (#447): it only moves cogs, never ends lower, and Undo puts every one back. The fake menu
-// works the board out its own way, from the game's rules, so a wrong rule in the solver shows as a worse board here.
+// (fake-cog-board.mjs) works the board out its own way, so a wrong rule in the solver shows as a worse board here.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
+import { COG_MATRICES, cogMenu, setCogs } from "./fake-cog-board.mjs";
 import { createFakeGame } from "./page-shots/fake-game.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
-const MATRICES = [
-    [[0, 1], [0, -1], [1, 0], [-1, 0]],
-    [[1, 1], [1, -1], [-1, -1], [-1, 1]],
-    [[-1, 0], [-2, 0], [-1, 1], [-1, -1], [-2, 1], [-2, -1]],
-    [[1, 0], [2, 0], [1, 1], [1, -1], [2, 1], [2, -1]],
-    [[0, -1], [0, -2], [-1, -1], [1, -1], [-1, -2], [1, -2]],
-    [[0, 1], [0, 2], [1, 1], [-1, 1], [1, 2], [-1, 2]],
-    [[0, 0]],
-    [[0, 0]],
-    [[2, 2], [2, -2], [-2, 2], [-2, -2]],
-    [[0, 1], [0, -1], [1, 0], [-1, 0]],
-    [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, -1], [-1, 1], [0, 2], [0, -2], [2, 0], [-2, 0]],
-]; // prettier-ignore
-const PATTERNS = ["adjacent", "diagonal", "left", "right", "up", "down", "", "", "corners", "", "around"];
 let EXP = 1000; // a character's own EXP
 
 const fixture = fakeGameData();
@@ -28,50 +15,14 @@ const game = await createFakeGame(fixture);
 const { gga } = game;
 const { cList } = await importRepo("src/cheats/core/globals.js");
 const { arrangeCogs, undoArrangeCogs } = await importRepo("src/cheats/helpers/cogBoard.js");
-cList.CogMatrices = MATRICES;
+cList.CogMatrices = COG_MATRICES;
 let shelfSize = 20;
 
-const number = (value) => Number(value) || 0;
-const reaches = (pattern, from, to) => {
-    const [x, y] = [(to % 12) - (from % 12), Math.floor(to / 12) - Math.floor(from / 12)];
-    if (pattern === "row") return y === 0;
-    if (pattern === "column") return x === 0;
-    if (pattern === "everything") return true;
-    return (MATRICES[PATTERNS.indexOf(pattern)] ?? []).some(([column, row]) => column === x && row === y);
-};
-const menu = {
-    _GenINFO: [],
-    _customEvent_WorkbenchStuff2() {
-        assert.equal(this._TRIGGEREDtext, "m");
-        const spots = gga.CogMap.map((cog) => ({ ...cog.h }));
-        const boosted = (spot, stat, boost) =>
-            number(spots[spot][stat]) *
-            (1 + spots.slice(0, 96).reduce((sum, cog, from) =>
-                sum + (from !== spot && reaches(cog.h, from, spot) ? number(cog[boost]) : 0), 0) / 100); // prettier-ignore
-        const board = [...Array(96).keys()];
-        const spread = board.reduce((sum, spot) => sum + number(spots[spot].d), 0);
-        this._GenINFO[12] = [
-            board.reduce((sum, spot) => sum + boosted(spot, "a", "e"), 0),
-            spread,
-            board.reduce((sum, spot) => sum + boosted(spot, "c", "g"), 0),
-        ];
-        this._GenINFO[8] = spots.map((cog, spot) => {
-            if (!gga.CogOrder[spot].startsWith("Player_")) return { h: cog };
-            cog.b = EXP;
-            let exp = (spot < 96 ? boosted(spot, "b", "f") : EXP) * (1 + spread / 100);
-            if (exp < 1e6) exp = Math.floor(exp + 1e-9); // a hair up, so 1610 isn't 1609 from float sums
-            gga.CogMap[spot].h.b = exp; // as the game does: the boosted EXP overwrites the character's own
-            return { h: { ...cog, b: exp } };
-        });
-    },
-};
+const menu = cogMenu(gga, () => EXP);
 gga.PixelHelperActor[8] = { behaviors: { getBehavior: (name) => name === "ActorEvents_481" && menu } };
 
-/** A board with `cogs` by spot ([name, stats]), the first `unlocked` spots open. */
-function board(cogs, unlocked = 96) {
-    gga.CogOrder = Array.from({ length: 252 }, (_, spot) => cogs[spot]?.[0] ?? "Blank");
-    gga.CogMap = Array.from({ length: 252 }, (_, spot) => ({ h: { ...cogs[spot]?.[1] } }));
-    gga.FlagUnlock = Array.from({ length: 252 }, (_, spot) => (spot < unlocked ? -11 : 0));
+function board(cogs, unlocked) {
+    setCogs(gga, cogs, unlocked);
     shelfSize = 20;
 }
 const layout = () => gga.CogOrder.map((name, spot) => [name, gga.CogMap[spot]]);
