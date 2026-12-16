@@ -67,7 +67,8 @@ const freeSlots = (storage, size) => [...Array(size).keys()].filter((slot) => !i
  *
  * @param {() => () => void} remove - takes away what gives the slots; returns how to put it back
  * @param {{ chestWaits?: boolean }} [options] - `chestWaits`: the chest's items that don't fit stay past its size,
- *   saved, until the slots come back. Otherwise they need room too.
+ *   saved, until the slots come back. Otherwise they need room too, and items that wait past its size already (a pack
+ *   that isn't bought) move down with the pack's slots, so buying it again still brings them all back.
  */
 export function takeSlots(remove, { chestWaits = false } = {}) {
     const all = storages();
@@ -83,6 +84,7 @@ export function takeSlots(remove, { chestWaits = false } = {}) {
 
         chest = all[all.length - 1];
         sizeOf = (storage) => after[all.indexOf(storage)];
+        const chestBefore = before[before.length - 1];
         const chestFree = freeSlots(chest, sizeOf(chest));
         let homeless = 0;
         for (const storage of shrunk) {
@@ -92,8 +94,10 @@ export function takeSlots(remove, { chestWaits = false } = {}) {
                 if (!isItem(storage.order[slot])) continue;
                 if (free.length) moves.push([storage, slot, storage, free.shift()]);
                 else if (storage !== chest && chestFree.length) moves.push([storage, slot, chest, chestFree.shift()]);
-                // Past the chest's old size, items of a pack that isn't bought wait already.
-                else if (storage !== chest || (!chestWaits && slot < before[before.length - 1])) homeless++;
+                else if (storage === chest && chestWaits) continue;
+                else if (storage === chest && slot >= chestBefore)
+                    moves.push([chest, slot, chest, slot - (chestBefore - size)]);
+                else homeless++;
             }
         }
         // The items go to the character in play's inventory too; at character select it isn't loaded yet.
@@ -172,6 +176,10 @@ const bagsOf = (name) => [
     ...(name === gga.UserInfo[0] ? [gga.InvBagsUsed.h] : []),
 ];
 
+/** The used maps of each holder: every character's for the bags, the one shared map for the chests. */
+const holdersOf = (kind) =>
+    kind === "bags" ? Object.keys(gga.PlayerDATABASE.h).map(bagsOf) : [[gga.InvStorageUsed.h]];
+
 /** The used maps an item is written in. */
 function usedMaps(kind, id) {
     if (kind === "chests") return [gga.InvStorageUsed.h];
@@ -195,10 +203,11 @@ export const storageItems = (kind) =>
  * `slots` is what it adds, or for a used one what it added (an old save can hold another number). `shared`: on or off
  * for every character together. `stays`: why it can't be switched off (the game would add it back), or null.
  * `uncapped` is the inventory's size without the game's cap, so bags past it add nothing: `size` is the real one.
+ * `everyone`: every character uses every bag.
  *
  * @returns {{
  *   character: string,
- *   bags: { items: Array<{ item: string, name: string, slots: number, used: boolean, shared: boolean, stays: string | null }>, size: number, uncapped: number },
+ *   bags: { items: Array<{ item: string, name: string, slots: number, used: boolean, shared: boolean, stays: string | null }>, size: number, uncapped: number, everyone: boolean },
  *   chests: { items: Array<{ item: string, name: string, slots: number, used: boolean }>, size: number },
  * }}
  */
@@ -221,6 +230,9 @@ export function storageStatus() {
             })),
             size: inventorySize(gga.InvBagsUsed),
             uncapped: uncappedInventory(gga.InvBagsUsed),
+            everyone: holdersOf("bags").every((maps) =>
+                storageItems("bags").every(({ id }) => maps.every((map) => id in map))
+            ),
         },
         chests: { items: rows("chests", gga.InvStorageUsed.h), size: chestSize() },
     };
@@ -240,10 +252,11 @@ const use = (map, { id, item }) => (map[id] = itemDefs[item].h.lvReqToCraft);
  *
  * @param {"bags" | "chests"} kind
  * @param {string} item - `InvBag5`, `InvStorage12`
+ * @param {string} [character] - the one it's meant for: an Error when another is in play now
  * @returns {string} its name
  */
-export function useStorageItem(kind, item) {
-    characterInPlay();
+export function useStorageItem(kind, item, character) {
+    characterInPlay(character);
     const found = storageItem(kind, item);
     const maps = usedMaps(kind, found.id);
     if (maps.every((map) => found.id in map)) throw new Error("Already used.");
@@ -260,10 +273,9 @@ export function useStorageItem(kind, item) {
  */
 export function useAllStorage(kind) {
     characterInPlay();
-    const holders = kind === "bags" ? Object.keys(gga.PlayerDATABASE.h).map(bagsOf) : [[gga.InvStorageUsed.h]];
     let added = 0;
     for (const found of storageItems(kind)) {
-        for (const maps of holders) {
+        for (const maps of holdersOf(kind)) {
             const missing = maps.filter((map) => !(found.id in map));
             for (const map of missing) use(map, found);
             if (missing.length) added++;
@@ -279,10 +291,11 @@ export function useAllStorage(kind) {
  *
  * @param {"bags" | "chests"} kind
  * @param {string} item - `InvBag5`, `InvStorage12`
+ * @param {string} [character] - the one it's meant for: an Error when another is in play now
  * @returns {string} its name
  */
-export function dropStorageItem(kind, item) {
-    characterInPlay();
+export function dropStorageItem(kind, item, character) {
+    characterInPlay(character);
     const found = storageItem(kind, item);
     const held = usedMaps(kind, found.id)
         .filter((map) => found.id in map)

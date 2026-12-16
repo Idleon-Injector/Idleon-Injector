@@ -63,6 +63,18 @@ test("assumptions: save keys and gem pack slots are read from the game's code an
     ]);
 });
 
+test("assumptions: the bags the game gives are read from Steam's code and the web game's, which quotes them", () => {
+    const files = {
+        "src/cheats/helpers/storageSlots.js": "const SHARED_BAGS = [20, 112];\nconst MERIT_BAGS = { 0: 1, 7: 5 };",
+    };
+    const assumptions = ASSUMPTIONS.filter((a) => /storageSlots/.test(a.where));
+    const steam =
+        'c.getGameAttribute("InvBagsUsed").h[20]=4;c.getGameAttribute("InvBagsUsed").h[112]=8;d[e].h.InvBagsUsed.h[0]=1;d[e].h.InvBagsUsed.h[7]=2;';
+    assert.equal(assumptions.length, 2);
+    for (const game of [steam, steam.replace(/\.h\[(\d+)\]/g, '.h["$1"]')])
+        assert.deepEqual(checkAssumptions(game, { assumptions, ...none, src: (file) => files[file] }), []);
+});
+
 test("assumptions: a list row read by place is flagged when a row put in before it moves it", () => {
     const pin = '["r1","x","y"]';
     assert.equal(rowPin(GAME, "Research[1]"), pin);

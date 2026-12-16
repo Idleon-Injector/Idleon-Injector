@@ -1,6 +1,7 @@
 /**
  * Inventory bags and storage chests: use one without the item, or switch it off again (#527, see
- * helpers/storageSlots.js). Both commands have the same four: all, on, off and status.
+ * helpers/storageSlots.js). Both commands have the same four: all, on, off and status. Account > Storage puts the
+ * character it shows after a bag (`bags on InvBag5 Name`), so a bag never lands on another one.
  */
 
 import { defineCheat } from "../core/registration.js";
@@ -25,9 +26,9 @@ for (const { name, one, example, all } of STORAGE) {
             value: `${name} ${command} ${row.item}`,
             message: `${row.name} (${slotCount(row.slots)})`,
         }));
-    const itemOf = (params, command) => {
-        if (!params[1]) throw new Error(`Say which ${one}, like ${name} ${command} ${example}`);
-        return params[1];
+    const itemOf = ([, item, ...character], command) => {
+        if (!item) throw new Error(`Say which ${one}, like ${name} ${command} ${example}`);
+        return [item, character.join(" ") || undefined];
     };
     const sizeNow = () => {
         const { size, uncapped = size } = storageStatus()[name];
@@ -54,14 +55,14 @@ for (const { name, one, example, all } of STORAGE) {
                 message: `Use one ${one}. Usage: ${name} on [${one}]`,
                 needsParam: true,
                 suggestions: suggestions("on"),
-                fn: (params) => `${useStorageItem(name, itemOf(params, "on"))} used. ${sizeNow()}`,
+                fn: (params) => `${useStorageItem(name, ...itemOf(params, "on"))} used. ${sizeNow()}`,
             },
             {
                 name: "off",
                 message: `Un-use one ${one}. Its items move to free slots. Usage: ${name} off [${one}]`,
                 needsParam: true,
                 suggestions: suggestions("off"),
-                fn: (params) => `${dropStorageItem(name, itemOf(params, "off"))} switched off. ${sizeNow()}`,
+                fn: (params) => `${dropStorageItem(name, ...itemOf(params, "off"))} switched off. ${sizeNow()}`,
             },
             {
                 name: "status",
