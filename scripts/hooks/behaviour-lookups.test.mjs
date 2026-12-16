@@ -104,6 +104,10 @@ const lookups = [
     ["w5.holes", 579, "_customBlock_Holes2", ["TempleTorchCost", 0], lookup("w5.holes")],
     ["w5.holes", 579, "_customBlock_Holes2", ["JarCollectibleBonus", 3], lookup("w5.holes")],
     ["w5.holes", 579, "_customBlock_Holes2", ["Fount_LuckyCoinChance", 0], BASE], // no setting for it
+    // Holes passes these on to Holes2, where their setting already applied: not a second time.
+    ["w5.holes", 579, "_customBlock_Holes", ["TempleTorchCost", 0], BASE],
+    ["w5.holes", 579, "_customBlock_Holes", ["JarCollectibleBonus", 3], BASE],
+    ["w5.holes", 579, "_customBlock_Holes", ["Fount_MarbleizeCost", 0], BASE],
     ["w5.sailing", 579, "_customBlock_Sailing", ["IslandDistance"], (b) => cheatConfig.w5.sailing.IslandDistance(b)],
     ["w3.globalshrines", 579, "_customBlock_Sailing", ["ArtifactBonus", 0, 0], BASE],
     ["w5.gaming", 579, "_customBlock_GamingStatType", ["SproutCapacity"], lookup("w5.gaming")],
