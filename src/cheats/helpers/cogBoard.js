@@ -21,8 +21,8 @@ const WIDTH = 12;
 const BOARD = 96;
 const SHELF = 108;
 const UNLOCKED = -11; // a board spot's FlagUnlock once it takes cogs
-const ROUNDS = 3; // see arrangeCells
-const TRIES = 500_000; // swaps tried per round
+const ROUNDS = 5; // see arrangeCells
+const TRIES = 300_000; // swaps tried per round
 
 // The game's asNumber: what isn't a number counts as 0.
 const num = (value) => Number(value) || 0;
@@ -57,13 +57,15 @@ export const cogRates = () =>
         ? Object.fromEntries(Object.entries(GOALS).map(([goal, { rate }]) => [goal, rate()]))
         : null;
 
-/** A character's own build speed or EXP, without the board's boosts; its flaggy rate follows its build speed. */
-export const characterStat = (name, goal) =>
-    workbench(
-        goal === "exp" ? "PlayerConExp" : "PlayerBuildSpd",
-        gga.GetPlayersUsernames.indexOf(name.slice("Player_".length)),
-        0
-    );
+/** A character's own EXP, build or flaggy rate, without the board's boosts, as the game makes it from its build speed. */
+export const characterStat = (name, goal) => {
+    const character = gga.GetPlayersUsernames.indexOf(name.slice("Player_".length));
+    if (goal === "exp") return workbench("PlayerConExp", character, 0);
+    const speed = workbench("PlayerBuildSpd", character, 0);
+    return goal === "build"
+        ? speed * workbench("ExtraBuildSPDmulti", 0, 0)
+        : (speed ** 0.85 / 1.5) * workbench("ExtraFlaggyRatemulti", 0, 0);
+};
 
 // Each pattern's row in the game's CogMatrices: the [columns, rows] away it reaches.
 const MATRIX = { adjacent: 0, diagonal: 1, left: 2, right: 3, up: 4, down: 5, corners: 8, around: 10 };
@@ -93,8 +95,8 @@ const isCorner = (cell) => cell < BOARD - WIDTH && cell % WIDTH < WIDTH - 1;
  * cog together somewhere; always keep a gain, keep a loss less and less often. It starts hot enough to forget the layout
  * given, a few times over, as one round can end in a corner; the best layout seen wins, so never a worse one than given.
  * Then every swap that still gains is made, and every cog the score doesn't need elsewhere goes home.
- * ponytail: good, not proven best (96 spots can't be searched in full): within 1% of searches 50 times as long, on
- * crowded boards too. More TRIES find a little more and take longer.
+ * ponytail: good, not proven best (96 spots can't be searched in full). On 1,200 random boards it ended within 1% of the
+ * best known layout but for 7, the worst 2.5% short. More TRIES find a little more and take longer.
  *
  * @param {{ value: number, boost: number, spread: number, part: number, worth: number, reach: number[][] }[]} cogs - what
  *   sits in each cell; cells 0-95 are the board. `reach[spot]` is the board spots it boosts from there, `spread` its
@@ -258,7 +260,9 @@ function arrangeCells(cogs, open, shelf, { square, fixed }) {
         return seed / 4294967296;
     };
     const oneOf = (list) => list[(random() * list.length) | 0];
-    const HOT = 3e-2; // shares of the score a swap may lose, at the start and the end of a round
+    // Shares of the score a swap may lose, at the start and the end of a round. A tenth of this HOT left one search in a
+    // hundred up to 21% short: with few characters, one boost more or less is a big share.
+    const HOT = 0.3;
     const COLD = 3e-4;
     let heat = 0;
     const accepts = (next) => next >= current || random() < Math.exp((next - current) / heat);
@@ -357,6 +361,7 @@ export const deletesCogs = () => boardShown() && menu()._GenINFO[20] === 1;
 
 function needsFreeHand() {
     if (holdsCog()) throw new Error("Put the cog you're holding down first.");
+    if (deletesCogs()) throw new Error("Switch deleting cogs off first.");
 }
 
 /** Works the board out again, as the game does after a cog is moved. */
@@ -402,14 +407,24 @@ function moveCogs(moves) {
 const reverse = (moves) => moves.map(([to, from]) => [from, to]);
 
 /**
+ * The stats the game sets again by itself, from the account's highest construction level: an "around" cog's boosts each
+ * time the construction menu opens, a four-part cog's values (l: 1) on every map change, and its boosts as it's complete.
+ */
+const gameMade = (stats) => (stats.h === "around" ? "efg" : "") + (num(stats.l) === 1 ? "acdefh" : "");
+
+/**
  * What sits in every spot, with its stats: cogs share names. The stats are compared, not the objects, as the game loads
  * new ones with every character. A character's own stats change all the time, its name says it all.
+ *
+ * @param {boolean} [cogsOnly] - leaves out the stats the game sets by itself, so only another cog is a change
  */
-export const boardNow = () =>
+export const boardNow = (cogsOnly = false) =>
     gga.CogOrder.map((name, spot) => {
         if (name === "Blank" || isCharacter(name)) return name;
         const stats = gga.CogMap[spot].h;
-        return [name, ...Object.keys(stats).sort().map((key) => `${key}:${stats[key]}`)].join(); // prettier-ignore
+        const skip = cogsOnly ? gameMade(stats) : "";
+        const keys = Object.keys(stats).filter((key) => !skip.includes(key));
+        return [name, ...keys.sort().map((key) => `${key}:${stats[key]}`)].join();
     });
 
 // The last arrangement, for Undo: what it moved, and what sat in every spot after it.
@@ -471,15 +486,15 @@ export function arrangeCogs(goal, undo = true) {
         .map(([to, from]) => [spots[to], spots[from]]);
     if (moves.length) {
         moveCogs(moves);
-        // The game rounds each character's EXP down, so a little gain can come out as a loss.
-        if (rate() < before) moveCogs(reverse(moves));
-        else last = undo ? { moves, board: boardNow() } : null;
+        // The game rounds each character's EXP down, so a little gain can come out as none, or a loss.
+        if (rate() <= before) moveCogs(reverse(moves));
+        else last = undo ? { moves, board: boardNow(true) } : null;
     }
     return { label, before, after: rate() };
 }
 
 function changedSince() {
-    const now = boardNow();
+    const now = boardNow(true);
     return last.board.some((cog, spot) => now[spot] !== cog) || last.moves.some(([to]) => to < BOARD && !isOpen(to));
 }
 

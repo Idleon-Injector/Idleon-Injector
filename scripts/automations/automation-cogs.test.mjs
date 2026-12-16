@@ -15,6 +15,7 @@ const CHEAT = "automation cogs";
 const OFF_FIRST = { ok: false, message: "Switch Cogs automation off first." };
 let exp; // a character's own EXP
 let speed; // a character's own build speed, by its place in GetPlayersUsernames
+let multiplier; // the game's own on every character's build speed and flaggy rate
 let held; // the actors the player can hold a cog with
 let menu;
 let calculations; // how often the board was worked out: a search does it twice or more, a look never
@@ -34,6 +35,7 @@ function setUp(cogs = COGS, unlocked = 3) {
         CogMatrices: COG_MATRICES,
     });
     [exp, speed, held, calculations] = [1000, [100, 100], [], 0];
+    multiplier = { ExtraBuildSPDmulti: 1, ExtraFlaggyRatemulti: 1 };
     Object.assign(gga, {
         CurrentMap: 100,
         MenuType2: 0,
@@ -44,7 +46,7 @@ function setUp(cogs = COGS, unlocked = 3) {
     setCogs(gga, cogs, unlocked);
     arrive();
     context["scripts.ActorEvents_345"]._customBlock_WorkbenchStuff = (kind, character) =>
-        ({ CogSlots: 20, PlayerConExp: exp, PlayerBuildSpd: speed[character] })[kind] ?? 0;
+        ({ CogSlots: 20, PlayerConExp: exp, PlayerBuildSpd: speed[character], ...multiplier })[kind] ?? 0;
     context["scripts.ActorEvents_124"]._customBlock_NotateNumber = String;
     behavior.getActorType = (type) => type;
     behavior.getActorsOfType = () => held;
@@ -173,6 +175,23 @@ testOn("a character's own speed creeping up is no change until it's a tenth more
     speed = [112, 118];
     seconds(60);
     assert.equal(searched(), false, "counted from the last search");
+});
+
+testOn("what the game multiplies every character's rate by counts too", async () => {
+    for (const [rate, kind] of [
+        ["build", "ExtraBuildSPDmulti"],
+        ["flaggy", "ExtraFlaggyRatemulti"],
+    ]) {
+        // prettier-ignore
+        setRate(rate);
+        await cheat(CHEAT, true);
+        seconds(1);
+        searched();
+        multiplier[kind] = 1.5;
+        seconds(60);
+        assert.equal(searched(), true, rate);
+        await cheat(CHEAT, false);
+    }
 });
 
 testOn("another rate picked is arranged for at once", async () => {

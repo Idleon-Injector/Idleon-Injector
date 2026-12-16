@@ -384,3 +384,23 @@ test("the Armory tab reads the resources in use, the statues and the parchments 
     );
     mock.restoreAll();
 });
+
+test("the Outposts page gets the kills a map the game added later asks for, its row still empty", () => {
+    setArmory();
+    gga.CustomLists.h.MapDetails = Array(4).fill([]);
+    // Map 0 can't have an outpost, 1 is being cleared, 2 is built, 3 is new, 4 isn't in the game's list yet.
+    gga.RoyalMaps = [[], [12], Array(13).fill(0), [], []];
+    events579()._customBlock_RoyalG = (kind, map) =>
+        ({
+            MapWorldsUnlocked: 2,
+            MapButtonsUnlock: 1,
+            OutpostKillsReq: 100 + map,
+            HasOutpost: map === 0 ? 0 : map < 4 ? 1 : assert.fail("the game has no such map"),
+        })[kind];
+    assert.deepEqual(readComputed("royal", "outpostRules").value, {
+        worlds: 2,
+        tool: null,
+        killReq: [null, 101, null, 103, null],
+    });
+    mock.restoreAll();
+});
