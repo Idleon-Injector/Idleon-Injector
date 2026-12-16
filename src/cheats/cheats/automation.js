@@ -30,6 +30,7 @@ defineCheat({
             name: "construction",
             message: "build switched-on W3 buildings and pay their salt, as the build button does",
         },
+        { name: "cogs", message: "keep the cog board arranged for build rate, flaggy rate or construction EXP" },
         { name: "cooking", message: "level switched-on kitchen upgrades with spices and meals with themselves" },
         { name: "pets", message: "pull the daily free pet when it's ready" },
         { name: "resfund", message: "buy Resource Fund upgrades your ores pay for, cheapest first" },
@@ -134,6 +135,10 @@ defineCheat({
         construction: {
             default: [],
             description: `Automation: W3 buildings to build, { id, on, stopAt, save }; id is the building (0-8 buildings, 9-17 towers, 18-26 shrines), ${SAVE}. Empty slots take saved-for buildings first, then the rest, the closest to done first, up to stopAt; the 8th slot stays free once it feeds the Menagerie jelly.`,
+        },
+        cogsRate: {
+            default: "build",
+            description: 'Automation: the rate Cogs keeps the cog board arranged for, "build", "flaggy" or "exp".',
         },
         kitchens: {
             default: [],
