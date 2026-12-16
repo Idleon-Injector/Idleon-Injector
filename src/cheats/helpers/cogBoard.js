@@ -154,6 +154,27 @@ function recalculate() {
     bench._customEvent_WorkbenchStuff2();
 }
 
+/**
+ * Draws the moved cogs again while the board is on screen, as the game's shelf page buttons do: each character's two
+ * images are hidden, then "i" + spot draws what sits there now. The shelf shows 15 spots at a time, drawn as 108-122.
+ */
+function redraw(moves) {
+    const bench = menu();
+    if (gga.MenuType2 !== 28 || bench._GenINFO[3] !== 1) return;
+    const pageStart = SHELF + 15 * bench._GenINFO[6];
+    for (const [spot] of moves) {
+        const name = String(gga.CogOrder[spot]);
+        if (!isCharacter(name)) continue;
+        for (const images of [29, 30])
+            bench._UIinventory9[images][gga.GetPlayersUsernames.indexOf(name.slice(7))].set_alpha(0);
+    }
+    for (const [spot] of moves) {
+        if (spot >= BOARD && (spot < pageStart || spot >= pageStart + 15)) continue;
+        bench._TRIGGEREDtext = `i${spot < BOARD ? spot : spot - pageStart + SHELF}`;
+        bench._customEvent_WorkbenchStuff();
+    }
+}
+
 /** Moves cogs all at once. `moves`: [the spot, the spot its cog comes from]. */
 function moveCogs(moves) {
     const names = moves.map(([, from]) => gga.CogOrder[from]);
@@ -163,6 +184,7 @@ function moveCogs(moves) {
         gga.CogMap[to] = stats[i];
     });
     recalculate();
+    redraw(moves);
 }
 
 // The last arrangement, for Undo: what it moved, and every spot's cog after it.
