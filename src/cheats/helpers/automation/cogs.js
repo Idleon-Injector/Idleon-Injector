@@ -9,7 +9,7 @@
  * Setting: cheatConfig.automation.cogsRate, "build", "flaggy" or "exp".
  */
 
-import { gga } from "../../core/globals.js";
+import { events, gga } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
 import {
     arrangeCogs,
@@ -91,19 +91,27 @@ export function cogsStatus() {
     const best = `Best layout found for ${NAMES[rate]}`;
     if (!arranged) return best;
     const minutes = Math.floor((Date.now() - arranged) / 60000);
+    if (!minutes) return `${best} · cogs moved just now`;
     const ago = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
     return `${best} · cogs moved ${ago} ago`;
 }
 
 /**
- * For Automation › Construction › Cogs. `rates` are what the game pays now, per hour: { build, flaggy, exp }; they and
- * `unlocked` are null until a character is in game. `undo`: "cogs undo" would work.
+ * For Automation › Construction › Cogs. `rates` are what the game pays now, per hour, as it writes them (it rounds up,
+ * the menu doesn't): { build: "179K", flaggy, exp }; they and `unlocked` are null until a character is in game. `undo`: "cogs undo" would work.
  */
 export const getAutomationCogs = () => ({
     on: cheatState.automation.cogs,
     status: cheatState.automation.cogs ? cogsStatus() : "Off",
     rate: picked(),
-    rates: loaded() ? cogRates() : null,
+    rates: loaded()
+        ? Object.fromEntries(
+              Object.entries(cogRates()).map(([rate, value]) => [
+                  rate,
+                  events(124)._customBlock_NotateNumber(value, "Big"),
+              ])
+          )
+        : null,
     unlocked: loaded() ? unlocked() : null,
     undo: !cheatState.automation.cogs && loaded() && canUndoCogs(),
 });

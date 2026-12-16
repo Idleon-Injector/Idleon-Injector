@@ -95,7 +95,7 @@ test("off: nothing moves, and the page reads the rates, the setting and that not
         on: false,
         status: "Off",
         rate: "build",
-        rates: { build: 150, flaggy: 10, exp: 2000 },
+        rates: { build: "150", flaggy: "10", exp: "2000" },
         unlocked: true,
         undo: false,
     });
@@ -106,8 +106,8 @@ testOn("on: the board is arranged within a second, then only looked at", async (
     assert.equal((await cheat(CHEAT, true)).ok, true);
     assert.equal(read().status, "Checking the board");
     seconds(1);
-    assert.equal(read().rates.build, 225, "the booster between the character and the cog");
-    assert.equal(read().status, "Best layout found for build rate · cogs moved 0m ago");
+    assert.equal(read().rates.build, "225", "the booster between the character and the cog");
+    assert.equal(read().status, "Best layout found for build rate · cogs moved just now");
     assert.equal(automation().status, read().status);
     assert.deepEqual(names(), cogs, "no cog lost or doubled");
     assert.equal(searched(), true);
@@ -146,12 +146,12 @@ testOn("a cog with new stats, a newly unlocked spot and cogs moved by hand each 
     gga.CogMap[gga.CogOrder.indexOf("Cog1A01")].h.a = 900; // the same name in the same spot
     seconds(60);
     assert.ok(gga.CogOrder.indexOf("Cog1A01") < 3);
-    const { build } = read().rates;
+    const build = Number(read().rates.build);
     searched();
     gga.FlagUnlock[3] = -11;
     seconds(60);
     assert.equal(searched(), true);
-    assert.ok(read().rates.build > build, "the fourth spot is used");
+    assert.ok(Number(read().rates.build) > build, "the fourth spot is used");
 
     const best = read().rates.build;
     const from = gga.CogOrder.indexOf("Cog1A01");
@@ -186,7 +186,7 @@ testOn("another rate picked is arranged for at once", async () => {
         seconds(1);
         assert.equal(read().rate, rate);
         assert.equal(searched(), true);
-        assert.equal(read().rates[rate], value);
+        assert.equal(Number(read().rates[rate]), value);
         assert.match(read().status, new RegExp(`^Best layout found for ${name}`));
     }
 });
@@ -205,7 +205,7 @@ testOn("a rate the config file can't mean counts as build", async () => {
     }
     await cheat(CHEAT, true);
     seconds(1);
-    assert.equal(read().rates.build, 225);
+    assert.equal(read().rates.build, "225");
     assert.equal(automation().error, null);
 });
 
@@ -220,7 +220,7 @@ testOn("a held cog pauses it quietly; it goes on the second the cog is down", as
     assert.equal(automation().error, null);
     cog.recycled = true;
     seconds(1);
-    assert.equal(read().rates.build, 225);
+    assert.equal(read().rates.build, "225");
 });
 
 testOn("deleting cogs on the open board pauses it, as a click would hit the cog moved there", async () => {
@@ -233,7 +233,7 @@ testOn("deleting cogs on the open board pauses it, as a click would hit the cog 
     assert.equal(read().status, "Paused while deleting cogs is on");
     gga.MenuType2 = 0; // closed with it still on
     seconds(1);
-    assert.equal(read().rates.build, 225);
+    assert.equal(read().rates.build, "225");
 });
 
 testOn("nothing loaded yet, as at launch or character select: it waits quietly, then starts", async () => {
@@ -260,7 +260,7 @@ testOn("nothing loaded yet, as at launch or character select: it waits quietly, 
 
     context["com.stencyl.Engine"].engine.scene = { name: "W3_Town" };
     seconds(1);
-    assert.equal(read().rates.build, 225);
+    assert.equal(read().rates.build, "225");
 });
 
 testOn("before Construction's first building nothing is done", async () => {
@@ -281,7 +281,7 @@ testOn("a character switch loads the same cogs again: no search", async () => {
     arrive();
     seconds(120);
     assert.equal(searched(), false);
-    assert.equal(read().rates.build, 225);
+    assert.equal(read().rates.build, "225");
 });
 
 testOn("switched off it stops; switched on again it looks at once", async () => {
