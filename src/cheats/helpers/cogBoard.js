@@ -1,0 +1,232 @@
+/**
+ * Cog Board Helper
+ *
+ * Arranges World 3's cog board for one rate, with the cogs and characters on the board and the shelf.
+ *
+ * CogOrder names what sits in each spot, CogMap holds its stats: board 0-95 (12 wide), characters making cogs 96-107
+ * (left there: taking one away stops its cogs), shelf 108-227, small cogs 228-251 (left there: they fit nowhere else).
+ * The game's sums over the board (_customEvent_WorkbenchStuff2 with "m", version 145):
+ *   a cog adds its % boosts (e, f, g) to every spot its pattern (h) reaches, and the boosts on a spot add up;
+ *   build rate = the sum of a × (1 + the spot's e / 100), flaggy rate = the same with c and g;
+ *   a character's EXP = b × (1 + its spot's f / 100) × (1 + the board's d / 100); off the board it has no f.
+ */
+
+import { cList, events, gga } from "../core/globals.js";
+import { characterInPlay } from "./wardrobe/perfect.js";
+
+const WIDTH = 12;
+const BOARD = 96;
+const SHELF = 108;
+const UNLOCKED = -11; // a board spot's FlagUnlock once it takes cogs
+const TRIES = 1_000_000; // swaps tried per run, see arrangeCells
+
+// The game's asNumber: what isn't a number counts as 0.
+const num = (value) => Number(value) || 0;
+const isCharacter = (name) => String(name).startsWith("Player_");
+
+// The construction menu's behavior. _GenINFO: [3] its tab, [6] the shelf page, [8] each spot's stats with its boosts,
+// [12] the build rate, EXP % and flaggy rate.
+const menu = () => gga.PixelHelperActor[8].behaviors.getBehavior("ActorEvents_481");
+const workbench = (...args) => num(events(345)._customBlock_WorkbenchStuff(...args));
+
+/** Every character's EXP, as the game last worked it out. */
+const characterExp = () =>
+    gga.CogOrder.reduce((sum, name, spot) => sum + (isCharacter(name) ? num(menu()._GenINFO[8][spot].h.b) : 0), 0);
+
+const GOALS = {
+    build: { label: "Build rate", value: "a", boost: "e", rate: () => num(menu()._GenINFO[12][0]) },
+    flaggy: { label: "Flaggy rate", value: "c", boost: "g", rate: () => num(menu()._GenINFO[12][2]) },
+    exp: { label: "Construction EXP", value: "b", boost: "f", rate: characterExp },
+};
+
+// Each pattern's row in the game's CogMatrices: the [columns, rows] away it reaches.
+const MATRIX = { adjacent: 0, diagonal: 1, left: 2, right: 3, up: 4, down: 5, corners: 8, around: 10 };
+
+/** The board spots a cog in `spot` boosts. */
+function reachOf(pattern, spot) {
+    const column = spot % WIDTH;
+    const row = Math.floor(spot / WIDTH);
+    if (pattern in MATRIX)
+        return cList.CogMatrices[MATRIX[pattern]]
+            .map(([columns, rows]) => [column + Number(columns), row + Number(rows)])
+            .filter(([x, y]) => x >= 0 && x < WIDTH && y >= 0 && y < BOARD / WIDTH)
+            .map(([x, y]) => x + WIDTH * y);
+    const reaches = {
+        row: (other) => Math.floor(other / WIDTH) === row,
+        column: (other) => other % WIDTH === column,
+        everything: () => true,
+    }[pattern];
+    return reaches ? [...Array(BOARD).keys()].filter((other) => other !== spot && reaches(other)) : [];
+}
+
+/**
+ * The best layout found for one goal. Simulated annealing: swap two cells at random, always keep a gain, keep a loss
+ * less and less often. It starts from the layout given and returns the best one seen, so never a worse one.
+ * ponytail: good, not proven best (96 spots can't be searched in full). More TRIES find a little more and take longer.
+ *
+ * @param {{ value: number, boost: number, spread: number, reach: number[][] }[]} cogs - what sits in each cell; cells
+ *   0-95 are the board. `reach[spot]` is the board spots it boosts from there, `spread` its share in every character.
+ * @param {number[]} open - the board cells to fill
+ * @param {number[]} shelf - the shelf's cells
+ * @param {{ base: number, fixed: number }} goal - `base`: 1 when a value counts only on the board, 0 when it counts
+ *   anywhere (then it's in `fixed`, the score the layout can't change)
+ * @returns {{ layout: Int16Array, score: number, before: number }} layout[cell] = the cell its cog came from
+ */
+export function arrangeCells(cogs, open, shelf, { base, fixed }, tries = TRIES) {
+    const at = Int16Array.from(cogs.keys());
+    const value = Float64Array.from(cogs, (cog) => cog.value);
+    const boost = Float64Array.from(cogs, (cog) => cog.boost / 100);
+    const spread = Float64Array.from(cogs, (cog) => cog.spread / 100);
+    const factor = new Float64Array(BOARD).fill(base);
+    let sum = 0;
+    let spreads = 1;
+
+    // Puts a cog in a board cell (sign 1) or takes it out (-1), with its boost on the others.
+    const put = (cog, cell, sign) => {
+        sum += sign * value[cog] * factor[cell];
+        spreads += sign * spread[cog];
+        if (boost[cog] === 0) return;
+        const step = sign * boost[cog];
+        const reach = cogs[cog].reach[cell];
+        for (let i = 0; i < reach.length; i++) {
+            const other = reach[i];
+            factor[other] += step;
+            if (at[other] >= 0) sum += step * value[at[other]];
+        }
+    };
+    const swap = (a, b) => {
+        const cogA = at[a];
+        const cogB = at[b];
+        put(cogA, a, -1);
+        at[a] = -1;
+        if (b < BOARD) put(cogB, b, -1);
+        at[b] = cogA;
+        if (b < BOARD) put(cogA, b, 1);
+        at[a] = cogB;
+        put(cogB, a, 1);
+    };
+    const score = () => (fixed + sum) * spreads;
+
+    const start = at.slice();
+    at.fill(-1, 0, BOARD);
+    for (let cell = 0; cell < BOARD; cell++) {
+        at[cell] = start[cell];
+        put(start[cell], cell, 1);
+    }
+
+    const cells = [...open, ...shelf];
+    const before = score();
+    let current = before;
+    let best = before;
+    let layout = at.slice();
+    const scale = fixed + value.reduce((total, one) => total + one, 0);
+    // Its own random numbers: the same board always gives the same layout, and cheats on Math.random can't change it.
+    let seed = 1;
+    const random = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+    };
+    const HOT = 1e-2;
+    const COLD = 1e-7;
+    let heat = 0;
+    for (let i = 0; i < tries && open.length; i++) {
+        if (i % 1000 === 0) heat = scale * HOT * (COLD / HOT) ** (i / tries);
+        const a = open[(random() * open.length) | 0];
+        const b = cells[(random() * cells.length) | 0];
+        if (a === b) continue;
+        swap(a, b);
+        const next = score();
+        if (next >= current || random() < Math.exp((next - current) / heat)) {
+            current = next;
+            if (current > best * (1 + 1e-12)) {
+                best = current;
+                layout = at.slice();
+            }
+        } else swap(a, b);
+    }
+    return { layout, score: best, before };
+}
+
+/** Works the board out again, as the game does after a cog is moved. */
+function recalculate() {
+    const bench = menu();
+    bench._TRIGGEREDtext = "m";
+    bench._customEvent_WorkbenchStuff2();
+}
+
+/** Moves cogs all at once. `moves`: [the spot, the spot its cog comes from]. */
+function moveCogs(moves) {
+    const names = moves.map(([, from]) => gga.CogOrder[from]);
+    const stats = moves.map(([, from]) => gga.CogMap[from]);
+    moves.forEach(([to], i) => {
+        gga.CogOrder[to] = names[i];
+        gga.CogMap[to] = stats[i];
+    });
+    recalculate();
+}
+
+// The last arrangement, for Undo: what it moved, and every spot's cog after it.
+let last = null;
+
+/**
+ * Arranges the cog board for a goal.
+ *
+ * @param {string} goal - `build`, `flaggy` or `exp`
+ * @returns {{ label: string, before: number, after: number }} the game's own rate, before and after
+ */
+export function arrangeCogs(goal) {
+    characterInPlay();
+    const { label, value, boost, rate } = GOALS[goal];
+    recalculate(); // the characters' stats with their levels of now
+    const before = rate();
+
+    const { CogOrder: order, CogMap: map } = gga;
+    const shelfSize = workbench("CogSlots", 0, 0);
+    const spots = [...Array(BOARD).keys(), ...Array.from({ length: shelfSize }, (_, i) => SHELF + i)];
+    // A four-part cog works only while its parts sit together, and reaches the whole board: a complete one stays.
+    const kept = new Set();
+    for (let spot = 0; spot < BOARD; spot++)
+        if (order[spot] === "CogZA00" && map[spot].h.h === "everything")
+            [0, 1, WIDTH, WIDTH + 1].forEach((part) => kept.add(spot + part));
+
+    const isExp = goal === "exp";
+    // The game writes a character's boosted EXP over its own, so that one is asked for.
+    const expOf = (name) => workbench("PlayerConExp", gga.GetPlayersUsernames.indexOf(name.slice(7)), 0);
+    const reaches = {};
+    const reach = (pattern) =>
+        (reaches[pattern] ??= Array.from({ length: BOARD }, (_, spot) => reachOf(pattern, spot)));
+    const cogs = spots.map((spot) => {
+        const name = String(order[spot]);
+        const stats = map[spot].h;
+        // A loose part's boosts are left over from when it was complete: the game drops them.
+        const boosts = !name.startsWith("CogZA") || kept.has(spot);
+        return {
+            value: Math.max(0, isExp ? (isCharacter(name) ? expOf(name) : 0) : num(stats[value])),
+            boost: boosts ? Math.max(0, num(stats[boost])) : 0,
+            spread: isExp ? Math.max(0, num(stats.d)) : 0,
+            reach: reach(stats.h),
+        };
+    });
+    const everyExp = isExp ? order.reduce((sum, name) => sum + (isCharacter(name) ? expOf(name) : 0), 0) : 0;
+    const open = spots.filter((spot) => spot < BOARD && num(gga.FlagUnlock[spot]) <= UNLOCKED && !kept.has(spot));
+    const shelf = [...spots.keys()].slice(BOARD);
+    const { layout } = arrangeCells(cogs, open, shelf, { base: isExp ? 0 : 1, fixed: everyExp });
+
+    const moves = [...layout.entries()]
+        .filter(([to, from]) => to !== from)
+        .map(([to, from]) => [spots[to], spots[from]]);
+    if (moves.length) {
+        moveCogs(moves);
+        last = { moves, order: [...order] };
+    }
+    return { label, before, after: rate() };
+}
+
+/** Puts every cog back where it was before the last arrangement. */
+export function undoArrangeCogs() {
+    characterInPlay();
+    if (!last) throw new Error("Nothing to undo.");
+    if (last.order.some((name, spot) => gga.CogOrder[spot] !== name)) throw new Error("The board changed since.");
+    moveCogs(last.moves.map(([to, from]) => [from, to]));
+    last = null;
+}
