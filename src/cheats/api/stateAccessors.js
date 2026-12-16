@@ -17,6 +17,7 @@ import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
+import { storageStatus } from "../helpers/storageSlots.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
@@ -192,6 +193,15 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "votebonus" && name === "status") {
         try {
             return { value: voteBonusStatus() };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // The bags of the character in play and the storage chests, with the sizes they give, for Account > Storage.
+    if (namespace === "storage" && name === "status") {
+        try {
+            return { value: storageStatus() };
         } catch (error) {
             return { error: error.message };
         }

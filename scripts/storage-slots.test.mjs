@@ -1,0 +1,305 @@
+// Inventory bags and storage chests without the items (#527): the same entry, slots and sizes the game gives when one
+// is used, and a switch-off that never costs an item. The numbers are the game's own (N.js 145): PlayerCapacities'
+// "1" is an item that's out, ItemDefinitionsGET's lvReqToCraft the slots it adds.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { importRepo } from "./known-bugs/index.mjs";
+import { createFakeGame } from "./page-shots/fake-game.mjs";
+import { fakeGameData } from "./page-shots/fake-game-data.mjs";
+
+// item, ID, slots, out
+const BAGS = [
+    ["InvBag1", 0, 1, 1],
+    ["InvBag8", 7, 2, 1],
+    ["InvBag9", 8, 2, 0],
+    ["InvBag10", 9, 0, 0], // no definition at all
+    ["InvBag21", 20, 4, 1],
+    ["InvBag102", 102, 4, 1],
+    ["InvBag112", 112, 8, 1],
+];
+const CHESTS = [
+    ["InvStorage1", 0, 3, 1],
+    ["InvStorage14", 14, 5, 1], // 14 and 15 have each other's place as ID
+    ["InvStorage15", 13, 6, 1],
+    ["InvStorage29", 28, 5, 0],
+    ["InvStorage31", 30, 9, 1],
+];
+const map = (stats = {}) => ({ h: { ...stats } });
+const definitions = Object.fromEntries(
+    [...BAGS, ...CHESTS]
+        .filter(([, , slots]) => slots)
+        .map(([item, ID, slots]) => [item, map({ ID, lvReqToCraft: String(slots), displayName: `The_${item}|X` })])
+);
+
+const fixture = fakeGameData();
+fixture.gga.ItemDefinitionsGET = map({ ...fixture.gga.ItemDefinitionsGET.h, ...definitions });
+fixture.gga.CustomLists.h.PlayerCapacities = [BAGS, CHESTS].map((items) =>
+    items.map(([item, id, , out]) => [String(id), String(out), item])
+);
+const game = await createFakeGame(fixture);
+const gga = game.gga;
+const { bEngine, gameContext } = await importRepo("src/cheats/core/globals.js");
+gameContext["haxe.ds.StringMap"] = function StringMap() {
+    this.h = {};
+};
+const { dropStorageItem, storageStatus, useAllStorage, useStorageItem } = await importRepo(
+    "src/cheats/helpers/storageSlots.js"
+);
+const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
+const { runCheat } = await importRepo("src/cheats/core/registration.js");
+
+const LOCKED = "LockedInvSpace";
+const KEYS = [
+    "BundlesReceived", "InvStorageUsed", "TowerInfo", "GemItemsPurchased", "Tasks", "ChestOrder", "ChestQuantity",
+    "ChestMap", "ChestSlotsOwned", "InventoryOrder", "ItemQuantity", "ItemMap", "InvBagsUsed", "InventorySlotsOwned",
+    "UserInfo", "GetPlayersUsernames", "PlayerDATABASE",
+]; // prettier-ignore
+const slots = (length, open, items = {}) => {
+    const order = Array.from({ length }, (_, slot) => items[slot]?.[0] ?? (slot < open ? "Blank" : LOCKED));
+    return [order, order.map((_, slot) => items[slot]?.[1] ?? 0), order.map((_, slot) => map(items[slot]?.[2]))];
+};
+const full = (from, to) => Object.fromEntries([...Array(to - from).keys()].map((n) => [from + n, ["Stone", 1]]));
+
+/**
+ * Three characters; `First` is the account's first, `Me` is in play. An inventory is 16 slots and its bags', the chest
+ * 54 and its chests'. Each of `First`, `Me`, `Last`: { bags, items by slot }; `chest`: { used, items }.
+ */
+function account(t, { First = {}, Me = {}, Last = {}, chest = {}, gems = {}, merit = 0, towers = 0 } = {}) {
+    const saved = KEYS.map((key) => [key, gga[key]]);
+    const scene = bEngine.scene.name;
+    t.after(() => {
+        bEngine.scene.name = scene;
+        for (const [key, value] of saved) value === undefined ? delete gga[key] : (gga[key] = value);
+    });
+    const sum = (used = {}) => Object.values(used).reduce((a, b) => a + Number(b), 0);
+    const inventory = ({ bags, items }) => {
+        const [InventoryOrder, ItemQuantity, ItemMap] = slots(112, Math.min(112, 16 + sum(bags)), items);
+        return { InventoryOrder, ItemQuantity, ItemMap, InvBagsUsed: map(bags) };
+    };
+    const chestSize = 54 + 2 * towers + sum(chest.used);
+    const [ChestOrder, ChestQuantity, ChestMap] = slots(480, chestSize, chest.items);
+    Object.assign(gga, {
+        BundlesReceived: map(),
+        InvStorageUsed: map(chest.used),
+        TowerInfo: [0, 0, 0, 0, towers],
+        GemItemsPurchased: Object.assign(Array(110).fill(0), gems),
+        Tasks: [[], [], [[merit]]],
+        ChestOrder,
+        ChestQuantity,
+        ChestMap,
+        ChestSlotsOwned: chestSize,
+        InventorySlotsOwned: Math.min(112, 16 + sum(Me.bags)),
+        UserInfo: ["Me"],
+        GetPlayersUsernames: ["First", "Me", "Last"],
+        ...inventory(Me),
+        PlayerDATABASE: map({ First: map(inventory(First)), Me: map(inventory(Me)), Last: map(inventory(Last)) }),
+    });
+}
+const saved = (name) => gga.PlayerDATABASE.h[name].h;
+const everything = () => JSON.stringify(KEYS.map((key) => gga[key]));
+/** Every item with its number and stats, wherever it is: nothing may go missing. */
+const allItems = () =>
+    [
+        [gga.ChestOrder, gga.ChestQuantity, gga.ChestMap],
+        [gga.InventoryOrder, gga.ItemQuantity, gga.ItemMap],
+        ...["First", "Last"].map((name) => [saved(name).InventoryOrder, saved(name).ItemQuantity, saved(name).ItemMap]),
+    ]
+        .flatMap(([order, quantity, maps]) =>
+            order.map((item, slot) => JSON.stringify([item, quantity[slot], maps[slot].h]))
+        )
+        .filter((row) => !row.startsWith('["Blank"') && !row.startsWith(`["${LOCKED}"`))
+        .sort();
+
+test("storage: lists what's out, with its name, slots and whether it's used", (t) => {
+    account(t, { Me: { bags: { 0: 1 } }, chest: { used: { 13: 6, 30: 7 } } });
+    const { value } = readComputed("storage", "status");
+    assert.equal(value.character, "Me");
+    assert.deepEqual(
+        value.bags.items.map(({ item, used, shared }) => [item, used, shared]),
+        [
+            ["InvBag1", true, false],
+            ["InvBag8", false, false],
+            ["InvBag21", false, true],
+            ["InvBag102", false, false],
+            ["InvBag112", false, true],
+        ],
+        "InvBag9 and InvBag10 aren't out"
+    );
+    assert.equal(value.bags.items[0].name, "The InvBag1 X");
+    assert.deepEqual([value.bags.size, value.bags.uncapped], [17, 17]);
+    assert.deepEqual(
+        value.chests.items.map(({ item, slots: adds, used }) => [item, adds, used]),
+        [
+            ["InvStorage1", 3, false],
+            ["InvStorage14", 5, false],
+            ["InvStorage15", 6, true],
+            ["InvStorage31", 7, true], // an old save's number, as the size counts it
+        ]
+    );
+    assert.equal(value.chests.size, 54 + 6 + 7);
+});
+
+test("storage: a bag on writes the game's entry for the character in play, and its slots are there at once", (t) => {
+    account(t);
+    assert.equal(useStorageItem("bags", "InvBag102"), "The InvBag102 X");
+    assert.deepEqual(gga.InvBagsUsed.h, { 102: "4" }, "the definition's own value, as the game writes it");
+    assert.deepEqual(saved("Me").InvBagsUsed.h, { 102: "4" }, "the second copy agrees");
+    assert.deepEqual([saved("First").InvBagsUsed.h, saved("Last").InvBagsUsed.h], [{}, {}]);
+    assert.equal(gga.InventorySlotsOwned, 20);
+    assert.deepEqual(gga.InventoryOrder.slice(15, 21), ["Blank", "Blank", "Blank", "Blank", "Blank", LOCKED]);
+});
+
+test("storage: a chest on is written by its ID, not its number", (t) => {
+    account(t);
+    useStorageItem("chests", "invstorage14");
+    assert.deepEqual(gga.InvStorageUsed.h, { 14: "5" });
+    assert.equal(gga.ChestSlotsOwned, 59);
+    assert.deepEqual(gga.ChestOrder.slice(58, 60), ["Blank", LOCKED]);
+});
+
+test("storage: gem shop and anniversary bags go to every character, as using one does, and come off together", (t) => {
+    account(t);
+    useStorageItem("bags", "InvBag112");
+    for (const name of ["First", "Me", "Last"]) assert.deepEqual(saved(name).InvBagsUsed.h, { 112: "8" }, name);
+    assert.equal(gga.InventorySlotsOwned, 24);
+    dropStorageItem("bags", "InvBag112");
+    for (const name of ["First", "Me", "Last"]) assert.deepEqual(saved(name).InvBagsUsed.h, {}, name);
+    assert.equal(saved("Last").InventoryOrder[16], LOCKED);
+});
+
+test("storage: use all gives every character every bag, and leaves used ones as they are", (t) => {
+    account(t, { First: { bags: { 0: 1, 7: 2 } }, Me: { bags: { 102: 3 } } });
+    const all = { 0: "1", 7: "2", 20: "4", 102: "4", 112: "8" };
+    assert.equal(useAllStorage("bags"), 3 + 4 + 5);
+    assert.deepEqual(saved("First").InvBagsUsed.h, { ...all, 0: 1, 7: 2 });
+    assert.deepEqual(gga.InvBagsUsed.h, { ...all, 102: 3 });
+    assert.deepEqual(saved("Last").InvBagsUsed.h, all);
+    assert.equal(gga.InventorySlotsOwned, 16 + 18);
+    assert.deepEqual(saved("Last").InventoryOrder.slice(34, 36), ["Blank", LOCKED]);
+    assert.equal(useAllStorage("bags"), 0, "again: nothing left");
+    assert.equal(useAllStorage("chests"), 4);
+    assert.deepEqual(gga.InvStorageUsed.h, { 0: "3", 13: "6", 14: "5", 30: "9" });
+});
+
+test("storage: one that's used, unused, not out or unknown changes nothing and says so", (t) => {
+    account(t, { Me: { bags: { 0: 1 } } });
+    const before = everything();
+    assert.throws(() => useStorageItem("bags", "InvBag1"), { message: "Already used." });
+    assert.throws(() => dropStorageItem("bags", "InvBag8"), { message: "Not used." });
+    assert.throws(() => useStorageItem("bags", "InvBag9"), { message: "No bag is called InvBag9." });
+    assert.throws(() => useStorageItem("chests", "InvBag8"), { message: "No chest is called InvBag8." });
+    assert.equal(everything(), before);
+});
+
+test("storage: a chest off moves its items to free slots, with their stats", (t) => {
+    const items = { ...full(0, 50), 55: ["Copper", 9, { Power: 3 }], 56: ["Iron", 2] };
+    account(t, { chest: { used: { 0: 3 }, items } });
+    const before = allItems();
+    dropStorageItem("chests", "InvStorage1");
+    assert.deepEqual(allItems(), before);
+    assert.deepEqual([gga.ChestOrder[50], gga.ChestQuantity[50], gga.ChestMap[50].h], ["Copper", 9, { Power: 3 }]);
+    assert.deepEqual(gga.ChestOrder.slice(54, 58), Array(4).fill(LOCKED));
+    assert.deepEqual([gga.InvStorageUsed.h, gga.ChestSlotsOwned], [{}, 54]);
+});
+
+test("storage: a chest off without room changes nothing and says for how many", (t) => {
+    const items = { ...full(0, 53), 54: ["Copper", 9], 55: ["Iron", 2], 56: ["Iron", 1] };
+    account(t, { chest: { used: { 0: 3 }, items } });
+    const before = everything();
+    assert.throws(() => dropStorageItem("chests", "InvStorage1"), { message: "Needs room for 2 items first." });
+    assert.equal(everything(), before);
+});
+
+test("storage: items of a pack that isn't bought, waiting past the chest, don't hold a chest on", (t) => {
+    account(t, { chest: { used: { 0: 3 }, items: { ...full(0, 54), 70: ["Copper", 9] } } });
+    dropStorageItem("chests", "InvStorage1");
+    assert.deepEqual([gga.ChestOrder[70], gga.ChestQuantity[70]], ["Copper", 9]);
+});
+
+test("storage: a bag off spreads its items over the inventory, then the chest", (t) => {
+    const items = { ...full(0, 15), 16: ["Copper", 9, { Power: 3 }], 17: ["Iron", 2], 19: ["Gold", 4] };
+    account(t, { Me: { bags: { 102: 4 }, items }, chest: { items: full(0, 52) } });
+    const before = allItems();
+    dropStorageItem("bags", "InvBag102");
+    assert.deepEqual(allItems(), before);
+    assert.deepEqual([gga.InventoryOrder[15], gga.ItemMap[15].h], ["Copper", { Power: 3 }]);
+    assert.deepEqual([gga.ChestOrder[52], gga.ChestOrder[53], gga.ChestQuantity[53]], ["Iron", "Gold", 4]);
+    assert.equal(gga.InventorySlotsOwned, 16);
+});
+
+test("storage: a shared bag off without room for another character's items changes no character", (t) => {
+    const bags = { 20: 4 };
+    account(t, {
+        First: { bags },
+        Me: { bags, items: { 18: ["Gold", 1] } },
+        Last: { bags, items: full(0, 18) },
+        chest: { items: full(0, 53) },
+    });
+    const before = everything();
+    assert.throws(() => dropStorageItem("bags", "InvBag21"), { message: "Needs room for 1 item first." });
+    assert.equal(everything(), before);
+});
+
+test("storage: past 112 slots a bag adds nothing, and taking it off moves nothing", (t) => {
+    account(t, { Me: { bags: { 999: 94 }, items: full(0, 110) } }); // 16 + 94 = 110
+    useStorageItem("bags", "InvBag102");
+    const { size, uncapped } = storageStatus().bags;
+    assert.deepEqual([size, uncapped, gga.InventorySlotsOwned], [112, 114, 112]);
+    useStorageItem("bags", "InvBag8");
+    const before = JSON.stringify(gga.InventoryOrder);
+    dropStorageItem("bags", "InvBag8");
+    assert.equal(JSON.stringify(gga.InventoryOrder), before);
+    assert.equal(gga.InventorySlotsOwned, 112);
+});
+
+test("storage: a chest past 480 slots gets longer, in the game's pages of 24", (t) => {
+    account(t, { towers: 210 }); // 54 + 420 = 474
+    useStorageItem("chests", "InvStorage31"); // 483
+    for (const key of ["ChestOrder", "ChestQuantity", "ChestMap"]) assert.equal(gga[key].length, 504, key);
+    assert.deepEqual(gga.ChestOrder.slice(482, 484), ["Blank", LOCKED]);
+    assert.deepEqual(gga.ChestMap[503].h, {});
+});
+
+test("storage: a bag the game would give back stays on and says why", (t) => {
+    const bags = { 7: 2, 20: 4 };
+    account(t, { First: { bags }, Me: { bags }, gems: { 55: 1 }, merit: 5 });
+    const before = everything();
+    const gem = "Bought in the gem shop. The game adds it back.";
+    const merit = "A merit gives it to everyone while First has it. Switch it off there first.";
+    const stays = Object.fromEntries(storageStatus().bags.items.map((bag) => [bag.item, bag.stays]));
+    assert.deepEqual([stays.InvBag21, stays.InvBag8, stays.InvBag102], [gem, merit, null]);
+    assert.throws(() => dropStorageItem("bags", "InvBag21"), { message: gem });
+    assert.throws(() => dropStorageItem("bags", "InvBag8"), { message: merit });
+    assert.equal(everything(), before);
+    // The merit's level is one short of this bag.
+    gga.Tasks[2][0][0] = 4;
+    dropStorageItem("bags", "InvBag8");
+    assert.equal(gga.InvBagsUsed.h[7], undefined);
+});
+
+test("storage: at character select everything says there's no character", (t) => {
+    account(t, { Me: { bags: { 0: 1 } } });
+    bEngine.scene.name = "PlayerSelect";
+    const before = everything();
+    const none = { message: "No character in play." };
+    assert.throws(() => useStorageItem("chests", "InvStorage1"), none);
+    assert.throws(() => useAllStorage("bags"), none);
+    assert.throws(() => dropStorageItem("bags", "InvBag1"), none);
+    assert.deepEqual(readComputed("storage", "status"), { error: none.message });
+    assert.equal(everything(), before);
+});
+
+test("storage: the typed commands", (t) => {
+    account(t, { Me: { bags: { 999: 94 } } });
+    const run = (command) => runCheat(command, {});
+    assert.deepEqual(run("bags on InvBag102"), {
+        ok: true,
+        message: "The InvBag102 X used. Inventory: 112 slots (114 without the game's cap).",
+    });
+    assert.deepEqual(run("bags off InvBag102").message, "The InvBag102 X switched off. Inventory: 110 slots.");
+    assert.deepEqual(run("bags off"), { ok: false, message: "Say which bag, like bags off InvBag5" });
+    assert.deepEqual(run("chests all").message, "4 used. Chest: 77 slots.");
+    assert.deepEqual(run("chests all").message, "Every chest is already used. Chest: 77 slots.");
+    const [size, first] = run("bags status").message.split("\n");
+    assert.deepEqual([size, first], ["Inventory: 110 slots.", "InvBag1, The InvBag1 X, 1 slot, not used"]);
+});

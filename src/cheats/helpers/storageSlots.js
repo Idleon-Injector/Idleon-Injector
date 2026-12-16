@@ -1,0 +1,298 @@
+/**
+ * Storage slots: what the chest and every character's inventory hold, and the inventory bags and storage chests that
+ * make them bigger.
+ *
+ * Using one in game writes the item's slots under its ID: InvBagsUsed (a character's) or InvStorageUsed (shared), then
+ * works the size out again (N.js 145, "INVENTORY_"/"STORAGE_" in the inventory's drag code). The same is done here, so a
+ * switched-on bag or chest can't be told from a used one, and its slots are there at once.
+ */
+
+import { cList, events, gameContext, gga, itemDefs } from "../core/globals.js";
+import { characterInPlay } from "./wardrobe/perfect.js";
+
+const total = (map) => Object.values(map.h).reduce((sum, value) => sum + Number(value), 0);
+const pack = (code) => (Number(gga.BundlesReceived.h[code]) === 1 ? 1 : 0);
+const thingies = (name) => events(579)._customBlock_Thingies(name, 0, 0);
+
+/**
+ * The chest's size as the game works it out when a character loads (N.js, game of 2026-11-21, ChestSlotsOwned). Read
+ * live, not ChestSlotsOwned, which keeps the size from the last load: a pack bought since hasn't added its slots yet.
+ */
+export function chestSize() {
+    return (
+        54 +
+        total(gga.InvStorageUsed) +
+        2 * Number(gga.TowerInfo[4]) +
+        8 * pack("bun_i") +
+        16 * pack("bun_c") +
+        20 * pack("bon_a") +
+        9 * Number(gga.GemItemsPurchased[109]) +
+        thingies("ExtraStorage") // bon_x 22, bon_y 27, with event shop and vault bonuses
+    );
+}
+
+/** A character's inventory size from its bags, as the game works it out when it loads (InventorySlotsOwned). */
+const inventorySize = (bags) => Math.min(112, uncappedInventory(bags));
+const uncappedInventory = (bags) => 16 + thingies("ExtraInventory") + total(bags) + 5 * pack("bun_i");
+
+// What a slot the account doesn't have holds: the game locks the chest's this way, and an inventory's when it opens.
+const LOCKED = "LockedInvSpace";
+export const isItem = (name) => name !== "Blank" && name !== LOCKED;
+
+/**
+ * The chest, and every character's inventory: the one in play is the game's own, the others are in PlayerDATABASE,
+ * which the game's cloud save writes back for every character (InventoryOrder_N, ItemQTY_N, IMm_N).
+ */
+function storages() {
+    const me = gga.UserInfo[0];
+    const inventories = Object.keys(gga.PlayerDATABASE.h).map((name) => {
+        const player = name === me ? gga : gga.PlayerDATABASE.h[name].h;
+        const { InventoryOrder: order, ItemQuantity: quantity, ItemMap: map, InvBagsUsed: bags } = player;
+        return { order, quantity, map, size: () => inventorySize(bags) };
+    });
+    const chest = { order: gga.ChestOrder, quantity: gga.ChestQuantity, map: gga.ChestMap, size: chestSize };
+    return [...inventories, chest];
+}
+
+/** The slots inside `size` an item can go in: empty, or locked ones the game unlocks when the storage opens. */
+const freeSlots = (storage, size) => [...Array(size).keys()].filter((slot) => !isItem(storage.order[slot]));
+
+/**
+ * Take slots away and leave the account as if it never had them. The game works the sizes out again at the next load,
+ * but leaves the slots past them as they are: the chest shows those emptied by an opened chest as open, yet takes
+ * nothing in them, and an inventory writes LOCKED over everything past its size when it next opens, items included.
+ * So the items in those slots move into free slots inside the new size: each inventory's into its own, then into the
+ * chest. An inventory's that don't fit anywhere would be lost, so then nothing changes. Every empty slot past a size is
+ * locked again. All in one step of the game, which saves it the next time it saves.
+ *
+ * @param {() => () => void} remove - takes away what gives the slots; returns how to put it back
+ * @param {{ chestWaits?: boolean }} [options] - `chestWaits`: the chest's items that don't fit stay past its size,
+ *   saved, until the slots come back. Otherwise they need room too.
+ */
+export function takeSlots(remove, { chestWaits = false } = {}) {
+    const all = storages();
+    const before = all.map((storage) => storage.size());
+    const putBack = remove();
+    // Until the items move, any failure puts back what gave the slots: nothing has changed yet.
+    let after, shrunk, chest, sizeOf;
+    const moves = [];
+    try {
+        after = all.map((storage) => storage.size());
+        shrunk = all.filter((storage, index) => after[index] < before[index]);
+        if (!shrunk.length) return;
+
+        chest = all[all.length - 1];
+        sizeOf = (storage) => after[all.indexOf(storage)];
+        const chestFree = freeSlots(chest, sizeOf(chest));
+        let homeless = 0;
+        for (const storage of shrunk) {
+            const size = sizeOf(storage);
+            const free = storage === chest ? chestFree : freeSlots(storage, size);
+            for (let slot = size; slot < storage.order.length; slot++) {
+                if (!isItem(storage.order[slot])) continue;
+                if (free.length) moves.push([storage, slot, storage, free.shift()]);
+                else if (storage !== chest && chestFree.length) moves.push([storage, slot, chest, chestFree.shift()]);
+                // Past the chest's old size, items of a pack that isn't bought wait already.
+                else if (storage !== chest || (!chestWaits && slot < before[before.length - 1])) homeless++;
+            }
+        }
+        // The items go to the character in play's inventory too; at character select it isn't loaded yet.
+        characterInPlay();
+        if (homeless) throw new Error(`Needs room for ${homeless} item${homeless === 1 ? "" : "s"} first.`);
+    } catch (error) {
+        putBack();
+        throw error;
+    }
+
+    for (const [from, slot, to, free] of moves) {
+        const emptyMap = to.map[free];
+        to.order[free] = from.order[slot];
+        to.quantity[free] = from.quantity[slot];
+        to.map[free] = from.map[slot];
+        from.order[slot] = "Blank";
+        from.quantity[slot] = 0;
+        from.map[slot] = emptyMap;
+    }
+    for (const storage of shrunk) {
+        for (let slot = sizeOf(storage); slot < storage.order.length; slot++) {
+            if (storage.order[slot] === "Blank") storage.order[slot] = LOCKED;
+        }
+    }
+    // The sizes the game works out at the next load, so this session takes nothing into the slots either. A pack bought
+    // since the last load hasn't grown them yet.
+    gga.ChestSlotsOwned = Math.min(gga.ChestSlotsOwned, sizeOf(chest));
+    gga.InventorySlotsOwned = Math.min(gga.InventorySlotsOwned, inventorySize(gga.InvBagsUsed));
+}
+
+/** Open the slots a used bag or chest adds, as the game does: new sizes, the slots unlocked, a chest past 480 longer. */
+function openSlots() {
+    gga.ChestSlotsOwned = chestSize();
+    gga.InventorySlotsOwned = inventorySize(gga.InvBagsUsed);
+    while (gga.ChestOrder.length < 24 * Math.ceil(gga.ChestSlotsOwned / 24)) {
+        gga.ChestOrder.push(LOCKED);
+        gga.ChestQuantity.push(0);
+        gga.ChestMap.push(new gameContext["haxe.ds.StringMap"]());
+    }
+    for (const { order, quantity, size } of storages()) {
+        const slots = size();
+        for (let slot = 0; slot < slots; slot++) {
+            if (order[slot] !== LOCKED) continue;
+            order[slot] = "Blank";
+            quantity[slot] = 0;
+        }
+    }
+}
+
+// PlayerCapacities[0] and [1] are the bags and chests on the game's Capacity screen: [ID, "1" once it's out, item].
+const KINDS = { bags: 0, chests: 1 };
+
+// Using one of these gives it to every character (N.js 145: 19<ID&&26>ID||112==ID), and at PLAY the game adds 112
+// again for everyone while the first character has it. So they're on or off for all characters together.
+const SHARED_BAGS = [20, 21, 22, 23, 24, 25, 112];
+
+// The bags a task board merit gives every character while the first one has them: ID -> the merit's level
+// (Tasks[2][0][0]) from which it does, each time a character loads.
+const MERIT_BAGS = { 0: 1, 1: 1, 2: 2, 4: 3, 5: 4, 7: 5 };
+
+/** Why the game would give this bag back after it's switched off, or null. */
+function bagStays(id) {
+    // PLAY writes the first n of 20 to 25 again, n being how many the gem shop sold.
+    if (id >= 20 && id <= 25 && Number(gga.GemItemsPurchased[55]) > id - 20)
+        return "Bought in the gem shop. The game adds it back.";
+    const first = gga.GetPlayersUsernames[0];
+    const merit = id in MERIT_BAGS && Number(gga.Tasks[2][0][0]) >= MERIT_BAGS[id];
+    if (merit && first !== gga.UserInfo[0] && id in gga.PlayerDATABASE.h[first].h.InvBagsUsed.h)
+        return `A merit gives it to everyone while ${first} has it. Switch it off there first.`;
+    return null;
+}
+
+/** A character's used bags: in play the game's own, which PlayerDATABASE can hold a second copy of. */
+const bagsOf = (name) => [
+    gga.PlayerDATABASE.h[name].h.InvBagsUsed.h,
+    ...(name === gga.UserInfo[0] ? [gga.InvBagsUsed.h] : []),
+];
+
+/** The used maps an item is written in. */
+function usedMaps(kind, id) {
+    if (kind === "chests") return [gga.InvStorageUsed.h];
+    return (SHARED_BAGS.includes(id) ? Object.keys(gga.PlayerDATABASE.h) : [gga.UserInfo[0]]).flatMap(bagsOf);
+}
+
+/** Every bag or chest the game has out, by its Capacity screen. Names only: no character needed. */
+export const storageItems = (kind) =>
+    cList.PlayerCapacities[KINDS[kind]]
+        .filter(([, out]) => Number(out) === 1)
+        .map(([, , item]) => ({
+            item,
+            id: Number(itemDefs[item].h.ID),
+            name: itemDefs[item].h.displayName.replace(/[_|]/g, " "),
+            slots: Number(itemDefs[item].h.lvReqToCraft),
+        }));
+
+/**
+ * The bags of the character in play and the shared chests, for Account > Storage. Throws at character select.
+ *
+ * `slots` is what it adds, or for a used one what it added (an old save can hold another number). `shared`: on or off
+ * for every character together. `stays`: why it can't be switched off (the game would add it back), or null.
+ * `uncapped` is the inventory's size without the game's cap, so bags past it add nothing: `size` is the real one.
+ *
+ * @returns {{
+ *   character: string,
+ *   bags: { items: Array<{ item: string, name: string, slots: number, used: boolean, shared: boolean, stays: string | null }>, size: number, uncapped: number },
+ *   chests: { items: Array<{ item: string, name: string, slots: number, used: boolean }>, size: number },
+ * }}
+ */
+export function storageStatus() {
+    const character = characterInPlay();
+    const rows = (kind, used, more = () => ({})) =>
+        storageItems(kind).map(({ id, item, name, slots }) => ({
+            item,
+            name,
+            slots: id in used ? Number(used[id]) : slots,
+            used: id in used,
+            ...more(id, id in used),
+        }));
+    return {
+        character,
+        bags: {
+            items: rows("bags", gga.InvBagsUsed.h, (id, used) => ({
+                shared: SHARED_BAGS.includes(id),
+                stays: used ? bagStays(id) : null,
+            })),
+            size: inventorySize(gga.InvBagsUsed),
+            uncapped: uncappedInventory(gga.InvBagsUsed),
+        },
+        chests: { items: rows("chests", gga.InvStorageUsed.h), size: chestSize() },
+    };
+}
+
+function storageItem(kind, item) {
+    const found = storageItems(kind).find((row) => row.item.toLowerCase() === item?.toLowerCase());
+    if (!found) throw new Error(`No ${kind === "bags" ? "bag" : "chest"} is called ${item}.`);
+    return found;
+}
+
+// What the game writes: the item's own number, as its definition holds it.
+const use = (map, { id, item }) => (map[id] = itemDefs[item].h.lvReqToCraft);
+
+/**
+ * Use one bag (the character in play's) or chest, without the item.
+ *
+ * @param {"bags" | "chests"} kind
+ * @param {string} item - `InvBag5`, `InvStorage12`
+ * @returns {string} its name
+ */
+export function useStorageItem(kind, item) {
+    characterInPlay();
+    const found = storageItem(kind, item);
+    const maps = usedMaps(kind, found.id);
+    if (maps.every((map) => found.id in map)) throw new Error("Already used.");
+    for (const map of maps) if (!(found.id in map)) use(map, found);
+    openSlots();
+    return found.name;
+}
+
+/**
+ * Use every bag on every character, or every chest. One that's used already keeps its number.
+ *
+ * @param {"bags" | "chests"} kind
+ * @returns {number} how many weren't used yet (bags: over all characters)
+ */
+export function useAllStorage(kind) {
+    characterInPlay();
+    const holders = kind === "bags" ? Object.keys(gga.PlayerDATABASE.h).map(bagsOf) : [[gga.InvStorageUsed.h]];
+    let added = 0;
+    for (const found of storageItems(kind)) {
+        for (const maps of holders) {
+            const missing = maps.filter((map) => !(found.id in map));
+            for (const map of missing) use(map, found);
+            if (missing.length) added++;
+        }
+    }
+    openSlots();
+    return added;
+}
+
+/**
+ * Switch one bag (the character in play's) or chest off, as if it was never used. The items in its slots move to free
+ * ones first; without room nothing changes and the Error says for how many (see takeSlots).
+ *
+ * @param {"bags" | "chests"} kind
+ * @param {string} item - `InvBag5`, `InvStorage12`
+ * @returns {string} its name
+ */
+export function dropStorageItem(kind, item) {
+    characterInPlay();
+    const found = storageItem(kind, item);
+    const held = usedMaps(kind, found.id)
+        .filter((map) => found.id in map)
+        .map((map) => [map, map[found.id]]);
+    if (!held.length) throw new Error("Not used.");
+    const stays = kind === "bags" && bagStays(found.id);
+    if (stays) throw new Error(stays);
+    takeSlots(() => {
+        for (const [map] of held) delete map[found.id];
+        return () => held.forEach(([map, slots]) => (map[found.id] = slots));
+    });
+    return found.name;
+}
