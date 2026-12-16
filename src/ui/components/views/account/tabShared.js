@@ -335,6 +335,10 @@ const trayReason = (run) => {
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
 };
 
+// Controls marked as one tool (`data-one-tool`: the cog board's rates and their Undo) share its failure: a try of any
+// of them takes it back. Every other control is its own tool.
+const toolOf = (control) => control.closest?.("[data-one-tool]") ?? control;
+
 /**
  * The tray of tools under a list's head (TabbedList, ListPanel), and the question a tool can ask in it before a risky
  * change (lowering, taking away). The question takes the tray's place, in its words and shapes, and waits for an
@@ -450,7 +454,7 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         const run = lastRun.val;
         if (!run?.anchor || !node.contains(run.anchor)) return;
         if (run.reason === null) {
-            if (failed.rawVal?.anchor === run.anchor) failed.val = null;
+            if (failed.rawVal && toolOf(failed.rawVal.anchor) === toolOf(run.anchor)) failed.val = null;
             return;
         }
         failed.val = run;
