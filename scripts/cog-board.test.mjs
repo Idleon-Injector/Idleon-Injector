@@ -145,6 +145,19 @@ test("on a real board the search ends within 1% of one 50 times as long, whereve
     }
 });
 
+test("one character among many boosts isn't left in a corner of the search", () => {
+    // Two small boards where a search that starts too cold ended 16% and 21% short: [open spots, the best, [f, pattern]].
+    const boards = [
+        [27, 5360, [[111, "around"], [146, "column"], [27, "down"], [88, "column"], [64, "right"]]],
+        [16, 5140, [[30, "adjacent"], [51, "right"], [29, "column"], [97, "right"], [28, "left"], [81, "right"], [132, "corners"], [98, "around"], [112, "corners"], [120, "corners"]]],
+    ]; // prettier-ignore
+    for (const [unlocked, best, boosts] of boards) {
+        const cogs = boosts.map(([f, h], i) => [108 + i, ["Cog3A00", { f, h }]]);
+        board({ 11: ["Player_one", {}], ...Object.fromEntries(cogs) }, unlocked);
+        assert.ok(arrangeCogs("exp").after >= best * 0.99, `${unlocked} spots: ${rates().exp} of ${best}`);
+    }
+});
+
 test("cogs only go on unlocked spots", () => {
     board({ ...MIXED, 0: undefined, 1: undefined, 5: undefined, 40: undefined, 2: ["Cog1A00", { a: 100 }] }, 4);
     arrangeCogs("build");
@@ -213,6 +226,15 @@ test("a layout the game pays less for, from rounding each character's EXP down, 
     const start = layout().map(([name]) => name);
     assert.deepEqual(arrangeCogs("exp"), { label: "Construction EXP", before: 3, after: 3 });
     assert.deepEqual(layout().map(([name]) => name), start); // prettier-ignore
+});
+
+test("a layout the game pays the same for, from the same rounding, is put back too", (t) => {
+    t.after(() => (EXP = 1000));
+    EXP = 2; // a 40% boost makes it 2.8, paid as 2
+    board({ 5: ["Player_one", { a: 1 }], 108: ["Cog3A00", { f: 40, h: "adjacent" }] });
+    const start = [...gga.CogOrder];
+    assert.deepEqual(arrangeCogs("exp"), { label: "Construction EXP", before: 2, after: 2 });
+    assert.deepEqual(gga.CogOrder, start);
 });
 
 test("cogs that make no difference for the goal stay where they are", () => {
@@ -307,6 +329,26 @@ test("undo still works after the game loaded the same board again, as on a chara
     assert.deepEqual(layout().map(([name]) => name), start); // prettier-ignore
 });
 
+test("undo still works after the game set the stats it makes from the construction level again", () => {
+    board({ ...REAL, 20: ["Cog1A00", { a: 900 }], 21: ["Cog1A00", { a: 5 }] });
+    for (const { h } of gga.CogMap) if (h.h === "everything") h.l = 1;
+    const start = layout().map(([name]) => name);
+    arrangeCogs("build");
+    for (const { h } of gga.CogMap) {
+        // Opening the construction menu does this to "around" cogs, a map change to four-part ones.
+        if (h.h === "around") Object.assign(h, { e: 130, f: 155 }, delete h.g);
+        if (h.l === 1) Object.assign(h, { a: 900, c: 230, d: 40 });
+    }
+    undoArrangeCogs();
+    assert.deepEqual(layout().map(([name]) => name), start); // prettier-ignore
+
+    // Another cog's stats are its own: two of one name changed over by hand still count.
+    arrangeCogs("build");
+    const [one, two] = gga.CogOrder.flatMap((name, spot) => (name === "Cog1A00" ? [spot] : []));
+    [gga.CogMap[one], gga.CogMap[two]] = [gga.CogMap[two], gga.CogMap[one]];
+    assert.throws(undoArrangeCogs, /The board changed since/);
+});
+
 test("undo refuses a board that changed since", () => {
     board(MIXED);
     arrangeCogs("build");
@@ -331,6 +373,21 @@ test("while a cog is held nothing moves; once it's dropped, arranging works agai
     delete fixture.actors;
     undoArrangeCogs();
     assert.deepEqual(layout(), start);
+});
+
+test("while a click deletes cogs nothing moves: it would hit the cog moved there", (t) => {
+    t.after(() => {
+        gga.MenuType2 = 0;
+        [menu._GenINFO[3], menu._GenINFO[20]] = [0, 0];
+    });
+    board(MIXED);
+    arrangeCogs("build");
+    const now = layout();
+    gga.MenuType2 = 28;
+    [menu._GenINFO[3], menu._GenINFO[20]] = [1, 1];
+    for (const run of [() => arrangeCogs("flaggy"), undoArrangeCogs])
+        assert.throws(run, /Switch deleting cogs off first/);
+    assert.deepEqual(layout(), now);
 });
 
 test("at character select nothing happens", () => {
