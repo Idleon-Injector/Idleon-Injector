@@ -109,6 +109,7 @@
             "MTXinfo",
             "MapAFKtarget",
             "MapAFKtargetSide",
+            "MapDetails",
             "MapDispName",
             "MapName",
             "MarketExoticInfo",
