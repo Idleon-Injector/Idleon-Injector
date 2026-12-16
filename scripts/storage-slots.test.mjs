@@ -45,6 +45,7 @@ gameContext["haxe.ds.StringMap"] = function StringMap() {
 const { dropStorageItem, storageStatus, useAllStorage, useStorageItem } = await importRepo(
     "src/cheats/helpers/storageSlots.js"
 );
+const { getBundleCatalog } = await importRepo("src/cheats/helpers/bundles.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 const { runCheat } = await importRepo("src/cheats/core/registration.js");
 
@@ -210,10 +211,52 @@ test("storage: a chest off without room changes nothing and says for how many", 
     assert.equal(everything(), before);
 });
 
-test("storage: items of a pack that isn't bought, waiting past the chest, don't hold a chest on", (t) => {
-    account(t, { chest: { used: { 0: 3 }, items: { ...full(0, 54), 70: ["Copper", 9] } } });
+test("storage: items of a pack that isn't bought, waiting past the chest, move down with its slots", (t) => {
+    // 54 slots and InvStorage1's 3, then the 16 of bun_c, every one holding an item that waits for it.
+    const items = { ...full(0, 54), ...full(57, 72), 72: ["Copper", 9, { Power: 3 }] };
+    account(t, { chest: { used: { 0: 3 }, items } });
+    const before = allItems();
+    const waiting = () => getBundleCatalog().find(({ code }) => code === "bun_c").waiting;
+    assert.equal(waiting(), 16);
     dropStorageItem("chests", "InvStorage1");
-    assert.deepEqual([gga.ChestOrder[70], gga.ChestQuantity[70]], ["Copper", 9]);
+    assert.deepEqual(allItems(), before, "nothing is lost");
+    assert.equal(waiting(), 16, "buying the pack again still brings all of them back");
+    assert.deepEqual([gga.ChestOrder[69], gga.ChestQuantity[69], gga.ChestMap[69].h], ["Copper", 9, { Power: 3 }]);
+    assert.deepEqual(gga.ChestOrder.slice(70, 74), Array(4).fill(LOCKED));
+    gga.BundlesReceived.h.bun_c = 1;
+    assert.equal(storageStatus().chests.size, 70);
+});
+
+test("storage: waiting items take the free slots left after the chest's own, and the rest move down", (t) => {
+    const items = { ...full(0, 52), 56: ["Iron", 2], 60: ["Copper", 9], 72: ["Gold", 4] };
+    account(t, { chest: { used: { 0: 3 }, items } });
+    const before = allItems();
+    dropStorageItem("chests", "InvStorage1");
+    assert.deepEqual(allItems(), before);
+    assert.deepEqual(
+        [52, 53, 69].map((slot) => gga.ChestOrder[slot]),
+        ["Iron", "Copper", "Gold"]
+    );
+});
+
+test("storage: a command made for another character than the one in play changes nothing and says so", (t) => {
+    account(t, { Me: { bags: { 0: 1 } } });
+    const before = everything();
+    const changed = { ok: false, message: "Character changed. Refresh." };
+    assert.deepEqual(runCheat("bags on InvBag8 First", {}), changed);
+    assert.deepEqual(runCheat("bags off InvBag1 First", {}), changed);
+    assert.equal(everything(), before);
+    assert.equal(runCheat("bags on InvBag8 Me", {}).ok, true);
+    assert.equal(runCheat("bags off InvBag8 Me", {}).ok, true);
+});
+
+test("storage: the status says whether every character uses every bag", (t) => {
+    account(t);
+    assert.equal(storageStatus().bags.everyone, false);
+    useAllStorage("bags");
+    assert.equal(storageStatus().bags.everyone, true);
+    delete saved("Last").InvBagsUsed.h[7];
+    assert.equal(storageStatus().bags.everyone, false, "another character misses one");
 });
 
 test("storage: a bag off spreads its items over the inventory, then the chest", (t) => {

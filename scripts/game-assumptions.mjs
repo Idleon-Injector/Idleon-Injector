@@ -66,7 +66,7 @@ const accountSlots = (game) =>
         )
     );
 
-// The bag IDs the game writes by number.
+// The bag IDs the game writes by number, in quotes in the web game's code (.h["20"]=4) and bare in Steam's.
 const bagIds = (game, pattern) =>
     [...new Set([...game.replace(/\n/g, "").matchAll(pattern)].map((m) => m[1]))].sort((a, b) => a - b);
 
@@ -92,7 +92,7 @@ export const ASSUMPTIONS = [
     {
         where: "src/cheats/helpers/storageSlots.js (SHARED_BAGS)",
         what: "bags the game gives every character at PLAY",
-        actual: (game) => bagIds(game, /getGameAttribute\("InvBagsUsed"\)\.h\[(\d+)\]=/g),
+        actual: (game) => bagIds(game, /getGameAttribute\("InvBagsUsed"\)\.h\["?(\d+)"?\]=/g),
         expected: (src) =>
             src("src/cheats/helpers/storageSlots.js")
                 .match(/SHARED_BAGS = \[([^\]]*)\]/)[1]
@@ -101,7 +101,7 @@ export const ASSUMPTIONS = [
     {
         where: "src/cheats/helpers/storageSlots.js (MERIT_BAGS)",
         what: "bags a merit gives every character",
-        actual: (game) => bagIds(game, /\]\.h\.InvBagsUsed\.h\[(\d+)\]=/g),
+        actual: (game) => bagIds(game, /\]\.h\.InvBagsUsed\.h\["?(\d+)"?\]=/g),
         expected: (src) => {
             const text = src("src/cheats/helpers/storageSlots.js").match(/MERIT_BAGS = \{([^}]*)\}/)[1];
             return [...text.matchAll(/(\d+):/g)].map((m) => m[1]);
