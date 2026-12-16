@@ -335,10 +335,6 @@ const trayReason = (run) => {
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
 };
 
-// Controls marked as one tool (`data-one-tool`: the cog board's rates and their Undo) share its failure: a try of any
-// of them takes it back. Every other control is its own tool.
-const toolOf = (control) => control.closest?.("[data-one-tool]") ?? control;
-
 /**
  * The tray of tools under a list's head (TabbedList, ListPanel), and the question a tool can ask in it before a risky
  * change (lowering, taking away). The question takes the tray's place, in its words and shapes, and waits for an
@@ -427,17 +423,20 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         searchHits.val;
         asking.val = null;
     });
-    // Why the tray's tool stopped, said on the tray's line until that tool's next try (Lumi, #241).
+    // Why the tray's tool stopped, said on the tray's line until that tool's next try (Lumi, #241), on the tab it was
+    // pressed on: another tab's line is about its own tools.
     const failed = van.state(null);
+    const pressedOn = new WeakMap(); // run -> tab
+    const failure = () => (failed.val?.tab === activeId.val ? failed.val : null);
     const node = div(
         { class: "tabbed-list__tools" },
         div(
             {
                 id: questionId,
                 class: () =>
-                    joinClasses("tabbed-list__tools-label", asking.val ? "is-question" : failed.val && "is-failure"),
+                    joinClasses("tabbed-list__tools-label", asking.val ? "is-question" : failure() && "is-failure"),
             },
-            () => asking.val?.question ?? trayReason(failed.val) ?? (toolsLabel ? toolsLabel(activeId) : "")
+            () => asking.val?.question ?? trayReason(failure()) ?? (toolsLabel ? toolsLabel(activeId) : "")
         ),
         div(
             { class: "tabbed-list__tools-row", "data-undo-at-end": "", hidden: () => !!asking.val },
@@ -454,10 +453,12 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         const run = lastRun.val;
         if (!run?.anchor || !node.contains(run.anchor)) return;
         if (run.reason === null) {
-            if (failed.rawVal && toolOf(failed.rawVal.anchor) === toolOf(run.anchor)) failed.val = null;
+            pressedOn.set(run.run, activeId.rawVal);
+            if (failed.rawVal?.anchor === run.anchor) failed.val = null;
             return;
         }
-        failed.val = run;
+        // A run refused at once fails before its start is seen here: it was pressed on the tab still open.
+        failed.val = { ...run, tab: pressedOn.get(run.run) ?? activeId.rawVal };
         announce(`${labelOf(run.anchor)}: ${trayReason(run)}`);
     });
     // Escape drops the question wherever focus is (a click on a tool left it outside the tray), but only on the page

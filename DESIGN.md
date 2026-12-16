@@ -505,10 +505,6 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   ("Unlocking 2K / 33K · Flag placed") and only the change it can take (Lock or Unlock). The same cog again or Escape
   closes it, and Escape gives focus back to the cog. A mouse press scrolls nothing, so the next cog stays under the
   pointer; a press from the keyboard takes focus into the editor.
-- **The cog board's Arrange** is one segmented tool in the Cogs tab's tray (Build rate | Flaggy rate | Construction EXP):
-  a press arranges at once. The tray's first line says the old and new rate, a failure or "Arranging…"; Undo waits at
-  the tool line's free right end (on a phone at the first line's end) until the board changes or it's used. The open
-  cog saves and closes first, and no cog opens while they move.
 - **Bonus first everywhere the game has one**: hats (their Hat Rack stat), armor sets (their set bonus), talents
   (their first line), buildings (a town building's current bonus, a tower's or shrine's first line).
 
@@ -535,6 +531,10 @@ Every automation page is `AutomationPage` in `automation.js`: a table at the wid
   name's line; its other cells fold two to a line.
 - **The automation's switch row says why it is on** when an item's switch turned it on ("On, since an upgrade was
   switched on"), and an open page follows a running automation every few seconds, without Refresh (#214).
+- **An automation that can also run once** (Construction's Cogs) has its setting as a pick under its switch ("Arrange
+  for"), then a row per rate: what it pays now and "Arrange once" at the row's end. How the last one went, with its Undo,
+  is the list's last row, so nothing above it moves. While the switch is on, the game does it: the buttons and Undo step
+  aside.
 
 ### World 5 on the same pieces (draft, 2026-11-22)
 

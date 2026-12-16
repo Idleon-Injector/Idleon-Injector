@@ -84,6 +84,44 @@
     gap: 12px;
 }
 
+/* A list whose last column is a button (the cogs' Arrange once): the buttons end at the row's right edge, and so do the
+   automation's switch and a setting's pick above them. A button that steps aside keeps its room. */
+.viewport .automation-action {
+    grid-column-end: -1;
+    justify-self: end;
+}
+
+.viewport .automation-action > .is-away {
+    visibility: hidden;
+}
+
+/* A setting's pick: each step is as wide as its words need ("Construction EXP"). */
+.viewport .automation-setting--pick .step-picker__step {
+    flex: 1 1 auto;
+}
+
+/* On a phone three of them share one line. */
+@media (max-width: 480px) {
+    .viewport .automation-setting--pick .step-picker__step {
+        padding: 0 5px;
+        font-size: 0.8125rem;
+    }
+}
+
+/* At rest the pick is a plain word, in line with the names on a phone and with the switch's edge on a wide window. */
+@media (hover: hover) {
+    .viewport
+        .tabbed-list__body
+        .account-row.automation-setting--pick:not(:hover):not(:focus-within)
+        .step-picker__step.is-picked {
+        padding: 0;
+    }
+}
+
+.viewport .automation-rows--action .automation-row .value-cell > .toggle-switch {
+    justify-self: end;
+}
+
 /* Where the table folds (tabbed-list.css, up to 1023px) each row shows its name, then its cells two to a line, each
    named again. The item's own switch stays on the name's line, at its end, as on an automation's switch row; the save
    mark steps left of it. A setting's empty cells step out, so its field sits under its name. */
@@ -132,6 +170,31 @@
 
     .viewport .automation-rows .automation-pick .save-state {
         right: 64px;
+    }
+
+    /* A line that ends in a button stays one line: its name, its number and the button. */
+    .viewport .tabbed-list .automation-rows .value-row.automation-values--action {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .viewport .automation-rows .automation-values--action .account-row__info,
+    .viewport .automation-rows .automation-values--action .account-row__controls {
+        grid-column: auto;
+        width: auto;
+    }
+
+    .viewport .automation-rows .automation-values--action .value-cells {
+        grid-template-columns: auto auto;
+        width: auto;
+    }
+
+    .viewport .automation-rows .automation-values--action .value-cell__label {
+        padding-left: 0;
+    }
+
+    /* A setting's pick takes the line under its name. */
+    .viewport .automation-setting--pick .step-picker {
+        width: 100%;
     }
 }
 

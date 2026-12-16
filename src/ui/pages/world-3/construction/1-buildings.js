@@ -41,20 +41,14 @@
  * overwriting the -11 sentinel and re-locking the slot.
  *
  * Locking is blocked whenever a cog or player occupies the slot (CogOrder != "Blank").
- *
- * The tray arranges the board for one rate with the game side's cogs command, which also answers the old and new rate
- * and puts every cog back (src/cheats/helpers/cogBoard.js).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage, whenLeft } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { Icons } from "../../../assets/icons.js";
-import { currentPlace, withAction } from "../../../services/changeLog.js";
-import { plainReason } from "../../../components/inPlace.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
+import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { EmptyState } from "../../../components/EmptyState.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -77,18 +71,16 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-import { executeCheatAction, gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
+import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
 import { Cogs } from "../../../assets/cogs.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
-import { SaveState, rowSaving, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
+import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
 import { NumberInput, getNumberInputLiveRaw, setNumberInputValue } from "../../../components/NumberInput.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 
 const { div, button, span } = van.tags;
-
-const PAGE_ID = "w3.construction.buildings";
 
 const MAIN_COLS = 12;
 const MAIN_ROWS = 8;
@@ -227,33 +219,8 @@ const CogsEditorRow = ({ stat, name, meaning, inputNode, save = null, state = sa
         controls: [state ? SaveState(state) : null, inputNode],
     });
 
-// The rates the board can be arranged for, as the cogs command names them.
-const ARRANGE_GOALS = [
-    { id: "build", label: "Build rate" },
-    { id: "flaggy", label: "Flaggy rate" },
-    { id: "exp", label: "Construction EXP" },
-];
-// The command's own words when its undo is gone for good (scripts/cogs-arrange-page.test.mjs keeps them the same).
-const UNDO_GONE = ["Nothing to undo.", "The board changed since."];
-// A request that failed on the way, not in the game: its own message says nothing to a player.
-const NO_ANSWER = /^(Internal server error|HTTP Error|Failed to fetch|NetworkError)/;
-const boardKey = (rawCogOrder) => toIndexedArray(rawCogOrder ?? []).join("|");
-
 const CogsTab = () => {
-    // One arrangement or undo at a time; a reload waits for it, and it waits for the saves and reads under way.
-    const { status: arrangeStatus, run: runArrange } = useWriteStatus();
-    const arranging = () => arrangeStatus.val === "loading";
-    const { loading, error, run } = useAccountLoad({ label: "Cogs", busy: arranging });
-    // What the tray's line says: the arrangement running, then its result.
-    const arrangeLine = van.state("");
-    // The whole board Undo puts back from (every spot's cog, the shelf's too), or null without one.
-    const undoBoard = van.state(null);
-    // The cogs may be in other spots than shown, from a press until a read that works: no cog opens meanwhile.
-    const unsure = van.state(false);
-    // How often the cogs may have moved: an editor's rows save only for the cog they were built for.
-    const moves = van.state(0);
-    // The board before an arrangement that no read has shown yet, else null: the next read tells whether cogs moved.
-    let arrangedFrom = null;
+    const { loading, error, run } = useAccountLoad({ label: "Cogs" });
 
     const activeSlot = van.state(null);
     const slotValues = Array.from({ length: TOTAL_SLOT_COUNT }, () => van.state(0));
@@ -367,12 +334,6 @@ const CogsTab = () => {
             flaggedSlots.val = nextFlaggedSlots;
             flagsRaw.val = nextFlagsRaw;
             loaded.val = true;
-            unsure.val = false;
-            const board = boardKey(rawCogOrder);
-            if (arrangedFrom !== null && board !== arrangedFrom) undoBoard.val = board;
-            // A cog moved since the arrangement: the game refuses its undo.
-            else if (undoBoard.rawVal !== board) undoBoard.val = null;
-            arrangedFrom = null;
             if (activeSlot.val !== null) {
                 void refreshActiveCogName(activeSlot.val);
                 syncTinyInputsFromSlot(activeSlot.val);
@@ -402,8 +363,6 @@ const CogsTab = () => {
 
             await writeVerified(`FlagUnlock[${index}]`, next);
             slotValues[index].val = next;
-            // Undo would put a cog back on the locked slot.
-            if (!unlock) undoBoard.val = null;
         });
     };
 
@@ -438,7 +397,6 @@ const CogsTab = () => {
                             if (pendingTiny.get(index) === newId) pendingTiny.delete(index);
                         }
                         cogOrders[index].val = newId;
-                        undoBoard.val = null; // the game refuses it once a cog is another one
                         if (activeSlot.val === index) void refreshActiveCogName(index);
                     },
                 };
@@ -523,7 +481,6 @@ const CogsTab = () => {
     const slotButtons = [];
 
     const openSlot = (index, event) => {
-        if (unsure.val) return;
         activeSlot.val = index;
         syncTinyInputsFromSlot(index);
         void refreshActiveCogName(index);
@@ -574,7 +531,6 @@ const CogsTab = () => {
                 // The slot opens its editor under the board; pressed again, it closes it.
                 "aria-expanded": () => String(activeSlot.val === index),
                 "aria-controls": "cogs-editor",
-                "aria-disabled": () => String(unsure.val),
                 onclick: (e) => (activeSlot.val === index ? closeSlot() : openSlot(index, e)),
                 title: () => `${getSlotName(index)} (Index ${index})`,
             },
@@ -602,7 +558,7 @@ const CogsTab = () => {
     );
 
     const boardPane = div(
-        { class: "cogs-scroll scrollable-panel", "aria-busy": () => String(arranging()) },
+        { class: "cogs-scroll scrollable-panel" },
         div(
             { class: "cogs-board-shell" },
             div({ class: "cogs-board-content" }, div({ class: "cogs-board-layout" }, leftRail, mainGrid, rightRail))
@@ -618,29 +574,23 @@ const CogsTab = () => {
         // rawVal: saving a tiny cog changes this id, and building the editor again would drop its focus.
         const cogId = String(cogOrders[index].rawVal ?? "Blank");
         const keys = statKeys(cogMapStats[index].val);
-        return [index, getSlotState(slotValues[index].val), isReadOnlyCog(cogId), keys.join(""), moves.val].join("|");
+        return [index, getSlotState(slotValues[index].val), isReadOnlyCog(cogId), keys.join("")].join("|");
     });
 
     // A stat's field is the shared one (NumberInput): it saves on Enter or on leaving it, − / + save at once, Escape
     // shows what the game holds. The pattern (h) is a word, picked in place out of the patterns on the board.
-    // The saves of the open main cog's rows.
-    let statSaves = [];
     const renderStatRow = (index, key, readOnly) => {
-        const builtAt = moves.rawVal;
-        const otherCog = () => unsure.rawVal || moves.rawVal !== builtAt;
         const path = `CogMap[${getCogOrderIndex(index)}].h.${key}`;
         const held = () => cogMapStats[index].rawVal?.[key];
         const label = COG_MAP_FIELD_META[key]?.keyName ?? key;
-        const row = (inputNode, save) => {
-            statSaves.push(save);
-            return CogsEditorRow({
+        const row = (inputNode, save) =>
+            CogsEditorRow({
                 stat: key,
                 name: label,
                 meaning: COG_MAP_FIELD_META[key]?.meaning ?? "Unknown field",
                 inputNode,
                 save,
             });
-        };
 
         if (typeof held() === "string") {
             // A pick waiting to be saved, or null. Only a pick saves: leaving the list's search field after a Refresh
@@ -650,7 +600,7 @@ const CogsTab = () => {
                 prepare: () => {
                     // A pick of what the game holds is done: kept, a Refresh to another pattern would save it later.
                     if (picked === held()) picked = null;
-                    if (readOnly || picked === null || otherCog()) return { unchanged: true };
+                    if (readOnly || picked === null) return { unchanged: true };
                     const next = picked;
                     return {
                         write: async () => {
@@ -711,7 +661,7 @@ const CogsTab = () => {
             // The text as committed: a save waiting its turn (a second Raise while the first saves) saves its own value.
             capture: () => String(typed()).trim(),
             prepare: (committed) => {
-                if (readOnly || otherCog()) return { unchanged: true };
+                if (readOnly) return { unchanged: true };
                 const text = committed ?? String(typed()).trim();
                 if (text === String(typed()).trim()) typedWhileSaving = false;
                 if (text === "") throw new Error("enter a value");
@@ -762,7 +712,6 @@ const CogsTab = () => {
 
     // Reads rawVal only: editorShape says when to build it again. The rows go straight into the editor's group.
     const renderEditor = (index) => {
-        statSaves = [];
         if (getSlotState(slotValues[index].rawVal) !== "unlocked") return [];
         if (!isMainSlot(index)) return [renderTinyEditor()];
         const stats = cogMapStats[index].rawVal ?? {};
@@ -900,116 +849,8 @@ const CogsTab = () => {
 
     load();
 
-    // Runs the cogs command (a goal, or undo) and shows the board it left. What's typed in the open cog saves first, as
-    // on leaving its field, so it goes to that cog; then the editor closes, as its slot may hold another cog after.
-    const moveCogs = (command) =>
-        runArrange(async () => {
-            arrangeLine.val = command === "undo" ? "Putting the cogs back…" : "Arranging…";
-            let answer = "";
-            try {
-                // After the press's own action, so the open cog's save has its own in History.
-                await null;
-                if (editor.contains(document.activeElement)) document.activeElement.blur?.();
-                while (rowSaving() || lockStatus.rawVal === "loading" || loading.rawVal)
-                    await new Promise((resolve) => setTimeout(resolve, 30));
-                const open = activeSlot.rawVal;
-                const saves = open === null ? [] : isMainSlot(open) ? statSaves : [tinySaveFor(open)];
-                if (saves.some((save) => save.status.rawVal === "error"))
-                    throw new Error("The open cog isn't saved. Fix it first.");
-                closeSlot();
-                unsure.val = true;
-                let before = null;
-                try {
-                    // Read now: the player may have moved cogs in the game since the page read them.
-                    before = boardKey(await gga("CogOrder"));
-                    answer = (await executeCheatAction(`cogs ${command}`)).message;
-                } catch (error) {
-                    const reason = plainReason(error?.message);
-                    if (command === "undo" && UNDO_GONE.includes(reason)) undoBoard.val = null;
-                    throw new Error(NO_ANSWER.test(reason) ? "The game didn't answer. Try again." : reason);
-                } finally {
-                    moves.val++;
-                    if (command !== "undo") {
-                        // Two rates mean cogs moved, even if the names look the same (two cogs of one name swapped).
-                        // An answer lost on the way leaves it to the read, so Undo is there if cogs moved.
-                        arrangedFrom = / to /.test(answer) ? "" : before;
-                    } else if (answer) undoBoard.val = null;
-                    await load();
-                }
-            } finally {
-                arrangeLine.val = answer;
-            }
-        });
-
-    const goalButtons = ARRANGE_GOALS.map(({ id, label }) =>
-        ActionButton({
-            label,
-            status: arrangeStatus,
-            disabled: () => loading.val || !loaded.val,
-            onClick: () => moveCogs(id),
-        })
-    );
-    const undo = async () => {
-        if (arranging()) return;
-        const byKeyboard = document.activeElement === undoButton;
-        arrangeStatus.pressedBy = undoButton;
-        await withAction({ label: "Undo", anchor: undoButton }, () => moveCogs("undo"));
-        // Undo is gone with its focus: the rates are next to it. After VanJS shows them free: its update was queued first.
-        if (byKeyboard && !undoBoard.val)
-            setTimeout(() => {
-                const at = document.activeElement;
-                if (at === undoButton || at === document.body) goalButtons[0].focus({ preventScroll: true });
-            });
-    };
-    const undoButton = button(
-        {
-            type: "button",
-            class: "btn-quiet btn-sm undo-all__button",
-            hidden: () => !undoBoard.val,
-            "aria-disabled": () => String(arranging()),
-            onmousedown: (e) => e.preventDefault(),
-            onclick: undo,
-        },
-        Icons.Undo({ class: "undo-all__icon" }),
-        "Undo"
-    );
-
-    // Opened again with an Undo: the player may have moved cogs meanwhile, so the board is read again.
-    let onPage = true;
-    van.derive(() => {
-        const now = currentPlace().page === PAGE_ID;
-        if (now && !onPage && undoBoard.rawVal && !arranging()) queueMicrotask(load);
-        onPage = now;
-    });
-
-    // The board and its editor as the Cogs tab's content, and the tab's tray; the Workbench page reads it with the
-    // buildings.
-    return {
-        node,
-        load,
-        loading,
-        error,
-        arranging,
-        canUndo: () => Boolean(undoBoard.val),
-        close: () => {
-            closeSlot();
-            // A result with nothing left to undo is old news when the board is opened again.
-            if (!undoBoard.val && !arranging()) arrangeLine.val = "";
-        },
-        tools: () =>
-            div(
-                { class: "cogs-arrange", "data-one-tool": "" },
-                div(
-                    { class: "tabbed-list__tool-group", role: "group", "aria-label": "Arrange for" },
-                    span({ class: "tabbed-list__tool-label" }, "Arrange for"),
-                    ...goalButtons
-                ),
-                undoButton,
-                span({ class: "account-write-feedback", role: "status" }, arrangeLine)
-            ),
-        toolsLabel: () =>
-            arrangeLine.val || "Arranges your cogs and characters. Characters making cogs stay where they are.",
-    };
+    // The board and its editor as the Cogs tab's content; the Workbench page reads it with the buildings.
+    return { node, load, loading, error, close: () => closeSlot() };
 };
 
 const BUILDING_COUNT = 27;
@@ -1195,11 +1036,13 @@ const ConstructionBuildingsTab = () => {
     };
 };
 
-// The Workbench, as the game calls it: the buildings and the cog board as tabs on one page.
+// The Workbench, as the game calls it: the buildings and the cog board as tabs on one page. The board is still as it
+// was; its own pass comes later.
+const PAGE_ID = "w3.construction.buildings";
+
 const WorkbenchTab = () => {
     const buildings = ConstructionBuildingsTab();
     const cogs = CogsTab();
-    const activeTab = van.state("buildings");
     // Leaving the page closes the cog editor, so it opens again on the board as left.
     whenLeft(PAGE_ID, cogs.close);
     const loading = van.derive(() => buildings.loading.val || cogs.loading.val);
@@ -1219,31 +1062,24 @@ const WorkbenchTab = () => {
         title: "Construction",
         automation: { page: "automation.construction" },
         description: "Building levels, each up to its max with the Workbench's extra levels, and the cog board.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || cogs.arranging() }),
+        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
         state: { loading, error },
         loadingText: "Reading the workbench",
         errorTitle: "Couldn't read the workbench",
         initialWrapperClass: "account-list",
         body: div(
-            {
-                class: () =>
-                    joinClasses(
-                        "account-list account-list--tabbed",
-                        activeTab.val === "cogs" && "is-cogs",
-                        cogs.canUndo() && "can-undo"
-                    ),
-            },
+            { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Workbench",
-                activeId: activeTab,
                 tabs: [
                     { id: "buildings", label: "Buildings", content: pane(buildings, "Couldn't read the buildings") },
                     { id: "cogs", label: "Cogs", content: pane(cogs, "Couldn't read the cog board") },
                 ],
                 // The cog editor belongs to the Cogs tab: leaving the tab closes it.
                 onTab: (tabId) => tabId !== "cogs" && cogs.close(),
-                tools: toolsPerTab({ buildings: buildings.tools, cogs: cogs.tools }),
-                toolsLabel: (tab) => (tab.val === "cogs" ? cogs : buildings).toolsLabel(),
+                tools: buildings.tools,
+                toolsLabel: buildings.toolsLabel,
+                toolsOn: (tabId) => tabId === "buildings",
             })
         ),
     });
@@ -1254,6 +1090,6 @@ export default definePage({
     world: 3,
     system: "Construction",
     description: "Building levels and the cog board.",
-    keywords: ["Workbench", "Buildings", "Towers", "Shrines", "Cogs", "Flags", "Cog board", "Arrange cogs"],
+    keywords: ["Workbench", "Buildings", "Towers", "Shrines", "Cogs", "Flags", "Cog board"],
     component: WorkbenchTab,
 });

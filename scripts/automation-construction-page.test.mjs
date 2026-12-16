@@ -26,9 +26,12 @@ const saved = (name) => kit.saveSwitch(row(name)).attributes.checked;
 test("the tab shows the switch, the build queue and a row per building in the menu's three rows", () => {
     assert.equal(status(tab, "Construction"), "Off");
     assert.match(text(tab), /5 of 8 slots building · Slot 8 kept for the jelly · 420 build\/hr/, "beside the title");
-    assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Settings", "Buildings", "Towers", "Shrines"]);
+    // The Buildings tab's own; the Cogs tab beside it has its test in cogs-arrange-page.test.mjs.
+    const buildings = kit.elements(tab).find((node) => node.attributes?.role === "tabpanel");
+    const titles = byClass(buildings, "account-section__title").map(text);
+    assert.deepEqual(titles, ["Settings", "Buildings", "Towers", "Shrines"]);
     assert.deepEqual(
-        byClass(tab, "account-section")
+        byClass(buildings, "account-section")
             .slice(1)
             .map((section) => byClass(section, "automation-pick").length),
         [9, 9, 9]
