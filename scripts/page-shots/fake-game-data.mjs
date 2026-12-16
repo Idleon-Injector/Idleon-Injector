@@ -38,6 +38,8 @@ const base = () => ({
         BundlesReceived: { h: { bun_a: 1 } },
         // The storage chest, empty, and the storage items used (each adds chest slots): the Bundles catalog's sizes.
         ChestOrder: [],
+        ChestQuantity: [],
+        ChestMap: [],
         InvStorageUsed: { h: {} },
         // Lists of lists that pages of several worlds index into.
         CustomLists: {
@@ -46,6 +48,7 @@ const base = () => ({
                 Research: list(65, () => []),
                 Spelunky: list(45, () => []),
                 RANDOlist: list(120, () => []),
+                PlayerCapacities: [[], []], // the inventory bags and storage chests
                 RandoListo2: list(15, () => []),
             },
         },
