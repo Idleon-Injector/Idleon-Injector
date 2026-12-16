@@ -91,7 +91,6 @@ export function cogsStatus() {
     const best = `Best layout found for ${NAMES[rate]}`;
     if (!arranged) return best;
     const minutes = Math.floor((Date.now() - arranged) / 60000);
-    if (!minutes) return `${best} · cogs moved just now`;
     const ago = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
     return `${best} · cogs moved ${ago} ago`;
 }

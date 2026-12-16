@@ -107,7 +107,7 @@ testOn("on: the board is arranged within a second, then only looked at", async (
     assert.equal(read().status, "Checking the board");
     seconds(1);
     assert.equal(read().rates.build, "225", "the booster between the character and the cog");
-    assert.equal(read().status, "Best layout found for build rate · cogs moved just now");
+    assert.equal(read().status, "Best layout found for build rate · cogs moved 0m ago");
     assert.equal(automation().status, read().status);
     assert.deepEqual(names(), cogs, "no cog lost or doubled");
     assert.equal(searched(), true);
@@ -371,6 +371,6 @@ test("a switch saved on starts with the game still loading, and works once a cha
     arrive();
     seconds(1);
     assert.equal(read().rate, "flaggy");
-    assert.equal(read().rates.flaggy, 80);
+    assert.equal(read().rates.flaggy, "80");
     await cheat(CHEAT, false);
 });
