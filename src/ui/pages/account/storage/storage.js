@@ -18,9 +18,9 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
+    CHARACTER_CHANGED,
     createStaticRowReconciler,
     oneAtATime,
-    readCharacterInPlay,
     useWriteStatus,
 } from "../../../components/views/account/accountShared.js";
 import { useSaid } from "../../../components/inPlace.js";
@@ -44,8 +44,11 @@ const StorageTab = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Storage", busy: inTurn.busy });
     const character = van.state("");
     const usedOnAll = useSaid();
-    // item -> { entry, node }: a row keeps its node through a read.
+    // item -> { entry, failed, node }: a row keeps its node through a read. `failed` is why its last flip did, kept here
+    // so it's still said when another character's rows replace these.
     const rows = new Map();
+    // False once a change got no answer and the read after it failed too: the rows may be wrong until a read works.
+    let known = true;
     const parts = Object.fromEntries(
         TABS.map(({ id }) => {
             const node = div({ class: "account-item-stack storage-list" });
@@ -55,7 +58,7 @@ const StorageTab = () => {
     );
 
     const StorageRow = (tabId, { item, name }) => {
-        const { entry } = rows.get(item);
+        const { entry, failed } = rows.get(item);
         const owner = character.val;
         return AccountRow({
             rowClass: "storage-row",
@@ -79,6 +82,7 @@ const StorageTab = () => {
                 name,
                 disabled: () => Boolean(entry.val.stays),
                 ownStatus: true,
+                failed,
                 onFlip: (on) => flip(tabId, item, on, owner),
             }),
         });
@@ -86,14 +90,15 @@ const StorageTab = () => {
 
     const read = async () => {
         const status = await readComputed("storage", "status");
+        known = true;
         character.val = status.character;
         for (const { id } of TABS) {
             const { items } = status[id];
             for (const entry of items) {
-                if (!rows.has(entry.item)) rows.set(entry.item, { entry: van.state(entry) });
+                if (!rows.has(entry.item)) rows.set(entry.item, { entry: van.state(entry), failed: van.state(null) });
                 rows.get(entry.item).entry.val = entry;
             }
-            // Another character's bags are other rows, so a failure said on the last one's doesn't stay.
+            // Another character's bags are other rows, so a flip waiting on the last one's stays theirs.
             const owner = id === "bags" ? status.character : "";
             parts[id].reconcile([owner, ...items.map((entry) => entry.item)].join("|"), () =>
                 items.map((entry) => (rows.get(entry.item).node = StorageRow(id, entry)))
@@ -102,14 +107,24 @@ const StorageTab = () => {
         }
     };
 
-    // Runs a command, then reads the game again whether it worked or not, so the rows show what the game holds.
-    // `landed()` says whether that is what was asked for: then a failed answer (no reply in time) isn't a failure.
-    const change = async (command, landed) => {
+    // Runs a command that switches `entries`, then reads the game again whether it worked or not, so the rows show what
+    // the game holds. `landed()` says whether that is what was asked for: then a failed answer (no reply in time) isn't
+    // a failure.
+    const change = async (command, entries, on, landed) => {
         let failure = null;
         await executeCheatAction(command).catch((caught) => (failure = caught));
-        await read().catch(() => {
-            throw failure ?? new Error("Couldn't read it back. Refresh.");
-        });
+        // Nothing was changed, and the rows stay the ones the player pressed until Refresh.
+        if (failure?.message === CHARACTER_CHANGED) throw failure;
+        try {
+            await read();
+        } catch {
+            if (failure) {
+                known = false;
+                throw Object.assign(failure, { unread: true });
+            }
+            for (const entry of entries) entry.val = { ...entry.val, used: on };
+            throw new Error("Couldn't read it back. Refresh.");
+        }
         if (failure && !landed()) throw failure;
     };
 
@@ -118,11 +133,16 @@ const StorageTab = () => {
         const { entry } = rows.get(item);
         return inTurn(() =>
             useWriteStatus().run(async () => {
-                // A bag goes on the character in play, so it has to be the one the player saw.
-                if (tabId === "bags" && !entry.val.shared) await readCharacterInPlay(owner);
+                // A bag goes on the character in play, so it has to be the one the player saw: the command names it,
+                // and the game refuses for another.
+                const own = tabId === "bags" && !entry.val.shared;
+                if (own && owner !== character.val) throw new Error(CHARACTER_CHANGED);
                 // Use all, or a read since the press, can have it as asked already.
-                if (entry.val.used === on) return { cancelled: true };
-                return change(`${tabId} ${on ? "on" : "off"} ${item}`, () => entry.val.used === on);
+                if (known && entry.val.used === on) return { cancelled: true };
+                const command = `${tabId} ${on ? "on" : "off"} ${item}${own ? ` ${owner}` : ""}`;
+                // Read for another character by then, the row doesn't say how it went for this one.
+                const landed = () => entry.val.used === on && (!own || owner === character.val);
+                return change(command, [entry], on, landed);
             })
         );
     };
@@ -131,7 +151,16 @@ const StorageTab = () => {
     const useAll = (tabId) => {
         usedOnAll.clear();
         return parts[tabId].bulk.run(
-            () => inTurn(() => change(`${tabId} all`, () => tabId === "chests" && allUsed("chests"))),
+            () =>
+                inTurn(() =>
+                    change(
+                        `${tabId} all`,
+                        entriesOf(tabId).map((row) => row.entry),
+                        true,
+                        // The rows show one character's bags; `everyone` speaks for all of them.
+                        () => (tabId === "bags" ? parts.bags.status.val.everyone : allUsed("chests"))
+                    )
+                ),
             // The rows show the bags of the character in play only, so the tray says the rest.
             { onSuccess: () => tabId === "bags" && usedOnAll.say("done", "Every character uses every bag now.") }
         );
@@ -169,7 +198,12 @@ const StorageTab = () => {
         ),
     ];
 
-    const load = () => runLoad(() => inTurn(read));
+    // A read asked for by itself starts over: what an earlier flip said doesn't stay.
+    const readAgain = async () => {
+        await read();
+        for (const { failed } of rows.values()) failed.val = null;
+    };
+    const load = () => runLoad(() => inTurn(readAgain));
     load();
 
     return PersistentAccountListPage({

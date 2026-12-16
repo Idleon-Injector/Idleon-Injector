@@ -181,7 +181,7 @@ test("one switch flipped back and forth quickly ends as last asked", async (t) =
     assert.equal(switchOf(row).attributes.checked, false, "the switch shows the newest flip");
     held.release();
     await first;
-    assert.deepEqual(ran, ["bags on InvBag7", "bags off InvBag7"]);
+    assert.deepEqual(ran, [`bags on InvBag7 ${ME}`, `bags off InvBag7 ${ME}`], "for the character shown");
     assert.deepEqual([isOn(row), 6 in gga.InvBagsUsed.h, wordsOf(row)], [false, false, ""]);
 });
 
@@ -189,7 +189,8 @@ test("switches flipped on several rows at once run one after the other, and none
     ran.length = 0;
     const items = ["InvBag7", "InvBag8", "InvBag100", "InvStorage20"];
     await Promise.all(items.map((item) => flip(rowOf(root, item), true)));
-    assert.deepEqual(ran, ["bags on InvBag7", "bags on InvBag8", "bags on InvBag100", "chests on InvStorage20"]);
+    const bags = ["InvBag7", "InvBag8", "InvBag100"].map((item) => `bags on ${item} ${ME}`);
+    assert.deepEqual(ran, [...bags, "chests on InvStorage20"]);
     for (const item of items) assert.equal(isOn(rowOf(root, item)), true, item);
     await Promise.all(items.map((item) => flip(rowOf(root, item), false)));
     for (const item of items) assert.equal(isOn(rowOf(root, item)), false, item);
@@ -238,7 +239,8 @@ test("a change that can't be read back says so, and the next try works", async (
     await flip(row, false);
 });
 
-test("another character in play: a bag isn't switched, a chest still is, and Refresh shows theirs", async (t) => {
+// The other character goes in play; the page gets mine back after the test.
+const playOther = (t) => {
     const mine = gga.InvBagsUsed;
     t.after(async () => {
         gga.UserInfo[0] = ME;
@@ -246,18 +248,127 @@ test("another character in play: a bag isn't switched, a chest still is, and Ref
         await press(refresh(root));
         await until(() => isOn(rowOf(root, "InvBag6")), "my bags to show");
     });
-    const row = rowOf(root, "InvBag8");
     gga.UserInfo[0] = OTHER;
     gga.InvBagsUsed = gga.PlayerDATABASE.h[OTHER].h.InvBagsUsed;
-    ran.length = 0;
+};
+
+test("another character in play: a bag isn't switched, and Refresh shows theirs", async (t) => {
+    const row = rowOf(root, "InvBag8");
+    playOther(t);
     await flip(row, true);
     assert.equal(wordsOf(row), "Character changed. Refresh.");
-    assert.deepEqual(ran, [], "nothing was sent");
+    assert.equal(7 in bagsOf(OTHER), false, "the other character's bag is left alone");
     assert.equal(isOn(rowOf(root, "InvBag6")), true);
     await press(refresh(root));
     await until(() => !isOn(rowOf(root, "InvBag6")), "the other character's bags");
     assert.match(text(byClass(root, "account-tab-header__desc")[0]), new RegExp(`^Inventory bags of ${OTHER},`));
     assert.equal(wordsOf(rowOf(root, "InvBag8")), "", "the failure was about the other rows");
+});
+
+test("the character changes just before the game runs a flip: the game refuses it", async (t) => {
+    const row = rowOf(root, "InvBag8");
+    const run = game.page.cheat;
+    t.after(() => (game.page.cheat = run));
+    game.page.cheat = (...args) => {
+        playOther(t);
+        game.page.cheat = run;
+        return run(...args);
+    };
+    await flip(row, true);
+    assert.equal(7 in bagsOf(OTHER), false, "not switched on the other character");
+    assert.deepEqual([wordsOf(row), isOn(row)], ["Character changed. Refresh.", false]);
+});
+
+test("a flip without an answer isn't called done because the next character has that bag", async (t) => {
+    const run = game.page.cheat;
+    t.after(() => {
+        game.page.cheat = run;
+        delete bagsOf(OTHER)[7];
+    });
+    bagsOf(OTHER)[7] = "2";
+    game.page.cheat = () => {
+        playOther(t);
+        return { ok: false, message: "No answer." };
+    };
+    await flip(rowOf(root, "InvBag8"), true);
+    assert.equal(wordsOf(rowOf(root, "InvBag8")), "No answer.");
+});
+
+test("a shared bag refused after the character changed says why on the row now shown", async (t) => {
+    await flip(rowOf(root, "InvBag112"), true);
+    playOther(t); // its clean-up runs first, so the bag comes off with me in play
+    const { InventoryOrder, ChestOrder } = gga;
+    const others = [OTHER, THIRD].map((name) => [
+        gga.PlayerDATABASE.h[name].h,
+        gga.PlayerDATABASE.h[name].h.InventoryOrder,
+    ]);
+    const makeRoom = () => {
+        Object.assign(gga, { InventoryOrder, ChestOrder });
+        for (const [player, order] of others) player.InventoryOrder = order;
+    };
+    t.after(async () => {
+        makeRoom();
+        await flip(rowOf(root, "InvBag112"), false);
+    });
+    gga.InventoryOrder = Array(112).fill("Copper");
+    gga.ChestOrder = Array(gga.ChestOrder.length).fill("Copper");
+    for (const [player] of others) player.InventoryOrder = Array(112).fill("Copper");
+    await flip(rowOf(root, "InvBag112"), false);
+    assert.match(wordsOf(rowOf(root, "InvBag112")), /^Needs room for \d+ items first\.$/);
+    assert.equal(isOn(rowOf(root, "InvBag112")), true);
+    await press(refresh(root));
+    await until(() => wordsOf(rowOf(root, "InvBag112")) === "Used", "Refresh to take the old reason away");
+});
+
+test("a bag flipped while a chest saves, the character changed: the bag says why, though its row was replaced", async (t) => {
+    const held = holdRequests(t, (url) => url.includes("/toggle") && held.count === 0);
+    const chest = flip(rowOf(root, "InvStorage42"), true);
+    await until(() => held.count === 1, "the chest's command to leave");
+    const bag = flip(rowOf(root, "InvBag8"), true);
+    playOther(t);
+    held.release();
+    await Promise.all([chest, bag]);
+    assert.equal(isOn(rowOf(root, "InvStorage42")), true);
+    assert.equal(wordsOf(rowOf(root, "InvBag8")), "Character changed. Refresh.");
+    assert.deepEqual([7 in bagsOf(OTHER), 7 in bagsOf(ME)], [false, false]);
+    await flip(rowOf(root, "InvStorage42"), false);
+});
+
+// The next command's read fails, `lost` the command's own answer too (it lands all the same).
+const failNext = (t, { lost = false } = {}) => {
+    const { readComputedValue, cheat } = game.page;
+    t.after(() => Object.assign(game.page, { readComputedValue, cheat }));
+    game.page.cheat = async (...args) => {
+        game.page.cheat = cheat;
+        game.page.readComputedValue = (ns, ...rest) => {
+            if (ns !== "storage") return readComputedValue(ns, ...rest);
+            game.page.readComputedValue = readComputedValue;
+            return { error: "gone" };
+        };
+        const answer = await cheat(...args);
+        return lost ? { ok: false, message: "No answer." } : answer;
+    };
+};
+
+for (const lost of [false, true])
+    test(`a bag switched off while its "on" saves is off, though ${lost ? "neither answer" : "no read"} came back`, async (t) => {
+        failNext(t, { lost });
+        const row = rowOf(root, "InvBag8");
+        ran.length = 0;
+        const saving = flip(row, true);
+        await flip(row, false);
+        await saving;
+        assert.deepEqual(ran, [`bags on InvBag8 ${ME}`, `bags off InvBag8 ${ME}`]);
+        assert.deepEqual([isOn(row), 7 in gga.InvBagsUsed.h, wordsOf(row)], [false, false, ""]);
+    });
+
+test("a bag switched on that can't be read back shows as on, with the reason", async (t) => {
+    failNext(t);
+    const row = rowOf(root, "InvBag8");
+    await flip(row, true);
+    assert.deepEqual([isOn(row), wordsOf(row)], [true, "Couldn't read it back. Refresh."]);
+    await flip(row, false);
+    assert.deepEqual([isOn(row), 7 in gga.InvBagsUsed.h, wordsOf(row)], [false, false, ""]);
 });
 
 test("no character in play: the page says so, and a chest's switch too", async (t) => {
@@ -320,6 +431,27 @@ test("Use all on Bags runs once on a double press, uses every bag on every chara
     assert.equal(wordsOf(rowOf(root, "InvBag115")), "Used");
     assert.equal(tray(root), "Every character uses every bag now.");
     assert.equal(useAll(root, 0).attributes["aria-disabled"], "false", "another character may miss one later");
+});
+
+test("Use all on Bags that landed without an answer in time isn't a failure, one that missed a character is", async (t) => {
+    const { timeoutMs } = requestLimit;
+    t.after(() => (requestLimit.timeoutMs = timeoutMs));
+    delete bagsOf(OTHER)[7];
+    const held = holdRequests(t, (url) => url.includes("/toggle"));
+    requestLimit.timeoutMs = 300;
+    await press(useAll(root, 0));
+    assert.equal(7 in bagsOf(OTHER), true);
+    assert.equal(tray(root), "Every character uses every bag now.");
+    held.release();
+
+    const { cheat } = game.page;
+    t.after(() => (game.page.cheat = cheat));
+    game.page.cheat = () => ({ ok: false, message: "No answer." });
+    delete bagsOf(OTHER)[7];
+    await press(useAll(root, 0));
+    assert.equal(tray(root), "No answer.", "every bag shown is used, but another character misses one");
+    game.page.cheat = cheat;
+    await press(useAll(root, 0));
 });
 
 test("the cap line shows only once the inventory is at the game's 112 slots", async (t) => {
