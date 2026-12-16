@@ -13,10 +13,11 @@ const { div, button } = van.tags;
  * @param {{value: *, label: string, tone?: string}[]} opts.steps
  * @param {() => *} opts.picked the picked step's value (reactive)
  * @param {(value: *) => *} opts.onPick
+ * @param {(value: *) => *} [opts.onPickedAgain] a press on the picked step, when that can do something (save it again)
  * @param {string} [opts.className]
  * @returns {HTMLElement}
  */
-export const StepPicker = ({ name, steps, picked, onPick, className = "" }) => {
+export const StepPicker = ({ name, steps, picked, onPick, onPickedAgain = null, className = "" }) => {
     const isPicked = (step) => picked() === step.value;
     const buttons = steps.map((step, index) =>
         button(
@@ -35,6 +36,7 @@ export const StepPicker = ({ name, steps, picked, onPick, className = "" }) => {
                 tabindex: () => (isPicked(step) || (index === 0 && !steps.some(isPicked)) ? "0" : "-1"),
                 onclick: () => {
                     if (!isPicked(step)) onPick(step.value);
+                    else onPickedAgain?.(step.value);
                 },
             },
             step.label

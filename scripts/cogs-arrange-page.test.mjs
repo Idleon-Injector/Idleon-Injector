@@ -334,6 +334,96 @@ test("the rate pick saves to the game and the file; a refused one goes back, say
     assert.equal(kit.sent("cogsRate"), "flaggy");
 });
 
+// Review of #532: the first pick stayed shown until its save ended, so a press back to it did nothing.
+test("going back to a rate while the first save runs wins, by pointer and by arrow keys", async () => {
+    const page = await openCogs();
+    const hold = gate();
+    fake.holdUpdates = hold.opened;
+    try {
+        void page.pick("Flaggy rate").listeners.click({});
+        await settle(5);
+        void page.pick("Construction EXP").listeners.click({});
+        await settle(5);
+        assert.equal(page.picked(), "Construction EXP", "the last press shows at once");
+        void page.pick("Flaggy rate").listeners.click({});
+        await settle(5);
+        assert.equal(page.picked(), "Flaggy rate");
+    } finally {
+        fake.holdUpdates = null;
+        hold.open();
+    }
+    await until(() => kit.fileSent("cogsRate") === "flaggy", "the save");
+    await idle();
+    await settle(20);
+    assert.equal(page.picked(), "Flaggy rate");
+    assert.equal(kit.sent("cogsRate"), "flaggy");
+
+    await press(page.pick("Build rate"));
+    const again = gate();
+    fake.holdUpdates = again.opened;
+    const keys = byClass(kit.row(page.root, "Arrange for"), "step-picker")[0].listeners.keydown;
+    try {
+        for (const key of ["ArrowRight", "ArrowRight", "ArrowLeft"]) {
+            keys({ key, preventDefault() {} });
+            await settle(5);
+        }
+    } finally {
+        fake.holdUpdates = null;
+        again.open();
+    }
+    await idle();
+    await settle(20);
+    assert.equal(page.picked(), "Flaggy rate", "Right, Right, Left from the first");
+    assert.equal(kit.sent("cogsRate"), "flaggy");
+});
+
+const notice = (root) =>
+    byClass(root, "said--line")
+        .filter((node) => !hidden(node))
+        .map(text)
+        .join("");
+
+// Review of #532: the picked rate took no press, so a rate the file lacked couldn't be saved again.
+test("a rate the file didn't take says so until a press on it saves it, also after a reload", async () => {
+    const page = await openCogs();
+    const saves = () => kit.saves.length;
+    fake.failSave = true;
+    try {
+        await quietly(() => press(page.pick("Flaggy rate")));
+        assert.equal(page.picked(), "Flaggy rate", "the game took it");
+        assert.match(text(kit.row(page.root, "Arrange for")), /not saved to the file/);
+        assert.match(notice(page.root), /Not saved to the config file\. Press the picked rate to save it again\./);
+
+        const reloaded = await openCogs();
+        assert.match(notice(reloaded.root), /Not saved to the config file/, "after a reload");
+        await quietly(() => press(reloaded.pick("Flaggy rate")));
+        assert.match(notice(reloaded.root), /Not saved to the config file/, "a retry that fails keeps it");
+    } finally {
+        fake.failSave = false;
+    }
+    const before = saves();
+    await press(page.pick("Flaggy rate"));
+    assert.equal(saves(), before + 1);
+    assert.equal(kit.fileSent("cogsRate"), "flaggy");
+    assert.equal(notice(page.root), "");
+    assert.doesNotMatch(text(kit.row(page.root, "Arrange for")), /not saved/);
+    await press(page.pick("Flaggy rate"));
+    assert.equal(saves(), before + 1, "saved, a press on the picked rate does nothing");
+});
+
+test("a pick that saves doesn't flash the file's notice", async () => {
+    const page = await openCogs();
+    const hold = gate();
+    fake.holdUpdates = hold.opened;
+    void page.pick("Flaggy rate").listeners.click({});
+    await settle(20);
+    const during = notice(page.root);
+    fake.holdUpdates = null;
+    hold.open();
+    await idle();
+    assert.equal(during, "");
+});
+
 test("a rate typed into the config that isn't one shows as the default, as the game takes it", async () => {
     updateCheatConfig({ automation: { cogsRate: "fastest" } });
     const page = await openCogs();

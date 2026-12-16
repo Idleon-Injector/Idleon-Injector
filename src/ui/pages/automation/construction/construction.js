@@ -34,6 +34,7 @@ import {
     automationColumns,
     createAutomationPicks,
     createAutomationSetting,
+    fileBehindNotice,
     inTurn,
     useAutomationTab,
     usePicksBulk,
@@ -301,7 +302,7 @@ const useCogs = () => {
         tab,
         seen: van.derive(() => board.val !== null),
         busy: () => tab.loading.val || once.status.val === "loading",
-        said: van.state(null),
+        said: fileBehindNotice("Press the picked rate to save it again."),
         errorTitle: "Couldn't read the cogs",
         body: [
             AccountSection({

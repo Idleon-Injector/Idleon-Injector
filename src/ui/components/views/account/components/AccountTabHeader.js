@@ -7,7 +7,8 @@ const { button, div, h3, p, span } = van.tags;
 
 /**
  * The quiet way from a system's page to its page in the Automation section (#249), beside the title. One way only:
- * an automation page never links back. `tab` opens it on that tab (the clicker or the kitchens a page is about).
+ * an automation page never links back. `tab` opens it on that tab (the clicker or the kitchens a page is about); on a
+ * page with tabs of its own, a function giving the one for the tab open at the press.
  */
 export const AutomationLink = ({ page, tab = null }) =>
     button(
@@ -16,7 +17,11 @@ export const AutomationLink = ({ page, tab = null }) =>
             class: "btn-quiet btn-sm automation-link",
             // The menu's store on the press: pages also load in Node tests, where the store can't.
             onclick: async () => {
-                (await import("../../../../state/store.js")).default.openMenu({ world: "automation", page, tab });
+                (await import("../../../../state/store.js")).default.openMenu({
+                    world: "automation",
+                    page,
+                    tab: typeof tab === "function" ? tab() : tab,
+                });
                 // This page hides, and focus with it: it goes on to the open page's entry in the sidebar's list, or in
                 // the icon rail to the line above the page that opens that list.
                 setTimeout(() => {

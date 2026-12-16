@@ -1395,6 +1395,141 @@ test("Cogs: Unlock takes the flag off first, and either half failing leaves Unlo
     }
 });
 
+// Review of #529 and #532: Automation > Construction > Cogs moves cogs while this page shows an older board, and a stat or
+// a Lock went to whichever cog sat in the spot by then.
+const slotsAside = (t, ...indexes) => {
+    const before = indexes.map((i) => [i, gga.CogOrder[i], gga.CogMap[i].h, gga.FlagUnlock[i]]);
+    t.after(() => {
+        for (const [i, name, stats, lock] of before) {
+            gga.CogOrder[i] = name;
+            gga.CogMap[i].h = stats;
+            gga.FlagUnlock[i] = lock;
+        }
+    });
+};
+const boardStatus = (popup) => text(byClass(popup, "write-status")[0]);
+
+test("Cogs: shown again, the page reads the board the automation arranged meanwhile", async (t) => {
+    slotsAside(t, 3);
+    Object.assign(gga.FlagUnlock, { 3: -11 });
+    gga.CogOrder[3] = "Blank";
+    const { pageShown } = await importRepo("src/ui/menu/menuModel.js");
+    const { popup, open } = await openCogs();
+    const lock = buttonIn(popup, "Lock");
+    open(3);
+    await until(() => !isDisabled(lock), "the empty slot's Lock");
+    gga.CogOrder[3] = "Cog2A01";
+    pageShown("w3.construction.buildings");
+    await until(() => isDisabled(lock), "the read to show the cog, which can't be locked under");
+});
+
+// The same name, so only the stats tell the cogs apart; in the last one, only the stat being changed does.
+for (const [what, name, stats] of [
+    ["another cog", "Cog2C01", { a: 70, b: 7 }],
+    ["a cog of the same name", "Cog2B01", { a: 11, b: 7 }],
+    ["a cog that differs only in this stat", "Cog2B01", { a: 70, b: 1 }],
+])
+    test(`Cogs: a stat typed for a cog that moved isn't written to ${what}, and the page shows that one`, async (t) => {
+        slotsAside(t, 1);
+        const { popup, row, field, type, key } = await openStat({ a: 11, b: 1 });
+        gga.CogOrder[1] = name;
+        gga.CogMap[1].h = { ...stats };
+        type("500");
+        key("Enter");
+        await until(() => boardStatus(popup) === "Cogs moved. Not saved.", "the reason");
+        const shown = (code) => elements(statRow(popup, code)).find((node) => node.nodeName === "input").value;
+        await until(() => shown("a") === String(stats.a) && shown("b") === String(stats.b), "the cog there now");
+        assert.deepEqual(gga.CogMap[1].h, stats, "nothing was written");
+        // What was typed for the old cog goes with its row: leaving that field saves nothing.
+        row.listeners.focusout({ target: field, currentTarget: row, relatedTarget: null });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert.deepEqual(gga.CogMap[1].h, stats);
+
+        // The cog shown now can be changed, and the reason goes.
+        await enterStat(statRow(popup, "a"), "80");
+        assert.equal(gga.CogMap[1].h.a, 80);
+        assert.equal(boardStatus(popup), "");
+    });
+
+test("Cogs: a pattern picked for a cog that moved isn't written to the one there now", async (t) => {
+    slotsAside(t, 1, 2);
+    gga.CogOrder[2] = "Cog2B02";
+    gga.CogMap[2].h = { a: 5, h: "ring" };
+    gga.CogOrder[1] = "Cog2B01";
+    gga.CogMap[1].h = { a: 11, h: "pattern" };
+    const { popup, open } = await openCogs();
+    open(1);
+    await until(() => statRow(popup, "h"), "the pattern's row");
+    gga.CogMap[1].h = { a: 12, h: "pattern" };
+    click(byClass(statRow(popup, "h"), "pick-in-place__opener")[0]);
+    click(byClass(statRow(popup, "h"), "pick-in-place__option").find((option) => text(option) === "Ring"));
+    await until(() => boardStatus(popup) === "Cogs moved. Not saved.", "the reason");
+    assert.equal(gga.CogMap[1].h.h, "pattern");
+});
+
+test("Cogs: a slot a cog moved to meanwhile isn't locked, and says why until another slot opens", async (t) => {
+    slotsAside(t, 3);
+    gga.FlagUnlock[3] = -11;
+    gga.CogOrder[3] = "Blank";
+    const { popup, open } = await openCogs();
+    const lock = buttonIn(popup, "Lock");
+    open(3);
+    await until(() => !isDisabled(lock), "the empty slot's Lock");
+    gga.CogOrder[3] = "Cog2A01";
+    click(lock);
+    await until(() => boardStatus(popup) === "Cogs moved. Not saved.", "the reason");
+    assert.equal(gga.FlagUnlock[3], -11, "still unlocked");
+    await until(() => isDisabled(lock), "the read to show the cog");
+    open(1);
+    await until(() => boardStatus(popup) === "", "the reason to stay with its slot");
+});
+
+test("Cogs: Undo of a stat leaves a cog that moved there since alone, even one with the same number", async (t) => {
+    slotsAside(t, 1);
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const newest = async () => (await fetchChanges()).actions[0];
+    const { popup } = await openStat({ a: 11, b: 1 });
+    await enterStat(statRow(popup, "a"), "500");
+    await until(async () => (await newest())?.entries[0].after === 500, "the save to be logged");
+    const { id, entries } = await newest();
+    assert.equal(entries.length, 1, "History lists the stat only");
+
+    gga.CogOrder[1] = "Cog2C01";
+    await assert.rejects(undoAction(id), /changed since/);
+    assert.equal(gga.CogMap[1].h.a, 500);
+    gga.CogOrder[1] = "Cog2B01"; // back in its spot, with another stat changed since
+    gga.CogMap[1].h.b = 9;
+    await undoAction(id);
+    assert.deepEqual(gga.CogMap[1].h, { a: 11, b: 9 });
+});
+
+test("Workbench: the Automation link opens the tab open here", async () => {
+    const store = (await importRepo("src/ui/state/store.js")).default;
+    const opened = [];
+    const { openMenu } = store;
+    globalThis.document.querySelector ??= () => null; // where the link's focus goes
+    store.openMenu = (place) => opened.push(place);
+    try {
+        const { root } = await openCogs();
+        const link = byClass(root, "automation-link")[0];
+        for (const label of ["Cogs", "Buildings"]) {
+            click(buttonIn(root, label));
+            await link.listeners.click();
+        }
+        await new Promise((resolve) => setTimeout(resolve, 80)); // it moves focus a little later
+    } finally {
+        store.openMenu = openMenu;
+    }
+    assert.deepEqual(
+        opened.map(({ page, tab }) => [page, tab]),
+        [
+            ["automation.construction", "cogs"],
+            ["automation.construction", "buildings"],
+        ]
+    );
+});
+
 // Review of #207 and #217: Max all and a row's save wrote the level and its pending copy over each other, so the game
 // could end with the row's level and Max all's pending copy. They now write in turn, and Max all plans from the game.
 const openBuildings = async () => {
