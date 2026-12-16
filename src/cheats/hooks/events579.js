@@ -19,14 +19,6 @@ import { configLookup } from "../utils/configLookup.js";
 import { cheatTier } from "../helpers/companionTiers.js";
 import { voteAmount, votePicked } from "../helpers/voteBonus.js";
 
-const FOUNTAIN_KEYS = new Set([
-    "Cost_FountainUPG",
-    "Fount_RoyalChance",
-    "Fount_RoyalMulti",
-    "Fount_MarblePerFill",
-    "Fount_MarbleizeCost",
-]);
-
 defineHook(
     {
         id: "w1.owl, w2.roo, w6.endless, w6.summoning, w6.sumunit, w6.grimoire",
@@ -95,22 +87,25 @@ defineHook(
     }
 );
 
-// Holes (W5)
-defineHook({ id: "w5.holes", target: () => events(579), method: "_customBlock_Holes" }, (base, ...args) => {
-    const key = args[0];
-    if (cheatState.w5.holes && !FOUNTAIN_KEYS.has(key) && cheatConfig.w5.holes[key]) {
-        return cheatConfig.w5.holes[key](base, args);
-    }
-    return base;
-});
-
-defineHook({ id: "w5.holes", target: () => events(579), method: "_customBlock_Holes2" }, (base, ...args) => {
-    const key = args[0];
-    if (cheatState.w5.holes && FOUNTAIN_KEYS.has(key) && cheatConfig.w5.holes[key]) {
-        return cheatConfig.w5.holes[key](base, args);
-    }
-    return base;
-});
+// Holes (W5): a name _customBlock_Holes doesn't know goes on to _customBlock_Holes2, which the game also calls itself.
+// Settings for these names apply there only, or they would apply twice on the way through Holes.
+const HOLES2_NAMES = new Set([
+    "TempleTorchCost",
+    "JarCollectibleBonus",
+    "Cost_FountainUPG",
+    "Fount_RoyalChance",
+    "Fount_RoyalMulti",
+    "Fount_MarblePerFill",
+    "Fount_MarbleizeCost",
+    "FountainBar_Speed",
+]);
+const holesLookup = configLookup([{ state: "w5.holes" }]);
+defineHook({ id: "w5.holes", target: () => events(579), method: "_customBlock_Holes" }, (base, key, ...args) =>
+    HOLES2_NAMES.has(key) ? base : holesLookup(base, key, ...args)
+);
+defineHook({ id: "w5.holes", target: () => events(579), method: "_customBlock_Holes2" }, (base, key, ...args) =>
+    HOLES2_NAMES.has(key) ? holesLookup(base, key, ...args) : base
+);
 
 // Sailing (W5): kept manual due to complex side-effects and context usage in endercaptains
 defineHook(

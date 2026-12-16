@@ -10,7 +10,8 @@
  *   a cog adds its % boosts (e, f, g) to every spot its pattern (h) reaches, and the boosts on a spot add up;
  *   build rate = the sum of a × (1 + the spot's e / 100), flaggy rate = the same with c and g;
  *   a character's EXP = b × (1 + its spot's f / 100) × (1 + the board's d / 100). A character making cogs has no f,
- *   one on the shelf gets nothing.
+ *   one on the shelf gets nothing;
+ *   a four-part cog (CogZA00 to 03) boosts the whole board, but only while its parts sit together as a square.
  */
 
 import { behavior, cList, events, gga } from "../core/globals.js";
@@ -20,7 +21,8 @@ const WIDTH = 12;
 const BOARD = 96;
 const SHELF = 108;
 const UNLOCKED = -11; // a board spot's FlagUnlock once it takes cogs
-const TRIES = 1_000_000; // swaps tried per run, see arrangeCells
+const ROUNDS = 3; // see arrangeCells
+const TRIES = 500_000; // swaps tried per round
 
 // The game's asNumber: what isn't a number counts as 0.
 const num = (value) => Number(value) || 0;
@@ -42,10 +44,11 @@ const characterExp = () =>
         0
     );
 
+// `square`: the % each part of a complete four-part cog gives every other spot, as the game sets it.
 const GOALS = {
-    build: { label: "Build rate", value: "a", boost: "e", rate: () => num(menu()._GenINFO[12][0]) },
-    flaggy: { label: "Flaggy rate", value: "c", boost: "g", rate: () => num(menu()._GenINFO[12][2]) },
-    exp: { label: "Construction EXP", value: "b", boost: "f", rate: characterExp },
+    build: { label: "Build rate", value: "a", boost: "e", square: 1.25, rate: () => num(menu()._GenINFO[12][0]) },
+    flaggy: { label: "Flaggy rate", value: "c", boost: "g", square: 0, rate: () => num(menu()._GenINFO[12][2]) },
+    exp: { label: "Construction EXP", value: "b", boost: "f", square: 20, rate: characterExp },
 };
 
 /** The rates by goal, as the game last worked them out and pays them; null until it has. */
@@ -77,107 +80,232 @@ function reachOf(pattern, spot) {
     const reaches = {
         row: (other) => Math.floor(other / WIDTH) === row,
         column: (other) => other % WIDTH === column,
-        everything: () => true,
     }[pattern];
     return reaches ? [...Array(BOARD).keys()].filter((other) => other !== spot && reaches(other)) : [];
 }
 
+// The spots of a four-part cog's parts, from its first one's; that one can't be in the last column or row.
+const PARTS = [0, 1, WIDTH, WIDTH + 1];
+const isCorner = (cell) => cell < BOARD - WIDTH && cell % WIDTH < WIDTH - 1;
+
 /**
- * The best layout found for one goal. Simulated annealing: swap two cells at random, always keep a gain, keep a loss
- * less and less often. It starts from the layout given and takes the best one seen, so never a worse one. Then every cog
- * the score doesn't need elsewhere goes home.
- * ponytail: good, not proven best (96 spots can't be searched in full). More TRIES find a little more and take longer.
+ * The best layout found for one goal. Simulated annealing: swap a cog that counts with a random cell, or put a four-part
+ * cog together somewhere; always keep a gain, keep a loss less and less often. It starts hot enough to forget the layout
+ * given, a few times over, as one round can end in a corner; the best layout seen wins, so never a worse one than given.
+ * Then every swap that still gains is made, and every cog the score doesn't need elsewhere goes home.
+ * ponytail: good, not proven best (96 spots can't be searched in full): within 1% of searches 50 times as long, on
+ * crowded boards too. More TRIES find a little more and take longer.
  *
- * @param {{ value: number, boost: number, spread: number, worth: number, reach: number[][] }[]} cogs - what sits in each
- *   cell; cells 0-95 are the board. `reach[spot]` is the board spots it boosts from there, `spread` its share in every
- *   character, `worth` what the board's other rates lose without it: 0 to 1, -1 for a blank.
+ * @param {{ value: number, boost: number, spread: number, part: number, worth: number, reach: number[][] }[]} cogs - what
+ *   sits in each cell; cells 0-95 are the board. `reach[spot]` is the board spots it boosts from there, `spread` its
+ *   share in every character, `part` 1-4 for a four-part cog's parts, else 0, `worth` what the board's other rates lose
+ *   without it: 0 to 1, -1 for a blank.
  * @param {number[]} open - the board cells to fill
  * @param {number[]} shelf - the shelf's cells
- * @param {number} fixed - the score from outside these cells
+ * @param {{ square: number, fixed: number }} goal - `square` from GOALS, `fixed` the score from outside these cells
  * @returns {Int16Array} layout[cell] = the cell its cog came from
  */
-function arrangeCells(cogs, open, shelf, fixed) {
+function arrangeCells(cogs, open, shelf, { square, fixed }) {
     const start = Int16Array.from(cogs.keys());
-    const at = start.slice();
+    const at = start.slice(); // at[cell]: its cog
+    const cellOf = start.slice(); // cellOf[cog]: its cell
     const value = Float64Array.from(cogs, (cog) => cog.value);
     const boost = Float64Array.from(cogs, (cog) => cog.boost / 100);
     const spread = Float64Array.from(cogs, (cog) => cog.spread / 100);
-    const factor = new Float64Array(BOARD);
+    const part = Int8Array.from(cogs, (cog) => cog.part);
+    const perPart = square / 100;
+    const factor = new Float64Array(BOARD); // what the cogs around make of a cell's value
+    const here = new Float64Array(cogs.length); // here[cell]: its cog's value
     let sum = 0;
+    let onBoard = 0;
     let spreads = 1;
+    let squares = 0; // complete four-part cogs, and what's on their parts
+    let inSquares = 0;
 
-    // Puts a cog in a cell (sign 1) or takes it out (-1), with its boost on the others. The shelf's cells count nothing.
-    const put = (cog, cell, sign) => {
-        if (cell >= BOARD) return;
-        sum += sign * value[cog] * factor[cell];
-        spreads += sign * spread[cog];
-        if (boost[cog] === 0) return;
-        const step = sign * boost[cog];
-        const reach = cogs[cog].reach[cell];
-        for (let i = 0; i < reach.length; i++) {
-            const other = reach[i];
-            factor[other] += step;
-            if (at[other] >= 0) sum += step * value[at[other]];
+    // A complete four-part cog reaches every cell but, for each of its parts, that part's own.
+    const scoreWith = (newSum, newOnBoard, newSpreads) =>
+        (fixed + newSum + perPart * (4 * squares * newOnBoard - inSquares)) * newSpreads;
+    const score = () => scoreWith(sum, onBoard, spreads);
+
+    const firstParts = start.filter((cog) => part[cog] === 1);
+    const countSquares = () => {
+        squares = 0;
+        inSquares = 0;
+        for (let i = 0; i < firstParts.length; i++) {
+            const cell = cellOf[firstParts[i]];
+            if (!isCorner(cell) || part[at[cell + 1]] !== 2) continue;
+            if (part[at[cell + WIDTH]] !== 3 || part[at[cell + WIDTH + 1]] !== 4) continue;
+            squares++;
+            inSquares += here[cell] + here[cell + 1] + here[cell + WIDTH] + here[cell + WIDTH + 1];
         }
     };
-    const swap = (a, b) => {
+    const put = (cog, cell) => {
+        at[cell] = cog;
+        cellOf[cog] = cell;
+        here[cell] = value[cog];
+    };
+    const reached = (cog, cell) => {
+        if (cell >= BOARD) return 0;
+        const reach = cogs[cog].reach[cell];
+        let values = 0;
+        for (let i = 0; i < reach.length; i++) values += here[reach[i]];
+        return values;
+    };
+    const boostFrom = (cog, cell, step) => {
+        if (cell >= BOARD) return;
+        const reach = cogs[cog].reach[cell];
+        for (let i = 0; i < reach.length; i++) factor[reach[i]] += step;
+    };
+
+    // Most swaps are turned down, so one is weighed first, with the two cogs changed over but not what they boost; then
+    // it's made or taken back.
+    let moreSum = 0;
+    let moreOnBoard = 0;
+    let moreSpreads = 0;
+    const weigh = (a, b) => {
         const cogA = at[a];
         const cogB = at[b];
-        put(cogA, a, -1);
-        at[a] = -1;
-        put(cogB, b, -1);
-        at[b] = cogA;
-        put(cogA, b, 1);
-        at[a] = cogB;
-        put(cogB, a, 1);
-    };
-    const score = () => (fixed + sum) * spreads;
-    const load = (layout) => {
-        sum = 0;
-        spreads = 1;
-        factor.fill(1);
-        at.set(layout);
-        at.fill(-1, 0, BOARD);
-        for (let cell = 0; cell < BOARD; cell++) {
-            at[cell] = layout[cell];
-            put(layout[cell], cell, 1);
+        const more = value[cogB] - value[cogA];
+        const moreSpread = spread[cogB] - spread[cogA];
+        put(cogB, a);
+        put(cogA, b);
+        moreSum = moreOnBoard = moreSpreads = 0;
+        if (a < BOARD) {
+            moreSum += more * factor[a];
+            moreOnBoard += more;
+            moreSpreads += moreSpread;
         }
+        if (b < BOARD) {
+            moreSum -= more * factor[b];
+            moreOnBoard -= more;
+            moreSpreads -= moreSpread;
+        }
+        if (boost[cogA] !== 0) moreSum += boost[cogA] * (reached(cogA, b) - reached(cogA, a));
+        if (boost[cogB] !== 0) moreSum += boost[cogB] * (reached(cogB, a) - reached(cogB, b));
+        if (perPart !== 0 && (part[cogA] || part[cogB])) countSquares();
+    };
+    const takeBack = (a, b) => {
+        const cogA = at[b];
+        const cogB = at[a];
+        put(cogA, a);
+        put(cogB, b);
+        if (perPart !== 0 && (part[cogA] || part[cogB])) countSquares();
+    };
+    const make = (a, b) => {
+        const cogA = at[b];
+        const cogB = at[a];
+        sum += moreSum;
+        onBoard += moreOnBoard;
+        spreads += moreSpreads;
+        if (boost[cogA] !== 0) {
+            boostFrom(cogA, a, -boost[cogA]);
+            boostFrom(cogA, b, boost[cogA]);
+        }
+        if (boost[cogB] !== 0) {
+            boostFrom(cogB, b, -boost[cogB]);
+            boostFrom(cogB, a, boost[cogB]);
+        }
+    };
+    const weighed = () => scoreWith(sum + moreSum, onBoard + moreOnBoard, spreads + moreSpreads);
+    const swap = (a, b) => {
+        weigh(a, b);
+        make(a, b);
+    };
+    const load = (layout) => {
+        layout.forEach(put);
+        factor.fill(1);
+        for (let cell = 0; cell < BOARD; cell++) if (boost[at[cell]]) boostFrom(at[cell], cell, boost[at[cell]]);
+        sum = 0;
+        onBoard = 0;
+        spreads = 1;
+        for (let cell = 0; cell < BOARD; cell++) {
+            sum += here[cell] * factor[cell];
+            onBoard += here[cell];
+            spreads += spread[at[cell]];
+        }
+        countSquares();
         return score();
     };
 
-    const cells = [...open, ...shelf];
+    // Puts cogs in cells, [cog, cell] each; returns the swaps that take it back.
+    const place = (moves) => {
+        const back = [];
+        for (const [cog, cell] of moves) {
+            const from = cellOf[cog];
+            if (from === cell) continue;
+            swap(from, cell);
+            back.unshift([from, cell]);
+        }
+        return back;
+    };
+
     const before = load(start);
+    const cells = [...open, ...shelf];
+    const counting = cells.filter((cog) => value[cog] || boost[cog] || spread[cog] || (perPart && part[cog]));
+    if (!open.length || !counting.length) return start;
+    const isOpenCell = new Set(open);
+    const corners = open.filter((cell) => isCorner(cell) && PARTS.every((away) => isOpenCell.has(cell + away)));
+    const parts = PARTS.map((_, i) => cells.filter((cog) => part[cog] === i + 1));
+    const canSquare = perPart !== 0 && corners.length > 0 && parts.every((some) => some.length);
+
     let current = before;
     let best = before;
-    let layout = at.slice();
-    const scale = fixed + value.reduce((total, one) => total + one, 0);
+    let layout = start;
     // Its own random numbers: the same board always gives the same layout, and cheats on Math.random can't change it.
     let seed = 1;
     const random = () => {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         return seed / 4294967296;
     };
-    const HOT = 1e-2;
-    const COLD = 1e-7;
+    const oneOf = (list) => list[(random() * list.length) | 0];
+    const HOT = 3e-2; // shares of the score a swap may lose, at the start and the end of a round
+    const COLD = 3e-4;
     let heat = 0;
-    for (let i = 0; i < TRIES && open.length; i++) {
-        if (i % 1000 === 0) heat = scale * HOT * (COLD / HOT) ** (i / TRIES);
-        const a = open[(random() * open.length) | 0];
-        const b = cells[(random() * cells.length) | 0];
+    const accepts = (next) => next >= current || random() < Math.exp((next - current) / heat);
+    const keep = (next) => {
+        current = next;
+        if (current <= best * (1 + 1e-12)) return;
+        best = current;
+        layout = at.slice();
+    };
+    for (let i = 0; i < ROUNDS * TRIES; i++) {
+        if (i % 500 === 0) heat = current * HOT * (COLD / HOT) ** ((i % TRIES) / TRIES);
+        if (canSquare && random() < 0.02) {
+            const corner = oneOf(corners);
+            const back = place(PARTS.map((away, p) => [oneOf(parts[p]), corner + away]));
+            const next = score();
+            if (accepts(next)) keep(next);
+            else back.forEach(([from, to]) => swap(from, to));
+            continue;
+        }
+        const a = cellOf[oneOf(counting)];
+        const b = oneOf(a < BOARD ? cells : open);
         if (a === b) continue;
-        swap(a, b);
-        const next = score();
-        if (next >= current || random() < Math.exp((next - current) / heat)) {
-            current = next;
-            if (current > best * (1 + 1e-12)) {
-                best = current;
-                layout = at.slice();
-            }
-        } else swap(a, b);
+        weigh(a, b);
+        const next = weighed();
+        if (accepts(next)) {
+            make(a, b);
+            keep(next);
+        } else takeBack(a, b);
     }
 
-    // Counted afresh: a million swaps leave rounding in the sums. Less than a millionth more isn't worth moving cogs.
+    // Counted afresh: a million swaps leave rounding in the sums.
     best = load(layout);
+    for (let better = true; better; ) {
+        better = false;
+        for (const cog of counting)
+            for (const b of cells) {
+                const a = cellOf[cog];
+                if (a === b) continue;
+                weigh(a, b);
+                if (weighed() > best * (1 + 1e-9)) {
+                    best = weighed();
+                    better = true;
+                    make(a, b);
+                } else takeBack(a, b);
+            }
+    }
+    // Less than a millionth more isn't worth moving cogs.
     if (best <= before * (1 + 1e-6)) return start;
 
     // How badly a cog sits: at home not at all, elsewhere a little, off the board the more the other rates need it.
@@ -188,14 +316,22 @@ function arrangeCells(cogs, open, shelf, fixed) {
         return cell >= BOARD && cog < BOARD ? 2 + 10 * worth : 1;
     };
     const enough = best * (1 - 1e-9);
+    // A complete four-part cog goes home whole: one part at a time would break it.
+    for (const corner of corners) {
+        if (!PARTS.every((away, i) => part[corner + away] === i + 1)) continue;
+        const back = place(PARTS.map((away) => [corner + away, corner + away]));
+        if (score() < enough) back.forEach(([from, to]) => swap(from, to));
+    }
     for (let settled = false; !settled; ) {
         settled = true;
         for (const a of cells)
             for (const b of cells) {
                 if (away(at[b], a) + away(at[a], b) >= away(at[a], a) + away(at[b], b)) continue;
-                swap(a, b);
-                if (score() >= enough) settled = false;
-                else swap(a, b);
+                weigh(a, b);
+                if (weighed() >= enough) {
+                    settled = false;
+                    make(a, b);
+                } else takeBack(a, b);
             }
     }
     return at;
@@ -290,7 +426,7 @@ let last = null;
 export function arrangeCogs(goal, undo = true) {
     characterInPlay();
     needsFreeHand();
-    const { label, value, boost, rate } = GOALS[goal];
+    const { label, value, boost, square, rate } = GOALS[goal];
     recalculate(); // the characters' stats with their levels of now
     const before = rate();
 
@@ -302,12 +438,6 @@ export function arrangeCogs(goal, undo = true) {
             (spot) => !String(order[spot]).startsWith("CogSm")
         ),
     ];
-    // A four-part cog works only while its parts sit together, and reaches the whole board: a complete one stays.
-    const kept = new Set();
-    for (let spot = 0; spot < BOARD; spot++)
-        if (order[spot] === "CogZA00" && map[spot].h.h === "everything")
-            [0, 1, WIDTH, WIDTH + 1].forEach((part) => kept.add(spot + part));
-
     const isExp = goal === "exp";
     // The game writes a character's boosted EXP over its own, so that one is asked for.
     const expOf = (name) => characterStat(name, "exp");
@@ -319,11 +449,12 @@ export function arrangeCogs(goal, undo = true) {
     const cogs = spots.map((spot) => {
         const name = String(order[spot]);
         const stats = map[spot].h;
-        // A loose part's boosts are left over from when it was complete: the game drops them.
-        const boosts = !name.startsWith("CogZA") || kept.has(spot);
+        const part = /^CogZA0[0-3]$/.test(name) ? Number(name.slice(-1)) + 1 : 0;
         return {
             value: Math.max(0, isExp ? (isCharacter(name) ? expOf(name) : 0) : num(stats[value])),
-            boost: boosts ? Math.max(0, num(stats[boost])) : 0,
+            // A part's own boosts are the complete cog's, or left over from when it was.
+            boost: part ? 0 : Math.max(0, num(stats[boost])),
+            part,
             spread: isExp ? Math.max(0, num(stats.d)) : 0,
             worth: name === "Blank" ? -1 : Math.max(...Object.keys(top).map((key) => num(stats[key]) / top[key])),
             reach: reach(stats.h),
@@ -331,9 +462,9 @@ export function arrangeCogs(goal, undo = true) {
     });
     const makers = isExp ? order.slice(BOARD, SHELF).filter(isCharacter) : [];
     const makersExp = makers.reduce((sum, name) => sum + expOf(name), 0);
-    const open = spots.filter((spot) => spot < BOARD && isOpen(spot) && !kept.has(spot));
+    const open = openSpots();
     const shelf = [...spots.keys()].slice(BOARD);
-    const layout = arrangeCells(cogs, open, shelf, makersExp);
+    const layout = arrangeCells(cogs, open, shelf, { square, fixed: makersExp });
 
     const moves = [...layout.entries()]
         .filter(([to, from]) => to !== from)

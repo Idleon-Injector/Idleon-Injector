@@ -805,7 +805,11 @@ defineCheat({
                 description: "Fountain: Upgrade marbleization costs. (lower is better)",
             },
             FountainBar_REQ: { example: (t) => t },
-            FountainBar_Speed: { example: (t) => t },
+            FountainBar_Speed: {
+                default: (t) => t * 10,
+                short: "Fountain fill speed",
+                description: "Fountain: Fill speed of all three waters (coins, marble and ducks)",
+            },
             CanWeAfford_Fountain: { example: (t) => t },
             Fountain_OpalCost: { example: (t) => t },
             Fountain_UpgUnlocked: { example: (t) => t },

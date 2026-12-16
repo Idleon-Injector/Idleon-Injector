@@ -697,9 +697,12 @@ and Wardrobe and the three Clickers stay sidebar entries.
   tray, since a full inventory loses what a bundle gives. A pack shows its gem shop banner from the running game first,
   at half the game's size, and its name small and muted under it (Lumi, 2026-11-27); without a picture, the name alone
   as before. A pack the game has no picture for isn't sold yet: "Not out yet", its switch locked.
-- **Account's six systems have drawings:** a head and shoulders for Player, a safe with its dial for the Upgrade Vault,
-  a card in front of another for Cards, a gift box for Bundles, a board with two ticks for the Task Board and a
-  torn ticket for the Event Shop.
+- **Storage's bags and chests are switches** with their slots under the name, and a note after them where a bag is every
+  character's or can't be switched off ("+4 slots · Bought in the gem shop. The game adds it back."). Use all reaches
+  past the rows (every bag on every character), so the quiet words beside it say so; it waits while the search hides rows.
+- **Account's systems have drawings:** a head and shoulders for Player, a safe with its dial for the Upgrade Vault,
+  a card in front of another for Cards, a gift box for Bundles, a chest with its clasp for Storage, a board with
+  two ticks for the Task Board and a torn ticket for the Event Shop.
 
 ### Settings on the same pieces (draft, 2026-11-30)
 

@@ -195,6 +195,7 @@ test("automation shops buys switched-on items into the chest each second, cheape
             ["account.automation.shops", "Shops", true],
             ["w6.automation.sneaking", "Sneaking", false],
             ["w6.automation.summoning", "Summoning", false],
+            ["w6.automation.summonplay", "Summoning Autoplay", false],
             ["classes.automation.tesseract", "Tesseract", false],
             ["classes.automation.traps", "Critter Traps", false],
             ["account.automation.vault", "Upgrade Vault", false],
