@@ -19,14 +19,6 @@ import { configLookup } from "../utils/configLookup.js";
 import { cheatTier } from "../helpers/companionTiers.js";
 import { voteAmount, votePicked } from "../helpers/voteBonus.js";
 
-const FOUNTAIN_KEYS = new Set([
-    "Cost_FountainUPG",
-    "Fount_RoyalChance",
-    "Fount_RoyalMulti",
-    "Fount_MarblePerFill",
-    "Fount_MarbleizeCost",
-]);
-
 defineHook(
     {
         id: "w1.owl, w2.roo, w6.endless, w6.summoning, w6.sumunit, w6.grimoire",
@@ -95,22 +87,10 @@ defineHook(
     }
 );
 
-// Holes (W5)
-defineHook({ id: "w5.holes", target: () => events(579), method: "_customBlock_Holes" }, (base, ...args) => {
-    const key = args[0];
-    if (cheatState.w5.holes && !FOUNTAIN_KEYS.has(key) && cheatConfig.w5.holes[key]) {
-        return cheatConfig.w5.holes[key](base, args);
-    }
-    return base;
-});
-
-defineHook({ id: "w5.holes", target: () => events(579), method: "_customBlock_Holes2" }, (base, ...args) => {
-    const key = args[0];
-    if (cheatState.w5.holes && FOUNTAIN_KEYS.has(key) && cheatConfig.w5.holes[key]) {
-        return cheatConfig.w5.holes[key](base, args);
-    }
-    return base;
-});
+// Holes (W5): the game splits its names over two methods, none in both
+for (const method of ["_customBlock_Holes", "_customBlock_Holes2"]) {
+    defineHook({ id: "w5.holes", target: () => events(579), method }, configLookup([{ state: "w5.holes" }]));
+}
 
 // Sailing (W5): kept manual due to complex side-effects and context usage in endercaptains
 defineHook(

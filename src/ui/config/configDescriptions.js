@@ -358,6 +358,7 @@ export const configDescriptions = {
     "cheatConfig.w5.holes.Fount_RoyalMulti": "Fountain: Royal stack value multiplier",
     "cheatConfig.w5.holes.Fount_MarblePerFill": "Fountain: Marble gained per Yellow Water fill",
     "cheatConfig.w5.holes.Fount_MarbleizeCost": "Fountain: Upgrade marbleization costs. (lower is better)",
+    "cheatConfig.w5.holes.FountainBar_Speed": "Fountain: Fill speed of all three waters (coins, marble and ducks)",
     "cheatConfig.w6.farming.GrowthReq": "Farming: Plant growth time. (lower is better)",
     "cheatConfig.w6.farming.OGunlocked":
         "Farming: Overgrowth shop unlock state (0 = locked, 1 = unlocked). No change until you set it",
@@ -781,6 +782,7 @@ export const configShortNames = {
     "cheatConfig.w5.holes.Fount_RoyalMulti": "Royal stack value",
     "cheatConfig.w5.holes.Fount_MarblePerFill": "Marble per fill",
     "cheatConfig.w5.holes.Fount_MarbleizeCost": "Marbleize cost",
+    "cheatConfig.w5.holes.FountainBar_Speed": "Fountain fill speed",
     "cheatConfig.w6.summoning.ManaRegen": "Mana regen",
     "cheatConfig.w6.summoning.UnitSpd": "Ally speed",
     "cheatConfig.w6.summoning.SummUpgBonus": "Upgrade bonuses",
