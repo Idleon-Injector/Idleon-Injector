@@ -1,5 +1,6 @@
 // Web mode starts the browser with its debugging port open only to the DevTools page that port serves, not to every site.
 import assert from "node:assert/strict";
+import os from "node:os";
 import { test } from "node:test";
 import { captureLogger, loadCommonJs } from "./known-bugs/index.mjs";
 
@@ -39,7 +40,7 @@ test("web mode allows only the debugging port's own DevTools page, not every ori
 });
 
 // Startup problems people hit (Discord, 2026-12-15): each one is a readable error naming the browser, not a crash.
-function loadWeb({ browserPath = process.execPath, spawn, answer = {} } = {}) {
+function loadWeb({ browserPath = process.execPath, spawn, answer = {}, platform = os.platform() } = {}) {
     const logger = captureLogger();
     const http = {
         get(url, onResponse) {
@@ -54,6 +55,7 @@ function loadWeb({ browserPath = process.execPath, spawn, answer = {} } = {}) {
         },
     };
     const { attachToTarget } = loadCommonJs("src/modules/game/gameAttachment.js", {
+        os: { ...os, platform: () => platform },
         child_process: { spawn },
         http,
         "chrome-remote-interface": { List: async () => [] },
@@ -98,11 +100,16 @@ test("a browser that can't start is an error naming it, not a crash", async () =
         setImmediate(() => handlers.error(Object.assign(new Error("spawn EACCES"), { code: "EACCES" })));
         return { on: (event, fn) => (handlers[event] = fn), unref() {} };
     };
-    const { attachToTarget } = loadWeb({ spawn });
-    await assert.rejects(
-        attachToTarget(),
-        new RegExp(`Couldn't start the browser at .*: spawn EACCES\\. Windows didn't allow it`)
-    );
+    for (const [platform, advice] of [
+        ["win32", "Windows didn't allow it"],
+        ["linux", "It isn't allowed to run"],
+    ]) {
+        const { attachToTarget } = loadWeb({ spawn, platform });
+        await assert.rejects(
+            attachToTarget(),
+            new RegExp(`Couldn't start the browser at .*: spawn EACCES\\. ${advice}`)
+        );
+    }
 });
 
 test("a browser that never answers says so and what to change", async () => {

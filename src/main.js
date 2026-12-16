@@ -173,6 +173,8 @@ async function handlePageLoad(gameContext, config, app) {
 
 function handleError(error) {
     log.error("Fatal error:", error);
+    // Without a window to press Enter in (stdin closed), the program ends by itself: still as a failure.
+    process.exitCode = 1;
 
     if (error?.message?.includes("No inspectable targets")) {
         log.info("Hint: Is Steam running? Make sure the game is not already open");

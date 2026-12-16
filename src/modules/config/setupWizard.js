@@ -3,7 +3,6 @@ const fs = require("fs");
 const os = require("os");
 const { createLogger } = require("../utils/logger");
 const { objToString } = require("../utils/helpers");
-const { cheatConfig } = require("../../../config.js");
 
 const log = createLogger("SetupWizard");
 /**
@@ -19,6 +18,8 @@ async function runSetupWizard(targetPath) {
     log.info("It looks like this is your first time running the injector");
     log.info("Let's set up your basic configuration.\n");
     try {
+        // Read here, not at the top: a broken config.js then ends in loadConfiguration's message, not a crash on load.
+        const { cheatConfig } = require("../../../config.js");
         const isMac = os.platform() === "darwin";
         const platformChoices = isMac ? ["web"] : ["web", "steam"];
         const platformPrompt = new Select({

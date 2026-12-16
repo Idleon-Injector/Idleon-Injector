@@ -344,7 +344,9 @@ async function attachToWeb() {
                     `Couldn't start the browser at ${browserPath}: ${error.message}` +
                         // Seen 2026-12-15: a browser in a folder the injector's Windows user may not run from.
                         (/EACCES|EPERM/.test(error.code)
-                            ? ". Windows didn't allow it: check that folder's permissions, or start the injector as administrator"
+                            ? os.platform() === "win32"
+                                ? ". Windows didn't allow it: check that folder's permissions, or start the injector as administrator"
+                                : ". It isn't allowed to run: check the file's permissions (chmod +x)"
                             : "")
                 )
             )
