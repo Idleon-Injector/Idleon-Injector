@@ -149,12 +149,14 @@ export const columnKind = (column) =>
  * game's exact value. A `toDraft` field shows a value its own way (a node's -1 as a blank box); left so, it keeps that
  * value, and anything typed in it saves as usual. A `quiet` field is a value that only supports the line's main one: a
  * step smaller and muted.
+ * A field's `writes(value)` gives the save's own `{ path, value }` list when its paths won't do (a value in a record the
+ * game holds empty, which Undo can only put back whole); nothing from it means the paths.
  * A `steps` field is a pick out of a few (a palette colour's Black Stars: None, ★, ★★) in its own column, a step picker
  * that saves on the pick.
  *
  * @param {{key: string, label: string, valueState: {val: number}, paths: string[], max?: number|Function,
- *   formatted?: boolean, toDraft?: (value: *) => string, quiet?: boolean, steps?: {value: number, label: string}[]}[]}
- *   opts.fields
+ *   formatted?: boolean, toDraft?: (value: *) => string, quiet?: boolean, steps?: {value: number, label: string}[],
+ *   writes?: (value: number) => ({path: string, value: *}[]|null)}[]} opts.fields
  * @param {() => Promise<Record<string, number>>} opts.read every field's value as the game holds it now
  * @param {object} [opts.writeOptions] passed to writeManyVerified ({ character })
  * @param {*} [opts.badge] the line's state in a plain word ("Polymer"), before its values
@@ -196,7 +198,10 @@ export const ValueTableRow = ({
     const write = (next) =>
         runWrite(async () => {
             const changed = fields.filter((field) => next[field.key] !== field.valueState.val);
-            const writes = changed.flatMap((field) => field.paths.map((path) => ({ path, value: next[field.key] })));
+            const writes = changed.flatMap((field) => {
+                const value = next[field.key];
+                return field.writes?.(value) ?? field.paths.map((path) => ({ path, value }));
+            });
             try {
                 await writeManyVerified(writes, writeOptions);
             } catch (error) {

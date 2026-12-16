@@ -1838,7 +1838,10 @@ test("outposts: a map the game added later (an empty row) starts at 0 kills, cle
         await click(buttonNamed(row, "Clear"));
         await until(() => stateOf(row) === "success", "the save");
         assert.deepEqual([...gga.RoyalMaps[map]], [321], "the game's 320.4 kills, up to a whole kill");
-        gga.RoyalMaps[map] = [];
+        const { fetchChanges } = await importRepo("src/ui/services/api.js");
+        const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+        await undoAction((await fetchChanges()).actions[0].id);
+        assert.deepEqual([...gga.RoyalMaps[map]], [], "Undo puts the empty row back");
         const again = await openOutposts();
         await click(buttonNamed(rowNamed(again.pane, name), name));
         await click(buttonNamed(again.pane, "Build"));
