@@ -2,8 +2,63 @@
  * Account pages as the web game defines them (N.js, read 2026-11-21), so they show real names and bonuses on the fake
  * game: the first 30 Upgrade Vault upgrades (UpgradeVault), Bubba's upgrade lines (BubbaUpg[7]), Charisma attributes,
  * gifts and smoked meat bonuses (Spelunky[36], [39], [34]), the first 20 Event Shop items (NinjaInfo[39]) and the
- * Ballot and Meritocracy bonuses (NinjaInfo[38], [41]).
+ * Ballot and Meritocracy bonuses (NinjaInfo[38], [41]). The inventory bags and storage chests are N.js 145's.
  */
+
+/** The bags and chests the game has out, in its Capacity screen's order: [item, ID, name, slots it adds]. */
+export const BAGS = [
+    ["InvBag1", 0, "Inventory_Bag_A", 1],
+    ["InvBag2", 1, "Inventory_Bag_B", 1],
+    ["InvBag3", 2, "Inventory_Bag_C", 1],
+    ["InvBag4", 3, "Inventory_Bag_D", 2],
+    ["InvBag5", 4, "Inventory_Bag_E", 2],
+    ["InvBag6", 5, "Inventory_Bag_F", 2],
+    ["InvBag7", 6, "Inventory_Bag_G", 2],
+    ["InvBag8", 7, "Inventory_Bag_H", 2],
+    ["InvBag21", 20, "Inventory_Bag_U", 4],
+    ["InvBag22", 21, "Inventory_Bag_V", 4],
+    ["InvBag23", 22, "Inventory_Bag_W", 4],
+    ["InvBag24", 23, "Inventory_Bag_X", 4],
+    ["InvBag25", 24, "Inventory_Bag_Y", 4],
+    ["InvBag26", 25, "Inventory_Bag_Z", 4],
+    ["InvBag100", 100, "Snakeskinventory|Bag", 2],
+    ["InvBag101", 101, "Totally_Normal|and_not_fake_Bag", 2],
+    ["InvBag110", 110, "Mamooth_Hide_Bag", 1],
+    ["InvBag102", 102, "Blunderbag", 4],
+    ["InvBag103", 103, "Sandy_Satchel", 4],
+    ["InvBag109", 109, "Shivering_Sack", 3],
+    ["InvBag111", 111, "Peeper_Pouch", 3],
+    ["InvBag104", 104, "Bummo_Bag", 1],
+    ["InvBag105", 105, "Capitalist_Case", 1],
+    ["InvBag106", 106, "Wealthy_Wallet", 1],
+    ["InvBag107", 107, "Prosperous_Pouch", 1],
+    ["InvBag108", 108, "Sack_of_Success", 2],
+    ["InvBag113", 113, "Treasure_Totebag", 1],
+    ["InvBag114", 114, "Rucksack_of|Riches", 1],
+    ["InvBag115", 115, "Loot_Luggage", 1],
+    ["InvBag112", 112, "4th_Anniversary|Bag", 8],
+];
+// Storage Chest 1 to 42's slots. 29 and 30 aren't out, and 14 and 15 have each other's place as ID.
+const CHEST_SLOTS = [
+    3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 8, 9, 9, 9, 9, 9, 10, 0, 0, 9, 9, 9, 9, 9, 9, 9, 9,
+    9, 9, 9, 9,
+];
+export const CHESTS = [
+    ...CHEST_SLOTS.map((slots, i) => [
+        `InvStorage${i + 1}`,
+        { 13: 14, 14: 13 }[i] ?? i,
+        `Storage_Chest_${i + 1}`,
+        slots,
+    ]).filter(([, , , slots]) => slots),
+    ["InvStorageF", 100, "Dank_Paypay_Chest", 3],
+    ["InvStorageS", 101, "Gelatinous_Chest", 3],
+    ["InvStorageC", 102, "Cheesy_Chest", 4],
+    ["InvStorageD", 103, "Woodlin_Chest", 4],
+    ["InvStorageN", 104, "Ninja_Chest", 3],
+    ["InvStorageH", 105, "Holiday_Chest", 16],
+    ["InvStorageL", 106, "Valenslime_Chest", 16],
+    ["InvStorageZ", 107, "Buried_Treasure|Chest", 16],
+];
 
 export const UPGRADE_VAULT = [
     ["Bigger_Damage", "8", "1.025", "0", "500", "1", "0", "0", "0", "+{_Damage._Monsters_hate_this_upgrade!", "_"],

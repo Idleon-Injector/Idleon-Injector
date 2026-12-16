@@ -124,10 +124,3 @@
     white-space: normal;
     line-height: 1.3;
 }
-
-/* The starter tab has no Buy all (each pack puts its cape and outfit on); its tray says so instead, as quiet text. */
-.bundles-tools-note {
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    color: var(--c-text-muted);
-}

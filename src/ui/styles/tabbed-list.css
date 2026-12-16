@@ -200,6 +200,14 @@
     padding: 12px 14px 0;
 }
 
+/* What a tool does that its rows don't show, as quiet text beside it (Storage), or in its place (the starter packs have
+   no Buy all). */
+.tabbed-list__tools-note {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--c-text-muted);
+}
+
 /* A joined tool: one filled shape with a faint lit top edge, so it reads as something to press; its parts are cut
    apart by the tray's own ground and fill on their own when pointed at. */
 .viewport .tabbed-list__tools .account-setall-row,

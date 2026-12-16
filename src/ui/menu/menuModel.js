@@ -25,6 +25,7 @@ export const WORLDS = [
             "Upgrade Vault",
             "Cards",
             "Bundles",
+            "Storage",
             "Task Board",
             // IdleonToolbox's Clickers group: Orion, Poppy and Bubba as its tabs.
             "Clickers",

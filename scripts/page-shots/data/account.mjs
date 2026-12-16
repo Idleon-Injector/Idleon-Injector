@@ -7,11 +7,13 @@ import { fakeName, h, level, list, upgradeDefs, upgradeLevels } from "./helpers.
 import { MAPS, MONSTERS, PLAYERS } from "./shared.mjs";
 import { PREMIUM_HATS } from "./world-3-game.mjs";
 import {
+    BAGS,
     BALLOT,
     BUBBA_GIFTS,
     BUBBA_SMOKE,
     BUBBA_TRAITS,
     BUBBA_UPGRADES,
+    CHESTS,
     EVENT_SHOP,
     MERITOCRACY,
     UPGRADE_VAULT,
@@ -81,6 +83,26 @@ const stone = (displayName, Effect) => h({ displayName, typeGen: "dStone", Trigg
 // One function for every build of the data, so two builds compare equal.
 const statCaches = () => ({ _GenINFO: { 45: h({}) } });
 const wardrobePlayer = () => ({ CardEquip: WORN_CARDS.slice(), CardPreset: [WORN_CARDS.slice()], CSetEq: h({}) });
+
+// Storage: the bags each character used (the gem shop's and the anniversary one are everyone's) and the chests, as
+// { ID: slots }, and slots with a few items in the first ones.
+const usedSlots = (items, count, more = []) =>
+    h(Object.fromEntries(items.filter(([, id], i) => i < count || more.includes(id)).map(([, id, , n]) => [id, n])));
+const bagsUsed = (seed) => usedSlots(BAGS, [6, 4, 2][seed] ?? 1, [20, 21]);
+const slots = (length, open, filled) => [
+    list(length, (i) => (i < filled ? `item${i}` : i < open ? "Blank" : "LockedInvSpace")),
+    list(length, (i) => (i < filled ? 10 * (i + 1) : 0)),
+    list(length, () => h({})),
+];
+const sizeOf = (base, used) => Object.values(used.h).reduce((sum, n) => sum + n, base);
+const inventory = (seed) => {
+    const used = bagsUsed(seed);
+    const [InventoryOrder, ItemQuantity, ItemMap] = slots(112, sizeOf(16, used), 12);
+    return { InvBagsUsed: used, InventoryOrder, ItemQuantity, ItemMap };
+};
+const storageItem =
+    (type) =>
+    ([item, ID, displayName, n]) => [item, h({ displayName, ID, Type: type, lvReqToCraft: String(n) })];
 
 const built = (map, i) => [i + 1, i, 2, 40 * i, 12, 3, 0, 0, -1, -1, i % 3, 222211111, i % 2];
 
@@ -168,6 +190,7 @@ export default () => ({
         GemsOwned: 12450,
         KillsLeft2Advance: { 100: [0, 0], 150: [0, 0] },
         ItemDefinitionsGET: h({
+            ...Object.fromEntries([...BAGS.map(storageItem("INVENTORY_")), ...CHESTS.map(storageItem("STORAGE_"))]),
             ...Object.fromEntries(list(OUTFITS + 1, (i) => [`EquipmentGown${i}`, outfit(i)])),
             ...wardrobeDefinitions(),
             // The loadout's outfit, kept off the Attire Rack's cards (an outfit is typeGen aGown) so that page stays as
@@ -180,9 +203,14 @@ export default () => ({
         }),
         PlayerDATABASE: h(
             Object.fromEntries(
-                PLAYERS.map((name, i) => [name, h({ ...attireSlot(WORN[i] ?? "Blank"), ...wardrobePlayer() })])
+                PLAYERS.map((name, i) => [
+                    name,
+                    h({ ...attireSlot(WORN[i] ?? "Blank"), ...wardrobePlayer(), ...inventory(i) }),
+                ])
             )
         ),
+        ...inventory(0),
+        InvStorageUsed: usedSlots(CHESTS, 12),
         // The live copy of the character in play (world-3.mjs sets its EquipmentOrder).
         EquipmentQuantity: [...attireSlot(WORN[0]).EquipmentQuantity.slice(0, 2), [25000, 800, ...list(14, () => 0)]],
         EquipmentMap: attireSlot(WORN[0]).EquipmentMap,
@@ -265,6 +293,7 @@ export default () => ({
         DailyGifts: [list(8, () => 0), [0, 0, 0, 12, 20436], [1, 1, 0, 0, 0, 0, 0], [], [], [0], [1, 0, 0, 0, 0]],
         CustomLists: {
             h: {
+                PlayerCapacities: [BAGS, CHESTS].map((items) => items.map(([item, id]) => [String(id), "1", item])),
                 ShopNames: SHOP_MAPS.map((_, shop) => shopItems(shop)),
                 MTXinfo: gemShopList(),
                 ShopLocations: SHOP_MAPS.map(String),

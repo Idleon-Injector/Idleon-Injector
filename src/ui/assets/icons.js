@@ -338,6 +338,12 @@ const SYSTEM_ICONS = {
         "M12 8.5v12",
         "M12 8.5c-1.6-3.3-5-3.8-5-1.8s3 1.8 5 1.8zM12 8.5c1.6-3.3 5-3.8 5-1.8s-3 1.8-5 1.8z",
     ],
+    // A storage chest, its lid closed over the clasp.
+    Storage: [
+        "M3.5 11V8.5A3.5 3.5 0 0 1 7 5h10a3.5 3.5 0 0 1 3.5 3.5V11",
+        "M3.5 11h17v7.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z",
+        "M10.2 11v2.2a1.8 1.8 0 0 0 3.6 0V11",
+    ],
     // A board of tasks, two of them ticked.
     "Task Board": [
         "M5.5 4h13a1 1 0 0 1 1 1v14.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z",

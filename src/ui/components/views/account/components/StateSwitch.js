@@ -14,7 +14,8 @@ const { input, label, span } = van.tags;
  *
  * A failed save says why in place of the words (the reason is read out too) until the next flip, or until the game
  * first holds something else (a bulk action or a refresh changed it); `onFlip` reports one by throwing or by returning
- * `{ ok: false, error }` (what `useWriteStatus().run` and `useAutoSave` return).
+ * `{ ok: false, error }` (what `useWriteStatus().run` and `useAutoSave` return). With `error.unread` (no answer, and the
+ * game couldn't be read after it) what `checked` says may be old, so a flip made meanwhile is always saved.
  *
  * While saves run the box shows the newest flip asked for; once they settle, what the game holds. With `status` (the
  * row's save status) it also tells screen readers that it's saving and that the save landed; without it, the page
@@ -30,6 +31,8 @@ const { input, label, span } = van.tags;
  * @param {boolean} [opts.ownStatus] read out saving and saved from its own saves instead, the saved for as long as the
  *   row's ✓ (with useAutoSave's run(task, "switch"), the row then says none of it); `onFlip` returns `{ ok }`
  * @param {boolean} [opts.rowField] the switch edits the row's draft (saved with the row's other fields), not by itself
+ * @param {object} [opts.failed] a van.state(null) the page keeps for it, when its row can be replaced while it saves:
+ *   the new row's switch then says the reason. Set to null, it's forgotten
  * @param {*} [opts.title] tooltip
  * @param {string} [opts.className]
  * @returns {HTMLElement}
@@ -43,13 +46,13 @@ export const StateSwitch = ({
     status = null,
     ownStatus = false,
     rowField = false,
+    failed = van.state(null),
     title = null,
     className = "",
 }) => {
     const isOn = () => Boolean(resolveValue(checked));
     // The last failed save's reason and the state the game held then. It goes for good the first time the game holds
     // something else, so a later change back doesn't bring an old failure back.
-    const failed = van.state(null);
     const failure = () => {
         const record = failed.val;
         if (!record || record.gone) return "";
@@ -75,8 +78,9 @@ export const StateSwitch = ({
             pending.val = wanted.on;
             if (saving) return; // the save running now picks up the newest flip when it ends
             saving = true;
+            let unread = false;
             try {
-                while (wanted !== null && wanted.on !== isOn()) {
+                while (wanted !== null && (unread || wanted.on !== isOn())) {
                     const { on, inGesture } = wanted;
                     wanted = null;
                     failed.val = null;
@@ -90,6 +94,7 @@ export const StateSwitch = ({
                     }
                     if (outcome?.ok === false && outcome.error)
                         failed.val = { reason: saveFailureReason(outcome.error), on: isOn() };
+                    unread = Boolean(outcome?.error?.unread);
                     own.val = outcome?.ok ? "success" : null;
                     if (own.val === "success") ownTimer = setTimeout(() => (own.val = null), SUCCESS_MS);
                 }

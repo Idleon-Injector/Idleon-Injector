@@ -1,0 +1,8 @@
+/* On a phone, why a flip was refused wraps beside its switch instead of squeezing the name. */
+@media (max-width: 760px) {
+    .viewport .storage-row .state-switch.is-failed .state-switch__words {
+        max-width: 8.5em;
+        line-height: 1.3;
+        white-space: normal;
+    }
+}
