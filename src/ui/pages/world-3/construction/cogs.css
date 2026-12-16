@@ -130,6 +130,11 @@
     color: var(--c-text-muted);
 }
 
+/* What a save says stands apart from the slot's state before it and the button after it. */
+.cogs-editor .write-status:not(:empty) {
+    margin-inline: 12px;
+}
+
 /* Lock or Unlock: only the change the slot can take shows. */
 .cogs-editor .account-btn[hidden] {
     display: none;

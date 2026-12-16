@@ -106,6 +106,12 @@
         padding: 0 5px;
         font-size: 0.8125rem;
     }
+
+    /* Why a pick wasn't saved stops short of the setting's name. */
+    .viewport .automation-setting--pick .save-state--said .save-state__label {
+        max-width: 158px;
+        padding-block: 0;
+    }
 }
 
 /* At rest the pick is a plain word, in line with the names on a phone and with the switch's edge on a wide window. */
