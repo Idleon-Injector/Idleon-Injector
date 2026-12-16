@@ -91,7 +91,8 @@ const lookups = [
     ["wide.hoopshop", 579, "_customBlock_Thingies", ["HoopsUpgCost"], lookup("wide.hoopshop")],
     ["wide.dartshop", 579, "_customBlock_Thingies", ["DartsUpgCost"], lookup("wide.dartshop")],
     ["w7.zenith", 579, "_customBlock_Thingies", ["ZenithMarketCost"], lookup("w7.zenith")],
-    ["w7.clam", 579, "_customBlock_Thingies", ["Clam_Cost"], lookup("w7.clam")],
+    ["w7.clam", 579, "_customBlock_Thingies", ["Clam_Cost", 0, 0], lookup("w7.clam")],
+    ["w7.clam", 579, "_customBlock_Thingies", ["Clam_Cost", 0, 1], BASE], // a Scurge upgrade's points
     ["w7.reef", 579, "_customBlock_Thingies", ["ReefCost"], lookup("w7.reef")],
     ["w7.coralkid", 579, "_customBlock_Thingies", ["CoralKidUpgCost"], lookup("w7.coralkid")],
     ["w6.sneaksymbol", 579, "_customBlock_Thingies", ["SneakSymbolChanceBase"], lookup("w6.sneaksymbol")],

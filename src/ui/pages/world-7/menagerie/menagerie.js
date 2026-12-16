@@ -78,7 +78,8 @@ const MenagerieTab = () => {
                 readCList("Research[56]"),
                 readCList("Research[57]"),
                 readCList("Spelunky[6]"),
-                readComputed("menagerie", "LumiGainRate", [0, 0]),
+                // Only shown beside the title, so the page opens without it: the game can't always work it out.
+                readComputed("menagerie", "LumiGainRate", [0, 0]).catch(() => null),
             ]);
             const menagerie = toIndexedArray(rawMenagerie).map(toIndexedArray);
             const missions = toIndexedArray(rawMissions);
@@ -330,11 +331,14 @@ const MenagerieTab = () => {
         title: "Menagerie",
         description: "Unlocks, boosts, missions and side jellies. The game's normal caps don't apply here.",
         // What the game makes of it, read only, beside the title.
-        total: span(
-            { class: "amount-left" },
-            span({ class: "amount-left__value" }, () => formatNumber(lumiRate.val)),
-            " Lumi per hour"
-        ),
+        total: () =>
+            lumiRate.val === null
+                ? span({ class: "amount-left" }, "Couldn't read Lumi per hour")
+                : span(
+                      { class: "amount-left" },
+                      span({ class: "amount-left__value" }, formatNumber(lumiRate.val)),
+                      " Lumi per hour"
+                  ),
         actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || saving.val || inTurn.busy() }),
         state: { loading, error },
         loadingText: "Reading the menagerie",

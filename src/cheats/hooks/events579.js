@@ -62,22 +62,26 @@ defineHook(
     voteBonus("meritocracy", "MeritocBonusz")
 );
 
+const thingiesLookup = configLookup([
+    { state: "wide.giant", fixedKey: "GuaranteedCrystalMobs", value: 0 },
+    { state: "wide.hoopshop" },
+    { state: "wide.dartshop" },
+    { state: "w7.zenith" },
+    { state: "w7.clam" },
+    { state: "w7.reef" },
+    { state: "w7.coralkid" },
+    { state: "w6.sneaksymbol" },
+]);
 defineHook(
     {
         id: "wide.giant, wide.hoopshop, wide.dartshop, w7.zenith, w7.clam, w7.reef, w7.coralkid, w6.sneaksymbol",
         target: () => events(579),
         method: "_customBlock_Thingies",
     },
-    configLookup([
-        { state: "wide.giant", fixedKey: "GuaranteedCrystalMobs", value: 0 },
-        { state: "wide.hoopshop" },
-        { state: "wide.dartshop" },
-        { state: "w7.zenith" },
-        { state: "w7.clam" },
-        { state: "w7.reef" },
-        { state: "w7.coralkid" },
-        { state: "w6.sneaksymbol" },
-    ])
+    // Clam_Cost with 1 is a Scurge upgrade's points. The game counts the points left from it, so upgrades bought at a
+    // lower cost would overspend them once the cheat is off.
+    (base, key, index, scurge) =>
+        key === "Clam_Cost" && scurge === 1 ? base : thingiesLookup(base, key, index, scurge)
 );
 
 // Shrine World Order Bill: shrine EXP from every world. Wraps the lookup above.
