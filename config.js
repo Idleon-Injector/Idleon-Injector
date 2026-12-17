@@ -38,6 +38,7 @@ exports.cheatConfig = {
         bubblesTarget: 90, // Automation: bubbles that have a max are raised to this % of it (0 to 99.9).
         bubblesLinearLevel: null, // Automation: bubbles without a max are raised to this level; null raises none. A bubble's own stopAt wins over this and the target %.
         construction: [], // Automation: W3 buildings to build, { id, on, stopAt, save }; id is the building (0-8 buildings, 9-17 towers, 18-26 shrines), save true is "Save for it". Empty slots take saved-for buildings first, then the rest, the closest to done first, up to stopAt; the 8th slot stays free once it feeds the Menagerie jelly.
+        cogsRate: "build", // Automation: the rate Cogs keeps the cog board arranged for, "build", "flaggy" or "exp".
         kitchens: [], // Automation: kitchen upgrades to level, { id: 3 * kitchen + slot (0 Speed, 1 Fire, 2 Luck), on, stopAt, save }; save true is "Save for it".
         kitchenSaving: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10], // Automation: per spice, while the kitchens save for an upgrade, the other kitchen upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.
         meals: [], // Automation: meals to level with their own quantity, { id: meal index, on, stopAt }.

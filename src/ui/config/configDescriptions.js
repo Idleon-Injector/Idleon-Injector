@@ -48,6 +48,8 @@ export const configDescriptions = {
         "Automation: bubbles without a max are raised to this level; null raises none. A bubble's own stopAt wins over this and the target %.",
     "cheatConfig.automation.construction":
         'Automation: W3 buildings to build, { id, on, stopAt, save }; id is the building (0-8 buildings, 9-17 towers, 18-26 shrines), save true is "Save for it". Empty slots take saved-for buildings first, then the rest, the closest to done first, up to stopAt; the 8th slot stays free once it feeds the Menagerie jelly.',
+    "cheatConfig.automation.cogsRate":
+        'Automation: the rate Cogs keeps the cog board arranged for, "build", "flaggy" or "exp".',
     "cheatConfig.automation.kitchens":
         'Automation: kitchen upgrades to level, { id: 3 * kitchen + slot (0 Speed, 1 Fire, 2 Luck), on, stopAt, save }; save true is "Save for it".',
     "cheatConfig.automation.kitchenSaving":

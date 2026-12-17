@@ -179,6 +179,35 @@ export const ASSUMPTIONS = [
         expected: 27,
     },
     {
+        where: "src/cheats/helpers/cogBoard.js (WIDTH, BOARD, SHELF, MATRIX, GOALS, gameMade)",
+        what: "the cog board: its row, its spots, the shelf's start and page, each pattern's row in cList.CogMatrices, a complete four-part cog's boosts, and the boosts an \"around\" cog gets again",
+        actual: (game) => {
+            const find = (pattern, src = game) =>
+                [...src.replace(/\n/g, "").matchAll(pattern)].map((m) => m.slice(1).join(" "));
+            const board = functionSource(game, "_customEvent_WorkbenchStuff2") ?? "";
+            const pattern = String.raw`==this\._GenINFO\[8\]\[\w+\]\.h\.h\)`;
+            return [
+                find(new RegExp(`"row"${pattern}for\\(\\w+=0;(\\d+)>`, "g")),
+                find(new RegExp(`"everything"${pattern}for\\(\\w+=0;(\\d+)>`, "g")),
+                // The shelf spot a held cog is dropped on: 108 + 15 × the page.
+                find(
+                    /\((\d+)\+(\d+)\*\w+\.asNumber\(\w+\.__cast\(\w+\.engine\.getGameAttribute\("PixelHelperActor"\)\[8\]/g
+                ),
+                find(new RegExp(`"(\\w+)"${pattern}this\\._dummynumber3=(\\d+)`, "g")),
+                [...new Set(find(/getGameAttribute\("CogMap"\)\[[^\]]+\]\.h\.([ef])=([\d.]+)[,;)]/g, board))],
+                find(/getGameAttribute\("CogMap"\)\[\w+\]\.h\.([a-z])=Math\.floor\(50/g),
+            ];
+        },
+        expected: [
+            ["12"],
+            ["96"],
+            ["108 15"],
+            ["adjacent 0", "diagonal 1", "left 2", "right 3", "up 4", "down 5", "corners 8", "around 10"],
+            ["e 1.25", "f 20"],
+            ["e", "f"],
+        ],
+    },
+    {
         where: "src/ui/pages/world-3/refinery/refinery.js (REFINERY_COUNT)",
         what: "refinery salts (cList.RefineryInfo)",
         actual: (game) => readList(game, "RefineryInfo").length,
