@@ -104,12 +104,13 @@ test("a redeem the game refuses says why on the switch and puts it back; the nex
     assert.equal(used[4], 1, "the joke code is only marked used");
 });
 
-test("it's in the Account section after Ballot & Meritocracy, with the giftcode cheat in its panel", async () => {
+test("it's in the Account section after Ballot & Meritocracy, with the giftcode and giftbox cheats in its panel", async () => {
     const { WORLDS } = await importRepo("src/ui/menu/menuModel.js");
     const account = WORLDS.find((world) => world.id === "account").systems;
     assert.equal(account[account.indexOf("Ballot & Meritocracy") + 1], "Daily Gifts");
     const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
     assert.deepEqual(PAGE_CHEATS["account:Daily Gifts"], [
         { cheat: "giftcode", label: "Redeem a gift code", hint: "code" },
+        { cheat: "giftbox", label: "Add gift boxes", hint: "amount" },
     ]);
 });
