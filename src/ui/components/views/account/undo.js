@@ -20,7 +20,7 @@ import {
 } from "../../../services/changeLog.js";
 import { MOVED_PAGES } from "../../../menu/menuModel.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
-import { NO_CHARACTER, readCharacterInPlay, writeManyVerified } from "./accountShared.js";
+import { NO_CHARACTER, readCharacterInPlay, stillWrites, writeManyVerified } from "./accountShared.js";
 
 const shortValue = (value) => {
     if (typeof value === "number") return formatNumber(value);
@@ -141,13 +141,17 @@ export const undoAction = async (id) => {
         if (!write) writes.push({ path, value: before, expect: now[i].value });
         else if (todo[i].live) write.value = before;
     });
+    // A value of something that moves (a cog's stat, saved by its spot) goes back only while that thing is still there.
+    const still = stillWrites(todo.flatMap((entry) => entry.still ?? []));
+    if (still.length) writes.forEach((write) => (write.together = true));
     try {
         // The game puts them back only while `active` is still the one in play, checked as it writes.
-        await writeManyVerified(writes, { log: false, character: active ?? undefined });
+        await writeManyVerified([...still, ...writes], { log: false, character: active ?? undefined });
     } catch (error) {
         const kept = new Set(
             (error.results ?? []).filter((result) => result.ok).map((result) => result.path.replace(/^gga\./, ""))
         );
+        for (const { path } of still) kept.delete(path); // a check, not a value put back
         const landed = todo.filter((_entry, i) => kept.has(targets[i])).map((entry) => entry.index);
         const moved = (error.results ?? []).some((result) => result.error === "changed since");
         // A value the game kept differently changed it too: the page reads it again.

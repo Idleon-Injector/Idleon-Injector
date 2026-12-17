@@ -19,7 +19,7 @@ const isEntry = (entry) =>
  * @returns {Array<object>} the log itself, oldest first, for the help report
  */
 function setupChangeRoutes(app) {
-    // Oldest first; each { id, page, label, place, time, entries: [{ path, before, hasBefore, after, character, live, undone }] }.
+    // Oldest first; each { id, page, label, place, time, entries: [{ path, before, hasBefore, after, character, live, undone, still }] }.
     const actions = [];
 
     /** Every action this session, newest first. */
@@ -61,6 +61,8 @@ function setupChangeRoutes(app) {
                 character: entry.character,
                 live: entry.live === true,
                 undone: false,
+                // What the game must still hold for an Undo to put it back, beside the value itself ([{ path, value }]).
+                still: Array.isArray(entry.still) ? entry.still : [],
             });
         res.json({ ok: true });
     });

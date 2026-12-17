@@ -531,6 +531,10 @@ Every automation page is `AutomationPage` in `automation.js`: a table at the wid
   name's line; its other cells fold two to a line.
 - **The automation's switch row says why it is on** when an item's switch turned it on ("On, since an upgrade was
   switched on"), and an open page follows a running automation every few seconds, without Refresh (#214).
+- **An automation that can also run once** (Construction's Cogs) has its setting as a pick under its switch ("Arrange
+  for"), then a row per rate: what it pays now and "Arrange once" at the row's end. How the last one went, with its Undo,
+  is the list's last row, so nothing above it moves. While the switch is on, the game does it: the buttons and Undo step
+  aside.
 
 ### World 5 on the same pieces (draft, 2026-11-22)
 

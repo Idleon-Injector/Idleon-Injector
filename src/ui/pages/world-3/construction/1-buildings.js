@@ -41,10 +41,13 @@
  * overwriting the -11 sentinel and re-locking the slot.
  *
  * Locking is blocked whenever a cog or player occupies the slot (CogOrder != "Blank").
+ *
+ * Cogs move without this page: in the game, and by Automation > Construction > Cogs. So every write goes to the game with
+ * what the page shows in that slot (writeToSlot), and the board is read again each time the page is shown.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
-import { definePage, whenLeft } from "../../../menu/menuModel.js";
+import { definePage, whenLeft, whenShown } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
@@ -91,6 +94,8 @@ const RIGHT_SIDE_START = LEFT_SIDE_START + SIDE_SLOT_COUNT; // 108
 const TOTAL_SLOT_COUNT = MAIN_SLOT_COUNT + SIDE_SLOT_COUNT * 2; // 120
 
 const UNLOCKED_SENTINEL = -11;
+// What a save says when its slot holds another cog than the one shown. The board is read again by itself.
+const COGS_MOVED = "Cogs moved. Not saved.";
 // CogOrder[228..251] = tiny cog slots (24 slots), mapped to side-rail UI indices 96..119
 const COGORDER_SIDE_START = 228;
 
@@ -197,14 +202,17 @@ const stateLabel = (state) => {
 const isPlayerCog = (cogId) => String(cogId ?? "").startsWith("Player_");
 const isReadOnlyCog = (cogId) => isPlayerCog(cogId) || PREMIUM_COG_IDS.has(String(cogId ?? ""));
 
-// One status line that stays in place, so assistive technology hears each change.
-const renderWriteStatus = (statusState, labels) =>
+// One status line that stays in place, so assistive technology hears each change. A `reason` stands before the labels.
+const renderWriteStatus = (statusState, labels, reason) =>
     span(
         {
-            class: () => `write-status${statusState.val ? ` write-status--${statusState.val}` : ""}`,
+            class: () => {
+                const status = reason() ? "error" : statusState.val;
+                return `write-status${status ? ` write-status--${status}` : ""}`;
+            },
             role: "status",
         },
-        () => labels[statusState.val] ?? ""
+        () => reason() || (labels[statusState.val] ?? "")
     );
 
 /**
@@ -258,6 +266,31 @@ const CogsTab = () => {
     const getActiveIndex = () => activeSlot.val ?? 0;
     const getSlotCogId = (index) => String(cogOrders[index].val ?? "Blank");
 
+    // The slot whose last save found another cog there, until the next save, read or opened slot.
+    const movedAt = van.state(null);
+    // Goes up when the open slot holds another cog: its fields are built again, and what was typed for the old cog goes.
+    const cogVersion = van.state(0);
+    // Write a value of slot `index`, only while the game still holds the cog shown there: its name and, for one of its
+    // stats, all its stats, as cogs share names. Otherwise nothing is written, and the board is read again.
+    const writeToSlot = async (index, path, value, { stats = {} } = {}) => {
+        const at = getCogOrderIndex(index);
+        movedAt.val = null;
+        try {
+            await writeVerified(path, value, {
+                still: [
+                    { path: `CogOrder[${at}]`, value: getSlotCogId(index), undo: true },
+                    ...Object.entries(stats).map(([key, held]) => ({ path: `CogMap[${at}].h.${key}`, value: held })),
+                ],
+            });
+        } catch (error) {
+            if (!error.changedSince) throw error;
+            cogVersion.val++;
+            void load();
+            movedAt.val = index;
+            throw new Error(COGS_MOVED);
+        }
+    };
+
     // A tiny cog id being written, by slot: reopening the slot meanwhile shows it, not the one it replaces.
     const pendingTiny = new Map();
     const syncTinyInputsFromSlot = (index) => {
@@ -296,8 +329,9 @@ const CogsTab = () => {
         }
     };
 
-    const load = async () =>
-        run(async () => {
+    const load = async () => {
+        movedAt.val = null;
+        return run(async () => {
             const [rawUnlock, rawCaps, rawFlags, rawCogOrder, rawCogMap] = await Promise.all([
                 gga("FlagUnlock"),
                 readCList("FlagReqs"),
@@ -324,6 +358,13 @@ const CogsTab = () => {
                 return cloneCogMapStats(cogMapArr[cogIdx]);
             });
 
+            const at = getActiveIndex();
+            if (
+                isMainSlot(at) &&
+                (nextCogOrders[at] !== cogOrders[at].rawVal ||
+                    statKeys(nextCogMapStats[at]).join() !== statKeys(cogMapStats[at].rawVal).join())
+            )
+                cogVersion.val++;
             for (let i = 0; i < TOTAL_SLOT_COUNT; i++) {
                 slotValues[i].val = nextSlotValues[i];
                 cogOrders[i].val = nextCogOrders[i];
@@ -339,6 +380,7 @@ const CogsTab = () => {
                 syncTinyInputsFromSlot(activeSlot.val);
             }
         });
+    };
 
     const setSlotLockState = async (index, unlock) => {
         const next = unlock ? UNLOCKED_SENTINEL : 0;
@@ -351,7 +393,7 @@ const CogsTab = () => {
                 const pos = arr.findIndex((v) => toNum(v) === index);
                 if (pos >= 0) {
                     const flagPath = `FlagsPlaced[${pos}]`;
-                    await writeVerified(flagPath, -1);
+                    await writeToSlot(index, flagPath, -1);
                     const newRaw = [...arr];
                     newRaw[pos] = -1;
                     flagsRaw.val = newRaw;
@@ -361,7 +403,7 @@ const CogsTab = () => {
                 }
             }
 
-            await writeVerified(`FlagUnlock[${index}]`, next);
+            await writeToSlot(index, `FlagUnlock[${index}]`, next);
             slotValues[index].val = next;
         });
     };
@@ -392,7 +434,7 @@ const CogsTab = () => {
                     write: async () => {
                         pendingTiny.set(index, newId);
                         try {
-                            await writeVerified(`CogOrder[${getCogOrderIndex(index)}]`, newId);
+                            await writeToSlot(index, `CogOrder[${getCogOrderIndex(index)}]`, newId);
                         } finally {
                             if (pendingTiny.get(index) === newId) pendingTiny.delete(index);
                         }
@@ -482,6 +524,7 @@ const CogsTab = () => {
 
     const openSlot = (index, event) => {
         activeSlot.val = index;
+        movedAt.val = null;
         syncTinyInputsFromSlot(index);
         void refreshActiveCogName(index);
         // Pressed from the keyboard (a click with no pointer), focus goes to the editor, so Tab reaches its fields
@@ -574,7 +617,13 @@ const CogsTab = () => {
         // rawVal: saving a tiny cog changes this id, and building the editor again would drop its focus.
         const cogId = String(cogOrders[index].rawVal ?? "Blank");
         const keys = statKeys(cogMapStats[index].val);
-        return [index, getSlotState(slotValues[index].val), isReadOnlyCog(cogId), keys.join("")].join("|");
+        return [
+            index,
+            getSlotState(slotValues[index].val),
+            isReadOnlyCog(cogId),
+            keys.join(""),
+            isMainSlot(index) && cogVersion.val,
+        ].join("|");
     });
 
     // A stat's field is the shared one (NumberInput): it saves on Enter or on leaving it, − / + save at once, Escape
@@ -582,6 +631,10 @@ const CogsTab = () => {
     const renderStatRow = (index, key, readOnly) => {
         const path = `CogMap[${getCogOrderIndex(index)}].h.${key}`;
         const held = () => cogMapStats[index].rawVal?.[key];
+        // The cog this row was built for: once the slot holds another, nothing left in the row is saved.
+        const version = cogVersion.rawVal;
+        const gone = () => version !== cogVersion.rawVal;
+        const write = (next) => writeToSlot(index, path, next, { stats: cogMapStats[index].rawVal });
         const label = COG_MAP_FIELD_META[key]?.keyName ?? key;
         const row = (inputNode, save) =>
             CogsEditorRow({
@@ -600,11 +653,11 @@ const CogsTab = () => {
                 prepare: () => {
                     // A pick of what the game holds is done: kept, a Refresh to another pattern would save it later.
                     if (picked === held()) picked = null;
-                    if (readOnly || picked === null) return { unchanged: true };
+                    if (readOnly || gone() || picked === null) return { unchanged: true };
                     const next = picked;
                     return {
                         write: async () => {
-                            await writeVerified(path, next);
+                            await write(next);
                             if (picked === next) picked = null;
                             cogMapStats[index].rawVal[key] = next;
                             cogMapStats[index].val = { ...cogMapStats[index].rawVal };
@@ -661,7 +714,7 @@ const CogsTab = () => {
             // The text as committed: a save waiting its turn (a second Raise while the first saves) saves its own value.
             capture: () => String(typed()).trim(),
             prepare: (committed) => {
-                if (readOnly) return { unchanged: true };
+                if (readOnly || gone()) return { unchanged: true };
                 const text = committed ?? String(typed()).trim();
                 if (text === String(typed()).trim()) typedWhileSaving = false;
                 if (text === "") throw new Error("enter a value");
@@ -672,7 +725,7 @@ const CogsTab = () => {
                     write: async () => {
                         saving++;
                         try {
-                            await writeVerified(path, next);
+                            await write(next);
                         } finally {
                             saving--;
                         }
@@ -725,7 +778,12 @@ const CogsTab = () => {
     van.derive(() => {
         editorShape.val;
         const index = activeSlot.rawVal ?? 0;
-        queueMicrotask(() => editorHost.replaceChildren(...renderEditor(index)));
+        queueMicrotask(() => {
+            // Focus in a row that goes stays in the editor.
+            const focused = editorHost.contains(document.activeElement);
+            editorHost.replaceChildren(...renderEditor(index));
+            if (focused) editor.focus({ preventScroll: true });
+        });
     });
 
     // The slot's state in plain words: "Unlocked", "Unlocking 1,200 / 5,000", with "Flag placed" and "Can't be
@@ -822,11 +880,11 @@ const CogsTab = () => {
             },
             meta: [
                 span({ class: "cogs-editor__state" }, stateWords),
-                renderWriteStatus(shownLockStatus, {
-                    loading: "Saving…",
-                    success: "Saved",
-                    error: "Couldn't save",
-                }),
+                renderWriteStatus(
+                    shownLockStatus,
+                    { loading: "Saving…", success: "Saved", error: "Couldn't save" },
+                    () => (activeSlot.val !== null && movedAt.val === activeSlot.val ? COGS_MOVED : "")
+                ),
                 lockButton,
                 unlockButton,
             ],
@@ -1045,10 +1103,13 @@ const WorkbenchTab = () => {
     const cogs = CogsTab();
     // Leaving the page closes the cog editor, so it opens again on the board as left.
     whenLeft(PAGE_ID, cogs.close);
+    // Shown again, the board may be another one: Automation arranges it from its own page.
+    whenShown(PAGE_ID, cogs.load);
     const loading = van.derive(() => buildings.loading.val || cogs.loading.val);
     // The page fails only when both reads do; one that fails says so in its own tab, and the other tab still works.
     const error = van.derive(() => (buildings.error.val && cogs.error.val) || "");
     const load = () => Promise.all([buildings.load(), cogs.load()]);
+    const activeId = van.state("buildings");
     const pane = (part, title) =>
         div(
             () =>
@@ -1060,7 +1121,8 @@ const WorkbenchTab = () => {
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container",
         title: "Construction",
-        automation: { page: "automation.construction" },
+        // Its tabs go by the same ids: the link opens the one open here.
+        automation: { page: "automation.construction", tab: () => activeId.val },
         description: "Building levels, each up to its max with the Workbench's extra levels, and the cog board.",
         actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
         state: { loading, error },
@@ -1071,6 +1133,7 @@ const WorkbenchTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Workbench",
+                activeId,
                 tabs: [
                     { id: "buildings", label: "Buildings", content: pane(buildings, "Couldn't read the buildings") },
                     { id: "cogs", label: "Cogs", content: pane(cogs, "Couldn't read the cog board") },

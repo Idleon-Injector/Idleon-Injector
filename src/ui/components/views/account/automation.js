@@ -69,12 +69,19 @@ export const readAutomations = () => readComputed("automation", "list");
 // change. It is one file, so any save that works writes it all again; the pages' reads (readConfig) and saves keep this
 // up to date.
 const fileBehind = van.state(false);
-const FILE_BEHIND = "Not saved to the config file. Press Enter on a value to save it again.";
+// What a page says of it. It follows the saves that ended, so it doesn't come and go with each one that works.
+const fileBehindSaid = van.state(false);
+/** The notice that the config file lacks a save, for a page's top line; `retry` says what saves it again there. */
+export const fileBehindNotice = (retry) => ({
+    get val() {
+        return fileBehindSaid.val ? { kind: "failed", text: `Not saved to the config file. ${retry}` } : null;
+    },
+});
 
 /** Read the config, and whether the file holds every setting the pages saved that the game does (also after a reload). */
 export const readConfig = async () => {
     const config = await fetchConfig();
-    fileBehind.val = config.unsavedSettings.length > 0;
+    fileBehind.val = fileBehindSaid.val = config.unsavedSettings.length > 0;
     return config;
 };
 
@@ -500,6 +507,7 @@ export const createAutomationPicks = (
             for (const edit of mine) queued.splice(queued.indexOf(edit), 1);
             const before = accepted;
             const read = await readConfig().catch(() => null);
+            if (!read) fileBehindSaid.val = fileBehind.val;
             const held = read && configAt(read.cheatConfig, path);
             if (held) sync(held);
             // The game didn't answer the save, so it may or may not have taken it, and the game itself couldn't be
@@ -629,6 +637,7 @@ export const createAutomationSetting = (key, { afterSave = null } = {}) => {
             // As for the picks: a read of the game is the truth; the server's copy took a refused edit before the
             // game did, so there a refused edit stays refused.
             const read = await readConfig().catch(() => null);
+            if (!read) fileBehindSaid.val = fileBehind.val;
             if (read && (read.gameRead || accepted === next)) accepted = read.cheatConfig.automation[key] ?? accepted;
             // As for the picks: an unanswered save without a read of the game leaves the game unknown until one.
             if (failure?.unknown && !read?.gameRead) synced = false;
@@ -794,6 +803,21 @@ const QueuedField = ({
     );
 };
 
+// A step picker whose saves take turns: the step pressed last shows at once, so a press back to the step before it, while
+// the first one still saves, is a press too and wins. Once the last save ends, what the game holds shows. `shown` is
+// that, `save(next)` saves a step (it never rejects). Returns a StepPicker's { picked, onPick }.
+const lastPressWins = (shown, save) => {
+    const pressed = van.state(null); // { value }: the step pressed last, while its save waits or runs
+    return {
+        picked: () => (pressed.val ? pressed.val.value : shown()),
+        onPick: async (value) => {
+            const press = (pressed.val = { value });
+            await save(value);
+            if (pressed.rawVal === press) pressed.val = null;
+        },
+    };
+};
+
 const QueuedSaveState = (field) => SaveState({ status: field.status, reason: field.reason, undo: field.save.undo });
 
 const switchLabel = (checkbox) =>
@@ -853,12 +877,19 @@ const ValueCell = ({ name, text, quiet = false, cap = null }) =>
         )
     );
 
-/** A read-only line of a list (Critter Traps' characters): its name, then `values` as PickRow's, with no switch. */
-export const ValuesRow = ({ name, values }) =>
+/**
+ * A line of a list with no switch (Critter Traps' characters): its name, with `detail` under it, then `values` as
+ * PickRow's. With an `action` (a button: the cogs' Arrange once) the line ends in it, in the list's last column.
+ */
+export const ValuesRow = ({ name, detail = null, values, action = null }) =>
     AccountRow({
-        rowClass: "value-row automation-values",
-        info: nameWithDetail(name, null),
-        controls: div({ class: "value-cells" }, ...values.map(ValueCell)),
+        rowClass: joinClasses("value-row automation-values", action && "automation-values--action"),
+        info: nameWithDetail(name, detail),
+        controls: div(
+            { class: "value-cells" },
+            ...values.map(ValueCell),
+            action && div({ class: "value-cell automation-action" }, action)
+        ),
     });
 
 /**
@@ -934,8 +965,10 @@ export const PickRow = ({
             StepPicker({
                 name: `${label} ${title.toLowerCase()}`,
                 steps: options,
-                picked: () => shown.val,
-                onPick: (next) => void setField(setting, next),
+                ...lastPressWins(
+                    () => shown.val,
+                    (next) => setField(setting, next)
+                ),
             })
         );
     });
@@ -1036,6 +1069,39 @@ export const SettingRow = ({
                     max,
                 })
             ),
+        ],
+    });
+};
+
+/**
+ * A setting that is one of a few (see createAutomationSetting): its name and a step picker of `options` ([{ value,
+ * label }]), which saves on one press; a press on the picked one saves it again while the file lacks a save. The first
+ * option is the default, also for anything else typed into the config.
+ */
+export const PickSettingRow = ({ setting, name, options }) => {
+    const { value, draft } = setting.get();
+    const field = useQueuedField({
+        value,
+        draft,
+        parse: () => value.val, // nothing is typed here
+        write: (next) => setting.set(null, next),
+        resave: () => setting.resave(),
+        fileBehind: setting.fileBehind,
+    });
+    return AccountRow({
+        rowClass: "value-row automation-setting automation-setting--pick",
+        info: nameWithDetail(name, null),
+        controls: [
+            QueuedSaveState(field),
+            StepPicker({
+                name,
+                steps: options,
+                ...lastPressWins(
+                    () => (options.find((option) => option.value === value.val) ?? options[0]).value,
+                    (next) => field.other(() => setting.set(null, next))
+                ),
+                onPickedAgain: () => setting.fileBehind() && void field.other(() => setting.resave()),
+            }),
         ],
     });
 };
@@ -1157,9 +1223,10 @@ export const usePicksBulk = ({
         return allTos.length ? [switches, ...allTos] : switches;
     };
     // A bulk failure, else the file still lacking a save (after a reload too).
+    const behindNotice = fileBehindNotice("Press Enter on a value to save it again.");
     const said = {
         get val() {
-            return bulkSaid.said.val ?? (fileBehind.val ? { kind: "failed", text: FILE_BEHIND } : null);
+            return bulkSaid.said.val ?? behindNotice.val;
         },
     };
     return { tools, label, said, busy };
@@ -1215,7 +1282,11 @@ export const AutomationPage = ({
     const table = (cols, rows) =>
         div(
             {
-                class: joinClasses("automation-rows", cols?.wide && "value-table--wide"),
+                class: joinClasses(
+                    "automation-rows",
+                    cols?.wide && "value-table--wide",
+                    cols?.action && "automation-rows--action"
+                ),
                 style: cols ? `--value-columns: ${cols.widths}` : null,
             },
             ...toNodes(rows)
@@ -1275,9 +1346,10 @@ export const AutomationPage = ({
  * createAutomationSetting, so the tab follows every save and bulk save; a read that fails there is said as the tab's
  * read error until a read works. `atStart(cheat)` is whether the last read found it in the startup cheats. While the
  * tab is open (its `switches`, or one of `shownIn`, is on screen) and one of its automations runs, it reads again by
- * itself, as `afterSave` (readWhileRunning).
+ * itself, as `afterSave` (readWhileRunning); with `always`, while they are off too (the cogs' rates and Undo follow
+ * what the player does in the game).
  */
-export const useAutomationTab = ({ label, cheats, read, switchColumn = null, shownIn = [] }) => {
+export const useAutomationTab = ({ label, cheats, read, switchColumn = null, shownIn = [], always = false }) => {
     const entries = cheats.map(() => van.state(null));
     const startup = van.state([]);
     const waiting = useStillWaiting();
@@ -1316,7 +1388,7 @@ export const useAutomationTab = ({ label, cheats, read, switchColumn = null, sho
         });
     readWhileRunning({
         nodes: [switches, ...shownIn],
-        running: () => entries.some((entry) => entry.val?.on),
+        running: () => always || entries.some((entry) => entry.val?.on),
         busy: () => loading.val,
         // Not afterSave's tolerant read: with no save to explain it, a game that didn't answer is said.
         read: () =>

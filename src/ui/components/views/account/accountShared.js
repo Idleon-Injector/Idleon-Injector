@@ -261,8 +261,11 @@ export const renderAccountError = (message) => EmptyState({ failed: true, title:
  * A game write whose answer failed reads the value again (`readBack`, on by default): one the game holds counts as
  * landed (and is logged once); otherwise, or unread, the write's own error stands. A custom writer reads nothing back:
  * the page's own writeVerified inside it does.
+ * With `still` ([{ path, value, undo }], what the page shows of the thing it edits, such as the cog in a spot), the game
+ * writes only while it still holds all of that, checked as it writes; otherwise nothing is written and the error has
+ * `changedSince`. Those marked `undo` are logged with the save, so its Undo checks them too.
  */
-export const writeVerified = (path, value, { write = gga, character, readBack = write === gga } = {}) => {
+export const writeVerified = (path, value, { write = gga, character, still = null, readBack = write === gga } = {}) => {
     if (character !== undefined) return writeManyVerified([{ path, value }], { character }).then(() => value);
     // Claimed now, while the caller's code runs, so the save joins the user action that made it. A custom writer
     // (a row handing the write to its page) saves through writeVerified itself, so only the game write logs.
@@ -271,9 +274,9 @@ export const writeVerified = (path, value, { write = gga, character, readBack = 
         const before = change && (await change);
         let ok;
         try {
-            ok = await write(path, value);
+            ok = await (still ? writeWhile(still, path, value) : write(path, value));
         } catch (error) {
-            if (!readBack) throw error;
+            if (!readBack || error.changedSince) throw error;
             const now = await gga(path).catch(() => {
                 throw error;
             });
@@ -282,13 +285,40 @@ export const writeVerified = (path, value, { write = gga, character, readBack = 
         }
         if (!ok) throw new Error(`Write mismatch at ${path}`);
         countSave(path);
-        if (before) await finishChange(before, [value]);
+        if (before) {
+            const checks = still?.filter((entry) => entry.undo && entry.path !== path);
+            if (checks?.length)
+                before.entries[0].still = checks.map((entry) => ({ path: entry.path, value: entry.value }));
+            await finishChange(before, [value]);
+        }
         return value;
     })().catch((error) => {
         countFail(path);
         throw error;
     });
 };
+
+/** One game write that lands only while the game still holds every `still` entry (see writeVerified). */
+const writeWhile = async (still, path, value) => {
+    const own = still.find((entry) => entry.path === path);
+    const writes = [...stillWrites(still.filter((entry) => entry !== own)), { path, value, together: true }];
+    if (own) writes[writes.length - 1].expect = own.value;
+    const { results } = await ggaMany(writes);
+    if (results.some((result) => result.error === "changed since"))
+        throw Object.assign(new Error("changed since"), { changedSince: true });
+    const { ok, error } = results[results.length - 1];
+    if (!ok && error !== "Write mismatch") throw new Error(error);
+    return ok;
+};
+
+/**
+ * Checks for a batch of `together` writes: each entry as a write of what the game must still hold, which changes
+ * nothing. A null is left out: it may stand for a NaN, which JSON can't say.
+ */
+export const stillWrites = (still) =>
+    still
+        .filter(({ value }) => value !== null && value !== undefined)
+        .map(({ path, value }) => ({ path, value, expect: value, together: true }));
 
 const normalizeGgaPath = (path) => String(path ?? "").replace(/^gga\./, "");
 

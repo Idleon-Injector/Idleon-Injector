@@ -390,8 +390,9 @@ export async function deleteGga(path) {
  * Write many GGA paths in one backend/CDP round-trip and verify each against the value the game
  * read back in that same call, with the same typed comparison as single writes.
  * With `character`, the game writes nothing unless that character is in play, and the request rejects saying who is.
+ * An entry with `expect` is written only while the game still holds that; entries marked `together` stand or fall as one.
  *
- * @param {Array<{ path: string, value: any }>} writes
+ * @param {Array<{ path: string, value: any, expect?: any, together?: boolean }>} writes
  * @param {{ character?: string }} [options]
  * @returns {Promise<{ ok: boolean, results: Array<{ path: string, ok: boolean, actual?: any, error?: string }> }>}
  */
@@ -403,6 +404,7 @@ export async function ggaMany(writes, { character } = {}) {
                   path: rawPath.startsWith("gga.") ? rawPath : rawPath ? `gga.${rawPath}` : "",
                   value: entry?.value,
                   expect: entry?.expect,
+                  together: entry?.together,
               };
           })
         : [];

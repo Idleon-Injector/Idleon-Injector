@@ -632,3 +632,29 @@ test("with no row shown, Enable all and Disable all stay usable while a file sav
     assert.equal(hidden.fileBehind(), false);
     assert.equal(enable.attributes.disabled, true, "nothing pending any more");
 });
+
+// Review of #532: the first pick stayed shown until the row's save ended, so a press back to it did nothing.
+test("going back to a pick while the first save runs wins", async () => {
+    picks.sync([{ id: "0:item0", on: true }]);
+    await settle();
+    let open;
+    fake.holdUpdates = new Promise((resolve) => (open = resolve));
+    const press = async (index) => {
+        tagged(picker("pay with"), "button")[index].listeners.click({});
+        await settle(5);
+    };
+    try {
+        await press(1);
+        await press(0);
+        assert.equal(selected(picker("pay with")), "Materials", "the last press shows at once");
+        await press(1);
+    } finally {
+        fake.holdUpdates = null;
+        open();
+    }
+    await settle(30);
+    await ui.inTurn(() => {});
+    await settle(30);
+    assert.equal(selected(picker("pay with")), "Particles");
+    assert.deepEqual(lastUpdate("shops"), [{ id: "0:item0", on: true, payWith: "particles" }]);
+});
