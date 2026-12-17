@@ -118,7 +118,7 @@ test("refusals and errors come back as before", async () => {
 
 test("the cheats command lists every command", async () => {
     const lines = (await run("cheats")).message.split("\n");
-    assert.equal(lines.length, 299);
+    assert.equal(lines.length, 300);
     assert.ok(lines.includes("automation shops (buy switched-on town shop items into the chest with chest coins)"));
     assert.ok(
         lines.includes("automation traps (claim done critter traps with whoever is in play, as the Trapper Drone does)")
