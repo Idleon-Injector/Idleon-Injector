@@ -40,6 +40,7 @@ const ROW_NOTES = {
 // while the item is off, before the switch is flipped.
 const BUY_WARNINGS = {
     50: "Owned here, it gives no cardifiers.",
+    63: "Owned here, it gives no Shells.",
     71: "Owned here, it gives no Omega Balls.",
 };
 

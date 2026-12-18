@@ -1,5 +1,5 @@
-// Account › Event Shop: items whose real buy also gives something once (the game's buy code: 50 the Cardifiers, 71 the
-// Omega Balls from game v146) warn while they're off that owning them here gives nothing; owned, the warning goes.
+// Account › Event Shop: items whose real buy also gives something once (the game's buy code: 50 the Cardifiers,
+// 63 the Menagerie Shell, 71 the Omega Balls from game v146) warn while they're off that owning them here gives nothing; owned, the warning goes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -21,16 +21,17 @@ const byClass = (root, name) => elements(root).filter((node) => classes(node).sp
 const isHidden = (node) =>
     typeof node.attributes.hidden === "function" ? node.attributes.hidden() : node.attributes.hidden;
 
-// 73 items as in game v146, the game's lines for the two with a warning.
+// 73 items as in game v146, the game's lines for the three with a warning.
 const items = Array.from({ length: 73 }, (_, index) => [`Item_${index}_@_Does_thing_${index}`, "10"]);
 items[50] = ["6_Star_Cardifiers_@_Gives_you_EIGHT_usable_6star_cardifiers!", "200"];
+items[63] = ["Menagerie_Shell_@_Instantly_get_+5_Shells_for_the_Luminous_Menagerie", "250"];
 items[71] = ["Omega_Balls_@_Instantly_get_+10_Omega_Balls_for_the_Arcade", "200"];
 game.gga.CustomLists.h.NinjaInfo[39] = items.flat();
 const letters = Array.from({ length: 80 }, (_, index) => String.fromCharCode(0x100 + index));
 game.gga.Number2Letter = letters;
 game.gga.OptionsListAccount[311] = "";
 
-test("the Cardifiers and Omega Balls warn while off, no other item does, and owning one takes its warning away", async () => {
+test("the Cardifiers, Menagerie Shell and Omega Balls warn while off, no other item does, and owning one takes its warning away", async () => {
     const root = (await importRepo("src/ui/pages/account/event-shop/event-shop.js")).default.component();
     const rowOf = (name) =>
         byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]).startsWith(name));
@@ -41,6 +42,7 @@ test("the Cardifiers and Omega Balls warn while off, no other item does, and own
     };
     assert.equal(warningOf("Omega Balls"), "Owned here, it gives no Omega Balls.");
     assert.equal(warningOf("6 Star Cardifiers"), "Owned here, it gives no cardifiers.");
+    assert.equal(warningOf("Menagerie Shell"), "Owned here, it gives no Shells.");
     assert.equal(warningOf("Item 5"), null);
 
     // Owned with its switch: the save lands and the warning goes.
