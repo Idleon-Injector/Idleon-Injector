@@ -36,9 +36,12 @@ const ROW_NOTES = {
     11: "Reenter town to see the 16 new storage slots.",
     16: "Gilded Vote Button adds another 17%, for 30% in all.",
 };
-// The one item whose switch costs something: shown while it's off, before the switch is flipped.
-const CARDIFIER = 50;
-const CARDIFIER_WARNING = "Owned here, it gives no cardifiers and the real buy (eight six-star ones) is gone.";
+// Items whose real buy also gives something once (the game's Event Shop buy code), which owning here doesn't: shown
+// while the item is off, before the switch is flipped.
+const BUY_WARNINGS = {
+    50: "Owned here, it gives no cardifiers.",
+    71: "Owned here, it gives no Omega Balls.",
+};
 
 const readSnapshot = async () => {
     const [rawCatalog, rawCodes, rawOwnership] = await Promise.all([
@@ -111,7 +114,7 @@ const EventShopTab = () => {
                         bonus: () => row.entry.val.effect,
                         name: () => `${row.entry.val.name} · ${row.entry.val.cost.toLocaleString("en-US")} points`,
                         note: ROW_NOTES[index],
-                        warning: index === CARDIFIER ? () => (row.owned.val ? null : CARDIFIER_WARNING) : undefined,
+                        warning: BUY_WARNINGS[index] ? () => (row.owned.val ? null : BUY_WARNINGS[index]) : undefined,
                     }),
                     controls: StateSwitch({
                         checked: () => row.owned.val,
