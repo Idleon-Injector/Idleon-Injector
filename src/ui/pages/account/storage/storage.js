@@ -1,8 +1,8 @@
 /**
  * Account - Storage
  *
- * The inventory bags of the character in play and the storage chests every character shares, each with its slots and a
- * switch. On uses one without the item, off takes it back as if never used, its items moved to free slots (the "bags"
+ * The inventory bags of the picked character (at first the one in play) and the storage chests every character shares,
+ * each with its slots and a switch. On uses one without the item, off takes it back as if never used, its items moved to free slots (the "bags"
  * and "chests" cheats, src/cheats/helpers/storageSlots.js). Use all sits in each tab's tray.
  */
 
@@ -24,6 +24,7 @@ import {
     useWriteStatus,
 } from "../../../components/views/account/accountShared.js";
 import { useSaid } from "../../../components/inPlace.js";
+import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
 
 const { div, span } = van.tags;
 
@@ -42,6 +43,8 @@ const StorageTab = () => {
     // from what the one before it left in the game.
     const inTurn = oneAtATime();
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Storage", busy: inTurn.busy });
+    // Whose bags the rows are, empty before the first read (the one in play). The picker names this one, so it only
+    // moves to a picked character once that character's rows are read.
     const character = van.state("");
     const usedOnAll = useSaid();
     // item -> { entry, failed, node }: a row keeps its node through a read. `failed` is why its last flip did, kept here
@@ -88,10 +91,13 @@ const StorageTab = () => {
         });
     };
 
-    const read = async () => {
-        const status = await readComputed("storage", "status");
+    // `asked`: whose bags to read, the shown character's by default. The game answers with the one in play when the
+    // one asked for is gone.
+    const read = async (asked = character.val) => {
+        const status = await readComputed("storage", "status", [asked]);
         known = true;
         character.val = status.character;
+        selector.setCharacters(status.characters);
         for (const { id } of TABS) {
             const { items } = status[id];
             for (const entry of items) {
@@ -133,8 +139,8 @@ const StorageTab = () => {
         const { entry } = rows.get(item);
         return inTurn(() =>
             useWriteStatus().run(async () => {
-                // A bag goes on the character in play, so it has to be the one the player saw: the command names it,
-                // and the game refuses for another.
+                // A bag goes on the character whose rows the player saw: the command names it. Rows of another one by
+                // now mean the press was for rows that are gone.
                 const own = tabId === "bags" && !entry.val.shared;
                 if (own && owner !== character.val) throw new Error(CHARACTER_CHANGED);
                 // Use all, or a read since the press, can have it as asked already.
@@ -199,19 +205,29 @@ const StorageTab = () => {
     ];
 
     // A read asked for by itself starts over: what an earlier flip said doesn't stay.
-    const readAgain = async () => {
-        await read();
+    const readAgain = async (asked) => {
+        await read(asked);
         for (const { failed } of rows.values()) failed.val = null;
     };
-    const load = () => runLoad(() => inTurn(readAgain));
+    const load = (asked) => runLoad(() => inTurn(() => readAgain(asked)));
+    // Waits, as Refresh does, while a read or change runs: a pick then would read past the rows being switched.
+    const selector = createCharacterSelector({
+        id: "storage-character",
+        selected: character,
+        disabled: () => loading.val || inTurn.busy(),
+        onChange: (event) => {
+            void load(event.target.value);
+        },
+    });
     load();
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container",
         title: "Storage",
-        description: () =>
-            `Inventory bags of ${character.val || "the character in play"}, and the storage chests every character shares. Switching one off moves its items to free slots.`,
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
+        description:
+            "Each character's inventory bags, and the storage chests every character shares. Switching one off moves its items to free slots.",
+        actions: RefreshButton({ onRefresh: () => load(), disabled: () => loading.val || inTurn.busy() }),
+        toolbar: selector.node,
         state: { loading, error },
         loadingText: "Reading storage",
         errorTitle: "Couldn't read storage",
