@@ -3701,7 +3701,7 @@
     },
     "605": {
         "name": "Pet Bonus Token 1",
-        "description": "1 once a monster has dropped your first Pet Bonus Token. Counts as one of the two tokens (slot 615 is the other).",
+        "description": "1 once a monster has dropped your first Pet Bonus Token. Counts as one of the three tokens (slots 615 and 674 are the others).",
         "type": "number",
         "verified": true
     },
@@ -3761,7 +3761,7 @@
     },
     "615": {
         "name": "Pet Bonus Token 2",
-        "description": "1 = you own the second Pet Bonus Token. The game only reads it; nothing in the game sets it.",
+        "description": "1 = you own the second Pet Bonus Token. The game only reads it; nothing in the game sets it. One of the three tokens (slots 605 and 674 are the others).",
         "type": "number",
         "verified": true
     },
@@ -4085,7 +4085,7 @@
     },
     "669": {
         "name": "Cape Vine - Golden Vine Milestones",
-        "description": "Golden Vines earned at Cathie's Cape Vine. The next one needs class level 1000 + 500 x this. Golden Vines owned = 1 + this, plus 3 with the Cape Vine bundle.",
+        "description": "Golden Vines earned at Cathie's Cape Vine. The next one needs class level 1000 + 500 x this. Golden Vines owned = 1 + this, plus 3 with the Cape Vine bundle and 1 with the Event Shop's Golden Vine.",
         "type": "number",
         "verified": true
     },
@@ -4098,6 +4098,24 @@
     "671": {
         "name": "Celestial Skulls - Crystal Skulls found",
         "description": "Crystal Skulls (item Quest121) found toward the next Celestial Skull. The next skull needs 1 + skulls + 2 x (skulls / 10, rounded down) of them; the drop chance scales with Drop Rate. Claiming a Celestial Skull resets this to 0.",
+        "type": "number",
+        "verified": true
+    },
+    "672": {
+        "name": "Event - Lucky Candle Drops Left Today",
+        "description": "Lucky Candles (item Quest111) monsters can still drop today while you already hold one. Set to 100 at the daily reset; each candle that drops takes 1. With no candle in your inventory one drops anyway. Candles drop only for characters at level 15 or higher.",
+        "type": "number",
+        "verified": true
+    },
+    "673": {
+        "name": "Guppy - Omega Balls Given",
+        "description": "Omega Balls the Guppy pet has given, checked when the Arcade opens: 1 once it gave 10 (Guppy owned), 2 once it gave 10 more (Guppy at Pets+), 20 in all.",
+        "type": "number",
+        "verified": true
+    },
+    "674": {
+        "name": "Pet Bonus Token 3",
+        "description": "1 once the Daily Gifts calendar reaches day 10 (10 days claimed in all, not in a row). The game sets it when the gift menu shows the calendar's reward list. One of the three tokens (slots 605 and 615 are the others).",
         "type": "number",
         "verified": true
     }
