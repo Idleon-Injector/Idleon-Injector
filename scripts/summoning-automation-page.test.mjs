@@ -2,7 +2,8 @@
 // doing while the automation runs (beside its name), its saving % and its upgrades (level, next cost, a stop-at, "Save
 // for it", a switch). A
 // change saves cheatConfig.automation.summoning (a plain list) or that colour's place in summoningSaving; switching an
-// upgrade on switches Summoning on; the tab reads the game again after every save.
+// upgrade on switches Summoning on; the tab reads the game again after every save. Its Settings hold Summoning
+// Autoplay's switch and Endless option too.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -101,4 +102,25 @@ test("Enable all switches every upgrade on in one save; Disable all asks in the 
     assert.equal(sent("summoning").filter(({ on }) => on).length, byClass(tab, "automation-pick").length);
     await kit.askAndConfirm(tab, "Disable all", `Disable ${sent("summoning").length} summoning upgrades?`);
     assert.ok(sent("summoning").every(({ on }) => !on));
+});
+
+test("Settings: Summoning Autoplay has its own switch, beside Summoning's", async () => {
+    assert.equal(status(tab, "Summoning Autoplay"), "Off");
+    await kit.flip(pick("Summoning Autoplay"), true);
+    assert.equal(kit.running("automation summonplay"), true);
+    await until(() => status(tab, "Summoning Autoplay") !== "Off", "its status to follow");
+    await kit.flip(pick("Summoning Autoplay"), false);
+    assert.equal(kit.running("automation summonplay"), false);
+    await until(() => status(tab, "Summoning Autoplay") === "Off", "the switch to go off");
+});
+
+test("Settings: Keep playing Endless saves summonPlayEndless, on and off", async () => {
+    const row = pick("Keep playing Endless");
+    assert.equal(kit.checkbox(row).attributes.checked, false, "off by default");
+    await kit.flip(row, true);
+    await until(() => sent("summonPlayEndless") === true, "the save");
+    await until(() => kit.checkbox(row).attributes.checked === true, "the switch to show the game's value");
+    await kit.flip(row, false);
+    await until(() => sent("summonPlayEndless") === false, "the save");
+    await until(() => kit.checkbox(row).attributes.checked === false, "the switch to go off");
 });

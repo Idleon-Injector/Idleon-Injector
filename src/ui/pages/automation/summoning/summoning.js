@@ -1,11 +1,13 @@
 /**
  * Automation › Summoning: which summoning board upgrades the summoning automation buys. Each essence colour
  * has its own group in the list: what it owns and what it is doing while the automation runs, its saving %, and its
- * upgrades, each with a stop-at level, "Save for it" and a switch.
+ * upgrades, each with a stop-at level, "Save for it" and a switch. Its Settings also hold Summoning Autoplay's switch
+ * ("automation summonplay") and its Endless option.
  *
  * Reads readComputed("automation", "summoning") ({ waiting, essences, upgrades }) and saves
  * cheatConfig.automation.summoning (one { id, on, stopAt, save } per upgrade) and
- * cheatConfig.automation.summoningSaving (one % per colour, in the order below).
+ * cheatConfig.automation.summoningSaving (one % per colour, in the order below), and
+ * cheatConfig.automation.summonPlayEndless (true or false).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -30,10 +32,12 @@ import {
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 
 const { div, span } = van.tags;
 
 const CHEAT = "automation summoning";
+const PLAY_CHEAT = "automation summonplay";
 // The game's essence colours in Summon[2] order, which is also the order of summoningSaving.
 const ESSENCES = ["white", "green", "yellow", "blue", "purple", "red", "cyan", "teal"];
 const title = (colour) => `${colour[0].toUpperCase()}${colour.slice(1)}`;
@@ -65,12 +69,13 @@ const SummoningAutomationTab = () => {
 
     const tab = useAutomationTab({
         label: "Summoning automation",
-        cheats: [CHEAT],
+        cheats: [CHEAT, PLAY_CHEAT],
         switchColumn: COLUMNS.on,
         read: async (automation) => {
             const data = await readComputed("automation", "summoning");
             picks.sync(automation.summoning);
             saving.sync(automation.summoningSaving);
+            endless.sync(automation.summonPlayEndless);
             // The rows read these states as they are made, so they hold the game's entries first.
             for (const upgrade of data.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
             ESSENCES.forEach((_, colour) => {
@@ -107,6 +112,8 @@ const SummoningAutomationTab = () => {
     // for changes with every pick, so the tab reads the game again after every save.
     const picks = createAutomationPicks("summoning", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("summoningSaving", { afterSave: tab.afterSave });
+    const endless = createAutomationSetting("summonPlayEndless", { afterSave: tab.afterSave });
+    const endlessField = endless.get();
 
     // What colour i is doing while the automation runs: paused, nothing on, saving for its goal, or buying.
     const statusLine = (i) => {
@@ -134,7 +141,8 @@ const SummoningAutomationTab = () => {
     return AutomationPage({
         title: "Summoning",
         page: "automation.summoning",
-        description: "Buys switched-on upgrades with essence, each colour on its own. Pauses while the board is open.",
+        description:
+            "Buys switched-on upgrades with essence, each colour on its own. Pauses while the board is open. Summoning Autoplay plays the battle you pick.",
         columns: COLUMNS,
         bulk,
         state: { loading: tab.loading, error: tab.error },
@@ -143,7 +151,26 @@ const SummoningAutomationTab = () => {
         notices: Said({ said: tab.waiting.over(bulk.said), className: "said--line" }),
         what: "summoning",
         body: [
-            AccountSection({ title: "Settings", body: tab.switches }),
+            AccountSection({
+                title: "Settings",
+                body: [
+                    tab.switches,
+                    AccountToggleRow({
+                        words: ["On", "Off"],
+                        info: div(
+                            { class: "account-row__name-group" },
+                            span({ class: "account-row__name" }, "Keep playing Endless"),
+                            div(
+                                { class: "automation-pick__detail" },
+                                "Autoplay goes on until the attempts run out: the next wave after a win, the same one after a loss"
+                            )
+                        ),
+                        name: "Keep playing Endless",
+                        checked: () => Boolean(endlessField.value.val),
+                        write: (next) => endless.set(null, next, tab.waiting.onLate),
+                    }),
+                ],
+            }),
             COLUMNS.head("Upgrade"),
             ...ESSENCES.map((colour, i) =>
                 AccountSection({
@@ -174,6 +201,17 @@ export default definePage({
     world: "automation",
     system: "Summoning",
     description: "Summoning upgrades bought with essence by the summoning automation, each colour on its own.",
-    keywords: ["Autobuy", "Auto buy", "Summoning Upgrades", "Familiar", "Stop at", "Save for it", "Priority"],
+    keywords: [
+        "Autobuy",
+        "Auto buy",
+        "Summoning Upgrades",
+        "Familiar",
+        "Stop at",
+        "Save for it",
+        "Priority",
+        "Summoning Autoplay",
+        "Autoplay",
+        "Endless",
+    ],
     component: SummoningAutomationTab,
 });
