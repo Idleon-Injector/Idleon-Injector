@@ -153,7 +153,8 @@ defineCheat({
         arcadespeed: {
             default: 5,
             short: "Arcade speed",
-            description: "Arcade: how many times faster the balls move, 1 (the game's own speed) to 20",
+            description:
+                "Arcade: how many times faster the balls and the bonus round run, 1 (the game's own speed) to 20",
         },
     },
 });

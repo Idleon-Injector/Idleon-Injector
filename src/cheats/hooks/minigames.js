@@ -21,7 +21,8 @@
  *
  * Also here, because it hooks Poing's method: wide nogamingpop (ActorEvents_577) - hides the gaming popups.
  * And w5 instantnuggets (ActorEvents_577 and runLater) - the shovel's nugget rolls all at once.
- * And w2 arcadespeed (ActorEvents_510) - the arcade's balls move several steps a frame.
+ * And w2 arcadespeed (ActorEvents_510, runLater and image tweens) - the arcade's balls move several steps a frame,
+ *   and the way into and out of its bonus round gets as many times shorter.
  * And wide mtx (ActorEvents_670, beside the event hooks) - extra event plays cost no gems.
  */
 
@@ -632,6 +633,7 @@ defineHook({ id: "minigame", target: () => events(741).prototype, method: "_even
 
 const ARCADE_MENU = 35;
 const MAX_SPEED = 20;
+const arcadeSpeed = () => Math.max(1, Math.min(Number(cheatConfig.w2.arcadespeed) || 1, MAX_SPEED));
 
 // _event_Pachi moves every ball, launch and bonus-round drop one fixed step, so running it again is the same play with
 // the same odds, only sooner. _GenINFO[29] is 1 while the bonus die rolls: that keeps its speed, or its faces change
@@ -642,7 +644,43 @@ defineHook(
     function (callOriginal) {
         callOriginal();
         if (!cheatState.w2.arcadespeed || gga.MenuType2 !== ARCADE_MENU || this._GenINFO[29] === 1) return;
-        const steps = Math.min(cheatConfig.w2.arcadespeed, MAX_SPEED);
-        for (let step = 1; step < steps; step++) callOriginal();
+        for (let step = 1; step < arcadeSpeed(); step++) callOriginal();
+    }
+);
+
+// The way into the bonus round (the die stopping, then Lava's ball pit sliding in) and back out are timers and image
+// tweens on the arcade's actor, not steps. They get shorter by the same speed while the die stops (_GenINFO[29] is 2)
+// or the bonus round runs (_GenINFO[30] is 1 to 4). The die's face and every reward are set before these start, and
+// timers and tweens shrink together, so they keep their order.
+const arcadeTransition = (actor) => {
+    if (!cheatState.w2.arcadespeed || gga.MenuType2 !== ARCADE_MENU || actor !== gga.PixelHelperActor[21]) return false;
+    const info = actor.behaviors.getBehavior("ActorEvents_510")._GenINFO;
+    return info[29] === 2 || info[30] > 0;
+};
+
+// Around: the timer's delay is an argument, so it must change before the game schedules it.
+defineHook(
+    { id: "w2.arcadespeed", target: () => behavior, method: "runLater", around: true },
+    (callOriginal, ...args) => {
+        if (arcadeTransition(args[2])) args[0] /= arcadeSpeed();
+        return callOriginal(args);
+    }
+);
+
+// Around: the fade's length is an argument.
+defineHook(
+    { id: "w2.arcadespeed", target: () => behavior, method: "fadeImageTo", around: true },
+    (callOriginal, ...args) => {
+        if (arcadeTransition(args[0].parent)) args[2] /= arcadeSpeed();
+        return callOriginal(args);
+    }
+);
+
+// Around: the move's length is an argument. moveImageBy moves through moveImageTo, so this covers both.
+defineHook(
+    { id: "w2.arcadespeed", target: () => behavior, method: "moveImageTo", around: true },
+    (callOriginal, ...args) => {
+        if (arcadeTransition(args[0].parent)) args[3] /= arcadeSpeed();
+        return callOriginal(args);
     }
 );

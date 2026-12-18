@@ -164,7 +164,8 @@ export const configDescriptions = {
     "cheatConfig.w2.alchemy.LiquidCap": "Alchemy: Liquid storage capacity",
     "cheatConfig.w2.alchemy.LiquidHRrate": "Alchemy: Liquid generation speed",
     "cheatConfig.w2.alchemy.sigilspeed": "Alchemy: Sigil research speed",
-    "cheatConfig.w2.arcadespeed": "Arcade: how many times faster the balls move, 1 (the game's own speed) to 20",
+    "cheatConfig.w2.arcadespeed":
+        "Arcade: how many times faster the balls and the bonus round run, 1 (the game's own speed) to 20",
     "cheatConfig.w3.buildspd": "Construction: Building speed",
     "cheatConfig.w3.WorshipSpeed": "Worship: Charge generation speed",
     "cheatConfig.w3.towerdamage": "Tower Defense: Tower damage",
