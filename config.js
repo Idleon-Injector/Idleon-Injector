@@ -162,7 +162,7 @@ exports.cheatConfig = {
             LiquidHRrate: (t) => t * 4, // Alchemy: Liquid generation speed
             sigilspeed: (t) => t * 10, // Alchemy: Sigil research speed
         },
-        arcadespeed: 5, // Arcade: how many times faster the balls move, 1 (the game's own speed) to 20
+        arcadespeed: 5, // Arcade: how many times faster the balls and the bonus round run, 1 (the game's own speed) to 20
     },
     w3: {
         buildspd: (t) => t * 10, // Construction: Building speed

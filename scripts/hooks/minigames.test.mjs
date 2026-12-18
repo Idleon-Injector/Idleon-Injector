@@ -98,6 +98,11 @@ const new741 = gameClass(741, [
     "_customEvent_sushistuff",
 ]);
 
+// The game's timers and image tweens, recorded: w2 arcadespeed changes their lengths on the way to them.
+const timed = [];
+for (const name of ["runLater", "fadeImageTo", "moveImageTo"])
+    context["com.stencyl.behavior.Script"][name] = (...args) => timed.push(args);
+
 const { setup } = await importRepo("src/cheats/core/setup.js");
 const { hookFailures } = await setup.call(context);
 const minigame = cheatState.minigame;
@@ -211,6 +216,54 @@ test("w2 arcadespeed: the arcade takes the configured steps a frame, the rolling
     cheatState.w2.arcadespeed = false;
     cheatConfig.w2.arcadespeed = 5;
     gga.MenuType2 = MenuType2;
+});
+
+test("w2 arcadespeed: the way into and out of the bonus round gets as many times shorter, nothing else", () => {
+    const behavior = context["com.stencyl.behavior.Script"];
+    const arcade = { _GenINFO: indexes(140) };
+    const actor = { behaviors: { getBehavior: (name) => name === "ActorEvents_510" && arcade } };
+    const { MenuType2, PixelHelperActor } = gga;
+    gga.PixelHelperActor = { 21: actor };
+    // [timer delay in ms, fade length in s, move length in s], as the game would schedule them.
+    const lengths = ({ die = 0, round = 0, on = true, menu = 35, speed = 5, owner = actor } = {}) => {
+        Object.assign(arcade._GenINFO, { 29: die, 30: round });
+        cheatState.w2.arcadespeed = on;
+        cheatConfig.w2.arcadespeed = speed;
+        gga.MenuType2 = menu;
+        timed.length = 0;
+        behavior.runLater(2000, () => {}, owner);
+        behavior.fadeImageTo({ parent: owner }, 0, 0.6, "linear");
+        behavior.moveImageTo({ parent: owner }, 0, 10, 0.5, "linear");
+        return [timed[0][0], timed[1][2], timed[2][3]].map((length) => +length.toFixed(4));
+    };
+    const game = [2000, 0.6, 0.5];
+
+    assert.deepEqual(lengths({ die: 2 }), [400, 0.12, 0.1], "the die stopping");
+    for (const round of [1, 2, 3, 4])
+        assert.deepEqual(lengths({ round }), [400, 0.12, 0.1], `bonus round step ${round}`);
+    assert.deepEqual(lengths({ round: 3, speed: 20 }), [100, 0.03, 0.025]);
+    assert.deepEqual(lengths({ round: 3, speed: 1e9 }), [100, 0.03, 0.025], "20 at most");
+    assert.deepEqual(lengths(), game, "the arcade between rounds: the balls already run faster");
+    assert.deepEqual(lengths({ die: 1 }), game, "the die rolling");
+    assert.deepEqual(lengths({ die: 0.5 }), game, "the die waiting to be clicked");
+    assert.deepEqual(lengths({ round: 3, on: false }), game, "off");
+    assert.deepEqual(lengths({ round: 3, menu: 0 }), game, "with the arcade closed");
+    assert.deepEqual(lengths({ round: 3, owner: {} }), game, "another actor's timers and images");
+    for (const speed of [1, 0, NaN, null])
+        assert.deepEqual(lengths({ round: 3, speed }), game, `${speed} is normal speed`);
+
+    // The arcade open with its slot empty: a timer without an actor and an image without a parent still run as set.
+    lengths({ round: 3 });
+    gga.PixelHelperActor = {};
+    timed.length = 0;
+    behavior.runLater(2000, () => {});
+    behavior.fadeImageTo({}, 0, 0.6, "linear");
+    behavior.moveImageTo({}, 0, 10, 0.5, "linear");
+    assert.deepEqual([timed[0][0], timed[1][2], timed[2][3]], game, "no actor: the game's own lengths");
+
+    cheatState.w2.arcadespeed = false;
+    cheatConfig.w2.arcadespeed = 5;
+    Object.assign(gga, { MenuType2, PixelHelperActor });
 });
 
 test("scratch and wisdom: every zone is revealed and insta matches never run out", () => {
