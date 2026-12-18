@@ -1,7 +1,7 @@
 /**
  * Inventory bags and storage chests: use one without the item, or switch it off again (#527, see
- * helpers/storageSlots.js). Both commands have the same four: all, on, off and status. Account > Storage puts the
- * character it shows after a bag (`bags on InvBag5 Name`), so a bag never lands on another one.
+ * helpers/storageSlots.js). Both commands have the same four: all, on, off and status. A bag is the character in play's,
+ * or the one named after it (`bags on InvBag5 Name`): Account > Storage names the character it shows.
  */
 
 import { defineCheat } from "../core/registration.js";
@@ -30,8 +30,9 @@ for (const { name, one, example, all } of STORAGE) {
         if (!item) throw new Error(`Say which ${one}, like ${name} ${command} ${example}`);
         return [item, character.join(" ") || undefined];
     };
-    const sizeNow = () => {
-        const { size, uncapped = size } = storageStatus()[name];
+    // `character`: whose inventory, the one in play when not given.
+    const sizeNow = (character) => {
+        const { size, uncapped = size } = storageStatus(character)[name];
         const where = name === "bags" ? "Inventory" : "Chest";
         return `${where}: ${slotCount(size)}${uncapped > size ? ` (${uncapped} without the game's cap)` : ""}.`;
     };
@@ -52,17 +53,25 @@ for (const { name, one, example, all } of STORAGE) {
             },
             {
                 name: "on",
-                message: `Use one ${one}. Usage: ${name} on [${one}]`,
+                message: `Use one ${one}. Usage: ${name} on [${one}]${name === "bags" ? " [character]" : ""}`,
                 needsParam: true,
                 suggestions: suggestions("on"),
-                fn: (params) => `${useStorageItem(name, ...itemOf(params, "on"))} used. ${sizeNow()}`,
+                fn: (params) => {
+                    const [item, character] = itemOf(params, "on");
+                    return `${useStorageItem(name, item, character)} used. ${sizeNow(character)}`;
+                },
             },
             {
                 name: "off",
-                message: `Un-use one ${one}. Its items move to free slots. Usage: ${name} off [${one}]`,
+                message: `Un-use one ${one}. Its items move to free slots. Usage: ${name} off [${one}]${
+                    name === "bags" ? " [character]" : ""
+                }`,
                 needsParam: true,
                 suggestions: suggestions("off"),
-                fn: (params) => `${dropStorageItem(name, ...itemOf(params, "off"))} switched off. ${sizeNow()}`,
+                fn: (params) => {
+                    const [item, character] = itemOf(params, "off");
+                    return `${dropStorageItem(name, item, character)} switched off. ${sizeNow(character)}`;
+                },
             },
             {
                 name: "status",
