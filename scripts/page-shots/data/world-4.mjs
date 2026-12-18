@@ -50,6 +50,8 @@ const computed = {
         CookingMealBonusMultioo: 1.5,
     },
     _customBlock_Summoning: { RibbonBonus: 1.2 },
+    // Golden Vines: 1 + OptionsListAccount[669] (2) + 3 for ban_o + 1 Event Shop item (69).
+    _customBlock_Stuff2: { GoldCapeVinesOwned: 7 },
 };
 
 export default () => ({
