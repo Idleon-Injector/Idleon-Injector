@@ -165,7 +165,8 @@ function bagStays(id, name) {
         return "Bought in the gem shop. The game adds it back.";
     const first = gga.GetPlayersUsernames[0];
     const merit = id in MERIT_BAGS && Number(gga.Tasks[2][0][0]) >= MERIT_BAGS[id];
-    if (merit && first !== name && id in gga.PlayerDATABASE.h[first].h.InvBagsUsed.h)
+    // The first one's live bags: in play, PlayerDATABASE holds an old copy.
+    if (merit && first !== name && id in ownBags(first).h)
         return `A merit gives it to everyone while ${first} has it. Switch it off there first.`;
     return null;
 }

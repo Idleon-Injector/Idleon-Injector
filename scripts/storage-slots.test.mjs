@@ -345,6 +345,19 @@ test("storage: a bag the game would give back stays on and says why", (t) => {
     assert.equal(gga.InvBagsUsed.h[7], undefined);
 });
 
+test("storage: with the first character in play, the merit check reads its live bags, not PlayerDATABASE's copy", (t) => {
+    account(t, { First: { bags: { 7: 2 } }, Last: { bags: { 7: 2 } }, merit: 5 });
+    gga.UserInfo[0] = "First";
+    gga.InvBagsUsed = map({}); // the live map: switched off this session
+    const free = storageStatus("Last").bags.items.find((bag) => bag.item === "InvBag8");
+    assert.equal(free.stays, null, "the old copy still has it, the live map doesn't");
+    gga.InvBagsUsed = map({ 7: 2 });
+    saved("First").InvBagsUsed = map({}); // and the other way round
+    const merit = "A merit gives it to everyone while First has it. Switch it off there first.";
+    assert.equal(storageStatus("Last").bags.items.find((bag) => bag.item === "InvBag8").stays, merit);
+    assert.throws(() => dropStorageItem("bags", "InvBag8", "Last"), { message: merit });
+});
+
 test("storage: at character select everything says there's no character", (t) => {
     account(t, { Me: { bags: { 0: 1 } } });
     bEngine.scene.name = "PlayerSelect";
