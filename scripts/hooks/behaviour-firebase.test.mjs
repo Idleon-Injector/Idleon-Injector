@@ -164,7 +164,7 @@ test("pet tokens: the token sources and the blacklist come from the game's code 
         events(577).prototype.init = gameInit;
         Object.assign(gga.OptionsListAccount, { 605: 1, 615: 0, 674: 0 });
         const tokens = getPetTokens();
-        assert.deepEqual(tokens.missing, [615, 674], "each source the account lacks, so Grant missing token shows");
+        assert.deepEqual(tokens.missing, [615, 674], "each source the account lacks, so Grant missing tokens shows");
         assert.deepEqual(tokens.blacklist, [11, 150, 151, 152, 164, 165, 166]);
         Object.assign(gga.OptionsListAccount, { 615: 1, 674: 1 });
         assert.deepEqual(getPetTokens().missing, [], "all three owned");

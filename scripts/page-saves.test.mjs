@@ -221,7 +221,7 @@ const grantFixture = () => {
     getGameContext()["scripts.ActorEvents_579"] = { _customBlock_Stuff2: stuff2 };
 };
 const grantButton = (root) =>
-    elements(root).find((node) => node.nodeName === "button" && text(node) === "Grant missing token");
+    elements(root).find((node) => node.nodeName === "button" && text(node) === "Grant missing tokens");
 
 test("pets.js: granting the missing tokens writes every source in one batch", async () => {
     grantFixture();
