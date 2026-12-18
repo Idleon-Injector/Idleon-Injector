@@ -133,6 +133,16 @@ export default definePage({
     world: "account",
     system: "Daily Gifts",
     description: "Which gift codes are redeemed.",
-    keywords: ["Gift codes", "Codes", "Redeem", "Giftbox", "DOGGIEFTW", "DIGDUGWOW", "IREADGOOD", "GRIFFYBIT"],
+    keywords: [
+        "Gift codes",
+        "Codes",
+        "Redeem",
+        "Giftbox",
+        "DOGGIEFTW",
+        "DIGDUGWOW",
+        "IREADGOOD",
+        "GRIFFYBIT",
+        "MERRYXMAS",
+    ],
     component: DailyGiftsTab,
 });
