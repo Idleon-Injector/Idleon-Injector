@@ -653,7 +653,8 @@ defineHook(
 // or the bonus round runs (_GenINFO[30] is 1 to 4). The die's face and every reward are set before these start, and
 // timers and tweens shrink together, so they keep their order.
 const arcadeTransition = (actor) => {
-    if (!cheatState.w2.arcadespeed || gga.MenuType2 !== ARCADE_MENU || actor !== gga.PixelHelperActor[21]) return false;
+    if (!actor || !cheatState.w2.arcadespeed || gga.MenuType2 !== ARCADE_MENU || actor !== gga.PixelHelperActor[21])
+        return false;
     const info = actor.behaviors.getBehavior("ActorEvents_510")._GenINFO;
     return info[29] === 2 || info[30] > 0;
 };

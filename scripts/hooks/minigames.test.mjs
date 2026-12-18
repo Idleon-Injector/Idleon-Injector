@@ -252,6 +252,15 @@ test("w2 arcadespeed: the way into and out of the bonus round gets as many times
     for (const speed of [1, 0, NaN, null])
         assert.deepEqual(lengths({ round: 3, speed }), game, `${speed} is normal speed`);
 
+    // The arcade open with its slot empty: a timer without an actor and an image without a parent still run as set.
+    lengths({ round: 3 });
+    gga.PixelHelperActor = {};
+    timed.length = 0;
+    behavior.runLater(2000, () => {});
+    behavior.fadeImageTo({}, 0, 0.6, "linear");
+    behavior.moveImageTo({}, 0, 10, 0.5, "linear");
+    assert.deepEqual([timed[0][0], timed[1][2], timed[2][3]], game, "no actor: the game's own lengths");
+
     cheatState.w2.arcadespeed = false;
     cheatConfig.w2.arcadespeed = 5;
     Object.assign(gga, { MenuType2, PixelHelperActor });

@@ -34,7 +34,7 @@ const PATTERNS = [
         (n, m) => `scripts.ActorEvents_${n}.${m}`,
     ],
     // Not inside a longer dotted name: "com.stencyl.behavior.Script" is a class name, not a behavior.
-    ["behavior", /(?<![.\w$])behavior\.(\w+)/g],
+    ["behavior", /(?<![.\w$])behavior\s*\.(\w+)/g],
     ["firebase", /(?<![.\w$])firebase\.(\w+)/g],
     ["clist", /\bcList\.(\w+)/g],
     ["clist", /\breadCList\(\s*["'`](\w+)/g],
