@@ -1,4 +1,4 @@
-// Account › Storage on the fake game: a switch per inventory bag (the character in play's) and storage chest (shared),
+// Account › Storage on the fake game: a switch per inventory bag (the picked character's) and storage chest (shared),
 // running the real "bags" and "chests" commands, and Use all in each tab's tray.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -49,6 +49,21 @@ const useAll = (root, index) => elements(toolsOf(root, index)).find((node) => no
 const noteBeside = (root, index) => text(byClass(toolsOf(root, index), "tabbed-list__tools-note")[0]);
 const press = (button) => shows(button.listeners.click({ preventDefault() {}, currentTarget: button }));
 const refresh = (root) => elements(root).find((node) => node.nodeName === "button" && text(node) === "Refresh");
+const opener = (root) => byClass(root, "character-picker__opener")[0];
+const pick = async (root, name) => {
+    await press(opener(root));
+    await press(
+        byClass(root, "pick-in-place__option").find(
+            (node) => text(byClass(node, "pick-in-place__option-label")[0]) === name
+        )
+    );
+};
+// Mine again, once the page shows them.
+const pickBack = async (root) => {
+    await pick(root, ME);
+    await until(() => isOn(rowOf(root, "InvBag6")) && !inTurnBusy(root), "my bags to show");
+};
+const inTurnBusy = (root) => refresh(root).attributes.disabled === true;
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) => classes(node).includes("is-hidden-until-ready"));
 
@@ -102,8 +117,9 @@ test("each bag and chest is a row with its slots and a switch; the tray counts t
     await openTab(root, "Bags");
     assert.match(
         text(byClass(root, "account-tab-header__desc")[0]),
-        new RegExp(`^Inventory bags of ${ME}, and the storage chests every character shares\\.`)
+        /^Each character's inventory bags, and the storage chests every character shares\./
     );
+    assert.equal(text(opener(root)), ME, "the one in play at first");
 });
 
 test("a bag switches on and off for the character in play only, with its slots", async () => {
@@ -252,17 +268,21 @@ const playOther = (t) => {
     gga.InvBagsUsed = gga.PlayerDATABASE.h[OTHER].h.InvBagsUsed;
 };
 
-test("another character in play: a bag flipped on the rows shown goes on that character; then theirs show", async (t) => {
-    t.after(() => delete bagsOf(ME)[7]);
+test("another character in play: the bag shown still switches for the character shown, and Refresh keeps them", async (t) => {
+    const row = rowOf(root, "InvBag8");
     playOther(t);
-    await flip(rowOf(root, "InvBag8"), true);
+    await flip(row, true);
+    assert.deepEqual([isOn(row), wordsOf(row)], [true, "Used"]);
     assert.deepEqual([7 in bagsOf(ME), 7 in bagsOf(OTHER)], [true, false], "my saved bags, not the one in play's");
-    await until(() => !isOn(rowOf(root, "InvBag6")), "the other character's bags");
-    assert.match(text(byClass(root, "account-tab-header__desc")[0]), new RegExp(`^Inventory bags of ${OTHER},`));
+    await press(refresh(root));
+    await until(() => pageRead(root), "Refresh");
+    assert.deepEqual([text(opener(root)), isOn(rowOf(root, "InvBag6"))], [ME, true], "still mine");
+    await flip(rowOf(root, "InvBag8"), false);
+    assert.equal(7 in bagsOf(ME), false);
 });
 
 test("the character in play changes just before the game runs a flip: it still goes on the character shown", async (t) => {
-    t.after(() => delete bagsOf(ME)[7]);
+    const row = rowOf(root, "InvBag8");
     const run = game.page.cheat;
     t.after(() => (game.page.cheat = run));
     game.page.cheat = (...args) => {
@@ -270,8 +290,43 @@ test("the character in play changes just before the game runs a flip: it still g
         game.page.cheat = run;
         return run(...args);
     };
-    await flip(rowOf(root, "InvBag8"), true);
+    await flip(row, true);
     assert.deepEqual([7 in bagsOf(ME), 7 in bagsOf(OTHER)], [true, false]);
+    assert.deepEqual([wordsOf(row), isOn(row)], ["Used", true]);
+    await flip(row, false);
+});
+
+test("another character picked: their bags show, and a switch changes theirs only, its items kept", async (t) => {
+    t.after(() => pickBack(root));
+    await pick(root, OTHER);
+    await until(() => text(opener(root)) === OTHER && !isOn(rowOf(root, "InvBag6")), "their bags");
+    assert.equal(isOn(rowOf(root, "InvBag4")), true, "the four bags they use");
+    assert.equal(tray(root), "All 30 bags · 6 used · 29 inventory slots");
+    ran.length = 0;
+    const row = rowOf(root, "InvBag4");
+    await flip(row, false);
+    assert.deepEqual(ran, [`bags off InvBag4 ${OTHER}`]);
+    assert.deepEqual([isOn(row), 3 in bagsOf(OTHER), 3 in gga.InvBagsUsed.h], [false, false, true]);
+    assert.equal(tray(root), "All 30 bags · 5 used · 27 inventory slots");
+    await flip(row, true);
+    assert.deepEqual([isOn(row), bagsOf(OTHER)[3]], [true, "2"]);
+});
+
+test("a flip pressed on one character's rows, run once another's show, changes nothing and says so", async (t) => {
+    t.after(() => pickBack(root));
+    const held = holdRequests(
+        t,
+        (url, options) => url.includes("computed/read") && options.body.includes("storage") && held.count === 0
+    );
+    const row = rowOf(root, "InvBag8");
+    await pick(root, OTHER);
+    await until(() => held.count === 1, "the read for them to leave");
+    const bag = flip(row, true);
+    held.release();
+    await bag;
+    assert.equal(text(opener(root)), OTHER);
+    assert.equal(wordsOf(rowOf(root, "InvBag8")), "Character changed. Refresh.", "said on the row now shown");
+    assert.deepEqual([7 in bagsOf(OTHER), 7 in bagsOf(ME)], [false, false]);
 });
 
 test("a flip without an answer isn't called done because the next character has that bag", async (t) => {
@@ -315,7 +370,7 @@ test("a shared bag refused after the character changed says why on the row now s
     await until(() => wordsOf(rowOf(root, "InvBag112")) === "Used", "Refresh to take the old reason away");
 });
 
-test("a bag flipped while a chest saves, the character changed: the bag says why, though its row was replaced", async (t) => {
+test("a bag flipped while a chest saves, the character in play changed: both land", async (t) => {
     const held = holdRequests(t, (url) => url.includes("/toggle") && held.count === 0);
     const chest = flip(rowOf(root, "InvStorage42"), true);
     await until(() => held.count === 1, "the chest's command to leave");
@@ -324,9 +379,9 @@ test("a bag flipped while a chest saves, the character changed: the bag says why
     held.release();
     await Promise.all([chest, bag]);
     assert.equal(isOn(rowOf(root, "InvStorage42")), true);
-    assert.equal(wordsOf(rowOf(root, "InvBag8")), "Character changed. Refresh.");
-    assert.deepEqual([7 in bagsOf(OTHER), 7 in bagsOf(ME)], [false, false]);
+    assert.deepEqual([isOn(rowOf(root, "InvBag8")), 7 in bagsOf(OTHER), 7 in bagsOf(ME)], [true, false, true]);
     await flip(rowOf(root, "InvStorage42"), false);
+    await flip(rowOf(root, "InvBag8"), false);
 });
 
 // The next command's read fails, `lost` the command's own answer too (it lands all the same).
