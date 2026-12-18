@@ -252,21 +252,17 @@ const playOther = (t) => {
     gga.InvBagsUsed = gga.PlayerDATABASE.h[OTHER].h.InvBagsUsed;
 };
 
-test("another character in play: a bag isn't switched, and Refresh shows theirs", async (t) => {
-    const row = rowOf(root, "InvBag8");
+test("another character in play: a bag flipped on the rows shown goes on that character; then theirs show", async (t) => {
+    t.after(() => delete bagsOf(ME)[7]);
     playOther(t);
-    await flip(row, true);
-    assert.equal(wordsOf(row), "Character changed. Refresh.");
-    assert.equal(7 in bagsOf(OTHER), false, "the other character's bag is left alone");
-    assert.equal(isOn(rowOf(root, "InvBag6")), true);
-    await press(refresh(root));
+    await flip(rowOf(root, "InvBag8"), true);
+    assert.deepEqual([7 in bagsOf(ME), 7 in bagsOf(OTHER)], [true, false], "my saved bags, not the one in play's");
     await until(() => !isOn(rowOf(root, "InvBag6")), "the other character's bags");
     assert.match(text(byClass(root, "account-tab-header__desc")[0]), new RegExp(`^Inventory bags of ${OTHER},`));
-    assert.equal(wordsOf(rowOf(root, "InvBag8")), "", "the failure was about the other rows");
 });
 
-test("the character changes just before the game runs a flip: the game refuses it", async (t) => {
-    const row = rowOf(root, "InvBag8");
+test("the character in play changes just before the game runs a flip: it still goes on the character shown", async (t) => {
+    t.after(() => delete bagsOf(ME)[7]);
     const run = game.page.cheat;
     t.after(() => (game.page.cheat = run));
     game.page.cheat = (...args) => {
@@ -274,9 +270,8 @@ test("the character changes just before the game runs a flip: the game refuses i
         game.page.cheat = run;
         return run(...args);
     };
-    await flip(row, true);
-    assert.equal(7 in bagsOf(OTHER), false, "not switched on the other character");
-    assert.deepEqual([wordsOf(row), isOn(row)], ["Character changed. Refresh.", false]);
+    await flip(rowOf(root, "InvBag8"), true);
+    assert.deepEqual([7 in bagsOf(ME), 7 in bagsOf(OTHER)], [true, false]);
 });
 
 test("a flip without an answer isn't called done because the next character has that bag", async (t) => {

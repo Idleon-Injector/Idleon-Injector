@@ -239,15 +239,38 @@ test("storage: waiting items take the free slots left after the chest's own, and
     );
 });
 
-test("storage: a command made for another character than the one in play changes nothing and says so", (t) => {
+test("storage: a bag named for a character not in play goes on its saved bags only, its items kept when it's off", (t) => {
+    const items = { ...full(0, 16), 16: ["Copper", 9, { Power: 3 }], 17: ["Iron", 2], 19: ["Gold", 4] };
+    account(t, { First: { bags: { 102: 4 }, items }, chest: { items: full(0, 51) } });
+    const run = (command) => runCheat(command, {});
+    // The saved copy is what the game's cloud save writes for a character not in play (InvBagsUsed_0).
+    assert.deepEqual(run("bags on InvBag8 First"), { ok: true, message: "The InvBag8 X used. Inventory: 22 slots." });
+    assert.deepEqual(saved("First").InvBagsUsed.h, { 7: "2", 102: 4 });
+    assert.deepEqual([gga.InvBagsUsed.h, saved("Me").InvBagsUsed.h, saved("Last").InvBagsUsed.h], [{}, {}, {}]);
+    assert.deepEqual(saved("First").InventoryOrder.slice(19, 23), ["Gold", "Blank", "Blank", LOCKED]);
+    assert.equal(gga.InventorySlotsOwned, 16, "the one in play keeps its size");
+    const status = storageStatus("First");
+    assert.deepEqual([status.character, status.characters, status.bags.size], ["First", ["First", "Me", "Last"], 22]);
+    assert.equal(status.bags.items.find((bag) => bag.item === "InvBag8").used, true);
+    // Off: First's items past its slots go to its own free ones, then the chest's.
+    const before = allItems();
+    assert.equal(run("bags off InvBag8 First").message, "The InvBag8 X switched off. Inventory: 20 slots.");
+    assert.equal(run("bags off InvBag102 First").message, "The InvBag102 X switched off. Inventory: 16 slots.");
+    assert.deepEqual(allItems(), before);
+    assert.deepEqual(saved("First").InvBagsUsed.h, {});
+    assert.deepEqual(gga.ChestOrder.slice(51, 54), ["Copper", "Iron", "Gold"]);
+    assert.deepEqual([gga.ChestMap[51].h, saved("First").InventoryOrder[16]], [{ Power: 3 }, LOCKED]);
+});
+
+test("storage: a character that isn't there changes nothing; the status shows the one in play instead", (t) => {
     account(t, { Me: { bags: { 0: 1 } } });
     const before = everything();
-    const changed = { ok: false, message: "Character changed. Refresh." };
-    assert.deepEqual(runCheat("bags on InvBag8 First", {}), changed);
-    assert.deepEqual(runCheat("bags off InvBag1 First", {}), changed);
+    const none = { ok: false, message: "Gone isn't a character on this account." };
+    assert.deepEqual(runCheat("bags on InvBag8 Gone", {}), none);
+    assert.deepEqual(runCheat("bags off InvBag1 Gone", {}), none);
     assert.equal(everything(), before);
-    assert.equal(runCheat("bags on InvBag8 Me", {}).ok, true);
-    assert.equal(runCheat("bags off InvBag8 Me", {}).ok, true);
+    assert.equal(readComputed("storage", "status", ["Gone"]).value.character, "Me");
+    assert.equal(readComputed("storage", "status", ["Last"]).value.bags.size, 16);
 });
 
 test("storage: the status says whether every character uses every bag", (t) => {
@@ -311,6 +334,8 @@ test("storage: a bag the game would give back stays on and says why", (t) => {
     const merit = "A merit gives it to everyone while First has it. Switch it off there first.";
     const stays = Object.fromEntries(storageStatus().bags.items.map((bag) => [bag.item, bag.stays]));
     assert.deepEqual([stays.InvBag21, stays.InvBag8, stays.InvBag102], [gem, merit, null]);
+    const first = Object.fromEntries(storageStatus("First").bags.items.map((bag) => [bag.item, bag.stays]));
+    assert.deepEqual([first.InvBag21, first.InvBag8], [gem, null], "First itself can switch the merit's bag off");
     assert.throws(() => dropStorageItem("bags", "InvBag21"), { message: gem });
     assert.throws(() => dropStorageItem("bags", "InvBag8"), { message: merit });
     assert.equal(everything(), before);

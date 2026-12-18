@@ -158,14 +158,14 @@ const SHARED_BAGS = [20, 21, 22, 23, 24, 25, 112];
 // (Tasks[2][0][0]) from which it does, each time a character loads.
 const MERIT_BAGS = { 0: 1, 1: 1, 2: 2, 4: 3, 5: 4, 7: 5 };
 
-/** Why the game would give this bag back after it's switched off, or null. */
-function bagStays(id) {
+/** Why the game would give this bag of `name`'s back after it's switched off, or null. */
+function bagStays(id, name) {
     // PLAY writes the first n of 20 to 25 again, n being how many the gem shop sold.
     if (id >= 20 && id <= 25 && Number(gga.GemItemsPurchased[55]) > id - 20)
         return "Bought in the gem shop. The game adds it back.";
     const first = gga.GetPlayersUsernames[0];
     const merit = id in MERIT_BAGS && Number(gga.Tasks[2][0][0]) >= MERIT_BAGS[id];
-    if (merit && first !== gga.UserInfo[0] && id in gga.PlayerDATABASE.h[first].h.InvBagsUsed.h)
+    if (merit && first !== name && id in gga.PlayerDATABASE.h[first].h.InvBagsUsed.h)
         return `A merit gives it to everyone while ${first} has it. Switch it off there first.`;
     return null;
 }
@@ -176,14 +176,28 @@ const bagsOf = (name) => [
     ...(name === gga.UserInfo[0] ? [gga.InvBagsUsed.h] : []),
 ];
 
+/** The map the game reads a character's bags from: in play its own, else PlayerDATABASE's, which its cloud save writes. */
+const ownBags = (name) => (name === gga.UserInfo[0] ? gga.InvBagsUsed : gga.PlayerDATABASE.h[name].h.InvBagsUsed);
+
+/**
+ * The character whose bags a command is for: the one named, else the one in play. A character has to be in play all
+ * the same: items moved out of the slots can go to its inventory (see takeSlots).
+ */
+function bagOwner(name) {
+    const inPlay = characterInPlay();
+    if (name === undefined) return inPlay;
+    if (!(name in gga.PlayerDATABASE.h)) throw new Error(`${name} isn't a character on this account.`);
+    return name;
+}
+
 /** The used maps of each holder: every character's for the bags, the one shared map for the chests. */
 const holdersOf = (kind) =>
     kind === "bags" ? Object.keys(gga.PlayerDATABASE.h).map(bagsOf) : [[gga.InvStorageUsed.h]];
 
-/** The used maps an item is written in. */
-function usedMaps(kind, id) {
+/** The used maps an item is written in: for a bag, `owner`'s, or every character's when it's shared. */
+function usedMaps(kind, id, owner) {
     if (kind === "chests") return [gga.InvStorageUsed.h];
-    return (SHARED_BAGS.includes(id) ? Object.keys(gga.PlayerDATABASE.h) : [gga.UserInfo[0]]).flatMap(bagsOf);
+    return (SHARED_BAGS.includes(id) ? Object.keys(gga.PlayerDATABASE.h) : [owner]).flatMap(bagsOf);
 }
 
 /** Every bag or chest the game has out, by its Capacity screen. Names only: no character needed. */
@@ -198,21 +212,26 @@ export const storageItems = (kind) =>
         }));
 
 /**
- * The bags of the character in play and the shared chests, for Account > Storage. Throws at character select.
+ * One character's bags and the shared chests, for Account > Storage. Throws at character select.
  *
- * `slots` is what it adds, or for a used one what it added (an old save can hold another number). `shared`: on or off
- * for every character together. `stays`: why it can't be switched off (the game would add it back), or null.
- * `uncapped` is the inventory's size without the game's cap, so bags past it add nothing: `size` is the real one.
- * `everyone`: every character uses every bag.
+ * `character` is whose bags these are: the one asked for, or the one in play when none is or it's gone. `characters`:
+ * every character, in the game's order. `slots` is what it adds, or for a used one what it added (an old save can hold
+ * another number). `shared`: on or off for every character together. `stays`: why it can't be switched off (the game
+ * would add it back), or null. `uncapped` is the inventory's size without the game's cap, so bags past it add nothing:
+ * `size` is the real one. `everyone`: every character uses every bag.
  *
+ * @param {string} [asked] - the character whose bags to show
  * @returns {{
  *   character: string,
+ *   characters: string[],
  *   bags: { items: Array<{ item: string, name: string, slots: number, used: boolean, shared: boolean, stays: string | null }>, size: number, uncapped: number, everyone: boolean },
  *   chests: { items: Array<{ item: string, name: string, slots: number, used: boolean }>, size: number },
  * }}
  */
-export function storageStatus() {
-    const character = characterInPlay();
+export function storageStatus(asked) {
+    const inPlay = characterInPlay();
+    const character = asked in gga.PlayerDATABASE.h ? asked : inPlay;
+    const bags = ownBags(character);
     const rows = (kind, used, more = () => ({})) =>
         storageItems(kind).map(({ id, item, name, slots }) => ({
             item,
@@ -223,13 +242,14 @@ export function storageStatus() {
         }));
     return {
         character,
+        characters: gga.GetPlayersUsernames.filter((name) => name in gga.PlayerDATABASE.h),
         bags: {
-            items: rows("bags", gga.InvBagsUsed.h, (id, used) => ({
+            items: rows("bags", bags.h, (id, used) => ({
                 shared: SHARED_BAGS.includes(id),
-                stays: used ? bagStays(id) : null,
+                stays: used ? bagStays(id, character) : null,
             })),
-            size: inventorySize(gga.InvBagsUsed),
-            uncapped: uncappedInventory(gga.InvBagsUsed),
+            size: inventorySize(bags),
+            uncapped: uncappedInventory(bags),
             everyone: holdersOf("bags").every((maps) =>
                 storageItems("bags").every(({ id }) => maps.every((map) => id in map))
             ),
@@ -248,17 +268,17 @@ function storageItem(kind, item) {
 const use = (map, { id, item }) => (map[id] = itemDefs[item].h.lvReqToCraft);
 
 /**
- * Use one bag (the character in play's) or chest, without the item.
+ * Use one bag or chest, without the item.
  *
  * @param {"bags" | "chests"} kind
  * @param {string} item - `InvBag5`, `InvStorage12`
- * @param {string} [character] - the one it's meant for: an Error when another is in play now
+ * @param {string} [character] - whose bag: the one in play when not given
  * @returns {string} its name
  */
 export function useStorageItem(kind, item, character) {
-    characterInPlay(character);
+    const owner = bagOwner(character);
     const found = storageItem(kind, item);
-    const maps = usedMaps(kind, found.id);
+    const maps = usedMaps(kind, found.id, owner);
     if (maps.every((map) => found.id in map)) throw new Error("Already used.");
     for (const map of maps) if (!(found.id in map)) use(map, found);
     openSlots();
@@ -286,22 +306,22 @@ export function useAllStorage(kind) {
 }
 
 /**
- * Switch one bag (the character in play's) or chest off, as if it was never used. The items in its slots move to free
- * ones first; without room nothing changes and the Error says for how many (see takeSlots).
+ * Switch one bag or chest off, as if it was never used. The items in its slots move to free ones first; without room
+ * nothing changes and the Error says for how many (see takeSlots).
  *
  * @param {"bags" | "chests"} kind
  * @param {string} item - `InvBag5`, `InvStorage12`
- * @param {string} [character] - the one it's meant for: an Error when another is in play now
+ * @param {string} [character] - whose bag: the one in play when not given
  * @returns {string} its name
  */
 export function dropStorageItem(kind, item, character) {
-    characterInPlay(character);
+    const owner = bagOwner(character);
     const found = storageItem(kind, item);
-    const held = usedMaps(kind, found.id)
+    const held = usedMaps(kind, found.id, owner)
         .filter((map) => found.id in map)
         .map((map) => [map, map[found.id]]);
     if (!held.length) throw new Error("Not used.");
-    const stays = kind === "bags" && bagStays(found.id);
+    const stays = kind === "bags" && bagStays(found.id, owner);
     if (stays) throw new Error(stays);
     takeSlots(() => {
         for (const [map] of held) delete map[found.id];

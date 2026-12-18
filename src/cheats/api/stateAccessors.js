@@ -200,10 +200,11 @@ export function readComputed(namespace, name, args = []) {
         }
     }
 
-    // The bags of the character in play and the storage chests, with the sizes they give, for Account > Storage.
+    // One character's bags (args[0], else the one in play) and the storage chests, with the sizes they give, for
+    // Account > Storage.
     if (namespace === "storage" && name === "status") {
         try {
-            return { value: storageStatus() };
+            return { value: storageStatus(args[0]) };
         } catch (error) {
             return { error: error.message };
         }
