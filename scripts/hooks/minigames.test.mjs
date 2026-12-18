@@ -266,6 +266,55 @@ test("w2 arcadespeed: the way into and out of the bonus round gets as many times
     Object.assign(gga, { MenuType2, PixelHelperActor });
 });
 
+test("scratch: the waits before and after a card get as many times shorter, nothing else", () => {
+    const behavior = context["com.stencyl.behavior.Script"];
+    const event = { _GenINFO: indexes(280) };
+    event._GenINFO[212] = indexes(60);
+    const actor = { behaviors: { getBehavior: (name) => name === "ActorEvents_670" && event } };
+    const { MenuType2, PixelHelperActor } = gga;
+    gga.PixelHelperActor = { 25: actor };
+    // [timer delay in ms, fade length in s, move length in s], as the game would schedule them.
+    const lengths = ({ state = 2, game = 1, on = true, menu = 70, speed = 5, owner = actor } = {}) => {
+        event._GenINFO[212][50] = state;
+        event._GenINFO[213] = game;
+        minigame.scratch = on;
+        cheatConfig.minigame.scratch.speed = speed;
+        gga.MenuType2 = menu;
+        timed.length = 0;
+        behavior.runLater(3200, () => {}, owner);
+        behavior.fadeImageTo({ parent: owner }, 0, 3, "expoIn");
+        behavior.moveImageTo({ parent: owner }, 235, 26, 1.1, "quadOut");
+        return [timed[0][0], timed[1][2], timed[2][3]].map((length) => +length.toFixed(4));
+    };
+    const native = [3200, 3, 1.1];
+
+    assert.equal(cheatConfig.minigame.scratch.speed, 5, "the default");
+    assert.deepEqual(lengths(), [640, 0.6, 0.22], "after the last zone");
+    assert.deepEqual(lengths({ state: 3 }), [640, 0.6, 0.22], "the card sliding in");
+    assert.deepEqual(lengths({ speed: 20 }), [160, 0.15, 0.055]);
+    assert.deepEqual(lengths({ speed: 1e9 }), [160, 0.15, 0.055], "20 at most");
+    assert.deepEqual(lengths({ state: 1 }), native, "while scratching: the game's auto-scratch keeps its pace");
+    assert.deepEqual(lengths({ state: 0 }), native, "between cards");
+    assert.deepEqual(lengths({ game: 4 }), native, "another event game");
+    assert.deepEqual(lengths({ on: false }), native, "off");
+    assert.deepEqual(lengths({ menu: 0 }), native, "with the event menu closed");
+    assert.deepEqual(lengths({ owner: {} }), native, "another actor's timers and images");
+    for (const speed of [1, 0, NaN, null]) assert.deepEqual(lengths({ speed }), native, `${speed} is normal speed`);
+
+    // The menu open with its slot empty: a timer without an actor and an image without a parent still run as set.
+    lengths();
+    gga.PixelHelperActor = {};
+    timed.length = 0;
+    behavior.runLater(3200, () => {});
+    behavior.fadeImageTo({}, 0, 3, "expoIn");
+    behavior.moveImageTo({}, 235, 26, 1.1, "quadOut");
+    assert.deepEqual([timed[0][0], timed[1][2], timed[2][3]], native, "no actor: the game's own lengths");
+
+    minigame.scratch = false;
+    cheatConfig.minigame.scratch.speed = 5;
+    Object.assign(gga, { MenuType2, PixelHelperActor });
+});
+
 test("scratch and wisdom: every zone is revealed and insta matches never run out", () => {
     const actor = eventActor();
     minigame.scratch = true;

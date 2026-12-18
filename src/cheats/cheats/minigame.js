@@ -25,7 +25,7 @@ defineCheat({
         { name: "hoops", message: "hoops minigame cheat" },
         { name: "darts", message: "darts minigame cheat" },
         { name: "wisdom", message: "wisdom monument minigame cheat" },
-        { name: "scratch", message: "event scratch minigame cheat" },
+        { name: "scratch", message: "event scratch card: every zone scratched, shorter waits (see config)" },
         { name: "minehead", message: "minehead minigame visual reveal" },
         { name: "log", message: "gaming log minigame card reveal" },
         { name: "valentine", message: "valentine chocolate minigame cheat" },
@@ -39,6 +39,14 @@ defineCheat({
             skipWhale: {
                 default: true,
                 description: "Fishing: the fish aimbot skips the whale (turn off for megalodon farming)",
+            },
+        },
+        scratch: {
+            speed: {
+                default: 5,
+                short: "Scratch speed",
+                description:
+                    "Event scratch card: how many times shorter the waits before and after each card are, 1 (the game's own) to 20",
             },
         },
     },
