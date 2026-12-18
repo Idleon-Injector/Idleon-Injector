@@ -50,7 +50,10 @@ const noteBeside = (root, index) => text(byClass(toolsOf(root, index), "tabbed-l
 const press = (button) => shows(button.listeners.click({ preventDefault() {}, currentTarget: button }));
 const refresh = (root) => elements(root).find((node) => node.nodeName === "button" && text(node) === "Refresh");
 const opener = (root) => byClass(root, "character-picker__opener")[0];
+const pickerOff = (root) => Boolean(opener(root).disabled ?? opener(root).attributes.disabled);
+// The picker waits while a read or change runs, so a pick waits for it too.
 const pick = async (root, name) => {
+    await until(() => !pickerOff(root), "the picker to take a pick");
     await press(opener(root));
     await press(
         byClass(root, "pick-in-place__option").find(
@@ -327,6 +330,39 @@ test("a flip pressed on one character's rows, run once another's show, changes n
     assert.equal(text(opener(root)), OTHER);
     assert.equal(wordsOf(rowOf(root, "InvBag8")), "Character changed. Refresh.", "said on the row now shown");
     assert.deepEqual([7 in bagsOf(OTHER), 7 in bagsOf(ME)], [false, false]);
+});
+
+test("a pick whose read fails leaves the picker on the rows shown, so a switch changes the character it names", async (t) => {
+    const { readComputedValue } = game.page;
+    t.after(async () => {
+        game.page.readComputedValue = readComputedValue;
+        delete gga.InvBagsUsed.h[7];
+        await pickBack(root);
+    });
+    game.page.readComputedValue = (ns, ...rest) => {
+        if (ns !== "storage") return readComputedValue(ns, ...rest);
+        game.page.readComputedValue = readComputedValue;
+        return { error: "gone" };
+    };
+    await pick(root, OTHER);
+    await until(() => !pickerOff(root), "the failed read to end");
+    assert.equal(text(opener(root)), ME, "still the one whose rows show");
+    ran.length = 0;
+    await flip(rowOf(root, "InvBag8"), true);
+    assert.deepEqual(ran, [`bags on InvBag8 ${ME}`]);
+    assert.deepEqual([7 in gga.InvBagsUsed.h, 7 in bagsOf(OTHER)], [true, false]);
+});
+
+test("the picker waits while a switch runs, as Refresh does", async (t) => {
+    const held = holdRequests(t, (url) => url.includes("/toggle") && held.count === 0);
+    const row = rowOf(root, "InvBag8");
+    const saving = flip(row, true);
+    await until(() => held.count === 1, "the command to leave");
+    assert.deepEqual([pickerOff(root), refresh(root).attributes.disabled], [true, true]);
+    held.release();
+    await saving;
+    await until(() => !pickerOff(root), "the picker to take picks again");
+    await flip(row, false);
 });
 
 test("a flip without an answer isn't called done because the next character has that bag", async (t) => {

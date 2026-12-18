@@ -43,9 +43,9 @@ const StorageTab = () => {
     // from what the one before it left in the game.
     const inTurn = oneAtATime();
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Storage", busy: inTurn.busy });
-    // `character`: whose bags the rows are. `picked`: whose the player asked for, empty for the one in play.
+    // Whose bags the rows are, empty before the first read (the one in play). The picker names this one, so it only
+    // moves to a picked character once that character's rows are read.
     const character = van.state("");
-    const picked = van.state("");
     const usedOnAll = useSaid();
     // item -> { entry, failed, node }: a row keeps its node through a read. `failed` is why its last flip did, kept here
     // so it's still said when another character's rows replace these.
@@ -91,12 +91,11 @@ const StorageTab = () => {
         });
     };
 
-    const read = async () => {
-        const asked = picked.val;
+    // `asked`: whose bags to read, the shown character's by default. The game answers with the one in play when the
+    // one asked for is gone.
+    const read = async (asked = character.val) => {
         const status = await readComputed("storage", "status", [asked]);
         known = true;
-        // The game shows the one in play when the one asked for is gone; a newer pick reads again after this.
-        if (picked.val === asked) picked.val = status.character;
         character.val = status.character;
         selector.setCharacters(status.characters);
         for (const { id } of TABS) {
@@ -206,18 +205,18 @@ const StorageTab = () => {
     ];
 
     // A read asked for by itself starts over: what an earlier flip said doesn't stay.
-    const readAgain = async () => {
-        await read();
+    const readAgain = async (asked) => {
+        await read(asked);
         for (const { failed } of rows.values()) failed.val = null;
     };
-    const load = () => runLoad(() => inTurn(readAgain));
+    const load = (asked) => runLoad(() => inTurn(() => readAgain(asked)));
+    // Waits, as Refresh does, while a read or change runs: a pick then would read past the rows being switched.
     const selector = createCharacterSelector({
         id: "storage-character",
-        selected: picked,
-        disabled: () => loading.val,
+        selected: character,
+        disabled: () => loading.val || inTurn.busy(),
         onChange: (event) => {
-            picked.val = event.target.value;
-            load();
+            void load(event.target.value);
         },
     });
     load();
@@ -227,7 +226,7 @@ const StorageTab = () => {
         title: "Storage",
         description:
             "Each character's inventory bags, and the storage chests every character shares. Switching one off moves its items to free slots.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
+        actions: RefreshButton({ onRefresh: () => load(), disabled: () => loading.val || inTurn.busy() }),
         toolbar: selector.node,
         state: { loading, error },
         loadingText: "Reading storage",
