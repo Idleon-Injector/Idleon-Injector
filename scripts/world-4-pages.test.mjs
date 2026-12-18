@@ -23,6 +23,11 @@ fixture.computed._customBlock_Summoning2 = {
         throw new Error("game threw");
     },
 };
+// Golden Vines as the game counts them (v146): 1 + milestones (OptionsListAccount[669]) + 3 for ban_o + 1 Event Shop item.
+fixture.computed._customBlock_Stuff2 = {
+    ...fixture.computed._customBlock_Stuff2,
+    GoldCapeVinesOwned: () => 5 + Number(gga.OptionsListAccount[669]),
+};
 const { router, game } = await createFakeApi(fixture);
 await loadUi(router);
 const gga = game.gga;
@@ -357,6 +362,18 @@ test("Cape Vine never lists Lava Wings, and counts the capes on the vine", async
     const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js");
     assert.equal(rowNamed(root, "Lava Wings"), undefined);
     assert.equal(trayLine(root), "All 13 capes · 5 on the vine");
+});
+
+test("Golden Vines shows the game's count, Event Shop vine included, and saves only the milestones", async () => {
+    const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js");
+    const row = rowNamed(root, "Golden Vines");
+    const input = byTag(row, "input")[0];
+    assert.equal(shown(input), "7");
+    typeAndEnter(row, input, 9);
+    await settled(row);
+    assert.equal(stateOf(row), "success");
+    assert.equal(gga.OptionsListAccount[669], 4);
+    gga.OptionsListAccount[669] = 2;
 });
 
 test("a cape switched on goes on the vine, and Undo takes it back off", async () => {

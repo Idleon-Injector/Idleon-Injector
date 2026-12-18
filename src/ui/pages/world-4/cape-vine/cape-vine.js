@@ -5,10 +5,11 @@
  *   gga.Spelunk[54] - cape ids on the vine, in vine order
  *   gga.Cards[1] - slab history item ids
  *   gga.OptionsListAccount[669] - Golden Vine milestones bought
- *   gga.BundlesReceived.h.ban_o - Cathie pack, adds 3 Golden Vines
+ *   readComputed("stuff2", "GoldCapeVinesOwned") - Golden Vines owned, as the game counts them
  *   gga.ItemDefinitionsGET.h - item definitions map
  *
- * Golden Vines owned = 1 + OLA[669] + 3 * ban_o; the first that many vine slots are golden.
+ * Golden Vines owned (game v146) = 1 + OLA[669] + 3 * ban_o (Cathie pack) + Event Shop item 69; the first that many
+ * vine slots are golden. The page edits only OLA[669], so everything else in the game's count is its floor.
  * Eligible capes match the game's vine scan: typeGen === "aCape", lvReqToCraft !== 69420,
  * never "EquipmentCape1" (Lava Wings, the dev cape, which flags non-dev saves).
  *
@@ -20,7 +21,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga } from "../../../services/api.js";
+import { gga, readComputed } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -45,7 +46,6 @@ const { div, span } = van.tags;
 const VINE_PATH = "Spelunk[54]";
 const SLAB_HISTORY_PATH = "Cards[1]";
 const MILESTONES_PATH = "OptionsListAccount[669]";
-const PACK_PATH = "BundlesReceived.h.ban_o";
 const ITEM_DEFS_PATH = "ItemDefinitionsGET.h";
 const DEV_CAPE_ID = "EquipmentCape1";
 
@@ -76,13 +76,14 @@ const CapeVineTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Cape Vine", busy: inTurn.busy });
     const vineIds = van.state([]);
     const capes = van.state([]);
-    const packVines = van.state(0);
+    // Golden Vines that don't come from milestones: the free one, the Cathie pack's 3, the Event Shop's.
+    const otherVines = van.state(1);
     const goldenOwned = van.state(1);
     const bulk = useWriteStatus();
     const listNode = div();
     const rowOf = new Map();
 
-    const minGolden = () => 1 + packVines.val;
+    const minGolden = () => otherVines.val;
     const maxGolden = () => capes.val.length;
     const vineIndex = van.derive(() => new Map(vineIds.val.map((itemId, index) => [itemId, index]).reverse()));
     const onVine = (itemId) => vineIndex.val.has(itemId);
@@ -164,7 +165,13 @@ const CapeVineTab = () => {
                 }))
                 .sort((a, b) => itemNumber(a.itemId) - itemNumber(b.itemId));
 
-            const [vine, milestones, pack] = await Promise.all([readVine(), readMilestones(), gga(PACK_PATH)]);
+            const [vine, milestones, owned] = await Promise.all([
+                readVine(),
+                readMilestones(),
+                readComputed("stuff2", "GoldCapeVinesOwned", [0, 0]),
+            ]);
+            if (!Number.isInteger(owned) || owned < 1 + milestones)
+                throw new Error(`Unexpected Golden Vines count: ${owned}`);
 
             // Rows are kept by cape: a cape the game adds gets a new row, and the others stay put.
             let at = listNode.firstChild;
@@ -175,8 +182,8 @@ const CapeVineTab = () => {
                 else listNode.insertBefore(row, at);
             }
             capes.val = eligible;
-            packVines.val = Number(pack) === 1 ? 3 : 0;
-            goldenOwned.val = 1 + milestones + packVines.val;
+            otherVines.val = owned - milestones;
+            goldenOwned.val = owned;
             vineIds.val = vine;
         });
 
