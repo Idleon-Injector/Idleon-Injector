@@ -69,6 +69,9 @@ exports.cheatConfig = {
         fishing: {
             skipWhale: true, // Fishing: the fish aimbot skips the whale (turn off for megalodon farming)
         },
+        scratch: {
+            speed: 5, // Event scratch card: how many times shorter the waits before and after each card are, 1 (the game's own) to 20
+        },
     },
     unlock: {
         islands: "abcde_", // String of IDs for islands to unlock (e.g., 'abcde_')

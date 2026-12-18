@@ -97,6 +97,8 @@ export const configDescriptions = {
     "cheatConfig.godlike.respawn": "Mob respawn time (lower is faster)",
     "cheatConfig.minigame.fishing.skipWhale":
         "Fishing: the fish aimbot skips the whale (turn off for megalodon farming)",
+    "cheatConfig.minigame.scratch.speed":
+        "Event scratch card: how many times shorter the waits before and after each card are, 1 (the game's own) to 20",
     "cheatConfig.multiply.printer": "Multiplies sample print by x, overrides lab/god bonus",
     "cheatConfig.multiply.carrycap": "Carry capacity multiplier",
     "cheatConfig.multiply.damage": "Total damage multiplier",
@@ -755,6 +757,7 @@ export const configSwitches = {
 };
 // Short names for the cheats panel, where the description would wrap. The Config page keeps the description.
 export const configShortNames = {
+    "cheatConfig.minigame.scratch.speed": "Scratch speed",
     "cheatConfig.w1.companion.showInGame": "Show in the pet menus",
     "cheatConfig.w2.roo.RooCatchREQ_S": "Shiny catches needed",
     "cheatConfig.w2.roo.RooCatchREQ_T": "Tar pit catches needed",

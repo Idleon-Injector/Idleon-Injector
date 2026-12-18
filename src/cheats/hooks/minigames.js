@@ -10,7 +10,7 @@
  * - Choppin (ActorEvents_116) - Gold zone fills bar
  * - Hoops (ActorEvents_510) - Perfect ball/hoop position
  * - Darts (ActorEvents_510) - Bullseye position
- * - Scratch (ActorEvents_670) - Auto reveal all
+ * - Scratch (ActorEvents_670) - Auto reveal all, and its waits before and after each card get shorter
  * - Wisdom (ActorEvents_670) - Infinite insta matches + card reveal
  * - Poing (ActorEvents_577) - AI paddle off-screen
  * - Log (ActorEvents_577) - Card type reveal
@@ -184,6 +184,7 @@ const VALENTINE_CLICKED_IDX = 229;
 const VALENTINE_GRID_SIZE = 36;
 const GOLD_POT_GAME_ID = 3;
 const CARD_GAME_ID = 4;
+const SCRATCH_GAME_ID = 1;
 
 // Gold Pot Rush state
 const GOLD_POT_PHASE_IDX = 255;
@@ -633,7 +634,8 @@ defineHook({ id: "minigame", target: () => events(741).prototype, method: "_even
 
 const ARCADE_MENU = 35;
 const MAX_SPEED = 20;
-const arcadeSpeed = () => Math.max(1, Math.min(Number(cheatConfig.w2.arcadespeed) || 1, MAX_SPEED));
+const speedOf = (value) => Math.max(1, Math.min(Number(value) || 1, MAX_SPEED));
+const arcadeSpeed = () => speedOf(cheatConfig.w2.arcadespeed);
 
 // _event_Pachi moves every ball, launch and bonus-round drop one fixed step, so running it again is the same play with
 // the same odds, only sooner. _GenINFO[29] is 1 while the bonus die rolls: that keeps its speed, or its faces change
@@ -653,35 +655,55 @@ defineHook(
 // or the bonus round runs (_GenINFO[30] is 1 to 4). The die's face and every reward are set before these start, and
 // timers and tweens shrink together, so they keep their order.
 const arcadeTransition = (actor) => {
-    if (!actor || !cheatState.w2.arcadespeed || gga.MenuType2 !== ARCADE_MENU || actor !== gga.PixelHelperActor[21])
-        return false;
+    if (!cheatState.w2.arcadespeed || gga.MenuType2 !== ARCADE_MENU || actor !== gga.PixelHelperActor[21]) return false;
     const info = actor.behaviors.getBehavior("ActorEvents_510")._GenINFO;
     return info[29] === 2 || info[30] > 0;
 };
 
+// The event scratch card waits too, on the event menu's actor: 1.5 s while a card slides in when the menu opens
+// (_GenINFO[212][50] is 3), and 3.2 s after the last zone is scratched (it is 2), the reward landing 0.1 s in and its
+// line fading for 3 s. The card and its reward are rolled before either wait, so only the waits get shorter, together.
+const EVENT_MENU = 70;
+const scratchWait = (actor) => {
+    if (!cheatState.minigame.scratch || gga.MenuType2 !== EVENT_MENU || actor !== gga.PixelHelperActor[25])
+        return false;
+    const info = actor.behaviors.getBehavior("ActorEvents_670")._GenINFO;
+    if (info[EVENT_GAME_IDX] !== SCRATCH_GAME_ID) return false;
+    const state = info[SCRATCH_ARRAY_IDX][SCRATCH_STATE_IDX];
+    return state === 2 || state === 3;
+};
+
+/** How many times shorter a timer or tween on this actor runs: 1 for any but the two above. */
+const waitSpeed = (actor) => {
+    if (!actor) return 1;
+    if (arcadeTransition(actor)) return arcadeSpeed();
+    if (scratchWait(actor)) return speedOf(cheatConfig.minigame.scratch.speed);
+    return 1;
+};
+
 // Around: the timer's delay is an argument, so it must change before the game schedules it.
 defineHook(
-    { id: "w2.arcadespeed", target: () => behavior, method: "runLater", around: true },
+    { id: "w2.arcadespeed, minigame.scratch", target: () => behavior, method: "runLater", around: true },
     (callOriginal, ...args) => {
-        if (arcadeTransition(args[2])) args[0] /= arcadeSpeed();
+        args[0] /= waitSpeed(args[2]);
         return callOriginal(args);
     }
 );
 
 // Around: the fade's length is an argument.
 defineHook(
-    { id: "w2.arcadespeed", target: () => behavior, method: "fadeImageTo", around: true },
+    { id: "w2.arcadespeed, minigame.scratch", target: () => behavior, method: "fadeImageTo", around: true },
     (callOriginal, ...args) => {
-        if (arcadeTransition(args[0].parent)) args[2] /= arcadeSpeed();
+        args[2] /= waitSpeed(args[0].parent);
         return callOriginal(args);
     }
 );
 
 // Around: the move's length is an argument. moveImageBy moves through moveImageTo, so this covers both.
 defineHook(
-    { id: "w2.arcadespeed", target: () => behavior, method: "moveImageTo", around: true },
+    { id: "w2.arcadespeed, minigame.scratch", target: () => behavior, method: "moveImageTo", around: true },
     (callOriginal, ...args) => {
-        if (arcadeTransition(args[0].parent)) args[3] /= arcadeSpeed();
+        args[3] /= waitSpeed(args[0].parent);
         return callOriginal(args);
     }
 );
