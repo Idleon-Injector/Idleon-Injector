@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { importRepo } from "../known-bugs/index.mjs";
 import { loadHookGame } from "./game-double.mjs";
 
-const { game, set, setup, state, gga, context, cheat } = await loadHookGame();
+const { game, set, setup, state, gga, context, cheat, events } = await loadHookGame();
 const { cheatConfig } = state;
 const firebase = context.FirebaseStorage;
 
@@ -147,6 +147,32 @@ test("companions: w1 follower asks the game for an owned pet while the cheat is 
     assert.deepEqual(sent, [0]);
     game.returns.getCurrentCompanion = () => null;
     assert.equal(getFollowerId(), null);
+});
+
+test("pet tokens: the token sources and the blacklist come from the game's code (game v146)", () => {
+    const { _customBlock_Stuff2 } = events(579);
+    const { init } = events(577).prototype;
+    try {
+        // Only their source is read (stuff2 is also called for the owned count), so it is the game's own text.
+        const gameStuff2 = () => 1;
+        const gameInit = () => {};
+        gameStuff2.toString = () =>
+            'function(d,b,e){if("CoinDropMulti"==d)return 1+m._customBlock_Companions(38);if("PetBonusTokensOwned"==d)return Math.round(Math.min(1,c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[605]))+(Math.min(1,c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[615]))+Math.min(1, c.asNumber(a.engine.getGameAttribute("OptionsListAccount")[674]))));if("PurpleChestSlugsOwned"==d)return Math.round(m._customBlock_Summoning("EventShopOwned",48,0));}';
+        gameInit.toString = () =>
+            'function(){this._DL3=(""+h.string(a.engine.getGameAttribute("OptionsListAccount")[606])).split(",");this._DN7=this._DL3.length;b=0;for(e=this._DN7|0;b<e;)f=b++,(D.contains(this._GenINFO[167],c.asNumber(this._DL3[Math.round(this._DN7-(f+1))]))||D.contains("11 150 151 152 164 165 166".split(" "),""+h.string(this._DL3[Math.round(this._DN7-(f+1))])))&&this._DL3.splice(Math.round(this._DN7-(f+1)),1)}';
+        events(579)._customBlock_Stuff2 = gameStuff2;
+        events(577).prototype.init = gameInit;
+        Object.assign(gga.OptionsListAccount, { 605: 1, 615: 0, 674: 0 });
+        const tokens = getPetTokens();
+        assert.deepEqual(tokens.missing, [615, 674], "each source the account lacks, so Grant missing token shows");
+        assert.deepEqual(tokens.blacklist, [11, 150, 151, 152, 164, 165, 166]);
+        Object.assign(gga.OptionsListAccount, { 615: 1, 674: 1 });
+        assert.deepEqual(getPetTokens().missing, [], "all three owned");
+    } finally {
+        Object.assign(events(579), { _customBlock_Stuff2 });
+        Object.assign(events(577).prototype, { init });
+        Object.assign(gga.OptionsListAccount, { 605: 0, 615: 0, 674: 0 });
+    }
 });
 
 test("companions: pet tokens see the real owned companions and their picks with the cheat on", () => {
