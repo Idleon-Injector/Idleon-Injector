@@ -236,6 +236,9 @@ export const knownBundles = [
     ["Pack of Magnificence", "ban_m"],
     ["Halloween Pack", "ban_n"],
     ["Cathie's Big Day Pack", "ban_o"],
+    ["Dig Dug Pack", "ban_p"],
+    ["Ore Muncher Pack", "ban_q"],
+    ["Cozy Giftmas Pack", "ban_r"],
 ];
 
 // Item types to exclude from bulk commands (invalid or problematic types)
