@@ -69,7 +69,7 @@ test("Copy report copies a fresh report, problems first and nothing private, and
     assert.match(clipboard.text, /! OptionsListAccount\[198\] is Infinity/);
     assert.match(clipboard.text, /! ItemQuantity\[1\] has a fraction/);
     for (const secret of ["Bobby", "Al_ice", "Cozy Club"]) assert.ok(!clipboard.text.includes(secret), secret);
-    assert.ok(clipboard.text.length <= 8000);
+    assert.ok(clipboard.text.length <= 1900);
     await until(() => has(copy, "is-copied"), "Copied");
     assert.equal(copy.attributes.disabled, false);
 });
