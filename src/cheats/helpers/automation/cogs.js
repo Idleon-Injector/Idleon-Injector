@@ -25,6 +25,7 @@ import {
 import { inMap } from "./engine.js";
 
 const CHECK = 3; // ticks (seconds) between two looks at the board: a new cog is placed almost at once
+const REST = 20; // ticks after a search before the next look: a run of board changes freezes the game once per 20 s at most
 const DRIFT = 0.1; // how much a character's own stat moves before it counts
 const NAMES = { build: "build rate", flaggy: "flaggy rate", exp: "construction EXP" };
 
@@ -80,6 +81,7 @@ export function runCogs() {
     const { before, after } = arrangeCogs(rate, false);
     if (after > before) arranged = Date.now();
     seen = look(rate);
+    ticks = CHECK - REST;
 }
 
 export function cogsStatus() {
