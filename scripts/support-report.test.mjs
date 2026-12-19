@@ -159,8 +159,10 @@ test("noise stays out: failed cheat commands, the game's SNAP line, setup settin
     report.noteGameError("Cheat 'w1 nope' failed: Error: no such thing\n    at x", "runCheat (cheats.js:1:1)");
     report.noteGameError("SNAP: Object", "f (N.js:1:1)");
     assert.equal(report.gameErrors().length, before);
-    report.noteGameError("SNAP: Object is broken", "f (N.js:1:1)");
-    assert.equal(report.gameErrors().at(-1).text, "SNAP: Object is broken");
+    report.noteGameError("SNAP: object", "");
+    assert.equal(report.gameErrors().length, before);
+    report.noteGameError("SNAPEGRASS broke", "f (N.js:1:1)");
+    assert.equal(report.gameErrors().at(-1).text, "SNAPEGRASS broke");
 
     const text = report.buildReport(
         base({
