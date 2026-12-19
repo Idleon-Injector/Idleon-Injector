@@ -23,9 +23,9 @@ const commands = []; // oldest first: { time, action }
 function noteGameError(text, frame = "") {
     // Whole: the report cuts each line after it takes names out, so a name never ends up half cut and unmatched.
     text = String(text).split("\n")[0];
-    // Noise: a failed cheat command (registration.js logs it; the command shows under Commands run) and the game's
-    // routine snapshot line.
-    if (/^Cheat '.*' failed:/.test(text) || text === "SNAP: Object") return;
+    // Noise: a failed cheat command (registration.js logs it; the command shows under Commands run) and the web game's
+    // routine snapshot line (firebase.js: console.error("SNAP:", snapshot)).
+    if (/^Cheat '.*' failed:/.test(text) || /^SNAP:( |$)/.test(text)) return;
     const at = errors.findIndex((error) => error.text === text && error.frame === frame);
     const error = at < 0 ? { text, frame, count: 0 } : errors.splice(at, 1)[0];
     error.time = Date.now();
