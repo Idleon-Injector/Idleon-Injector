@@ -66,9 +66,12 @@ defineCheat({
             message: "Adds guild points to the guild (max 1200 per week)",
             needsParam: true,
             fn: function (params) {
+                // The guild's name; the game's own check for "in a guild" is that it isn't empty.
+                if (!gga.OptionsListAccount[37]) throw new Error("Not in a guild.");
                 const amount = parseInt(params[1]) || 1200;
+                // The server takes at most 1200 a week from each player and says nothing when it takes less.
                 firebase.guildPointAdjust(amount);
-                return `Added ${amount} guild points to the guild`;
+                return `Sent ${amount} guild points. The guild takes up to 1200 a week from each player.`;
             },
         },
         {

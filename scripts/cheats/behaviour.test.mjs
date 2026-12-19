@@ -116,6 +116,23 @@ test("refusals and errors come back as before", async () => {
     assert.deepEqual(await run("keychain reset"), { ok: true, message: "Reset keychain override to default RNG" });
 });
 
+test("wide guildpoints refuses without a guild and never claims the points landed", async () => {
+    const sent = [];
+    game.context.FirebaseStorage.guildPointAdjust = (amount) => sent.push(amount);
+    gga.OptionsListAccount = Array(400).fill(0);
+    gga.OptionsListAccount[37] = "";
+    assert.deepEqual(await run("wide guildpoints 50"), { ok: false, message: "Not in a guild." });
+    assert.deepEqual(sent, []);
+
+    gga.OptionsListAccount[37] = "Guildy";
+    assert.deepEqual(await run("wide guildpoints 50"), {
+        ok: true,
+        message: "Sent 50 guild points. The guild takes up to 1200 a week from each player.",
+    });
+    assert.equal((await run("wide guildpoints")).message.split(".")[0], "Sent 1200 guild points");
+    assert.deepEqual(sent, [50, 1200]);
+});
+
 test("the cheats command lists every command", async () => {
     const lines = (await run("cheats")).message.split("\n");
     assert.equal(lines.length, 300);
