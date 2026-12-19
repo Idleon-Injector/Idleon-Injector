@@ -75,6 +75,19 @@ test("freeze gems: the game can't change the gem count while it's on", () => {
     assert.equal(gga.GemsOwned, 10);
 });
 
+test("godlike hp: PLAY's HP write passes through while there is no player actor yet", () => {
+    // At character select (and in a swap) the game's max HP throws reading the player actor's buffs.
+    game.returns._customBlock_PlayerHPmax = () => {
+        throw new TypeError("Cannot read properties of undefined (reading 'getBehavior')");
+    };
+    set("godlike.hp");
+    assert.doesNotThrow(() => {
+        gga.PlayerHP = 15;
+    });
+    assert.equal(gga.PlayerHP, 15);
+    set("godlike.hp", false);
+});
+
 test("godlike hp: any HP the game sets becomes the max HP", () => {
     game.returns._customBlock_PlayerHPmax = () => 999;
     gga.PlayerHP = 40;

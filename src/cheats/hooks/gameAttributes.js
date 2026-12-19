@@ -30,10 +30,21 @@ defineHook(
     { set: (value, stored) => (cheatState.wide.gems ? stored : value) }
 );
 
-// HP - always the max HP when enabled
+// HP - always the max HP when enabled. PLAY and a character swap set PlayerHP before the player's actor is ready (none
+// at character select, the old one's dead remains in a swap), and the game's max HP reads that actor's buffs. Its throw
+// here would stop PLAY or the swap, so the game's own value goes through; the next HP write in play gets the max.
 defineHook(
     { id: "godlike.hp", target: () => gga, property: "PlayerHP" },
-    { set: (value) => (cheatState.godlike.hp ? events(12)._customBlock_PlayerHPmax() : value) }
+    {
+        set(value) {
+            if (!cheatState.godlike.hp) return value;
+            try {
+                return events(12)._customBlock_PlayerHPmax();
+            } catch {
+                return value;
+            }
+        },
+    }
 );
 
 // Free revives
