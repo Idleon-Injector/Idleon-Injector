@@ -21,6 +21,7 @@ const CODES = [
     ["IREADGOOD", "5_Mining_Gifts"],
     ["GRIFFYBIT", "5_Mining_Gifts_&_300_Gems_&_10_Event_PTS"],
     ["QPZRYUIOG", "Hey_code_digger_lets_keep_these_codes_between_us_aight_homie"],
+    ["MERRYXMAS", "10_Event_Plays"],
 ];
 
 let game;
@@ -53,7 +54,7 @@ const setGame = ({
         GemsOwned: 100,
         OptionsListAccount: Array(700).fill(0),
         TimeAway: { h: { GlobalTime: time } },
-        DailyGifts: [Array(8).fill(0), [0, 0, 0, total, week], [...claimed], [...boxes], [], [0], [0, 0, 0, 0, 0]],
+        DailyGifts: [Array(8).fill(0), [0, 0, 0, total, week], [...claimed], [...boxes], [], [0], [0, 0, 0, 0, 0, 0]],
         DailyGiftPlush: [[7, 1, 0, ...Array(81).fill(-1)]],
     });
     // The game's own functions, as web game v145 has them; the plushie recounts and daily gains are only counted.
@@ -235,7 +236,7 @@ test("giftcode gives a code's rewards once, as typing it does", async () => {
         message: "DOGGIEFTW redeemed: 10 Event PTS & 5 Arcade Cosmic Balls & 2 Arcade Omega Balls",
     });
     assert.deepEqual([ola[310], ola[324], ola[625]], [10, 5, 2]);
-    assert.deepEqual(gga.DailyGifts[6], [1, 0, 0, 0, 0]);
+    assert.deepEqual(gga.DailyGifts[6], [1, 0, 0, 0, 0, 0]);
     const again = await cheat("giftcode DOGGIEFTW");
     assert.equal(again.ok, false);
     assert.match(again.message, /Already redeemed/);
@@ -249,9 +250,15 @@ test("giftcode gives a code's rewards once, as typing it does", async () => {
     assert.equal(ola[310], 20);
     // The joke code only marks itself used.
     assert.equal((await cheat("giftcode QPZRYUIOG")).ok, true);
-    assert.deepEqual(gga.DailyGifts[6], [1, 1, 0, 1, 1]);
+    assert.deepEqual(gga.DailyGifts[6], [1, 1, 0, 1, 1, 0]);
     assert.equal(gga.DailyGifts[3].length, 20);
     assert.equal(gga.GemsOwned, 400);
+    // MERRYXMAS (game v146) gives 10 event plays, as its list line says.
+    ola[325] = 3;
+    assert.deepEqual(await cheat("giftcode merryxmas"), { ok: true, message: "MERRYXMAS redeemed: 10 Event Plays" });
+    assert.equal(ola[325], 13);
+    assert.equal((await cheat("giftcode MERRYXMAS")).ok, false, "once");
+    assert.equal(ola[325], 13);
 
     assert.equal((await cheat("giftcode")).ok, false, "no code is a failure");
     const unknown = await cheat("giftcode NOPE");

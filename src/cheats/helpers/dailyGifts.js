@@ -119,5 +119,7 @@ export function redeemGiftCode(code) {
         gga.GemsOwned = Math.round(gga.GemsOwned + 300);
         add(310, 10);
     }
+    // MERRYXMAS (game v146): event plays.
+    if (i === 5) add(325, 10);
     return cList.GiftCodes[i][1].replace(/_/g, " ");
 }
