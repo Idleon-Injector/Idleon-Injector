@@ -8,6 +8,7 @@
 import { cheatState } from "../core/state.js";
 import { itemDefs, events, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
+import { timeCandy } from "../helpers/timeCandy.js";
 
 // Around: candy changes the map the game reads while it runs; the divinity pearl skips the game's use.
 defineHook(
@@ -49,11 +50,16 @@ defineHook(
 
                     gga.AFKtarget = newTarget;
                 }
+                // Map 1 gets the candy past the map check; the AFKgains hook works its gains out on originalMap.
                 gga.CurrentMap = 1;
-                const base = callOriginal();
-                gga.CurrentMap = originalMap;
-                gga.AFKtarget = originalTarget;
-                return base;
+                timeCandy.realMap = originalMap;
+                try {
+                    return callOriginal();
+                } finally {
+                    timeCandy.realMap = null;
+                    gga.CurrentMap = originalMap;
+                    gga.AFKtarget = originalTarget;
+                }
             }
         }
 
