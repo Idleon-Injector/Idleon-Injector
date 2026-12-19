@@ -822,7 +822,7 @@ const CompanionsTab = () => {
                 await writeManyVerified(
                     tokens.val.missing.map((index) => ({ path: `OptionsListAccount[${index}]`, value: 1 }))
                 ).catch(() => {
-                    throw new Error("Could not grant the missing pet token");
+                    throw new Error("Could not grant the missing pet tokens");
                 });
                 tokens.val = await readComputed("companions", "petTokens");
             },

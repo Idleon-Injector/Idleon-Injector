@@ -260,7 +260,7 @@ test("pets.js: a grant the game doesn't keep shows as failed", async () => {
         const outcome = await grantButton(root).listeners.click();
         assert.equal(outcome.ok, false);
         await until(() => alertText(root), "the failure banner");
-        assert.equal(alertText(root), "Could not grant the missing pet token");
+        assert.equal(alertText(root), "Could not grant the missing pet tokens");
         assert.equal(ola[615], 0);
     } finally {
         restore();
