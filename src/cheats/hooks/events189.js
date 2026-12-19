@@ -7,6 +7,7 @@
  * - MealBonus (meal bonus modifications)
  * - MenagerieStuff (Luminous Menagerie dispatch overrides)
  * - JellyOperation (Jelly Operator dispatch overrides)
+ * - AFKgains (wide candy: a candy's gains on the map the player is on)
  */
 
 import { cheatConfig, cheatState } from "../core/state.js";
@@ -14,6 +15,7 @@ import { events, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
 import { configLookup } from "../utils/configLookup.js";
 import { withStorageCapScope } from "../helpers/storageCap.js";
+import { timeCandy } from "../helpers/timeCandy.js";
 
 // Anvil production stats (cost nullification, production speed)
 defineHook({ id: "w1.anvil", target: () => events(189), method: "_customBlock_AnvilProduceStats" }, (base, key) => {
@@ -78,4 +80,20 @@ defineHook(
 defineHook(
     { id: "w7.jelly", target: () => events(189), method: "_customBlock_JellyOperation" },
     configLookup([{ state: "w7.jelly" }])
+);
+
+// Around: wide candy has CurrentMap at 1 to get a candy past the map check, and AFKgains reads the map while it runs;
+// the gains go back on the player's own map for this call only.
+defineHook(
+    { id: "wide.candy", target: () => events(189), method: "_customBlock_AFKgains", around: true },
+    (callOriginal) => {
+        if (timeCandy.realMap === null) return callOriginal();
+        const forged = gga.CurrentMap;
+        gga.CurrentMap = timeCandy.realMap;
+        try {
+            return callOriginal();
+        } finally {
+            gga.CurrentMap = forged;
+        }
+    }
 );

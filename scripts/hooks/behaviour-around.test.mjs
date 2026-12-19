@@ -222,6 +222,51 @@ test("candy anywhere: a time candy is used as if on map 1, cooking and lab count
     set("wide.candy", false);
 });
 
+test("candy anywhere: the gains a candy pays are worked out on the map the player is on, not map 1", () => {
+    // The game's candy use rewinds the clock, then asks AFKgains what that time is worth: the map check and the
+    // gains are one call, so the map the check is shown must not reach the gains.
+    const gainsSeen = [];
+    game.returns._customBlock_AFKgains = () => {
+        gainsSeen.push(gga.CurrentMap);
+        return "gains";
+    };
+    game.returns._event_InvItem4custom = () => {
+        const gate = gga.CurrentMap;
+        const gains = events(189)._customBlock_AFKgains("Fighting");
+        return [gate, gains, gga.CurrentMap];
+    };
+    set("wide.candy");
+    assert.deepEqual(dragging(0)._event_InvItem4custom(), [1, "gains", 1], "the check still sees map 1");
+    assert.deepEqual(gainsSeen, [42], "the gains see the real map");
+    assert.equal(gga.CurrentMap, 42);
+    // Outside a candy, AFKgains reads whatever map is set.
+    gga.CurrentMap = 7;
+    events(189)._customBlock_AFKgains("Fighting");
+    assert.deepEqual(gainsSeen, [42, 7]);
+    gga.CurrentMap = 42;
+    set("wide.candy", false);
+    dragging(0)._event_InvItem4custom();
+    assert.deepEqual(gainsSeen, [42, 7, 42], "cheat off: nothing forged, nothing put back");
+});
+
+test("candy anywhere: the map and the AFK target come back when the game's candy use throws", () => {
+    game.returns._event_InvItem4custom = () => {
+        throw new Error("game failed");
+    };
+    set("wide.candy");
+    assert.throws(() => dragging(0)._event_InvItem4custom(), /game failed/);
+    assert.equal(gga.CurrentMap, 42);
+    assert.equal(gga.AFKtarget, "Cooking");
+    // A later AFKgains, after the failed candy, reads the map as it is.
+    const gainsSeen = [];
+    game.returns._customBlock_AFKgains = () => gainsSeen.push(gga.CurrentMap);
+    gga.CurrentMap = 5;
+    events(189)._customBlock_AFKgains("Fighting");
+    assert.deepEqual(gainsSeen, [5]);
+    gga.CurrentMap = 42;
+    set("wide.candy", false);
+});
+
 test("divinity pearl: the pearl gives 40% of the level to the right skill without the game's own use", () => {
     game.returns._event_InvItem4custom = () => "used";
     const pearl = Object.assign(dragging(1), { _PixelType: 2, _DummyType2Dead: 7 });
