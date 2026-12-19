@@ -443,7 +443,7 @@ const CompanionsTab = () => {
         if (tokenRefused(id)) return tokenRefused(id);
         if (tokens.val.picks.length >= tokens.val.owned) {
             return tokens.val.missing.length
-                ? "No free token. Use Grant missing token first."
+                ? "No free token. Use Grant missing tokens first."
                 : "All tokens are in use. Remove one first.";
         }
         return null;
@@ -822,7 +822,7 @@ const CompanionsTab = () => {
                 await writeManyVerified(
                     tokens.val.missing.map((index) => ({ path: `OptionsListAccount[${index}]`, value: 1 }))
                 ).catch(() => {
-                    throw new Error("Could not grant the missing pet token");
+                    throw new Error("Could not grant the missing pet tokens");
                 });
                 tokens.val = await readComputed("companions", "petTokens");
             },
@@ -904,7 +904,7 @@ const CompanionsTab = () => {
             div(
                 { class: "tabbed-list__tool-group", hidden: () => !tokens.val.missing.length },
                 ActionButton({
-                    label: "Grant missing token",
+                    label: "Grant missing tokens",
                     status: writeStatus,
                     disabled: () => isBusy(),
                     buttonProps: { hidden: () => !tokens.val.missing.length },

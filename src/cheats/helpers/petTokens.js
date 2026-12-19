@@ -10,8 +10,10 @@ import { getOwnedCompanions } from "./companionTiers.js";
  */
 export function getPetTokens() {
     const stuff2 = events(579)._customBlock_Stuff2;
-    // Each OptionsListAccount index summed into Stuff2("PetBonusTokensOwned") is one token source.
-    const ownedBranch = String(stuff2).match(/"PetBonusTokensOwned"==\w+\?(.*?):"\w+"==/)?.[1] ?? "";
+    // Each OptionsListAccount index summed into Stuff2("PetBonusTokensOwned") is one token source (605, 615, and
+    // 674 from game v146). The branch runs to the next name check, in either shape the game has written it:
+    // if("PetBonusTokensOwned"==d)return Math.round(...);if("..."==d)  or  "PetBonusTokensOwned"==d?...:"..."==d
+    const ownedBranch = String(stuff2).match(/"PetBonusTokensOwned"==\w+([\s\S]*?)"\w+"==/)?.[1] ?? "";
     const sources = [...ownedBranch.matchAll(/"OptionsListAccount"\)\[(\d+)\]/g)].map((match) => Number(match[1]));
     // ActorEvents_577.init drops these ids from the token list on load.
     const blacklist =
