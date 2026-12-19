@@ -4115,7 +4115,7 @@
     },
     "674": {
         "name": "Pet Bonus Token 3",
-        "description": "1 once the Daily Gifts calendar reaches day 10 (10 days claimed in all, not in a row). The game sets it when the gift menu shows the calendar's reward list. One of the three tokens (slots 605 and 615 are the others).",
+        "description": "1 once 9 days are claimed in all, not in a row: the calendar's day 10. The game sets it when the gift menu shows the calendar's reward list, before day 10 is claimed. One of the three tokens (slots 605 and 615 are the others).",
         "type": "number",
         "verified": true
     }
