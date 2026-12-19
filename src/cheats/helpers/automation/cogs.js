@@ -24,7 +24,7 @@ import {
 } from "../cogBoard.js";
 import { inMap } from "./engine.js";
 
-const CHECK = 60; // ticks (seconds) between two looks at the board
+const CHECK = 3; // ticks (seconds) between two looks at the board: a new cog is placed almost at once
 const DRIFT = 0.1; // how much a character's own stat moves before it counts
 const NAMES = { build: "build rate", flaggy: "flaggy rate", exp: "construction EXP" };
 

@@ -117,14 +117,14 @@ testOn("on: the board is arranged within a second, then only looked at", async (
     assert.equal(searched(), false, "nothing changed in ten minutes");
 });
 
-testOn("a new cog is placed within a minute, a worse one costs one search and moves nothing", async () => {
+testOn("a new cog is placed within 3 seconds, a worse one costs one search and moves nothing", async () => {
     await cheat(CHEAT, true);
     seconds(1);
     searched();
     gga.CogOrder[110] = "Cog1A02";
     gga.CogMap[110] = { h: { a: 400 } };
-    seconds(59);
-    assert.equal(searched(), false, "not before the minute is over");
+    seconds(2);
+    assert.equal(searched(), false, "not before the 3 seconds are over");
     seconds(1);
     assert.equal(searched(), true);
     assert.ok(gga.CogOrder.indexOf("Cog1A02") < 3);
@@ -133,7 +133,7 @@ testOn("a new cog is placed within a minute, a worse one costs one search and mo
     const blank = gga.CogOrder.indexOf("Blank", 108);
     gga.CogOrder[blank] = "Cog1A03";
     gga.CogMap[blank] = { h: { a: 1 } };
-    seconds(60);
+    seconds(3);
     assert.equal(searched(), true);
     order[blank] = "Cog1A03";
     assert.deepEqual(gga.CogOrder, order);
@@ -146,19 +146,19 @@ testOn("a cog with new stats, a newly unlocked spot and cogs moved by hand each 
     seconds(1);
     searched();
     gga.CogMap[gga.CogOrder.indexOf("Cog1A01")].h.a = 900; // the same name in the same spot
-    seconds(60);
+    seconds(3);
     assert.ok(gga.CogOrder.indexOf("Cog1A01") < 3);
     const build = Number(read().rates.build);
     searched();
     gga.FlagUnlock[3] = -11;
-    seconds(60);
+    seconds(3);
     assert.equal(searched(), true);
     assert.ok(Number(read().rates.build) > build, "the fourth spot is used");
 
     const best = read().rates.build;
     const from = gga.CogOrder.indexOf("Cog1A01");
     for (const list of [gga.CogOrder, gga.CogMap]) [list[from], list[115]] = [list[115], list[from]];
-    seconds(60);
+    seconds(3);
     assert.equal(read().rates.build, best, "put back on the board");
 });
 
@@ -167,13 +167,13 @@ testOn("a character's own speed creeping up is no change until it's a tenth more
     seconds(1);
     searched();
     speed = [105, 109];
-    seconds(60);
+    seconds(3);
     assert.equal(searched(), false);
     speed = [105, 111];
-    seconds(60);
+    seconds(3);
     assert.equal(searched(), true);
     speed = [112, 118];
-    seconds(60);
+    seconds(3);
     assert.equal(searched(), false, "counted from the last search");
 });
 
@@ -188,7 +188,7 @@ testOn("what the game multiplies every character's rate by counts too", async ()
         seconds(1);
         searched();
         multiplier[kind] = 1.5;
-        seconds(60);
+        seconds(3);
         assert.equal(searched(), true, rate);
         await cheat(CHEAT, false);
     }
@@ -331,7 +331,7 @@ testOn("a search that fails is reported once, not every second, and tried again 
     gga.CustomLists.h.CogMatrices = CogMatrices;
     gga.CogOrder[110] = "Cog1A02";
     gga.CogMap[110] = { h: { a: 400 } };
-    seconds(60);
+    seconds(3);
     assert.ok(gga.CogOrder.indexOf("Cog1A02") < 3);
 });
 

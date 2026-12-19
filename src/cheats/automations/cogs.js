@@ -1,6 +1,6 @@
 /**
  * Cogs automation: while "automation cogs" is on, the cog board stays arranged for the picked rate, so new cogs get placed
- * by themselves. It looks at the picked rate every second and at the board once a minute.
+ * by themselves. It looks at the picked rate every second and at the board every 3 seconds.
  */
 
 import { defineAutomation } from "../core/automations.js";
