@@ -13,10 +13,10 @@ const {
     getWebPort,
 } = require("./modules/config/configManager");
 const { runSetupWizard } = require("./modules/config/setupWizard");
-const { attachToTarget } = require("./modules/game/gameAttachment");
+const { attachToTarget, releaseMenuFrame } = require("./modules/game/gameAttachment");
 
 const { setupIntercept, createCheatContext } = require("./modules/game/cheatInjection");
-const { createWebServer, startServer } = require("./modules/server/webServer");
+const { createWebServer, startServer, stopServer } = require("./modules/server/webServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
 const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
@@ -251,10 +251,17 @@ function explain(error) {
 async function tryAgain() {
     board.handoff();
     gameClient?.removeAllListeners("disconnect");
-    menuServer?.close();
-    // The old connection lets go of the game first (its request interception, page-load handler and save-copy pulls),
-    // so only the new copy works on it. ponytail: 2 s cap, as a game that stopped answering may never confirm the close.
-    if (gameClient) await Promise.race([gameClient.close(), new Promise((resolve) => setTimeout(resolve, 2000))]);
+    // This copy lets go of everything before the new one starts, so only the new copy works on the game: the menu's
+    // port, which the new copy's menu listens on, with the open tabs' connections, so they reconnect to it (the menu
+    // only runs when a crash came after the page loaded); the game connection (its request interception, page-load
+    // handler and save-copy pulls); and in web mode the browser connection that lets the game reach the menu.
+    // ponytail: 2 s cap each, as a game or browser that stopped answering may never confirm the close.
+    const capped = (closing) => Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 2000))]);
+    await Promise.all([
+        menuServer && capped(stopServer(menuServer)),
+        gameClient && capped(gameClient.close()),
+        capped(releaseMenuFrame()),
+    ]);
     const child = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit" });
     child.on("exit", (code) => exitAfterWrites(code ?? 1));
     child.on("error", () => exitAfterWrites(1));

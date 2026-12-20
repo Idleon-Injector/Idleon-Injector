@@ -416,6 +416,13 @@ async function allowMenuFrame(browserUrl, origin) {
     }
 }
 
+/** Close the connection that holds the in-game menu's permission, if one was opened. Chrome drops the permission. */
+function releaseMenuFrame() {
+    const holder = grantHolder;
+    grantHolder = null;
+    return holder?.close();
+}
+
 /**
  * Find the Idleon executable on Windows
  * @returns {string|null} Path to the executable or null if not found
@@ -515,4 +522,5 @@ async function attachToTarget() {
 
 module.exports = {
     attachToTarget,
+    releaseMenuFrame,
 };

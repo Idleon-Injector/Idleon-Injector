@@ -11,7 +11,7 @@ const net = require("net");
 const path = require("path");
 const fs = require("fs").promises;
 const TinyRouter = require("./tinyRouter");
-const { initWebSocket } = require("./wsServer");
+const { initWebSocket, closeWebSocket } = require("./wsServer");
 const { setupPageRoutes } = require("./routes/pages");
 const { createLogger } = require("../utils/logger");
 
@@ -186,7 +186,21 @@ function startServer(router, port, wsConfig = null, { lan = false } = {}) {
     });
 }
 
+/**
+ * Close the server now, dropping every open connection (the menu tabs' WebSockets too), so its port is free once this
+ * resolves and open tabs reconnect to whatever listens there next.
+ * @param {Object} server - from startServer
+ * @returns {Promise<void>}
+ */
+function stopServer(server) {
+    closeWebSocket();
+    const closed = new Promise((resolve) => server.close(() => resolve()));
+    server.closeAllConnections();
+    return closed;
+}
+
 module.exports = {
     createWebServer,
     startServer,
+    stopServer,
 };

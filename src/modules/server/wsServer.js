@@ -218,18 +218,18 @@ function getConnectedClients() {
 }
 
 /**
- * Closes the WebSocket server and all connections
+ * Closes the WebSocket server and drops every connection at once: a tab that stopped answering can't hold it open.
  */
 function closeWebSocket() {
     if (wss) {
         monitors.close();
         for (const client of clients) {
-            client.close();
+            client.terminate();
         }
         clients.clear();
         wss.close();
         wss = null;
-        log.info("Server closed");
+        log.debug("Server closed");
     }
 }
 
