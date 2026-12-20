@@ -15,13 +15,14 @@ const { getInjectorConfig, getCheatConfig, pullGameConfig } = require("../config
 const { createLogger, setActivePrompt } = require("../utils/logger");
 const { broadcastCheatStates } = require("../server/wsServer");
 const { createUpdater } = require("../updateService");
+const { exitAfterWrites } = require("../shutdown");
 const board = require("./board");
 
 const log = createLogger("CLI");
 
-/** A command's answer: in the log, and on the console's board under the cheat line. */
+/** A command's answer: in the log (a failure as an error, kept at every log level), and on the board under the cheat line. */
 function reply(command, text, ok = true) {
-    log.info(`${command}: ${text}`);
+    log.file(ok ? "info" : "error", `${command}: ${text}`);
     board.result(command, text, ok);
 }
 
@@ -194,8 +195,9 @@ async function startCliInterface(context, client, options = {}) {
                     board.stylePrompt(this);
                     const prompt = this;
                     this.on("keypress", (char, key) => {
-                        // A raw console sends Ctrl+C as a key; it closes the injector, as it does during the start.
-                        if (key?.ctrl && key.name === "c") process.exit(130);
+                        // A raw console sends Ctrl+C as a key; it closes the injector, as it does during the start,
+                        // once a save copy or setting on its way to disk is written.
+                        if (key?.ctrl && key.name === "c") exitAfterWrites(130);
                         if (!key?.ctrl || (key.name !== "up" && key.name !== "down")) return;
                         const historyValue = navigateHistory(key.name);
                         if (historyValue === null) return;

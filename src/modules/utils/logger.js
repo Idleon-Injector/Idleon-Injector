@@ -259,7 +259,7 @@ function useMinimalFormat(level) {
  * @returns {Object} Logger instance with debug, info, warn, error methods
  */
 function createLogger(moduleName) {
-    const log = (level, ...args) => {
+    const log = (level, args, toConsole = true) => {
         if (!shouldLog(level)) return;
 
         const message = formatArgs(args);
@@ -267,6 +267,7 @@ function createLogger(moduleName) {
 
         // Always write full (non-colored) format to file
         writeToFile(fullMessage);
+        if (!toConsole) return;
 
         // Once the console's status board runs, it decides what the window shows (cli/board.js).
         if (board.on()) return board.log(level, message);
@@ -291,10 +292,12 @@ function createLogger(moduleName) {
     };
 
     return {
-        debug: (...args) => log("debug", ...args),
-        info: (...args) => log("info", ...args),
-        warn: (...args) => log("warn", ...args),
-        error: (...args) => log("error", ...args),
+        debug: (...args) => log("debug", args),
+        info: (...args) => log("info", args),
+        warn: (...args) => log("warn", args),
+        error: (...args) => log("error", args),
+        /** At `level` in the log file only: for a line the console shows its own way (a cheat's result on the board). */
+        file: (level, ...args) => log(level, args, false),
     };
 }
 

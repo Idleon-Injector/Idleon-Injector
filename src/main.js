@@ -20,7 +20,7 @@ const { createWebServer, startServer } = require("./modules/server/webServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
 const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
-const { closeWithGame } = require("./modules/shutdown");
+const { closeWithGame, exitAfterWrites } = require("./modules/shutdown");
 const { createLogger, logFile } = require("./modules/utils/logger");
 const board = require("./modules/cli/board");
 const { runSelfCheck } = require("./modules/selfCheck");
@@ -44,6 +44,9 @@ process.on("uncaughtException", (error) => handleError(error));
 
 let servicesStarted = false;
 let uiServicesStarted = false;
+// Why the menu didn't start, or null. Kept with uiServicesStarted: a page load without the cheats returns before the
+// board shows it, and the next one doesn't start the menu again.
+let menuFailed = null;
 // Held so Try again can let go of them before the new copy starts: the menu's port, and the game connection whose
 // end would close this copy (closeWithGame) while the new one runs in its window.
 let gameClient = null;
@@ -128,10 +131,11 @@ async function initializeCheatContext(Runtime, context) {
     if (hookFailures.length === 0) return { ready: true, startup };
 
     const count = hookFailures.length;
+    // One entry, so the names stay in the log at the warn level too; the board shows only its first line.
     log.warn(
-        `${count} game ${count === 1 ? "hook" : "hooks"} failed to install, so the cheats that use ${count === 1 ? "it" : "them"} won't work. The log file names ${count === 1 ? "it" : "them"}.`
+        `${count} game ${count === 1 ? "hook" : "hooks"} failed to install, so the cheats that use ${count === 1 ? "it" : "them"} won't work. The log file names ${count === 1 ? "it" : "them"}.` +
+            hookFailures.map((failure) => `\n  ${failure}`).join("")
     );
-    for (const failure of hookFailures) log.info(`  ${failure}`);
     return { ready: false, startup, hooksFailed: count };
 }
 
@@ -141,7 +145,8 @@ const listNames = (names) => (names.length === 1 ? names[0] : `${names.slice(0, 
 function showCheats({ startup = [], failed, hooksFailed }) {
     if (failed) return board.part(2, "fail", { word: "Didn't load", detail: "see the line below" });
     const missed = startup.filter((run) => !run.ok);
-    for (const run of missed) log.info(`Startup cheat ${run.cheat} didn't start: ${run.message}`);
+    // The board names them below; the reasons go in the log, kept at the warn level too.
+    for (const run of missed) log.file("warn", `Startup cheat ${run.cheat} didn't start: ${run.message}`);
     const on = `${startup.length - missed.length} on`;
     if (missed.length) {
         const { paint } = board;
@@ -175,7 +180,6 @@ async function handlePageLoad(gameContext, config, app) {
     const { Runtime, context, client } = gameContext;
     log.debug("Page loaded, setting up cheats");
 
-    let menuFailed = null;
     if (config.injectorConfig.enableUI && !uiServicesStarted) {
         uiServicesStarted = true;
 
@@ -244,13 +248,16 @@ function explain(error) {
 }
 
 /** Start a fresh copy of the injector in this window, and end with its exit code. */
-function tryAgain() {
+async function tryAgain() {
     board.handoff();
     gameClient?.removeAllListeners("disconnect");
     menuServer?.close();
+    // The old connection lets go of the game first (its request interception, page-load handler and save-copy pulls),
+    // so only the new copy works on it. ponytail: 2 s cap, as a game that stopped answering may never confirm the close.
+    if (gameClient) await Promise.race([gameClient.close(), new Promise((resolve) => setTimeout(resolve, 2000))]);
     const child = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit" });
-    child.on("exit", (code) => process.exit(code ?? 1));
-    child.on("error", () => process.exit(1));
+    child.on("exit", (code) => exitAfterWrites(code ?? 1));
+    child.on("error", () => exitAfterWrites(1));
 }
 
 async function handleError(error) {
@@ -264,8 +271,8 @@ async function handleError(error) {
         error: String(error?.message ?? error).split("\n")[0],
         logFile: relative.startsWith("..") || path.isAbsolute(relative) ? file : relative,
     });
-    if (choice === "retry") tryAgain();
-    else process.exit(1);
+    if (choice === "retry") await tryAgain();
+    else await exitAfterWrites(1);
 }
 
 async function main() {

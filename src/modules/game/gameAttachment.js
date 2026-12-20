@@ -61,6 +61,7 @@ const browserName = (browserPath) => {
     const name = path.basename(browserPath).replace(/\.exe$/i, "");
     return BROWSER_NAMES[name.toLowerCase()] || name.charAt(0).toUpperCase() + name.slice(1);
 };
+// Only once the process runs ("spawn"): one that can't start fails its part, not the next one.
 const gameStarted = () => board.part(0, "done", { word: "Started", detail: "Legends of Idleon" });
 const DEFAULT_BROWSER_PATHS = {
     win32: [
@@ -152,7 +153,7 @@ function attach(name) {
         // stderr stays piped: it says where DevTools listens, and its listener keeps reading it.
         const idleon = spawn(name, [`--remote-debugging-port=${cdp_port}`], { stdio: ["ignore", "ignore", "pipe"] });
         let resolved = false;
-        gameStarted();
+        idleon.on("spawn", gameStarted);
 
         idleon.stderr.on("data", (data) => {
             const match = data.toString().match(/DevTools listening on (ws:\/\/.*)/);
@@ -225,7 +226,7 @@ async function autoAttachLinux(timeout = DEFAULT_TIMEOUT) {
         stdio: ["ignore", "ignore", "pipe"],
     });
 
-    gameStarted();
+    child.on("spawn", gameStarted);
     let stderr = "";
     child.stderr.on("data", (data) => {
         if (stderr.length < 16384) stderr += data.toString();
@@ -357,7 +358,7 @@ async function attachToWeb() {
     log.info(`Launching browser: ${browserPath}`);
     // A browser that can't start fails the attach instead of crashing the injector (an "error" nobody listens to does).
     const browser = spawn(browserPath, args, { detached: true, stdio: "ignore" });
-    board.part(0, "done", { word: "Opened", detail: browserName(browserPath) });
+    browser.on("spawn", () => board.part(0, "done", { word: "Opened", detail: browserName(browserPath) }));
     const failed = new Promise((_, reject) =>
         browser.on("error", (error) =>
             reject(
@@ -486,8 +487,7 @@ async function attachToGame() {
         }
         if (!exePath) {
             log.info("Launching Idleon via Steam");
-            launchIdleonViaSteamProtocol();
-            gameStarted();
+            launchIdleonViaSteamProtocol().on("spawn", gameStarted);
             hook = await waitForCdpEndpoint(timeout);
         }
     } else {

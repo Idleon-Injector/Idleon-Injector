@@ -58,4 +58,10 @@ async function closeWithGame() {
     if (!updating) process.exit(0);
 }
 
-module.exports = { startUpdating, stopUpdating, track, closeWithGame };
+/** The player closed the injector (Ctrl+C, Close at a stop): exit with `code` once the tracked writes are done. */
+async function exitAfterWrites(code) {
+    await settle(WRITE_WAIT_MS);
+    process.exit(code);
+}
+
+module.exports = { startUpdating, stopUpdating, track, closeWithGame, exitAfterWrites };

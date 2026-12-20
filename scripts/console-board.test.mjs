@@ -1,0 +1,106 @@
+// The console window's status board (src/modules/cli/board.js): the cheat prompt under it survives a printed line
+// and a smaller window, and a cheat that failed stays in the log at every log level without showing twice.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadCommonJs } from "./known-bugs/index.mjs";
+
+/** Set `obj[key]` for this test only. */
+function patch(t, obj, key, value) {
+    const before = Object.getOwnPropertyDescriptor(obj, key);
+    Object.defineProperty(obj, key, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(obj, key, before) : delete obj[key]));
+}
+
+/** A console window of `columns` x `rows` (a TTY unless `tty` is false); returns what the board writes to it. */
+function fakeConsole(t, { tty = true, columns = 80, rows = 24, env = {} } = {}) {
+    const out = [];
+    const { stdout, stdin } = process;
+    patch(t, stdout, "isTTY", tty);
+    patch(t, stdin, "isTTY", tty);
+    patch(t, stdout, "columns", columns);
+    patch(t, stdout, "rows", rows);
+    patch(t, stdout, "write", (text) => out.push(String(text)));
+    patch(t, stdout, "on", () => stdout);
+    for (const key of ["setRawMode", "on", "off", "resume", "pause"]) patch(t, stdin, key, () => stdin);
+    patch(t, process, "on", () => process); // no exit or SIGINT handlers left behind
+    for (const key of ["TERM", "NO_COLOR"]) {
+        const before = process.env[key];
+        t.after(() => (before === undefined ? delete process.env[key] : (process.env[key] = before)));
+        if (key in env) process.env[key] = env[key];
+        else delete process.env[key];
+    }
+    return out;
+}
+
+/** An Enquirer prompt as print() sees it: clearing and drawing are logged in `out`. */
+const promptIn = (out) => ({
+    state: { size: 2 },
+    clear: (lines) => out.push(`clear ${lines}`),
+    render: () => out.push("render"),
+});
+
+test("a warning in plain mode in a real console keeps the cheat prompt below it (NO_COLOR)", (t) => {
+    const out = fakeConsole(t, { env: { NO_COLOR: "1" } });
+    const board = loadCommonJs("src/modules/cli/board.js");
+    board.start();
+    board.setPrompt(promptIn(out));
+    board.print("warning");
+    assert.deepEqual(out, ["clear 2", "warning\n", "render"]);
+});
+
+test("redirected output gets the line alone, no prompt redraw", (t) => {
+    const out = fakeConsole(t, { tty: false });
+    const board = loadCommonJs("src/modules/cli/board.js");
+    board.start();
+    board.setPrompt(promptIn(out));
+    board.print("warning");
+    assert.deepEqual(out, ["warning\n"]);
+});
+
+test("a smaller window keeps the picked cheat in view, so Enter runs what the player sees", (t) => {
+    fakeConsole(t, { columns: 80, rows: 24 }); // folded block: room for 6 choices, not 15
+    const board = loadCommonJs("src/modules/cli/board.js");
+    board.start();
+    board.ready();
+    // As Enquirer's autocomplete has them (enquirer/lib/types/array.js): Enter runs `focused`.
+    const prompt = {
+        state: { size: 0, cursor: 1 },
+        input: "c",
+        options: { limit: 15 },
+        choices: Array.from({ length: 15 }, (_, i) => ({ value: `c${i}`, displayMessage: "" })),
+        index: 14,
+        get limit() {
+            return this.options.limit;
+        },
+        get visible() {
+            return this.choices.slice(0, this.limit);
+        },
+        get focused() {
+            return this.choices[this.index];
+        },
+        clear() {},
+        write() {},
+    };
+    board.stylePrompt(prompt);
+    prompt.render();
+    assert.equal(prompt.limit, 6);
+    assert.equal(prompt.focused.value, "c14", "the same cheat stays picked");
+    assert.ok(prompt.visible.includes(prompt.focused), "and it is on the screen");
+});
+
+test("a failed cheat's reply stays in the log at the warn level and isn't shown twice", () => {
+    const written = [];
+    const shown = [];
+    const { createLogger } = loadCommonJs("src/modules/utils/logger.js", {
+        fs: { existsSync: () => true, appendFileSync: (file, text) => written.push(text) },
+        "./runtimePaths": { getRuntimePath: (name) => name },
+        "../cli/board": { on: () => true, log: (level, message) => shown.push(message), setPrompt() {} },
+        "../config/configManager": { getInjectorConfig: () => ({ logLevel: "warn" }) },
+    });
+    const log = createLogger("CLI");
+    log.file("error", "heal: Couldn't heal");
+    log.file("info", "heal: Healed");
+    assert.equal(written.length, 1);
+    assert.match(written[0], /ERROR - CLI - heal: Couldn't heal/);
+    assert.deepEqual(shown, [], "the board shows it its own way (board.result)");
+});

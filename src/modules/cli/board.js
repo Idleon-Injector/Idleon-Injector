@@ -218,10 +218,14 @@ function restoreTerminal() {
     }
 }
 
+// Ctrl+C closes the injector once a write on its way to disk is done (shutdown.js). Required here, not at the top:
+// shutdown.js loads the logger, which loads this file.
+const closeByCtrlC = () => require("../shutdown").exitAfterWrites(130);
+
 // Before the cheat line opens, keys are swallowed (the console would echo them into the board), and Ctrl+C, which a
 // raw console sends as a key, closes the injector.
 function swallowKey(data) {
-    if (String(data).includes("\x03")) process.exit(130);
+    if (String(data).includes("\x03")) closeByCtrlC();
 }
 function holdKeys() {
     if (listening) return;
@@ -259,7 +263,7 @@ function start({ isWeb = false } = {}) {
     if (!tty) return;
     process.on("exit", restoreTerminal);
     // After a hand-off (Try again) the new copy owns the window: its Ctrl+C reaches this one too, which waits for it.
-    process.on("SIGINT", () => handedOff || process.exit(130));
+    process.on("SIGINT", () => handedOff || closeByCtrlC());
     process.stdout.on("resize", onResize);
     holdKeys();
     redraw();
@@ -326,8 +330,8 @@ function print(text = "") {
     if (mode === "off" || handedOff) return;
     history.push(text);
     if (history.length > 200) history.shift();
-    if (mode === "plain") return write(`${text}\n`);
-    const p = prompt;
+    // The cheat prompt moves below the line, plain lines too (NO_COLOR, TERM=dumb); redirected output gets no controls.
+    const p = process.stdout.isTTY ? prompt : null;
     if (p) {
         p.clear(p.state.size);
         p.state.size = 0;
@@ -434,6 +438,12 @@ function stylePrompt(p) {
         } else if (input) {
             // Fits the scroll region, so Enquirer's moves up and down never reach past it.
             this.options.limit = Math.max(1, Math.min(15, screenRows() - layout.rows - 7));
+            // A smaller window (a resize) scrolls the picked choice into view: Enter runs it (focused) even when hidden.
+            const over = this.index - this.limit + 1;
+            if (over > 0) {
+                this.choices = [...this.choices.slice(over), ...this.choices.slice(0, over)];
+                this.index -= over;
+            }
             const shown = this.visible;
             shown.forEach((choice, i) => {
                 const row = cells(n);

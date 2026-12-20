@@ -222,3 +222,15 @@ test("a write that starts during the wait is waited for too", async (t) => {
     await flush();
     assert.deepEqual(events, ["late save written", "exit 0"]);
 });
+
+test("Ctrl+C closes the injector with 130 once the save copy on its way to disk is written", async (t) => {
+    const { events, shutdown } = setup(t);
+    const write = later();
+    shutdown.track(write.promise.then(() => events.push("written")));
+    shutdown.exitAfterWrites(130);
+    await flush();
+    assert.deepEqual(events, [], "waits for the write");
+    write.resolve();
+    await flush();
+    assert.deepEqual(events, ["written", "exit 130"]);
+});

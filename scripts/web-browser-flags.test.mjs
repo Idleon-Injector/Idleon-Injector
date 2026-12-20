@@ -40,7 +40,7 @@ test("web mode allows only the debugging port's own DevTools page, not every ori
 });
 
 // Startup problems people hit (Discord, 2026-12-15): each one is a readable error naming the browser, not a crash.
-function loadWeb({ browserPath = process.execPath, spawn, answer = {}, platform = os.platform() } = {}) {
+function loadWeb({ browserPath = process.execPath, spawn, answer = {}, platform = os.platform(), parts = [] } = {}) {
     const logger = captureLogger();
     const http = {
         get(url, onResponse) {
@@ -72,6 +72,7 @@ function loadWeb({ browserPath = process.execPath, spawn, answer = {}, platform 
         },
         "../utils/logger": logger,
         "../utils/runtimePaths": { getRuntimePath: (name) => name },
+        "../cli/board": { part: (i, st, { word } = {}) => parts.push(`${i} ${st} ${word}`) },
     });
     return { attachToTarget, lines: logger.lines };
 }
@@ -104,12 +105,26 @@ test("a browser that can't start is an error naming it, not a crash", async () =
         ["win32", "Windows didn't allow it"],
         ["linux", "It isn't allowed to run"],
     ]) {
-        const { attachToTarget } = loadWeb({ spawn, platform });
+        const parts = [];
+        const { attachToTarget } = loadWeb({ spawn, platform, parts });
         await assert.rejects(
             attachToTarget(),
             new RegExp(`Couldn't start the browser at .*: spawn EACCES\\. ${advice}`)
         );
+        assert.deepEqual(parts, [], "the board's Browser part never says Opened, so the stop marks it, not Game");
     }
+});
+
+test("the board says Opened once the browser's process runs", async () => {
+    const spawn = () => {
+        const handlers = {};
+        setImmediate(() => handlers.spawn());
+        return { on: (event, fn) => (handlers[event] = fn), unref() {} };
+    };
+    const parts = [];
+    const { attachToTarget } = loadWeb({ spawn, parts });
+    await attachToTarget().catch(() => {});
+    assert.deepEqual(parts, ["0 done Opened"]);
 });
 
 test("a browser that never answers says so and what to change", async () => {
