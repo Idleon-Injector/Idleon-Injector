@@ -15,8 +15,15 @@ const { getInjectorConfig, getCheatConfig, pullGameConfig } = require("../config
 const { createLogger, setActivePrompt } = require("../utils/logger");
 const { broadcastCheatStates } = require("../server/wsServer");
 const { createUpdater } = require("../updateService");
+const board = require("./board");
 
 const log = createLogger("CLI");
+
+/** A command's answer: in the log, and on the console's board under the cheat line. */
+function reply(command, text, ok = true) {
+    log.info(`${command}: ${text}`);
+    board.result(command, text, ok);
+}
 
 const commandHistory = [];
 let historyIndex = -1;
@@ -63,7 +70,7 @@ function navigateHistory(direction) {
  */
 async function handleUpdateCommand(client, options) {
     if (!process.pkg) {
-        log.error("Auto-update is only available in packaged builds.");
+        reply("update", "Updates only work in the downloaded injector.", false);
         return;
     }
 
@@ -72,11 +79,11 @@ async function handleUpdateCommand(client, options) {
     const updateInfo = await updater.check();
 
     if (updateInfo?.error) {
-        log.warn(`The update check failed: ${updateInfo.error}`);
+        reply("update", `Couldn't check for updates: ${updateInfo.error}`, false);
         return;
     }
     if (!updateInfo || !updateInfo.updateAvailable) {
-        log.info("You are already on the latest version.");
+        reply("update", "You have the newest version.");
         return;
     }
 
@@ -88,10 +95,11 @@ async function handleUpdateCommand(client, options) {
     });
 
     if (!proceed) {
-        log.info("Update cancelled.");
+        reply("update", "Not updated.");
         return;
     }
 
+    reply("update", "Getting the update ready. The injector closes when it's done; then start it again.");
     try {
         await updater.prepareAndExit(client, options, updateInfo);
     } catch (updateError) {
@@ -111,7 +119,7 @@ async function startCliInterface(context, client, options = {}) {
     const { cdpPort } = options;
     const gameBridge = createGameBridge(client.Runtime, context);
 
-    log.info("CLI initialized. Type to filter, Enter to select. (Ctrl+Up/Down for history)");
+    log.debug("CLI initialized. Type to filter, Enter to select. (Ctrl+Up/Down for history)");
 
     const choicesResult = await gameBridge.callHelper("getAutoCompleteSuggestions");
 
@@ -172,6 +180,7 @@ async function startCliInterface(context, client, options = {}) {
                     if (choiceNeedsParam && !valueChosen && this.focused) {
                         prompt.input = value;
                         prompt.state.cursor = value.length;
+                        prompt.askValue = value;
                         prompt.render();
                         valueChosen = true;
                         return new Promise(function () {});
@@ -182,8 +191,11 @@ async function startCliInterface(context, client, options = {}) {
                 },
                 onRun: async function () {
                     setActivePrompt(this);
+                    board.stylePrompt(this);
                     const prompt = this;
                     this.on("keypress", (char, key) => {
+                        // A raw console sends Ctrl+C as a key; it closes the injector, as it does during the start.
+                        if (key?.ctrl && key.name === "c") process.exit(130);
                         if (!key?.ctrl || (key.name !== "up" && key.name !== "down")) return;
                         const historyValue = navigateHistory(key.name);
                         if (historyValue === null) return;
@@ -212,7 +224,7 @@ async function startCliInterface(context, client, options = {}) {
                 const browserPath = getInjectorConfig().devtoolsBrowserPath;
                 const onOpened = (error) => {
                     if (error) log.error("Failed to open chrome debugger:", error);
-                    else log.info("Opened idleon chrome debugger in " + (browserPath || "default browser"));
+                    else reply(action, `Opened in ${browserPath || "your default browser"}`);
                 };
                 if (browserPath) {
                     // Pass the URL as one argument; executable paths are not shell commands.
@@ -226,8 +238,7 @@ async function startCliInterface(context, client, options = {}) {
                     log.error(`Error executing cheat '${action}':`, cheatResponse.error.text);
                 } else {
                     const { ok, message } = cheatResponse.value;
-                    if (ok) log.info(message);
-                    else log.error(`${action}: ${message}`);
+                    reply(action, message, ok);
                     await pullGameConfig(gameBridge, getCheatConfig());
                     await broadcastCheatStates();
                 }

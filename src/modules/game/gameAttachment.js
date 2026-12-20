@@ -17,6 +17,7 @@ const { getRuntimePath } = require("../utils/runtimePaths");
 
 const { getCdpPort, getCheatConfig, getInjectorConfig, isLinux, getLinuxTimeout } = require("../config/configManager");
 const { createLogger } = require("../utils/logger");
+const board = require("../cli/board");
 
 const log = createLogger("Game");
 
@@ -44,6 +45,23 @@ const DEFAULT_IDLEON_PATHS = [
     ),
     getRuntimePath("LegendsOfIdleon.exe"),
 ];
+// The browser's name for the console's board, from its file name; an unknown one shows its file name.
+const BROWSER_NAMES = {
+    chrome: "Chrome",
+    "google-chrome": "Chrome",
+    "google-chrome-stable": "Chrome",
+    msedge: "Edge",
+    "microsoft-edge": "Edge",
+    brave: "Brave",
+    chromium: "Chromium",
+    "chromium-browser": "Chromium",
+    opera: "Opera",
+};
+const browserName = (browserPath) => {
+    const name = path.basename(browserPath).replace(/\.exe$/i, "");
+    return BROWSER_NAMES[name.toLowerCase()] || name.charAt(0).toUpperCase() + name.slice(1);
+};
+const gameStarted = () => board.part(0, "done", { word: "Started", detail: "Legends of Idleon" });
 const DEFAULT_BROWSER_PATHS = {
     win32: [
         "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -134,6 +152,7 @@ function attach(name) {
         // stderr stays piped: it says where DevTools listens, and its listener keeps reading it.
         const idleon = spawn(name, [`--remote-debugging-port=${cdp_port}`], { stdio: ["ignore", "ignore", "pipe"] });
         let resolved = false;
+        gameStarted();
 
         idleon.stderr.on("data", (data) => {
             const match = data.toString().match(/DevTools listening on (ws:\/\/.*)/);
@@ -206,6 +225,7 @@ async function autoAttachLinux(timeout = DEFAULT_TIMEOUT) {
         stdio: ["ignore", "ignore", "pipe"],
     });
 
+    gameStarted();
     let stderr = "";
     child.stderr.on("data", (data) => {
         if (stderr.length < 16384) stderr += data.toString();
@@ -337,6 +357,7 @@ async function attachToWeb() {
     log.info(`Launching browser: ${browserPath}`);
     // A browser that can't start fails the attach instead of crashing the injector (an "error" nobody listens to does).
     const browser = spawn(browserPath, args, { detached: true, stdio: "ignore" });
+    board.part(0, "done", { word: "Opened", detail: browserName(browserPath) });
     const failed = new Promise((_, reject) =>
         browser.on("error", (error) =>
             reject(
@@ -446,8 +467,10 @@ async function attachToGame() {
         try {
             hook = await autoAttachLinux(timeout);
         } catch (autoErr) {
-            log.warn("Steam auto-launch failed:", autoErr.message);
+            // The board says it; the reason goes in the log.
+            log.info("Steam auto-launch failed:", autoErr.message);
             log.info("Waiting for manual game launch");
+            board.part(0, "warn", { word: "Start it yourself", detail: "Steam didn't start it" });
             hook = await waitForCdpEndpoint(timeout);
         }
     } else if (platform === "win32") {
@@ -456,13 +479,15 @@ async function attachToGame() {
             try {
                 hook = await attach(exePath);
             } catch (err) {
-                log.warn(`Direct launch failed: ${err.message}`);
+                // The Steam launch below tries again; the reason goes in the log.
+                log.info(`Direct launch failed: ${err.message}`);
                 exePath = null;
             }
         }
         if (!exePath) {
             log.info("Launching Idleon via Steam");
             launchIdleonViaSteamProtocol();
+            gameStarted();
             hook = await waitForCdpEndpoint(timeout);
         }
     } else {

@@ -52,7 +52,7 @@ export function captureLogger() {
         (message, ...rest) =>
             lines.push(`${level}: ${[message, ...rest].join(" ")}`);
     const log = { debug: write("debug"), info: write("info"), warn: write("warn"), error: write("error") };
-    return { lines, createLogger: () => log };
+    return { lines, createLogger: () => log, logFile: () => "logs/idleon-injector-test.log" };
 }
 
 /**
