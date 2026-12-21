@@ -337,7 +337,12 @@ async function attachToWeb() {
 
     // A browser still open from an earlier start opens the game in a new window and keeps the old game tabs: those
     // lost the account to the new one, so the cheats go in the game this launch opens.
-    const older = new Set((await CDP.List({ port: cdpPort }).catch(() => [])).map((tab) => tab.id));
+    // Only a refused connection means no browser is open yet; any other failure would leave the old game tabs in.
+    const tabsBefore = await CDP.List({ port: cdpPort }).catch((err) => {
+        if (err.code === "ECONNREFUSED") return [];
+        throw err;
+    });
+    const older = new Set(tabsBefore.map((tab) => tab.id));
     log.info(`Launching browser: ${browserPath}`);
     // A browser that can't start fails the attach instead of crashing the injector (an "error" nobody listens to does).
     const browser = spawn(browserPath, args, { detached: true, stdio: "ignore" });

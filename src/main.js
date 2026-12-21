@@ -41,6 +41,8 @@ process.on("uncaughtException", (error) => handleError(error));
 
 let servicesStarted = false;
 let uiServicesStarted = false;
+/** The fatal error's wait for Enter, while it's open. */
+let fatalPrompt = null;
 
 function printHeader() {
     log.info("=============================");
@@ -164,6 +166,13 @@ async function handlePageLoad(gameContext, config, app) {
     if (!servicesStarted) {
         servicesStarted = true;
         if (cheatsReady) log.info("Cheats ready!");
+        // A later load that got the cheats takes back the fatal error of one without them: the start worked after all,
+        // and the menu's prompt gets Enter instead of the exit.
+        if (fatalPrompt) {
+            fatalPrompt.close();
+            fatalPrompt = null;
+            process.exitCode = undefined;
+        }
 
         await startCliInterface(context, client, {
             injectorConfig: config.injectorConfig,
@@ -188,6 +197,7 @@ function handleError(error) {
         input: process.stdin,
         output: process.stdout,
     });
+    fatalPrompt = readline;
     readline.question("", () => {
         readline.close();
         process.exit(1);

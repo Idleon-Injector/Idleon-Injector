@@ -65,7 +65,8 @@ test("the Steam game, the only page there, is still the one it connects to witho
     assert.deepEqual(browser.connected, ["/devtools/page/menu"], "the library's own pick: the first page");
 });
 
-/** main.js with a game page whose cheats are missing; returns its log and the page's events to fire. */
+/** main.js with a game page whose cheats are missing until `page.cheats` is set; returns its log, the page's events to
+ * fire and the fatal error's wait for Enter. */
 function startWithoutCheats(t) {
     const events = ["unhandledRejection", "uncaughtException"];
     const before = events.map((event) => process.listeners(event));
@@ -76,9 +77,14 @@ function startWithoutCheats(t) {
         process.exitCode = undefined; // the fatal error's, which would fail this file
     });
     const logger = captureLogger();
+    const prompt = { closed: false };
     const page = new EventEmitter();
     const client = Object.assign(new EventEmitter(), {
-        Runtime: { evaluate: async () => ({ result: { value: false } }) },
+        Runtime: {
+            evaluate: async ({ expression }) => ({
+                result: { value: expression.startsWith("!!") ? !!page.cheats : { message: "ok", hookFailures: [] } },
+            }),
+        },
         Page: {
             loadEventFired: (handler) => page.on("load", handler),
             frameNavigated: (handler) => page.on("navigated", handler),
@@ -104,10 +110,10 @@ function startWithoutCheats(t) {
         "./modules/updateService": { createUpdater: () => ({ check: async () => null }) },
         "./modules/utils/logger": logger,
         // The fatal error waits for Enter; here nobody presses it.
-        readline: { createInterface: () => ({ question() {}, close() {} }) },
+        readline: { createInterface: () => ({ question() {}, close: () => (prompt.closed = true) }) },
     });
     const fatal = () => logger.lines.filter((line) => line.startsWith("error: Fatal error"));
-    return { page, fatal, lines: logger.lines };
+    return { page, fatal, lines: logger.lines, prompt };
 }
 
 test("a start whose reloaded game has no cheats ends in an error instead of loading for good", async (t) => {
@@ -126,17 +132,25 @@ test("a start whose reloaded game has no cheats ends in an error instead of load
     assert.match(fatal()[0], /The game loaded without the cheats/);
 });
 
-test("a browser still open from an earlier start: the cheats go in the game this start opens, not an older one", async () => {
-    const tab = (id, url) => ({ id, type: "page", url, webSocketDebuggerUrl: `ws://tab/${id}` });
-    const oldGame = tab("old", "https://www.legendsofidleon.com/ytGl5oc/");
-    const menu = tab("menu", "http://localhost:8080/");
-    const newGame = tab("new", oldGame.url);
-    // Before the launch, then twice after it: the new window's tab shows up a moment later, listed first.
-    const lists = [
-        [menu, oldGame],
-        [menu, oldGame],
-        [newGame, menu, oldGame],
-    ];
+test("a later load that gets the cheats takes back the fatal error: no exit on the next Enter, no failed exit code", async (t) => {
+    const { page, fatal, lines, prompt } = startWithoutCheats(t);
+    await until(() => page.reloaded, "the injector's reload");
+    page.emit("navigated", { frame: { id: "main" } });
+    page.emit("load");
+    await until(() => fatal().length === 1, "the fatal error");
+    assert.equal(process.exitCode, 1);
+
+    page.cheats = true; // the player reloads, and this time the cheats are in
+    page.emit("navigated", { frame: { id: "main" } });
+    page.emit("load");
+    await until(() => lines.some((line) => line.includes("Cheats ready!")), "the cheats");
+    assert.equal(prompt.closed, true, "the wait for Enter, which would exit, is gone");
+    assert.equal(process.exitCode, undefined);
+});
+
+/** gameAttachment.js on the web with a debugging port that lists `list()`, and the browsers it launched. */
+function loadWebAttach(list) {
+    const launched = [];
     const http = {
         get(url, onResponse) {
             const handlers = {};
@@ -150,18 +164,63 @@ test("a browser still open from an earlier start: the cheats go in the game this
         },
     };
     const { attachToTarget } = loadCommonJs("src/modules/game/gameAttachment.js", {
-        child_process: { spawn: () => ({ on() {}, unref() {} }) },
+        child_process: { spawn: () => (launched.push("browser"), { on() {}, unref() {} }) },
         http,
-        "chrome-remote-interface": { List: async () => (lists.length > 1 ? lists.shift() : lists[0]) },
+        "chrome-remote-interface": { List: async () => list() },
         "../config/configManager": {
             getCdpPort: () => 9999,
             getCheatConfig: () => ({ ingameUI: false }),
-            getInjectorConfig: () => ({ target: "web", webUrl: oldGame.url, browserPath: process.execPath }),
+            getInjectorConfig: () => ({
+                target: "web",
+                webUrl: "https://www.legendsofidleon.com/ytGl5oc/",
+                browserPath: process.execPath,
+            }),
             isLinux: () => false,
             getLinuxTimeout: () => 5000,
         },
         "../utils/logger": captureLogger(),
         "../utils/runtimePaths": { getRuntimePath: (name) => name },
     });
+    return { attachToTarget, launched };
+}
+
+const failure = (code) => Object.assign(new Error(code), { code });
+
+test("no browser open yet (the port refuses): the start launches one and takes its game", async () => {
+    const game = {
+        id: "new",
+        type: "page",
+        url: "https://www.legendsofidleon.com/ytGl5oc/",
+        webSocketDebuggerUrl: "ws://tab/new",
+    };
+    let calls = 0;
+    const { attachToTarget, launched } = loadWebAttach(async () => {
+        if (calls++ === 0) throw failure("ECONNREFUSED");
+        return [game];
+    });
+    assert.equal(await attachToTarget(), game.webSocketDebuggerUrl);
+    assert.deepEqual(launched, ["browser"]);
+});
+
+test("a browser whose tab list fails for another reason: the start fails before launching, old game tabs aren't taken", async () => {
+    const { attachToTarget, launched } = loadWebAttach(async () => {
+        throw failure("ECONNRESET");
+    });
+    await assert.rejects(attachToTarget(), /ECONNRESET/);
+    assert.deepEqual(launched, []);
+});
+
+test("a browser still open from an earlier start: the cheats go in the game this start opens, not an older one", async () => {
+    const tab = (id, url) => ({ id, type: "page", url, webSocketDebuggerUrl: `ws://tab/${id}` });
+    const oldGame = tab("old", "https://www.legendsofidleon.com/ytGl5oc/");
+    const menu = tab("menu", "http://localhost:8080/");
+    const newGame = tab("new", oldGame.url);
+    // Before the launch, then twice after it: the new window's tab shows up a moment later, listed first.
+    const lists = [
+        [menu, oldGame],
+        [menu, oldGame],
+        [newGame, menu, oldGame],
+    ];
+    const { attachToTarget } = loadWebAttach(async () => (lists.length > 1 ? lists.shift() : lists[0]));
     assert.equal(await attachToTarget(), newGame.webSocketDebuggerUrl);
 });
