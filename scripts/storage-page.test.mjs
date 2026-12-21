@@ -690,7 +690,61 @@ test("Add on a double press runs once; each press after it adds again", async (t
     await openTab(root, "Bags");
 });
 
-test("Add with no answer in time that landed isn't a failure; one that can't be read back says so", async (t) => {
+test("Add that worked is done though the game changes the same count meanwhile", async (t) => {
+    const { cheat } = game.page;
+    t.after(() => (game.page.cheat = cheat));
+    await openTab(root, "Chests");
+    await pickItem(root, 1, "StoneW1");
+    // The player takes or gets some between the counts: the add still went in.
+    for (const [amount, meanwhile] of [
+        ["5", -2],
+        ["6", 3],
+    ]) {
+        game.page.cheat = async (...args) => {
+            const answer = await cheat(...args);
+            gga.ChestQuantity[gga.ChestOrder.indexOf("StoneW1")] += meanwhile;
+            return answer;
+        };
+        await typeAmount(root, 1, amount);
+        await press(addButton(root, 1));
+        await until(() => tray(root).startsWith(`Added ${amount} `), "the add, called done");
+        assert.doesNotMatch(trayFailed(root), /is-failure/);
+    }
+    await openTab(root, "Bags");
+});
+
+test("the item list can't be read: bags and chests still show, Add says so, and Refresh reads it", async (t) => {
+    const read = game.page.readComputedValue;
+    t.after(() => (game.page.readComputedValue = read));
+    game.page.readComputedValue = (ns, name, ...rest) =>
+        ns === "storage" && name === "items" ? { error: "gone" } : read(ns, name, ...rest);
+    const again = await open();
+    const opener = byClass(addTool(again, 0), "storage-add__item")[0];
+    await until(() => text(opener) === "Couldn't read items. Refresh.", "Add to say it");
+    assert.ok(rowOf(again, "InvBag4") && rowOf(again, "InvStorage42"));
+    assert.equal(opener.attributes.disabled, true);
+    game.page.readComputedValue = read;
+    await press(refresh(again));
+    await until(() => text(opener) === "Item", "Add to have its items");
+    assert.equal(opener.attributes.disabled, false);
+    await pickItem(again, 0, "StoneW1");
+});
+
+test("item pictures that came back empty are asked for again on Refresh", async (t) => {
+    const { getGamePictures } = game.page;
+    t.after(() => (game.page.getGamePictures = getGamePictures));
+    await until(() => art.get("item:StoneW1") === null, "the picture the fake game doesn't have");
+    const asked = [];
+    game.page.getGamePictures = (kind, names) => {
+        asked.push(...names);
+        return getGamePictures(kind, names);
+    };
+    await press(refresh(root));
+    await until(() => asked.includes("StoneW1"), "it to be asked again");
+    assert.equal(new Set(asked).size, asked.length, "each once");
+});
+
+test("Add with no answer in time that landed isn't a failure; one that can't be read back says why", async (t) => {
     const { timeoutMs } = requestLimit;
     const read = game.page.readComputedValue;
     t.after(() => {
@@ -706,13 +760,13 @@ test("Add with no answer in time that landed isn't a failure; one that can't be 
     await press(addButton(root, 1));
     await until(() => tray(root).startsWith("Added 4"), "the add, called done");
     assert.equal(chestHolds("StoneW1"), before + 4);
-    requestLimit.timeoutMs = timeoutMs;
-    held.release();
     let reads = 0;
     game.page.readComputedValue = (ns, name, ...rest) =>
         ns === "storage" && name === "held" && ++reads === 2 ? { error: "gone" } : read(ns, name, ...rest);
     await press(addButton(root, 1));
-    await until(() => tray(root) === "Couldn't read it back. Refresh.", "the reason");
+    await until(() => /is-failure/.test(trayFailed(root)), "the reason");
+    assert.doesNotMatch(tray(root), /^Added/);
+    held.release();
     await openTab(root, "Bags");
 });
 

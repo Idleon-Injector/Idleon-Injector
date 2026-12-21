@@ -122,6 +122,7 @@ const StorageTab = () => {
     const usedOnAll = useSaid();
     // Add's pick: every item it can add (read once), the one picked, and the amount typed. Both trays share them.
     const items = van.state([]);
+    const itemsFailed = van.state(false);
     const picked = van.state("");
     const amount = van.state("");
     const pickedItem = () => items.val.find((entry) => entry.item === picked.val);
@@ -254,9 +255,9 @@ const StorageTab = () => {
 
     /**
      * Adds the typed amount of the picked item to the chest, or to the inventory of the character the Bags tab shows:
-     * all of it or nothing (the game says how many fit). The item, amount and character are the ones at the press, and
-     * it counts the item there before and after, so a reply that's lost doesn't hide an add that landed, and a reply
-     * that came doesn't hide one that didn't.
+     * all of it or nothing (the game says how many fit). The item, amount and character are the ones at the press. The
+     * game's answer says how it went; only when none came does the count before and after, so a reply that's lost
+     * doesn't hide an add that landed. The count alone can't say it: the player can pick up or use the item meanwhile.
      */
     const add = (tabId) => {
         const { item, name } = pickedItem();
@@ -273,11 +274,12 @@ const StorageTab = () => {
                     await executeCheatAction(`${tabId} add ${item} ${n}${owner ? ` ${owner}` : ""}`).catch(
                         (caught) => (failure = caught)
                     );
+                    if (!failure) return;
                     const after = await held().catch(() => {
-                        throw failure ?? new Error("Couldn't read it back. Refresh.");
+                        throw failure;
                     });
                     // A refused 0 leaves the count as it was, which isn't an add either.
-                    if (!(n > 0) || after !== before + n) throw failure ?? new Error("Couldn't add it. Try again.");
+                    if (!(n > 0) || after < before + n) throw failure;
                 }),
             {
                 onSuccess: () => {
@@ -295,11 +297,14 @@ const StorageTab = () => {
     const addTool = (tabId) => {
         const pick = PickInPlace({
             name: "Item",
-            label: () => pickedItem()?.label ?? "none",
+            label: () => pickedItem()?.label ?? (itemsFailed.val ? "Couldn't read items. Refresh." : "none"),
             opener: () =>
                 pickedItem()
                     ? span({ class: "storage-add__picked" }, ItemIcon(picked.val), span(pickedItem().label))
-                    : span({ class: "storage-add__placeholder" }, "Item"),
+                    : span(
+                          { class: "storage-add__placeholder" },
+                          itemsFailed.val ? "Couldn't read items. Refresh." : "Item"
+                      ),
             options: () =>
                 items.val.map(({ item, label, out }) => ({
                     id: item,
@@ -310,6 +315,7 @@ const StorageTab = () => {
             picked: () => picked.val,
             onPick: (item) => (picked.val = item),
             search: true,
+            disabled: () => itemsFailed.val,
             openerClass: "storage-add__item",
             panelClass: "storage-add__list",
         });
@@ -361,10 +367,10 @@ const StorageTab = () => {
         ...addTool(tabId),
     ];
 
-    // A read asked for by itself starts over: what an earlier flip said doesn't stay.
-    const readAgain = async (asked) => {
-        await read(asked);
-        if (!items.val.length) {
+    // Add's items, once. Bags and chests don't need them, so a failed read only leaves Add without items until Refresh.
+    const readItems = async () => {
+        itemsFailed.val = false;
+        try {
             const all = await readComputed("storage", "items");
             // Two items with one name keep their IDs, so the pick tells them apart.
             const named = new Map();
@@ -375,7 +381,21 @@ const StorageTab = () => {
                     label: named.get(entry.name) > 1 ? `${entry.name} (${entry.item})` : entry.name,
                 }))
                 .sort((a, b) => a.label.localeCompare(b.label));
+        } catch {
+            itemsFailed.val = true;
         }
+    };
+    // A read asked for by itself starts over: what an earlier flip said doesn't stay.
+    const readAgain = async (asked) => {
+        await read(asked);
+        if (!items.val.length) await readItems();
+        // A picture the game didn't have is asked again, here since the list only asks as it draws.
+        const missing = [...art].filter(([key, pic]) => pic === null && key.startsWith("item:")).map(([key]) => key);
+        missing.forEach((key) => art.delete(key));
+        void loadArt(
+            "item",
+            missing.map((key) => key.slice("item:".length))
+        );
         for (const { failed } of rows.values()) failed.val = null;
     };
     const load = (asked) => runLoad(() => inTurn(() => readAgain(asked)));
