@@ -56,7 +56,15 @@ const text = (node) =>
     typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
 const title = (page) => text(byClass(page, "support-check__title")[0]);
 const rows = (page) => byClass(page, "support-problem");
-const rowOf = (page, words) => rows(page).find((row) => text(row).includes(words));
+// A problem's row, by the check's path (the row keeps it for tests and lumbot's eyes; it never shows).
+const rowOf = (page, path) => rows(page).find((row) => String(row.attributes["data-path"]).startsWith(path));
+// What each row says: its line, the limit under it, and its note.
+const said = (page) =>
+    rows(page).map((row) =>
+        ["account-row__bonus", "account-row__name", "account-row__note"].map((name) =>
+            text(byClass(row, name)[0] ?? "")
+        )
+    );
 const fixOf = (row) => byClass(row, "support-fix")[0];
 const headSaid = (page) => text(byClass(page, "support-check__said")[0]);
 const opened = async () => {
@@ -134,20 +142,76 @@ test("the page lists each problem, with Fix only where the check offers one", as
     assert.equal(title(page), expectedTitle());
     assert.equal(rows(page).length, check.problems.length);
     assert.equal(byClass(page, "support-fix").length, check.problems.filter((p) => p.fix).length);
-    assert.match(
-        text(rowOf(page, "ItemQuantity[1…2]")),
-        /Inventory amounts.*has a fraction \(2 values\) · Item amounts/
-    );
-    const other = rowOf(page, "Al_ice");
-    assert.match(text(other), /Inventory amounts \(Al_ice\)ItemQuantity\[1\] is NaNPlay Al_ice to fix it\./);
+    assert.deepEqual(said(page), [
+        ["Vials 2 to 3 are level 20", "Vials go up to 13", ""],
+        ["Farming plots: 37 saved", "At most 36", ""],
+        ["Inventory slots 2 to 3: the amounts have fractions", "Amounts are whole numbers", ""],
+        ["Account option 199 is broken", "", ""],
+        ["Al_ice's inventory slot 2: the amount is broken", "", "Play Al_ice to fix it."],
+        ["Research, part 9: a value is broken", "", ""],
+        ["Research, part 18: a value is broken", "", ""],
+    ]);
+    for (const row of rows(page)) assert.doesNotMatch(text(row), /\[|NaN|Infinity|OptionsList/, "no code on the page");
+    const other = rowOf(page, "PlayerDATABASE");
     assert.equal(fixOf(other), undefined);
-    assert.equal(fixOf(rowOf(page, "FarmPlot has 37 rows")), undefined);
+    assert.equal(fixOf(rowOf(page, "FarmPlot")), undefined);
     assert.equal(marks.at(-1), true, "the sidebar marks Support");
     // The help report reads the same check.
     let report;
     await router.routes.GET.get("/api/support-report")({}, { json: (value) => (report = value.text) });
     for (const p of check.problems.filter((p) => !p.path.startsWith("PlayerDATABASE")))
         assert.ok(report.includes(`! ${p.path}`), p.path);
+});
+
+test("one value says the game's own name for its place: the vial, the stamp, the slot and what it holds", async () => {
+    const { normalCase, cleanName } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const { itemDefs, cList } = globals;
+    const saved = structuredClone({
+        vials: [...gga.CauldronInfo[4]],
+        stamp: gga.StampLevel[0][5],
+        chest: [...gga.ChestQuantity],
+        food: [...gga.EquipmentQuantity[2]],
+        items: [...gga.ItemQuantity],
+    });
+    try {
+        gga.CauldronInfo[4][2] = 5;
+        gga.StampLevel[0][5] = null;
+        gga.ChestQuantity[0] = 1.5;
+        gga.EquipmentQuantity[2][0] = Infinity;
+        gga.ItemQuantity[2] = 3;
+        const page = await opened();
+        const line = (path) => said(page)[rows(page).indexOf(rowOf(page, path))];
+        // The game's name for an item, or none when the fake game has no definition for it.
+        const item = (code) => (itemDefs[code] && code !== "Blank" ? cleanName(itemDefs[code].h.displayName) : null);
+        const named = (place, code) => `${place}${item(code) ? ` (${item(code)})` : ""}`;
+        assert.deepEqual(line("CauldronInfo[4][1]"), [
+            `${normalCase(cList.AlchemyDescription[4][1][0])} is level 20`,
+            "Vials go up to 13",
+            "",
+        ]);
+        assert.deepEqual(line("StampLevel[0][5]"), [`${item("StampA6") ?? "Stamp 6 in Combat"} is empty`, "", ""]);
+        const chest = gga.ChestOrder[0];
+        assert.deepEqual(line("ChestQuantity[0]"), [
+            `${named("Chest slot 1", chest)}: the amount has a fraction`,
+            "Amounts are whole numbers",
+            "",
+        ]);
+        const food = gga.EquipmentOrder[2][0];
+        assert.deepEqual(line("EquipmentQuantity[2][0]"), [
+            `${named("Food slot 1", food)}: the amount is broken`,
+            "",
+            "",
+        ]);
+        const slot = gga.InventoryOrder[1];
+        assert.equal(line("ItemQuantity[1]")[0], `${named("Inventory slot 2", slot)}: the amount has a fraction`);
+        assert.ok(item(slot) || item(chest) || item(food), "at least one slot shows its item's name");
+    } finally {
+        gga.CauldronInfo[4] = saved.vials;
+        gga.StampLevel[0][5] = saved.stamp;
+        gga.ChestQuantity = saved.chest;
+        gga.EquipmentQuantity[2] = saved.food;
+        gga.ItemQuantity = saved.items;
+    }
 });
 
 test("Fix copies the save first, writes the fix, and the row goes; restoring the copy undoes it", async () => {
@@ -277,7 +341,7 @@ test("a clean save says no problems; the shadowban alone is a quiet line and lea
         const banned = await opened();
         assert.equal(title(banned), "Your save: no problems");
         assert.equal(rows(banned).length, 1);
-        assert.match(text(rows(banned)[0]), /^Shadowban is onAccount option 26$/);
+        assert.equal(text(rows(banned)[0]), "Shadowban is on");
         assert.ok(classOf(rows(banned)[0]).includes("support-problem--quiet"));
         assert.equal(marks.at(-1), false, "a shadowban alone doesn't mark the sidebar");
     } finally {

@@ -6,7 +6,7 @@
  * writes it to disk (src/modules/saveCopies.js). readSave() gives the server the save as it is now, for a compare.
  */
 
-import { behavior, gga } from "./globals.js";
+import { behavior, cList, gga, itemDefs } from "./globals.js";
 import { cheatConfig } from "./state.js";
 import { buildPath } from "../utils/traverse.js";
 
@@ -67,6 +67,41 @@ const PROBLEMS_SHOWN = 60;
 const NO_PLAYER_SCENES = new Set(["PlayerSelect", "PlayerSwap"]);
 // Worn, these mark the account (the game's check at play start, game version 145).
 const DEV_ITEMS = ["EquipmentCape1", "EquipmentWeapons2", "Trophy4", "TestObj5", "TestObj16"];
+
+// The slots an amount sits in, by the list it's in: the list of what each slot holds, and the slot's kind.
+const SLOTS = { ItemQuantity: ["InventoryOrder", "inventory"], ChestQuantity: ["ChestOrder", "chest"] };
+const EQUIPMENT_ROWS = ["equipment", "tool", "food"];
+const STAMP_LETTERS = "ABC";
+
+/**
+ * Where a problem is, as the Support page says it (#411): the slot, vial, stamp or account option, with the game's own
+ * name for it (raw, as the game writes it); null where there is no such place (the page names the system). A run
+ * ("ItemQuantity[1…3]") is the places `n` to `to`, without a name. Another character's value says whose.
+ * @returns {{ kind: string, n: number, to?: number, name?: string, tab?: number, owner?: string } | null}
+ */
+const placeOf = (path) => {
+    const [, owner, rest] = /^(?:PlayerDATABASE\.h\.(\w+)\.h\.)?(.*)$/.exec(path);
+    const from = owner ? gga.PlayerDATABASE.h[owner]?.h : gga;
+    const at = (pattern) => pattern.exec(rest)?.slice(1);
+    const run = (first, last) => ({ n: Number(first) + 1, ...(last && { to: Number(last) + 1 }) });
+    const item = (code, last) => (!last && code && code !== "Blank" ? { name: itemDefs[code]?.h.displayName } : {});
+    let place = null;
+    let found;
+    if ((found = at(/^(ItemQuantity|ChestQuantity)\[(\d+)(?:…(\d+))?\]$/))) {
+        const [list, kind] = SLOTS[found[0]];
+        place = { kind, ...run(found[1], found[2]), ...item(from?.[list]?.[found[1]], found[2]) };
+    } else if ((found = at(/^EquipmentQuantity\[(\d)\]\[(\d+)(?:…(\d+))?\]$/)) && EQUIPMENT_ROWS[found[0]]) {
+        const code = from?.EquipmentOrder?.[found[0]]?.[found[1]];
+        place = { kind: EQUIPMENT_ROWS[found[0]], ...run(found[1], found[2]), ...item(code, found[2]) };
+    } else if ((found = at(/^CauldronInfo\[4\]\[(\d+)(?:…(\d+))?\]$/))) {
+        const name = !found[1] && cList.AlchemyDescription[4]?.[found[0]]?.[0];
+        place = { kind: "vial", ...run(found[0], found[1]), ...(name && { name }) };
+    } else if ((found = at(/^StampLevel\[([012])\]\[(\d+)(?:…(\d+))?\]$/))) {
+        const code = `Stamp${STAMP_LETTERS[found[0]]}${Number(found[1]) + 1}`;
+        place = { kind: "stamp", tab: Number(found[0]), ...run(found[1], found[2]), ...item(code, found[2]) };
+    } else if ((found = at(/^OptionsListAccount\[(\d+)\]$/))) place = { kind: "option", n: Number(found[0]) };
+    return place && { ...place, ...(owner && { owner }) };
+};
 
 /**
  * The shadowban (#411): null when the flag is clear, or the game's reasons that still hold (it sets the flag again
@@ -206,6 +241,7 @@ export function checkSave() {
         shadowban: shadowban(),
         problems: problems.map(({ path, what, limit, count, fix, switchTo }) => ({
             path,
+            place: placeOf(path),
             what,
             limit,
             count,
