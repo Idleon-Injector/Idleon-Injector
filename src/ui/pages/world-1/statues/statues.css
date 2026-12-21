@@ -173,7 +173,7 @@
     }
 
     /* The save mark (✓, Undo) sits on the name's line just before Flair: on the tier's line it would lie over the last
-       tier while the row is touched. Its words lie over the name's room, as on any folded line. */
+       tier while the row is touched. */
     .viewport .statue-row .save-state {
         grid-area: flair;
         justify-self: end;
