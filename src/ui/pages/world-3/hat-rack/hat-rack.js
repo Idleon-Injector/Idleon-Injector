@@ -34,7 +34,7 @@ import {
     writeManyVerified,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
-import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
+import { art, artReady, forgetMissing, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 
 const { div, img, span } = van.tags;
@@ -265,7 +265,7 @@ const HatRackTab = () => {
             applyRackState(rawRack);
             // The first strip comes in before the rows show, so a row never gains its box later and moves; the rest
             // follow a strip at a time. A picture the game didn't have is asked again.
-            art.forEach((value, key) => value === null && art.delete(key));
+            forgetMissing("item");
             const ids = hats.val.map((entry) => entry.itemId);
             await loadArt("item", ids.slice(0, STRIP));
             pictures.val = ids.some((id) => art.get(`item:${id}`));

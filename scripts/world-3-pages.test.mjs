@@ -411,6 +411,21 @@ test("Hat Rack: pictures another page is still loading are waited for, so the ro
     }
 });
 
+test("Hat Rack: loading leaves another page's missing pictures missing, so its rows don't gain an empty box", async () => {
+    const { art } = await importRepo("src/ui/services/gamePictures.js");
+    setRack([], []);
+    const { asked, restore } = askGame({ pictures: true });
+    art.set("card:Z9", null);
+    try {
+        await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+        assert.deepEqual(asked, [["item", hat(3)]], "its own missing picture is asked again");
+        assert.equal(art.get("card:Z9"), null);
+    } finally {
+        art.delete("card:Z9");
+        restore();
+    }
+});
+
 const SMITHY = "src/ui/pages/world-3/armor-smithy/armor-smithy.js";
 const smithyRows = (root) => byClass(root, "smithy-row");
 const smithyRowFor = (root, setKey) => smithyRows(root).find((row) => row.attributes["data-set"] === setKey);
