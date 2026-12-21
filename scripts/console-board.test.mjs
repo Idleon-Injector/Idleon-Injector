@@ -122,6 +122,13 @@ test("a command longer than the window stays on one row, with the cursor where t
     assert.equal(column(), 6);
 });
 
+test("a window with no room for the block still gets a valid scroll region: all of it", (t) => {
+    const out = fakeConsole(t, { columns: 80, rows: 2 });
+    const board = loadCommonJs("src/modules/cli/board.js");
+    board.start();
+    assert.match(esc(out.join("")), /ESC\[1;2r/);
+});
+
 test("a window shorter than the block cuts the block, so the cheat line keeps rows of its own", (t) => {
     const out = fakeConsole(t, { columns: 80, rows: 12 });
     const board = loadCommonJs("src/modules/cli/board.js");

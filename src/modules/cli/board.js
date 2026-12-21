@@ -184,7 +184,7 @@ function redraw() {
     const rows = screenRows();
     // Under the block at least five rows stay for the cheat line and its list, more for the stop screen's lines.
     blockHeight = Math.min(layout.rows, Math.max(0, rows - 6 - pinnedRows().length));
-    const top = blockHeight + 2;
+    const top = blockHeight ? blockHeight + 2 : 1; // no room for the block at all: the whole window scrolls
     drawn = [];
     // The cursor shows once the cheat line opens (Enquirer shows it), not while the start runs or after a stop.
     write(`\x1b[r\x1b[0m\x1b[2J${foot.st === "done" ? "" : "\x1b[?25l"}`);

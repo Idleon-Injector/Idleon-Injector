@@ -110,6 +110,8 @@ function setupApiRoutes(app, context, client, config) {
             res.json({ message: "URL opened successfully" });
         });
     });
+
+    return stop;
 }
 
 module.exports = { setupApiRoutes };
