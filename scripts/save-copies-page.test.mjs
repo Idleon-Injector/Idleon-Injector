@@ -236,7 +236,10 @@ test("without gems bought since, a copy's GemsOwned is restorable", async () => 
 // CodeRabbit on #318: what changed is asked for 25 copies at a time; when one batch fails, the next opening asks for it
 // and every batch after it, so no copy stays without its line. Last: it adds many copies to today's group.
 test("a failed ask for what changed is asked again on the next opening, for every copy it left", async () => {
-    for (let i = 0; i < 60; i++) await writeCopy(dir, copyTime - (i + 3) * 1000, JSON.stringify(copy));
+    // Small saves: what is tested is which copies are asked for, and reading and comparing 60 whole saves could take
+    // longer than the wait for them on a busy machine.
+    for (let i = 0; i < 60; i++)
+        await writeCopy(dir, copyTime - (i + 3) * 1000, JSON.stringify({ ...copy, save: { Money: i } }));
     const realFetch = globalThis.fetch;
     let failed = false;
     globalThis.fetch = async (url, options) => {

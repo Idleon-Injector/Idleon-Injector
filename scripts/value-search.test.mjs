@@ -55,6 +55,8 @@ const scanButton = () => byClass(page, "search-btn")[0];
 const resultRows = () => byClass(page, "search-result-item").filter((r) => !classes(r).includes("saved-result-item"));
 const pathOf = (row) => text(byClass(row, "result-path")[0]);
 const isNumber = (row) => elements(row).some((n) => classes(n).includes("type-number"));
+// The editor says while its value is written (aria-busy), until the page has handled the game's answer.
+const writing = (field) => field?.attributes["aria-busy"] === "true";
 
 const firstScan = async () => {
     // The favorite keys are picked once the key list loads.
@@ -120,8 +122,7 @@ test("a value entered while another is written is written as entered, and newer 
     await until(() => writes.length > count + 1, "the second write");
     const answeredBefore = answered;
     releaseSecond();
-    await until(() => answered > answeredBefore, "the game to answer the second write");
-    await new Promise((resolve) => setTimeout(resolve, 20)); // the page handles the answer
+    await until(() => answered > answeredBefore && !writing(field()), "the page to handle the second write's answer");
     assert.deepEqual(writes.slice(count), [5, 50], "the entered value is written, not the one only typed");
     assert.equal(field()?.attributes.value, "500", "the editor stays open with what was typed since");
     field().listeners.keydown({ key: "Escape", stopPropagation() {} });
@@ -149,7 +150,8 @@ test("a value entered while another is written is still written when the text go
     release();
     await until(() => writes.length > count + 1, "the second write");
     assert.deepEqual(writes.slice(count), [6, 60]);
-    await until(() => classes(row()).includes("is-confirmed"), "the second write to be confirmed");
+    // Not the row's ✓: it fades after 900 ms, so on a busy machine it can go before it is seen.
+    await until(() => !writing(field()), "the second write to end");
     assert.equal(field()?.attributes.value, "6", "the editor stays open with what was typed since");
     field().listeners.keydown({ key: "Escape", stopPropagation() {} });
     await until(() => !field(), "the editor to close");
@@ -170,8 +172,7 @@ test("text typed while a value is written stays in the editor when no Enter foll
     field().listeners.input({ target: { value: "77" } });
     const typingIn = field();
     release();
-    // The row confirms the write in place.
-    await until(() => classes(row()).includes("is-confirmed"), "the write to be confirmed");
+    await until(() => !writing(field()), "the write to end");
     assert.equal(writes.length, count + 1);
     assert.equal(field()?.attributes.value, "77", "the editor stays open with what was typed");
     assert.equal(field(), typingIn, "the field being typed in is kept, so it keeps focus");

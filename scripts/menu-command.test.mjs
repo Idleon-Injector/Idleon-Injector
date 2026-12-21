@@ -33,7 +33,7 @@ setupCheatRoutes(router, {
 const { store } = await loadUi(router);
 store.app.config = { cheatConfig: {} };
 await store.loadCheats();
-const { MenuSearch } = await importRepo("src/ui/components/MenuSearch.js");
+const { MenuSearch, MENU_WAIT_MS } = await importRepo("src/ui/components/MenuSearch.js");
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const find = (node, test) => (test(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, test)));
@@ -46,10 +46,11 @@ const key = async (name, extra = {}) => {
     field.listeners.keydown({ key: name, preventDefault() {}, stopPropagation() {}, ...extra });
     await settle();
 };
+// Typing, then the pause the menu's search waits for.
 const type = async (value) => {
     field.value = value;
     field.listeners.input({ target: field });
-    await settle();
+    await new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS + 20));
 };
 const results = () => find(bar, (node) => node.attributes?.role === "option").map(text);
 const hint = () => find(bar, (node) => node.attributes?.id === "menu-command-hint").map(text)[0] ?? "";
