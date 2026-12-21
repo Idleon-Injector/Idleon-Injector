@@ -20,6 +20,7 @@ const base = (over = {}) => ({
     },
     errors: [],
     cheatsOn: [],
+    cheatsOff: [],
     startup: [],
     settings: [],
     changes: [],
@@ -97,7 +98,114 @@ test("user folders with spaces, short user names and failure texts are scrubbed 
     assert.match(text, /Couldn't compare: EACCES 'C:\\Users\\<user>\\save-copies'/);
 });
 
-test("a huge report stays under 8,000 characters and keeps its problems first", () => {
+test("a report with every list full fits one Discord message and keeps its problems and error frames", () => {
+    const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+    const text = report.buildReport(
+        base({
+            game: {
+                ...base().game,
+                problems: many(3, (i) => ({ path: `OptionsListAccount[${i}]`, what: "is NaN", limit: "" })),
+                total: 3,
+            },
+            errors: many(20, (i) => ({
+                time: 0,
+                text: `TypeError: Cannot read properties of undefined (reading 'h') ${i}`,
+                frame: `_customBlock_Thing${i} (N.js:1:${i})`,
+                count: 1,
+            })),
+            cheatsOn: many(30, (i) => `w${i % 7} cheat${i}`),
+            startup: ["w1"],
+            settings: many(20, (i) => `w1.setting.name${i}`),
+            changes: many(20, (i) => ({
+                time: 0,
+                label: `Label ${i}`,
+                page: "Page",
+                entries: [{ path: "X", before: 1, hasBefore: true, after: 2 }],
+            })),
+            commands: many(20, (i) => ({ time: 0, action: `w1 command ${i} (on)` })),
+            saveKeys: { keys: many(20, (i) => ({ key: `Key${i}`, n: 2 })) },
+        })
+    );
+    assert.ok(text.length <= 1900, `${text.length}`);
+    assert.equal(report.LIMIT, 1900);
+    assert.match(text, /^lumbot help report v1\nInjector 3\.0\.5/);
+    assert.match(
+        text,
+        /## Problems in the save \(3\)\n! OptionsListAccount\[0\] is NaN\n! OptionsListAccount\[1\] is NaN\n! OptionsListAccount\[2\] is NaN/
+    );
+    assert.match(text, /\n {4}at _customBlock_Thing19 \(N\.js:1:19\)/);
+    // Each kept error keeps its frame.
+    assert.equal((text.match(/TypeError/g) ?? []).length, (text.match(/\n {4}at /g) ?? []).length);
+});
+
+test("menu changes and commands show the last 5", () => {
+    const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+    const text = report.buildReport(
+        base({
+            changes: many(8, (i) => ({ time: 0, label: `Label ${i}`, page: "Page", entries: [] })),
+            commands: many(5, (i) => ({ time: 0, action: `command ${i}` })),
+        })
+    );
+    assert.match(text, /## Recent menu changes \(8\)\n\d\d:\d\d Label 7, Page: 0 values\n(?:.*\n){4}… 3 more/);
+    assert.ok(!text.includes("Label 2,"));
+    for (let i = 0; i < 7; i++) report.noteCommand(`cmd ${i}`);
+    assert.deepEqual(
+        report.commandsRun().map((c) => c.action),
+        ["cmd 2", "cmd 3", "cmd 4", "cmd 5", "cmd 6"]
+    );
+});
+
+test("noise stays out: failed cheat commands, the game's SNAP line, setup settings", () => {
+    const before = report.gameErrors().length;
+    report.noteCommand("w1 nope");
+    report.noteGameError("Cheat 'w1 nope' failed: Error: no such thing\n    at x", "runCheat (cheats.js:1:1)");
+    report.noteGameError("SNAP: Object", "f (N.js:1:1)");
+    assert.equal(report.gameErrors().length, before);
+    report.noteGameError("SNAP: object", "");
+    assert.equal(report.gameErrors().length, before);
+    report.noteGameError("SNAPEGRASS broke", "f (N.js:1:1)");
+    assert.equal(report.gameErrors().at(-1).text, "SNAPEGRASS broke");
+
+    const text = report.buildReport(
+        base({
+            settings: [
+                "injector.webPort",
+                "injector.browserPath",
+                "injector.browserUserDataDir",
+                "injector.cdpPort",
+                "w1.companion.companions",
+            ],
+        })
+    );
+    assert.match(text, /## Changed settings \(names only\) \(1\)\nw1\.companion\.companions/);
+});
+
+test("a failed startup command keeps its red error, since Commands run doesn't list it", () => {
+    // setup.js runs startup commands straight through runCheat, never through noteCommand.
+    report.noteGameError("Cheat 'nomore [' failed: SyntaxError: bad regex", "runCheat (cheats.js:1:1)");
+    assert.equal(report.gameErrors().at(-1).text, "Cheat 'nomore [' failed: SyntaxError: bad regex");
+    assert.equal(report.gameErrors().at(-1).frame, "runCheat (cheats.js:1:1)");
+});
+
+test("startup cheats fold into Cheats on, marked, and ones turned off since show too", () => {
+    const text = report.buildReport(
+        base({
+            cheatsOn: ["godlike reach", "w1 food", "w1 stamp", "w2 alchemy", "wide gembuylimit"],
+            cheatsOff: ["w3 flag", "godlike crit"],
+            startup: ["godlike reach", "w1", "w3 flag", "wide gembuylimit 100", "nomore Copper"],
+        })
+    );
+    assert.ok(!text.includes("## Startup cheats"));
+    // A value after the command still matches it; a nomore rule has no switch, so it isn't called off.
+    assert.match(
+        text,
+        /## Cheats on \(7\)\ngodlike reach \(startup\), w1 food \(startup\), w1 stamp \(startup\), w2 alchemy, wide gembuylimit \(startup\), w3 flag \(startup, off\), nomore Copper \(startup\)\n/
+    );
+    const unread = report.buildReport(base({ cheatsOnError: "Couldn't read: closed", startup: ["w1"] }));
+    assert.match(unread, /## Cheats on\nCouldn't read: closed, w1 \(startup\)/);
+});
+
+test("a huge report stays under the limit and keeps its problems first", () => {
     const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
     const text = report.buildReport(
         base({
@@ -144,6 +252,14 @@ test("setting names list the changed paths, and cheats on read like the menu's",
     assert.deepEqual(
         report.cheatsOn({ godlike: { reach: true, crit: false }, w1: { companion: { x: 1 }, companions: true } }),
         ["godlike reach", "w1 companion"]
+    );
+    assert.deepEqual(
+        report.cheatsOn(
+            { godlike: { reach: true, crit: false }, w1: { companion: { x: 1 }, companions: false } },
+            "",
+            false
+        ),
+        ["godlike crit", "w1 companion"]
     );
 });
 

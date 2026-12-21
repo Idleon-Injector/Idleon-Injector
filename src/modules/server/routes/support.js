@@ -75,6 +75,7 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
                 known,
                 errors: gameErrors(),
                 cheatsOn: states.error ? [] : cheatsOn(states),
+                cheatsOff: states.error ? [] : cheatsOn(states, "", false),
                 cheatsOnError: states.error ? `Couldn't read: ${states.error}` : undefined,
                 startup: [...config.startupCheats],
                 settings: [
