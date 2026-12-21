@@ -669,11 +669,50 @@
     outline-offset: -2px;
 }
 
-/* On a phone the tabs share the row in a step smaller type, so five short names fit on one line without scrolling. */
+/* On a phone the tabs share the row in a step smaller type, so five short names fit on one line without scrolling. More
+   than fit slide sideways in that one row, never a second: a fade at a cut edge says there are more (TabbedList sets
+   is-cut-start / is-cut-end), and the open tab slides into view. */
 @media (max-width: 760px) {
     .viewport .tabbed-list .tabbed-list__tabs {
         gap: 2px;
         padding: 8px 4px 0;
+    }
+    .viewport .tabbed-list .tabbed-list__tabs,
+    .viewport .tabbed-list .tabbed-list__tabs--wrap {
+        flex-wrap: nowrap;
+        max-width: 100%;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+    }
+    .viewport .tabbed-list .tabbed-list__tabs--wrap::before {
+        display: none;
+    }
+    /* The sliding row never widens the list: it scrolls inside the panel's width. */
+    .viewport .account-list--tabbed,
+    .viewport .tabbed-list,
+    .viewport .tabbed-list__head {
+        min-width: 0;
+    }
+    .tabbed-list__tabs .tabbed-list__pill {
+        transform: translate(var(--pill-x, 0), 0);
+    }
+    .tabbed-list__tabs.is-cut-end {
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+    }
+    .tabbed-list__tabs.is-cut-start {
+        -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent);
+        mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent);
+    }
+    .tabbed-list__tabs.is-cut-start.is-cut-end {
+        -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+        mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+    }
+    /* The tray's top corners stay square under a sliding row, so a scrolled-off open tab leaves no notch. */
+    .viewport .tabbed-list.has-tools .tabbed-list__tabs + .tabbed-list__tools {
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
     }
     /* The tray as far in as the tabs, so the first one open stands on its edge. */
     .tabbed-list:not(.no-tabs) .tabbed-list__tools {
@@ -684,8 +723,8 @@
         left: 4px;
     }
     .viewport .tabbed-list .tabbed-list__tab {
-        flex: 1 1 auto;
-        padding: 0 6px;
+        flex: 1 0 auto;
+        padding: 0 12px;
         font-size: 0.875rem;
     }
     /* The last tab ends at the panel's edge: no foot to curve out past it. */
@@ -750,6 +789,15 @@
     border-top-color: transparent;
     border-radius: 10px;
     transition: background-color var(--dur-hover) var(--ease-soft);
+}
+/* On a desktop window a row whose words are one line (AccountRow's watchOneLine) is 44px, not 58px; a row with a second
+   line (a bonus and its name) stays as it is. */
+@media (min-width: 1024px) {
+    .viewport .account-row.account-row--one-line:not(.account-row--head) {
+        min-height: 44px !important;
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
 }
 .viewport .tabbed-list__body .account-row:not(.account-row--head):nth-child(even) {
     background: var(--c-row-alt);
@@ -1063,6 +1111,42 @@
     }
     .viewport .value-table--wide .value-head {
         display: none;
+    }
+}
+
+/* Under 1024px a table's lines fold as above, but the column names are said once, in the list's head (folded the same
+   way, two to a line), not over every value. Lines without a head over them (a page's Settings) keep their names, and so
+   does a field the head names differently (value-cell--named: the Gem shop's "Per day" under "Amount"). */
+@media (max-width: 1023px) {
+    .viewport .tabbed-list .value-head ~ .value-row .value-cell:not(.value-cell--named) .value-cell__label,
+    .viewport .tabbed-list .value-head ~ * .value-row .value-cell:not(.value-cell--named) .value-cell__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+    .viewport .tabbed-list .value-row {
+        row-gap: 6px;
+    }
+    .viewport .tabbed-list .value-head,
+    .viewport .tabbed-list .value-head:hover {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+    .viewport .tabbed-list .value-head .account-row__info {
+        display: none;
+    }
+    .viewport .tabbed-list .value-head .account-row__controls {
+        width: 100%;
+    }
+    .viewport .tabbed-list .value-head .value-cells {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
     }
 }
 
