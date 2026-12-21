@@ -230,6 +230,10 @@
     width: 11rem;
 }
 
+.cogs-row--yang .account-row__controls > .pick-in-place__opener {
+    display: none;
+}
+
 .cogs-editor .number-input-wrapper {
     width: 8.5rem;
     flex: none;

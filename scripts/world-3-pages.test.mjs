@@ -1682,6 +1682,14 @@ test("Cogs: a Yang cog reaches around it, and the boosts the game sets are shown
             .filter((id) => /^[a-k]$/.test(id)),
         ["d", "j"]
     );
+    // Made Superb, its reach pick comes back saying what it reaches now.
+    click(byClass(popup, "cogs-add__opener")[0]);
+    click(buttonIn(statRow(popup, "kind"), "Superb"));
+    await until(() => rowSaved(statRow(popup, "kind")) && String(gga.CogOrder[1]).startsWith("Cog2"), "Superb to save");
+    const reachRow = statRow(popup, "reach");
+    await until(() => attr(byClass(reachRow, "cogs-value")[0], "hidden"), "Around it to go");
+    assert.doesNotMatch(attr(reachRow, "class"), /cogs-row--yang/);
+    assert.equal(text(byClass(reachRow, "pick-in-place__opener")[0]), "Nothing");
 });
 
 test("Cogs: a reach picked renames the cog with it; a first one brings a boost", async (t) => {

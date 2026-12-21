@@ -100,7 +100,11 @@ const computed = {
     // The 8th build slot feeds the Menagerie jelly.
     _customBlock_MenagerieStuff: { SideJellyUnlocked: 1 },
     _customBlock_SkillStats: { WorshipChargeMax: 520 },
-    _customBlock_RunCodeOfType: new Proxy({}, { get: (_, id) => cogName(String(id)) }),
+    // Cogs only: other pages ask it other things, and get the fake game's 0.
+    _customBlock_RunCodeOfType: new Proxy(
+        {},
+        { get: (_, id) => (/^Cog/.test(String(id)) ? cogName(String(id)) : undefined) }
+    ),
     _customBlock_AtomCollider: { AtomMaxLv: atomMax },
     // Refinery: a bar's cap by rank (the game's RANDOlist[18], 1M from rank 22).
     _customBlock_Refinery: {

@@ -402,7 +402,11 @@ const renderWriteStatus = (statusState, labels, reason) =>
 const CogsEditorRow = ({ stat, name, meaning, inputNode, save = null, state = save, rowProps = {}, extraClass = "" }) =>
     AccountRow({
         rowClass: () =>
-            joinClasses("account-row--value", extraClass, state && saveStateClass(state.status.val, state.undo)),
+            joinClasses(
+                "account-row--value",
+                typeof extraClass === "function" ? extraClass() : extraClass,
+                state && saveStateClass(state.status.val, state.undo)
+            ),
         rowProps: { "data-stat": stat, ...(save?.handlers ?? {}), ...rowProps },
         info: RowTitles({ bonus: name, name: meaning }),
         controls: [state ? SaveState(state) : null, inputNode],
@@ -1047,7 +1051,12 @@ const CogsTab = () => {
             stat: "reach",
             name: "Reach",
             meaning: () => REACH[stats().h]?.words ?? "Where its boosts go",
-            inputNode: () => (kindKey() === "Y" ? CogsValue("Around it", true) : reach.opener),
+            // Both stay in the page: a node taken out and put back keeps the words it had (VanJS drops its bindings).
+            inputNode: [
+                span({ class: "cogs-value cogs-value--word", hidden: () => kindKey() !== "Y" }, "Around it"),
+                reach.opener,
+            ],
+            extraClass: () => kindKey() === "Y" && "cogs-row--yang",
             state: reachSave,
         });
 
