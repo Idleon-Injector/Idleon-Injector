@@ -7,7 +7,6 @@
 import van from "../../vendor/van-1.6.0.js";
 import { HomeLists } from "../HomeLists.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
-import { balanceFrame } from "./Pages.js";
 
 const { div } = van.tags;
 
@@ -20,6 +19,5 @@ export const Home = () => {
             HomeLists()
         )
     );
-    balanceFrame(root);
     return root;
 };

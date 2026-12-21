@@ -23,6 +23,7 @@ import {
 } from "../menu/menuModel.js";
 import { createPageSearch } from "../menu/pageSearch.js";
 import { configDescriptions } from "../config/configDescriptions.js";
+import { titleOnBar } from "./PageFrame.js";
 import { Said, plainReason, useSaid } from "./inPlace.js";
 import { StepPicker } from "./views/account/components/StepPicker.js";
 import { pageNow, worldNow } from "./views/Pages.js";
@@ -184,8 +185,11 @@ export const MenuSearch = () => {
     const field = input({
         type: "text",
         class: "menu-search-input",
-        placeholder: () =>
-            searchingPage() ? `Search ${openPage.val.tab ?? openPage.val.system}` : "Search pages and cheats",
+        // The page's name stands beside the field on a desktop window, so there the field says only what it does.
+        placeholder: () => {
+            if (!searchingPage()) return "Search pages and cheats";
+            return titleOnBar.val ? "Search" : `Search ${openPage.val.tab ?? openPage.val.system}`;
+        },
         autocomplete: "off",
         spellcheck: "false",
         role: "combobox",
