@@ -18,6 +18,7 @@ const files = {
     "assets/data/CardsC9.png": null,
     "assets/data/EquipmentHats38.png": picture("Hats38", 36, 36),
     "assets/data/StampA1.png": picture("StampA1", 30, 30),
+    "assets/data/EquipmentNametagReplica10.png": picture("Nametag", 40, 20),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -28,7 +29,12 @@ globals.registerCommonVariables({
                 h: {
                     // Items the game knows; EquipmentHats1 has no picture in its files.
                     ItemDefinitionsGET: {
-                        h: { EquipmentHats38: { h: {} }, StampA1: { h: {} }, EquipmentHats1: { h: {} } },
+                        h: {
+                            EquipmentHats38: { h: {} },
+                            StampA1: { h: {} },
+                            EquipmentNametagReplica10: { h: {} },
+                            EquipmentHats1: { h: {} },
+                        },
                     },
                     MonsterDefinitionsGET: { h: {} },
                     CustomLists: { h: {} },
@@ -83,6 +89,13 @@ test("an item's own icon, by the item's id: any item, not only hats", () => {
         png: "data:image/png;66x36;Hats38@0,0 StampA1@36,0",
         pictures: [{ x: 0, width: 36, height: 36 }, null, { x: 36, width: 30, height: 30 }],
     });
+});
+
+test("the longest item id (25 letters) is a name too; nothing past 32 is", () => {
+    assert.deepEqual(getGamePictures("item", ["EquipmentNametagReplica10"]).pictures, [
+        { x: 0, width: 40, height: 20 },
+    ]);
+    assert.equal(getGamePictures("card", ["A".repeat(33)]), null);
 });
 
 test("an item is only an id the game's item list has: no other file in assets/data", () => {

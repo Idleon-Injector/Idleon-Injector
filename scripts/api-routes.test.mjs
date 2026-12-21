@@ -326,7 +326,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     const answers = await Promise.all([
         get("/api/game/pictures?kind=card&names=A0,ZZ9"),
         get("/api/game/pictures?kind=card-frame&names=2,3"),
-        get("/api/game/pictures?kind=item&names=EquipmentHats38,StampA1"),
+        get("/api/game/pictures?kind=item&names=EquipmentHats38,EquipmentNametagReplica10"),
         get("/api/game/pictures?kind=card&names=Closed"),
         get("/api/game/pictures?kind=card&names=Old"),
         get(`/api/game/pictures?kind=card&names=A0,${forty}`), // 41 names
@@ -335,6 +335,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
         get("/api/game/pictures?kind=card"),
         get("/api/game/pictures?kind=pet&names=A0"),
         get("/api/game/pictures?kind=item&names=..%2FCardsA0"),
+        get(`/api/game/pictures?kind=item&names=${"A".repeat(33)}`),
         get("/api/game/pictures?kind=toString&names=A0"),
         get("/api/game/pictures?names=A0"),
     ]);
@@ -342,12 +343,12 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     // Everything else answers null (200, so the browser logs no error) and the page shows the rows without pictures.
     assert.deepEqual(
         answers.slice(1).map((answer) => [answer.statusCode, answer.body]),
-        Array(12).fill([200, null])
+        Array(13).fill([200, null])
     );
     assert.deepEqual(calls, [
         ["getGamePictures", "card", ["A0", "ZZ9"]],
         ["getGamePictures", "card-frame", ["2", "3"]],
-        ["getGamePictures", "item", ["EquipmentHats38", "StampA1"]],
+        ["getGamePictures", "item", ["EquipmentHats38", "EquipmentNametagReplica10"]],
         ["getGamePictures", "card", ["Closed"]],
         ["getGamePictures", "card", ["Old"]],
     ]);

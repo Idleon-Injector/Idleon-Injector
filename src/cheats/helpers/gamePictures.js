@@ -9,7 +9,8 @@ import { gameContext, itemDefs } from "../core/globals.js";
 // the file name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3,
 // item EquipmentHats38 the item's own icon, as the inventory shows it).
 const KINDS = { card: "Cards", "card-frame": "CardsBorder", item: "" };
-const NAME = /^[A-Za-z0-9]{1,24}$/;
+// Up to 32: the longest item id is 25 (EquipmentNametagReplica10, game of 2026-12-21).
+const NAME = /^[A-Za-z0-9]{1,32}$/;
 // About 5 ms for 40 cards in one strip (40 PNGs one by one: 40 ms), under a frame (checked 2026-12-21, character select).
 const MOST_PICTURES = 40;
 
