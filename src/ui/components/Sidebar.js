@@ -448,7 +448,13 @@ export const Sidebar = () => {
                         { class: "system-support-button__icon", "aria-hidden": "true" },
                         Icons.System({ name: "Support" })
                     ),
-                    span({ class: "system-support-button__word" }, "Support")
+                    span({ class: "system-support-button__word" }, "Support"),
+                    // The account check found a break in the save (#411): a still dot, said to screen readers too.
+                    span({
+                        class: () => `support-broken-dot ${store.app.saveBroken ? "" : "is-hidden"}`,
+                        "aria-hidden": "true",
+                    }),
+                    span({ class: "sr-only" }, () => (store.app.saveBroken ? ": your save has problems" : ""))
                 ),
                 "Support",
                 "right",

@@ -334,13 +334,18 @@ const field = (name) =>
     elements(pickRow(name)).find((node) => node.nodeName === "input" && node.attributes.type !== "checkbox");
 const metric = (name) => byClass(pickRow(name), "account-field-metric")[0];
 const saveState = (name) => classes(byClass(pickRow(name), "save-state")[0]);
+const { rowSaving } = await importRepo("src/ui/components/views/account/autoSave.js");
 async function typeStopAt(name, value) {
     const input = field(name);
     input.listeners.input({ target: { value } });
     const since = updates.length;
     metric(name).listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
-    await until(() => updates.length > since || /save-state--error/.test(saveState(name)), `${name}'s stop-at save`);
-    await settle();
+    // Its own save's whole step, not just a save reaching the game: one still running (an item's switch) sends first.
+    await until(
+        () => (updates.length > since || /save-state--error/.test(saveState(name))) && !rowSaving(),
+        `${name}'s stop-at save`
+    );
+    await handled();
 }
 
 test("the Shops tab shows the shop automation's switch, the shops by world, and today's stock", () => {

@@ -30,14 +30,57 @@ const HATS = PREMIUM_HATS.map(([id]) => id);
 const SETS = SET_KEYS;
 const towerMax = (i) => Number(TOWERS[i][8]);
 
-/** A cog name: tiny cogs are "CogSm<type><tier>", the rest "Cog<tier><type>". */
+/** A cog name, as the game makes them: tiny cogs "CogSm<type><tier>", the rest "Cog<kind><reach or shape>". */
+const BOARD_COGS = [
+    "Cog0A00",
+    "Cog1ad",
+    "Cog2B3",
+    "Cog3cr",
+    "Cog2ro",
+    "CogCry2",
+    "Cog1A1",
+    "Cog3up",
+    "CogY",
+    "Cog0di",
+    "Cog1B2",
+];
+const REACHES = { ad: "adjacent", di: "diagonal", ro: "row", cr: "corners", up: "up" };
 const cog = (slot) => {
-    if (slot >= 228) return slot % 3 === 0 ? "Blank" : `CogSm${"abc"[slot % 3]}${slot % 6}`;
+    if (slot >= 228) return slot % 3 === 0 ? "Blank" : `CogSm${"_ab"[slot % 3]}${slot % 6}`;
     if (slot >= 96 && slot < 108) return slot % 4 === 0 ? `Player_Lumi_${["Main", "Alt", "Third"][slot % 3]}` : "Blank";
-    return slot % 5 === 0 ? "Blank" : `Cog${1 + (slot % 4)}${"ABCD"[slot % 4]}${String(slot % 10).padStart(2, "0")}`;
+    return slot % 5 === 0 ? "Blank" : BOARD_COGS[slot % BOARD_COGS.length];
 };
-const cogStats = (slot) =>
-    cog(slot) === "Blank" ? h({}) : h({ a: 10 + (slot % 30), b: slot % 7, ...(slot % 3 ? {} : { d: 25, g: 5 }) });
+const cogStats = (slot) => {
+    const name = cog(slot);
+    if (name === "Blank") return h({});
+    if (name.startsWith("Player_")) return h({ a: 1200, b: 340, c: 96 });
+    const reach = name === "CogY" ? "around" : (REACHES[name.slice(4)] ?? (name === "CogCry2" ? "row" : null));
+    return h({
+        a: 10 + (slot % 30),
+        ...(slot % 3 ? {} : { d: 25 }),
+        ...(reach ? { h: reach, e: 15 + (slot % 20) } : {}),
+    });
+};
+// The game's name for a cog (RunCodeOfType), enough of it for the board above.
+const cogName = (id) =>
+    ({
+        Cog0A00: "Nooby_Cog",
+        Cog1ad: "Decent_Adjay_Cog",
+        Cog2B3: "Superb_Quad_Cog",
+        Cog3cr: "Ulti_Omni_Cog",
+        Cog2ro: "Superb_Rowow_Cog",
+        CogCry0: "Topaz_Cog",
+        CogCry1: "Ruby_Cog",
+        CogCry2: "Amethyst_Cog",
+        CogCry3: "Garnet_Cog",
+        CogCry4: "Emerald_Cog",
+        CogCry5: "Bluegem_Cog",
+        Cog1A1: "Decent_Average_Cog",
+        Cog3up: "Ulti_Uppy_Cog",
+        CogY: "Yang_Cog",
+        Cog0di: "Nooby_Diggle_Cog",
+        Cog1B2: "Decent_Trips_Cog",
+    })[id] ?? id;
 
 const talentLevel = (id) => (id % 9 === 4 ? 0 : (id * 7) % 100);
 
@@ -56,6 +99,11 @@ const computed = {
     // The 8th build slot feeds the Menagerie jelly.
     _customBlock_MenagerieStuff: { SideJellyUnlocked: 1 },
     _customBlock_SkillStats: { WorshipChargeMax: 520 },
+    // Cogs only: other pages ask it other things, and get the fake game's 0.
+    _customBlock_RunCodeOfType: new Proxy(
+        {},
+        { get: (_, id) => (/^Cog/.test(String(id)) ? cogName(String(id)) : undefined) }
+    ),
     _customBlock_AtomCollider: { AtomMaxLv: atomMax },
     // Refinery: a bar's cap by rank (the game's RANDOlist[18], 1M from rank 22).
     _customBlock_Refinery: {
@@ -174,6 +222,81 @@ export default () => ({
                 // [0] name, [1] description, [2] bonus per level, [4] salt, [5] second material, ..., [8] base max level.
                 TowerInfo: TOWERS,
                 FlagReqs: list(96, (i) => String(100 + i * 20)),
+                // The spots each reach covers as [columns, rows] away (the game's own list, version 146).
+                CogMatrices: [
+                    [
+                        [0, 1],
+                        [0, -1],
+                        [1, 0],
+                        [-1, 0],
+                    ],
+                    [
+                        [1, 1],
+                        [1, -1],
+                        [-1, -1],
+                        [-1, 1],
+                    ],
+                    [
+                        [-1, 0],
+                        [-2, 0],
+                        [-1, 1],
+                        [-1, -1],
+                        [-2, 1],
+                        [-2, -1],
+                    ],
+                    [
+                        [1, 0],
+                        [2, 0],
+                        [1, 1],
+                        [1, -1],
+                        [2, 1],
+                        [2, -1],
+                    ],
+                    [
+                        [0, -1],
+                        [0, -2],
+                        [-1, -1],
+                        [1, -1],
+                        [-1, -2],
+                        [1, -2],
+                    ],
+                    [
+                        [0, 1],
+                        [0, 2],
+                        [1, 1],
+                        [-1, 1],
+                        [1, 2],
+                        [-1, 2],
+                    ],
+                    [[0, 0]],
+                    [[0, 0]],
+                    [
+                        [2, 2],
+                        [2, -2],
+                        [-2, 2],
+                        [-2, -2],
+                    ],
+                    [
+                        [0, 1],
+                        [0, -1],
+                        [1, 0],
+                        [-1, 0],
+                    ],
+                    [
+                        [0, 1],
+                        [0, -1],
+                        [1, 0],
+                        [-1, 0],
+                        [1, 1],
+                        [1, -1],
+                        [-1, -1],
+                        [-1, 1],
+                        [0, 2],
+                        [0, -2],
+                        [2, 0],
+                        [-2, 0],
+                    ],
+                ],
                 NonAFKmonsters: [MONSTERS[29]],
                 // [salt, bonus, ?, ?, max level]
                 SaltLicks: SALT_LICKS,

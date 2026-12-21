@@ -52,7 +52,7 @@ function load(platform) {
 for (const platform of ["win32", "linux"]) {
     test(`${platform}: the game (or Steam) is started with stdout not piped and stderr read`, async () => {
         const { attachToTarget, spawned } = load(platform);
-        assert.equal(await attachToTarget(), devtools);
+        assert.equal(await attachToTarget(), undefined, "Steam connects to the game's only page, not the browser");
         assert.equal(spawned.length, 1);
         assert.deepEqual(spawned[0].options.stdio, ["ignore", "ignore", "pipe"]);
     });

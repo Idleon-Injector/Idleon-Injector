@@ -115,13 +115,15 @@ const sinceText = (since) => {
     return names.length <= 3 ? names.join(", ") : `${names[0]}, ${names[1]}, ${names.length - 2} more`;
 };
 
-/** What a restore's own copy says in the list; "" for a copy of a cloud save. */
+/** What a restore's or a fix's own copy says in the list; "" for a copy of a cloud save. */
 export const labelText = (label) =>
     label?.kind === "before"
         ? "Before restore"
-        : label?.kind === "restored"
-          ? `Restored from ${label.from ? copyName(label.from) : "a copy"}`
-          : "";
+        : label?.kind === "fix"
+          ? "Before fix"
+          : label?.kind === "restored"
+            ? `Restored from ${label.from ? copyName(label.from) : "a copy"}`
+            : "";
 
 /**
  * Put back a copy's selected values ("all" or paths from the compare), on the copy's character only. Resolves to the

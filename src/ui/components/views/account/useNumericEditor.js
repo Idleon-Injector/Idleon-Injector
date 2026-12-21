@@ -1,9 +1,17 @@
 import { useFieldEditor } from "./useFieldEditor.js";
 
 /** One numeric draft, saved on Enter or on leaving it; commits only a writer's verified value. */
-export const useNumericEditor = ({ valueState, normalize, write, format, disabled = null, onApplied = null }) => {
+export const useNumericEditor = ({
+    valueState,
+    normalize,
+    write,
+    format,
+    whole = false,
+    disabled = null,
+    onApplied = null,
+}) => {
     const editor = useFieldEditor({
-        fields: [{ key: "value", valueState, toDraft: format }],
+        fields: [{ key: "value", valueState, toDraft: format, whole }],
         normalize: ({ value }) => {
             const next = normalize(value);
             return next === null || next === undefined || Number.isNaN(next) ? null : { value: next };

@@ -27,7 +27,7 @@ import {
     saveConfigPart,
     startupWith,
 } from "../../../services/api.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { RefreshButton, WarningBanner } from "../../../components/views/account/components/AccountPageChrome.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -224,26 +224,6 @@ const trimmedSize = (image) => {
     return right < 0
         ? { width: copy.width, height: copy.height }
         : { width: right - left + 1, height: bottom - top + 1 };
-};
-
-/**
- * One frame of a picture (frame `index` of a strip of `width`-wide frames) drawn at the canvas's size: grown by the
- * smallest whole step that reaches it with no smoothing, then shrunk smoothly to the exact size, so the pixels stay
- * crisp at any size.
- */
-const paintFrame = (canvas, source, index, width, height) => {
-    const step = Math.max(1, Math.ceil(Math.max(canvas.width / width, canvas.height / height)));
-    const grown = document.createElement("canvas");
-    grown.width = width * step;
-    grown.height = height * step;
-    const grow = grown.getContext("2d");
-    grow.imageSmoothingEnabled = false;
-    grow.drawImage(source, index * width, 0, width, height, 0, 0, grown.width, grown.height);
-    const pen = canvas.getContext("2d");
-    pen.imageSmoothingEnabled = true;
-    pen.imageSmoothingQuality = "high";
-    pen.clearRect(0, 0, canvas.width, canvas.height);
-    pen.drawImage(grown, 0, 0, canvas.width, canvas.height);
 };
 
 /**
