@@ -3,15 +3,17 @@
  * to the menu.
  */
 
-import { gameContext } from "../core/globals.js";
+import { gameContext, itemDefs } from "../core/globals.js";
 
-// The file kinds the menu may ask for, each a file name start in the game's assets/data. A name is the rest of the
-// file name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3).
-const FILES = { card: "Cards", "card-frame": "CardsBorder" };
+// The kinds of picture that are files, each a file name start in the game's assets/data. A name is the rest of the file
+// name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3, item
+// EquipmentHats38 the item's own icon, as the inventory shows it).
+const FILES = { card: "Cards", "card-frame": "CardsBorder", item: "" };
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).
 const SKULL_FONT = 474;
-const NAME = /^[A-Za-z0-9]{1,24}$/;
+// Up to 32: the longest item id is 25 (EquipmentNametagReplica10, game of 2026-12-21).
+const NAME = /^[A-Za-z0-9]{1,32}$/;
 // About 5 ms for 40 cards in one strip (40 PNGs one by one: 40 ms), under a frame (checked 2026-12-21, character select).
 const MOST_PICTURES = 40;
 
@@ -47,7 +49,9 @@ const skullPicture = (name) => {
  * and names its own files or font have: never a free path.
  * Null when the kind is unknown, no name has a picture, or the browser won't read the images back.
  *
- * @param {string} kind - "card", "card-frame" or "skull"
+ * An item is only an id the game's item list has, so the kind is no way to any other file in assets/data.
+ *
+ * @param {string} kind - "card", "card-frame", "item" or "skull"
  * @param {string[]} names - at most MOST_PICTURES
  * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
@@ -57,6 +61,7 @@ export function getGamePictures(kind, names) {
     try {
         const images = names.map((name) => {
             if (typeof name !== "string" || !NAME.test(name)) return null;
+            if (kind === "item" && !Object.prototype.hasOwnProperty.call(itemDefs, name)) return null;
             return kind === "skull" ? skullPicture(name) : filePicture(`assets/data/${FILES[kind]}${name}.png`);
         });
         if (!images.some(Boolean)) return null;
