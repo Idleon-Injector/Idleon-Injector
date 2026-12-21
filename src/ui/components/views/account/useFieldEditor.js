@@ -48,6 +48,9 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
     // again (a read-back) is not the player's edit.
     const shownByKey = new Map();
     const edited = new Set();
+    // Fields a button (Max, Reset) filled: they save though the value may look like the stored one (199 on a whole-number
+    // field holding 198.82), until the field shows the stored value again.
+    const filled = new Set();
 
     const resetDraft = (key) => {
         const field = fieldByKey.get(key);
@@ -56,6 +59,7 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
         const text = draftOf(field, field.valueState.val);
         shownByKey.set(key, text);
         edited.delete(key);
+        filled.delete(key);
         setNumberInputValue(draftStates[key], text);
     };
 
@@ -99,10 +103,17 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
                 bases: new Map(baseByKey),
                 writing: autoSave.isBusy() ? writing : null,
                 edited: new Set(edited),
+                filled: new Set(filled),
             };
         },
         prepare: (
-            { drafts: submitted, bases, writing: during = null, edited: editedThen = edited } = {
+            {
+                drafts: submitted,
+                bases,
+                writing: during = null,
+                edited: editedThen = edited,
+                filled: filledThen = filled,
+            } = {
                 drafts: getDrafts(),
                 bases: baseByKey,
             }
@@ -110,6 +121,7 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
             if (isDisabled()) return { unchanged: true };
             const touched = fields.filter(
                 (field) =>
+                    filledThen.has(field.key) ||
                     !isUntouched(field, submitted[field.key], bases.get(field.key)) ||
                     (during !== null &&
                         editedThen.has(field.key) &&
@@ -202,7 +214,10 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
     const applyValue = async (rawValues) => {
         if (isDisabled()) return;
         if (rawValues)
-            Object.entries(rawValues).forEach(([key, raw]) => setNumberInputValue(draftStates[key], String(raw)));
+            Object.entries(rawValues).forEach(([key, raw]) => {
+                setNumberInputValue(draftStates[key], String(raw));
+                filled.add(key);
+            });
         return autoSave.save();
     };
 

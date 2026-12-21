@@ -350,3 +350,29 @@ test("a whole-number box in a table line shows a stored 198.82 as 199, saves not
         [ola[500], ola[501]] = before;
     }
 });
+
+// Review of #566: Max to a cap of 199 on a stored 198.82 showed 199 already, so the click saved nothing.
+test("Max on a whole-number row holding 198.82 saves the cap of 199, though the field already shows 199", async () => {
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const { EditableNumberRow } = await importRepo("src/ui/components/views/account/EditableNumberRow.js");
+    const valueState = van.state(198.82);
+    const writes = [];
+    const row = EditableNumberRow({
+        valueState,
+        cap: 199,
+        normalize: (raw) => Number(raw),
+        write: async (next) => {
+            writes.push(next);
+            return next;
+        },
+        renderInfo: () => "Prayer",
+    });
+    const [input] = inputs(row);
+    assert.equal(shown(input), "199");
+    elements(row)
+        .find((node) => node.nodeName === "button" && text(node) === "Max")
+        .listeners.click({ preventDefault() {}, currentTarget: null });
+    await settled(row);
+    assert.deepEqual(writes, [199]);
+    assert.equal(valueState.val, 199);
+});
