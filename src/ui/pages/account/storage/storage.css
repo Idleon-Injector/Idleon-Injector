@@ -6,3 +6,126 @@
         white-space: normal;
     }
 }
+
+/*
+ * Add, in each tray: the item's pick, its amount and Add as one joined tool (Set all's shape with the pick in front).
+ * The pick is the tool's first part, cut from the field by the tray's ground; it takes the room the tray has left.
+ */
+.viewport .tabbed-list__tools .storage-add {
+    display: flex;
+    flex: 1 1 26rem;
+    max-width: 34rem;
+    min-width: 0;
+}
+.viewport .tabbed-list__tools .storage-add > .account-setall-row {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+/* The amount keeps Set all's own field width. */
+.viewport .tabbed-list__tools .storage-add .account-setall-row__input {
+    flex: none;
+}
+.viewport .tabbed-list__tools .storage-add__item {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: space-between;
+    height: 36px;
+    border-right: 2px solid var(--c-tray);
+    border-radius: 10px 0 0 10px;
+    background: transparent;
+    font-size: 0.875rem;
+}
+.storage-add__picked {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.storage-add__picked > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.storage-add__placeholder {
+    font-weight: 500;
+    color: var(--c-text-muted);
+}
+
+/* An item's picture: one box on every option, the item centred in it (storage.js paints it to fit). */
+.storage-item-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+}
+.storage-item-icon[hidden] {
+    display: none;
+}
+.storage-item-icon__art {
+    width: var(--icon-w, 0);
+    height: var(--icon-h, 0);
+}
+.storage-add__picked .storage-item-icon {
+    width: 24px;
+    height: 24px;
+}
+.storage-add__picked .storage-item-icon__art {
+    max-width: 24px;
+    max-height: 24px;
+    object-fit: contain;
+}
+
+/* The items open across the tray under its tools, in columns that scroll inside the list. */
+.viewport .tabbed-list__tools-row .storage-add__list {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-top: 0;
+}
+.viewport .storage-add__list .pick-in-place__options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+    gap: 2px;
+    max-height: 17rem;
+    overflow-y: auto;
+}
+.viewport .storage-add__list .pick-in-place__option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 40px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+.viewport .storage-add__list .pick-in-place__option-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* On a phone the tool takes the tray's whole line: the item's pick on top, the amount and Add under it, still one shape. */
+@media (max-width: 760px) {
+    .viewport .tabbed-list__tools .storage-add {
+        flex-basis: 100%;
+        max-width: none;
+    }
+    .viewport .tabbed-list__tools .storage-add > .account-setall-row {
+        flex-wrap: wrap;
+        height: auto;
+    }
+    .viewport .tabbed-list__tools .storage-add__item {
+        flex-basis: 100%;
+        border-right: 0;
+        border-bottom: 2px solid var(--c-tray);
+        border-radius: 10px 10px 0 0;
+    }
+    .viewport .tabbed-list__tools .storage-add .account-setall-row__input {
+        flex: 1 1 auto;
+        width: auto;
+    }
+    .viewport .tabbed-list__tools .storage-add .account-setall-row .account-btn {
+        border-radius: 0 0 10px;
+    }
+}

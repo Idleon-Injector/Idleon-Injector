@@ -79,7 +79,8 @@ export const refuseSetAll = (value) => {
 /**
  * A typed value every row gets. An empty or invalid value is refused at the field, never written as 0. `confirm`
  * (see ActionButton) asks only while the field holds a number. `placeholder` puts the label inside the empty field
- * instead (pass `label: ""`), so the field and its button are one shape the Undo all offer can cover whole.
+ * instead (pass `label: ""`), so the field and its button are one shape the Undo all offer can cover whole. `before`
+ * is a part of the same shape ahead of the field (Storage's item pick).
  */
 export const SetAllNumberControl = ({
     label,
@@ -92,6 +93,7 @@ export const SetAllNumberControl = ({
     min = 0,
     max = Infinity,
     placeholder = null,
+    before = null,
 }) => {
     const field = NumberInput({
         ...(placeholder ? { placeholder, "aria-label": placeholder } : {}),
@@ -113,6 +115,7 @@ export const SetAllNumberControl = ({
     return div(
         { class: "account-setall-row" },
         label ? span({ class: "account-setall-row__label" }, label) : null,
+        before,
         div({ class: "account-setall-row__input" }, field),
         SetAllApplyButton({
             label: applyLabel,

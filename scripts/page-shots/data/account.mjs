@@ -319,6 +319,8 @@ export default () => ({
                     ["aPick", "aHatchet", "aFishingRod", "aBugNet", "aTrap", "aSkull"],
                 ],
                 ItemToCraftNAME: [["EquipmentShirts36", "EquipmentPants27"]],
+                // Their crafting levels: both are out.
+                ItemToCraftEXP: [["5", "5"]],
                 CardSets: list(CARD_REGIONS.length, (r) => [`{%_${fakeName(r + 9)}_Set`, "6"]),
                 ObolShapes: ["Circle", "Square", "Hexagon", "Sparkle"],
                 ObolXYcoords: [list(4, (i) => [0, 0, String(i)]), list(4, (i) => [0, 0, String(i)])],

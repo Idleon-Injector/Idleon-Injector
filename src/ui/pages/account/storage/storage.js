@@ -3,12 +3,15 @@
  *
  * The inventory bags of the picked character (at first the one in play) and the storage chests every character shares,
  * each with its slots and a switch. On uses one without the item, off takes it back as if never used, its items moved to free slots (the "bags"
- * and "chests" cheats, src/cheats/helpers/storageSlots.js). Use all sits in each tab's tray.
+ * and "chests" cheats, src/cheats/helpers/storageSlots.js). Use all sits in each tab's tray, and so does Add: any item,
+ * picked by its game name, into the chest or the picked character's inventory ("chests add", "bags add").
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { executeCheatAction, readComputed } from "../../../services/api.js";
+import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
+import { paintFrame } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -21,12 +24,15 @@ import {
     CHARACTER_CHANGED,
     createStaticRowReconciler,
     oneAtATime,
+    resolveNumberInput,
     useWriteStatus,
 } from "../../../components/views/account/accountShared.js";
-import { useSaid } from "../../../components/inPlace.js";
+import { announce, useSaid } from "../../../components/inPlace.js";
+import { SetAllNumberControl } from "../../../components/views/account/BulkActionBar.js";
+import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
 
-const { div, span } = van.tags;
+const { div, img, span } = van.tags;
 
 // The game stops an inventory here; chests have no such limit.
 const INVENTORY_CAP = 112;
@@ -38,6 +44,73 @@ const TABS = [
 ];
 const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+// An item's picture in the pick's list: cut to the part it fills (alpha above 8), then grown to fit the ICON box
+// (storage.css) as the pets and cards pages draw theirs (paintFrame), crisp at any screen scale.
+const ICON = 28;
+const painted = new Map();
+const paintItem = (item) => {
+    const pic = art.get(`item:${item}`);
+    if (!pic) return null;
+    const ratio = window.devicePixelRatio || 1;
+    const key = `${item}|${ratio}`;
+    if (painted.has(key)) return painted.get(key);
+    const cell = document.createElement("canvas");
+    cell.width = pic.width;
+    cell.height = pic.height;
+    const pen = cell.getContext("2d");
+    pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
+    const pixels = pen.getImageData(0, 0, pic.width, pic.height).data;
+    let [left, top, right, bottom] = [pic.width, pic.height, -1, -1];
+    for (let y = 0; y < pic.height; y++) {
+        for (let x = 0; x < pic.width; x++) {
+            if (pixels[(y * pic.width + x) * 4 + 3] <= 8) continue;
+            left = Math.min(left, x);
+            right = Math.max(right, x);
+            top = Math.min(top, y);
+            bottom = y;
+        }
+    }
+    if (right < 0) [left, top, right, bottom] = [0, 0, pic.width - 1, pic.height - 1];
+    const crop = document.createElement("canvas");
+    crop.width = right - left + 1;
+    crop.height = bottom - top + 1;
+    crop.getContext("2d").drawImage(cell, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
+    const scale = ICON / Math.max(crop.width, crop.height);
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(crop.width * scale * ratio));
+    out.height = Math.max(1, Math.round(crop.height * scale * ratio));
+    paintFrame(out, crop, 0, crop.width, crop.height);
+    const shown = { url: out.toDataURL("image/png"), width: out.width / ratio, height: out.height / ratio };
+    painted.set(key, shown);
+    return shown;
+};
+// The pictures the list asks for while it draws, fetched together once it's drawn.
+let wanted = new Set();
+const askPicture = (item) => {
+    if (art.has(`item:${item}`)) return;
+    wanted.add(item);
+    if (wanted.size > 1) return;
+    queueMicrotask(() => {
+        const items = [...wanted];
+        wanted = new Set();
+        void loadArt("item", items);
+    });
+};
+/** An item's picture in its box, empty while it's on its way; the box goes when the game has none. */
+const ItemIcon = (item) => {
+    askPicture(item);
+    const shown = () => (artReady.val, paintItem(item));
+    return span(
+        {
+            class: "storage-item-icon",
+            "aria-hidden": "true",
+            hidden: () => (artReady.val, art.get(`item:${item}`) === null),
+            style: () => (shown() ? `--icon-w: ${shown().width}px; --icon-h: ${shown().height}px` : ""),
+        },
+        img({ class: "storage-item-icon__art", alt: "", src: () => shown()?.url ?? NOTHING })
+    );
+};
+
 const StorageTab = () => {
     // Every read and every change takes its turn, so an answer can't come after a newer one, and each change starts
     // from what the one before it left in the game.
@@ -47,6 +120,11 @@ const StorageTab = () => {
     // moves to a picked character once that character's rows are read.
     const character = van.state("");
     const usedOnAll = useSaid();
+    // Add's pick: every item it can add (read once), the one picked, and the amount typed. Both trays share them.
+    const items = van.state([]);
+    const picked = van.state("");
+    const amount = van.state("");
+    const pickedItem = () => items.val.find((entry) => entry.item === picked.val);
     // item -> { entry, failed, node }: a row keeps its node through a read. `failed` is why its last flip did, kept here
     // so it's still said when another character's rows replace these.
     const rows = new Map();
@@ -56,7 +134,9 @@ const StorageTab = () => {
         TABS.map(({ id }) => {
             const node = div({ class: "account-item-stack storage-list" });
             const bulk = useWriteStatus();
-            return [id, { node, reconcile: createStaticRowReconciler(node), status: van.state(null), bulk }];
+            const adding = useWriteStatus();
+            const reconcile = createStaticRowReconciler(node);
+            return [id, { node, reconcile, status: van.state(null), bulk, adding, added: useSaid() }];
         })
     );
 
@@ -172,10 +252,86 @@ const StorageTab = () => {
         );
     };
 
+    /**
+     * Adds the typed amount of the picked item to the chest, or to the inventory of the character the Bags tab shows:
+     * all of it or nothing (the game says how many fit). The item, amount and character are the ones at the press, and
+     * it counts the item there before and after, so a reply that's lost doesn't hide an add that landed, and a reply
+     * that came doesn't hide one that didn't.
+     */
+    const add = (tabId) => {
+        const { item, name } = pickedItem();
+        const n = resolveNumberInput(amount.val, { fallback: null });
+        const owner = tabId === "bags" ? character.val : "";
+        const { added, adding } = parts[tabId];
+        added.clear();
+        return adding.run(
+            () =>
+                inTurn(async () => {
+                    const held = () => readComputed("storage", "held", owner ? [tabId, item, owner] : [tabId, item]);
+                    const before = await held();
+                    let failure = null;
+                    await executeCheatAction(`${tabId} add ${item} ${n}${owner ? ` ${owner}` : ""}`).catch(
+                        (caught) => (failure = caught)
+                    );
+                    const after = await held().catch(() => {
+                        throw failure ?? new Error("Couldn't read it back. Refresh.");
+                    });
+                    // A refused 0 leaves the count as it was, which isn't an add either.
+                    if (!(n > 0) || after !== before + n) throw failure ?? new Error("Couldn't add it. Try again.");
+                }),
+            {
+                onSuccess: () => {
+                    const where = owner ? `${owner}'s inventory` : "the chest";
+                    const text = `Added ${n.toLocaleString("en-US")} ${name} to ${where}.`;
+                    added.say("done", text);
+                    announce(text);
+                },
+            }
+        );
+    };
+
+    // Add, in each tray: the item picked in place (by its game name, with its picture), then the amount and Add, as
+    // one shape. The list opens across the tray under its tools.
+    const addTool = (tabId) => {
+        const pick = PickInPlace({
+            name: "Item",
+            label: () => pickedItem()?.label ?? "none",
+            opener: () =>
+                pickedItem()
+                    ? span({ class: "storage-add__picked" }, ItemIcon(picked.val), span(pickedItem().label))
+                    : span({ class: "storage-add__placeholder" }, "Item"),
+            options: () =>
+                items.val.map(({ item, label, out }) => ({
+                    id: item,
+                    label,
+                    note: out ? undefined : "Not out yet",
+                    icon: () => ItemIcon(item),
+                })),
+            picked: () => picked.val,
+            onPick: (item) => (picked.val = item),
+            search: true,
+            openerClass: "storage-add__item",
+            panelClass: "storage-add__list",
+        });
+        const control = SetAllNumberControl({
+            label: "",
+            placeholder: "Amount",
+            applyLabel: "Add",
+            value: amount,
+            status: parts[tabId].adding.status,
+            min: 1,
+            disabled: () => loading.val || !pickedItem(),
+            onApply: () => add(tabId),
+            before: pick.opener,
+        });
+        return [div({ class: "storage-add" }, control), pick.panel];
+    };
+
     const entriesOf = (tabId) => (parts[tabId].status.val?.items ?? []).map((entry) => rows.get(entry.item));
     const allUsed = (tabId) => entriesOf(tabId).every((row) => row.entry.val.used);
     const toolsLabel = (activeId) => {
         const tabId = activeId.val;
+        if (parts[tabId].added.said.val) return parts[tabId].added.said.val.text;
         if (tabId === "bags" && usedOnAll.said.val) return usedOnAll.said.val.text;
         const { one, place } = TABS.find((tab) => tab.id === tabId);
         const shown = entriesOf(tabId).filter((row) => shownBySearch(row.node));
@@ -202,11 +358,24 @@ const StorageTab = () => {
         span({ class: "tabbed-list__tools-note", hidden: () => !isSearching() && !note() }, () =>
             isSearching() ? "Clear the search to use all." : note()
         ),
+        ...addTool(tabId),
     ];
 
     // A read asked for by itself starts over: what an earlier flip said doesn't stay.
     const readAgain = async (asked) => {
         await read(asked);
+        if (!items.val.length) {
+            const all = await readComputed("storage", "items");
+            // Two items with one name keep their IDs, so the pick tells them apart.
+            const named = new Map();
+            all.forEach(({ name }) => named.set(name, (named.get(name) ?? 0) + 1));
+            items.val = all
+                .map((entry) => ({
+                    ...entry,
+                    label: named.get(entry.name) > 1 ? `${entry.name} (${entry.item})` : entry.name,
+                }))
+                .sort((a, b) => a.label.localeCompare(b.label));
+        }
         for (const { failed } of rows.values()) failed.val = null;
     };
     const load = (asked) => runLoad(() => inTurn(() => readAgain(asked)));
@@ -225,7 +394,7 @@ const StorageTab = () => {
         rootClass: "tab-container scroll-container",
         title: "Storage",
         description:
-            "Each character's inventory bags, and the storage chests every character shares. Switching one off moves its items to free slots.",
+            "Each character's inventory bags, and the storage chests every character shares. Switching one off moves its items to free slots. Add puts any item in.",
         actions: RefreshButton({ onRefresh: () => load(), disabled: () => loading.val || inTurn.busy() }),
         toolbar: selector.node,
         state: { loading, error },
@@ -266,8 +435,8 @@ export default definePage({
     id: "account.storage",
     world: "account",
     system: "Storage",
-    description: "Which inventory bags and storage chests are used.",
-    keywords: ["Inventory", "Bag space", "Storage space", "Slots"],
+    description: "Which inventory bags and storage chests are used, and items to add.",
+    keywords: ["Inventory", "Bag space", "Storage space", "Slots", "Add items", "Give items"],
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
     component: StorageTab,
 });

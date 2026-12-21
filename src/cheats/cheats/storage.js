@@ -1,11 +1,13 @@
 /**
  * Inventory bags and storage chests: use one without the item, or switch it off again (#527, see
- * helpers/storageSlots.js). Both commands have the same four: all, on, off and status. A bag is the character in play's,
- * or the one named after it (`bags on InvBag5 Name`): Account > Storage names the character it shows.
+ * helpers/storageSlots.js), and add an item to the chest or an inventory. Both commands have the same five: all, on, off,
+ * add and status. A bag is the character in play's, or the one named after it (`bags on InvBag5 Name`,
+ * `bags add StoneW1 5 Name`): Account > Storage names the character it shows.
  */
 
 import { defineCheat } from "../core/registration.js";
 import {
+    addStorageItem,
     dropStorageItem,
     storageItems,
     storageStatus,
@@ -71,6 +73,18 @@ for (const { name, one, example, all } of STORAGE) {
                 fn: (params) => {
                     const [item, character] = itemOf(params, "off");
                     return `${dropStorageItem(name, item, character)} switched off. ${sizeNow(character)}`;
+                },
+            },
+            {
+                name: "add",
+                message: `Add an item to ${name === "bags" ? "an inventory" : "the chest"}. Usage: ${name} add [item] [amount]${
+                    name === "bags" ? " [character]" : ""
+                }`,
+                needsParam: true,
+                fn: ([, item, amount = "1", ...character]) => {
+                    if (!item) throw new Error(`Say which item, like ${name} add StoneW1 5`);
+                    const added = addStorageItem(name, item, Number(amount), character.join(" ") || undefined);
+                    return `Added ${Number(amount).toLocaleString("en-US")} ${added.name} to ${added.where}.`;
                 },
             },
             {

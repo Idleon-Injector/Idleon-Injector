@@ -78,8 +78,15 @@ const base = () => ({
     cheatStates: { godlike: { reach: true, crit: true }, w1: { companion: true } },
 });
 
-export const fakeGameData = () =>
-    [shared, account, world1, world2, world3, world4, world5, world6, world7, classes].reduce(
+export const fakeGameData = () => {
+    const data = [shared, account, world1, world2, world3, world4, world5, world6, world7, classes].reduce(
         (data, part) => merge(data, part()),
         base()
     );
+    // As in the game, every item has a name and a kind; a world's data gives only what its pages read.
+    for (const [id, item] of Object.entries(data.gga.ItemDefinitionsGET.h)) {
+        item.h.displayName ??= id;
+        item.h.typeGen ??= "dQuest";
+    }
+    return data;
+};

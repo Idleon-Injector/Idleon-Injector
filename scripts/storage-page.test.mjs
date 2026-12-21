@@ -8,6 +8,16 @@ import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
 const fixture = fakeGameData();
 fixture.computed._customBlock_Thingies = { ExtraInventory: 0, ExtraStorage: 0 };
+// Items to add (Brimstone1 has a recipe but no crafting level: not out yet), and the carry capacity of the one in play.
+Object.assign(fixture.gga.ItemDefinitionsGET.h, {
+    StoneW1: { h: { displayName: "Weapon_Upgrade|Stone_I", typeGen: "dStone" } },
+    Quest77: { h: { displayName: "Gold|Pocketwatch", typeGen: "dQuest" } },
+    EquipmentRings13: { h: { displayName: "Silver_Stopwatch", typeGen: "aRing", UQ1txt: "0", UQ2txt: "0" } },
+    Brimstone1: { h: { displayName: "Brimstone_Sword", typeGen: "aWeapon" } },
+});
+fixture.gga.CustomLists.h.ItemToCraftNAME = [["EquipmentShirts36", "EquipmentPants27", "Brimstone1"]];
+fixture.gga.CustomLists.h.ItemToCraftEXP = [["5", "5"]];
+fixture.computed._customBlock_MaxCapacity = { dStone: 999999999, dQuest: 999999999 };
 const { router, game } = await createFakeApi(fixture);
 await loadUi(router);
 const { gga } = game;
@@ -15,6 +25,7 @@ const { bEngine } = await importRepo("src/cheats/core/globals.js");
 const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
 const { requestLimit } = await importRepo("src/ui/services/api.js");
 const page = (await importRepo("src/ui/pages/account/storage/storage.js")).default;
+const { art } = await importRepo("src/ui/services/gamePictures.js");
 const [ME, OTHER] = gga.GetPlayersUsernames;
 const THIRD = gga.GetPlayersUsernames[2];
 const bagsOf = (name) => gga.PlayerDATABASE.h[name].h.InvBagsUsed.h;
@@ -552,6 +563,157 @@ test("the cap line shows only once the inventory is at the game's 112 slots", as
     );
     const again = await open();
     assert.equal(tray(again), "All 30 bags · 30 used · 112 inventory slots");
+});
+
+// Add, in each tray: the item pick, its amount and Add.
+const addTool = (root, index) => byClass(toolsOf(root, index), "storage-add")[0];
+const addButton = (root, index) =>
+    elements(addTool(root, index)).find((node) => node.nodeName === "button" && text(node) === "Add");
+const addField = (root, index) => elements(addTool(root, index)).find((node) => node.nodeName === "input");
+const addList = (root, index) => byClass(toolsOf(root, index), "storage-add__list")[0];
+const options = (root, index) => byClass(addList(root, index), "pick-in-place__option");
+const searchItems = (root, index, words) =>
+    shows(byClass(addList(root, index), "pick-in-place__search")[0].listeners.input({ target: { value: words } }));
+// The list shows the first matches only, so the pick searches the item's name first.
+const NAMES = { StoneW1: "Weapon Upgrade Stone I", Quest77: "Gold Pocketwatch", EquipmentRings13: "Silver Stopwatch", Brimstone1: "Brimstone Sword" }; // prettier-ignore
+const pickItem = async (root, index, item) => {
+    await press(byClass(addTool(root, index), "storage-add__item")[0]);
+    await searchItems(root, index, NAMES[item]);
+    await press(options(root, index).find((node) => node.attributes["data-id"] === item));
+};
+const typeAmount = (root, index, value) => shows(addField(root, index).listeners.input({ target: { value } }));
+const addOff = (root, index) => addButton(root, index).attributes["aria-disabled"];
+const chestHolds = (item) =>
+    gga.ChestOrder.reduce((sum, name, slot) => sum + (name === item ? Number(gga.ChestQuantity[slot]) : 0), 0);
+const inventoryHolds = (name, item) => {
+    const { InventoryOrder: order, ItemQuantity: quantity } = gga.PlayerDATABASE.h[name].h;
+    return order.reduce((sum, at, slot) => sum + (at === item ? Number(quantity[slot]) : 0), 0);
+};
+const trayFailed = (root) => classes(byClass(root, "tabbed-list__tools-label")[0]);
+
+test("Add: an item picked by its game name, with its picture, goes in the chest in the amount typed", async () => {
+    await openTab(root, "Chests");
+    assert.equal(text(byClass(addTool(root, 1), "storage-add__item")[0]), "Item");
+    assert.equal(addOff(root, 1), "true", "nothing to add before a pick");
+    await press(byClass(addTool(root, 1), "storage-add__item")[0]);
+    await searchItems(root, 1, "upgrade stone");
+    const shown = options(root, 1).find((node) => node.attributes["data-id"] === "StoneW1");
+    assert.equal(text(shown), "Weapon Upgrade Stone I");
+    assert.equal(byClass(shown, "storage-item-icon").length, 1, "its picture's box");
+    assert.ok(
+        options(root, 1).every((node) => /upgrade stone/i.test(text(node))),
+        "only what the search names"
+    );
+    // Pictures only for the options each draw shows (at most 60), never for each of the game's items.
+    assert.ok(art.size <= 120, `${art.size} pictures asked for`);
+    await searchItems(root, 1, "brimstone");
+    assert.equal(text(options(root, 1)[0]), "Brimstone SwordNot out yet");
+    await press(byClass(addTool(root, 1), "storage-add__item")[0]); // closes it
+    await pickItem(root, 1, "StoneW1");
+    assert.match(text(byClass(addTool(root, 1), "storage-add__item")[0]), /Weapon Upgrade Stone I$/);
+    ran.length = 0;
+    await typeAmount(root, 1, "1,500");
+    await press(addButton(root, 1));
+    await until(() => tray(root).startsWith("Added"), "the tray to say it");
+    assert.deepEqual(ran, ["chests add StoneW1 1500"]);
+    assert.equal(chestHolds("StoneW1"), 1500);
+    assert.equal(tray(root), "Added 1,500 Weapon Upgrade Stone I to the chest.");
+    await openTab(root, "Bags");
+});
+
+test("Add on Bags goes in the inventory of the character shown, named in the command", async () => {
+    await pick(root, OTHER);
+    await until(() => !inTurnBusy(root), "their bags to show");
+    await pickItem(root, 0, "Quest77");
+    await typeAmount(root, 0, "2");
+    ran.length = 0;
+    await press(addButton(root, 0));
+    await until(() => tray(root).startsWith("Added"), "the add");
+    assert.deepEqual(ran, [`bags add Quest77 2 ${OTHER}`]);
+    assert.equal(inventoryHolds(OTHER, "Quest77"), 2);
+    assert.equal(tray(root), `Added 2 Gold Pocketwatch to ${OTHER}'s inventory.`);
+    await pickBack(root);
+});
+
+test("Add without room says so on the tray's line, changes nothing, and the next add that fits clears it", async (t) => {
+    const order = gga.ChestOrder.slice();
+    t.after(() => gga.ChestOrder.splice(0, order.length, ...order));
+    gga.ChestOrder.fill("Copper", 0, gga.ChestSlotsOwned);
+    await openTab(root, "Chests");
+    await pickItem(root, 1, "EquipmentRings13");
+    await typeAmount(root, 1, "1");
+    await press(addButton(root, 1));
+    await until(() => tray(root) === "No room in the chest.", "the reason");
+    assert.match(trayFailed(root), /is-failure/);
+    gga.ChestOrder.splice(0, order.length, ...order);
+    await press(addButton(root, 1));
+    await until(() => tray(root).startsWith("Added 1 Silver Stopwatch"), "the next add");
+    assert.doesNotMatch(trayFailed(root), /is-failure/);
+    await openTab(root, "Bags");
+});
+
+test("Add of an item that isn't out yet is refused with the game's reason, and an empty amount at the field", async () => {
+    await openTab(root, "Chests");
+    await pickItem(root, 1, "Brimstone1");
+    await typeAmount(root, 1, "1");
+    ran.length = 0;
+    await press(addButton(root, 1));
+    await until(() => tray(root) === "Brimstone Sword isn't out yet.", "the reason");
+    assert.equal(chestHolds("Brimstone1"), 0);
+    await pickItem(root, 1, "StoneW1");
+    await typeAmount(root, 1, "");
+    ran.length = 0;
+    await press(addButton(root, 1));
+    assert.deepEqual(ran, [], "nothing ran");
+    await typeAmount(root, 1, "0");
+    await press(addButton(root, 1));
+    await until(() => tray(root) === "Add a whole number, 1 or more.", "the reason");
+    await openTab(root, "Bags");
+});
+
+test("Add on a double press runs once; each press after it adds again", async (t) => {
+    const held = holdRequests(t, (url) => url.includes("/toggle"));
+    await openTab(root, "Chests");
+    await pickItem(root, 1, "StoneW1");
+    await typeAmount(root, 1, "3");
+    const before = chestHolds("StoneW1");
+    ran.length = 0;
+    const first = press(addButton(root, 1));
+    press(addButton(root, 1));
+    await until(() => held.count === 1, "the command to leave");
+    held.release();
+    await first;
+    await until(() => tray(root).startsWith("Added 3"), "the add");
+    await press(addButton(root, 1));
+    await until(() => ran.length === 2 && chestHolds("StoneW1") === before + 6, "the second add");
+    assert.deepEqual(ran, ["chests add StoneW1 3", "chests add StoneW1 3"]);
+    await openTab(root, "Bags");
+});
+
+test("Add with no answer in time that landed isn't a failure; one that can't be read back says so", async (t) => {
+    const { timeoutMs } = requestLimit;
+    const read = game.page.readComputedValue;
+    t.after(() => {
+        requestLimit.timeoutMs = timeoutMs;
+        game.page.readComputedValue = read;
+    });
+    const held = holdRequests(t, (url) => url.includes("/toggle"));
+    requestLimit.timeoutMs = 300;
+    await openTab(root, "Chests");
+    await pickItem(root, 1, "StoneW1");
+    await typeAmount(root, 1, "4");
+    const before = chestHolds("StoneW1");
+    await press(addButton(root, 1));
+    await until(() => tray(root).startsWith("Added 4"), "the add, called done");
+    assert.equal(chestHolds("StoneW1"), before + 4);
+    requestLimit.timeoutMs = timeoutMs;
+    held.release();
+    let reads = 0;
+    game.page.readComputedValue = (ns, name, ...rest) =>
+        ns === "storage" && name === "held" && ++reads === 2 ? { error: "gone" } : read(ns, name, ...rest);
+    await press(addButton(root, 1));
+    await until(() => tray(root) === "Couldn't read it back. Refresh.", "the reason");
+    await openTab(root, "Bags");
 });
 
 test("a merit's bag is locked on the others while the first character has it", async () => {
