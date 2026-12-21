@@ -1654,6 +1654,10 @@
     line-height: 1.5;
     color: var(--c-text-muted);
 }
+/* The description's More / Less, only where it folds (600px and under, below). */
+.viewport .account-tab-header__more {
+    display: none;
+}
 .viewport .account-tab-header > .account-header__actions,
 .viewport .account-header__actions {
     flex-wrap: nowrap;
@@ -1876,6 +1880,92 @@
     .page-section__title,
     .viewport .account-section__header {
         padding: 22px 14px 8px;
+    }
+}
+
+/* A smaller page top on a narrow window (the overlay, a phone): the tile, the title and Refresh share one line, and the
+   description folds to its first line, which More opens (AccountTabHeader). */
+@media (max-width: 600px) {
+    .viewport .account-header.account-tab-header {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "icon line actions"
+            "desc desc desc";
+        align-items: center;
+        column-gap: 10px;
+        row-gap: 8px;
+        margin-bottom: 12px;
+        padding: 12px 0 14px;
+    }
+    .viewport .account-tab-header__main {
+        display: contents;
+    }
+    .viewport .account-tab-header__icon {
+        grid-area: icon;
+        align-self: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+    }
+    .viewport .account-tab-header__icon svg {
+        width: 19px;
+        height: 19px;
+    }
+    /* The title on its own (no amount beside it) takes the line's place too. */
+    .viewport .account-tab-header__line,
+    .viewport .account-tab-header__main > .account-tab-header__title {
+        grid-area: line;
+        min-width: 0;
+        align-items: baseline;
+    }
+    .viewport .account-tab-header__title {
+        font-size: 1.5rem;
+        line-height: 1.1;
+    }
+    .viewport .account-tab-header > .account-header__actions {
+        grid-area: actions;
+        align-self: center;
+        margin: 0;
+    }
+    .viewport .account-tab-header__desc {
+        grid-area: desc;
+        position: relative;
+        margin: 0;
+        padding-right: 3.25rem;
+        font-size: 0.875rem;
+        line-height: 1.45;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+        overflow: hidden;
+    }
+    .viewport .account-tab-header__desc.is-open {
+        display: block;
+        padding-right: 0;
+    }
+    .viewport .account-tab-header__more:not([hidden]) {
+        display: inline;
+        position: absolute;
+        top: 0;
+        right: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--c-text-main);
+        font: 600 0.8125rem/1.45rem var(--font-display);
+        cursor: pointer;
+    }
+    .viewport .account-tab-header__more:hover {
+        color: var(--c-accent);
+    }
+    .viewport .account-tab-header__more:focus-visible {
+        outline: 2px solid var(--c-accent);
+        outline-offset: 2px;
+    }
+    .viewport .account-tab-header__desc.is-open .account-tab-header__more {
+        position: static;
+        margin-left: 6px;
     }
 }
 

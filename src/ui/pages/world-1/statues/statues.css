@@ -121,66 +121,82 @@
 }
 
 /* Where the four columns and a readable name don't fit side by side (the table needs about 1280px with the sidebar, and
-   the overlay is narrower still), each statue folds: Level and Deposited side by side, the tier under them, then Flair;
-   each field shows its name again, and the head keeps only the Flair switch. */
+   the overlay is narrower still), each statue folds onto three lines. Line 1: the bonus and name, Flair at its end.
+   Line 2: Level and Deposited. Line 3: the tier. The head folds the same way and says Flair (with its switch), Level and
+   Deposited once; the tier's words name themselves. The fields keep their names for screen readers. */
 @media (max-width: 1279px) {
-    .viewport .tabbed-list .statue-row {
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 10px;
+    .viewport .tabbed-list .statue-row,
+    .viewport .tabbed-list .statue-head {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "info flair"
+            "level deposited"
+            "tier tier";
+        align-items: center;
+        column-gap: 10px;
+        row-gap: 6px;
+    }
+
+    .viewport .statue-row .account-row__controls,
+    .viewport .statue-row .statue-cells,
+    .viewport .statue-head .account-row__controls,
+    .viewport .statue-head .statue-cells {
+        display: contents;
     }
 
     .viewport .statue-row .account-row__info,
-    .viewport .statue-row .account-row__controls {
-        grid-column: 1 / -1;
-        width: 100%;
+    .viewport .statue-head .account-row__info {
+        grid-area: info;
     }
 
-    /* The save mark (✓, Undo) goes to the end of the name's line, so the fields start under the name. */
-    .viewport .tabbed-list .statue-row {
-        position: relative;
+    .viewport .statue-cells > :nth-child(1) {
+        grid-area: level;
     }
 
-    .viewport .statue-row .save-state {
-        position: absolute;
-        top: 10px;
-        right: 14px;
-    }
-
-    /* On a wide window the folded fields keep a field's width instead of stretching across the list, under the name. */
-    .viewport .statue-cells {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        width: 100%;
-        max-width: 36rem;
-    }
-
-    .viewport .statue-row .account-row__controls {
-        justify-content: flex-start;
+    .viewport .statue-cells > :nth-child(2) {
+        grid-area: deposited;
     }
 
     .viewport .statue-cells > :nth-child(3) {
-        grid-column: 1 / -1;
+        grid-area: tier;
     }
 
-    /* Each field shows its name again, starting where its value starts. */
-    .statue-cell__label {
-        position: static;
-        width: auto;
-        height: auto;
-        padding-left: 12px;
-        overflow: visible;
-        clip: auto;
-        font-size: 0.75rem;
-        color: var(--c-text-muted);
+    .viewport .statue-cells > :nth-child(4) {
+        grid-area: flair;
+        justify-self: end;
+        width: 7rem;
     }
 
-    .viewport .statue-head .account-row__info,
-    .viewport .statue-head .statue-cells > :not(.statue-head__flair) {
+    /* A field's name stays for screen readers only, without the room a centred name keeps. */
+    .viewport .tabbed-list .statue-row .statue-cell__label {
+        padding: 0;
+    }
+
+    /* The save mark (✓, Undo) sits on the name's line just before Flair: on the tier's line it would lie over the last
+       tier while the row is touched. Its words lie over the name's room, as on any folded line. */
+    .viewport .statue-row .save-state {
+        grid-area: flair;
+        justify-self: end;
+        margin-right: calc(7rem + 4px);
+    }
+
+    /* The head: "Statue … Flair [switch]" over "Level  Deposited". */
+    .viewport .tabbed-list .statue-head,
+    .viewport .tabbed-list .statue-head:hover {
+        min-height: 0;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+
+    .viewport .statue-head .statue-cells > :nth-child(3),
+    .viewport .statue-head__flair .state-switch__words {
         display: none;
     }
 
-    .viewport .statue-head .statue-cells {
-        grid-template-columns: 1fr;
-        max-width: none;
+    .viewport .statue-head .statue-cells > .statue-head__flair {
+        justify-content: flex-end;
+        gap: 8px;
+        padding-left: 0;
     }
 }
 

@@ -294,11 +294,27 @@ export const TabbedList = ({
         // A tab at its row's end has no room for a foot on that side.
         nav.classList.toggle("pill-at-start", tab.offsetLeft === buttons[0].offsetLeft);
         nav.classList.toggle("pill-at-end", tab.offsetLeft + tab.offsetWidth > nav.clientWidth - 12);
+        markCuts();
         if (nav.classList.contains("has-pill")) return;
         // The first place is taken without a glide; from the next frame on, a move glides.
         nav.classList.add("has-pill");
         requestAnimationFrame(() => nav.classList.add("pill-glides"));
+        reveal(false);
     };
+    // A row of tabs that slides (a phone, tabbed-list.css): a fade at each edge that cuts tabs off, and the open tab
+    // brought to the middle, at once when the list first shows and gliding when another one opens.
+    const markCuts = () => {
+        const slides = nav.scrollWidth > nav.clientWidth + 2;
+        nav.classList.toggle("is-cut-start", slides && nav.scrollLeft > 2);
+        nav.classList.toggle("is-cut-end", slides && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+    };
+    const reveal = (glide) => {
+        const tab = buttons[tabs.findIndex((t) => t.id === activeId.val)];
+        if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first placing brings it in
+        const left = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+        nav.scrollTo({ left: Math.max(0, left), behavior: glide ? "smooth" : "auto" });
+    };
+    nav.addEventListener("scroll", markCuts, { passive: true });
     // The row and each tab: a tab whose label changes (a count while searching) moves the pill with it.
     const resized = new ResizeObserver(placePill);
     [nav, ...buttons].forEach((node) => resized.observe(node));
@@ -312,7 +328,11 @@ export const TabbedList = ({
     let first = true;
     van.derive(() => {
         pickedTabs.set(name, activeId.val);
-        requestAnimationFrame(placePill);
+        const opened = !first;
+        requestAnimationFrame(() => {
+            placePill();
+            if (opened) reveal(true);
+        });
         if (first) return (first = false);
         tray?.drop(); // a question is about the tab it was asked on
         onTab?.(activeId.val);

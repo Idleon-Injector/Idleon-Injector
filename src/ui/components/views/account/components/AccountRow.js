@@ -3,6 +3,32 @@ import { joinClasses, resolveValue, toNodes } from "../accountShared.js";
 
 const { div, span } = van.tags;
 
+// One observer for every row's words; a row the page drops goes with its entry (a WeakMap).
+let lineWatch = null;
+const oneLineOf = new WeakMap();
+
+/**
+ * Whether a row's words take one line, for the shorter desktop row (tabbed-list.css: account-row--one-line). A row with
+ * a second line of words (a bonus and its name, a description, a note) stays as it is, also while that line is hidden,
+ * and so does one whose words wrap or stand beside a picture. Returns the state for the row's class; `info` is the row's
+ * account-row__info.
+ */
+export const watchOneLine = (info) => {
+    lineWatch ??= new ResizeObserver((entries) => {
+        for (const { target } of entries) {
+            const height = target.getBoundingClientRect().height;
+            if (!height) continue; // hidden (another tab's): measured when it shows
+            oneLineOf.get(target).val =
+                height <= 26 &&
+                !target.querySelector(".account-row__titles > :nth-child(2), .account-row__desc, .account-row__note");
+        }
+    });
+    const oneLine = van.state(false);
+    oneLineOf.set(info, oneLine);
+    lineWatch.observe(info);
+    return oneLine;
+};
+
 /**
  * Shared non-numeric row shell for account feature tabs.
  */
@@ -15,8 +41,10 @@ export const AccountRow = ({
     controlsClass = "",
     status = null,
     rowProps = {},
-}) =>
-    div(
+}) => {
+    const infoNode = div({ class: "account-row__info" }, ...toNodes(info));
+    const oneLine = watchOneLine(infoNode);
+    return div(
         {
             ...rowProps,
             class: () => {
@@ -25,11 +53,12 @@ export const AccountRow = ({
                     "account-row",
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     resolvedStatus === "success" ? "account-row--success" : "",
-                    resolvedStatus === "error" ? "account-row--error" : ""
+                    resolvedStatus === "error" ? "account-row--error" : "",
+                    oneLine.val && "account-row--one-line"
                 );
             },
         },
-        div({ class: "account-row__info" }, ...toNodes(info)),
+        infoNode,
         badge !== null
             ? span(
                   {
@@ -55,6 +84,7 @@ export const AccountRow = ({
               )
             : null
     );
+};
 
 /**
  * A row's label when the thing has a bonus: what it does first, the line a player scans for ("Base HP"), then its name,

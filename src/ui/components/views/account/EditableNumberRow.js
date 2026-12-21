@@ -1,6 +1,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { getNumberInputLiveRaw, NumberInput, setNumberInputValue } from "../../NumberInput.js";
 import { ActionButton } from "./components/ActionButton.js";
+import { watchOneLine } from "./components/AccountRow.js";
 import { joinClasses, resolveValue, toNodes } from "./accountShared.js";
 import { SaveState, saveStateClass } from "./autoSave.js";
 import { useNumericEditor } from "./useNumericEditor.js";
@@ -157,17 +158,20 @@ export const EditableNumberRow = ({
             ? toNodes(renderExtraActions({ status: null, run, inputValue, applyValue }))
             : [];
 
+    const info = div({ class: "account-row__info" }, ...toNodes(renderInfo()));
+    const oneLine = watchOneLine(info);
     const row = div(
         {
             class: () =>
                 joinClasses(
                     "account-row account-row--value",
                     typeof rowClass === "function" ? rowClass() : rowClass,
-                    saveStateClass(status.val, undo)
+                    saveStateClass(status.val, undo),
+                    oneLine.val && "account-row--one-line"
                 ),
             ...handlers,
         },
-        div({ class: "account-row__info" }, ...toNodes(renderInfo())),
+        info,
         // The badge only adds what the field doesn't say, a state; the value and its cap show once, in the field.
         renderBadge
             ? span(
