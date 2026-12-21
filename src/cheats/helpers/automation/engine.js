@@ -2,7 +2,8 @@
  * The buying rule every automation shares.
  *
  * A system hands in the items that may be bought right now (switched on, unlocked, below their stop-at), each as
- * { cost, save, buy }; `save` is the item's "Save for it" switch. Buys pay whatever the game charges.
+ * { cost, save, buy }; `save` is the item's "Save for it" switch. A saved-for item that can't be bought yet may come
+ * with `waits`: it is saved for, not bought. Buys pay whatever the game charges.
  */
 
 import { bEngine, cList, gga } from "../../core/globals.js";

@@ -405,6 +405,42 @@ test("with both Orion resets on, the one that brings the next megafeather sooner
     assert.deepEqual(await decide({ feathers: 700, made: 700 }), ["a4"], "far from unlocking, the restart goes");
 });
 
+test("the Orion reset that was picked is saved for when either reset is", async () => {
+    const run = async ({ orion, feathers, made, generation }) => {
+        setGame();
+        configure({ orion: [...orion, on(0)] });
+        // Feather Generation costs 10 a level more each time: 189 levels make the next one 1900.
+        Object.assign(gga.OptionsListAccount, { 253: feathers, 254: generation, 263: made });
+        await cheat("automation orion", true);
+        mock.timers.tick(1000);
+        await cheat("automation orion", false);
+        return [...events];
+    };
+    const save = { save: true };
+    // The Mega Reset (2000) is 10 made short of unlocking, so the restart waits for it.
+    const locked = { feathers: 1950, made: 790, generation: 189 };
+    assert.deepEqual(await run({ ...locked, orion: [on(4, save), on(8, save)] }), [], "1900 is over 10% of 2000");
+    assert.deepEqual(await run({ ...locked, orion: [on(4, save), on(8)] }), []);
+    assert.deepEqual(await run({ ...locked, orion: [on(4), on(8, save)] }), []);
+    assert.deepEqual(await run({ ...locked, orion: [on(4), on(8)] }), ["a0"], "nothing is saved for");
+    assert.deepEqual(
+        await run({ orion: [on(4, save), on(8, save)], feathers: 2500, made: 790, generation: 189 }),
+        [],
+        "affordable but still locked, it isn't bought"
+    );
+    assert.deepEqual(
+        await run({ orion: [on(4, save), on(8, save)], feathers: 1950, made: 790, generation: 19 }),
+        ["a0"],
+        "one at 10% of its price (200) still goes first, the next (210) waits"
+    );
+    // Unlocked and 200 short: with only the restart saved for, the Mega Reset it waits for is the goal.
+    const near = { feathers: 1900, made: 1900, generation: 189 };
+    assert.deepEqual(await run({ ...near, orion: [on(4, save), on(8)] }), []);
+    // Young run: the restart (400) goes first, and is saved for though only the Mega Reset has the switch.
+    const young = { feathers: 390, made: 1000, generation: 29 };
+    assert.deepEqual(await run({ ...young, orion: [on(4), on(8, save)] }), [], "300 is over 10% of 400");
+});
+
 test("Orion times the run from the reset it saw, so an old run's restart waits", async () => {
     setGame();
     const o = gga.OptionsListAccount;

@@ -136,9 +136,15 @@ function orionResets(items, settings) {
     const runTime = Math.max(o[263] / rate, runStart === null ? 0 : (Date.now() - runStart) / 1000);
     const boost = 3 + 2 * summoning("OwlMegafeather", 6, 0);
     const restartFirst = Math.max(0, restart.cost - o[253]) / rate + (runTime + megaWait) / boost;
-    if (restartFirst < megaWait) return items.filter((item) => item.id !== 8);
+    // The picked reset is saved for when either one is, or the other upgrades would spend what it waits for.
+    const save = restart.save || Boolean(megaEntry.save);
+    const others = items.filter((item) => item !== restart && item.id !== 8);
+    if (restartFirst < megaWait) return [...others, { ...restart, save }];
     megaHeld = megaCost;
-    return items.filter((item) => item !== restart);
+    const mega = items.find((item) => item.id === 8);
+    if (mega) return [...others, { ...mega, save }];
+    // Still locked, it can't be bought (waits), but its feathers stay saved.
+    return save ? [...others, { id: 8, name: label(cList.Owlz[8]), cost: megaCost, save, waits: true }] : others;
 }
 
 /** Notes when an Orion run begins: a restart or Mega Reset, bought by anyone, drops feathers made (OLA 263). */
