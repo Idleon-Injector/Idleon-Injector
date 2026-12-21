@@ -8,6 +8,7 @@
 import { OLD_NAMES, isPageCheat, pageRowOf } from "./pageCheats.js";
 import { cheatOf, familyOf } from "./cheatIndex.js";
 import { VALUE_COMMANDS, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
+import { configShortNames } from "../config/configDescriptions.js";
 
 /**
  * The worlds and their systems in game order, with IdleonToolbox names. A page's `system` must be one of these.
@@ -406,6 +407,20 @@ export const searchEntries = (tree) => {
     return out;
 };
 
+/**
+ * A setting's name in its cheat's panel: its short name (`short` in its cheat row), or its description cut down,
+ * "Breeding: Egg incubation speed. (lower is better)" -> "Egg incubation speed".
+ */
+export const settingLabel = (key, description) => {
+    if (configShortNames[key]) return configShortNames[key];
+    const words = description
+        .replace(/^[^:]{1,30}:\s*/, "")
+        .split(/\.\s|\s\(|!/)[0]
+        .replace(/\.$/, "")
+        .trim();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 /** A cheat category as a place name: "w1" -> "W1", "godlike" -> "Godlike". */
 const categoryName = (category) =>
     /^w\d$/.test(category) ? category.toUpperCase() : category.charAt(0).toUpperCase() + category.slice(1);
@@ -420,7 +435,9 @@ const categoryName = (category) =>
  *   hides ("drop Timecandy1": no bare "drop" row): picking it fills the search box to run from there.
  *   An item-style one is labelled by its name ("drop · 24 Hr Time Candy"), the command on its second line.
  * - A Setting belongs to the longest command its path starts with, the one whose gear shows it; settings no
- *   command owns (unban, ingameUI, ...) live on the Settings page and stay out.
+ *   command owns (unban, ingameUI, ...) live on the Settings page and stay out. It goes by the name its cheat's panel
+ *   gives it ("Fill speed of all three waters"), and is also found by its key; `note` says what it's about, whose
+ *   setting it is and where that cheat sits, in words, never a config path (`noteHere` on the cheat's own page).
  */
 export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
     const values = new Set(cheats.map((cheat) => cheat.value));
@@ -507,6 +524,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             target: { command: value, message, needsParam: cheat.needsParam === true },
         };
     });
+    const byValue = new Map(cheats.map((cheat) => [cheat.value, cheat]));
     for (const [key, description] of Object.entries(descriptions)) {
         if (!key.startsWith("cheatConfig.")) continue;
         const path = key.split(".").slice(1);
@@ -515,11 +533,30 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             if (values.has(path.slice(0, i).join(" "))) owner = path.slice(0, i).join(" ");
         }
         if (!owner) continue;
+        // A code-like description ("Map of ..., { 0: ... }", "...; t => t") is named up to its code.
+        const label =
+            settingLabel(key, description)
+                .split(/,\s*\{|;/)[0]
+                .trim() || path[path.length - 1];
+        const row = pageRowOf(owner);
+        const ownerName = row?.label ?? owner;
+        // A system's cheats panel shows on all its pages: "World 5 › Hole", not its first page's name.
+        const [worldId, system] = row?.key.split(":") ?? [];
+        const world = tree?.find((w) => String(w.id) === worldId);
+        const where = world
+            ? `${world.label} › ${system}`
+            : `Cheats › ${categoryName(byValue.get(owner)?.category || "general")}`;
+        // "Fountain" says what it's about, unless the name or the place already does.
+        const topic = description.match(/^([^:]{1,30}):\s/)?.[1] ?? "";
+        const about = topic && !`${label} ${where}`.toLowerCase().includes(topic.toLowerCase()) ? topic : "";
         out.push({
             kind: "Setting",
             group: groups.get(path[0]),
-            label: path[path.length - 1],
+            label,
+            words: [path[path.length - 1]],
             where: `Setting · ${owner}`,
+            note: [about, `${ownerName} setting`, where].filter(Boolean).join(" · "),
+            noteHere: [about, `${ownerName} setting`, "Cheats"].filter(Boolean).join(" · "),
             command: "",
             description,
             target: { view: "CHEATS", cheat: owner, setting: key },
@@ -558,7 +595,7 @@ export const commandHint = (command) => {
 export const optionNote = (schema) =>
     schema ? (schema.AI ? `Unchecked AI guess. ${schema.description ?? ""}` : schema.description) : "Not mapped yet.";
 
-// The top bar's "This page" words for a row: lower case, runs of spaces and underscores as one space (pageSearch.js).
+// The top bar's words for a page's row: lower case, runs of spaces and underscores as one space (pageSearch.js).
 const pageWords = (text) =>
     text
         .toLowerCase()
@@ -633,6 +670,21 @@ const TIER = { Cheat: 100, Setting: 100, Option: 100, Command: 0 };
 const NAME_MATCH = 45; // the lowest name score (50, less 5 for the plural fold); descriptions score 20 at most
 const BY_NAME = 200;
 
+// Every word an entry can be found by, in lower case, read once per entry. Every match below is a substring of one of
+// these, so an entry whose words lack one of the typed words (or that word less a plural "s") can't match and is
+// skipped at once: with the game's ~10,000 cheat suggestions that is most of a search's time.
+const haystacks = new WeakMap();
+const haystackOf = (entry) => {
+    if (!haystacks.has(entry))
+        haystacks.set(
+            entry,
+            [entry.label, entry.command, entry.where, entry.description, ...(entry.words ?? [])]
+                .join("\n")
+                .toLowerCase()
+        );
+    return haystacks.get(entry);
+};
+
 /**
  * Search the menu. Matches labels, then extra words (returned as `matched` so the result can show the old name),
  * then descriptions. Every menu place ranks above every cheat, setting or command; a cheat or setting matched by
@@ -643,14 +695,19 @@ export const searchMenu = (entries, query) => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
     const hits = [];
+    const optionWords = pageWords(q);
+    // Less any plural "s", which a cheat may be found without (once for each "s": "shopss" finds "shop").
+    const parts = q.split(/\s+/).map((part) => part.replace(/s+$/, ""));
     for (const entry of entries) {
         // A slot is found exactly when its row on the page would be (its index, name, note or warning), by name first.
         if (entry.kind === "Option") {
-            if (!entry.text.includes(pageWords(q))) continue;
+            if (!entry.text.includes(optionWords)) continue;
             const name = scoreText(entry.label, q);
             hits.push({ ...entry, matched: null, score: TIER.Option + (name >= NAME_MATCH ? BY_NAME + name : 10) });
             continue;
         }
+        const hay = haystackOf(entry);
+        if (!parts.every((part) => hay.includes(part))) continue;
         if (entry.kind) {
             const { score, matched } = scoreCheat(entry, q);
             const byName = score >= NAME_MATCH ? BY_NAME : 0;

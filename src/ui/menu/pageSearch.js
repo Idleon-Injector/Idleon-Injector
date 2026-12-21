@@ -1,14 +1,19 @@
 /**
- * The top bar's "This page" search, for every page at once. It hides the open page's shared rows (`.account-row`)
- * whose name or bonus doesn't match; a section left with no match hides with its heading, a tabbed list's tabs say how
- * many of their rows match, and a list left with none says so. Pages add nothing for it. A column head row carries
- * `account-row--head` and stays. A page without shared rows is searched only "Everywhere".
+ * The top bar's search on the open page, for every page at once. As the player types it hides the page's shared rows
+ * (`.account-row`) whose name or bonus doesn't match; a section left with no match hides with its heading, a tabbed
+ * list's tabs say how many of their rows match, and a list left with none says so. Pages add nothing for it. A column
+ * head row carries `account-row--head` and stays. A page without shared rows only gets the bar's list of the menu.
  *
  * It works on the page's DOM, so it reaches every page built from the shared rows without their code knowing; it
  * follows the page as its rows load or change, and never touches what the page itself hides.
  *
  * A list's tools act on what the search shows: they keep each entry's row and ask `shownBySearch(row)`, and their tray
  * line says "3 matching combat stamps" instead of "All 44 combat stamps" while `isSearching()`.
+ *
+ * Speed: what a pane's rows are found by, and which rows, sections, lists and tabs it has, is read once and kept until
+ * its rows change (`readPane`); a keystroke only compares the kept words and marks the misses. The observer ignores
+ * what the search itself changes (tool lines, "· 3 matching", Set all), which used to make every keystroke search the
+ * page twice.
  */
 
 import van from "../vendor/van-1.6.0.js";
@@ -58,75 +63,130 @@ const noteFor = (query) => {
     return note;
 };
 
+/**
+ * What doesn't change while the player types: the pane's searchable rows with their words, and its sections, lists and
+ * tabs with the rows in each. Read in one go (every read before any write); a parent's "is it hidden" is asked once.
+ */
+const readPane = (pane) => {
+    const hidden = new Map();
+    // A row the page itself hides, or a box around it hides (a filter, an unused entry), is neither searched nor
+    // counted; a tab not open still is, so its tab can say how many of its rows match.
+    const rendered = (node) => {
+        if (!node || node === pane) return true;
+        if (hidden.has(node)) return !hidden.get(node);
+        const off =
+            (!node.classList.contains("account-page-pane") && getComputedStyle(node).display === "none") ||
+            !rendered(node.parentElement);
+        hidden.set(node, off);
+        return !off;
+    };
+    // A row inside another (a mob's characters) goes with the row that holds it.
+    const insideRow = (row) =>
+        row.parentElement?.closest(".account-row") && pane.contains(row.parentElement.closest(".account-row"));
+    const rows = [...pane.querySelectorAll(ROW)].filter((row) => rendered(row) && !insideRow(row));
+    const words = new Map(rows.map((row) => [row, rowText(row)]));
+    const rowsIn = (box) => rows.filter((row) => box.contains(row));
+    const sections = [...pane.querySelectorAll(".account-section")]
+        .map((box) => ({ box, rows: rowsIn(box) }))
+        .filter(({ rows: inBox }) => inBox.length);
+    const tabbed = [...pane.querySelectorAll(".tabbed-list:not(.no-tabs)")].map((list) => {
+        const panes = [...list.querySelectorAll(":scope > .tabbed-list__body > .account-page-pane")];
+        return { tabs: [...list.querySelectorAll(".tabbed-list__tabs [role=tab]")], panes: panes.map(rowsIn) };
+    });
+    const lists = [
+        ...pane.querySelectorAll(".tabbed-list__body > .account-page-pane, .tabbed-list.no-tabs > .tabbed-list__body"),
+    ];
+    const boxes = (lists.length ? lists : [pane])
+        .map((box) => ({ box, rows: rowsIn(box) }))
+        .filter((b) => b.rows.length);
+    return { rows, words, sections, tabbed, boxes };
+};
+
 /** Show only the rows of `pane` that match `query`, and return them; "" shows them all again and returns null. */
-const filterPane = (pane, query) => {
+const filterPane = (pane, query, read) => {
     pane.querySelectorAll(`[${MISS}]`).forEach((node) => node.removeAttribute(MISS));
     pane.querySelectorAll(`[${COUNT}]`).forEach((node) => node.removeAttribute(COUNT));
     pane.querySelectorAll(".page-search-none").forEach((node) => node.remove());
     const words = normalize(query);
     if (!words) return null;
+    const { rows, words: rowWords, sections, tabbed, boxes } = read();
+    const hits = new Set(rows.filter((row) => rowWords.get(row).includes(words)));
+    const anyHit = (inBox) => inBox.some((row) => hits.has(row));
 
-    // Every read before any write, so the page is laid out once. A row the page itself hides, or a box around it hides
-    // (a filter, an unused entry), is neither searched nor counted; a tab not open still is, so its tab can say how many
-    // of its rows match.
-    const rendered = (row) => {
-        for (let node = row; node && node !== pane; node = node.parentElement) {
-            if (!node.classList.contains("account-page-pane") && getComputedStyle(node).display === "none")
-                return false;
-        }
-        return true;
-    };
-    // A row inside another (a mob's characters) goes with the row that holds it.
-    const insideRow = (row) => {
-        for (let node = row.parentElement; node && node !== pane; node = node.parentElement) {
-            if (node.classList.contains("account-row")) return true;
-        }
-        return false;
-    };
-    const shown = [...pane.querySelectorAll(ROW)].filter((row) => rendered(row) && !insideRow(row));
-    const hits = new Set(shown.filter((row) => rowText(row).includes(words)));
-    const hitIn = (box) => shown.some((row) => hits.has(row) && box.contains(row));
-    const sections = [...pane.querySelectorAll(".account-section")].filter(
-        (section) => shown.some((row) => section.contains(row)) && !hitIn(section)
-    );
-    const tabbed = [...pane.querySelectorAll(".tabbed-list:not(.no-tabs)")].map((list) => ({
-        tabs: [...list.querySelectorAll(".tabbed-list__tabs [role=tab]")],
-        panes: [...list.querySelectorAll(":scope > .tabbed-list__body > .account-page-pane")],
-    }));
-    const lists = [
-        ...pane.querySelectorAll(".tabbed-list__body > .account-page-pane, .tabbed-list.no-tabs > .tabbed-list__body"),
-    ];
-    const empty = (lists.length ? lists : [pane]).filter(
-        (box) => shown.some((row) => box.contains(row)) && !hitIn(box)
-    );
-
-    shown.forEach((row) => hits.has(row) || row.setAttribute(MISS, ""));
-    sections.forEach((section) => section.setAttribute(MISS, ""));
+    rows.forEach((row) => hits.has(row) || row.setAttribute(MISS, ""));
+    sections.forEach(({ box, rows: inBox }) => anyHit(inBox) || box.setAttribute(MISS, ""));
     tabbed.forEach(({ tabs, panes }) =>
         tabs.forEach((tab, i) =>
-            tab.setAttribute(COUNT, String(shown.filter((row) => hits.has(row) && panes[i]?.contains(row)).length))
+            tab.setAttribute(COUNT, String((panes[i] ?? []).filter((row) => hits.has(row)).length))
         )
     );
-    empty.forEach((box) => box.append(noteFor(query)));
+    boxes.forEach(({ box, rows: inBox }) => anyHit(inBox) || box.append(noteFor(query)));
     return hits;
+};
+
+// A change the observer needs to search again for: one in a row, or one that adds, removes, shows or hides rows. What
+// the search's own result redraws (a tools line, "· 3 matching", a picker's list) holds no rows and is left alone.
+const targetOf = (record) => (record.target.nodeType === 1 ? record.target : record.target.parentElement);
+const movesRows = (record) =>
+    record.type === "childList" &&
+    [...record.addedNodes, ...record.removedNodes].some(
+        (node) => node.nodeType === 1 && (node.matches(".account-row") || node.querySelector(".account-row"))
+    );
+// Classes a list puts on itself because the search shows its tools line ("3 matching"): the search's own redraw.
+// ponytail: named one by one; a list that marks itself for the search another way adds its class here.
+const OWN_CLASSES = new Set(["has-tools"]);
+const ownClassChange = (record) => {
+    if (record.type !== "attributes" || record.attributeName !== "class") return false;
+    const before = new Set(String(record.oldValue ?? "").split(/\s+/));
+    const after = new Set(String(record.target.getAttribute("class") ?? "").split(/\s+/));
+    const flipped = [...before, ...after].filter((name) => before.has(name) !== after.has(name));
+    return flipped.length > 0 && flipped.every((name) => OWN_CLASSES.has(name));
+};
+const touchesRows = (record) => {
+    const target = targetOf(record);
+    if (!target || ownClassChange(record)) return false;
+    if (target.closest(".account-row")) return true;
+    return record.type === "childList" ? movesRows(record) : Boolean(target.querySelector(".account-row"));
+};
+
+/**
+ * The kept row whose words `record` changed, when that is all it did (a value the page wrote, a save mark), or null
+ * when it may add, remove, show or hide rows. Pages with live values change their rows' words every few seconds: only
+ * those rows are read again, not the whole page.
+ */
+const wordsOnly = (record, words) => {
+    const target = targetOf(record);
+    if (!target || movesRows(record)) return null;
+    // The row itself changing its class or hidden may show or hide it.
+    if (record.type === "attributes" && target.matches(".account-row")) return null;
+    // A row inside another goes with the row that holds it.
+    for (let row = target.closest(".account-row"); row; row = row.parentElement?.closest(".account-row"))
+        if (words.has(row)) return row;
+    return null;
 };
 
 /**
  * The search of whichever page is open. `follow(pageId)` when another page opens ("" for none), `search(text)` as the
- * player types; `hasRows` says whether the open page has rows to search.
+ * player types; `hasRows` says whether the open page has rows to search. `prime()` reads the rows ahead (the box
+ * got focus), so the first key doesn't wait for them.
  */
 export const createPageSearch = () => {
     const hasRows = van.state(false);
     let pageId = "";
     let query = "";
     let pane = null;
+    // The pane's rows and words, read at the first keystroke and kept until they change.
+    let kept = null;
+    const read = () => (kept ??= readPane(pane));
     const apply = () => {
         observer.disconnect();
-        pane = pageId
+        const found = pageId
             ? document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`)
             : null;
+        if (found !== pane) kept = null;
+        pane = found;
         hasRows.val = Boolean(pane?.querySelector(ROW));
-        const hits = pane ? filterPane(pane, query) : null;
+        const hits = pane ? filterPane(pane, query, read) : null;
         // rawVal: the bar calls this inside its own derives, which must not start following the result.
         if (!sameRows(hits, searchHits.rawVal)) searchHits.val = hits;
         // The pages may not be on screen yet (the menu still loading): wait for the page to appear.
@@ -138,14 +198,24 @@ export const createPageSearch = () => {
             subtree: true,
             characterData: true,
             attributes: true,
+            attributeOldValue: true,
             attributeFilter: ["class", "hidden"],
         });
     };
-    const observer = new MutationObserver(apply);
+    const observer = new MutationObserver((records) => {
+        // While the page isn't on screen yet, any change may be it arriving.
+        if (pane && !records.some(touchesRows)) return;
+        const changed = kept && records.filter(touchesRows).map((record) => wordsOnly(record, kept.words));
+        if (changed && changed.every(Boolean)) new Set(changed).forEach((row) => kept.words.set(row, rowText(row)));
+        else kept = null;
+        apply();
+    });
     return {
         hasRows,
+        prime: () => void (pane && read()),
         follow: (id) => {
-            if (pane) filterPane(pane, "");
+            if (pane) filterPane(pane, "", read);
+            kept = null;
             pageId = id;
             query = "";
             apply();

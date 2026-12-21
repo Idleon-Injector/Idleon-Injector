@@ -99,12 +99,16 @@ export function requireFresh(file) {
 /**
  * Wait until `check()` holds, failing with `what` (a string, or a function that says it) after `ms`. The fake API
  * answers and VanJS renders within a few turns of the event loop, so the check runs again after each turn first;
- * what waits for a page's timer is then checked every 10 ms, as before.
+ * what waits for a page's timer is then checked every 10 ms, as before. It fails only when a check that started after
+ * `ms` doesn't hold: a render queued before the check (thousands of rows, on a busy machine) can run past `ms` and
+ * make it hold.
  */
 export async function until(check, what, ms = 10000) {
     const end = performance.now() + ms;
-    for (let turn = 0; !(await check()); turn++) {
-        if (performance.now() > end) assert.fail(`timed out waiting for ${typeof what === "function" ? what() : what}`);
+    for (let turn = 0; ; turn++) {
+        const late = performance.now() > end;
+        if (await check()) return;
+        if (late) assert.fail(`timed out waiting for ${typeof what === "function" ? what() : what}`);
         await new Promise((resolve) => (turn < 20 ? setImmediate(resolve) : setTimeout(resolve, 10)));
     }
 }
