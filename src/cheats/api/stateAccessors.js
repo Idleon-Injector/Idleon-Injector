@@ -40,6 +40,7 @@ import { getAutomationResfund } from "../helpers/automation/resfund.js";
 import { getAutomationTraps } from "../helpers/automation/traps.js";
 import {
     captureWardrobe,
+    wardrobeCompare,
     wardrobeFood,
     wardrobePerfect,
     wardrobePerfectFood,
@@ -70,6 +71,7 @@ export function writePaths(writes, character) {
 const WARDROBE = {
     status: wardrobeStatus,
     preview: wardrobePreview,
+    compare: wardrobeCompare,
     capture: () => {
         characterInPlay();
         return captureWardrobe();

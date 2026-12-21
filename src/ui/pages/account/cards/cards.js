@@ -83,7 +83,7 @@ const FRAME_HEIGHT = 43;
 const painted = new Map();
 /**
  * A card, and its frame when it has one, as an image URL at the box's size: put together at the game's size, then
- * drawn as the pets page draws its pets (paintFrame), crisp at any screen scale. NOTHING while a picture is on its way.
+ * drawn as monster pictures are (paintFrame), crisp at any screen scale. NOTHING while a picture is on its way.
  */
 const paintCard = (cardKey, frameKey) => {
     const card = art.get(cardKey);

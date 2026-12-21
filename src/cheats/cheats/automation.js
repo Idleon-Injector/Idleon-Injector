@@ -23,8 +23,15 @@ defineCheat({
         { name: "shops", message: "buy switched-on town shop items into the chest with chest coins" },
         { name: "gemshop", message: "buy switched-on daily and weekly gem shop items, each up to its amount" },
         { name: "orion", message: "buy switched-on Orion upgrades with feathers" },
-        { name: "poppy", message: "buy switched-on Poppy upgrades with fish while her menu is open" },
-        { name: "tarpit", message: "buy switched-on Tar Pit upgrades with tartar fish while Poppy's menu is open" },
+        {
+            name: "poppy",
+            message:
+                "land Poppy's and Tar Pit catches, play her shiny catch and buy switched-on Poppy upgrades with fish",
+        },
+        {
+            name: "tarpit",
+            message: "land Tar Pit and Poppy catches and buy switched-on Tar Pit upgrades with tartar fish",
+        },
         { name: "bubbles", message: "raise switched-on alchemy bubbles with their materials or particles" },
         {
             name: "construction",

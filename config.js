@@ -86,6 +86,7 @@ exports.cheatConfig = {
         wardrobe: {
             loadouts: [], // Loadouts saved on the Wardrobe page (Account > Player > Wardrobe). The page adds and deletes them
             goldenfood: {}, // The largest golden food stack each character had, kept by the Wardrobe page so a loadout's golden food keeps that size
+            parts: {}, // The loadout parts Equip changes on the Wardrobe page (gear, tools, food, prayers, chips, cards, obols); one set to false is kept as worn
         },
         autoloot: {
             itemstochest: true, // Automatically sends looted items to the chest
