@@ -2,7 +2,7 @@
  * The Cheats area: every cheat that isn't on a system's own page, in the page's own pieces. Its groups are the tabs
  * of one list (`TabbedList`), each row the one a page's cheats panel has (`CheatRow`): the cheat's short name with its
  * command small under it, then its value field and its switch or Run, and its settings in the row it opens. The top
- * bar searches this page like any other ("This page | Everywhere"). Dangerous comes last, says what it can do, and its
+ * bar searches this page like any other. Dangerous comes last, says what it can do, and its
  * commands ask "Click again" before they run.
  */
 

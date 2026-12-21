@@ -10,7 +10,7 @@ const oneLineOf = new WeakMap();
 /**
  * Whether a row's words take one line, for the shorter desktop row (tabbed-list.css: account-row--one-line). A row with
  * a second line of words (a bonus and its name, a description, a note) stays as it is, also while that line is hidden,
- * and so does one whose words wrap or stand beside a picture. Returns the state for the row's class; `info` is the row's
+ * and so does one whose words wrap or stand beside a picture, or whose controls are under them (a folded row). Returns the state for the row's class; `info` is the row's
  * account-row__info.
  */
 export const watchOneLine = (info) => {
@@ -20,6 +20,7 @@ export const watchOneLine = (info) => {
             if (!height) continue; // hidden (another tab's): measured when it shows
             oneLineOf.get(target).val =
                 height <= 26 &&
+                [...target.parentElement.children].every((part) => part.offsetTop < target.offsetTop + height) &&
                 !target.querySelector(".account-row__titles > :nth-child(2), .account-row__desc, .account-row__note");
         }
     });

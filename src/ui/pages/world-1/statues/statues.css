@@ -215,3 +215,16 @@
         display: none;
     }
 }
+
+/* Where a folded statue has room to spare, Level and Deposited keep a field's width (9.5rem) under the name, so each
+   name in the head stands over its numbers instead of over the middle of half the list. */
+@media (min-width: 520px) and (max-width: 1279px) {
+    .viewport .tabbed-list .statue-row,
+    .viewport .tabbed-list .statue-head {
+        grid-template-columns: minmax(0, 9.5rem) minmax(0, 9.5rem) minmax(7rem, 1fr);
+        grid-template-areas:
+            "info info flair"
+            "level deposited ."
+            "tier tier .";
+    }
+}

@@ -3,7 +3,7 @@
  * menu groups its pages (General, World 1 to 7, Automation), then Startup and Injector, as the tabs of one list
  * (`TabbedList`); inside a tab, a system's settings sit under its name, as their descriptions name it ("Owl",
  * "Mainframe"). Each row is a `SettingRow`: its plain name, its key small under it, and its value, saved on its own
- * to config.custom.js and the running game. The top bar searches every tab ("This page | Everywhere").
+ * to config.custom.js and the running game. The top bar searches every tab.
  *
  * The same view is the Config drawer beside the Cheats page. A cheat's "Settings in Config" (or a setting found by the
  * menu's search) opens it on that cheat's settings only, until "Show all".
@@ -16,7 +16,7 @@ import { configDescriptions } from "../../config/configDescriptions.js";
 import { Icons } from "../../assets/icons.js";
 import { Loader } from "../Loader.js";
 import { EmptyState } from "../EmptyState.js";
-import { settingLabel } from "../SystemCheats.js";
+import { settingLabel } from "../../menu/menuModel.js";
 import { SettingRow } from "../config/SettingRow.js";
 import { StartupCheats } from "../config/StartupCheats.js";
 import { TabbedList, toolsPerTab } from "./account/tabShared.js";

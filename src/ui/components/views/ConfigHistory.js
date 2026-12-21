@@ -14,7 +14,7 @@ import { fetchConfigHistory, undoConfigChange } from "../../services/api.js";
 import { configDescriptions } from "../../config/configDescriptions.js";
 import { CHEAT_NAMES } from "../../menu/cheatNames.js";
 import { PAGE_RUNS, pageRowOf } from "../../menu/pageCheats.js";
-import { settingLabel } from "../SystemCheats.js";
+import { settingLabel } from "../../menu/menuModel.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { AccountRow } from "./account/components/AccountRow.js";
 import { ListPanel } from "./account/tabShared.js";

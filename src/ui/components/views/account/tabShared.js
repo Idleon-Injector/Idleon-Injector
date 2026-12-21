@@ -291,9 +291,12 @@ export const TabbedList = ({
         const band = Math.max(...buttons.map((b) => b.offsetTop)) - tab.offsetTop;
         nav.style.setProperty("--band", `${band}px`);
         nav.classList.toggle("has-band", band > 0);
-        // A tab at its row's end has no room for a foot on that side.
+        // A tab at its row's end has no room for a foot on that side. A sliding row ends with its last tab, not at the
+        // edge that cuts it.
+        const lastTab = buttons[buttons.length - 1];
+        const rowEnd = Math.max(nav.clientWidth, lastTab.offsetLeft + lastTab.offsetWidth);
         nav.classList.toggle("pill-at-start", tab.offsetLeft === buttons[0].offsetLeft);
-        nav.classList.toggle("pill-at-end", tab.offsetLeft + tab.offsetWidth > nav.clientWidth - 12);
+        nav.classList.toggle("pill-at-end", tab.offsetLeft + tab.offsetWidth > rowEnd - 12);
         markCuts();
         if (nav.classList.contains("has-pill")) return;
         // The first place is taken without a glide; from the next frame on, a move glides.
@@ -312,7 +315,8 @@ export const TabbedList = ({
         const tab = buttons[tabs.findIndex((t) => t.id === activeId.val)];
         if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first placing brings it in
         const left = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
-        nav.scrollTo({ left: Math.max(0, left), behavior: glide ? "smooth" : "auto" });
+        const glides = glide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        nav.scrollTo({ left: Math.max(0, left), behavior: glides ? "smooth" : "auto" });
     };
     nav.addEventListener("scroll", markCuts, { passive: true });
     // The row and each tab: a tab whose label changes (a count while searching) moves the pill with it.
