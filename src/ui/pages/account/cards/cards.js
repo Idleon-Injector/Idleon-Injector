@@ -9,7 +9,8 @@
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { fetchGamePictures, gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
@@ -79,36 +80,6 @@ const FRAMES = TIERS.map((tier) => String(tier.value + 1));
 // The frame pictures' size in the game: the card (28x36) sits at its top left, the frame's line on the card's edge.
 const FRAME_WIDTH = 31;
 const FRAME_HEIGHT = 43;
-// The most pictures the game puts in one strip (see getGamePictures).
-const STRIP = 40;
-const NOTHING = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
-// The game's pictures by "kind:name": { image, x, width, height } in a strip, null for none, undefined while asked.
-// Kept while the menu is open; a picture that came back null is asked again on the next load.
-const art = new Map();
-// Ticks as pictures come in, so the rows paint them.
-const artReady = van.state(0);
-
-/** Asks the game for the pictures not asked yet, STRIP at a time; each strip shows as soon as it's in. */
-const loadArt = async (kind, names) => {
-    const wanted = [...new Set(names)].filter((name) => !art.has(`${kind}:${name}`));
-    wanted.forEach((name) => art.set(`${kind}:${name}`, undefined));
-    for (let at = 0; at < wanted.length; at += STRIP) {
-        const batch = wanted.slice(at, at + STRIP);
-        const strip = await fetchGamePictures(kind, batch).catch(() => null);
-        let image = null;
-        if (strip?.png) {
-            image = new Image();
-            image.src = strip.png;
-            await image.decode().catch(() => (image = null));
-        }
-        batch.forEach((name, i) => {
-            const place = image && strip.pictures?.[i];
-            art.set(`${kind}:${name}`, place ? { image, ...place } : null);
-        });
-        artReady.val++;
-    }
-};
-
 const painted = new Map();
 /**
  * A card, and its frame when it has one, as an image URL at the box's size: put together at the game's size, then

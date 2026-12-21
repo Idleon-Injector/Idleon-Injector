@@ -225,6 +225,163 @@ test("Hat Rack: a removal the Slab refuses says why on its switch, and the next 
     await until(() => !switchFailed(row), "the reason to go");
 });
 
+// Hat pictures come from the player's running game. The game's helper is wrapped so a test sees what was asked, and
+// (with `pictures`) answers with stand-ins: every hat is 20x10 with its hat in the middle 10x6, but hat 12 is a tall
+// 4x60 hat and the game has no picture of hat 3. A canvas's data URL names the hat drawn into it. The pictures stay in
+// the menu's memory for its session, so the test without pictures comes first.
+const hatBox = (row) => byClass(row, "hat-picture")[0];
+const hatArt = (row) => byClass(row, "hat-picture__art")[0];
+const value = (attr) => (typeof attr === "function" ? attr() : attr) ?? "";
+const shownHatBox = (row) => Boolean(hatBox(row)) && !value(hatBox(row).attributes.hidden);
+const titles = (row) => [byClass(row, "account-row__bonus")[0], byClass(row, "account-row__name")[0]].map(text);
+const hatStrips = new Map();
+const askGame = ({ pictures }) => {
+    const asked = [];
+    const realHelper = game.page.getGamePictures;
+    const realCreate = globalThis.document.createElement;
+    const realImage = globalThis.Image;
+    game.page.getGamePictures = (kind, names) => {
+        asked.push([kind, ...names]);
+        if (!pictures) return realHelper(kind, names);
+        const png = `data:image/png;base64,${Buffer.from(names.join(",")).toString("base64")}`;
+        hatStrips.set(png, names);
+        return {
+            png,
+            pictures: names.map((name, i) =>
+                name === hat(3)
+                    ? null
+                    : { x: i * 100, ...(name === hat(12) ? { width: 4, height: 60 } : { width: 20, height: 10 }) }
+            ),
+        };
+    };
+    if (pictures) {
+        globalThis.Image = class {
+            decode() {
+                return Promise.resolve();
+            }
+        };
+        globalThis.document.createElement = (name) => {
+            const node = realCreate(name);
+            if (name !== "canvas") return node;
+            node.getContext = () => ({
+                drawImage: (source, sx) => (node.hat = source.hat ?? hatStrips.get(source.src)[sx / 100]),
+                // The tall hat fills its picture; the others fill the middle 10x6 of theirs.
+                getImageData: (x, y, w, h) => {
+                    const data = new Uint8ClampedArray(w * h * 4);
+                    const full = node.hat === hat(12);
+                    for (let py = 0; py < h; py++)
+                        for (let px = 0; px < w; px++)
+                            if (full || (px >= 5 && px < 15 && py >= 2 && py < 8)) data[(py * w + px) * 4 + 3] = 255;
+                    return { data };
+                },
+                clearRect: () => {},
+            });
+            node.toDataURL = () => `painted:${node.hat}`;
+            return node;
+        };
+    }
+    return {
+        asked,
+        restore: () => {
+            game.page.getGamePictures = realHelper;
+            globalThis.document.createElement = realCreate;
+            globalThis.Image = realImage;
+        },
+    };
+};
+
+test("Hat Rack: the hat's name leads its row and what it adds is under it; a hat with nothing to add shows its name", async () => {
+    setRack(["InGameHat"], []);
+    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 13);
+    assert.deepEqual(titles(rackRowFor(root, hat(11))), [
+        "3rd Anniversary Ice Cream Topper",
+        "XP From Monsters % · Drop Rate %",
+    ]);
+    assert.equal(rackRowFor(root, hat(11)).attributes["data-change-label"], "3rd Anniversary Ice Cream Topper");
+    const other = rackRowFor(root, "InGameHat");
+    assert.equal(byClass(other, "account-row__bonus").length, 0);
+    assert.equal(text(byClass(other, "account-row__name")[0]), "InGameHat");
+});
+
+test("Hat Rack: without pictures from the game no row shows a box, and the switches work as before", async () => {
+    setRack([hat(1)], [hat(1)]);
+    const { asked, restore } = askGame({ pictures: false });
+    try {
+        const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+        assert.deepEqual(new Set(asked[0]), new Set(["item", ...PREMIUM_HATS.map(([id]) => id)]));
+        assert.equal(asked.length, 1, "only the first strip: with none in it the rest isn't asked");
+        assert.equal(asked[0].length - 1, 12, "every hat on the page, in one strip");
+        assert.equal(rackRows(root).filter(shownHatBox).length, 0);
+        flip(rackRowFor(root, hat(2)), true);
+        await until(() => gga.Spelunk[46].includes(hat(2)), "the hat to go on");
+        assert.ok(gga.Cards[1].includes(hat(2)));
+    } finally {
+        restore();
+    }
+});
+
+test("Hat Rack: each hat is cut to its picture and drawn at an even size in the box; one with no picture has no box", async () => {
+    setRack([hat(1)], [hat(1)]);
+    const { asked, restore } = askGame({ pictures: true });
+    try {
+        const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+        // The first strip is in before the rows show, so no row gains its box later and moves.
+        assert.equal(rackRows(root).filter(shownHatBox).length, 11, "every hat but hat 3");
+        assert.ok(!shownHatBox(rackRowFor(root, hat(3))), "the game has no picture of hat 3: the row is as before");
+        const row = rackRowFor(root, hat(1));
+        assert.equal(value(hatArt(row).attributes.src), `painted:${hat(1)}`);
+        assert.equal(hatArt(row).attributes.alt, "", "the name says it, so the picture stays quiet for readers");
+        // The hat's 10x6 drawn with the area of a 40 px square: 40/sqrt(60) = 5.16 times, 52x31.
+        assert.equal(value(hatBox(row).attributes.style), "--hat-w: 52px; --hat-h: 31px");
+        // The tall hat (4x60) keeps to the 56 px box.
+        assert.equal(value(hatBox(rackRowFor(root, hat(12))).attributes.style), "--hat-w: 4px; --hat-h: 56px");
+        assert.equal(asked.length, 1, "12 hats: one strip");
+
+        // Refresh asks only for the picture the game didn't have.
+        click(buttonIn(root, "Refresh"));
+        await until(() => asked.length === 2, "the refresh to ask again");
+        assert.deepEqual(asked[1], ["item", hat(3)]);
+        // A switch still flips with pictures on its row, and the row keeps its picture.
+        flip(row, false);
+        await until(() => !gga.Spelunk[46].includes(hat(1)), "the hat to come off");
+        assert.equal(rackRowFor(root, hat(1)), row);
+        assert.ok(shownHatBox(row));
+    } finally {
+        restore();
+    }
+});
+
+test("Hat Rack: with more hats than a strip holds, pictures are asked 40 at a time, each hat once", async () => {
+    const defs = gga.ItemDefinitionsGET.h;
+    const extra = Array.from({ length: 95 }, (_, i) => `EquipmentHatsX${i}`);
+    for (const id of extra)
+        defs[id] = {
+            h: { displayName: id, Type: "PREMIUM_HELMET", typeGen: "aHelmetMTX", UQ1txt: "%_MONEY", UQ2txt: "0" },
+        };
+    setRack([], []);
+    const { asked, restore } = askGame({ pictures: true });
+    try {
+        const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 107);
+        await until(
+            () =>
+                rackRows(root).every(
+                    (row) =>
+                        value(hatArt(row).attributes.src).startsWith("painted:") || row === rackRowFor(root, hat(3))
+                ),
+            "every picture"
+        );
+        // Hats painted earlier aren't asked again; the 95 new ones and hat 3 are, at most 40 at a time.
+        const names = asked.flatMap(([, ...batch]) => batch);
+        assert.ok(asked.every((batch) => batch[0] === "item" && batch.length - 1 <= 40));
+        assert.equal(new Set(names).size, names.length, "each hat asked once");
+        assert.deepEqual(new Set(names), new Set([...extra, hat(3)]));
+        assert.equal(rackRows(root).filter(shownHatBox).length, 106);
+    } finally {
+        restore();
+        for (const id of extra) delete defs[id];
+    }
+});
+
 const SMITHY = "src/ui/pages/world-3/armor-smithy/armor-smithy.js";
 const smithyRows = (root) => byClass(root, "smithy-row");
 const smithyRowFor = (root, setKey) => smithyRows(root).find((row) => row.attributes["data-set"] === setKey);

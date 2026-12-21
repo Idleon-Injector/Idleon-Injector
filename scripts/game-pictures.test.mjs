@@ -16,12 +16,23 @@ const files = {
     "assets/data/CardsBorder2.png": picture("Border2", 31, 43),
     // In the game's files but not loaded.
     "assets/data/CardsC9.png": null,
+    "assets/data/EquipmentHats38.png": picture("Hats38", 36, 36),
+    "assets/data/StampA1.png": picture("StampA1", 30, 30),
+    // A picture in assets/data that is no item's icon.
+    "assets/data/Secret.png": picture("Secret", 10, 10),
 };
 globals.registerCommonVariables({
     "com.stencyl.Engine": {
         engine: {
             gameAttributes: {
-                h: { ItemDefinitionsGET: { h: {} }, MonsterDefinitionsGET: { h: {} }, CustomLists: { h: {} } },
+                h: {
+                    // Items the game knows; EquipmentHats1 has no picture in its files.
+                    ItemDefinitionsGET: {
+                        h: { EquipmentHats38: { h: {} }, StampA1: { h: {} }, EquipmentHats1: { h: {} } },
+                    },
+                    MonsterDefinitionsGET: { h: {} },
+                    CustomLists: { h: {} },
+                },
             },
         },
     },
@@ -67,8 +78,21 @@ test("cards side by side in one strip, each name's place in it, null for one the
     });
 });
 
+test("an item's own icon, by the item's id: any item, not only hats", () => {
+    assert.deepEqual(getGamePictures("item", ["EquipmentHats38", "EquipmentHats1", "StampA1"]), {
+        png: "data:image/png;66x36;Hats38@0,0 StampA1@36,0",
+        pictures: [{ x: 0, width: 36, height: 36 }, null, { x: 36, width: 30, height: 30 }],
+    });
+});
+
+test("an item is only an id the game's item list has: no other file in assets/data", () => {
+    // A card's file, a picture that is no item's icon, and names every object has.
+    for (const name of ["CardsA0", "Secret", "toString", "constructor", "__proto__", "hasOwnProperty"])
+        assert.equal(getGamePictures("item", [name]), null, name);
+});
+
 test("only a known kind and plain names: never a path, never more than 40", () => {
-    for (const kind of ["item", "toString", "constructor", "__proto__", "", undefined])
+    for (const kind of ["pet", "Cards", "toString", "constructor", "__proto__", "", undefined])
         assert.equal(getGamePictures(kind, ["A0"]), null, `kind ${kind}`);
     // A name is only ever the rest of a file name in assets/data: these find nothing, so nothing is drawn.
     assert.equal(getGamePictures("card", ["../CardsA0", "A0.png", "A0/", "", 5, null]), null);
