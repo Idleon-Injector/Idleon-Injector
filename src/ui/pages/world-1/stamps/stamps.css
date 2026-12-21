@@ -5,3 +5,28 @@
     min-height: 0;
     margin-bottom: 12px;
 }
+/* On a phone Relock sits at the end of the name's line: beside a picture, a long name wraps before it. */
+@media (max-width: 600px) {
+    .viewport .account-row__index + .game-picture:not([hidden]) ~ .account-row__titles {
+        margin-right: 78px;
+    }
+}
+/* On a narrow window with the sidebar open, the controls go under the picture and the name, as a table's row does
+   (tabbed-list.css), so the name keeps its line. */
+@media (min-width: 761px) and (max-width: 980px) {
+    .viewport .stamp-row--picture {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 10px;
+    }
+    .viewport .stamp-row--picture > .account-row__info,
+    .viewport .stamp-row--picture > .account-row__controls {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    .viewport .stamp-row--picture > .account-row__controls > .save-state {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+    }
+}

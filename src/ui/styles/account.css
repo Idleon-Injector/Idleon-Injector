@@ -175,3 +175,45 @@
         min-width: 0;
     }
 }
+
+/*
+ * The game's small picture of a thing (GamePicture: a stamp, a hat, a talent, a royal resource) before its name: the
+ * same box on every row, the picture centred in it. No tile and no frame: it stands on the row itself.
+ */
+.game-picture {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--picture-box);
+    height: var(--picture-box);
+    /* Into the row's padding, so a row grows by less than the picture. */
+    margin-block: -4px;
+}
+
+.game-picture[hidden] {
+    display: none;
+}
+
+.game-picture__art {
+    width: var(--picture-w);
+    height: var(--picture-h);
+}
+
+/* The picture and the words sit on one middle line, 12px apart (a title's own line is the rows' baseline). */
+.game-picture:not([hidden]),
+.game-picture:not([hidden]) ~ .account-row__titles,
+.game-picture:not([hidden]) ~ .account-row__name-group {
+    align-self: center;
+}
+
+.account-row__info > .game-picture {
+    margin-right: 2px;
+}
+
+/* On a phone a numbered row's picture closes up on its number, so the name keeps its room. */
+@media (max-width: 760px) {
+    .account-row__index + .game-picture {
+        margin-left: -10px;
+    }
+}

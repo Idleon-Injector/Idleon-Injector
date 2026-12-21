@@ -1,33 +1,3 @@
-/*
- * A hat's own icon before its name, in the pets page's box (pets.css): the same 56 px box on every row, the hat centred
- * in it. No tile and no frame: the hat sits on the row itself, as a pet stands on its row. hat-rack.js paints each hat
- * at an even size and sets --hat-w / --hat-h.
- */
-.viewport .hat-rack-row .account-row__info {
-    align-items: center;
-    gap: 12px;
-}
-
-.hat-picture {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    /* Into the row's padding, so a row grows by less than the picture. */
-    margin-block: -4px;
-}
-
-.hat-picture[hidden] {
-    display: none;
-}
-
-.hat-picture__art {
-    width: var(--hat-w, 0);
-    height: var(--hat-h, 0);
-}
-
 /* A hat with nothing to add has its name alone: in the same bold as every other hat's name (tabbed-list.css). */
 .viewport .hat-rack-row .account-row__titles > .account-row__name:only-child {
     font-family: inherit;
