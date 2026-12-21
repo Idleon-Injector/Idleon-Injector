@@ -20,6 +20,7 @@ const base = (over = {}) => ({
     },
     errors: [],
     cheatsOn: [],
+    cheatsOff: [],
     startup: [],
     settings: [],
     changes: [],
@@ -156,6 +157,7 @@ test("menu changes and commands show the last 5", () => {
 
 test("noise stays out: failed cheat commands, the game's SNAP line, setup settings", () => {
     const before = report.gameErrors().length;
+    report.noteCommand("w1 nope");
     report.noteGameError("Cheat 'w1 nope' failed: Error: no such thing\n    at x", "runCheat (cheats.js:1:1)");
     report.noteGameError("SNAP: Object", "f (N.js:1:1)");
     assert.equal(report.gameErrors().length, before);
@@ -178,17 +180,26 @@ test("noise stays out: failed cheat commands, the game's SNAP line, setup settin
     assert.match(text, /## Changed settings \(names only\) \(1\)\nw1\.companion\.companions/);
 });
 
+test("a failed startup command keeps its red error, since Commands run doesn't list it", () => {
+    // setup.js runs startup commands straight through runCheat, never through noteCommand.
+    report.noteGameError("Cheat 'nomore [' failed: SyntaxError: bad regex", "runCheat (cheats.js:1:1)");
+    assert.equal(report.gameErrors().at(-1).text, "Cheat 'nomore [' failed: SyntaxError: bad regex");
+    assert.equal(report.gameErrors().at(-1).frame, "runCheat (cheats.js:1:1)");
+});
+
 test("startup cheats fold into Cheats on, marked, and ones turned off since show too", () => {
     const text = report.buildReport(
         base({
-            cheatsOn: ["godlike reach", "w1 food", "w1 stamp", "w2 alchemy"],
-            startup: ["godlike reach", "w1", "w3 flag"],
+            cheatsOn: ["godlike reach", "w1 food", "w1 stamp", "w2 alchemy", "wide gembuylimit"],
+            cheatsOff: ["w3 flag", "godlike crit"],
+            startup: ["godlike reach", "w1", "w3 flag", "wide gembuylimit 100", "nomore Copper"],
         })
     );
     assert.ok(!text.includes("## Startup cheats"));
+    // A value after the command still matches it; a nomore rule has no switch, so it isn't called off.
     assert.match(
         text,
-        /## Cheats on \(5\)\ngodlike reach \(startup\), w1 food \(startup\), w1 stamp \(startup\), w2 alchemy, w3 flag \(startup, off\)/
+        /## Cheats on \(7\)\ngodlike reach \(startup\), w1 food \(startup\), w1 stamp \(startup\), w2 alchemy, wide gembuylimit \(startup\), w3 flag \(startup, off\), nomore Copper \(startup\)\n/
     );
     const unread = report.buildReport(base({ cheatsOnError: "Couldn't read: closed", startup: ["w1"] }));
     assert.match(unread, /## Cheats on\nCouldn't read: closed, w1 \(startup\)/);
@@ -241,6 +252,14 @@ test("setting names list the changed paths, and cheats on read like the menu's",
     assert.deepEqual(
         report.cheatsOn({ godlike: { reach: true, crit: false }, w1: { companion: { x: 1 }, companions: true } }),
         ["godlike reach", "w1 companion"]
+    );
+    assert.deepEqual(
+        report.cheatsOn(
+            { godlike: { reach: true, crit: false }, w1: { companion: { x: 1 }, companions: false } },
+            "",
+            false
+        ),
+        ["godlike crit", "w1 companion"]
     );
 });
 

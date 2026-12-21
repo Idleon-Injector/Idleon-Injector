@@ -17,15 +17,16 @@ const SETUP = ["injector.webPort", "injector.browserPath", "injector.browserUser
 const LINE = 300;
 
 const errors = []; // oldest first: { time, text, frame, count }
-const commands = []; // oldest first: { time, action }
+const commands = []; // oldest first: { time, command, action }
 
 /** A red error from the game's console; the same one again moves to the end and counts. */
 function noteGameError(text, frame = "") {
     // Whole: the report cuts each line after it takes names out, so a name never ends up half cut and unmatched.
     text = String(text).split("\n")[0];
-    // Noise: a failed cheat command (registration.js logs it; the command shows under Commands run) and the web game's
-    // routine snapshot line (firebase.js: console.error("SNAP:", snapshot)).
-    if (/^Cheat '.*' failed:/.test(text) || /^SNAP:( |$)/.test(text)) return;
+    // Noise: a failed cheat command that shows under Commands run (registration.js logs it; a startup command isn't
+    // listed there, so its failure stays), and the web game's routine snapshot line (firebase.js:
+    // console.error("SNAP:", snapshot)).
+    if (commands.some((c) => text.startsWith(`Cheat '${c.command}' failed:`)) || /^SNAP:( |$)/.test(text)) return;
     const at = errors.findIndex((error) => error.text === text && error.frame === frame);
     const error = at < 0 ? { text, frame, count: 0 } : errors.splice(at, 1)[0];
     error.time = Date.now();
@@ -37,7 +38,7 @@ function noteGameError(text, frame = "") {
 /** A cheat command run from the console window or the menu; `on` when the menu set a switch rather than flipped it. */
 function noteCommand(action, on) {
     const set = typeof on === "boolean" ? (on ? " (on)" : " (off)") : "";
-    commands.push({ time: Date.now(), action: String(action) + set });
+    commands.push({ time: Date.now(), command: String(action), action: String(action) + set });
     if (commands.length > SHOWN) commands.shift();
 }
 
@@ -82,13 +83,16 @@ function settingNames(diff, prefix = "") {
     return Object.keys(diff).flatMap((key) => settingNames(diff[key], prefix ? `${prefix}.${key}` : key));
 }
 
-/** Every cheat that is on, by its command, from the game's cheat states (the menu's Home list does the same). */
-function cheatsOn(states, prefix = "") {
+/**
+ * Every cheat that is on, by its command, from the game's cheat states (the menu's Home list does the same); with `want`
+ * false, every one that is off.
+ */
+function cheatsOn(states, prefix = "", want = true) {
     const on = [];
     for (const key in states) {
         const value = states[key];
-        if (value && typeof value === "object") on.push(...cheatsOn(value, `${prefix}${key} `));
-        else if (value === true) {
+        if (value && typeof value === "object") on.push(...cheatsOn(value, `${prefix}${key} `, want));
+        else if (value === want) {
             const parent = key.slice(0, -1);
             on.push(prefix + (key.endsWith("s") && typeof states[parent] === "object" ? parent : key));
         }
@@ -124,8 +128,12 @@ function buildReport(data) {
     const hidden = names ? null : "Hidden while the game can't be read.";
     const characterOf = (name) => (name && players.includes(name) ? `Character ${players.indexOf(name) + 1}` : "");
 
-    // A startup entry can be a group ("w1"), which starts every cheat under it.
-    const under = (name, entry) => name === entry || name.startsWith(`${entry} `);
+    // A startup entry can be a group ("w1"), which starts every cheat under it, or carry a value ("wide gembuylimit 100"
+    // starts "wide gembuylimit"; registration.js takes a number or true/false).
+    const under = (name, entry) => {
+        const command = entry.replace(/ (?:true|false|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)$/i, "");
+        return name === command || name.startsWith(`${command} `);
+    };
     const startsOn = (name) => data.startup.some((entry) => under(name, entry));
 
     const at = players.indexOf(game?.character);
@@ -171,9 +179,12 @@ function buildReport(data) {
                 ? [data.cheatsOnError, ...data.startup.map((s) => `${s} (startup)`)]
                 : [
                       ...data.cheatsOn.map((name) => (startsOn(name) ? `${name} (startup)` : name)),
+                      // Off only when the states say so: a startup "nomore Copper" is a rule, with no switch to read.
                       ...data.startup
                           .filter((s) => !data.cheatsOn.some((name) => under(name, s)))
-                          .map((s) => `${s} (startup, off)`),
+                          .map((s) =>
+                              data.cheatsOff.some((name) => under(name, s)) ? `${s} (startup, off)` : `${s} (startup)`
+                          ),
                   ],
             join: ", ",
             empty: "None.",
