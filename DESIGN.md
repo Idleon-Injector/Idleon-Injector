@@ -443,11 +443,13 @@ words that keep one width (Page layout).
   to" in its tray, so switching every line is one press, never one row at a time: Alchemy Automation's "All to
   Materials | Particles", the palette's "All to None | ★ | ★★". Statues' and Sigils' "Tier for all" are this tool.
 - **Every page's search is the top bar,** with no code on the page (`src/ui/menu/pageSearch.js`). On any page with
-  shared rows (`.account-row`) the bar says "This page | Everywhere" at its right end: "This page" hides the rows whose
-  name or bonus doesn't match as the player types, "Everywhere" drops the menu's list down as before. The typed text
-  stays when it flips; another page starts fresh on "This page". A section left with no match hides with its heading;
-  each tab shows how many of its rows match, as a small muted number after its name; a list with none says "Nothing
-  here matches". A page adds no search box of its own. A column head row carries `account-row--head` so it stays.
+  shared rows (`.account-row`) the box says "Search <page> and the menu", and typing hides the rows whose name or bonus
+  doesn't match, with nothing over them. One slim line under the box (inside its right end on a phone) says "4 more
+  in the menu · Show" while the box has focus and the menu has more than the page; Show or Down opens the whole list,
+  "On this page" first, and Esc folds it back. A page without rows shows the list as the player types. Another page
+  starts fresh. A section left with no match hides with its heading; each tab shows how many of its rows match, as a
+  small muted number after its name; a list with none says "Nothing here matches". A page adds no search box of its
+  own. A column head row carries `account-row--head` so it stays.
 - **A page's filters** sit on the line under the title. A filter that hides odd rows starts off, and says what it shows:
   "Show unavailable".
 - **A tab with nothing to show says why** where its rows would be.

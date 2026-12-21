@@ -19,12 +19,12 @@ import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
 import { fetchConfig, saveConfigPart } from "../services/api.js";
 import { parseFunction, generateFunctionString, FUNCTION_TYPES } from "../utils/functionParser.js";
-import { configDescriptions, configShortNames, configSwitches } from "../config/configDescriptions.js";
+import { configDescriptions, configSwitches } from "../config/configDescriptions.js";
 import { cheatsOfPage } from "../menu/pageCheats.js";
 import { cheatOf } from "../menu/cheatIndex.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
 import { ValueFields, notANumber, withArticle } from "./ValueFields.js";
-import { whenShown } from "../menu/menuModel.js";
+import { settingLabel, whenShown } from "../menu/menuModel.js";
 import { revealFound } from "../utils/index.js";
 import { Icons } from "../assets/icons.js";
 import { AccountRow, RowTitles } from "./views/account/components/AccountRow.js";
@@ -41,20 +41,6 @@ const SIGN = { [MULTIPLY]: "×", [DIVIDE]: "÷", [FIXED]: "=" };
 
 const at = (config, path) => path.reduce((node, key) => node?.[key], config.cheatConfig);
 const nest = (path, value) => path.reduceRight((inner, key) => ({ [key]: inner }), value);
-
-/**
- * A setting's name in the panel: its short name (`short` in its cheat row), or its description cut down,
- * "Breeding: Egg incubation speed. (lower is better)" -> "Egg incubation speed".
- */
-export const settingLabel = (key, description) => {
-    if (configShortNames[key]) return configShortNames[key];
-    const words = description
-        .replace(/^[^:]{1,30}:\s*/, "")
-        .split(/\.\s|\s\(|!/)[0]
-        .replace(/\.$/, "")
-        .trim();
-    return words.charAt(0).toUpperCase() + words.slice(1);
-};
 
 /**
  * A cheat's settings, from the setting descriptions: every setting under its command's path ("w3 buildspd" ->
@@ -360,7 +346,12 @@ export const CheatRow = (
                 ? settingsOf(cheat.cheat, config.rawVal)
                 : { settings: [], more: 0 };
             return div(
-                ...settings.map((setting) => ("on" in setting ? SettingSwitch : SettingRow)(setting, valueOf(setting))),
+                // Each carries its key, so a setting the menu search picked is found in its row.
+                ...settings.map((setting) => {
+                    const settingRow = ("on" in setting ? SettingSwitch : SettingRow)(setting, valueOf(setting));
+                    settingRow.setAttribute("data-setting", `cheatConfig.${setting.path.join(".")}`);
+                    return settingRow;
+                }),
                 more
                     ? button(
                           {
@@ -449,7 +440,7 @@ export const SystemCheats = (page, content) => {
                 panel.querySelector(".system-cheats__toggle")?.focus();
             },
         },
-        // The group carries the panel's edge, so the top bar's "This page" search hides all of it when no cheat matches.
+        // The group carries the panel's edge, so the top bar's search hides all of it when no cheat matches.
         div(
             { class: "account-section tabbed-list no-tabs" },
             () =>
@@ -472,7 +463,7 @@ export const SystemCheats = (page, content) => {
     let showWhenPlaced = null;
     // A search hit on one of these cheats: open the list where it folds, and show the row.
     van.derive(() => {
-        const { cheat, focus, fill, n } = store.app.cheatFocus;
+        const { cheat, setting, focus, fill, n } = store.app.cheatFocus;
         const hit = cheats.find((row) => row.cheat === cheat);
         // Every tab lists the system's cheats; only the hit's own tab shows it (search opens that tab), and only the page
         // the search opened, not another page of the system still kept hidden (#321).
@@ -487,6 +478,16 @@ export const SystemCheats = (page, content) => {
             if (!panel.isConnected) return (showWhenPlaced = show);
             open.val = true;
             const row = rows.querySelector(`[data-cheat="${CSS.escape(cheat)}"]`);
+            // A setting the search found opens its cheat's row and shows it there; one the panel doesn't list (Config
+            // only) shows the opened row with its "Settings in Config".
+            if (setting) {
+                openId.val = cheat;
+                revealFound(
+                    () => row?.querySelector(`[data-setting="${CSS.escape(setting)}"]`) ?? (config.rawVal ? row : null),
+                    focus
+                );
+                return;
+            }
             // A value the search found ("Copper Ore"): it waits in the row's field, to run.
             const choice = fill && row?.querySelector(".value-fields__choice");
             if (choice) {
