@@ -242,3 +242,10 @@
         margin-left: -10px;
     }
 }
+
+/* On a phone the picture moves the words along, so the row's mark and Undo go to its very end, clear of them. */
+@media (max-width: 600px) {
+    .viewport .account-row--value.account-row--picture .save-state {
+        right: 12px;
+    }
+}

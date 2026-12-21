@@ -28,7 +28,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
+import { GamePicture, loadPictures, pictureRow } from "../../../components/views/account/components/GamePicture.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
@@ -117,7 +117,7 @@ const TalentRow = ({
         // A max level of -1 is a talent the character hasn't unlocked: "Locked" stands where its field would be.
         renderBadge: () => (maxState.val === -1 ? "Locked" : ""),
         unset: -1,
-        rowClass: "talent-row",
+        rowClass: () => `talent-row ${pictureRow(pictures)}`,
         controlsClass: () => (maxState.val === -1 ? "account-row__controls--locked" : ""),
     });
 

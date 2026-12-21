@@ -123,6 +123,7 @@ for (const [file, tab, kind] of TABS) {
         assert.equal(rowsOf(root).filter(shows).length, 0);
         assert.equal(seen.filter(([k]) => k === kind).length, 1);
         assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));
+        assert.equal(byClass(root, "account-row--picture").length, 0, "the save mark stays where it was");
     });
 
     test(`${page}: every row shows its own picture; the first are in before the rows show`, async () => {
@@ -130,6 +131,9 @@ for (const [file, tab, kind] of TABS) {
         const root = await open(file, tab);
         const rows = rowsOf(root);
         assert.equal(rows.filter(shows).length, rows.length, "each row has its box from the start");
+        // A row of one value makes room for its save mark on a phone (account.css); a node's table row has its own.
+        const has = (row, name) => String(value(row.attributes.class)).split(" ").includes(name);
+        assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
         await until(() => rows.every((row) => drawn(row).startsWith(`painted:${kind}:`)), "every picture");
         assert.ok(asked.every((batch) => batch.length - 1 <= 40));
         const names = asked.flatMap(([, ...batch]) => batch);

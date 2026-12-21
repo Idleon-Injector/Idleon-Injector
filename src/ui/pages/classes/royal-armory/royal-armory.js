@@ -46,7 +46,7 @@ import { AccountRow, RowTitles } from "../../../components/views/account/compone
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
+import { GamePicture, loadPictures, pictureRow } from "../../../components/views/account/components/GamePicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import { MasterclassPage, UpgradesPart, plural } from "../../../components/views/account/masterclassParts.js";
@@ -120,6 +120,7 @@ const ResourcesTab = () => {
                     key: String(r),
                     name: nameOf.get(r),
                     leading: () => ResourcePicture(r, pictures),
+                    rowClass: () => `account-row--wide-controls ${pictureRow(pictures)}`,
                     section: `World ${Math.floor(r / 10) + 1}`,
                     path: `RoyalG[1][${r}]`,
                     value: toNum(owned[r], 0),

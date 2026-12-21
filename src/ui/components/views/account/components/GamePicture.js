@@ -22,6 +22,9 @@ export const loadPictures = async (kind, names, shown) => {
     if (shown.val) void loadArt(kind, names.slice(STRIP));
 };
 
+/** The class of a value row with a picture (in its `rowClass` function), while the page shows pictures (account.css). */
+export const pictureRow = (shown) => (shown.val ? "account-row--picture" : "");
+
 const painted = new Map();
 /**
  * A picture as { url, width, height }: cut to the part it fills (alpha above 8), then drawn at an even size (the area

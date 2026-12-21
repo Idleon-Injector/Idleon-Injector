@@ -142,7 +142,8 @@ const StampRow = ({
             GamePicture({ kind: "item", name: stampId(page, order), shown: pictures, box: 48, size: STAMP_SIZE }),
             RowTitles({ bonus, name }),
         ],
-        rowClass: () => `${isExalted.val ? "stamp-row--exalted" : ""} ${pictures.val ? "stamp-row--picture" : ""}`,
+        rowClass: () =>
+            `${isExalted.val ? "stamp-row--exalted" : ""} ${pictures.val ? "account-row--picture stamp-row--picture" : ""}`,
         renderExtraActions: ({ status, run, applyValue }) => [
             StateSwitch({
                 checked: isExalted,
