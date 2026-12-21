@@ -47,6 +47,8 @@ let uiServicesStarted = false;
 // Why the menu didn't start, or null. Kept with uiServicesStarted: a page load without the cheats returns before the
 // board shows it, and the next one doesn't start the menu again.
 let menuFailed = null;
+// While the stop screen shows: its hint says to close the game, then try again, so the game closing doesn't close it.
+let stopShown = false;
 // Held so Try again can let go of them before the new copy starts: the menu's port, and the game connection whose
 // end would close this copy (closeWithGame) while the new one runs in its window.
 let gameClient = null;
@@ -285,12 +287,14 @@ async function handleError(error) {
     log.error("Fatal error:", error);
     const file = logFile();
     const relative = path.relative(process.cwd(), file);
+    stopShown = true;
     const choice = await board.stop({
         ...explain(error),
         error: String(error?.message ?? error).split("\n")[0],
         logFile: relative.startsWith("..") || path.isAbsolute(relative) ? file : relative,
     });
     // "resumed": a later page load got the cheats after all (handlePageLoad), and the start goes on.
+    stopShown = false;
     if (choice === "retry") await tryAgain();
     else if (choice === "close") await exitAfterWrites(1);
 }
@@ -336,8 +340,8 @@ async function main() {
         const { Runtime, Page } = client;
         // Closing the game closes the injector too: without the game there's nothing left for it to do. An update
         // closes the game on purpose and exits by itself once the updater has started; a write on its way to disk
-        // gets to finish first (shutdown.js). The API's own disconnect cleanup still runs.
-        client.on("disconnect", closeWithGame);
+        // gets to finish first (shutdown.js). The API's own disconnect cleanup still runs. Not at the stop screen.
+        client.on("disconnect", () => stopShown || closeWithGame());
 
         // The game's own first load can end before the reload below, without the cheats. A page that arrives after
         // the reload was sent loads its game script through the interception, so one that loads without the cheats

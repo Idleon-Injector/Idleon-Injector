@@ -77,7 +77,7 @@ function startWithoutCheats(t) {
         process.exitCode = undefined; // the fatal error's, which would fail this file
     });
     const logger = captureLogger();
-    const screen = { shown: 0, resumed: false };
+    const screen = { shown: 0, resumed: false, closedWithGame: false };
     const page = new EventEmitter();
     const client = Object.assign(new EventEmitter(), {
         Runtime: {
@@ -107,6 +107,7 @@ function startWithoutCheats(t) {
         "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
         "./modules/server/apiRoutes": { setupApiRoutes() {} },
         "./modules/cli/cliInterface": { startCliInterface: async () => {} },
+        "./modules/shutdown": { closeWithGame: () => (screen.closedWithGame = true), exitAfterWrites: async () => {} },
         "./modules/updateService": { createUpdater: () => ({ check: async () => null }) },
         "./modules/utils/logger": logger,
         "./modules/cli/board": {
@@ -122,11 +123,11 @@ function startWithoutCheats(t) {
         },
     });
     const fatal = () => logger.lines.filter((line) => line.startsWith("error: Fatal error"));
-    return { page, fatal, lines: logger.lines, screen };
+    return { page, client, fatal, lines: logger.lines, screen };
 }
 
 test("a start whose reloaded game has no cheats ends in an error instead of loading for good", async (t) => {
-    const { page, fatal, lines } = startWithoutCheats(t);
+    const { page, client, fatal, lines, screen } = startWithoutCheats(t);
     await until(() => page.reloaded, "the injector's reload");
 
     // The game's own first load, before the reload arrived: the cheats come with the reload, so it waits.
@@ -139,6 +140,10 @@ test("a start whose reloaded game has no cheats ends in an error instead of load
     page.emit("load");
     await until(() => fatal().length === 1, "a fatal error once the reloaded game loaded without cheats");
     assert.match(fatal()[0], /The game loaded without the cheats/);
+
+    // The stop screen says to close the game, then try again: closing it leaves the screen waiting for Enter.
+    client.emit("disconnect");
+    assert.equal(screen.closedWithGame, false);
 });
 
 test("a later load that gets the cheats takes back the fatal error: no exit on the next key, no failed exit code", async (t) => {
