@@ -85,8 +85,12 @@ export function wardrobeActivity() {
 function perHour(activity) {
     if (!activity) return null;
     const { kind, definition } = activity;
+    // Fighting kills only while the character survives: the game's AFK screen takes its survivability share off.
     const actions = number(
-        () => events(124)._customBlock_HourlyKillRate(kind) * events(124)._customBlock_AFKgainrates(kind)
+        () =>
+            events(124)._customBlock_HourlyKillRate(kind) *
+            events(124)._customBlock_AFKgainrates(kind) *
+            (kind === "Fighting" ? events(124)._customBlock_HourlyKillRate("SurvivabilityPCT") / 100 : 1)
     );
     if (actions === null) return null;
     let items;

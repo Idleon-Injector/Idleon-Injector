@@ -96,7 +96,14 @@ export function wardrobeStatus({ goldenFood = {} } = {}) {
         foodLimits: foodStackLimits(gga, foodCapacity(), recorded(goldenFood, character)),
         presets: wardrobePresets
             .filter((p) => p.classes.includes(baseClass) && (!p.classIds || p.classIds.includes(characterClass)))
-            .map((p) => ({ id: p.id, name: p.name, description: p.description, group: wardrobeGroup(p) })),
+            .map((p) => ({
+                id: p.id,
+                name: p.name,
+                description: p.description,
+                group: wardrobeGroup(p),
+                // The parts a loadout changes at most (a masterclass set: its gear); all when absent.
+                ...(p.parts ? { parts: p.parts } : {}),
+            })),
     };
 }
 
@@ -149,6 +156,8 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts } = {}) {
 export function wardrobeCompare({ loadout, parts } = {}) {
     const character = characterInPlay();
     const plan = createPlan(loadout, parts);
+    // The game's stat caches may be older than what is worn: worked out again first, as the reading with the plan is.
+    recalculateWardrobe();
     const before = readComparedStats();
     const after = withWrites(plan.writes, readComparedStats);
     return { character, changes: plan.changes, ...compareReadings(before, after, wardrobeActivity()) };

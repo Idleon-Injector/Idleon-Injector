@@ -20,7 +20,9 @@ const { hookFailures, error } = await setup();
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 const { writePaths, readPath } = await importRepo("src/cheats/utils/pathResolver.js");
 const { captureWardrobe, validateSavedWardrobe } = await importRepo("src/cheats/helpers/wardrobe/index.js");
-const { bestWardrobeTool, foodStackLimits, keychainRoll } = await importRepo("src/cheats/helpers/wardrobe/planner.js");
+const { bestWardrobeTool, foodStackLimits, keychainRoll, planWardrobe } = await importRepo(
+    "src/cheats/helpers/wardrobe/planner.js"
+);
 const { planPerfectEquipment } = await importRepo("src/cheats/helpers/wardrobe/perfect.js");
 const { arcaneRoll, tempestRoll } = await importRepo("src/cheats/helpers/wardrobe/special.js");
 const { wardrobePresets } = await importRepo("src/cheats/helpers/wardrobe/presets.js");
@@ -173,6 +175,153 @@ test("a loadout that names its parts changes only those: the Arcane Cultist set 
     reset();
 });
 
+// The Arcane Cultist's set on a fixture mage made an Arcane Cultist, its items defined.
+const arcaneCultist = () => {
+    reset();
+    gga.CharacterClass = 40;
+    const masterclass = (displayName, typeGen) => ({
+        h: { displayName, typeGen, Class: "MAGE", lvReqToEquip: 1, Upgrade_Slots_Left: 0, Weapon_Power: 0 },
+    });
+    Object.assign(gga.ItemDefinitionsGET.h, {
+        EquipmentWandsArc0: masterclass("Arcanist_Staff", "aWeapon"),
+        EquipmentRingsArc0: masterclass("Cultist_Ring", "aRing"),
+    });
+};
+
+test("a masterclass swap counts each slot once: three items, three slots", () => {
+    arcaneCultist();
+    const plan = read("preview", { loadout: "masterclass-arcane" });
+    assert.ok(plan.writes.some(({ path }) => path === "EquipmentMap[0][1].h"));
+    assert.equal(plan.changes, 3);
+    reset();
+});
+
+test("a masterclass item worn at a higher roll than the best drop is left alone, never lowered", () => {
+    arcaneCultist();
+    const best = arcaneRoll("EquipmentWandsArc0", 10);
+    const plan = read("preview", { loadout: "masterclass-arcane" });
+    for (const slot of [1, 5, 7]) {
+        gga.EquipmentOrder[0][slot] = plan.writes.find(({ path }) => path === `EquipmentOrder[0][${slot}]`).value;
+        gga.EquipmentQuantity[0][slot] = 1;
+        gga.EquipmentMap[0][slot] = { h: plan.writes.find(({ path }) => path === `EquipmentMap[0][${slot}].h`).value };
+    }
+    // UQ1val 999, as an edited staff can have: higher than any drop.
+    gga.EquipmentMap[0][1] = { h: { ...best, UQ1val: 999 } };
+    let worn = read("preview", { loadout: "masterclass-arcane" });
+    assert.deepEqual([worn.changes, worn.writes], [0, []], "the higher roll stays");
+    // One stat higher and one lower: rebuilding would lower the higher one, so it stays too.
+    gga.EquipmentMap[0][1] = { h: { ...best, UQ1val: 999, Weapon_Power: 1 } };
+    worn = read("preview", { loadout: "masterclass-arcane" });
+    assert.deepEqual([worn.changes, worn.writes], [0, []], "a mixed roll stays");
+    // Every stat at or below the best, one lower: rebuilt to the best.
+    gga.EquipmentMap[0][1] = { h: { ...best, UQ2val: best.UQ2val - 1 } };
+    worn = read("preview", { loadout: "masterclass-arcane" });
+    assert.equal(worn.changes, 1);
+    assert.deepEqual(
+        worn.writes.map(({ path }) => path),
+        ["EquipmentMap[0][1].h"]
+    );
+    reset();
+});
+
+test("a Tempest bow is compared with its stones on: a low roll with stones is still rebuilt, a finished one isn't", () => {
+    reset();
+    gga.CharacterClass = 29;
+    const bow = "EquipmentBowsTempest0";
+    const definitions = {
+        ...gga.ItemDefinitionsGET.h,
+        [bow]: {
+            h: { displayName: "Bow", typeGen: "aWeapon", Class: "ARCHER", lvReqToEquip: 1, Upgrade_Slots_Left: 3 },
+        },
+        StoneTempestB2: { h: { Trigger: 1, Effect: "Weapon_Power,10" } },
+    };
+    const dust = wardrobePresets.find(({ id }) => id === "masterclass-windwalker-dust");
+    const loadout = { ...dust, equipment: dust.equipment.map((id) => (id === "Weapon" ? id : "Keep")) };
+    const rolls = { [bow]: { stats: tempestRoll(bow, 0), stone: "StoneTempestB2" } };
+    const plan = (worn) => {
+        gga.EquipmentOrder[0][1] = bow;
+        gga.EquipmentQuantity[0][1] = 1;
+        gga.EquipmentMap[0][1] = { h: worn };
+        const bonuses = { extraSlot: false, statBonus: 0 };
+        return planWardrobe(gga, definitions, gga.CustomLists.h, loadout, bonuses, () => 0, rolls, false, {
+            gear: true,
+        });
+    };
+    // Best: 25 rolled and three stones of 10. Worn: 5 rolled with the same stones, above the bare best roll.
+    const low = plan({ Speed: 6, Weapon_Power: 35, UQ1val: 30, Upgrade_Slots_Left: -3 });
+    assert.equal(low.changes, 1);
+    assert.equal(low.writes[0].value.Weapon_Power, 55);
+    // The best roll without its stones: slots still open aren't a higher stat.
+    assert.equal(plan({ Speed: 6, Weapon_Power: 25, UQ1val: 30, Upgrade_Slots_Left: 0 }).changes, 1);
+    assert.equal(plan(low.writes[0].value).changes, 0);
+    reset();
+});
+
+test("lab chips: never more copies worn across the account than owned, one-per-character chips once", () => {
+    reset();
+    const chips = (list) => read("preview", { loadout: savedLoadout({ chips: list }), parts: { chips: true } });
+    const planned = (plan) => {
+        const row = gga.Lab[1].slice();
+        for (const { path, value } of plan.writes) {
+            const slot = path.match(/^Lab\[1\]\[(\d)\]$/)?.[1];
+            if (slot !== undefined) row[Number(slot)] = value;
+        }
+        return row;
+    };
+    // Chip 11 may go on a character more than once (ChipDesc[11][9] is 0); the account owns 3, another character
+    // wears 1: two more fit.
+    gga.Lab[15][11] = 3;
+    gga.Lab[2] = [11, -1, -1, -1, -1, -1, -1];
+    let plan = chips([11, 11, 11, 11, 11, -1, -1]);
+    assert.deepEqual(planned(plan), [11, 11, -1, -1, -1, -1, -1]);
+    assert.match(plan.notes.join("\n"), /Chip Omega 11: every copy is worn; kept current chip\./);
+    // Chip 21 is once per character (ChipDesc[21][9] is 1), however many are owned.
+    gga.CustomLists.h.ChipDesc[21] = ["Chip_Omega_21", ...Array(8).fill(""), "1"];
+    gga.Lab[15][21] = 5;
+    plan = chips([21, 21, -1, -1, -1, -1, -1]);
+    assert.deepEqual(planned(plan).slice(0, 2), [21, -1]);
+    assert.match(plan.notes.join("\n"), /Chip Omega 21: one per character/);
+    // A chip moving to another slot frees its copy first: the only one owned moves.
+    gga.Lab[15][21] = 1;
+    gga.Lab[1] = [21, -1, -1, -1, -1, -1, -1];
+    assert.deepEqual(planned(chips([5, 21, -1, -1, -1, -1, -1])).slice(0, 2), [5, 21]);
+    reset();
+    gga.CustomLists.h.ChipDesc[21] = ["Chip_Omega_21"];
+});
+
+test("a loadout never puts on an item the game hasn't released: a tool falls back to the best released one", () => {
+    reset();
+    const { ItemToCraftNAME: names, ItemToCraftEXP: levels } = gga.CustomLists.h;
+    const copy = (id, from, fields) => {
+        gga.ItemDefinitionsGET.h[id] = structuredClone(gga.ItemDefinitionsGET.h[from]);
+        Object.assign(gga.ItemDefinitionsGET.h[id].h, { displayName: id, ...fields });
+    };
+    // In the anvil's list with no crafting level: v145's Brimstone gear.
+    copy("EquipmentTools17", "EquipmentTools15", { lvReqToEquip: 130 });
+    copy("EquipmentShirts99", "EquipmentShirts36", {});
+    names.push(["EquipmentTools17", "EquipmentShirts99"]);
+    levels.push([]);
+    try {
+        const equipment = savedLoadout().equipment.slice();
+        equipment[2] = "EquipmentShirts99";
+        const plan = read("preview", {
+            loadout: savedLoadout({ equipment, tools: ["EquipmentTools17", ...Array(6).fill("Blank")] }),
+        });
+        const value = (path) => plan.writes.find((write) => write.path === path)?.value;
+        assert.equal(value("EquipmentOrder[1][0]") ?? gga.EquipmentOrder[1][0], "EquipmentTools15");
+        assert.equal(value("EquipmentOrder[0][2]"), undefined, "the shirt worn stays");
+        const notes = plan.notes.join("\n");
+        assert.match(notes, /EquipmentTools17: not in the game yet\. Equipping .* instead\./);
+        assert.match(notes, /EquipmentShirts99: not in the game yet\. Kept current item\./);
+    } finally {
+        names.pop();
+        levels.pop();
+        delete gga.ItemDefinitionsGET.h.EquipmentTools17;
+        delete gga.ItemDefinitionsGET.h.EquipmentShirts99;
+        reset();
+    }
+});
+
 test("compare reads the stats as worn and with the loadout on, and leaves the game as it was", () => {
     reset();
     const before = snapshot();
@@ -292,7 +441,7 @@ test("the preview says which picks aren't available, and keeps the current item 
     );
     assert.match(notes, /Golden Bread: food slot 6 is locked/);
     assert.match(notes, /Mini Kruk: card or card slot not unlocked/);
-    assert.match(notes, /Chip Gold 10: chip or lab slot not unlocked/);
+    assert.match(notes, /Chip Gold 10: chip not owned; kept current chip\./);
     const equipment = plan.sections.find((section) => section.title === "Equipment & specials");
     assert.equal(equipment.items[0], "Keep current item");
     assert.equal(equipment.items[1], "Diabolical Wand", "the mage's weapon");

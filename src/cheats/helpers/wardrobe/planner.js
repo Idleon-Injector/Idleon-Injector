@@ -101,6 +101,8 @@ export function planWardrobe(
         if (!d) throw new Error("Unknown loadout item: " + id + ". Nothing changed.");
         return d;
     };
+    // Items the game lists before their update is out never go on, whatever the loadout names (#526).
+    const unreleased = unreleasedItems(lists);
     const generated = {
         ...a,
         EquipmentOrder: a.EquipmentOrder.map((r) => r.map(() => "Blank")),
@@ -143,6 +145,19 @@ export function planWardrobe(
                     notes.push(clean(definition(id).displayName) + ": food slot " + (slot + 1) + " is locked.");
                 rows.push("Locked - unchanged");
                 return;
+            }
+            if (id !== "Blank" && unreleased.has(id)) {
+                const name = clean(definition(id).displayName);
+                const fallback = group === 1 ? bestWardrobeTool(a, definitions, lists, slot) : "Blank";
+                if (fallback === "Blank") {
+                    notes.push(name + ": not in the game yet. Kept current item.");
+                    rows.push("Keep current item");
+                    return;
+                }
+                id = fallback;
+                notes.push(
+                    name + ": not in the game yet. Equipping " + clean(definition(id).displayName) + " instead."
+                );
             }
             if (id !== "Blank") {
                 const d = definition(id);
@@ -287,18 +302,42 @@ export function planWardrobe(
     const chipThresholds = [5, 10, 15, 25, 35, 50, 75];
     if (!a.Lab[playerIndex + 1] || a.Lab[playerIndex + 1].length !== 7)
         throw new Error("Lab chip slots are unavailable.");
-    const chips = a.Lab[playerIndex + 1].slice();
-    for (const [slot, id] of (changing("chips") ? preset.chips : []).entries()) {
-        if (Number(a.Lv0[12]) < chipThresholds[slot] || (id !== -1 && !(Number(a.Lab[15][id]) > 0))) {
-            if (id !== -1)
-                notes.push(
-                    clean(lists.ChipDesc[id]?.[0] || "Chip " + id) +
-                        ": chip or lab slot not unlocked; kept current chip."
-                );
-            continue;
+    const worn = a.Lab[playerIndex + 1];
+    const chips = worn.slice();
+    const chipName = (id) => clean(lists.ChipDesc[id]?.[0] || "Chip " + id);
+    // The game's lab rules: a chip goes on while the account owns more copies (Lab[15]) than all its characters wear,
+    // and one marked once per character (ChipDesc[9] 1) goes on a character once.
+    const wornByOthers = (id) =>
+        a.Lab.slice(1, a.GetPlayersUsernames.length + 1).reduce(
+            (total, row, player) => (player === playerIndex ? total : total + row.filter((c) => c === id).length),
+            0
+        );
+    // Why `id` can't go on now, or null when it can.
+    const refusal = (id) => {
+        if (id === -1) return null;
+        const owned = Number(a.Lab[15][id]) || 0;
+        if (!(owned > 0)) return "chip not owned";
+        if (Number(lists.ChipDesc[id]?.[9]) === 1 && chips.includes(id)) return "one per character";
+        return owned > wornByOthers(id) + chips.filter((c) => c === id).length ? null : "every copy is worn";
+    };
+    // Slots that change are emptied first, so a chip moving to another slot frees its copy.
+    const chipSlots = (changing("chips") ? preset.chips : [])
+        .map((id, slot) => ({ id, slot }))
+        .filter(({ id, slot }) => {
+            if (Number(a.Lv0[12]) >= chipThresholds[slot]) return id !== worn[slot];
+            if (id !== -1) notes.push(chipName(id) + ": lab slot not unlocked; kept current chip.");
+            return false;
+        });
+    for (const { slot } of chipSlots) chips[slot] = -1;
+    for (const { id, slot } of chipSlots) {
+        const reason = refusal(id);
+        if (!reason) chips[slot] = id;
+        else {
+            const keep = !refusal(worn[slot]);
+            if (keep) chips[slot] = worn[slot];
+            notes.push(`${chipName(id)}: ${reason}; ${keep ? "kept current chip" : "slot left empty"}.`);
         }
-        chips[slot] = id;
-        put(`Lab[${playerIndex + 1}][${slot}]`, id);
+        put(`Lab[${playerIndex + 1}][${slot}]`, chips[slot]);
     }
     sections.push(
         changing("chips")
@@ -381,6 +420,7 @@ export function planWardrobe(
                     return;
                 }
                 const d = definition(id);
+                if (unreleased.has(id)) return void notes.push(clean(d.displayName) + ": not in the game yet.");
                 if (d.typeGen !== "aObol" + shape) throw new Error("Obol shape does not match its destination.");
                 put(`ObolEquippedOrder[${group}][${slot}]`, id);
                 put(`ObolEquippedMap[${group}][${slot}].h`, perfectObolStats(d, primaryStat));
@@ -406,26 +446,35 @@ export function planWardrobe(
     }
     // Only what differs from the game is written: a loadout that matches what's worn writes nothing.
     const now = (path) => parsePath(path).reduce((node, key) => node?.[key], a);
-    // A masterclass item's roll is compared stat by stat (one left out is 0), not by how the game happens to list it.
-    const specialMap = (path) => {
+    // A masterclass item already worn is rebuilt only when it is below the best one (its roll plus its stones): no stat
+    // higher, one at least lower (one left out is 0). A higher one, from any source, is never lowered.
+    const wornSpecial = (path) => {
         const slot = path.match(/^EquipmentMap\[0\]\[(1|5|7)\]\.h$/)?.[1];
-        return slot !== undefined && Boolean(specialRolls[requested[0][Number(slot)]]);
+        const id = slot === undefined ? null : requested[0][Number(slot)];
+        return Boolean(specialRolls[id]) && a.EquipmentOrder[0][slot] === id;
     };
-    const sameStats = (worn, value) =>
-        [...new Set([...Object.keys(worn ?? {}), ...Object.keys(value ?? {})])].every(
-            (key) => (Number(worn?.[key]) || 0) === (Number(value?.[key]) || 0)
+    const belowBest = (worn, best) => {
+        // Not stats: the drop's star, and the stone slots left (fewer is more finished).
+        const keys = Object.keys(best).filter((key) => key !== "AwesomeStats" && key !== "Upgrade_Slots_Left");
+        const stat = (from, key) => Number(from?.[key]) || 0;
+        return (
+            keys.some((key) => stat(worn, key) < stat(best, key)) &&
+            keys.every((key) => stat(worn, key) <= stat(best, key))
         );
+    };
     const changed = writes.filter(({ path, value }) =>
-        specialMap(path) ? !sameStats(now(path), value) : JSON.stringify(now(path)) !== JSON.stringify(value)
+        wornSpecial(path) ? belowBest(now(path), value) : JSON.stringify(now(path)) !== JSON.stringify(value)
     );
-    // The slots that change: an item, prayer, chip or card, or the card set. Their copies (the saved character, the
-    // card preset) aren't slots, and the game's own save brings them up to date when no slot changes. A masterclass item
-    // already worn changes too when its roll is below the best one: that roll is what its set is for.
-    const changes = changed.filter(
-        ({ path }) =>
-            /^(EquipmentOrder|PrayersActive|Lab|Cards\[2\]|ObolEquippedOrder)\[|^Cards\[3\]/.test(path) ||
-            specialMap(path)
-    ).length;
+    // The slots that change: an item, prayer, chip or card, or the card set; a masterclass item rebuilt where it is
+    // counts as its slot, once. Their copies (the saved character, the card preset) aren't slots, and the game's own
+    // save brings them up to date when no slot changes.
+    const changes = new Set(
+        changed
+            .map(({ path }) => (wornSpecial(path) ? path.replace(/^EquipmentMap(.*)\.h$/, "EquipmentOrder$1") : path))
+            .filter((path) =>
+                /^(EquipmentOrder|PrayersActive|Lab|Cards\[2\]|ObolEquippedOrder)\[|^Cards\[3\]/.test(path)
+            )
+    ).size;
     return {
         writes: changes ? changed : [],
         changes,
