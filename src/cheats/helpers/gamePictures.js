@@ -7,8 +7,9 @@ import { gameContext, itemDefs } from "../core/globals.js";
 
 // The kinds of picture the menu may ask for, each a file name start in the game's assets/data. A name is the rest of
 // the file name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3,
-// item EquipmentHats38 the item's own icon, as the inventory shows it).
-const KINDS = { card: "Cards", "card-frame": "CardsBorder", item: "" };
+// item EquipmentHats38 the item's own icon, as the inventory shows it, talent 10 UISkillIcon10, royal 3 the Royal
+// Armory's resource RGres3).
+const KINDS = { card: "Cards", "card-frame": "CardsBorder", item: "", talent: "UISkillIcon", royal: "RGres" };
 // Up to 32: the longest item id is 25 (EquipmentNametagReplica10, game of 2026-12-21).
 const NAME = /^[A-Za-z0-9]{1,32}$/;
 // About 5 ms for 40 cards in one strip (40 PNGs one by one: 40 ms), under a frame (checked 2026-12-21, character select).
@@ -22,7 +23,7 @@ const MOST_PICTURES = 40;
  *
  * An item is only an id the game's item list has, so the kind is no way to any other file in assets/data.
  *
- * @param {string} kind - "card", "card-frame" or "item"
+ * @param {string} kind - a key of KINDS
  * @param {string[]} names - at most MOST_PICTURES
  * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */

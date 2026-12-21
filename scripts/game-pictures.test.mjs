@@ -19,6 +19,8 @@ const files = {
     "assets/data/EquipmentHats38.png": picture("Hats38", 36, 36),
     "assets/data/StampA1.png": picture("StampA1", 30, 30),
     "assets/data/EquipmentNametagReplica10.png": picture("Nametag", 40, 20),
+    "assets/data/UISkillIcon10.png": picture("Talent10", 40, 40),
+    "assets/data/RGres3.png": picture("Royal3", 26, 24),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -89,6 +91,20 @@ test("an item's own icon, by the item's id: any item, not only hats", () => {
         png: "data:image/png;66x36;Hats38@0,0 StampA1@36,0",
         pictures: [{ x: 0, width: 36, height: 36 }, null, { x: 36, width: 30, height: 30 }],
     });
+});
+
+test("a talent's icon and a Royal Armory resource by number; each kind finds only its own files", () => {
+    assert.deepEqual(getGamePictures("talent", ["10", "9999"]), {
+        png: "data:image/png;40x40;Talent10@0,0",
+        pictures: [{ x: 0, width: 40, height: 40 }, null],
+    });
+    assert.deepEqual(getGamePictures("royal", ["3"]), {
+        png: "data:image/png;26x24;Royal3@0,0",
+        pictures: [{ x: 0, width: 26, height: 24 }],
+    });
+    // Each kind only finds its own files.
+    assert.equal(getGamePictures("talent", ["3", "RGres3", "CardsA0"]), null);
+    assert.equal(getGamePictures("royal", ["10", "../RGres3"]), null);
 });
 
 test("the longest item id (25 letters) is a name too; nothing past 32 is", () => {

@@ -53,7 +53,7 @@ function readGamePicture(gameBridge, helper, args) {
 }
 
 // The kinds of picture the menu may ask the game for in one strip (getGamePictures knows each one's files).
-const PICTURE_KINDS = ["card", "card-frame", "item"];
+const PICTURE_KINDS = ["card", "card-frame", "item", "talent", "royal"];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);
 
