@@ -44,7 +44,7 @@ function handleMessage(event) {
         const message = JSON.parse(event.data);
 
         if (message.type === "cheat-states" && stateUpdateHandler) {
-            stateUpdateHandler(message.data, message.hookFailures, message.gameOpen);
+            stateUpdateHandler(message.data, message.hookFailures, message.gameOpen, message.saveBroken);
         } else if (message.type === "monitor-state" && monitorUpdateHandler) {
             monitorUpdateHandler(message.data);
         }
@@ -117,7 +117,8 @@ export function initWebSocket() {
 
 /**
  * Registers a handler for cheat state updates
- * @param {Function} handler - Callback receiving (states, hookFailures); hookFailures is null when unknown
+ * @param {Function} handler - Callback receiving (states, hookFailures, gameOpen, saveBroken); hookFailures is null
+ *   when unknown
  */
 export function onStateUpdate(handler) {
     stateUpdateHandler = handler;

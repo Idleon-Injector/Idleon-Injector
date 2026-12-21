@@ -183,14 +183,16 @@ a.support-open {
     }
 }
 
-/* Narrow (the in-game overlay): a step's control goes under its words, in line with them. */
+/* Narrow (the in-game overlay): a step's control goes under its words, in line with them; so does a problem's Fix. */
 @media (max-width: 600px) {
-    .viewport.viewport .support-steps .support-step {
+    .viewport.viewport .support-steps .support-step,
+    .viewport.viewport .support-check .support-problem--fix {
         flex-wrap: wrap;
         row-gap: 8px;
     }
 
-    .viewport .support-steps .account-row__controls {
+    .viewport .support-steps .account-row__controls,
+    .viewport .support-check .support-problem--fix .account-row__controls {
         flex: 1 1 100%;
         min-width: 0;
         justify-content: flex-start;
@@ -198,7 +200,8 @@ a.support-open {
     }
 
     /* A failure takes its own line under the button, so it reads in one piece. */
-    .viewport .support-steps .account-row__controls {
+    .viewport .support-steps .account-row__controls,
+    .viewport .support-check .support-problem--fix .account-row__controls {
         flex-wrap: wrap;
         row-gap: 6px;
     }
@@ -216,4 +219,136 @@ a.support-open {
         white-space: normal;
         overflow-wrap: anywhere;
     }
+}
+
+/* --- THE ACCOUNT CHECK ---
+   Its own short panel above the steps: a title line on the tray's ground ("Your save: 2 problems"), then a row per
+   problem, the shared row with a warning mark in the index column and Fix at its end. The shadowban is a quiet line
+   with no mark. Clean, the panel is the title line alone. */
+.viewport .support-page .support-check {
+    margin-bottom: 14px;
+}
+
+.support-check__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    min-height: 52px;
+    padding: 10px 16px;
+    background: var(--c-tray);
+}
+
+.support-check__head:not(:last-child) {
+    border-bottom: 1px solid var(--c-border);
+}
+
+.support-check__icon {
+    display: inline-flex;
+    flex: none;
+}
+
+.support-check__icon:empty {
+    display: none;
+}
+
+.support-check__icon svg {
+    width: 18px;
+    height: 18px;
+    color: var(--c-success);
+}
+
+.support-check__icon.is-broken svg,
+.support-problem__mark svg {
+    color: var(--c-warning);
+}
+
+.support-check__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--c-text-main);
+}
+
+.support-check__title:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.support-check__title:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.support-check__said:not(.said--empty) {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+.support-check__again {
+    margin-left: auto;
+}
+
+.support-check__body:empty {
+    display: none;
+}
+
+.viewport.viewport .support-check .support-problem {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.viewport.viewport .support-check .account-row__index {
+    align-self: center;
+    display: inline-flex;
+    justify-content: center;
+    min-width: 1.6em;
+    padding-top: 0;
+}
+
+.support-problem__mark svg {
+    width: 16px;
+    height: 16px;
+}
+
+.support-check .account-row__info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.support-check .account-row__name {
+    overflow-wrap: anywhere;
+}
+
+.viewport .support-check .account-row__controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex: none;
+}
+
+.support-problem--quiet .account-row__bonus {
+    color: var(--c-text-muted);
+}
+
+/* Fix: its two faces share one cell, so "Fixing…" takes the place of "Fix" without a shift. */
+.support-fix.btn-sm {
+    display: inline-grid;
+    min-width: 5.5rem;
+    justify-content: center;
+}
+
+.support-fix__face {
+    grid-area: 1 / 1;
+}
+
+.support-fix__face[aria-hidden="true"] {
+    visibility: hidden;
+}
+
+.support-fix[aria-busy="true"] {
+    cursor: progress;
 }

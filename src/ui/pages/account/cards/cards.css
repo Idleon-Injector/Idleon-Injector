@@ -42,3 +42,32 @@
         width: auto;
     }
 }
+
+/*
+ * A card's picture before its name, in the pets page's box (pets.css): the same 56 px box on every row, the card in
+ * its tier's frame centred in it. cards.js paints the picture at the art's size.
+ */
+.viewport .card-row .account-row__info {
+    align-items: center;
+    gap: 12px;
+}
+
+.card-picture {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    /* Into the row's padding, so a row grows by less than the picture. */
+    margin-block: -4px;
+}
+
+.card-picture[hidden] {
+    display: none;
+}
+
+.card-picture__art {
+    width: 40px;
+    height: 56px;
+}

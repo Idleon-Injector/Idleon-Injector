@@ -82,6 +82,14 @@ export async function fetchPetFrames(id) {
     return _request(`/game/pet-frames?id=${id}`);
 }
 
+/**
+ * Up to 40 small pictures of one kind ("card": A0, Blank; "card-frame": 2) from the running game's files, side by side:
+ * `{ png, pictures }`, each name's `{ x, width, height }` in the strip or null; null with no game or no picture.
+ */
+export async function fetchGamePictures(kind, names) {
+    return _request(`/game/pictures?kind=${encodeURIComponent(kind)}&names=${encodeURIComponent(names.join(","))}`);
+}
+
 /** A pack's picture (PNG, the gem shop's banner) from the running game, for an <img>. It answers 404 without one. */
 export const bundlePictureUrl = (code) => `${API_BASE}/game/bundle-picture?code=${encodeURIComponent(code)}`;
 
@@ -622,4 +630,21 @@ export async function markChangesUndone(id, indexes) {
 /** The help report's text (#411), built fresh: it reads the whole save, so it may take longer than a page's read. */
 export async function fetchSupportReport() {
     return _request("/support-report", {}, { timeoutMs: 30000 });
+}
+
+/** The account check (#411): `{ check }`, what checkSave found in the save now. */
+export async function fetchAccountCheck() {
+    return _request("/account-check", {}, { timeoutMs: 30000 });
+}
+
+/**
+ * Fix one problem the check offers a fix for, on the character the page showed: `{ ok, before, check }`, `before`
+ * being the "Before fix" save copy (null when it was gone already). Rejects with the reason.
+ */
+export async function fixAccountProblem(path, character) {
+    return _request(
+        "/account-check/fix",
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, character }) },
+        { timeoutMs: 30000 }
+    );
 }

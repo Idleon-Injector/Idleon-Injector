@@ -159,6 +159,8 @@ test("the page search skips a row whose box the page hides", () => {
         display,
         parentElement,
         classList: { contains: (name) => cls.split(" ").includes(name) },
+        // Neither row sits inside another row.
+        closest: () => null,
         contains(node) {
             for (let at = node; at; at = at.parentElement) if (at === this) return true;
             return false;
