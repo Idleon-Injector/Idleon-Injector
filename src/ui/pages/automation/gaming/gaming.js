@@ -1,6 +1,8 @@
 /**
  * Automation › Gaming: which Gaming upgrades the gaming automation buys with bits, by the shared rule ("Save for it",
- * saving %), each up to its stop-at, and whether it harvests a full garden and digs while Gaming is open.
+ * saving %), each up to its stop-at, and whether it harvests a full garden and digs while Gaming is open; with the
+ * Gaming Loop's switch, which presses Harvest All, the shovel, the squirrel and the sprinkler in turn while the garden is
+ * open.
  *
  * Reads readComputed("automation", "gaming") (bits, every upgrade with its level, next cost and lock) and saves
  * cheatConfig.automation.gaming, one { id, on, stopAt, save } per upgrade, gamingSaving, gamingAutoHarvest and
@@ -35,6 +37,7 @@ const costText = (value) => formatNumber(value < 1000 ? Math.ceil(value) : value
 const heldText = (value) => formatNumber(value < 1000 ? Math.floor(value) : value);
 
 const CHEAT = "automation gaming";
+const LOOP_CHEAT = "automation gamingloop";
 const COLUMNS = automationColumns({ values: ["Level", "Next level"], save: true, stopAt: "Stop at level" });
 
 const SWITCHES = [
@@ -51,7 +54,7 @@ const GamingAutomationTab = () => {
 
     const tab = useAutomationTab({
         label: "Gaming automation",
-        cheats: [CHEAT],
+        cheats: [CHEAT, LOOP_CHEAT],
         switchColumn: COLUMNS.on,
         read: async (automation) => {
             const data = await readComputed("automation", "gaming");
@@ -113,7 +116,8 @@ const GamingAutomationTab = () => {
     return AutomationPage({
         title: "Gaming",
         page: "automation.gaming",
-        description: "Buys switched-on upgrades with bits. While Gaming is open, it also harvests and digs.",
+        description:
+            "Buys switched-on upgrades with bits. While Gaming is open, it also harvests and digs; Gaming Loop presses the garden's buttons in turn.",
         total: AutomationStats(() => (bits.val === null ? [] : [[heldText(bits.val), "bits"]])),
         columns: COLUMNS,
         bulk,
@@ -161,7 +165,7 @@ export default definePage({
     id: "automation.gaming",
     world: "automation",
     system: "Gaming",
-    description: "Gaming upgrades bought with bits, each up to its stop-at; harvesting and digging.",
+    description: "Gaming upgrades bought with bits, each up to its stop-at; harvesting, digging and the Gaming Loop.",
     keywords: [
         "Autobuy",
         "Auto buy",
@@ -171,6 +175,10 @@ export default definePage({
         "Imports",
         "Harvest",
         "Dig",
+        "Gaming Loop",
+        "Sprinkler",
+        "Squirrel",
+        "Shovel",
         "Nuggets",
         "Stop at",
         "Save for it",
