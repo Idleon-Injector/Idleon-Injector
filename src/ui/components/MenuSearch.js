@@ -206,23 +206,25 @@ export const MenuSearch = () => {
     // On a page with rows the whole list shows only when the player asks (Show, or Down).
     const listOpen = van.state(false);
     const rowsPage = () => pageSearch.hasRows.val;
-    // This page's cheat settings, looked up once per page instead of on every search.
-    const settingsHereAll = van.derive(() => {
-        openPage.val;
-        return entries.val.filter((e) => e.kind === "Setting" && isHere(e));
-    });
     // The menu's matches for the words, without the page's rows: kept per words, so Show and Down don't search again.
+    // Kept per entries and page too, and read tracked, so a list that loads after the typing (Account Options' slots)
+    // refreshes the results and the "more" count.
     let menuCache = new Map();
-    van.derive(() => {
-        entries.val;
-        openPage.val;
-        menuCache = new Map();
-    });
+    let cachedFor = [];
+    // This page's cheat settings, looked up once per page instead of on every search.
+    let settingsHereAll = [];
     const menuMatches = (q) => {
+        const list = entries.val;
+        const page = openPage.val;
+        if (cachedFor[0] !== list || cachedFor[1] !== page) {
+            cachedFor = [list, page];
+            menuCache = new Map();
+            settingsHereAll = list.filter((e) => e.kind === "Setting" && isHere(e));
+        }
         if (!menuCache.has(q)) {
-            const all = searchMenu(entries.rawVal, q);
+            const all = searchMenu(list, q);
             const parts = all.filter(isHere);
-            const settingsHere = searchMenu(settingsHereAll.rawVal, q).filter(
+            const settingsHere = searchMenu(settingsHereAll, q).filter(
                 (hit) => !parts.some((p) => p.target?.setting && p.target.setting === hit.target.setting)
             );
             // A part of the page by its page's name; a cheat of its panel by the panel's own name.
@@ -273,6 +275,7 @@ export const MenuSearch = () => {
                 here: true,
                 more,
                 paneTab: shownHere ? "" : (most ?? ""),
+                tab: rows.find((r) => r.paneTab === most)?.tab,
                 label: `${more} more on this page`,
                 note: "Shows them on the page",
             });
@@ -349,12 +352,10 @@ export const MenuSearch = () => {
             close();
             field.blur();
             const page = openPage.val;
-            if (result.more) {
-                if (result.paneTab) store.openMenu({ world: page.world, page: page.id, tab: result.paneTab });
-                return;
-            }
-            if (result.paneTab) store.openMenu({ world: page.world, page: page.id, tab: result.paneTab });
-            revealFound(() => result.row, byKeyboard);
+            // Cheats and Settings aren't menu pages: their own tab button opens the pane.
+            if (result.paneTab && page.world) store.openMenu({ world: page.world, page: page.id, tab: result.paneTab });
+            else if (result.paneTab) result.tab?.click();
+            if (!result.more) revealFound(() => result.row, byKeyboard);
             return;
         }
         // A setting of this page's Cheats panel opens there, in its cheat's row, not in the Cheats area.
@@ -451,7 +452,8 @@ export const MenuSearch = () => {
                 listOpen.val = false;
                 return;
             }
-            const list = resultsNow();
+            // Only the keys that use the list search before the pause; typing stays on the 120 ms wait.
+            const list = ["ArrowDown", "ArrowUp", "Enter"].includes(e.key) ? resultsNow() : NONE;
             const count = list.length;
             if (e.key === "ArrowDown" && count) {
                 e.preventDefault();

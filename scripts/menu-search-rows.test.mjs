@@ -181,6 +181,15 @@ test("the rows follow every key at once; the menu waits for a pause", async () =
     assert.ok(lineShown(), "after the pause it has");
 });
 
+test("a key typed before the pause doesn't search the menu for the words before it", async () => {
+    field.listeners.focus();
+    await type("", settle);
+    await type("cand", settle);
+    await key("y");
+    assert.ok(!lineShown(), "still waiting for the pause");
+    await type("", settle);
+});
+
 test("the row filter reads the rows once while the player types, not on every key", async () => {
     // Another view and back: the rows are read afresh.
     store.app.activeTab = VIEWS.ACCOUNT_OPTIONS.id;
@@ -232,6 +241,34 @@ test("a live value written in a row re-reads that row only; a row added re-reads
     rows.pop();
     rows[1].words.textContent = "Big Candy";
     pageChanged([{ type: "childList", target: pane, addedNodes: [], removedNodes: [rows[0]] }]);
+    await type("", settle);
+});
+
+test("a row in another tab of the Cheats area opens that tab there, not a page", async () => {
+    let clicks = 0;
+    const tabButton = fakeNode({ textContent: "Multipliers", click: () => clicks++ });
+    const list = fakeNode({
+        querySelectorAll: (selector) => (selector.includes("[role=tab]") ? [tabButton] : [hiddenPane]),
+    });
+    const hiddenPane = fakeNode({
+        dataset: { tab: "Multipliers" },
+        classList: { contains: (name) => name === "account-page-pane--hidden" },
+        closest: (selector) => (selector === ".tabbed-list" ? list : null),
+    });
+    const hidden = row("Candy Multiplier");
+    hidden.closest = (selector) => (selector.includes(".account-page-pane") ? hiddenPane : null);
+    rows.push(hidden);
+    pageChanged([{ type: "childList", target: pane, addedNodes: [hidden], removedNodes: [] }]);
+    field.listeners.focus();
+    await type("candy multiplier");
+    await key("ArrowDown");
+    const at = options().indexOf("Candy MultiplierMultipliers");
+    assert.ok(at >= 0, `the row shows with its tab (${options()})`);
+    find(bar, (node) => node.attributes?.role === "option")[at].listeners.mousedown({ preventDefault() {} });
+    assert.equal(clicks, 1, "its tab opens");
+    assert.equal(store.app.activeTab, VIEWS.CHEATS.id, "the Cheats area stays open");
+    rows.pop();
+    pageChanged([{ type: "childList", target: pane, addedNodes: [], removedNodes: [hidden] }]);
     await type("", settle);
 });
 

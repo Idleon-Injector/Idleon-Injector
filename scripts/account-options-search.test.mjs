@@ -140,6 +140,16 @@ test("picking a slot while Account Options is open searches it there, even with 
     assert.match(field.attributes.value, /^#\d+ Talent Points/, "the first slot that matches, searched on the page");
 });
 
+test("slots that load after the typing show without another key", async () => {
+    store.data.accountSchema = {};
+    await type("quick tap");
+    assert.equal(find(bar, (node) => node.attributes?.role === "option").length, 0, "no slots yet");
+    store.data.accountSchema = SCHEMA;
+    await settle();
+    assert.ok(find(bar, (node) => node.attributes?.role === "option").length > 0, "the slots show once loaded");
+    await type("", settle);
+});
+
 test("with Hide AI guesses on, the page keeps a guessed slot the search picked, until the switch is flipped", async () => {
     // The values the page shows (its own read fails here: the fake server has only the cheat routes).
     store.data.accountOptions = Array.from({ length: 50 }, (_, i) => i);
