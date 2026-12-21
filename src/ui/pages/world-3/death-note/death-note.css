@@ -101,11 +101,15 @@
     align-items: center;
     gap: 10px;
     min-height: 50px;
-    padding: 6px 10px 6px 24px;
+    padding: 6px 12px;
 }
 
-.viewport .pick-in-place.dn-skull-pick .dn-skull {
-    width: 28px;
+/* The picked skull's dot stands after its words, so every skull keeps the same space on both sides of its box. */
+.viewport .pick-in-place.dn-skull-pick .pick-in-place__option.is-picked::before {
+    position: static;
+    order: 1;
+    margin: 0;
+    transform: none;
 }
 
 /* In the tray the pick takes a line of its own under the tools. */

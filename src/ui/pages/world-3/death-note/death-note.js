@@ -145,6 +145,36 @@ const killsFor = (id, steps) => (id === NONE ? 0 : steps[Number(id)]);
 // without them (no game, or a picture the game won't hand over): then a skull shows its name.
 const skullArt = van.state(null);
 const SKULL_WIDTH = 22;
+
+/**
+ * The skull itself on `glyph`: its first and last painted pixels. Each letter has its own empty space around the skull
+ * (Copper 7 px left, 2 right), so untrimmed the skulls stand off their slot's middle. The Eclipse letter's glow is
+ * cleared first: its fill is see-through (the skulls are solid), and its two edges are lines with nothing solid above
+ * or below them (checked 2026-12-21).
+ */
+const trimSkull = (glyph) => {
+    const { width, height } = glyph;
+    const ctx = glyph.getContext("2d");
+    const image = ctx.getImageData(0, 0, width, height);
+    const alpha = Array.from({ length: width * height }, (_, i) => image.data[i * 4 + 3]);
+    const solid = (x, y) => y >= 0 && y < height && alpha[y * width + x] > 200;
+    const box = { left: width, right: -1, top: height, bottom: -1 };
+    for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+            const edgeLine = x > width / 2 && !solid(x, y - 1) && !solid(x, y + 1);
+            if (!solid(x, y) || edgeLine) {
+                image.data[(y * width + x) * 4 + 3] = 0;
+                continue;
+            }
+            box.left = Math.min(box.left, x);
+            box.right = Math.max(box.right, x);
+            box.top = Math.min(box.top, y);
+            box.bottom = Math.max(box.bottom, y);
+        }
+    ctx.putImageData(image, 0, 0);
+    return box.right < 0 ? null : box;
+};
+
 const loadSkullArt = async () => {
     const strip = await fetchGamePictures(
         "skull",
@@ -163,18 +193,24 @@ const loadSkullArt = async () => {
     const ratio = window.devicePixelRatio || 1;
     return strip.pictures.map((place) => {
         if (!place) return null;
-        // The Eclipse letter trails a glow 86 px to its right, which the game lays behind the mob's name; the skull is
-        // its first SKULL_WIDTH, the width of the other skulls (checked 2026-12-21).
-        const width = Math.min(place.width, SKULL_WIDTH);
+        // The Eclipse letter's glow runs on for 86 px, behind the mob's name in the game; no skull is wider than this.
         const glyph = document.createElement("canvas");
-        glyph.width = width;
+        glyph.width = Math.min(place.width, SKULL_WIDTH);
         glyph.height = place.height;
-        glyph.getContext("2d").drawImage(image, place.x, 0, width, place.height, 0, 0, width, place.height);
+        glyph.getContext("2d").drawImage(image, -place.x, 0);
+        const box = trimSkull(glyph);
+        if (!box) return null;
+        const width = box.right - box.left + 1;
+        const height = box.bottom - box.top + 1;
+        const skull = document.createElement("canvas");
+        skull.width = width;
+        skull.height = height;
+        skull.getContext("2d").drawImage(glyph, -box.left, -box.top);
         const out = document.createElement("canvas");
         out.width = Math.round(width * ratio);
-        out.height = Math.round(place.height * ratio);
-        paintFrame(out, glyph, 0, width, place.height);
-        return { url: out.toDataURL("image/png"), width, height: place.height };
+        out.height = Math.round(height * ratio);
+        paintFrame(out, skull, 0, width, height);
+        return { url: out.toDataURL("image/png"), width, height };
     });
 };
 
