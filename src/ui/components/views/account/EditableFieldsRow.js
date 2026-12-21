@@ -145,6 +145,8 @@ export const columnKind = (column) =>
  * @param {object} opts
  * @param {string} opts.name the thing, for the fields' names read out ("Water Droplets amount")
  * @param {*} opts.info the row's title (RowTitles, or a name)
+ * A field that is neither `float` nor `formatted` is a whole number: the game's 198.82 shows as the 199 it would save, and
+ * left so stays 198.82.
  * A `formatted` field shows a big number short ("1.2M") and takes one typed that way; left as shown, it keeps the
  * game's exact value. A `toDraft` field shows a value its own way (a node's -1 as a blank box); left so, it keeps that
  * value, and anything typed in it saves as usual. A `quiet` field is a value that only supports the line's main one: a
@@ -213,7 +215,13 @@ export const ValueTableRow = ({
             return read().catch(() => next);
         });
     const row = EditableFieldsRow({
-        fields: fields.map(({ key, valueState, formatted, toDraft }) => ({ key, valueState, formatted, toDraft })),
+        fields: fields.map(({ key, valueState, formatted, toDraft, float }) => ({
+            key,
+            valueState,
+            formatted,
+            toDraft,
+            whole: !float && !formatted,
+        })),
         normalize: (drafts) => {
             const next = {};
             for (const field of fields) {

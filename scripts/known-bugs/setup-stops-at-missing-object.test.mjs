@@ -14,6 +14,7 @@ async function startInjector(setupResult) {
         },
         Page: {
             loadEventFired: (handler) => (onPageLoad = handler),
+            frameNavigated() {},
             reload: async () => {},
         },
     });
