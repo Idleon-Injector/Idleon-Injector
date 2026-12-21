@@ -275,8 +275,12 @@ function explain(error) {
  * connections; the game connection; and in web mode the browser connection that lets the game reach the menu.
  */
 async function letGo() {
-    // ponytail: 2 s cap each, as a game or browser that stopped answering may never confirm the close.
-    const capped = (closing) => Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 2000))]);
+    // ponytail: 2 s cap each, as a game or browser that stopped answering may never confirm the close. One that fails
+    // is only logged: Try again waits for this, and closeGame checks for itself that the game is gone.
+    const capped = (closing) =>
+        Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 2000))]).catch((error) =>
+            log.debug("Couldn't let go of everything at the stop:", error)
+        );
     gameClient?.removeAllListeners("disconnect");
     if (stopApi) await capped(stopApi());
     if (menuStart) await capped(menuStart);

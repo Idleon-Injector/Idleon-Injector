@@ -325,7 +325,7 @@ function stopped(t, { choices, closes }) {
         page.emit("navigated", { frame: { id: "main" } });
         page.emit("load"); // no cheats: the stop screen
     });
-    return { order, screens };
+    return { order, screens, client };
 }
 
 test("Try again lets go of the game, closes it, and only then starts the new copy", async (t) => {
@@ -341,6 +341,14 @@ test("Try again lets go of the game, closes it, and only then starts the new cop
         "new copy",
     ]);
     assert.deepEqual(screens, ["The cheats didn't load. Press Enter to try again. The game restarts."]);
+});
+
+test("a connection that fails to close doesn't stop Try again", async (t) => {
+    const { order, client } = stopped(t, { choices: ["retry"], closes: [true] });
+    client.close = async () => {
+        throw new Error("already gone");
+    };
+    await until(() => order.includes("new copy"), "the new copy");
 });
 
 test("a game that won't close: no second one starts, the screen says so, and Enter tries once more", async (t) => {
