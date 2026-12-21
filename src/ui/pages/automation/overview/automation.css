@@ -157,6 +157,10 @@
     }
 
     .viewport .automation-rows .automation-row .value-cell__label,
+    /* The switches stand on the names' lines here, so the head doesn't name them: "On" would sit over nothing. */
+    .viewport .automation-rows .value-head .value-cells > .column--switch:last-child {
+        display: none;
+    }
     .viewport .automation-rows .automation-pick .value-cells > .value-cell:last-child .value-cell__label {
         display: none;
     }
