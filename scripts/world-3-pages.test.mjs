@@ -6,7 +6,7 @@ import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
-await loadUi(router);
+const { store } = await loadUi(router);
 const gga = game.gga;
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 
@@ -735,6 +735,19 @@ const minibossRows = (root) =>
         (row) => byClass(row, "dn-skull-opener").length && !classes(row).includes("dn-mob-row")
     );
 
+// A click is heard by the change log first, as in the menu: it decides whether a save offers a row Undo.
+const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
+const clicks = globalThis.document.createElement("div");
+startChangeLog(store.app, clicks);
+const pressed = (node) => {
+    clicks.listeners.pointerdown({ target: node });
+    return click(node);
+};
+const undoOn = (row) => byClass(row, "save-state__undo").some((button) => !isHidden(button));
+// The fake page has no closest(): a skull option answers for the pick it sits in, as in the menu.
+const inPick = (option) =>
+    Object.assign(option, { closest: (selector) => (selector.includes(".pick-in-place") ? {} : null) });
+
 test("Death Note: a miniboss's skull follows its own steps, and every miniboss has its slot", async () => {
     setMinibosses([0, 99, 100, 1_000_000]);
     try {
@@ -752,19 +765,30 @@ test("Death Note: a miniboss's skull follows its own steps, and every miniboss h
             ["None0", "Normal100", "Copper250", "Iron1K", "Gold5K", "Platinum25K", "Dementia100K", "Lava1M"]
         );
         // Up: saves at once, said by the row.
-        await pickSkull(rows[0], "3");
+        click(skullOpener(rows[0]));
+        await pressed(inPick(skullOption(rows[0], "3")));
         await until(() => gga.Ninja[105][0] === 5_000, "Gold's kills");
         // Down: asks first.
-        await pickSkull(rows[3], "0");
+        click(skullOpener(rows[3]));
+        clicks.listeners.pointerdown({ target: inPick(skullOption(rows[3], "0")) });
+        await click(skullOption(rows[3], "0"));
         await until(() => !isHidden(question(rows[3])), "the question");
         assert.equal(gga.Ninja[105][3], 1_000_000);
-        await click(buttonIn(question(rows[3]), "Lower it"));
+        await pressed(buttonIn(question(rows[3]), "Lower it"));
         await until(() => gga.Ninja[105][3] === 100, "Normal's kills");
+        // A skull is a pick from a list: picking the old one puts it back, so its save offers no row Undo (#81),
+        // asked first or not.
+        await until(() => rowSaved(rows[3]), "the lowered row saved");
+        assert.equal(undoOn(rows[3]), false);
+        assert.equal(undoOn(rows[0]), false);
         // Typing still works.
+        clicks.listeners.pointerdown({ target: root }); // the field, not a pick
         await typeAndEnter(rows[1], 250);
         assert.equal(gga.Ninja[105][1], 250);
         assert.equal(text(skull(rows[1])), "Copper");
+        assert.equal(undoOn(rows[1]), true);
     } finally {
+        clicks.listeners.pointerdown({ target: clicks });
         setMinibosses([]);
     }
 });

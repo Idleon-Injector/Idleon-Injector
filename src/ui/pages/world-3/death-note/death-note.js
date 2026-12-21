@@ -44,6 +44,7 @@ import {
 import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { announce } from "../../../components/inPlace.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { captureGesture } from "../../../services/changeLog.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -143,6 +144,7 @@ const killsFor = (id, steps) => (id === NONE ? 0 : steps[Number(id)]);
 // The skulls' pictures from the running game, each painted once at its own size, crisp at any screen scale; null
 // without them (no game, or a picture the game won't hand over): then a skull shows its name.
 const skullArt = van.state(null);
+const SKULL_WIDTH = 22;
 const loadSkullArt = async () => {
     const strip = await fetchGamePictures(
         "skull",
@@ -161,15 +163,18 @@ const loadSkullArt = async () => {
     const ratio = window.devicePixelRatio || 1;
     return strip.pictures.map((place) => {
         if (!place) return null;
+        // The Eclipse letter trails a glow 86 px to its right, which the game lays behind the mob's name; the skull is
+        // its first SKULL_WIDTH, the width of the other skulls (checked 2026-12-21).
+        const width = Math.min(place.width, SKULL_WIDTH);
         const glyph = document.createElement("canvas");
-        glyph.width = place.width;
+        glyph.width = width;
         glyph.height = place.height;
-        glyph.getContext("2d").drawImage(image, place.x, 0, place.width, place.height, 0, 0, place.width, place.height);
+        glyph.getContext("2d").drawImage(image, place.x, 0, width, place.height, 0, 0, width, place.height);
         const out = document.createElement("canvas");
-        out.width = Math.round(place.width * ratio);
+        out.width = Math.round(width * ratio);
         out.height = Math.round(place.height * ratio);
-        paintFrame(out, glyph, 0, place.width, place.height);
-        return { url: out.toDataURL("image/png"), width: place.width, height: place.height };
+        paintFrame(out, glyph, 0, width, place.height);
+        return { url: out.toDataURL("image/png"), width, height: place.height };
     });
 };
 
@@ -226,7 +231,9 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
             if (id === idOf(skull())) return undefined;
             const target = killsFor(id, steps());
             if (target >= kills()) return save(target);
-            return ask(`Lower ${name} to ${formatNumber(target)} kills?`, () => save(target));
+            // The answer saves as the pick did: a pick from a list, which offers no row Undo (#81).
+            const asPick = captureGesture();
+            return ask(`Lower ${name} to ${formatNumber(target)} kills?`, () => asPick(() => save(target)));
         },
         disabled,
         openerClass: "dn-skull-opener",
