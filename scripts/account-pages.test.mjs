@@ -1102,6 +1102,21 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
     }
 });
 
+test("levels: 0 in Main level says its lowest is 1 and saves nothing", async () => {
+    const root = await openPage("src/ui/pages/account/player/1-levels.js");
+    const main = byClass(root, "account-row").find(
+        (node) => text(byClass(node, "account-row__name")[0]) === "Main level"
+    );
+    const before = gga.Lv0[0];
+    const input = field(main);
+    input.value = "0";
+    input.listeners.input({ target: input });
+    main.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    await until(() => words(main) !== "", "the row's reason");
+    assert.equal(words(main), "Lowest is 1.");
+    assert.equal(gga.Lv0[0], before, "nothing saved");
+});
+
 test("levels: fields stay enabled while a save runs, and a second field's save waits its turn", async () => {
     const root = await openPage("src/ui/pages/account/player/1-levels.js");
     const row = (label) =>
