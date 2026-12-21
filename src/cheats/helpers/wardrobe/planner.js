@@ -455,7 +455,9 @@ export function planWardrobe(
     };
     const belowBest = (worn, best) => {
         // Not stats: the drop's star, and the stone slots left (fewer is more finished).
-        const keys = Object.keys(best).filter((key) => key !== "AwesomeStats" && key !== "Upgrade_Slots_Left");
+        const keys = Object.keys({ ...worn, ...best }).filter(
+            (key) => key !== "AwesomeStats" && key !== "Upgrade_Slots_Left"
+        );
         const stat = (from, key) => Number(from?.[key]) || 0;
         return (
             keys.some((key) => stat(worn, key) < stat(best, key)) &&
@@ -491,28 +493,31 @@ export function planWardrobe(
     };
 }
 
+/** Golden food by the game's own type: the FoodG ones, and Golden Peanut (PeanutG) and Butter Bar too. */
+export const isGoldenFood = (definitions, id) => definitions[id]?.h.Type === "GOLDEN_FOOD";
+
 /** The stack sizes a loadout's food gets: golden food keeps the largest golden stack seen, other food the capacity. */
-export function foodStackLimits(attributes, capacity, goldenMaximum = 0) {
+export function foodStackLimits(attributes, definitions, capacity, goldenMaximum = 0) {
     planFoodStacks(attributes, 0);
     if (!Number.isSafeInteger(capacity) || capacity < 0 || !Number.isSafeInteger(goldenMaximum) || goldenMaximum < 0)
         throw new Error("Invalid food capacity.");
     let golden = Math.max(capacity, goldenMaximum);
     for (let slot = 0; slot < Number(attributes.FoodSlotsOwned); slot++) {
-        if (/^FoodG[0-9]+$/.test(attributes.EquipmentOrder[2][slot]))
+        if (isGoldenFood(definitions, attributes.EquipmentOrder[2][slot]))
             golden = Math.max(golden, Number(attributes.EquipmentQuantity[2][slot]));
     }
     return { golden, regular: capacity };
 }
 
 /** After a loadout landed and the stats were worked out again: each equipped food stack set to its limit. */
-export function foodStackWrites(attributes, limits) {
+export function foodStackWrites(attributes, definitions, limits) {
     const writes = [];
     for (let slot = 0; slot < Number(attributes.FoodSlotsOwned); slot++) {
         const id = attributes.EquipmentOrder[2][slot];
         if (id !== "Blank")
             writes.push({
                 path: `EquipmentQuantity[2][${slot}]`,
-                value: /^FoodG[0-9]+$/.test(id) ? limits.golden : limits.regular,
+                value: isGoldenFood(definitions, id) ? limits.golden : limits.regular,
             });
     }
     return writes;

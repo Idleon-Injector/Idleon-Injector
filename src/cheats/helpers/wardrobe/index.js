@@ -10,7 +10,14 @@ import { parsePath } from "../../utils/pathResolver.js";
 import { characterInPlay, craftingBonuses, perfectEquippedWrites, perfectFoodWrites } from "./perfect.js";
 import { equippedSpecialRolls } from "./special.js";
 import { equipmentWorld } from "./stones.js";
-import { planWardrobe, keychainRoll, foodStackLimits, foodStackWrites, WARDROBE_PARTS } from "./planner.js";
+import {
+    planWardrobe,
+    keychainRoll,
+    foodStackLimits,
+    foodStackWrites,
+    isGoldenFood,
+    WARDROBE_PARTS,
+} from "./planner.js";
 import { wardrobeClass, wardrobeGroup, wardrobePresets, primaryStats } from "./presets.js";
 import { compareReadings, readComparedStats, wardrobeActivity } from "./compare.js";
 
@@ -93,7 +100,7 @@ export function wardrobeStatus({ goldenFood = {} } = {}) {
         baseClass,
         world: equipmentWorld(gga),
         prayerCheat: Boolean(cheatState.w3.prayer),
-        foodLimits: foodStackLimits(gga, foodCapacity(), recorded(goldenFood, character)),
+        foodLimits: foodStackLimits(gga, itemDefs, foodCapacity(), recorded(goldenFood, character)),
         presets: wardrobePresets
             .filter((p) => p.classes.includes(baseClass) && (!p.classIds || p.classIds.includes(characterClass)))
             .map((p) => ({
@@ -117,7 +124,12 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts } = {}) {
     const plan = createPlan(loadout, parts);
     if (!gga.DNSM.h.TotStatMAP?.h || !gga.PixelHelperActor[6].behaviors.getBehavior("ActorEvents_312")._GenINFO[45]?.h)
         throw new Error("Game stat caches are not ready. Open Cards once, close it, and try again.");
-    const foodLimits = foodStackLimits(gga, foodCapacityWith(plan.writes), recorded(goldenFood, plan.character));
+    const foodLimits = foodStackLimits(
+        gga,
+        itemDefs,
+        foodCapacityWith(plan.writes),
+        recorded(goldenFood, plan.character)
+    );
     const food = plan.sections.find((section) => section.title === "Food");
     food.quantities = food.items.map((_, slot) => {
         if (food.kept) return null;
@@ -125,7 +137,7 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts } = {}) {
         const id =
             plan.writes.find((write) => write.path === `EquipmentOrder[2][${slot}]`)?.value ||
             gga.EquipmentOrder[2][slot];
-        return id === "Blank" ? null : /^FoodG[0-9]+$/.test(id) ? foodLimits.golden : foodLimits.regular;
+        return id === "Blank" ? null : isGoldenFood(itemDefs, id) ? foodLimits.golden : foodLimits.regular;
     });
     return {
         character: plan.character,
@@ -151,15 +163,24 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts } = {}) {
 
 /**
  * What `loadout` (with only the `parts` switched on) does to the stats of the character in play, against what it wears:
- * read as worn, then with the plan put on for the reading only.
+ * read as worn, then with the plan and the food stacks Equip fills put on for the reading only.
  */
-export function wardrobeCompare({ loadout, parts } = {}) {
+export function wardrobeCompare({ loadout, goldenFood = {}, parts } = {}) {
     const character = characterInPlay();
     const plan = createPlan(loadout, parts);
     // The game's stat caches may be older than what is worn: worked out again first, as the reading with the plan is.
     recalculateWardrobe();
     const before = readComparedStats();
-    const after = withWrites(plan.writes, readComparedStats);
+    // The golden stack of what is worn now: the plan puts new food on at 1.
+    const { golden } = foodStackLimits(gga, itemDefs, 0, recorded(goldenFood, character));
+    const after = withWrites(plan.writes, () =>
+        plan.parts.food && plan.changes
+            ? withWrites(
+                  foodStackWrites(gga, itemDefs, foodStackLimits(gga, itemDefs, foodCapacity(), golden)),
+                  readComparedStats
+              )
+            : readComparedStats()
+    );
     return { character, changes: plan.changes, ...compareReadings(before, after, wardrobeActivity()) };
 }
 
@@ -169,8 +190,8 @@ export function wardrobeCompare({ loadout, parts } = {}) {
  */
 export function wardrobeFood({ goldenMaximum = 0, character } = {}) {
     characterInPlay(character);
-    const limits = foodStackLimits(gga, foodCapacity(), goldenMaximum);
-    return { limits, writes: foodStackWrites(gga, limits) };
+    const limits = foodStackLimits(gga, itemDefs, foodCapacity(), goldenMaximum);
+    return { limits, writes: foodStackWrites(gga, itemDefs, limits) };
 }
 
 /** Work out the stats of the character in play again after a loadout or Perfect Equipped changed its gear. */
@@ -196,7 +217,7 @@ export function wardrobePerfectFood({ character } = {}) {
 
 /**
  * The loadout the character in play wears, as a saved loadout. It keeps no rolls: applying it keeps an item still
- * worn as it is and builds any other one new.
+ * worn as it is (a masterclass one below the best roll is raised to it) and builds any other one new.
  */
 export function captureWardrobe(a = gga, lists = cList) {
     const player = a.GetPlayersUsernames.indexOf(a.UserInfo[0]);

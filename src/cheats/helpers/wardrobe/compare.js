@@ -10,7 +10,7 @@ const spelunk = (name) => () => events(579)._customBlock_Spelunk(name, 0, 0);
 const arcane = (name) => () => events(579)._customBlock_ArcaneType(name, 0, 0);
 const compass = (name, arg = 0) => events(579)._customBlock_Windwalker(name, arg, 0);
 
-/** [group (the picker's, wardrobeGroup), label, read, classes it applies to (all when absent)] */
+/** [group (the picker's, wardrobeGroup), label, read, classes it applies to (all when absent), unit (after the value)] */
 const STATS = [
     ["Skilling", "Mining efficiency", skill("MiningEfficiency")],
     ["Skilling", "Mining EXP", skill("MiningEXPmulti")],
@@ -29,7 +29,19 @@ const STATS = [
     ["Combat & farming", "Damage", () => events(12)._customBlock_DamageDealed("Max")],
     ["Combat & farming", "Class EXP", () => events(12)._customBlock_ExpMulti(0)],
     ["Combat & farming", "Drop rate", () => events(12)._customBlock_TotalStats("Drop_Rarity")],
-    ["Combat & farming", "Crystal mob chance", () => events(12)._customBlock_ArbitraryCode("CrystalSpawn")],
+    [
+        "Combat & farming",
+        "Crystal mob chance",
+        // As the game rolls and shows it: a percentage, never over its cap.
+        () =>
+            100 *
+            Math.min(
+                events(12)._customBlock_ArbitraryCode("CrystalSpawnCAP"),
+                events(12)._customBlock_ArbitraryCode("CrystalSpawn")
+            ),
+        null,
+        "%",
+    ],
     ["Masterclass", "Arcane damage", arcane("Arcane_DMG"), [40]],
     ["Masterclass", "Tachyons", arcane("ExtraTachyon"), [40]],
     [
@@ -121,7 +133,7 @@ export function readComparedStats() {
     const activity = wardrobeActivity();
     return {
         stats: STATS.filter(([, , , classes]) => !classes || classes.includes(characterClass)).map(
-            ([group, label, read]) => ({ group, label, value: number(read) })
+            ([group, label, read, , unit]) => ({ group, label, value: number(read), ...(unit ? { unit } : {}) })
         ),
         hour: perHour(activity),
     };
@@ -132,6 +144,7 @@ export function compareReadings(before, after, activity) {
     const stats = before.stats.map((stat, index) => ({
         group: stat.group,
         label: stat.label,
+        ...(stat.unit ? { unit: stat.unit } : {}),
         before: stat.value,
         after: after.stats[index]?.value ?? null,
     }));
