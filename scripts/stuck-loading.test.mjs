@@ -24,9 +24,10 @@ async function fakeBrowser(t) {
         );
     });
     const connected = [];
+    const closed = [];
     const sockets = new WebSocketServer({ server }).on("connection", (ws, req) => {
         connected.push(req.url);
-        ws.on("close", () => connected.splice(connected.indexOf(req.url), 1, `${req.url} closed`));
+        ws.on("close", () => closed.push(req.url));
         ws.on("message", (data) => ws.send(JSON.stringify({ id: JSON.parse(data).id, result: {} })));
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -37,7 +38,7 @@ async function fakeBrowser(t) {
         server.closeAllConnections();
         server.close();
     });
-    return { port, connected, game: `${base}/devtools/page/game` };
+    return { port, connected, closed, game: `${base}/devtools/page/game` };
 }
 
 function loadIntercept(readFile = async () => "") {
@@ -73,7 +74,8 @@ test("a setup that fails after connecting lets go of the game, so Try again's co
         throw new Error("cheats.js can't be read");
     });
     await assert.rejects(setupIntercept(browser.game, {}, [], {}, browser.port), /can't be read/);
-    await until(() => browser.connected[0] === "/devtools/page/game closed", "the connection to close");
+    await until(() => browser.closed.length === 1, "the connection to close");
+    assert.deepEqual(browser.connected, ["/devtools/page/game"]);
 });
 
 /** main.js with a game page whose cheats are missing until `page.cheats` is set; returns its log, the page's events to
