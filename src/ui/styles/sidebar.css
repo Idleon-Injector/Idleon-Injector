@@ -337,6 +337,16 @@
 .system-support-button__icon {
     display: none;
 }
+/* The account check found a break in the save (#411): the update dot's colour, still, after the word; on the rail's
+   speech bubble, its corner. */
+.support-broken-dot {
+    width: 7px;
+    height: 7px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--c-danger);
+    flex: 0 0 auto;
+}
 .sidebar-foot .system-support-button.is-on {
     color: #ffffff;
     background: var(--c-here);
@@ -459,6 +469,16 @@
 .sidebar-collapsed .system-support-button__icon svg {
     width: 18px;
     height: 18px;
+}
+.sidebar-collapsed .sidebar-foot .system-support-button {
+    position: relative;
+}
+.sidebar-collapsed .support-broken-dot {
+    position: absolute;
+    top: 6px;
+    right: calc(50% - 13px);
+    margin: 0;
+    box-shadow: 0 0 0 2px var(--c-sidebar-bg);
 }
 .sidebar-collapsed .system-support-button__word {
     position: absolute;

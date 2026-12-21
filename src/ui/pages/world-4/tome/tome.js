@@ -181,9 +181,7 @@ const gameValueOf = (editor, value) => {
 
 const writeEditableValue = async (editor, nextValue) => {
     const writeValue = gameValueOf(editor, nextValue);
-    if (writeValue === null) {
-        throw new Error(`Invalid Tome write value for ${editor.path}`);
-    }
+    if (writeValue === null) throw new Error(`Can't be ${nextValue}.`);
     await writeVerified(editor.path, writeValue);
     // What the record shows for it: a Set all that went past a cap shows the cap, as the game does.
     return typeof editor.normalize === "function" ? editor.normalize(nextValue) : nextValue;

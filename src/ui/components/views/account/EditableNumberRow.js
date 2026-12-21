@@ -117,6 +117,7 @@ export const EditableNumberRow = ({
         normalize,
         write,
         format: formatCommittedValue,
+        whole: inputMode === "int",
         disabled: () => Boolean(resolveValue(disabled)) || Boolean(resolveValue(inputDisabled)),
     });
 

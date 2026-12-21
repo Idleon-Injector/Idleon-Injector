@@ -6,7 +6,8 @@
  * writes it to disk (src/modules/saveCopies.js). readSave() gives the server the save as it is now, for a compare.
  */
 
-import { gga } from "./globals.js";
+import { behavior, cList, gga, itemDefs } from "./globals.js";
+import { cheatConfig } from "./state.js";
 import { buildPath } from "../utils/traverse.js";
 
 // What the game's cloud save (_customBlock_CloudSAVE) reads with getGameAttribute, minus its scratch values (DNSM,
@@ -62,32 +63,107 @@ const AMOUNT_KEYS = new Set(["ItemQuantity", "ChestQuantity", "EquipmentQuantity
 const GAPS_BY_DESIGN = new Set(["Holes"]);
 // A check lists this many problems; the rest are only counted.
 const PROBLEMS_SHOWN = 60;
+// The scenes the game treats as having no player (helpers/wardrobe/perfect.js has the same two).
+const NO_PLAYER_SCENES = new Set(["PlayerSelect", "PlayerSwap"]);
+// Worn, these mark the account (the game's check at play start, game version 145).
+const DEV_ITEMS = ["EquipmentCape1", "EquipmentWeapons2", "Trophy4", "TestObj5", "TestObj16"];
+
+// The slots an amount sits in, by the list it's in: the list of what each slot holds, and the slot's kind.
+const SLOTS = { ItemQuantity: ["InventoryOrder", "inventory"], ChestQuantity: ["ChestOrder", "chest"] };
+const EQUIPMENT_ROWS = ["equipment", "tool", "food"];
+const STAMP_LETTERS = "ABC";
 
 /**
- * The help report's check (#411): broken values in the saved keys only, read live (a save copy turns NaN and Infinity
- * into null). Values the game works out again each frame are left out: players zeroed those, and they came back.
- * Paths only, never values, besides the one number a hand rule names. The server swaps the names for "Character N".
- * A run of neighbours with the same problem (every vial at 20, a row of NaNs) is one problem: "CauldronInfo[4][0…86]",
- * with its `count`.
- * @returns {{ gameVersion: any, character: string, players: string[], guild: any, problems: Array<{ path: string, what: string, limit: string, count: number }>, total: number }}
+ * Where a problem is, as the Support page says it (#411): the slot, vial, stamp or account option, with the game's own
+ * name for it (raw, as the game writes it); null where there is no such place (the page names the system). A run
+ * ("ItemQuantity[1…3]") is the places `n` to `to`, without a name. Another character's value says whose.
+ * @returns {{ kind: string, n: number, to?: number, name?: string, tab?: number, owner?: string } | null}
+ */
+const placeOf = (path) => {
+    const [, owner, rest] = /^(?:PlayerDATABASE\.h\.(\w+)\.h\.)?(.*)$/.exec(path);
+    const from = owner ? gga.PlayerDATABASE.h[owner]?.h : gga;
+    const at = (pattern) => pattern.exec(rest)?.slice(1);
+    const run = (first, last) => ({ n: Number(first) + 1, ...(last && { to: Number(last) + 1 }) });
+    const item = (code, last) => (!last && code && code !== "Blank" ? { name: itemDefs[code]?.h.displayName } : {});
+    let place = null;
+    let found;
+    if ((found = at(/^(ItemQuantity|ChestQuantity)\[(\d+)(?:…(\d+))?\]$/))) {
+        const [list, kind] = SLOTS[found[0]];
+        place = { kind, ...run(found[1], found[2]), ...item(from?.[list]?.[found[1]], found[2]) };
+    } else if ((found = at(/^EquipmentQuantity\[(\d)\]\[(\d+)(?:…(\d+))?\]$/)) && EQUIPMENT_ROWS[found[0]]) {
+        const code = from?.EquipmentOrder?.[found[0]]?.[found[1]];
+        place = { kind: EQUIPMENT_ROWS[found[0]], ...run(found[1], found[2]), ...item(code, found[2]) };
+    } else if ((found = at(/^CauldronInfo\[4\]\[(\d+)(?:…(\d+))?\]$/))) {
+        const name = !found[1] && cList.AlchemyDescription[4]?.[found[0]]?.[0];
+        place = { kind: "vial", ...run(found[0], found[1]), ...(name && { name }) };
+    } else if ((found = at(/^StampLevel\[([012])\]\[(\d+)(?:…(\d+))?\]$/))) {
+        const code = `Stamp${STAMP_LETTERS[found[0]]}${Number(found[1]) + 1}`;
+        place = { kind: "stamp", tab: Number(found[0]), ...run(found[1], found[2]), ...item(code, found[2]) };
+    } else if ((found = at(/^OptionsListAccount\[(\d+)\]$/))) place = { kind: "option", n: Number(found[0]) };
+    return place && { ...place, ...(owner && { owner }) };
+};
+
+/**
+ * The shadowban (#411): null when the flag is clear, or the game's reasons that still hold (it sets the flag again
+ * for them). The flag is OptionsListAccount[26], 0 when clear. The unban cheat makes it read 0 and the cloud save
+ * writes that 0, so with unban on there is no shadowban to show.
+ */
+const shadowban = () => {
+    if (cheatConfig.unban || !gga.OptionsListAccount[26]) return null;
+    const stats = gga.PersonalValuesMap?.h?.StatList ?? [];
+    const worn = gga.EquipmentOrder?.[0] ?? [];
+    const why = [
+        gga.Lv0?.[0] > 2999 && "Level over 2999",
+        gga.GemsOwned > 1e6 && "Over 1,000,000 gems",
+        [1, 2, 3].some((i) => stats[i] > 1e9) && "A stat over 1,000,000,000",
+        DEV_ITEMS.some((item) => worn.includes(item)) && "A dev item worn",
+    ].filter(Boolean);
+    return { why };
+};
+
+/**
+ * The account check (#411), for the Support page and the help report: broken values in the saved keys only, read live
+ * (a save copy turns NaN and Infinity into null). Values the game works out again each frame are left out: players
+ * zeroed those, and they came back. Paths only, never values, besides the one number a hand rule names. The server
+ * swaps the names for "Character N" in the report. A run of neighbours with the same problem (every vial at 20, a row of
+ * NaNs) is one problem: "CauldronInfo[4][0…86]", with its `count`.
+ * A problem the page can fix by itself carries `fix`: the writes for writeGamePaths, each guarded by the broken value
+ * (`expect`). Only single values of the character in play or the account: NaN and Infinity become 0, an item amount's
+ * fraction is rounded down (to 1 at least: the slot still holds the item), a vial over 13 becomes 13. Another
+ * character's values (in PlayerDATABASE) are only saved while that character plays, so they get no fix here.
+ * @returns {{ gameVersion: any, character: string, players: string[], guild: any, inPlay: boolean, shadowban: { why: string[] } | null, problems: Array<{ path: string, what: string, limit: string, count: number, fix?: Array<{ path: string, value: number, expect: number }> }>, total: number }}
  */
 export function checkSave() {
     const problems = [];
     let total = 0;
-    const add = (path, what, limit = "") => {
+    const add = (path, what, limit = "", fix = null) => {
         total++;
+        // A plain path (words and indexes) outside PlayerDATABASE is one the game's path writer reaches and saves.
+        const write = fix && !path.startsWith("PlayerDATABASE") && /^\w+(\.\w+|\[\d+\])*$/.test(path);
+        const entry = write && { path: `gga.${path}`, ...fix };
         const [, list, index] = /^(.*)\[(\d+)\]$/.exec(path) ?? [];
         const last = problems[problems.length - 1];
-        if (list && last?.list === list && last.what === what && last.limit === limit && last.to === index - 1) {
+        if (
+            list &&
+            last?.list === list &&
+            last.what === what &&
+            last.limit === limit &&
+            last.to === index - 1 &&
+            !last.fix === !entry
+        ) {
             last.to++;
             last.count++;
             last.path = `${list}[${last.from}…${last.to}]`;
+            if (entry) last.fix.push(entry);
         } else if (problems.length < PROBLEMS_SHOWN)
             problems.push({
                 path,
                 what,
                 limit,
                 count: 1,
+                ...(entry && { fix: [entry] }),
+                // Another character's value with a fix: the fix shows while that character plays.
+                ...(fix && !entry && path.startsWith("PlayerDATABASE.h.") && { switchTo: path.split(".")[2] }),
                 ...(list && { list, from: Number(index), to: Number(index) }),
             });
     };
@@ -97,10 +173,13 @@ export function checkSave() {
     const visited = new Set();
     const walk = (node, keys, amount, gaps) => {
         if (typeof node === "number") {
-            if (Number.isNaN(node)) add(buildPath(keys), "is NaN");
-            else if (!Number.isFinite(node)) add(buildPath(keys), `is ${node}`);
+            if (Number.isNaN(node)) add(buildPath(keys), "is NaN", "", { value: 0, expect: node });
+            else if (!Number.isFinite(node)) add(buildPath(keys), `is ${node}`, "", { value: 0, expect: node });
             else if (amount && !Number.isInteger(node))
-                add(buildPath(keys), "has a fraction", "Item amounts are whole");
+                add(buildPath(keys), "has a fraction", "Item amounts are whole", {
+                    value: Math.max(1, Math.floor(node)),
+                    expect: node,
+                });
             return;
         }
         if (!node || typeof node !== "object" || visited.has(node)) return;
@@ -146,14 +225,29 @@ export function checkSave() {
         if (key === "FarmCrop" && Array.isArray(value)) add(key, "is a list", "Should be a map");
         // The game crowns a vial at 13 and stops its upgrades there (N.js: 13 <= CauldronInfo[4][i]).
         if (key === "CauldronInfo" && Array.isArray(value?.[4]))
-            value[4].forEach((level, i) => level > 13 && add(`${key}[4][${i}]`, `is ${level}`, "Vials go up to 13"));
+            value[4].forEach(
+                (level, i) =>
+                    Number.isFinite(level) &&
+                    level > 13 &&
+                    add(`${key}[4][${i}]`, `is ${level}`, "Vials go up to 13", { value: 13, expect: level })
+            );
     }
     return {
         gameVersion: gga.OptionsListAccount[241],
         character: gga.UserInfo[0],
         players: [...gga.GetPlayersUsernames],
         guild: gga.OptionsListAccount[37],
-        problems: problems.map(({ path, what, limit, count }) => ({ path, what, limit, count })),
+        inPlay: gga.GetPlayersUsernames.includes(inPlay) && !NO_PLAYER_SCENES.has(behavior.getCurrentSceneName()),
+        shadowban: shadowban(),
+        problems: problems.map(({ path, what, limit, count, fix, switchTo }) => ({
+            path,
+            place: placeOf(path),
+            what,
+            limit,
+            count,
+            ...(fix && { fix }),
+            ...(switchTo && { switchTo }),
+        })),
         total,
     };
 }

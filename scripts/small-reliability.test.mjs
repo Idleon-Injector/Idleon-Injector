@@ -32,7 +32,7 @@ test("a failed promise nobody waited for is logged and the injector keeps runnin
     const logger = captureLogger();
     const client = Object.assign(new EventEmitter(), {
         Runtime: { evaluate: async () => ({ result: { value: true } }) },
-        Page: { loadEventFired() {}, reload: async () => {} },
+        Page: { loadEventFired() {}, frameNavigated() {}, reload: async () => {} },
     });
     loadCommonJs("src/main.js", {
         "./modules/config/configManager": {

@@ -1,4 +1,4 @@
-// The menu search finds Account Options' slots "Everywhere", by the names the page shows, and opens the page searched
+// The menu search finds Account Options' slots, by the names the page shows, and opens the page searched
 // for the picked slot.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -79,8 +79,10 @@ globalThis.document.querySelector ??= () => null;
 store.app.config = { cheatConfig: {} };
 // The page's slot list, as the search's first use loads it (the fake server doesn't serve files).
 store.data.accountSchema = SCHEMA;
-const { MenuSearch } = await importRepo("src/ui/components/MenuSearch.js");
+const { MenuSearch, MENU_WAIT_MS } = await importRepo("src/ui/components/MenuSearch.js");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// Typing, then the pause the menu's search waits for.
+const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS + 20));
 const find = (node, match) => (match(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, match)));
 const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
 const bar = MenuSearch();
@@ -93,10 +95,10 @@ const key = async (name) => {
     field.listeners.keydown({ key: name, preventDefault() {}, stopPropagation() {} });
     await settle();
 };
-const type = async (value) => {
+const type = async (value, wait = pause) => {
     field.value = value;
     field.listeners.input({ target: field });
-    await settle();
+    await wait();
 };
 const picked = () =>
     find(bar, (node) => node.attributes?.role === "option" && node.attributes["aria-selected"] === "true").map(text)[0];
@@ -125,17 +127,27 @@ test("the bar shows the slots in an Account Options group; the keys walk to them
     assert.equal(store.app.activeTab, "account-options-tab", "Account Options opens");
     assert.equal(blurs, 0, "a pick from the keyboard keeps focus in the field");
     assert.equal(pickedSlot.val, 1, "the picked slot shows even with Hide AI guesses on");
-    assert.equal(field.attributes.value, "#1 Storage Chest - Quick Tap", "with This page searched for the slot");
+    assert.equal(field.attributes.value, "#1 Storage Chest - Quick Tap", "with the page searched for the slot");
     assert.equal(find(bar, (node) => node.attributes?.role === "option").length, 0, "the results close");
 });
 
-test("picking a slot while Account Options is open searches it there", async () => {
-    // The fake DOM has no rows, so the bar searches everywhere here, as it does with Everywhere picked.
-    await type("talent points");
+test("picking a slot while Account Options is open searches it there, even with Enter before the pause", async () => {
+    // The fake DOM has no rows, so the bar shows the menu's list here. Enter comes before the menu's search waited.
+    await type("talent points", settle);
     await key("Enter");
     await settle();
     assert.equal(store.app.activeTab, "account-options-tab");
     assert.match(field.attributes.value, /^#\d+ Talent Points/, "the first slot that matches, searched on the page");
+});
+
+test("slots that load after the typing show without another key", async () => {
+    store.data.accountSchema = {};
+    await type("quick tap");
+    assert.equal(find(bar, (node) => node.attributes?.role === "option").length, 0, "no slots yet");
+    store.data.accountSchema = SCHEMA;
+    await settle();
+    assert.ok(find(bar, (node) => node.attributes?.role === "option").length > 0, "the slots show once loaded");
+    await type("", settle);
 });
 
 test("with Hide AI guesses on, the page keeps a guessed slot the search picked, until the switch is flipped", async () => {

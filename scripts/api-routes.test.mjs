@@ -41,6 +41,7 @@ test("API setup retains every endpoint and does not evaluate the game during reg
     assert.deepEqual(
         actual.sort(),
         [
+            "GET /api/account-check",
             "GET /api/app-info",
             "GET /api/changes",
             "GET /api/cheat-states",
@@ -52,11 +53,13 @@ test("API setup retains every endpoint and does not evaluate the game during reg
             "GET /api/game/pet-frames",
             "GET /api/game/pet-picture",
             "GET /api/game/bundle-picture",
+            "GET /api/game/pictures",
             "GET /api/heartbeat",
             "GET /api/save-copies",
             "GET /api/search/keys",
             "GET /api/support-report",
             "GET /api/update/check",
+            "POST /api/account-check/fix",
             "POST /api/changes",
             "POST /api/changes/undone",
             "POST /api/config-history/undo",
@@ -296,6 +299,54 @@ test("pack pictures come from the game as PNG bytes, one at a time, and are 404 
         ["getBundlePicture", "bun_b"],
         ["getBundlePicture", "bun_c"],
         ["getBundlePicture", null],
+    ]);
+    assert.equal(overlap, false);
+});
+
+test("small pictures come from the game in strips, one ask at a time; only a known kind and plain names reach it", async () => {
+    const router = new TinyRouter();
+    const calls = [];
+    let running = 0;
+    let overlap = false;
+    const strip = { png: "data:image/png;base64,c3RyaXA=", pictures: [{ x: 0, width: 28, height: 36 }, null] };
+    setupGameRoutes(router, {
+        callHelper: async (name, args) => {
+            calls.push([name, ...args]);
+            overlap ||= running > 0;
+            running++;
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            running--;
+            if (args[1][0] === "Closed") throw new Error("game closed");
+            if (args[1][0] === "Old") return { error: { text: "ReferenceError: getGamePictures is not defined" } };
+            return { value: args[1][0] === "A0" ? strip : null };
+        },
+    });
+    const get = (url) => request(router, "GET", url);
+    const forty = Array.from({ length: 40 }, (_, i) => `A${i}`).join(",");
+    const answers = await Promise.all([
+        get("/api/game/pictures?kind=card&names=A0,ZZ9"),
+        get("/api/game/pictures?kind=card-frame&names=2,3"),
+        get("/api/game/pictures?kind=card&names=Closed"),
+        get("/api/game/pictures?kind=card&names=Old"),
+        get(`/api/game/pictures?kind=card&names=A0,${forty}`), // 41 names
+        get("/api/game/pictures?kind=card&names=..%2Fx"),
+        get("/api/game/pictures?kind=card&names=A0,"),
+        get("/api/game/pictures?kind=card"),
+        get("/api/game/pictures?kind=item&names=A0"),
+        get("/api/game/pictures?kind=toString&names=A0"),
+        get("/api/game/pictures?names=A0"),
+    ]);
+    assert.deepEqual(answers[0].body, strip);
+    // Everything else answers null (200, so the browser logs no error) and the page shows the rows without pictures.
+    assert.deepEqual(
+        answers.slice(1).map((answer) => [answer.statusCode, answer.body]),
+        Array(10).fill([200, null])
+    );
+    assert.deepEqual(calls, [
+        ["getGamePictures", "card", ["A0", "ZZ9"]],
+        ["getGamePictures", "card-frame", ["2", "3"]],
+        ["getGamePictures", "card", ["Closed"]],
+        ["getGamePictures", "card", ["Old"]],
     ]);
     assert.equal(overlap, false);
 });
