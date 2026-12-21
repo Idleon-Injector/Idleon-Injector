@@ -204,7 +204,8 @@ function restoreWrites(groups, select) {
 }
 
 // <ISO time with - for :>_<character>[~<label>].json.gz, e.g. 2026-11-20T01-02-03-456Z_Luumii.json.gz. The label
-// (base64url JSON) marks the copies a restore makes: { kind: "before" } or { kind: "restored", from, what }.
+// (base64url JSON) marks the copies a restore makes, { kind: "before" } or { kind: "restored", from, what }, and the
+// one a fix on the Support page makes first, { kind: "fix" }.
 const FILE = /^(\d{4}-\d\d-\d\dT\d\d)-(\d\d)-(\d\d)-(\d{3}Z)_(\w+?)(?:~([\w-]+))?\.json\.gz$/;
 
 /**

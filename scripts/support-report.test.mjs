@@ -176,10 +176,10 @@ test("a save key the last copy doesn't hold isn't listed as changed", async (t) 
         readSave: JSON.stringify(now),
     };
     let handler;
-    const app = { get: (route, fn) => (handler = fn) };
+    const app = { get: (route, fn) => route === "/api/support-report" && (handler = fn), post: () => {} };
     const gameBridge = { callHelper: async (name) => ({ value: helpers[name] }) };
     const config = { saveCopiesDir: dir, injectorConfig: {}, startupCheats: [], cheatConfig: {}, defaultConfig: {} };
-    setupSupportRoutes(app, gameBridge, config, []);
+    t.after(setupSupportRoutes(app, gameBridge, config, []).stop);
     let body;
     await handler({}, { json: (value) => (body = value), status: () => ({ json: (value) => (body = value) }) });
     assert.match(body.text, /## Changed since the last cloud save \(1, saved [^)]+\)\nTasks \(1 value\)$/);
@@ -259,7 +259,7 @@ test("a removed problem line counts all the values it stood for", () => {
     assert.match(text, new RegExp(`… ${600 - listed * 10} more`));
 });
 
-test("after the game closes, names from the last readable report are still taken out, or the free text stays out", async () => {
+test("after the game closes, names from the last readable report are still taken out, or the free text stays out", async (t) => {
     const { setupSupportRoutes } = require("../src/modules/server/routes/support");
     report.noteCommand("chng PlayerDATABASE.h.Bobby");
     report.noteGameError("TypeError at Bobby");
@@ -271,7 +271,10 @@ test("after the game closes, names from the last readable report are still taken
     };
     const config = { injectorConfig: {}, startupCheats: [], cheatConfig: {}, defaultConfig: {} };
     const handlers = [];
-    for (let i = 0; i < 2; i++) setupSupportRoutes({ get: (route, fn) => handlers.push(fn) }, gameBridge, config, []);
+    for (let i = 0; i < 2; i++) {
+        const app = { get: (route, fn) => route === "/api/support-report" && handlers.push(fn), post: () => {} };
+        t.after(setupSupportRoutes(app, gameBridge, config, []).stop);
+    }
     const ask = async (handler) => {
         let body;
         await handler({}, { json: (value) => (body = value), status: () => ({ json: (value) => (body = value) }) });

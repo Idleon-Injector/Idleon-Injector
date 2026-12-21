@@ -47,6 +47,9 @@ const EXAMPLES = {
     // The fake install has no config copies yet.
     "/config-history": ["GET"],
     "/support-report": ["GET"],
+    "/account-check": ["GET"],
+    // Planned on another character than the one in play: nothing is written.
+    "/account-check/fix": ["POST", { path: "Research[8][29]", character: "Nobody" }, 409],
     "/config-history/undo": ["POST", { id: "2026-11-20T00-00-00-000Z" }, 400],
     "/changes": ["GET"],
     "/changes/undone": ["POST", { id: "no-such-action", indexes: [0] }, 404],

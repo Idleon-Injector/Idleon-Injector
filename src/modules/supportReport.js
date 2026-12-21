@@ -124,6 +124,10 @@ function buildReport(data) {
         data.target === "web" ? "Web" : "Steam",
         game?.gameVersion !== undefined && game?.gameVersion !== null ? `Game version ${game.gameVersion}` : null,
         game && !game.error ? (at < 0 ? "No character in play" : `Character ${at + 1} of ${players.length}`) : null,
+        // The same quiet line the Support page shows (#411).
+        game?.shadowban
+            ? `Shadowban on${game.shadowban.why.length ? ` (${game.shadowban.why.join(", ")})` : ""}`
+            : null,
     ].filter(Boolean);
 
     const problems = game?.error

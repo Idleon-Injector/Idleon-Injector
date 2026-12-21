@@ -623,3 +623,20 @@ export async function markChangesUndone(id, indexes) {
 export async function fetchSupportReport() {
     return _request("/support-report", {}, { timeoutMs: 30000 });
 }
+
+/** The account check (#411): `{ check }`, what checkSave found in the save now. */
+export async function fetchAccountCheck() {
+    return _request("/account-check", {}, { timeoutMs: 30000 });
+}
+
+/**
+ * Fix one problem the check offers a fix for, on the character the page showed: `{ ok, before, check }`, `before`
+ * being the "Before fix" save copy (null when it was gone already). Rejects with the reason.
+ */
+export async function fixAccountProblem(path, character) {
+    return _request(
+        "/account-check/fix",
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, character }) },
+        { timeoutMs: 30000 }
+    );
+}

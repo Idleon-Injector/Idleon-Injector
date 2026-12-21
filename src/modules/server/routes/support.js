@@ -1,12 +1,19 @@
 const os = require("os");
+const { isDeepStrictEqual } = require("util");
 const { version } = require("../../../../package.json");
 const { getDeepDiff } = require("../../utils/helpers");
 const { getRuntimePath } = require("../../utils/runtimePaths");
-const { diffSave, listCopies, readCopy } = require("../../saveCopies");
+const { diffSave, listCopies, readCopy, writeCopy } = require("../../saveCopies");
+const { normalizeReadValue, writeGamePaths } = require("./game");
+const { setSaveBroken } = require("../wsServer");
+const { track } = require("../../shutdown");
 const { buildReport, cheatsOn, commandsRun, gameErrors, settingNames } = require("../../supportReport");
 const { createLogger } = require("../../utils/logger");
 
 const log = createLogger("Support");
+
+// Until a character is in play the save isn't all there, so the check at start asks this often until one is.
+const START_CHECK_MS = 10 * 1000;
 
 // The Windows (or Mac, Linux) user name, so the report can take it out; os.userInfo throws for a user without a name.
 const userName = () => {
@@ -19,11 +26,14 @@ const userName = () => {
 
 /**
  * The help report (#411), built fresh on each Copy report: the game's check of its save, the injector's own lists, and
- * the save keys changed since the newest save copy. A part that can't be read says why in its place.
+ * the save keys changed since the newest save copy. A part that can't be read says why in its place. Also the account
+ * check the Support page shows, and its Fix buttons; the check runs by itself once a character is in play, so the
+ * sidebar can mark Support when the save has a break.
  * @param {object} app - TinyRouter
  * @param {object} gameBridge
  * @param {object} config - the live config (cheatConfig, defaultConfig, startupCheats, injectorConfig, saveCopiesDir)
  * @param {Array<object>} changes - the History change log (routes/changes.js)
+ * @returns {{ stop: () => void }}
  */
 function setupSupportRoutes(app, gameBridge, config, changes) {
     const dir = config.saveCopiesDir ?? getRuntimePath("save-copies");
@@ -56,10 +66,79 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
     // The names the last readable check gave, so a report made after the game closed still takes them out.
     let known = null;
 
+    /** The account check now; every UI hears whether it found a break. */
+    const checkNow = async () => {
+        const check = await helper("checkSave");
+        known = { players: check.players, guild: check.guild };
+        void setSaveBroken(check.total > 0);
+        return check;
+    };
+
+    const startCheck = setInterval(async () => {
+        const check = await checkNow().catch(() => null);
+        if (check?.inPlay) clearInterval(startCheck);
+    }, START_CHECK_MS);
+    startCheck.unref();
+
+    /** { check } or 503 with why: the game's check of its save, for the Support page. */
+    app.get("/api/account-check", async (req, res) => {
+        try {
+            res.json({ check: await checkNow() });
+        } catch (error) {
+            res.status(503).json({ error: error.message });
+        }
+    });
+
+    /**
+     * { path, character } -> { ok, before, check, error? }: fix one problem the check offers a fix for. First a copy of
+     * the save ("Before fix", the way back from History > Save copies), then the check's writes through the game's
+     * path writer, each guarded by the broken value and read back in that same call, on the character the page showed
+     * only. `check` is the save's check after it. One fix runs at a time.
+     */
+    async function fix(req, res) {
+        const { path, character } = await req.json();
+        if (typeof path !== "string" || !path || typeof character !== "string") {
+            return res.status(400).json({ error: "path and character must be strings" });
+        }
+        const check = await checkNow();
+        if (check.character !== character) return res.status(409).json({ error: "Character changed. Refresh." });
+        const problem = check.problems.find((p) => p.path === path);
+        // Gone already: the game or another window fixed it.
+        if (!problem) return res.json({ ok: true, before: null, check });
+        if (!problem.fix) return res.status(400).json({ error: "This one has no fix." });
+
+        const before = await track(writeCopy(dir, Date.now(), await helper("readSave"), { kind: "fix" }));
+        let written;
+        try {
+            written = await writeGamePaths(gameBridge, problem.fix, character);
+        } catch (error) {
+            if (error.refused) return res.status(409).json({ error: error.message, before });
+            throw error;
+        }
+        const landed = problem.fix.filter((write, i) => {
+            const wrote = written.results?.[i];
+            return wrote?.ok && isDeepStrictEqual(normalizeReadValue(wrote.value), write.value);
+        }).length;
+        log.info(`Fixed ${landed} of ${problem.fix.length} values at ${path}`);
+        const after = await checkNow().catch(() => null);
+        if (landed < problem.fix.length) return res.status(500).json({ error: "Couldn't fix. Try again.", before });
+        res.json({ ok: true, before, check: after });
+    }
+    let fixing = Promise.resolve();
+    app.post("/api/account-check/fix", async (req, res) => {
+        const turn = fixing.then(() => fix(req, res));
+        fixing = turn.catch(() => {});
+        try {
+            await turn;
+        } catch (error) {
+            log.error("Error in /api/account-check/fix:", error);
+            res.status(500).json({ error: error.message });
+        }
+    });
+
     app.get("/api/support-report", async (req, res) => {
         try {
-            const game = await helper("checkSave").catch((error) => ({ error: error.message }));
-            if (!game.error) known = { players: game.players, guild: game.guild };
+            const game = await checkNow().catch((error) => ({ error: error.message }));
             const states = await helper("cheatStateList").catch((error) => ({ error: error.message }));
             const saveKeys = game.error
                 ? { none: "Couldn't read the save." }
@@ -94,6 +173,8 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
             res.status(500).json({ error: error.message });
         }
     });
+
+    return { stop: () => clearInterval(startCheck) };
 }
 
 module.exports = { setupSupportRoutes };
