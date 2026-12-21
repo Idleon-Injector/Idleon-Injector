@@ -1,10 +1,11 @@
 /**
  * Clicker automations: while "automation orion", "automation poppy" or "automation tarpit" is on, its switched-on
- * upgrades are bought every second with feathers, fish or tartar fish (see helpers/automation/clickers.js).
+ * upgrades are bought every second with feathers, fish or tartar fish. Poppy and the Tar Pit also land their catches
+ * with Poppy's menu closed, and Poppy plays her shiny catch (see helpers/automation/clickers.js).
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { clickerStatus, runClicker, startClicker } from "../helpers/automation/clickers.js";
+import { clickerStatus, runClicker, startClicker, stopClicker } from "../helpers/automation/clickers.js";
 
 for (const [key, id, label] of [
     ["orion", "w1.automation.orion", "Orion"],
@@ -19,5 +20,6 @@ for (const [key, id, label] of [
         tick: runClicker(key),
         status: clickerStatus(key),
         start: startClicker(key),
+        stop: stopClicker(key),
     });
 }

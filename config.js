@@ -23,6 +23,8 @@ exports.cheatConfig = {
         summonPlayEndless: false, // Automation: Summoning Autoplay keeps playing Endless until you're out of attempts: the next wave after a win, the same one again after a loss.
         summonPlayPlacement: "smart", // Automation: where Summoning Autoplay places units. "smart": on the enemies, the nearest first; "board": every row in turn; "top" or "bottom": always that row. Gambit always plays "smart".
         summonPlayBleed: true, // Automation: Summoning Autoplay first places units only along the top lane, letting enemies hit your base until those near it could bring it to 1 HP (half in Gambit, not in Bishop), for up to 60 s, as Seeing Red raises the damage of units placed after, then plays as usual.
+        gamingLoopDelayMin: 200, // Automation: Gaming Loop's shortest pause after a press, in ms.
+        gamingLoopDelayMax: 550, // Automation: Gaming Loop's longest usual pause after a press, in ms; now and then it pauses up to 1.5 s longer.
         shops: [], // Automation: town shop items to buy, { id: "shop:item", on, stopAt }; stopAt is how many the chest should hold.
         gemshop: [], // Automation: daily and weekly gem shop items to buy with gems, { id: "2_HOUR_LANTERN", on, stopAt }; stopAt is how many per day or week, none means the game's limit.
         orion: [
@@ -84,6 +86,7 @@ exports.cheatConfig = {
         wardrobe: {
             loadouts: [], // Loadouts saved on the Wardrobe page (Account > Player > Wardrobe). The page adds and deletes them
             goldenfood: {}, // The largest golden food stack each character had, kept by the Wardrobe page so a loadout's golden food keeps that size
+            parts: {}, // The loadout parts Equip changes on the Wardrobe page (gear, tools, food, prayers, chips, cards, obols); one set to false is kept as worn
         },
         autoloot: {
             itemstochest: true, // Automatically sends looted items to the chest

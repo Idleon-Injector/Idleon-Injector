@@ -79,3 +79,66 @@
         flex: none;
     }
 }
+
+/* What Equip changes: a switch per part, in columns, so the plan under them starts on the first screen. */
+.viewport .wardrobe-parts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 32px;
+    padding: 6px 16px 10px;
+}
+
+/* The switches, the comparison and the plan are parted like the groups in them. */
+.viewport .wardrobe-parts,
+.viewport .wardrobe-comparison {
+    border-bottom: 1px solid var(--c-border);
+}
+
+.viewport .wardrobe-part {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+}
+
+.viewport .wardrobe-part__name {
+    color: var(--c-text-body);
+    font-size: 0.9375rem;
+    font-weight: 500;
+}
+
+.viewport .wardrobe-part--kept .wardrobe-part__name {
+    color: var(--c-text-muted);
+}
+
+/* The switch has no word; only why a flip wasn't saved shows there, on the line under the name when it needs it. */
+.viewport .wardrobe-part .state-switch {
+    margin-left: auto;
+}
+
+.viewport .wardrobe-part .state-switch__words {
+    min-width: 0;
+    white-space: normal;
+}
+
+@media (max-width: 760px) {
+    .viewport .wardrobe-parts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 24px;
+    }
+}
+
+/* A stat the loadout moves: its value as worn, with the loadout on, then by how much, up or down. */
+.viewport .wardrobe-compare__change {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.viewport .wardrobe-compare__change--up {
+    color: var(--c-success);
+}
+
+.viewport .wardrobe-compare__change--down {
+    color: var(--c-text-muted);
+}

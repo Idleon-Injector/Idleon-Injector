@@ -55,6 +55,7 @@ const EXAMPLES = {
     "/changes/undone": ["POST", { id: "no-such-action", indexes: [0] }, 404],
     // Pictures only come from the real game on the player's PC: the fake one has none.
     "/game/pet-frames": ["GET"],
+    "/game/mob-frames": ["GET"],
     "/game/pictures": ["GET"],
 };
 
@@ -96,6 +97,10 @@ test("reads come from the fake game's data, and what it lacks is listed", async 
 test("the fake game hands out no pet pictures, so CI and the page shots never hold one", async () => {
     assert.equal((await request(router, "GET", "/api/game/pet-picture?id=0")).statusCode, 404);
     assert.equal((await request(router, "GET", "/api/game/pet-frames?id=0")).body, null);
+    assert.equal((await request(router, "GET", "/api/game/mob-picture?key=frogG")).statusCode, 404);
+    assert.equal((await request(router, "GET", "/api/game/mob-frames?key=frogG")).body, null);
+    const skulls = await request(router, "GET", "/api/game/pictures?kind=skull&names=0,1");
+    assert.equal(skulls.body, null);
 });
 
 test("the fake game hands out no card pictures either", async () => {

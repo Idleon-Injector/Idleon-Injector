@@ -3,6 +3,55 @@ import { joinClasses, resolveValue, toNodes } from "../accountShared.js";
 
 const { div, span } = van.tags;
 
+// One observer for every row's words; a row the page drops goes with its entry (a WeakMap).
+let lineWatch = null;
+const oneLineOf = new WeakMap();
+
+/**
+ * How far down a row's save mark (✓, Undo) goes to stand level with the small line under the row's name, so they never
+ * lie over the name itself; null for a row without a small line, or whose mark is under its words already.
+ */
+const markDrop = (info) => {
+    const row = info.parentElement;
+    const mark = row.querySelector(".save-state");
+    const small = info.querySelector(".account-row__titles > :nth-child(2)")?.getBoundingClientRect();
+    if (!small?.height || !mark || mark.closest(".account-row") !== row) return null;
+    const box = mark.getBoundingClientRect();
+    if (!box.height) return null;
+    const middle = box.top + box.height / 2 - (parseFloat(row.style.getPropertyValue("--mark-drop")) || 0);
+    if (middle > info.getBoundingClientRect().bottom) return null;
+    return Math.round(small.top + Math.min(small.height, 18) / 2 - middle);
+};
+
+/**
+ * Whether a row's words take one line, for the shorter desktop row (tabbed-list.css: account-row--one-line). A row with
+ * a second line of words (a bonus and its name, a description, a note) stays as it is, also while that line is hidden,
+ * and so does one whose words wrap or stand beside a picture, or whose controls are under them (a folded row). Returns
+ * the state for the row's class; `info` is the row's account-row__info. The same watch places the save mark (markDrop).
+ */
+export const watchOneLine = (info) => {
+    lineWatch ??= new ResizeObserver((entries) => {
+        const drops = entries.map(({ target }) => markDrop(target));
+        entries.forEach(({ target }, i) => {
+            const row = target.parentElement;
+            row.toggleAttribute("data-mark-low", drops[i] !== null);
+            row.style.setProperty("--mark-drop", drops[i] === null ? "" : `${drops[i]}px`);
+        });
+        for (const { target } of entries) {
+            const height = target.getBoundingClientRect().height;
+            if (!height) continue; // hidden (another tab's): measured when it shows
+            oneLineOf.get(target).val =
+                height <= 26 &&
+                [...target.parentElement.children].every((part) => part.offsetTop < target.offsetTop + height) &&
+                !target.querySelector(".account-row__titles > :nth-child(2), .account-row__desc, .account-row__note");
+        }
+    });
+    const oneLine = van.state(false);
+    oneLineOf.set(info, oneLine);
+    lineWatch.observe(info);
+    return oneLine;
+};
+
 /**
  * Shared non-numeric row shell for account feature tabs.
  */
@@ -15,8 +64,10 @@ export const AccountRow = ({
     controlsClass = "",
     status = null,
     rowProps = {},
-}) =>
-    div(
+}) => {
+    const infoNode = div({ class: "account-row__info" }, ...toNodes(info));
+    const oneLine = watchOneLine(infoNode);
+    return div(
         {
             ...rowProps,
             class: () => {
@@ -25,11 +76,12 @@ export const AccountRow = ({
                     "account-row",
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     resolvedStatus === "success" ? "account-row--success" : "",
-                    resolvedStatus === "error" ? "account-row--error" : ""
+                    resolvedStatus === "error" ? "account-row--error" : "",
+                    oneLine.val && "account-row--one-line"
                 );
             },
         },
-        div({ class: "account-row__info" }, ...toNodes(info)),
+        infoNode,
         badge !== null
             ? span(
                   {
@@ -55,6 +107,7 @@ export const AccountRow = ({
               )
             : null
     );
+};
 
 /**
  * A row's label when the thing has a bonus: what it does first, the line a player scans for ("Base HP"), then its name,

@@ -26,6 +26,13 @@
     flex: 1 1 auto;
     padding: 0 6px;
 }
+/* On a phone the row slides instead (tabbed-list.css), so they keep a phone's usual room. */
+@media (max-width: 760px) {
+    .viewport .settings-list .tabbed-list .tabbed-list__tab {
+        flex: 1 0 auto;
+        padding: 0 12px;
+    }
+}
 
 /*
  * A row: the name takes the line; the value's controls end at its right edge. Where the line has no room for both (the

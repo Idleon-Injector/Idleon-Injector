@@ -36,7 +36,7 @@ back. How is in the files under Change log and Undo below.
 | Save copies                       | [saveCopies.js](../src/modules/saveCopies.js), [core/saveCopy.js](../src/cheats/core/saveCopy.js)                                                         |
 | Config history                    | [configCopies.js](../src/modules/configCopies.js), [routes](../src/modules/server/routes/configHistory.js)                                                |
 | Change log and Undo               | [changeLog.js](../src/ui/services/changeLog.js), [undo.js](../src/ui/components/views/account/undo.js), [routes](../src/modules/server/routes/changes.js) |
-| Console interaction               | [cliInterface.js](../src/modules/cli/cliInterface.js)                                                                                                     |
+| Console interaction               | [cliInterface.js](../src/modules/cli/cliInterface.js), [board.js](../src/modules/cli/board.js) (the status board at the top of the window)                |
 | Command registration and state    | [cheats/core](../src/cheats/core/)                                                                                                                        |
 | Commands and game hooks           | [cheats/cheats](../src/cheats/cheats/), [hooks](../src/cheats/hooks/)                                                                                     |
 | UI views and shared components    | [views](../src/ui/components/views/), [components](../src/ui/components/)                                                                                 |

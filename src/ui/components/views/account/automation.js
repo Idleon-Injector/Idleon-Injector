@@ -762,7 +762,8 @@ const Cell = (name, kind, ...content) =>
 const cellsBefore = (at) => Array.from({ length: at }, () => span({ class: "value-cell value-cell--empty" }));
 
 // The number field of a useQueuedField row, as a cell of the list; the steppers move it by 1, within 0 to `max`. Its
-// save state is the row's (QueuedSaveState), at the row's end.
+// save state is the row's (QueuedSaveState), at the row's end. `named`: the column head doesn't say its name, so it shows
+// its own where the list folds.
 const QueuedField = ({
     field,
     draft,
@@ -773,6 +774,7 @@ const QueuedField = ({
     mode = "int",
     min = 0,
     max = Infinity,
+    named = false,
 }) => {
     const step = (delta) => () => {
         let current;
@@ -788,7 +790,11 @@ const QueuedField = ({
     return div(
         {
             class: () =>
-                `value-cell column--field account-field-metric ${saveStateClass(field.status.val, field.save.undo)}`,
+                joinClasses(
+                    "value-cell column--field account-field-metric",
+                    named && "value-cell--named",
+                    saveStateClass(field.status.val, field.save.undo)
+                ),
             ...field.save.handlers,
         },
         span({ class: "value-cell__label" }, title),
@@ -903,7 +909,8 @@ export const ValuesRow = ({ name, detail = null, values, action = null }) =>
  * state, whose writes take turns in the order the player made them (a stop-at, then the switch, reach the game in that
  * order), so what it shows is the newest one's outcome. `label` names the item for screen readers when `name` alone
  * doesn't (a kitchen's "Speed" under its kitchen's heading, say). A `stopAtTitle` of null leaves the stop-at out (a
- * list built with automationColumns' `stopAt: null`); `verb` is what the switch does, for screen readers ("Buy"). A
+ * list built with automationColumns' `stopAt: null`); `stopAtNamed` says it isn't the column's own name (the Gem shop's
+ * "Per day" under "Amount"), so a folded row shows it; `verb` is what the switch does, for screen readers ("Buy"). A
  * null in `selects` leaves that pick's column empty, for an item without that pick.
  */
 export const PickRow = ({
@@ -917,6 +924,7 @@ export const PickRow = ({
     selects = [],
     save = false,
     stopAtTitle = "Stop at",
+    stopAtNamed = false,
     placeholder = "No limit",
     verb = "Buy",
 }) => {
@@ -998,6 +1006,7 @@ export const PickRow = ({
                           draft: item.draft,
                           parse: parseStopAt,
                           title: stopAtTitle,
+                          named: stopAtNamed,
                           ariaLabel: `${label} ${stopAtTitle.toLowerCase()}`,
                           placeholder,
                       }),
@@ -1062,6 +1071,7 @@ export const SettingRow = ({
                     draft,
                     parse,
                     title,
+                    named: true,
                     ariaLabel: `${name} ${title.toLowerCase()}`,
                     placeholder: empty ?? "",
                     mode,

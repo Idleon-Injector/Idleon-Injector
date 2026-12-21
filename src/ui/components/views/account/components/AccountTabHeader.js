@@ -1,6 +1,6 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
-import { toNodes } from "../accountShared.js";
+import { joinClasses, toNodes } from "../accountShared.js";
 import { buildingSystem } from "../../../../menu/menuModel.js";
 
 const { button, div, h3, p, span } = van.tags;
@@ -35,6 +35,35 @@ export const AutomationLink = ({ page, tab = null }) =>
     );
 
 /**
+ * The page's description. On a narrow window (600px and under, _account-pages.css) it folds to its first line, and More
+ * opens the rest; More shows only when the line cuts the words off.
+ */
+const Description = (description) => {
+    const open = van.state(false);
+    const cut = van.state(false);
+    const desc = p(
+        { class: () => joinClasses("account-tab-header__desc", open.val && "is-open") },
+        description,
+        button(
+            {
+                type: "button",
+                class: "account-tab-header__more",
+                hidden: () => !cut.val,
+                "aria-expanded": () => String(open.val),
+                onclick: () => (open.val = !open.val),
+            },
+            () => (open.val ? "Less" : "More")
+        )
+    );
+    // Measured whenever its box changes: the window's width, its words, and the fold itself opening or closing.
+    new ResizeObserver(() => {
+        if (!window.matchMedia("(max-width: 600px)").matches) open.val = false;
+        if (!open.val) cut.val = desc.scrollHeight > desc.clientHeight + 2;
+    }).observe(desc);
+    return desc;
+};
+
+/**
  * Shared header shell for account tabs. `total` (an `AmountLeft`) sits beside the title, then `automation` (the
  * AutomationLink's { page, tab }) on a page whose automation moved to the Automation section. A system with a drawing
  * (the sidebar's) shows it before the title, so the page and its entry in the list read as one place.
@@ -65,7 +94,7 @@ export const AccountTabHeader = ({
                       automation ? AutomationLink(automation) : null
                   )
                 : h3({ class: "account-tab-header__title" }, title),
-            description ? p({ class: "account-tab-header__desc" }, description) : null
+            description ? Description(description) : null
         ),
         actions
             ? wrapActions
