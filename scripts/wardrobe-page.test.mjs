@@ -1227,3 +1227,33 @@ test("a loadout that changes only some parts shows the other switches off and lo
     }
     assert.deepEqual(state("cards"), [true, false]);
 });
+
+test("Equip waits for a part switch still saving, so it never replaces a part shown as kept", async () => {
+    await settle();
+    const cards = () => elements(page).find((node) => node.attributes["aria-label"] === "Equip changes cards");
+    // The question is open when the switch is flipped, and answered before the switch's save is back.
+    await click(button(page, "Apply"));
+    const writes = log.filter((entry) => entry === "write-many").length;
+    cards().listeners.change({ target: { checked: false } });
+    byClass(page, "tabbed-list__yes")[0].listeners.click({ preventDefault() {} });
+    await until(async () => (await wardrobeConfig()).parts?.cards === false, "the switch's save");
+    await settle();
+    assert.equal(log.filter((entry) => entry === "write-many").length, writes, "nothing was equipped");
+    cards().listeners.change({ target: { checked: true } });
+    await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
+    await settle();
+});
+
+test("a part switch that worked clears an old failure from the tray's line", async () => {
+    await settle();
+    const cards = () => elements(page).find((node) => node.attributes["aria-label"] === "Equip changes cards");
+    const line = () => text(byClass(page, "tabbed-list__tools-label")[0]);
+    failPreviews = 1;
+    pick(page, "rare-drops");
+    await until(() => /The game didn't answer/i.test(line()), "the failure said");
+    cards().listeners.change({ target: { checked: false } });
+    await until(() => /changes \d+ slots/.test(line()), "the plan said again");
+    cards().listeners.change({ target: { checked: true } });
+    await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
+    await settle();
+});

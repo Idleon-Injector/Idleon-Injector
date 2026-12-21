@@ -161,9 +161,12 @@ const WardrobePage = () => {
     // The parts Equip changes: a part set to false is kept as worn.
     const parts = van.state({});
     let goldenFood = {};
+    // Part switches whose save is still on its way: Equip waits for them, so it never changes a part shown off.
+    const flips = van.state(0);
 
     const busy = () =>
         loading.val ||
+        flips.val > 0 ||
         [applyWrite, deleteWrite, saveWrite, perfectWrite].some(({ status: state }) => state.val === "loading");
     const fitsClass = (loadout) =>
         loadout.classes?.includes(status.val?.baseClass) &&
@@ -274,7 +277,7 @@ const WardrobePage = () => {
     const showComparison = async (run) => {
         try {
             const value = await readComputed("wardrobe", "compare", [
-                { loadout: savedLoadout() ?? selected.val, parts: parts.val },
+                { loadout: savedLoadout() ?? selected.val, goldenFood, parts: parts.val },
             ]);
             if (run === previewRun) comparison.val = value;
         } catch {
@@ -359,6 +362,11 @@ const WardrobePage = () => {
                 loadoutSaid.clear();
                 const shown = preview.val;
                 if (!shown) return { cancelled: true };
+                // Its question was open while a part was flipped: the plan asked about isn't the one the switches show.
+                if (flips.val > 0) {
+                    loadoutSaid.say("refused", "Still saving a switch. Equip again.");
+                    return { cancelled: true };
+                }
                 const asked = selected.val;
                 const run = previewRun;
                 const plan = await planFor();
@@ -601,9 +609,12 @@ const WardrobePage = () => {
                         checked: changes,
                         words: ["", ""],
                         name: `Equip changes ${words}`,
-                        disabled: () => loading.val || !status.val || !allowed(part),
+                        // Locked while Equip runs too: its plan already has the parts it changes.
+                        disabled: () =>
+                            loading.val || !status.val || !allowed(part) || applyWrite.status.val === "loading",
                         ownStatus: true,
                         onFlip: async (next) => {
+                            flips.val++;
                             try {
                                 await persist((wardrobe) => ({
                                     ...wardrobe,
@@ -611,7 +622,10 @@ const WardrobePage = () => {
                                 }));
                             } catch (caught) {
                                 return { ok: false, error: caught };
+                            } finally {
+                                flips.val--;
                             }
+                            loadoutSaid.clear();
                             void showPreview();
                             return { ok: true };
                         },
@@ -645,13 +659,13 @@ const WardrobePage = () => {
         });
 
     // A stat the loadout moves: its value as worn, with the loadout on, and by how much.
-    const compareRow = ({ label, before, after }) =>
+    const compareRow = ({ label, before, after, unit = "" }) =>
         AccountRow({
             rowClass: "wardrobe-slot wardrobe-compare",
             info: span({ class: "account-row__name" }, label),
             controls: span(
                 { class: "wardrobe-slot__item" },
-                `${formatNumber(before)} → ${formatNumber(after)} `,
+                `${formatNumber(before)}${unit} → ${formatNumber(after)}${unit} `,
                 span(
                     {
                         class:
