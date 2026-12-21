@@ -1252,6 +1252,47 @@ test("outposts: a slot pick whose answer is lost shows what the game holds, not 
     }
 });
 
+// #191 for the type, saved with its links in one write: a pick the game took isn't said as failed. Review of #557.
+test("outposts: a type pick whose answer is lost, or whose support totals can't go, isn't said as failed", async () => {
+    const before = copy(gga.RoyalMaps[1]);
+    const { pane } = await openOutposts();
+    const outpost = opened(outpostRow(pane, "Grassy Path"));
+    const line = lineIn(outpost, "Type");
+    const realFetch = globalThis.fetch;
+    const fail = (error) =>
+        new Response(JSON.stringify({ error }), { status: 500, headers: { "content-type": "application/json" } });
+    let lose = "/gga/write-many";
+    globalThis.fetch = async (url, options) => {
+        const response = await realFetch(url, options);
+        return String(url).endsWith(lose) ? fail("the connection dropped") : response;
+    };
+    const ended = () => /account-row--(success|error)/.test(attr(line, "class"));
+    try {
+        click(stepNamed(line, "Resource Depot"));
+        await until(ended, "the lost answer's save to end");
+        assert.match(attr(line, "class"), /account-row--success/);
+        assert.deepEqual(
+            [gga.RoyalMaps[1][10], gga.RoyalMaps[1][8], gga.RoyalMaps[1][9]],
+            [0, -1, -1],
+            "the game took it"
+        );
+        assert.equal(picked(line), "Resource Depot");
+        assert.doesNotMatch(says(outpost), /not saved/);
+
+        lose = "/gga/delete";
+        await until(() => !ended(), "the ✓ to fade");
+        click(stepNamed(line, "Savage"));
+        await until(ended, "the failed delete's save to end");
+        assert.match(attr(line, "class"), /account-row--success/);
+        assert.equal(gga.RoyalMaps[1][10], 2);
+        assert.equal(picked(line), "Savage");
+        assert.doesNotMatch(says(outpost), /not saved/);
+    } finally {
+        globalThis.fetch = realFetch;
+        gga.RoyalMaps[1] = before;
+    }
+});
+
 // Review of #239 round 4: a slot picked while a lower Barracks locks it is refused, not written past the lock.
 test("outposts: a slot picked while the Barracks goes down stays locked", async () => {
     const before = copy(gga.RoyalMaps[1]);
@@ -1621,25 +1662,27 @@ test("outposts: an older type pick that fails after a newer one saved says nothi
     let release;
     const gate = new Promise((resolve) => (release = resolve));
     let first = true;
-    // The older pick's write was refused: its save ends in the same turn, with no more requests.
-    let refused = false;
+    // Each pick's save ends dropping the game's support totals: the newer one's first, then the refused older one's.
+    let drops = 0;
     globalThis.fetch = async (url, options) => {
         const body = String(options?.body ?? "");
         if (String(url).endsWith("/gga/write-many") && body.includes("RoyalMaps[1][10]") && first) {
             first = false;
             await gate;
-            refused = true;
             return new Response(JSON.stringify({ error: "the game refused" }), { status: 500 });
         }
-        return realFetch(url, options);
+        const response = await realFetch(url, options);
+        if (String(url).endsWith("/gga/delete")) drops++;
+        return response;
     };
     try {
         click(stepNamed(line, "Resource Depot"));
         await tick();
         click(stepNamed(line, "Savage"));
-        await until(() => gga.RoyalMaps[1][10] === 2, "the newer pick to save");
+        await until(() => drops === 1, "the newer pick's save to end");
+        assert.equal(gga.RoyalMaps[1][10], 2, "the newer pick saved");
         release();
-        await until(() => refused, "the older pick's write to be refused");
+        await until(() => drops === 2, "the older pick's save to end");
         await tick();
         assert.doesNotMatch(attr(line, "class"), /account-row--error/, "the line isn't shown failed");
         assert.doesNotMatch(says(outpost), /not saved/, "the older failure isn't said");
