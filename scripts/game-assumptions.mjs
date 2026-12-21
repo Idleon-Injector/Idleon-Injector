@@ -139,6 +139,14 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        // The card screen draws CardsBorder + the card's level (tier + 1); the page shows tier 1 to 6 in frames 2 to 7.
+        where: "src/ui/pages/account/cards/cards.js (FRAMES)",
+        what: "card tier frames in the game's files (CardsBorder<n>.png)",
+        actual: (game) =>
+            sorted(new Set([...game.matchAll(/assets%2Fdata%2FCardsBorder(\d+)\.png/g)].map((m) => m[1]))),
+        expected: ["1", "2", "3", "4", "5", "6", "7"],
+    },
+    {
         where: "src/cheats/helpers/wardrobe/presets.js (cardSet)",
         what: "preset card sets missing from cList.CardSets",
         actual: (game, src) => {

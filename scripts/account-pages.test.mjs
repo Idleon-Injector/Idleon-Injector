@@ -249,6 +249,141 @@ test("card regions: a region the game puts in shifts no names, and one the page 
     }
 });
 
+// Card pictures come from the player's running game; the fake game has none, so every row is as it was.
+const cardBox = (row) => byClass(row, "card-picture")[0];
+const cardArt = (row) => byClass(row, "card-picture__art")[0];
+const shownBox = (row) => cardBox(row) && !cardBox(row).attributes.hidden;
+
+test("card pictures: without pictures from the game no row shows a box, so none shows a broken picture", async () => {
+    const root = await openPage(CARDS);
+    const asked = requests.filter((entry) => entry.includes("/game/pictures"));
+    assert.ok(asked.length > 0, "it asked the game");
+    const rows = byClass(root, "card-row");
+    assert.ok(rows.length > 0);
+    assert.equal(rows.filter(shownBox).length, 0);
+});
+
+// Stand-ins for the game's strips and the browser's canvas, so a test can read what a row painted: each strip's "PNG"
+// names its pictures, and a canvas's data URL lists the pictures drawn into it, in order (a lightened blank card ends
+// in "light"). The pictures stay in the page's memory for the menu's session: these tests come after the other card
+// tests.
+const strips = new Map();
+const standInPictures = () => {
+    const realCreate = globalThis.document.createElement;
+    const realImage = globalThis.Image;
+    const realHelper = game.page.getGamePictures;
+    game.page.getGamePictures = (kind, names) => {
+        const png = `data:image/png;base64,${Buffer.from(`${kind}:${names.join(",")}`).toString("base64")}`;
+        strips.set(png, { kind, names });
+        // The game has no picture of card Q9.
+        return { png, pictures: names.map((name, i) => (name === "Q9" ? null : { x: i * 10, width: 10, height: 10 })) };
+    };
+    globalThis.Image = class {
+        decode() {
+            return Promise.resolve();
+        }
+    };
+    globalThis.document.createElement = (name) => {
+        const node = realCreate(name);
+        if (name !== "canvas") return node;
+        node.drawn = [];
+        node.getContext = () => ({
+            drawImage: (source, sx) =>
+                node.drawn.push(
+                    ...(source.drawn ??
+                        (() => {
+                            const { kind, names } = strips.get(source.src);
+                            return [`${kind}:${names[sx / 10]}`];
+                        })())
+                ),
+            getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+            putImageData: () => node.drawn.push("light"),
+            clearRect: () => {},
+        });
+        node.toDataURL = () => `painted:${node.drawn.join("+")}`;
+        return node;
+    };
+    return () => {
+        globalThis.document.createElement = realCreate;
+        globalThis.Image = realImage;
+        game.page.getGamePictures = realHelper;
+    };
+};
+
+test("card pictures: the card in its tier's frame, the blank card at 0, and a tier pick changes only the picture", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 37; // tier 2 (6, 21, 46, ... for a base of 5)
+    cards.mob1 = 0;
+    const restore = standInPictures();
+    try {
+        const root = await openPage(CARDS);
+        const [first, second] = byClass(root, "card-row");
+        const art = (row) => String(cardArt(row).attributes.src);
+        await until(() => art(first).startsWith("painted:"), "the first card's picture");
+        assert.equal(art(first), "painted:card:A0+card-frame:3", "card A0 in tier 2's frame (CardsBorder3)");
+        assert.equal(art(second), "painted:card:Blank+light", "none owned: the blank card, lightened, no frame");
+        assert.ok(shownBox(first) && shownBox(second));
+        assert.equal(cardArt(first).attributes.alt, "", "the name says it, so the picture stays quiet for readers");
+
+        const tier = (row, n) =>
+            elements(row).find((node) => node.nodeName === "button" && text(node).trim() === String(n));
+        const [box, picture] = [cardBox(first), cardArt(first)];
+        for (const n of [1, 6, 3]) {
+            await press(tier(first, n));
+            await until(() => art(first) === `painted:card:A0+card-frame:${n + 1}`, `tier ${n}'s frame`);
+        }
+        assert.ok(
+            cardBox(first) === box && cardArt(first) === picture,
+            "the same picture, painted again: the row keeps its place"
+        );
+        // Typed amounts (the row still shows the tier pick's ✓, so wait for the picture).
+        await saveRow(first, 0);
+        await until(() => art(first) === "painted:card:Blank+light", "down to 0: the blank card");
+        assert.equal(cards.mob0, 0);
+        await saveRow(first, 5);
+        await until(() => art(first) === "painted:card:A0", "owned, below tier 1: the card without a frame");
+    } finally {
+        restore();
+    }
+});
+
+test("card pictures: All to puts every card of the region in its new frame", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 0;
+    cards.mob1 = 0;
+    const restore = standInPictures();
+    try {
+        const root = await openPage(CARDS);
+        const rows = byClass(root, "card-row").slice(0, 2);
+        const arts = () => rows.map((row) => String(cardArt(row).attributes.src));
+        await until(() => arts().every((src) => src.startsWith("painted:")), "the pictures");
+        await press(allTo(root, 4));
+        await until(() => cards.mob0 > 0 && cards.mob1 > 0, "All to 4");
+        assert.deepEqual(arts(), ["painted:card:A0+card-frame:5", "painted:card:A1+card-frame:5"]);
+    } finally {
+        restore();
+    }
+});
+
+test("card pictures: a card the game has no picture of shows no box; the others keep theirs", async () => {
+    const lists = gga.CustomLists.h;
+    const stuff = lists.CardStuff;
+    lists.CardStuff = structuredClone(stuff);
+    lists.CardStuff[0][1][1] = "Q9";
+    gga.Cards[0].h.mob1 = 50;
+    const restore = standInPictures();
+    try {
+        const root = await openPage(CARDS);
+        const [first, second] = byClass(root, "card-row");
+        await until(() => String(cardArt(first).attributes.src).startsWith("painted:"), "the first picture");
+        await until(() => !shownBox(second), "the box without a picture to go");
+        assert.ok(shownBox(first));
+    } finally {
+        restore();
+        lists.CardStuff = stuff;
+    }
+});
+
 const BUNDLES = "src/ui/pages/account/bundles/bundles.js";
 // A bundle is a switch: on is owned. A flip buys it (on) or marks it not received (off).
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");

@@ -9,8 +9,8 @@
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readCList, readGgaEntries } from "../../../services/api.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { fetchGamePictures, gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { AllToTool } from "../../../components/views/account/BulkActionBar.js";
@@ -32,7 +32,7 @@ import { StepPicker } from "../../../components/views/account/components/StepPic
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 
-const { div, span } = van.tags;
+const { div, span, img } = van.tags;
 
 const CARD_PATH = "Cards[0].h";
 const TIER_MULTIPLIERS = [1, 3, 5, 16, 459, 14645];
@@ -70,17 +70,120 @@ const nextTierLine = (amount, thresholds) => {
     return `${tier ? "Next tier" : "Tier 1"} at ${next.toLocaleString("en-US")}`;
 };
 
-// A card: its name, how far the next tier is, its amount, and its tier as a step picker that sets the amount.
-const CardRow = ({ card, valueState }) =>
+/*
+ * Card pictures, from the player's running game (never saved anywhere): the card inside the frame the game's card
+ * screen gives its tier (CardsBorder2 for tier 1 up to CardsBorder7 for tier 6, no frame below tier 1), so the stars
+ * read from the picture. A card the account has none of shows the game's blank card.
+ */
+const FRAMES = TIERS.map((tier) => String(tier.value + 1));
+// The frame pictures' size in the game: the card (28x36) sits at its top left, the frame's line on the card's edge.
+const FRAME_WIDTH = 31;
+const FRAME_HEIGHT = 43;
+// The most pictures the game puts in one strip (see getGamePictures).
+const STRIP = 40;
+const NOTHING = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+// The game's pictures by "kind:name": { image, x, width, height } in a strip, null for none, undefined while asked.
+// Kept while the menu is open; a picture that came back null is asked again on the next load.
+const art = new Map();
+// Ticks as pictures come in, so the rows paint them.
+const artReady = van.state(0);
+
+/** Asks the game for the pictures not asked yet, STRIP at a time; each strip shows as soon as it's in. */
+const loadArt = async (kind, names) => {
+    const wanted = [...new Set(names)].filter((name) => !art.has(`${kind}:${name}`));
+    wanted.forEach((name) => art.set(`${kind}:${name}`, undefined));
+    for (let at = 0; at < wanted.length; at += STRIP) {
+        const batch = wanted.slice(at, at + STRIP);
+        const strip = await fetchGamePictures(kind, batch).catch(() => null);
+        let image = null;
+        if (strip?.png) {
+            image = new Image();
+            image.src = strip.png;
+            await image.decode().catch(() => (image = null));
+        }
+        batch.forEach((name, i) => {
+            const place = image && strip.pictures?.[i];
+            art.set(`${kind}:${name}`, place ? { image, ...place } : null);
+        });
+        artReady.val++;
+    }
+};
+
+const painted = new Map();
+/**
+ * A card, and its frame when it has one, as an image URL at the box's size: put together at the game's size, then
+ * drawn as the pets page draws its pets (paintFrame), crisp at any screen scale. NOTHING while a picture is on its way.
+ */
+const paintCard = (cardKey, frameKey) => {
+    const card = art.get(cardKey);
+    const frame = frameKey ? art.get(frameKey) : null;
+    if (!card || (frameKey && !frame)) return NOTHING;
+    const ratio = window.devicePixelRatio || 1;
+    const key = `${cardKey}|${frameKey}|${ratio}`;
+    if (painted.has(key)) return painted.get(key);
+    const base = document.createElement("canvas");
+    base.width = FRAME_WIDTH;
+    base.height = FRAME_HEIGHT;
+    const pen = base.getContext("2d");
+    pen.drawImage(card.image, card.x, 0, card.width, card.height, 0, 0, card.width, card.height);
+    // The blank card is see-through black, drawn for the game's light card screen: on that light it's a grey card,
+    // which stays plain on the menu's dark rows.
+    if (cardKey === "card:Blank") {
+        const shown = pen.getImageData(0, 0, card.width, card.height);
+        for (let i = 0; i < shown.data.length; i += 4) {
+            const alpha = shown.data[i + 3] / 255;
+            if (!alpha) continue;
+            for (let c = 0; c < 3; c++) shown.data[i + c] = Math.round(shown.data[i + c] * alpha + 255 * (1 - alpha));
+            shown.data[i + 3] = 255;
+        }
+        pen.putImageData(shown, 0, 0);
+    }
+    if (frame) pen.drawImage(frame.image, frame.x, 0, frame.width, frame.height, 0, 0, frame.width, frame.height);
+    // The box's art is 40x56 (cards.css).
+    const out = document.createElement("canvas");
+    out.width = Math.round(40 * ratio);
+    out.height = Math.round(56 * ratio);
+    paintFrame(out, base, 0, base.width, base.height);
+    const url = out.toDataURL("image/png");
+    painted.set(key, url);
+    return url;
+};
+
+/**
+ * The card's picture before its name, in the pets page's 56 px box on every row. Picking a tier changes only the
+ * picture. With no pictures from the game (or none for this card) the box goes and the row is as it always was.
+ */
+const CardPicture = (card, valueState, pictures) => {
+    const shown = () => {
+        artReady.val;
+        const amount = Number(valueState.val);
+        const tier = tierOf(amount, card.thresholds);
+        return [amount > 0 ? `card:${card.picture}` : "card:Blank", tier > 0 ? `card-frame:${tier + 1}` : null];
+    };
+    return span(
+        {
+            class: "card-picture",
+            "aria-hidden": "true",
+            hidden: () => !pictures.val || shown().some((key) => key && art.get(key) === null),
+        },
+        img({ class: "card-picture__art", alt: "", src: () => paintCard(...shown()) })
+    );
+};
+
+// A card: its picture, its name, how far the next tier is, its amount, and its tier as a step picker that sets the
+// amount.
+const CardRow = ({ card, valueState, pictures }) =>
     EditableNumberRow({
         valueState,
         normalize: (rawValue) => resolveNumberInput(rawValue, { min: 0, fallback: null }),
         write: (nextValue) => writeVerified(card.path, nextValue),
-        renderInfo: () =>
+        renderInfo: () => [
+            card.picture ? CardPicture(card, valueState, pictures) : null,
             RowTitles({
                 name: card.name,
                 note: card.thresholds ? () => nextTierLine(valueState.val, card.thresholds) : null,
             }),
+        ],
         renderExtraActions: card.thresholds
             ? ({ applyValue }) =>
                   div(
@@ -119,6 +222,8 @@ const buildCardData = async (rawCards, rawCardStuff) => {
                 return {
                     monsterId,
                     baseRequirement,
+                    // Its picture's name, A0 for CardsA0.png.
+                    picture: String(definition[1] ?? ""),
                     thresholds: TIER_MULTIPLIERS.map((multiplier) => (amountRequired += baseRequirement * multiplier)),
                     amount: toInt(accountCards[monsterId] ?? 0, { min: 0 }),
                     path: `${CARD_PATH}.${monsterId}`,
@@ -169,6 +274,8 @@ const CardsTab = () => {
     const bulk = useWriteStatus();
     const amountStates = new Map();
     const parts = van.state([]);
+    // Whether the game hands card pictures over; without them (no game yet, an image it won't share) rows show no box.
+    const pictures = van.state(false);
     // A pane per part, kept: its rows keep their saves and Undo across a refresh.
     const panes = [...CARD_REGIONS, OTHER].map(({ key }) => {
         const node = div({ class: "account-page-pane" });
@@ -184,22 +291,30 @@ const CardsTab = () => {
                 ...data.regions,
                 { ...OTHER, cards: data.unresolved.map((card) => ({ ...card, name: card.monsterId })) },
             ];
+            // The frames and the blank card are asked before the rows show, so a row never gains its box later and
+            // moves; the cards' own pictures follow, a strip at a time. A picture the game didn't have is asked again.
+            art.forEach((value, key) => value === null && art.delete(key));
+            await loadArt("card-frame", FRAMES);
+            await loadArt("card", ["Blank"]);
+            pictures.val = Boolean(art.get("card:Blank")) && FRAMES.every((name) => art.get(`card-frame:${name}`));
             for (const part of read)
                 for (const card of part.cards) getOrCreateState(amountStates, card.monsterId).val = card.amount;
             for (const part of read) {
                 const pane = paneOf(part.key);
                 const signature = JSON.stringify(
-                    part.cards.map((card) => [card.monsterId, card.name, card.baseRequirement])
+                    part.cards.map((card) => [card.monsterId, card.name, card.baseRequirement, card.picture])
                 );
                 pane.reconcile(signature, () => {
                     pane.cards = part.cards.map((card) => ({
                         card,
-                        row: CardRow({ card, valueState: getOrCreateState(amountStates, card.monsterId) }),
+                        row: CardRow({ card, valueState: getOrCreateState(amountStates, card.monsterId), pictures }),
                     }));
                     return pane.cards.map(({ row }) => row);
                 });
             }
             parts.val = read;
+            const names = data.regions.flatMap((region) => region.cards.map((card) => card.picture)).filter(Boolean);
+            if (pictures.val) void loadArt("card", names);
         });
 
     // The open part's cards the tools act on: every one, or the ones the top bar's search shows.
