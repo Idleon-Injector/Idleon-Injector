@@ -18,7 +18,6 @@ import { runCheat } from "../core/registration.js";
 import { buttonBitmap, buttonImage, hovered } from "../helpers/gameButton.js";
 import { gaming } from "../helpers/automation/gaming.js";
 
-const CLASS = "scripts.ActorEvents_577";
 const LOOP = { x: 744, y: 450, width: 176, height: 20 };
 const MAX = { dx: 106, dy: 62, width: 52, height: 18 };
 
@@ -32,9 +31,12 @@ const gardenOpen = (station) =>
     station._UIinventory13On[37] === 1 &&
     station._GenINFO[57] === -1;
 
-/** Where each MAX button goes: under its upgrade's + button, wherever the squirrel's panel is (as the game places it). */
+/**
+ * Where each MAX button goes: under its upgrade's + button, wherever the squirrel's panel is (as the game places it).
+ * None over the Log Book (_GenINFO[70]): opening it hides the panel but leaves it open.
+ */
 function maxSpots(station, panelOpen = station._GenINFO[51] === 1) {
-    if (!gardenOpen(station) || !panelOpen) return [];
+    if (!gardenOpen(station) || !panelOpen || station._GenINFO[70] !== 0) return [];
     const extra = gaming("SuperBitType", 37); // 1 once Palette Luck is the panel's third upgrade
     const [x, y] = [Number(gga.GamingSprout[27][4]), Number(gga.GamingSprout[27][5])];
     const left = Math.min(394 - 166 * extra, Math.max(40, Math.round(x - 144 - 83 * extra)));
@@ -72,7 +74,7 @@ function create(station) {
     return button;
 }
 
-defineHook({ id: "w5.gamingbuttons", early: CLASS, method: "_event_2" }, function (base, g) {
+defineHook({ id: "w5.gamingbuttons", early: "scripts.ActorEvents_577", method: "_event_2" }, function (base, g) {
     let button = buttons.get(this);
     const open = gardenOpen(this);
     if (!button && !open) return base;
@@ -93,7 +95,7 @@ defineHook({ id: "w5.gamingbuttons", early: CLASS, method: "_event_2" }, functio
     return base;
 });
 
-defineHook({ id: "w5.gamingbuttons", early: CLASS, method: "_event_press" }, function (base) {
+defineHook({ id: "w5.gamingbuttons", early: "scripts.ActorEvents_577", method: "_event_press" }, function (base) {
     const button = buttons.get(this);
     if (!button) return base;
     const over = overMax(maxSpots(this));
@@ -101,7 +103,7 @@ defineHook({ id: "w5.gamingbuttons", early: CLASS, method: "_event_press" }, fun
     return base;
 });
 
-defineHook({ id: "w5.gamingbuttons", early: CLASS, method: "_event_release2" }, function (base) {
+defineHook({ id: "w5.gamingbuttons", early: "scripts.ActorEvents_577", method: "_event_release2" }, function (base) {
     const button = buttons.get(this);
     if (!button || button.armed === null) return base;
     const armed = button.armed;

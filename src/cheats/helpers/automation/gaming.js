@@ -98,6 +98,18 @@ export function trigger(station, text, method) {
 }
 
 /**
+ * Harvests the plant in plot i. The game notes a plant's species in the Log Book only on a mouse release, so this notes
+ * it first, with the release's own call ("a123", reading the species from _DN1 and one past its evolution from _DN2).
+ */
+export function harvestPlot(station, i) {
+    const plot = gga.GamingSprout[i];
+    station._DN1 = Math.max(0, Number(plot[1]) - 1);
+    station._DN2 = Math.max(1, Number(plot[3]) + 1);
+    trigger(station, "a123", "_customEvent_GardenETC");
+    trigger(station, `z${i}`, "_customEvent_GardenETC");
+}
+
+/**
  * A full garden: every plot holds a plant. Plants of a type the player locked on the Mutation tab
  * (OptionsListAccount[583 + max(0, type − 2)], the game's own slot for it, so types 1 and 2 share 583) stay, as the
  * game's own Harvest All leaves them.
@@ -107,7 +119,7 @@ function harvest(station) {
     if (!plots.every((plot) => Number(plot[1]) > 0)) return;
     plots.forEach((plot, i) => {
         if (Number(gga.OptionsListAccount[583 + Math.max(0, Number(plot[1]) - 2)]) !== 0) return;
-        trigger(station, `z${i}`, "_customEvent_GardenETC");
+        harvestPlot(station, i);
         harvested++;
     });
 }

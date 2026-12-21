@@ -9,15 +9,16 @@
  * - The squirrel ("j2") gives floor((hours × (1 + bonus%))^0.85) acorns, so it waits for 1.
  * - The sprinkler ("j0") is pressed every time round, charge or not.
  * Each import's own lock (_GenINFO[43][i], 2 to 6 s after a press) is the game's and is waited for too.
- * It waits, as a player would, while something covers the garden: an import's panel (_GenINFO[51], 1 for the squirrel's
- * acorn shop) or a right-hand tab such as Fertilizer (_GenINFO[36], -1 when none is open).
+ * It waits, as a player would, while something covers the garden: the Log Book (_GenINFO[70]), the Log Minigame
+ * (_GenINFO[53], -1 when not playing), an import's panel (_GenINFO[51], 1 for the squirrel's acorn shop) or a
+ * right-hand tab such as Fertilizer (_GenINFO[36], -1 when none is open).
  * Settings: cheatConfig.automation.gamingLoopDelayMin and gamingLoopDelayMax, in ms.
  */
 
 import { gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { inMap } from "./engine.js";
-import { gaming, openStation, trigger, unlocked } from "./gaming.js";
+import { gaming, harvestPlot, openStation, trigger, unlocked } from "./gaming.js";
 
 export const TICK = 100; // ms between ticks; the pauses count down in these
 
@@ -34,6 +35,8 @@ function openGarden() {
 
 /** What covers the open garden, so the loop waits like a player would; null when nothing does. */
 function covered(station) {
+    if (station._GenINFO[70] !== 0) return "the Log Book";
+    if (station._GenINFO[53] !== -1) return "the Log Minigame";
     if (station._GenINFO[51] !== 0) return station._GenINFO[51] === 1 ? "the acorn shop" : "an import's panel";
     if (station._GenINFO[36] !== -1) return "a tab";
     return null;
@@ -121,8 +124,7 @@ export function runGamingLoop() {
         // As the game's own Harvest All: a plot still holding a plant whose type isn't locked on the Mutation tab.
         const i = harvesting.shift();
         const type = Number(gga.GamingSprout[i][1]);
-        if (type > 0 && Number(gga.OptionsListAccount[583 + Math.max(0, type - 2)]) === 0)
-            trigger(station, `z${i}`, "_customEvent_GardenETC");
+        if (type > 0 && Number(gga.OptionsListAccount[583 + Math.max(0, type - 2)]) === 0) harvestPlot(station, i);
         if (!harvesting.length) wait = pause();
         return;
     }
