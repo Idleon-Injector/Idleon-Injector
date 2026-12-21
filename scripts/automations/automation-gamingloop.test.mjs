@@ -1,6 +1,6 @@
 // Automation › Gaming, the Gaming Loop: "automation gamingloop" presses Harvest All, the shovel, the squirrel and the
-// sprinkler in turn while the garden is open, and waits like a player while the acorn shop (or another import's panel)
-// or a right-hand tab covers the garden.
+// sprinkler in turn while the garden is open, notes what it harvests in the Log Book, and waits like a player while the Log
+// Book, the Log Minigame, the acorn shop (or another import's panel) or a right-hand tab covers the garden.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
@@ -11,16 +11,28 @@ const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 
 const pressed = [];
+const noted = []; // [species, evolution + 1] noted in the Log Book
 let station;
-const setGame = ({ plants = 0, squirrel = 0, panel = 0, tab = -1 } = {}) => {
+const setGame = ({ plants = 0, squirrel = 0, panel = 0, tab = -1, minigame = -1, logBook = 0 } = {}) => {
     context["com.stencyl.Engine"].engine.scene = { name: "Town" };
     gga.CustomLists.h.MapName = Object.assign(Array(10).fill("Other"), { 3: "Town" });
-    pressed.length = 0;
+    pressed.length = noted.length = 0;
     station = {
         _UIinventory13On: Object.assign([], { 37: 1 }),
-        _GenINFO: Object.assign([], { 36: tab, 42: -1, 43: [0, 0, 0], 51: panel, 57: -1, 172: 0 }),
+        _GenINFO: Object.assign([], {
+            36: tab,
+            42: -1,
+            43: [0, 0, 0],
+            51: panel,
+            53: minigame,
+            57: -1,
+            70: logBook,
+            172: 0,
+        }),
         _TRIGGEREDtext: "",
         _customEvent_GardenETC() {
+            // The Log Book's note, as the game's: the species in _DN1, one past its evolution in _DN2.
+            if (this._TRIGGEREDtext === "a123") return void noted.push([this._DN1, this._DN2]);
             pressed.push(this._TRIGGEREDtext);
             gga.GamingSprout[Number(this._TRIGGEREDtext.slice(1))][1] = 0;
         },
@@ -90,6 +102,32 @@ test("the loop's own squirrel press leaves the acorn shop closed, as the player'
     assert.ok(pressed.includes("j2"));
     assert.equal(station._GenINFO[51], 0);
     assert.ok(pressed.indexOf("j0") > pressed.indexOf("j2"), "and it goes on to the sprinkler");
+    await turnOff();
+});
+
+for (const [cover, name, slot, clear] of [
+    [{ logBook: 1 }, "Log Book", 70, 0],
+    [{ minigame: 0 }, "Log Minigame", 53, -1],
+])
+    test(`it waits while the ${name} covers the garden, and goes on once it closes`, async () => {
+        setGame({ plants: 5, ...cover });
+        await turnOn();
+        ticks(10);
+        assert.deepEqual(pressed, []);
+        assert.equal(loop().status, `Waiting while the ${name} is open`);
+        station._GenINFO[slot] = clear;
+        ticks(3);
+        assert.ok(pressed.length > 0);
+        await turnOff();
+    });
+
+test("each plant it harvests is noted in the Log Book first, as the game's mouse release does", async () => {
+    setGame({ plants: 4 });
+    gga.GamingSprout[1] = [0, 3, 0, 2]; // a third species, evolved twice
+    await turnOn();
+    ticks(6);
+    assert.deepEqual(pressed.slice(0, 4), ["z0", "z1", "z2", "z3"]);
+    assert.deepEqual(noted, [[0, 1], [2, 3], [0, 1], [0, 1]]); // prettier-ignore
     await turnOff();
 });
 

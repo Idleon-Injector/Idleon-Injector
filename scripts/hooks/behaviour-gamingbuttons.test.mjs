@@ -44,7 +44,7 @@ const garden = ({ acorns }) => {
         wrapper: { enabled: true },
         actor: {},
         _UIinventory13On: Object.assign([], { 37: 1 }),
-        _GenINFO: Object.assign([], { 51: 1, 57: -1 }),
+        _GenINFO: Object.assign([], { 51: 1, 57: -1, 70: 0 }),
     });
 };
 /** Draws a frame; returns each MAX button's place and alpha. */
@@ -89,6 +89,15 @@ test("no MAX is drawn while the acorn shop is closed", () => {
     const station = garden({ acorns: 1000 });
     station._GenINFO[51] = 0;
     assert.equal(draw(station).length, 0);
+});
+
+test("no MAX is drawn or clickable over the Log Book, which leaves the acorn shop open under it", () => {
+    const station = garden({ acorns: 1000 });
+    const { at } = draw(station)[0];
+    station._GenINFO[70] = 1;
+    assert.equal(draw(station).length, 0);
+    click(station, at);
+    assert.deepEqual([levels(0), gga.Gaming[9]], [0, 1000]);
 });
 
 test("the Gaming Loop switch turns the loop on and off", () => {
