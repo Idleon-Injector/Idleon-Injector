@@ -530,11 +530,14 @@ test("drop and bulk refuse an amount the game can't use, and read 1,000 as 1000"
     t.mock.method(console, "error", () => {}); // the refused drops log
     const { runCheat } = await importRepo("src/cheats/core/registration.js");
     const { dropAmount } = await importRepo("src/cheats/helpers/dropOnChar.js");
-    const refused = { ok: false, message: "Give a whole number above 0 as the amount, e.g. drop Copper 100" };
+    const refused = { ok: false, message: "Give a whole number, 1 or more, e.g. drop Copper 100" };
     for (const amount of ["abc", "NaN", "Infinity", "0", "-5", "1.5", "1,00", "1,0000", ",100", "10x"]) {
         assert.deepEqual(runCheat(`drop Copper ${amount}`, {}), refused, amount);
         assert.deepEqual(runCheat(`bulk Potion ${amount}`, {}), refused, amount);
     }
-    const read = [undefined, "", "5", "1,000", "12,345,678", "1e6"].map(dropAmount);
+    const read = [undefined, "", "5", "1,000", "12,345,678", "1e6"].map((amount) => dropAmount(amount));
     assert.deepEqual(read, [1, 1, 5, 1000, 12345678, 1e6]);
+    // A recipe's number is its place in the tab: the first is 0.
+    assert.equal(dropAmount("0", "SmithingRecipes7"), 0);
+    assert.throws(() => dropAmount("-1", "SmithingRecipes7"), /0 or more/);
 });

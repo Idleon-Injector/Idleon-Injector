@@ -26,7 +26,7 @@ defineCheat({
     needsParam: true,
     fn: (params) => {
         const item = params[0];
-        const amount = dropAmount(params[1]);
+        const amount = dropAmount(params[1], item);
         // Bits only live in the menu (the gaming currency, Gaming[0]): a dropped one breaks the inventory (#411).
         if (item === "Bits") throw new Error("Bits can't be dropped. They only exist in the menu.");
         dropOnChar(item, amount);
