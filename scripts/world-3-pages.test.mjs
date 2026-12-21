@@ -1936,7 +1936,6 @@ const recordWrites = () => {
 };
 const pickOption = (popup, id) =>
     click(byClass(popup, "pick-in-place__option").find((option) => option.attributes["data-id"] === id));
-const rowSaved = (row) => /save-state--success/.test(classes(byClass(row, "save-state")[0]));
 const openCog = async (t, name, stats, index = 1) => {
     slotsAside(t, index);
     gga.FlagUnlock[index] = -11;
