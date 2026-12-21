@@ -150,13 +150,21 @@ const SaveCheck = () => {
         fixing.val = problem.path;
         headSaid.clear();
         rowSaid(problem.path).clear();
+        // The values that landed change the totals the game keeps built from them. A failed fix may have landed some
+        // too; clearing a total nothing changed only makes the game build it again.
+        const clear = () => clearCaches(problem.fix.map((write) => write.path.replace(/^gga\./, "")));
         try {
             const answer = await fixAccountProblem(problem.path, character);
-            // The values that landed change the totals the game keeps built from them.
-            await clearCaches(problem.fix.map((write) => write.path.replace(/^gga\./, "")));
+            const cleared = await clear();
             await read();
-            headSaid.say("done", answer.before ? "Fixed. Undo it in History › Save copies." : "Already fixed.");
+            headSaid.say(
+                "done",
+                `${answer.before ? "Fixed." : "Already fixed."}${cleared ? "" : " Totals may be off. Refresh."}${
+                    answer.before ? " Undo it in History › Save copies." : ""
+                }`
+            );
         } catch (error) {
+            await clear();
             await read();
             const still = check.val?.problems.some((p) => p.path === problem.path);
             (still ? rowSaid(problem.path) : headSaid).say("failed", fixFailure(error));

@@ -299,6 +299,45 @@ test("presses while a fix runs don't start another", async () => {
     router.post("/api/account-check/fix", real);
 });
 
+test("a run whose ends changed since the page read isn't called fixed: it says try again and shows the new run", async (t) => {
+    t.mock.method(console, "error", () => {}); // the refused request logs
+    gga.ItemQuantity = [1, 2.5, 0.4, 3];
+    const page = await opened();
+    gga.ItemQuantity[1] = 2; // the game put the first amount right: the run is "ItemQuantity[2]" now
+    await fixOf(rowOf(page, "ItemQuantity[1…2]")).listeners.click({});
+    await until(() => /Couldn't fix\. Try again\./.test(headSaid(page)), "the failure");
+    assert.equal(gga.ItemQuantity[2], 0.4);
+    assert.ok(rowOf(page, "ItemQuantity[2]"), "the new run's row");
+    await fixOf(rowOf(page, "ItemQuantity[2]")).listeners.click({});
+    await until(() => !rowOf(page, "ItemQuantity[2]"), "the row to go");
+    assert.deepEqual(gga.ItemQuantity, [1, 2, 1, 3]);
+});
+
+test("a fix that lands but can't clear the game's totals says so; a failed fix still clears them", async (t) => {
+    t.mock.method(console, "error", () => {}); // the failed requests log
+    // OptionsListAccount[670] feeds the cached total DNSM.h.CelSkl_T.
+    gga.OptionsListAccount[670] = NaN;
+    gga.DNSM.h.CelSkl_T = 5;
+    const realWrite = game.page.writeGamePaths;
+    game.page.writeGamePaths = (writes) => ({ ok: false, results: writes.map((w) => ({ path: w.path, ok: false })) });
+    const page = await opened();
+    await fixOf(rowOf(page, "OptionsListAccount[670]")).listeners.click({});
+    await until(() => /Couldn't fix\. Try again\./.test(text(rowOf(page, "OptionsListAccount[670]"))), "the failure");
+    assert.equal("CelSkl_T" in gga.DNSM.h, false);
+    game.page.writeGamePaths = realWrite;
+
+    const realDelete = game.page.deleteGamePath;
+    game.page.deleteGamePath = () => ({ error: "No such path" });
+    try {
+        await fixOf(rowOf(page, "OptionsListAccount[670]")).listeners.click({});
+        await until(() => !rowOf(page, "OptionsListAccount[670]"), "the row to go");
+        assert.equal(gga.OptionsListAccount[670], 0);
+        assert.equal(headSaid(page), "Fixed. Totals may be off. Refresh. Undo it in History › Save copies.");
+    } finally {
+        game.page.deleteGamePath = realDelete;
+    }
+});
+
 test("news of the check from elsewhere reads the open page again", async () => {
     const page = await opened();
     const shown = title(page);

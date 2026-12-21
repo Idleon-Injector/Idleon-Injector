@@ -103,8 +103,23 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
         const check = await checkNow();
         if (check.character !== character) return res.status(409).json({ error: "Character changed. Refresh." });
         const problem = check.problems.find((p) => p.path === path);
-        // Gone already: the game or another window fixed it.
-        if (!problem) return res.json({ ok: true, before: null, check });
+        if (!problem) {
+            // A run that only changed its ends ("ItemQuantity[1…2]" now "ItemQuantity[2]") isn't fixed: the page
+            // re-reads and shows its new path.
+            const run = (at) => {
+                const [, list, from, to = from] = /^(.*)\[(\d+)(?:…(\d+))?\]$/.exec(at) ?? [];
+                return list && { list, from: Number(from), to: Number(to) };
+            };
+            const asked = run(path);
+            const overlaps = (p) => {
+                const now = run(p.path);
+                return now && now.list === asked.list && now.from <= asked.to && now.to >= asked.from;
+            };
+            if (asked && check.problems.some(overlaps))
+                return res.status(409).json({ error: "Check changed. Try again." });
+            // Gone already: the game or another window fixed it.
+            return res.json({ ok: true, before: null, check });
+        }
         if (!problem.fix) return res.status(400).json({ error: "This one has no fix." });
 
         const before = await track(writeCopy(dir, Date.now(), await helper("readSave"), { kind: "fix" }));
