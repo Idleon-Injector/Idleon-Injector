@@ -7,7 +7,6 @@
  * Without a console that can do it (output piped or redirected, no keyboard, TERM=dumb, NO_COLOR) it prints plain
  * lines instead: one per part as it settles, plus warnings, errors and cheat results.
  */
-const fs = require("fs");
 const { version } = require("../../../package.json");
 
 // The menu's palette (DESIGN.md) as 24-bit colours: text, muted, faint, accent, warning, danger, and the dim label of
@@ -208,11 +207,16 @@ function onResize() {
     resizeTimer = setTimeout(redraw, 60);
 }
 
-/** The block's last words on the way out: no scroll region left behind, the cursor visible and on the last row. */
+/**
+ * The block's last words on the way out: no scroll region left behind, the cursor visible and on the last row.
+ * Through process.stdout like every other write: in the old console (conhost) a write that skips it (fs.writeSync)
+ * leaves Node's writer with the old cursor spot, and its next write (Enquirer's at exit) puts the cursor back there,
+ * so the shell's next line landed under the cheat line (checked 2026-12-21). A console write finishes at once.
+ */
 function restoreTerminal() {
     if (handedOff) return;
     try {
-        fs.writeSync(1, `\x1b[r\x1b[0m\x1b[?25h\x1b[${screenRows()};1H\n`);
+        write(`\x1b[r\x1b[0m\x1b[?25h\x1b[${screenRows()};1H\n`);
     } catch {
         // the window is gone already
     }

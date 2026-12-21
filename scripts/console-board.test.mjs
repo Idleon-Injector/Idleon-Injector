@@ -104,3 +104,16 @@ test("a failed cheat's reply stays in the log at the warn level and isn't shown 
     assert.match(written[0], /ERROR - CLI - heal: Couldn't heal/);
     assert.deepEqual(shown, [], "the board shows it its own way (board.result)");
 });
+
+test("on exit the console gets its cursor back through stdout, where the old console keeps its place", (t) => {
+    const out = fakeConsole(t, { rows: 24 });
+    const handlers = {};
+    patch(t, process, "on", (event, handler) => ((handlers[event] = handler), process));
+    const board = loadCommonJs("src/modules/cli/board.js");
+    board.start();
+    board.ready();
+    out.length = 0;
+    handlers.exit();
+    // A write that skipped stdout (fs.writeSync) let conhost put the cursor back under the cheat line (2026-12-21).
+    assert.deepEqual(out, ["\x1b[r\x1b[0m\x1b[?25h\x1b[24;1H\n"]);
+});
