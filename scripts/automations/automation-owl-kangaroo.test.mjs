@@ -1,12 +1,13 @@
 // Automation (#92): Orion the owl, Poppy the kangaroo and her Tar Pit. "automation orion", "automation poppy" and
 // "automation tarpit" buy their switched-on upgrades every second through the owl menu's own buy event: cheapest
-// first, "Save for it" with the saving %, up to each stop-at level, only unlocked rows, and Poppy's two only
-// while her menu is open (decided with Lumi on 2026-11-10 and 2026-11-11).
+// first, "Save for it" with the saving %, up to each stop-at level, only unlocked rows (decided with Lumi on 2026-11-10
+// and 2026-11-11). With both Orion resets on, the one that brings the next megafeather sooner goes. With Poppy's menu
+// closed, her catches land as the open menu lands them, and her shiny catch plays at the menu's pace (2026-12-20).
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
 
-mock.timers.enable({ apis: ["setInterval"] });
+mock.timers.enable({ apis: ["setInterval", "Date"] });
 const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
@@ -35,13 +36,21 @@ const MONEY = { a: 253, b: 267, h: 296 };
 const LEVELS = { a: 254, b: 268, h: 297 };
 const cost = (letter, i) => BASE[letter][i] * (gga.OptionsListAccount[LEVELS[letter] + i] + 1);
 const events = []; // every buy event the automation sent, "a3" and so on
+let shinyTotals = 0; // how often the shiny total was added up again
 
 // The owl menu's buy event, as the game has it: it checks the price, takes it and adds a level; a restart or the
 // mega reset sets feathers to 5 and levels back to 0; Poppy's resets are refused mid shiny catch.
 const owlMenu = {
     _GenINFO: { 22: 0 },
+    _UIinventory15: {},
+    roll: { tiers: [], sizes: [] }, // what the next shiny roll ("e") lines up
     _customEvent_OwlStuffz() {
         events.push(this._TRIGGEREDtext);
+        if (this._TRIGGEREDtext === "e") {
+            this._UIinventory15[17].push("fish picture");
+            Object.assign(this._GenINFO, { 23: [...this.roll.tiers], 24: [...this.roll.sizes], 27: [] });
+            return;
+        }
         const letter = this._TRIGGEREDtext[0];
         const i = Number(this._TRIGGEREDtext.slice(1));
         const ola = gga.OptionsListAccount;
@@ -63,7 +72,8 @@ const setGame = () => {
     Object.assign(gga.CustomLists.h, { Owlz: owlz, MapName: Object.assign(Array(10).fill("Other"), { 3: "Town" }) });
     gga.OptionsListAccount = Array(320).fill(0);
     gga.PixelHelperActor[25] = { behaviors: { getBehavior: (name) => name === "ActorEvents_670" && owlMenu } };
-    owlMenu._GenINFO[22] = 0;
+    Object.assign(owlMenu._GenINFO, { 22: 0, 26: 0, 28: 0 });
+    owlMenu._UIinventory15[17] = ["menu picture"];
     const formulas = {
         OwlCost: (i) => cost("a", i),
         RooCost: (i) => cost("b", i),
@@ -71,6 +81,12 @@ const setGame = () => {
         OwlFeatherRate: () => 42,
         OwlMegafeather: () => 0,
         RooTarOwned: () => 3,
+        // A catch every 2 in fish timer 288 brings 10 fish; 4 in tartar timer 305 bring one; 100 fill the shiny bar.
+        RooCatchREQ: () => 2,
+        RooCatchFishQTY: () => 10,
+        RooCatchREQ_T: () => 4,
+        RooCatchREQ_S: () => 100,
+        RooShinyMulti: () => (shinyTotals += 1),
     };
     context["scripts.ActorEvents_579"]._customBlock_Summoning = (name, i) => formulas[name](i);
     events.length = 0;
@@ -223,7 +239,8 @@ test("saved-for upgrades are saved for cheapest first; meanwhile the others go f
     gga.OptionsListAccount[253] = 5000;
     mock.timers.tick(1000);
     assert.equal(events[0], "a0", "others within the cap go first, even with the goal affordable");
-    assert.ok(events.includes("a4"), "then the goal buys");
+    assert.ok(events.includes("a8"), "then the goal buys: the Mega Reset, affordable now, beats another restart");
+    assert.ok(!events.includes("a4"));
 
     // The goal's cost reads the way the game writes numbers.
     gga.OptionsListAccount[253] = 0;
@@ -263,25 +280,113 @@ test("nothing buys outside a character's map", async () => {
     assert.deepEqual(events, [], "switched off, it buys nothing");
 });
 
-test("Poppy and the Tar Pit buy only while Poppy's menu is open", async () => {
+test("Poppy and the Tar Pit buy with her menu closed too", async () => {
     setGame();
     Object.assign(gga.OptionsListAccount, { 267: 100, 280: 1000, 296: 100 });
     configure({ poppy: [on(0, { stopAt: 2 })], tarpit: [on(1, { stopAt: 1 }), on(4)] });
     await cheat("automation poppy", true);
     await cheat("automation tarpit", true);
     mock.timers.tick(1000);
-    assert.deepEqual(events, []);
-    assert.equal(entry("poppy").status, "Waiting for Poppy's menu to be open");
-    assert.equal(entry("tarpit").status, "Waiting for Poppy's menu to be open");
-
-    gga.MenuType2 = 65;
-    mock.timers.tick(1000);
     // Tar Pit row 4 is past RooTarOwned (3), so only row 1 buys there.
     assert.deepEqual(events, ["b0", "b0", "h1"]);
     assert.deepEqual(levels("b", 1), [2]);
     assert.deepEqual(levels("h", 5), [0, 1, 0, 0, 0]);
+    assert.equal(entry("poppy").status, "Buying cheapest first; 2 levels bought since it started");
     await cheat("automation poppy", false);
     await cheat("automation tarpit", false);
+});
+
+test("with her menu closed, Poppy's catches land as her open menu lands them", async () => {
+    setGame();
+    // Timer 288 holds 7 (3 catches of 2, at 10 fish each); tartar timer 305 holds 9 (2 catches of 4).
+    Object.assign(gga.OptionsListAccount, { 267: 5, 280: 50, 288: 7, 296: 1, 305: 9 });
+    configure({ poppy: [] });
+    await cheat("automation poppy", true);
+    assert.equal(entry("poppy").status, "Landing catches; no upgrade is switched on");
+    mock.timers.tick(1000);
+    const o = gga.OptionsListAccount;
+    assert.deepEqual([o[288], o[267], o[280]], [1, 35, 80], "whole catches land, the rest stays in the timer");
+    assert.deepEqual([o[305], o[296]], [1, 3]);
+
+    gga.MenuType2 = 65; // open, the menu lands them itself
+    o[288] = 7;
+    mock.timers.tick(1000);
+    assert.equal(o[288], 7);
+    await cheat("automation poppy", false);
+});
+
+test("a shiny catch: multipliers multiply the fish before and after them", async () => {
+    const { shinyFish } = await importRepo("src/cheats/helpers/automation/clickers.js");
+    // A tier 0 fish of 2, a ×3, a tier 4 fish of 5, a ×2, a tier 1 fish of 1.
+    assert.deepEqual(shinyFish([0, -1, 4, -1, 1], [2, 3, 5, 2, 1]), [
+        [0, 12],
+        [4, 30],
+        [1, 6],
+    ]);
+});
+
+test("Poppy plays her shiny catch with her menu closed, at the menu's pace", async () => {
+    setGame();
+    const o = gga.OptionsListAccount;
+    Object.assign(o, { 270: 1, 289: 250 }); // Shiny Lure is up; the bar holds 2.5 catches
+    owlMenu.roll = { tiers: [2, -1, 0], sizes: [4, 3, 5] };
+    shinyTotals = 0;
+    configure({ poppy: [] });
+    await cheat("automation poppy", true);
+    mock.timers.tick(1000);
+    assert.deepEqual(events, ["e"], "the game's own roll picks the fish");
+    assert.deepEqual(owlMenu._UIinventory15[17], ["menu picture"], "the menu's pictures stay as they were");
+    assert.equal(o[289], 50, "whole catches come off the bar, as the game's start takes them");
+    assert.equal(o[283], 0, "the fish land when the menu's show of them would end");
+
+    // Three fish: the show takes 0.5 × (3 + 3) + 2.6 = 5.6 seconds.
+    mock.timers.tick(5000);
+    assert.equal(o[283], 0);
+    mock.timers.tick(1000);
+    assert.deepEqual([o[283], o[281]], [12, 15], "the ×3 multiplies the 4 before it and the 5 after it");
+    assert.equal(shinyTotals, 1, "the shiny total is added up again");
+    assert.match(entry("poppy").status, /; 1 shiny catch since it started$/);
+
+    // Open, the player has the bar; a catch the game runs (_GenINFO[22]) is left alone too.
+    events.length = 0;
+    o[289] = 500;
+    gga.MenuType2 = 65;
+    mock.timers.tick(1000);
+    gga.MenuType2 = 0;
+    owlMenu._GenINFO[22] = 1;
+    mock.timers.tick(1000);
+    assert.deepEqual(events, []);
+
+    // Over a million, the game's start empties the bar; a catch on its way in still lands when it stops.
+    owlMenu._GenINFO[22] = 0;
+    o[289] = 2e6;
+    mock.timers.tick(1000);
+    assert.equal(o[289], 0);
+    await cheat("automation poppy", false);
+    assert.equal(o[283], 24);
+});
+
+test("with both Orion resets on, the one that brings the next megafeather sooner goes", async () => {
+    setGame();
+    // 42 feathers a second, and a restart makes feathers 3× faster (megafeather 6 is 0). Restart 400, Mega Reset 2000.
+    Object.assign(gga.OptionsListAccount, { 253: 400, 263: 1e6 });
+    configure({ orion: [on(4, { save: true }), on(8, { save: true })] });
+    await cheat("automation orion", true);
+    // Restart now, then 2000 / 126 ≈ 16 s, beats saving the last 1600 at 42 a second (38 s).
+    assert.match(entry("orion").status, /^Saving for Feather Restart/);
+    mock.timers.tick(1000);
+    assert.deepEqual(events, ["a4"]);
+
+    // With 1700 held, the Mega Reset is 7 s away; a restart first (800 now costs) would take 16 s after it.
+    events.length = 0;
+    gga.OptionsListAccount[253] = 1700;
+    assert.match(entry("orion").status, /^Saving for The Great Mega Reset/);
+    mock.timers.tick(1000);
+    assert.deepEqual(events, [], "the restart it could afford waits");
+    gga.OptionsListAccount[253] = 2000;
+    mock.timers.tick(1000);
+    assert.deepEqual(events, ["a8"]);
+    await cheat("automation orion", false);
 });
 
 test("Poppy's resets wait while a shiny catch runs", async () => {

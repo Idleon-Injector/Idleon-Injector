@@ -168,7 +168,8 @@ export const usePoppyAutomation = () =>
     useClickerAutomation({
         id: "poppy",
         label: "Poppy",
-        description: "Buys switched-on upgrades while Poppy's menu is open.",
+        description:
+            "Lands Poppy's catches and plays her shiny catch with her menu closed, and buys switched-on upgrades.",
         words: ["upgrade", "upgrades"],
         groups: [
             {
