@@ -88,6 +88,12 @@
     padding: 6px 16px 10px;
 }
 
+/* The switches, the comparison and the plan are parted like the groups in them. */
+.viewport .wardrobe-parts,
+.viewport .wardrobe-comparison {
+    border-bottom: 1px solid var(--c-border);
+}
+
 .viewport .wardrobe-part {
     display: flex;
     flex-wrap: wrap;

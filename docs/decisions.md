@@ -473,7 +473,12 @@ Trade-off: the switches are account-wide, not per loadout, so a loadout picked a
 
 A predefined loadout may also name its own `parts`: the masterclass sets (Arcane Cultist, Wind Walker) list only
 `gear` and keep every slot but the weapon and rings, since nothing else the character equips moves masterclass damage
-or drops. A part is changed only when the page's switch and the loadout both allow it.
+or drops. A part is changed only when the page's switch and the loadout both allow it, and the page shows the parts the
+loadout leaves alone as switched off.
+
+A loadout never takes more than the account has or lowers what is worn: a lab chip goes on while the account owns more
+copies than all its characters wear (and once per character where the game says so), a masterclass item is rebuilt only
+when no stat of the worn one is higher, and an item the game hasn't released is refused.
 
 Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
 

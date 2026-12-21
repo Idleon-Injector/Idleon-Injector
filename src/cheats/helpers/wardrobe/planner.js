@@ -482,7 +482,8 @@ export function planWardrobe(
         world,
         baseClass,
         primaryStat,
-        notes,
+        // One line per reason: a chip named for five slots says it once.
+        notes: [...new Set(notes)],
         presetId: preset.id,
         name: preset.name,
         character,

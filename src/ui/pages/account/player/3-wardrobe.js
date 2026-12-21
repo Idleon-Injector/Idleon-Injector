@@ -85,6 +85,11 @@ const replaced = (parts) => {
 const NOT_COMPARED = "Couldn't compare. Refresh to try again.";
 // Items the loadout leaves as they are.
 const KEPT = /^(Keep|Keep current item|Locked - unchanged)$/;
+// Why a plan writes nothing: nothing of the loadout can go on (Not available says why), or it's all worn.
+const nothingChanges = (plan) =>
+    plan.sections.every((section) => section.items.every((item) => KEPT.test(item)))
+        ? `${plan.name} can't go on ${plan.character} yet`
+        : `${plan.character} already wears ${plan.name}`;
 const count = (value) => Number(value).toLocaleString("en-US");
 
 // The picker's groups, in order; a saved loadout is the player's own.
@@ -373,7 +378,7 @@ const WardrobePage = () => {
                 // gear matches now.
                 const thisRun = `${plan.character}\n${asked}`;
                 if (!plan.writes.length && unfinishedFood !== thisRun) {
-                    const same = `${plan.character} already wears ${plan.name}. Nothing changed.`;
+                    const same = `${nothingChanges(plan)}. Nothing changed.`;
                     loadoutSaid.say("done", same);
                     // It ends cancelled, so its button says nothing: it's read out here.
                     announce(same);
@@ -663,18 +668,22 @@ const WardrobePage = () => {
         const value = comparison.val;
         if (!value || !preview.val) return div();
         if (value.failed)
-            return AccountSection({
-                title: `Compared with what ${preview.val.character} wears`,
-                body: AccountRow({
-                    rowClass: "wardrobe-note",
-                    info: span({ class: "account-row__note" }, NOT_COMPARED),
-                }),
-            });
+            return div(
+                { class: "wardrobe-comparison" },
+                AccountSection({
+                    title: `Compared with what ${preview.val.character} wears`,
+                    body: AccountRow({
+                        rowClass: "wardrobe-note",
+                        info: span({ class: "account-row__note" }, NOT_COMPARED),
+                    }),
+                })
+            );
         const group = status.val?.presets.find((preset) => preset.id === selected.val)?.group;
         const stats = movedStats(value.stats, group);
         const hour = value.hour?.rows.filter(moved) ?? [];
         if (!stats.length && !hour.length) return div();
         return div(
+            { class: "wardrobe-comparison" },
             hour.length
                 ? AccountSection({
                       title: "An hour of AFK, with this loadout",
@@ -728,7 +737,7 @@ const WardrobePage = () => {
         const plan = preview.val;
         if (!plan) return status.val ? `Loadouts for ${status.val.character}` : "";
         if (!partsOn(plan.parts).length) return "Every part is kept: switch one on to equip it";
-        if (!plan.writes.length) return `${plan.character} already wears ${plan.name}`;
+        if (!plan.writes.length) return nothingChanges(plan);
         return `${plan.name} changes ${plan.changes} slot${plan.changes === 1 ? "" : "s"} on ${plan.character}`;
     };
 
