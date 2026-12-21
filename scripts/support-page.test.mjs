@@ -17,7 +17,7 @@ Object.assign(fixture.gga, {
 });
 fixture.gga.OptionsListAccount[37] = "Cozy Club";
 fixture.gga.OptionsListAccount[241] = 144;
-fixture.gga.OptionsListAccount[198] = Infinity;
+fixture.gga.OptionsListAccount[199] = Infinity;
 const { router } = await createFakeApi(fixture);
 await loadUi(router);
 const { Support } = await importRepo("src/ui/components/views/Support.js");
@@ -66,7 +66,7 @@ test("Copy report copies a fresh report, problems first and nothing private, and
     assert.equal(lines[1], "Injector " + lines[1].split(" ")[1] + " · Web · Game version 144 · Character 1 of 2");
     assert.ok(clipboard.text.indexOf("## Problems in the save") < clipboard.text.indexOf("## Red errors"));
     assert.match(clipboard.text, /! FarmPlot has 37 rows \(At most 36\)/);
-    assert.match(clipboard.text, /! OptionsListAccount\[198\] is Infinity/);
+    assert.match(clipboard.text, /! OptionsListAccount\[199\] is Infinity/);
     assert.match(clipboard.text, /! ItemQuantity\[1\] has a fraction/);
     for (const secret of ["Bobby", "Al_ice", "Cozy Club"]) assert.ok(!clipboard.text.includes(secret), secret);
     assert.ok(clipboard.text.length <= 1900);

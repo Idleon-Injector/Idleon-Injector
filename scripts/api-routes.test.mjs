@@ -41,6 +41,7 @@ test("API setup retains every endpoint and does not evaluate the game during reg
     assert.deepEqual(
         actual.sort(),
         [
+            "GET /api/account-check",
             "GET /api/app-info",
             "GET /api/changes",
             "GET /api/cheat-states",
@@ -57,6 +58,7 @@ test("API setup retains every endpoint and does not evaluate the game during reg
             "GET /api/search/keys",
             "GET /api/support-report",
             "GET /api/update/check",
+            "POST /api/account-check/fix",
             "POST /api/changes",
             "POST /api/changes/undone",
             "POST /api/config-history/undo",

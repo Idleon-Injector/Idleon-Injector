@@ -40,13 +40,14 @@ function setupApiRoutes(app, context, client, config) {
     setupConfigRoutes(app, gameBridge, config);
     const saveCopies = setupSaveCopyRoutes(app, gameBridge, config.saveCopiesDir);
     setupConfigHistoryRoutes(app, gameBridge, config, config.configCopiesDir);
-    setupSupportRoutes(app, gameBridge, config, setupChangeRoutes(app));
+    const support = setupSupportRoutes(app, gameBridge, config, setupChangeRoutes(app));
 
     // Nothing re-attaches after the game closes, so the status stays "game closed" until a restart.
     let gameOpen = true;
     client.on("disconnect", () => {
         gameOpen = false;
         saveCopies.stop();
+        support.stop();
         void gameClosed();
     });
 
