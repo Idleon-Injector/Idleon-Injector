@@ -1196,6 +1196,33 @@ test("outposts: a refused slot or type pick goes back to what the game holds and
     }
 });
 
+// A link is a node on a depot or savage and 1000 + a map on a support camp: a depot left on 1015 stopped every node's
+// collection after it (Discord, Dec 21).
+test("outposts: a type pick clears the links, and the game counts its support camps again", async () => {
+    const before = copy(gga.RoyalMaps[1]);
+    gga.RoyalMaps[1][8] = 1015;
+    gga.RoyalMaps[1][9] = 1016;
+    gga.DNSM.h.RG_suppo = { h: { 15: 1, 16: 1 } };
+    const { pane } = await openOutposts();
+    const outpost = opened(outpostRow(pane, "Grassy Path"));
+    try {
+        await click(stepNamed(lineIn(outpost, "Type"), "Resource Depot"));
+        await until(() => gga.RoyalMaps[1][10] === 0, "the depot saved");
+        await until(() => gga.DNSM.h.RG_suppo === undefined, "the support totals to go");
+        assert.deepEqual([gga.RoyalMaps[1][8], gga.RoyalMaps[1][9]], [-1, -1], "the camp's map links go");
+
+        gga.RoyalMaps[1][8] = 15;
+        gga.RoyalMaps[1][9] = 16;
+        await click(stepNamed(lineIn(outpost, "Type"), "Support Camp"));
+        await until(() => gga.RoyalMaps[1][10] === 1, "the camp saved");
+        assert.deepEqual([gga.RoyalMaps[1][8], gga.RoyalMaps[1][9]], [-1, -1], "the depot's node links go");
+        assert.equal(says(outpost).trim(), "", "nothing said");
+    } finally {
+        gga.RoyalMaps[1] = before;
+        delete gga.DNSM.h.RG_suppo;
+    }
+});
+
 // #191: the save reads the game again, so a pick the game took isn't said as failed.
 test("outposts: a slot pick whose answer is lost shows what the game holds, not said as failed", async () => {
     const before = gga.RoyalMaps[1][11];
@@ -1594,18 +1621,17 @@ test("outposts: an older type pick that fails after a newer one saved says nothi
     let release;
     const gate = new Promise((resolve) => (release = resolve));
     let first = true;
-    // The older pick's read back came back, once its write was refused: its save ends right after.
-    let readBack = false;
+    // The older pick's write was refused: its save ends in the same turn, with no more requests.
+    let refused = false;
     globalThis.fetch = async (url, options) => {
         const body = String(options?.body ?? "");
-        if (String(url).endsWith("/gga/write") && body.includes("RoyalMaps[1][10]") && first) {
+        if (String(url).endsWith("/gga/write-many") && body.includes("RoyalMaps[1][10]") && first) {
             first = false;
             await gate;
+            refused = true;
             return new Response(JSON.stringify({ error: "the game refused" }), { status: 500 });
         }
-        const response = await realFetch(url, options);
-        if (!first && String(url).endsWith("/gga/read") && body.includes("RoyalMaps[1][10]")) readBack = true;
-        return response;
+        return realFetch(url, options);
     };
     try {
         click(stepNamed(line, "Resource Depot"));
@@ -1613,7 +1639,8 @@ test("outposts: an older type pick that fails after a newer one saved says nothi
         click(stepNamed(line, "Savage"));
         await until(() => gga.RoyalMaps[1][10] === 2, "the newer pick to save");
         release();
-        await until(() => readBack, "the older pick's save to read the game back");
+        await until(() => refused, "the older pick's write to be refused");
+        await tick();
         assert.doesNotMatch(attr(line, "class"), /account-row--error/, "the line isn't shown failed");
         assert.doesNotMatch(says(outpost), /not saved/, "the older failure isn't said");
         assert.equal(picked(line), "Savage");
