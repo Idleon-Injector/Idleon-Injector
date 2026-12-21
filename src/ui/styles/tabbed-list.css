@@ -683,7 +683,6 @@
         max-width: 100%;
         overflow-x: auto;
         overflow-y: hidden;
-        scroll-behavior: smooth;
         overscroll-behavior-x: contain;
     }
     .viewport .tabbed-list .tabbed-list__tabs--wrap::before {
