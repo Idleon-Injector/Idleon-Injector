@@ -79,3 +79,17 @@
         flex: none;
     }
 }
+
+/* A stat the loadout moves: its value as worn, with the loadout on, then by how much, up or down. */
+.viewport .wardrobe-compare__change {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.viewport .wardrobe-compare__change--up {
+    color: var(--c-success);
+}
+
+.viewport .wardrobe-compare__change--down {
+    color: var(--c-danger);
+}

@@ -122,6 +122,137 @@ test("a saved loadout's plan is unique path writes that land as written and chan
     reset();
 });
 
+test("a loadout that names its parts changes only those: the Arcane Cultist set swaps its gear alone", () => {
+    reset();
+    gga.CharacterClass = 40;
+    const masterclass = (displayName, typeGen) => ({
+        h: { displayName, typeGen, Class: "MAGE", lvReqToEquip: 1, Upgrade_Slots_Left: 0, Weapon_Power: 0 },
+    });
+    Object.assign(gga.ItemDefinitionsGET.h, {
+        EquipmentWandsArc0: masterclass("Arcanist_Staff", "aWeapon"),
+        EquipmentRingsArc0: masterclass("Cultist_Ring", "aRing"),
+    });
+    const preset = wardrobePresets.find((entry) => entry.id === "masterclass-arcane");
+    assert.deepEqual([preset.parts, preset.classIds], [["gear"], [40]]);
+    assert.ok(
+        read("status").presets.some((entry) => entry.id === "masterclass-arcane"),
+        "offered to Arcane Cultists"
+    );
+    const plan = read("preview", { loadout: "masterclass-arcane" });
+    for (const part of ["tools", "food", "prayers", "chips", "cards", "obols"]) {
+        assert.equal(plan.parts[part], false, `${part} is not the set's`);
+        assert.equal(plan.sections.find((entry) => entry.part === part).kept, true);
+    }
+    const slots = [
+        ...new Set(plan.writes.map(({ path }) => path.match(/^Equipment(?:Order|Map|Quantity)\[0\]\[(\d+)\]/)?.[1])),
+    ];
+    assert.deepEqual(slots.sort(), ["1", "5", "7"], plan.writes.map(({ path }) => path).join(" "));
+    assert.equal(
+        plan.writes.find(({ path }) => path === "EquipmentOrder[0][1]").value,
+        "EquipmentWandsArc0",
+        "the staff goes on"
+    );
+    assert.deepEqual(read("preview", { loadout: "masterclass-arcane", parts: { gear: false } }).writes, []);
+    // Worn already with a low roll: the set still raises it to the best one the account drops.
+    for (const slot of [1, 5, 7])
+        gga.EquipmentOrder[0][slot] = plan.writes.find(({ path }) => path === `EquipmentOrder[0][${slot}]`).value;
+    for (const slot of [1, 5, 7]) gga.EquipmentQuantity[0][slot] = 1;
+    gga.EquipmentMap[0][1] = { h: { Weapon_Power: 1, UQ1val: 1 } };
+    for (const slot of [5, 7])
+        gga.EquipmentMap[0][slot] = { h: plan.writes.find(({ path }) => path === `EquipmentMap[0][${slot}].h`).value };
+    const worn = read("preview", { loadout: "masterclass-arcane" });
+    assert.equal(worn.changes, 1, "only the staff's roll is below the best");
+    assert.deepEqual(
+        worn.writes.map(({ path }) => path),
+        ["EquipmentMap[0][1].h"]
+    );
+    assert.equal(worn.writes[0].value.Weapon_Power, arcaneRoll("EquipmentWandsArc0", 10).Weapon_Power);
+    // Once at the best roll, the set matches what's worn: nothing to write, whatever order the stats are listed in.
+    gga.EquipmentMap[0][1] = { h: { ...arcaneRoll("EquipmentWandsArc0", 10) } };
+    assert.equal(read("preview", { loadout: "masterclass-arcane" }).changes, 0);
+    reset();
+});
+
+test("compare reads the stats as worn and with the loadout on, and leaves the game as it was", () => {
+    reset();
+    const before = snapshot();
+    // Damage follows the weapon in hand: the reading with the loadout on sees its weapon.
+    game.returns._customBlock_DamageDealed = () => (gga.EquipmentOrder[0][1] === "EquipmentSword5" ? 100 : 250);
+    try {
+        const result = read("compare", { loadout: "rare-drops" });
+        const damage = result.stats.find((stat) => stat.label === "Damage");
+        assert.deepEqual([damage.group, damage.before, damage.after], ["Combat", 100, 250]);
+        assert.ok(
+            result.stats.every((stat) => !["Arcane damage", "Dust"].includes(stat.label)),
+            "a mage's own"
+        );
+        assert.equal(result.character, "Lumi");
+        assert.ok(result.changes > 0);
+    } finally {
+        delete game.returns._customBlock_DamageDealed;
+    }
+    assert.deepEqual(snapshot(), before, "every value is put back");
+});
+
+test("an hour of AFK: the game's kills or resources and EXP, as worn and with the loadout on", async () => {
+    const { compareReadings } = await importRepo("src/cheats/helpers/wardrobe/compare.js");
+    const reading = (items, exp) => ({
+        stats: [{ group: "Skilling", label: "Mining EXP", value: exp }],
+        hour: { items, exp },
+    });
+    const result = compareReadings(reading(10, 5), reading(15, 5), {
+        kind: "Mining",
+        unit: "ore",
+        target: "Vampirium",
+    });
+    assert.deepEqual(result.hour, {
+        activity: "Mining Vampirium",
+        rows: [
+            { label: "Ore an hour", before: 10, after: 15 },
+            { label: "Mining EXP an hour", before: 5, after: 5 },
+        ],
+    });
+    assert.deepEqual(result.stats, [{ group: "Skilling", label: "Mining EXP", before: 5, after: 5 }]);
+    assert.equal(compareReadings(reading(1, 1), reading(2, 2), null).hour, null, "no AFK activity, no hour");
+});
+
+test("a part switched off is kept as worn: no writes for it, and its section says so", () => {
+    reset();
+    const all = read("preview", { loadout: savedLoadout() });
+    const prefixes = {
+        gear: /^EquipmentOrder\[0\]|^EquipmentMap\[0\]|^EquipmentQuantity\[0\]/,
+        food: /^Equipment(Order|Map|Quantity)\[2\]/,
+        prayers: /^PrayersActive|\.Prayers\[/,
+        chips: /^Lab\[/,
+        cards: /^Cards\[|CardEquip|CardPreset|CSetEq/,
+        obols: /^ObolEquipped/,
+    };
+    for (const [part, pattern] of Object.entries(prefixes)) {
+        assert.ok(
+            all.writes.some(({ path }) => pattern.test(path)),
+            `the whole loadout changes ${part}`
+        );
+        const plan = read("preview", { loadout: savedLoadout(), parts: { [part]: false } });
+        assert.deepEqual(
+            plan.writes.filter(({ path }) => pattern.test(path)),
+            [],
+            `${part} switched off writes nothing to it`
+        );
+        assert.ok(plan.writes.length > 0, "the other parts still change");
+        const section = plan.sections.find((entry) => entry.part === part);
+        assert.deepEqual([section.kept, section.items], [true, []]);
+        assert.equal(plan.parts[part], false);
+        assert.notEqual(plan.fingerprint, all.fingerprint);
+    }
+    // Every part off: nothing to write.
+    const none = read("preview", {
+        loadout: savedLoadout(),
+        parts: { gear: false, tools: false, food: false, prayers: false, chips: false, cards: false, obols: false },
+    });
+    assert.deepEqual([none.writes, none.changes], [[], 0]);
+    reset();
+});
+
 test("rebuilt gear: town stones of the world reached, the crafting bonus, and the extra crafted slot", () => {
     reset();
     const plan = read("preview", { loadout: savedLoadout() });

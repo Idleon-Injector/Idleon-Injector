@@ -10,18 +10,18 @@ import { parsePath } from "../../utils/pathResolver.js";
 import { characterInPlay, craftingBonuses, perfectEquippedWrites, perfectFoodWrites } from "./perfect.js";
 import { equippedSpecialRolls } from "./special.js";
 import { equipmentWorld } from "./stones.js";
-import { planWardrobe, keychainRoll, foodStackLimits, foodStackWrites } from "./planner.js";
-import { wardrobeClass, wardrobePresets, primaryStats } from "./presets.js";
+import { planWardrobe, keychainRoll, foodStackLimits, foodStackWrites, WARDROBE_PARTS } from "./planner.js";
+import { wardrobeClass, wardrobeGroup, wardrobePresets, primaryStats } from "./presets.js";
+import { compareReadings, readComparedStats, wardrobeActivity } from "./compare.js";
 
 const foodCapacity = () => Math.floor(events(12)._customBlock_MaxCapacity("cFood"));
 
 /**
- * The food capacity the character will have once `writes` land (#336). The game works it out from what is worn
- * (prayers, chips, gear), so the plan is put on and the stats worked out, as Equip does, then every value goes back and
- * the stats are worked out again. No game frame runs meanwhile.
+ * `read()` as it would come out once `writes` land: the plan is put on and the stats worked out, as Equip does, then
+ * every value goes back and the stats are worked out again. No game frame runs meanwhile.
  */
-function foodCapacityWith(writes) {
-    if (!writes.length) return foodCapacity();
+function withWrites(writes, read) {
+    if (!writes.length) return read();
     const taken = [];
     try {
         for (const { path, value } of writes) {
@@ -33,12 +33,15 @@ function foodCapacityWith(writes) {
             parent[key] = JSON.parse(JSON.stringify(value));
         }
         recalculateWardrobe();
-        return foodCapacity();
+        return read();
     } finally {
         for (const [parent, key, old] of taken.reverse()) parent[key] = old;
         recalculateWardrobe();
     }
 }
+
+/** The food capacity the character will have once `writes` land (#336): the game works it out from what is worn. */
+const foodCapacityWith = (writes) => withWrites(writes, foodCapacity);
 
 /** The largest golden food stack recorded for the character in play, from the page's saved `goldenFood` map. */
 const recorded = (goldenFood, character) => {
@@ -46,7 +49,18 @@ const recorded = (goldenFood, character) => {
     return Number.isSafeInteger(value) && value > 0 ? value : 0;
 };
 
-function createPlan(loadout) {
+/** The parts a loadout changes: every one unless switched off (false) on the Wardrobe page. */
+export const wardrobeParts = (parts) =>
+    Object.fromEntries(WARDROBE_PARTS.map((part) => [part, parts?.[part] !== false]));
+
+/** The parts a loadout changes: those switched on, and of a loadout that names its own parts, only those. */
+export const loadoutParts = (preset, parts) => {
+    const on = wardrobeParts(parts);
+    if (!preset.parts) return on;
+    return Object.fromEntries(WARDROBE_PARTS.map((part) => [part, on[part] && preset.parts.includes(part)]));
+};
+
+function createPlan(loadout, parts) {
     const preset =
         typeof loadout === "string" ? wardrobePresets.find((p) => p.id === loadout) : validateSavedWardrobe(loadout);
     if (!preset) throw new Error("Unknown wardrobe loadout.");
@@ -63,7 +77,8 @@ function createPlan(loadout) {
             ),
             true
         ),
-        Boolean(cheatState.w3.prayer)
+        Boolean(cheatState.w3.prayer),
+        loadoutParts(preset, parts)
     );
 }
 
@@ -81,23 +96,24 @@ export function wardrobeStatus({ goldenFood = {} } = {}) {
         foodLimits: foodStackLimits(gga, foodCapacity(), recorded(goldenFood, character)),
         presets: wardrobePresets
             .filter((p) => p.classes.includes(baseClass) && (!p.classIds || p.classIds.includes(characterClass)))
-            .map((p) => ({ id: p.id, name: p.name, description: p.description })),
+            .map((p) => ({ id: p.id, name: p.name, description: p.description, group: wardrobeGroup(p) })),
     };
 }
 
 /**
- * What applying `loadout` (a predefined loadout's id, or a saved loadout) would change. `fingerprint` changes when
- * anything the plan depends on does, food eaten meanwhile aside: the page applies only a plan whose fingerprint is
- * the one it showed.
+ * What applying `loadout` (a predefined loadout's id, or a saved loadout) would change, with only the `parts` switched
+ * on (all by default). `fingerprint` changes when anything the plan depends on does, food eaten meanwhile aside: the
+ * page applies only a plan whose fingerprint is the one it showed.
  */
-export function wardrobePreview({ loadout, goldenFood = {} } = {}) {
+export function wardrobePreview({ loadout, goldenFood = {}, parts } = {}) {
     characterInPlay();
-    const plan = createPlan(loadout);
+    const plan = createPlan(loadout, parts);
     if (!gga.DNSM.h.TotStatMAP?.h || !gga.PixelHelperActor[6].behaviors.getBehavior("ActorEvents_312")._GenINFO[45]?.h)
         throw new Error("Game stat caches are not ready. Open Cards once, close it, and try again.");
     const foodLimits = foodStackLimits(gga, foodCapacityWith(plan.writes), recorded(goldenFood, plan.character));
     const food = plan.sections.find((section) => section.title === "Food");
     food.quantities = food.items.map((_, slot) => {
+        if (food.kept) return null;
         if (slot >= Number(gga.FoodSlotsOwned)) return null;
         const id =
             plan.writes.find((write) => write.path === `EquipmentOrder[2][${slot}]`)?.value ||
@@ -114,14 +130,28 @@ export function wardrobePreview({ loadout, goldenFood = {} } = {}) {
         foodLimits,
         writes: plan.writes,
         changes: plan.changes,
+        parts: plan.parts,
         fingerprint: JSON.stringify([
             plan.character,
+            plan.parts,
             Number(gga.CharacterClass),
             plan.world,
             Boolean(cheatState.w3.prayer),
             plan.writes.filter((write) => !write.path.startsWith("EquipmentQuantity[2]")),
         ]),
     };
+}
+
+/**
+ * What `loadout` (with only the `parts` switched on) does to the stats of the character in play, against what it wears:
+ * read as worn, then with the plan put on for the reading only.
+ */
+export function wardrobeCompare({ loadout, parts } = {}) {
+    const character = characterInPlay();
+    const plan = createPlan(loadout, parts);
+    const before = readComparedStats();
+    const after = withWrites(plan.writes, readComparedStats);
+    return { character, changes: plan.changes, ...compareReadings(before, after, wardrobeActivity()) };
 }
 
 /**
@@ -140,6 +170,7 @@ export function recalculateWardrobe() {
     events(345)._customBlock_ActionBlock("RecalcChipBonuses", "0", 0, 0);
     events(124)._customBlock_TalentCalc(-4);
     gga.DNSM.h.TotStatMAP.h = {};
+    if (gga.DNSM.h.TotStatSkMAP) gga.DNSM.h.TotStatSkMAP.h = {};
     events(12)._customBlock_TotalStats("calcEtcBonuses");
 }
 

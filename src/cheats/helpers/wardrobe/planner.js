@@ -39,6 +39,13 @@ const SLOT_TYPES = [
     Array(16).fill("cFood"),
 ];
 
+/**
+ * The parts of a loadout, in the preview's order. Each can be switched off on the Wardrobe page: Equip then leaves it
+ * as it is worn.
+ */
+export const WARDROBE_PARTS = ["gear", "tools", "food", "prayers", "chips", "cards", "obols"];
+const ALL_PARTS = Object.fromEntries(WARDROBE_PARTS.map((part) => [part, true]));
+
 /** Explicit Wardrobe preferences, stored as modifiers. Fixed Spiritlord stats stay in definitions. */
 export function keychainRoll(item, primaryStat) {
     const roll = (text, first, second = first) => ({ UQ1txt: text, UQ1val: first, UQ2txt: text, UQ2val: second });
@@ -53,7 +60,8 @@ export function keychainRoll(item, primaryStat) {
 
 /**
  * The plan for one loadout on the character in play: `writes` ({ path, value } in the order the page saves them),
- * the preview's `sections`, and `notes` on the picks that aren't available.
+ * the preview's `sections`, and `notes` on the picks that aren't available. `parts` says which parts it changes (see
+ * WARDROBE_PARTS; one left out or false is kept as worn, and its section says so with `kept`).
  */
 export function planWardrobe(
     a,
@@ -63,8 +71,10 @@ export function planWardrobe(
     craftingBonus,
     cardLevel,
     specialRolls = {},
-    prayerCheat = false
+    prayerCheat = false,
+    parts = ALL_PARTS
 ) {
+    const changing = (part) => parts?.[part] === true;
     const baseClass = wardrobeClass(Number(a.CharacterClass));
     if (preset.classIds && !preset.classIds.includes(Number(a.CharacterClass)))
         throw new Error("This loadout is not valid for this subclass.");
@@ -97,6 +107,7 @@ export function planWardrobe(
         EquipmentMap: a.EquipmentMap.map((r) => r.map(() => ({ h: {} }))),
     };
     const names = ["Equipment & specials", "Tools", "Food"];
+    const groupParts = ["gear", "tools", "food"];
     const requested = [
         preset.equipment.map((id, slot) =>
             slot === 12
@@ -114,6 +125,10 @@ export function planWardrobe(
     // The upgrades of each slot that gets an item, filled in from the rebuilt gear below.
     const upgrades = new Map();
     requested.forEach((items, group) => {
+        if (!changing(groupParts[group])) {
+            sections.push({ title: names[group], part: groupParts[group], kept: true, items: [] });
+            return;
+        }
         const rows = [];
         items.forEach((id, slot) => {
             if (group === 0 && [8, 10, 12, 14].includes(slot) && id !== "Keep")
@@ -192,8 +207,9 @@ export function planWardrobe(
                         ? "No eligible tool at your current skill level"
                         : "Empty"
                     : clean(definition(id).displayName);
-            // An item already in its slot stays as it is, rolls and all: only a different one is rebuilt.
-            if (a.EquipmentOrder[group][slot] === id) {
+            // An item already in its slot stays as it is, rolls and all: only a different one is rebuilt. A masterclass
+            // item is rebuilt too, to the best roll the account drops; it is written only if its roll is below that.
+            if (a.EquipmentOrder[group][slot] === id && !(group === 0 && specialRolls[id])) {
                 rows.push(row);
                 return;
             }
@@ -211,7 +227,7 @@ export function planWardrobe(
             put(`EquipmentQuantity[${group}][${slot}]`, quantity);
             rows.push(row);
         });
-        sections.push({ title: names[group], items: rows });
+        sections.push({ title: names[group], part: groupParts[group], items: rows });
     });
     const gear = planPerfectEquipment(generated, definitions, lists, craftingBonus, 0, specialRolls, world);
     for (const { group, slot, stats } of gear.equipment) {
@@ -253,21 +269,26 @@ export function planWardrobe(
         return result.concat(Array(12 - result.length).fill(-1));
     };
     const withCheat = prayerCheat && preset.prayersWithCheat;
-    const activePrayers = availablePrayers(withCheat ? preset.prayersWithCheat : preset.prayers, true);
-    if (a.PrayersActive.length !== 12 || saved.Prayers.length !== 12) throw new Error("Prayer layout is unavailable.");
-    activePrayers.forEach((id, slot) => {
-        put(`PrayersActive[${slot}]`, id);
-        put(`${savedPath}Prayers[${slot}]`, id);
-    });
-    sections.push({
-        title: withCheat ? "Prayers · prayer cheat on" : "Prayers",
-        items: activePrayers.map((id) => (id < 0 ? "Empty" : clean(lists.PrayerInfo[id][0]))),
-    });
+    if (!changing("prayers")) sections.push({ title: "Prayers", part: "prayers", kept: true, items: [] });
+    else {
+        const activePrayers = availablePrayers(withCheat ? preset.prayersWithCheat : preset.prayers, true);
+        if (a.PrayersActive.length !== 12 || saved.Prayers.length !== 12)
+            throw new Error("Prayer layout is unavailable.");
+        activePrayers.forEach((id, slot) => {
+            put(`PrayersActive[${slot}]`, id);
+            put(`${savedPath}Prayers[${slot}]`, id);
+        });
+        sections.push({
+            title: withCheat ? "Prayers · prayer cheat on" : "Prayers",
+            part: "prayers",
+            items: activePrayers.map((id) => (id < 0 ? "Empty" : clean(lists.PrayerInfo[id][0]))),
+        });
+    }
     const chipThresholds = [5, 10, 15, 25, 35, 50, 75];
     if (!a.Lab[playerIndex + 1] || a.Lab[playerIndex + 1].length !== 7)
         throw new Error("Lab chip slots are unavailable.");
     const chips = a.Lab[playerIndex + 1].slice();
-    for (const [slot, id] of preset.chips.entries()) {
+    for (const [slot, id] of (changing("chips") ? preset.chips : []).entries()) {
         if (Number(a.Lv0[12]) < chipThresholds[slot] || (id !== -1 && !(Number(a.Lab[15][id]) > 0))) {
             if (id !== -1)
                 notes.push(
@@ -279,101 +300,131 @@ export function planWardrobe(
         chips[slot] = id;
         put(`Lab[${playerIndex + 1}][${slot}]`, id);
     }
-    sections.push({
-        title: "Lab chips",
-        items: chips.map((id) => (id === -1 ? "Empty" : clean(lists.ChipDesc[id][0]))),
-    });
-    const knownCards = new Set(lists.CardStuff.flat().map((row) => row[0]));
-    const cards = a.Cards[2].slice(),
-        retained = [];
-    const cardSlots = Math.min(8, 4 + Number(a.GemItemsPurchased[63]));
-    for (let slot = 0; slot < 8; slot++) {
-        const id = preset.cards[slot] || "B";
-        if (slot >= cardSlots || (id !== "B" && (!knownCards.has(id) || !(Number(a.Cards[0].h[id]) > 0)))) {
-            if (id !== "B")
-                notes.push(clean(a.MonsterDefinitionsGET.h[id]?.h.Name || id) + ": card or card slot not unlocked.");
-            retained.push(slot);
-            cards[slot] = "B";
-        } else cards[slot] = id;
-    }
-    for (const slot of retained) if (!cards.includes(a.Cards[2][slot])) cards[slot] = a.Cards[2][slot];
-    if (cards.length < 8) throw new Error("Equipped card layout is unavailable.");
-    // Slot by slot on both copies, as the prayers: the game saves CardEquip from Cards[2], so Undo puts both back
-    // through the same slots.
-    cards.forEach((id, slot) => {
-        put(`Cards[2][${slot}]`, id);
-        put(`${savedPath}CardEquip[${slot}]`, id);
-    });
-    const presetIndex = Number(a.PlayerStuff[2]);
-    put(`CardPreset[${presetIndex}]`, cards.slice());
-    put(`${savedPath}CardPreset[${presetIndex}]`, cards.slice());
-    let setMap = {};
-    // The set by its bonus key; set i's cards are the game's card region i.
-    const setIndex = preset.cardSet === -1 ? -1 : lists.CardSets.findIndex((row) => row[0] === preset.cardSet);
-    if (preset.cardSet !== -1 && setIndex < 0) {
-        notes.push("Card set not found in this game version; kept current set.");
-        setMap = { ...a.Cards[3].h };
-    } else if (setIndex !== -1) {
-        const setCards = lists.CardStuff[setIndex].filter((row) => row[0] !== "Blank");
-        const levels = setCards.map((row) => Number(cardLevel(row[0])));
-        if (!levels.length || levels.some((l) => !Number.isFinite(l) || l < 0))
-            throw new Error("Card set level is unavailable.");
-        const set = lists.CardSets[setIndex];
-        const value = Math.round(Math.floor(levels.reduce((s, v) => s + v, 0) / levels.length) * Number(set[1]));
-        if (!(value > 0)) {
-            notes.push("Card set bonus is not unlocked; kept current set.");
+    sections.push(
+        changing("chips")
+            ? {
+                  title: "Lab chips",
+                  part: "chips",
+                  items: chips.map((id) => (id === -1 ? "Empty" : clean(lists.ChipDesc[id][0]))),
+              }
+            : { title: "Lab chips", part: "chips", kept: true, items: [] }
+    );
+    if (!changing("cards")) sections.push({ title: "Cards", part: "cards", kept: true, items: [] });
+    else {
+        const knownCards = new Set(lists.CardStuff.flat().map((row) => row[0]));
+        const cards = a.Cards[2].slice(),
+            retained = [];
+        const cardSlots = Math.min(8, 4 + Number(a.GemItemsPurchased[63]));
+        for (let slot = 0; slot < 8; slot++) {
+            const id = preset.cards[slot] || "B";
+            if (slot >= cardSlots || (id !== "B" && (!knownCards.has(id) || !(Number(a.Cards[0].h[id]) > 0)))) {
+                if (id !== "B")
+                    notes.push(
+                        clean(a.MonsterDefinitionsGET.h[id]?.h.Name || id) + ": card or card slot not unlocked."
+                    );
+                retained.push(slot);
+                cards[slot] = "B";
+            } else cards[slot] = id;
+        }
+        for (const slot of retained) if (!cards.includes(a.Cards[2][slot])) cards[slot] = a.Cards[2][slot];
+        if (cards.length < 8) throw new Error("Equipped card layout is unavailable.");
+        // Slot by slot on both copies, as the prayers: the game saves CardEquip from Cards[2], so Undo puts both back
+        // through the same slots.
+        cards.forEach((id, slot) => {
+            put(`Cards[2][${slot}]`, id);
+            put(`${savedPath}CardEquip[${slot}]`, id);
+        });
+        const presetIndex = Number(a.PlayerStuff[2]);
+        put(`CardPreset[${presetIndex}]`, cards.slice());
+        put(`${savedPath}CardPreset[${presetIndex}]`, cards.slice());
+        let setMap = {};
+        // The set by its bonus key; set i's cards are the game's card region i.
+        const setIndex = preset.cardSet === -1 ? -1 : lists.CardSets.findIndex((row) => row[0] === preset.cardSet);
+        if (preset.cardSet !== -1 && setIndex < 0) {
+            notes.push("Card set not found in this game version; kept current set.");
             setMap = { ...a.Cards[3].h };
-        } else setMap = { [set[0]]: value };
-    }
-    put("Cards[3].h", setMap);
-    put(`${savedPath}CSetEq.h`, { ...setMap });
-    sections.push({
-        title: "Cards",
-        set: preset.cardSetName || (preset.cardSet === -1 ? "None" : "Saved set"),
-        items: cards.slice(0, 8).map((id) => (id === "B" ? "Empty" : clean(a.MonsterDefinitionsGET.h[id].h.Name))),
-    });
-    for (let group = 0; group < 2; group++) {
-        if (preset.obolSlots && preset.obolSlots[group].length !== a.ObolEquippedOrder[group].length)
-            throw new Error("Saved obol layout does not match this character.");
-        a.ObolEquippedOrder[group].forEach((current, slot) => {
-            if (/Locked/.test(current)) return;
-            const shape = lists.ObolShapes[Number(lists.ObolXYcoords[group]?.[slot]?.[2])];
-            const id = preset.obolSlots ? preset.obolSlots[group][slot] : preset.obols[shape];
-            if (id === "Keep" || id === current) return;
-            if (id === "Blank") {
-                put(`ObolEquippedOrder[${group}][${slot}]`, id);
-                put(`ObolEquippedMap[${group}][${slot}].h`, {});
-                return;
-            }
-            const d = definition(id);
-            if (d.typeGen !== "aObol" + shape) throw new Error("Obol shape does not match its destination.");
-            put(`ObolEquippedOrder[${group}][${slot}]`, id);
-            put(`ObolEquippedMap[${group}][${slot}].h`, perfectObolStats(d, primaryStat));
+        } else if (setIndex !== -1) {
+            const setCards = lists.CardStuff[setIndex].filter((row) => row[0] !== "Blank");
+            const levels = setCards.map((row) => Number(cardLevel(row[0])));
+            if (!levels.length || levels.some((l) => !Number.isFinite(l) || l < 0))
+                throw new Error("Card set level is unavailable.");
+            const set = lists.CardSets[setIndex];
+            const value = Math.round(Math.floor(levels.reduce((s, v) => s + v, 0) / levels.length) * Number(set[1]));
+            if (!(value > 0)) {
+                notes.push("Card set bonus is not unlocked; kept current set.");
+                setMap = { ...a.Cards[3].h };
+            } else setMap = { [set[0]]: value };
+        }
+        put("Cards[3].h", setMap);
+        put(`${savedPath}CSetEq.h`, { ...setMap });
+        sections.push({
+            title: "Cards",
+            part: "cards",
+            set: preset.cardSetName || (preset.cardSet === -1 ? "None" : "Saved set"),
+            items: cards.slice(0, 8).map((id) => (id === "B" ? "Empty" : clean(a.MonsterDefinitionsGET.h[id].h.Name))),
         });
     }
-    sections.push({
-        title: "Personal & family obols · unlocked slots",
-        labels: preset.obolSlots
-            ? preset.obolSlots.flatMap((row, group) =>
-                  row.map(
-                      (_, slot) =>
-                          (group === 0 ? "Personal " : "Family ") +
-                          lists.ObolShapes[Number(lists.ObolXYcoords[group]?.[slot]?.[2])] +
-                          " obol"
+    if (!changing("obols"))
+        sections.push({ title: "Personal & family obols · unlocked slots", part: "obols", kept: true, items: [] });
+    else {
+        for (let group = 0; group < 2; group++) {
+            if (preset.obolSlots && preset.obolSlots[group].length !== a.ObolEquippedOrder[group].length)
+                throw new Error("Saved obol layout does not match this character.");
+            a.ObolEquippedOrder[group].forEach((current, slot) => {
+                if (/Locked/.test(current)) return;
+                const shape = lists.ObolShapes[Number(lists.ObolXYcoords[group]?.[slot]?.[2])];
+                const id = preset.obolSlots ? preset.obolSlots[group][slot] : preset.obols[shape];
+                if (id === "Keep" || id === current) return;
+                if (id === "Blank") {
+                    put(`ObolEquippedOrder[${group}][${slot}]`, id);
+                    put(`ObolEquippedMap[${group}][${slot}].h`, {});
+                    return;
+                }
+                const d = definition(id);
+                if (d.typeGen !== "aObol" + shape) throw new Error("Obol shape does not match its destination.");
+                put(`ObolEquippedOrder[${group}][${slot}]`, id);
+                put(`ObolEquippedMap[${group}][${slot}].h`, perfectObolStats(d, primaryStat));
+            });
+        }
+        sections.push({
+            title: "Personal & family obols · unlocked slots",
+            part: "obols",
+            labels: preset.obolSlots
+                ? preset.obolSlots.flatMap((row, group) =>
+                      row.map(
+                          (_, slot) =>
+                              (group === 0 ? "Personal " : "Family ") +
+                              lists.ObolShapes[Number(lists.ObolXYcoords[group]?.[slot]?.[2])] +
+                              " obol"
+                      )
                   )
-              )
-            : Object.keys(preset.obols).map((shape) => shape + " obol"),
-        items: (preset.obolSlots ? preset.obolSlots.flat() : Object.values(preset.obols)).map((id) =>
-            id === "Keep" ? "Keep" : id === "Blank" ? "Empty" : clean(definition(id).displayName)
-        ),
-    });
+                : Object.keys(preset.obols).map((shape) => shape + " obol"),
+            items: (preset.obolSlots ? preset.obolSlots.flat() : Object.values(preset.obols)).map((id) =>
+                id === "Keep" ? "Keep" : id === "Blank" ? "Empty" : clean(definition(id).displayName)
+            ),
+        });
+    }
     // Only what differs from the game is written: a loadout that matches what's worn writes nothing.
     const now = (path) => parsePath(path).reduce((node, key) => node?.[key], a);
-    const changed = writes.filter(({ path, value }) => JSON.stringify(now(path)) !== JSON.stringify(value));
+    // A masterclass item's roll is compared stat by stat (one left out is 0), not by how the game happens to list it.
+    const specialMap = (path) => {
+        const slot = path.match(/^EquipmentMap\[0\]\[(1|5|7)\]\.h$/)?.[1];
+        return slot !== undefined && Boolean(specialRolls[requested[0][Number(slot)]]);
+    };
+    const sameStats = (worn, value) =>
+        [...new Set([...Object.keys(worn ?? {}), ...Object.keys(value ?? {})])].every(
+            (key) => (Number(worn?.[key]) || 0) === (Number(value?.[key]) || 0)
+        );
+    const changed = writes.filter(({ path, value }) =>
+        specialMap(path) ? !sameStats(now(path), value) : JSON.stringify(now(path)) !== JSON.stringify(value)
+    );
     // The slots that change: an item, prayer, chip or card, or the card set. Their copies (the saved character, the
-    // card preset) aren't slots, and the game's own save brings them up to date when no slot changes.
-    const changes = changed.filter(({ path }) =>
-        /^(EquipmentOrder|PrayersActive|Lab|Cards\[2\]|ObolEquippedOrder)\[|^Cards\[3\]/.test(path)
+    // card preset) aren't slots, and the game's own save brings them up to date when no slot changes. A masterclass item
+    // already worn changes too when its roll is below the best one: that roll is what its set is for.
+    const changes = changed.filter(
+        ({ path }) =>
+            /^(EquipmentOrder|PrayersActive|Lab|Cards\[2\]|ObolEquippedOrder)\[|^Cards\[3\]/.test(path) ||
+            specialMap(path)
     ).length;
     return {
         writes: changes ? changed : [],
@@ -386,6 +437,7 @@ export function planWardrobe(
         presetId: preset.id,
         name: preset.name,
         character,
+        parts: Object.fromEntries(WARDROBE_PARTS.map((part) => [part, changing(part)])),
     };
 }
 

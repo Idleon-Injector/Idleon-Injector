@@ -460,6 +460,38 @@ rules forbid that, so applying the loadout again with the cheat off (or Undo) do
 
 Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
 
+## Let each Wardrobe part be kept as worn
+
+Decision: the Wardrobe page has a switch per part (gear, tools, food, prayers, lab chips, cards, obols), saved in
+`cheatConfig.wide.wardrobe.parts`. A part switched off is left out of the plan: no writes for it, and its preview
+section says it is kept. Food kept as worn keeps its stacks too.
+
+Why: a player switching between a skilling and a fighting loadout often wants only some parts to change, such as cards
+and prayers, while keeping the gear and obols they wear.
+
+Trade-off: the switches are account-wide, not per loadout, so a loadout picked after a flip also keeps those parts.
+
+A predefined loadout may also name its own `parts`: the masterclass sets (Arcane Cultist, Wind Walker) list only
+`gear` and keep every slot but the weapon and rings, since nothing else the character equips moves masterclass damage
+or drops. A part is changed only when the page's switch and the loadout both allow it.
+
+Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
+
+## Compare a Wardrobe loadout with what is worn
+
+Decision: after a loadout is picked, the page reads `wardrobe.compare`: the game's stats for skilling, fighting and the
+character's masterclass, as worn and with the plan put on for the reading only (the same put-on-and-back as the food
+capacity), and an hour of the character's AFK activity by the game's own AFKgains math (resources or kills, and EXP).
+The page shows the stats that move, the loadout's own group first, eight at most. The picker lists loadouts under
+Skilling, Combat & farming, Masterclass and Yours.
+
+Why: a loadout's name says what it is for, not how much it helps this character, nor what it costs elsewhere.
+
+Trade-off: the hour leaves out food time and the fishing toolkit's split, so it is a rate, not a forecast; a character
+not on an AFK target gets the stats only.
+
+Source: [Wardrobe compare](../src/cheats/helpers/wardrobe/compare.js).
+
 ## Show game pictures only from the running game
 
 Decision: a pet's picture is read from the game's own sprite in the page (`getPetPicture`) and handed to the menu by

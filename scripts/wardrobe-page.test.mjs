@@ -218,8 +218,12 @@ const page = await open();
 test("the page shows who is in play, the loadouts for a mage, and what the first one would change", () => {
     assert.match(text(page), /Lumi_Main · Mage · World 5/);
     assert.match(text(page), /Stacks: golden 25,000, other 1,500/);
-    assert.equal(optionLabel(options(page)[0]), "Rare Drops (DK / RG Primarily)");
-    assert.deepEqual(titles(page).slice(0, 3), ["Equipment & specials", "Tools", "Food"]);
+    // The list is grouped: skilling first, then combat and farming; the class's first loadout is the one picked.
+    const groups = byClass(byClass(page, "account-page-toolbar")[0], "pick-in-place__group").map(text);
+    assert.deepEqual(groups, ["Skilling", "Combat & farming"]);
+    assert.equal(optionLabel(options(page)[0]), "Chopping Sampling");
+    assert.match(text(byClass(page, "character-picker__line")[0]), /Rare Drops \(DK \/ RG Primarily\)/);
+    assert.deepEqual(titles(page).slice(0, 4), ["What Equip changes", "Equipment & specials", "Tools", "Food"]);
     assert.ok(titles(page).includes("Not available"));
     assert.match(text(page), /Prehistoric Battlehair requires Character level 650/);
     assert.match(text(page), /Diabolical Wand/);
@@ -769,7 +773,7 @@ test("Apply asks again for another saved loadout of the same name", async () => 
 // CodeRabbit on #103: an Apply's recheck that comes back after a newer pick's preview doesn't replace it.
 test("an older Apply recheck doesn't put its plan under a loadout picked meanwhile", async () => {
     await settle();
-    const [first, second] = options(page).map((node) => node.attributes["data-id"]);
+    const [first, second] = ["rare-drops", "choppingmage"];
     pick(page, first);
     await previewShown();
     const firstLabel = changeLabel(page);
@@ -801,7 +805,7 @@ test("an older Apply recheck doesn't put its plan under a loadout picked meanwhi
 // meanwhile, instead of writing the first one.
 test("an Apply whose loadout was changed during its recheck writes nothing and says nothing", async () => {
     await settle();
-    const [first, second] = options(page).map((node) => node.attributes["data-id"]);
+    const [first, second] = ["rare-drops", "choppingmage"];
     pick(page, first);
     await previewShown();
     let release;
@@ -1142,4 +1146,22 @@ test("a loadout save the running game kept its old settings for is said as a fai
         await click(button(page, "Refresh"));
         await settle();
     }
+});
+
+test("a part switched off is saved to the config file, shown as kept, and left out of Equip's question", async () => {
+    await settle();
+    const cards = () => elements(page).find((node) => node.attributes["aria-label"] === "Equip changes cards");
+    cards().listeners.change({ target: { checked: false } });
+    await until(async () => (await wardrobeConfig()).parts?.cards === false, "the switch's save");
+    await until(() => /Kept as worn: Equip leaves this part alone/.test(text(page)), "the kept part");
+    const apply = button(page, "Apply");
+    await click(apply);
+    assert.equal(
+        apply.attributes["aria-label"],
+        "Equip Rare Drops (DK / RG Primarily) on Lumi_Main? Gear, tools, food, prayers, chips and obols are replaced."
+    );
+    byClass(page, "tabbed-list__no")[0]?.listeners.click({});
+    cards().listeners.change({ target: { checked: true } });
+    await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
+    await settle();
 });
