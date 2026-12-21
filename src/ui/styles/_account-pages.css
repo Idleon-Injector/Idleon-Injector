@@ -532,6 +532,41 @@
     display: none;
 }
 
+/* In a row with a small line under its name, the mark, Undo and the words stand level with that line (AccountRow's
+   markDrop) and are as low as it, so the name stays readable. */
+.account-row[data-mark-low] .save-state {
+    transform: translateY(var(--mark-drop));
+}
+
+.account-row[data-mark-low] .save-state__label {
+    height: 22px;
+}
+
+.account-row[data-mark-low] .save-state--said .save-state__label {
+    top: calc(50% + 2px);
+    height: auto;
+    padding-block: 0;
+    line-height: 1.05;
+}
+
+.viewport .account-row[data-mark-low] .save-state__undo {
+    gap: 4px;
+    height: 22px;
+    min-height: 0;
+    padding: 0 6px;
+    font-size: 0.75rem;
+}
+
+/* A bigger press area than the button shows, towards the name, where there is nothing to press. */
+.account-row[data-mark-low] .save-state__undo::after {
+    content: "";
+    position: absolute;
+    top: -8px;
+    right: 0;
+    bottom: -2px;
+    left: 0;
+}
+
 .save-state--inline .save-state__undo {
     position: static;
     transform: none;
