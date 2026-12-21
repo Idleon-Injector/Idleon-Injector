@@ -157,6 +157,32 @@ export const ASSUMPTIONS = [
         expected: [],
     },
     {
+        where: "src/cheats/helpers/wardrobe (presets.js classIds, special.js, compare.js)",
+        what: "the masterclass class ids the Wardrobe's sets and stats name (cList.ClassNames)",
+        actual: (game) => {
+            const names = readList(game, "ClassNames");
+            return { 29: names[29], 40: names[40] };
+        },
+        expected: { 29: "WIND_WALKER", 40: "ARCANE_CULTIST" },
+    },
+    {
+        where: "src/cheats/helpers/wardrobe/compare.js (ACTIVITIES)",
+        what: "the AFK kinds whose hour the game works out (_customBlock_HourlyKillRate)",
+        actual: (game) => {
+            const src = functionSource(game, "_customBlock_HourlyKillRate");
+            if (!src) throw new Error("_customBlock_HourlyKillRate isn't in the game's code");
+            // The kinds it takes: the strings its argument (what "SurvivabilityPCT" is compared with) is compared with.
+            const kind = src.match(/"SurvivabilityPCT"==(\w+)/)?.[1];
+            if (!kind) throw new Error("_customBlock_HourlyKillRate no longer reads SurvivabilityPCT");
+            return sorted(new Set([...src.matchAll(new RegExp(`"(\\w+)"==${kind}\\b`, "g"))].map((m) => m[1])));
+        },
+        expected: (src) => {
+            const block = src("src/cheats/helpers/wardrobe/compare.js").match(/\bACTIVITIES = \{([^}]*)\}/)?.[1];
+            if (block === undefined) throw new Error("no ACTIVITIES list");
+            return sorted([...[...block.matchAll(/\["(\w+)",/g)].map((m) => m[1]), "SurvivabilityPCT"]);
+        },
+    },
+    {
         where: "src/cheats/helpers/wardrobe/planner.js",
         what: "card sets paired with card regions by place (cList.CardSets rows that aren't blank vs cList.CardStuff)",
         actual: (game) => {
