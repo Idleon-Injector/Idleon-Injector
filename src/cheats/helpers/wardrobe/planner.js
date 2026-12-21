@@ -418,7 +418,7 @@ export function foodStackWrites(attributes, limits) {
 
 // The game lists items before their update is out (v145's Brimstone gear): the anvil has their recipe and its cost, but no
 // crafting level yet.
-function unreleasedItems({ ItemToCraftNAME: names, ItemToCraftEXP: levels }) {
+export function unreleasedItems({ ItemToCraftNAME: names, ItemToCraftEXP: levels }) {
     const inAnvil = (released) =>
         names.flatMap((tab, i) => tab.filter((_, recipe) => Boolean(levels[i][recipe]) === released));
     const released = new Set(inAnvil(true));
