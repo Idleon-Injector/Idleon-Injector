@@ -235,6 +235,16 @@ test("presses while a fix runs don't start another", async () => {
     router.post("/api/account-check/fix", real);
 });
 
+test("news of the check from elsewhere reads the open page again", async () => {
+    const page = await opened();
+    const shown = title(page);
+    gga.OptionsListAccount[201] = NaN; // a new problem the page hasn't read yet
+    store.app.saveBroken = !store.app.saveBroken;
+    await until(() => title(page) !== shown, "the page to read again");
+    assert.equal(title(page), expectedTitle());
+    gga.OptionsListAccount[201] = 0;
+});
+
 test("a check the server can't make says so, and Check again reads it", async (t) => {
     t.mock.method(console, "error", () => {});
     const real = router.routes.GET.get("/api/account-check");

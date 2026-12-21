@@ -183,14 +183,16 @@ a.support-open {
     }
 }
 
-/* Narrow (the in-game overlay): a step's control goes under its words, in line with them. */
+/* Narrow (the in-game overlay): a step's control goes under its words, in line with them; so does a problem's Fix. */
 @media (max-width: 600px) {
-    .viewport.viewport .support-steps .support-step {
+    .viewport.viewport .support-steps .support-step,
+    .viewport.viewport .support-check .support-problem--fix {
         flex-wrap: wrap;
         row-gap: 8px;
     }
 
-    .viewport .support-steps .account-row__controls {
+    .viewport .support-steps .account-row__controls,
+    .viewport .support-check .support-problem--fix .account-row__controls {
         flex: 1 1 100%;
         min-width: 0;
         justify-content: flex-start;
@@ -198,7 +200,8 @@ a.support-open {
     }
 
     /* A failure takes its own line under the button, so it reads in one piece. */
-    .viewport .support-steps .account-row__controls {
+    .viewport .support-steps .account-row__controls,
+    .viewport .support-check .support-problem--fix .account-row__controls {
         flex-wrap: wrap;
         row-gap: 6px;
     }

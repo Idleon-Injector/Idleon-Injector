@@ -140,7 +140,7 @@ const SaveCheck = () => {
             );
         if (fixButton) fixButtons.set(problem.path, fixButton);
         return div(
-            { class: "account-row support-problem" },
+            { class: `account-row support-problem ${fixButton ? "support-problem--fix" : ""}` },
             span({ class: "account-row__index support-problem__mark", "aria-hidden": "true" }, Icons.Warning()),
             div(
                 { class: "account-row__info" },
@@ -160,7 +160,10 @@ const SaveCheck = () => {
         );
     };
 
+    // Each opening reads the save again, and so does news of the check from elsewhere (the check at start, a report)
+    // while the page is open, so the list and the sidebar's mark agree.
     van.derive(() => {
+        void store.app.saveBroken;
         if (store.app.activeTab === VIEWS.SUPPORT.id) void read();
     });
 
