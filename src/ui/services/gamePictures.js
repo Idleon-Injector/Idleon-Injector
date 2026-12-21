@@ -12,9 +12,14 @@ const STRIP = 40;
 export const NOTHING = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 /**
  * The game's pictures by "kind:name": { image, x, width, height } in a strip, null for none, undefined while asked.
- * A page that loads again deletes the nulls first, so a picture the game didn't have is asked again.
  */
 export const art = new Map();
+/**
+ * A page that loads again calls this for its own kinds, so a picture the game didn't have is asked again. Only its own:
+ * another open page's rows hide their box by their null.
+ */
+export const forgetMissing = (...kinds) =>
+    art.forEach((value, key) => value === null && kinds.includes(key.split(":")[0]) && art.delete(key));
 /** Ticks as pictures come in, so the rows paint them. */
 export const artReady = van.state(0);
 

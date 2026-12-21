@@ -446,7 +446,7 @@ const store = {
 
     /**
      * Go somewhere in the menu: `{ view }` (a VIEWS key) or `{ world, page }` (page "" or null = the world's first page;
-     * with `cheat`, its cheats panel shows that cheat's row). `fill` puts a value in a value command's field.
+     * with `cheat`, its cheats panel shows that cheat's row, and with `setting` that setting in it). `fill` puts a value in a value command's field.
      * `{ view: "CHEATS", cheat, setting, focus }` shows that cheat's row, and with `setting` opens its settings drawer;
      * `focus` (picked by keyboard) also focuses the row or the setting's field. It never runs the cheat.
      */
@@ -470,11 +470,11 @@ const store = {
         }
         appState.menuWorld = target.world;
         appState.menuPage = target.page || "";
-        // A cheat found on a page: its cheats panel shows the row (SystemCheats).
+        // A cheat found on a page: its cheats panel shows the row (SystemCheats), or the row's `setting`.
         if (target.cheat)
             appState.cheatFocus = {
                 cheat: target.cheat,
-                setting: "",
+                setting: target.setting || "",
                 focus: Boolean(target.focus),
                 fill: target.fill || "",
                 n: appState.cheatFocus.n + 1,

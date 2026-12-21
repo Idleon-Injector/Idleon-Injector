@@ -10,7 +10,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
-import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
+import { art, artReady, forgetMissing, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
@@ -266,7 +266,7 @@ const CardsTab = () => {
             ];
             // The frames and the blank card are asked before the rows show, so a row never gains its box later and
             // moves; the cards' own pictures follow, a strip at a time. A picture the game didn't have is asked again.
-            art.forEach((value, key) => value === null && art.delete(key));
+            forgetMissing("card", "card-frame");
             await loadArt("card-frame", FRAMES);
             await loadArt("card", ["Blank"]);
             pictures.val = Boolean(art.get("card:Blank")) && FRAMES.every((name) => art.get(`card-frame:${name}`));
