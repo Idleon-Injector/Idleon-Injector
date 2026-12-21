@@ -119,8 +119,8 @@ let megaHeld = null; // what The Great Mega Reset costs while it holds back the 
  * the restart's boost (3 + 2 × megafeather 6). Restart first then takes: the restart's wait, plus (this run's time
  * so far + the Mega Reset's wait) / boost. This run's time is the time since the automation saw it begin, and at
  * least feathers made / today's rate, since the rate only grows within a run.
- * ponytail: both waits use today's rate, which leans a little towards the restart; a full replay of the buys is the
- * upgrade if it picks wrong in practice.
+ * ponytail: an estimate. Today's rate for both waits leans towards the restart; shiny feathers (OLA 264), which a
+ * restart keeps, make the new run quicker still. A full replay of the buys is the upgrade if it picks wrong.
  */
 function orionResets(items, settings) {
     watchOrionRun();
