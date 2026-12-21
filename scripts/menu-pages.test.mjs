@@ -245,7 +245,7 @@ test("search finds cheats and their settings after the menu's own places, and in
         stampcost.map((hit) => [hit.label, hit.where]),
         [
             ["w1 stampcost", "Cheat · Cheats › W1"],
-            ["stampcost", "Setting · w1 stampcost"],
+            ["Upgrade costs", "Setting · w1 stampcost"],
         ]
     );
     assert.deepEqual(stampcost[1].target, {
@@ -260,18 +260,25 @@ test("search finds cheats and their settings after the menu's own places, and in
     );
     assert.equal(search("invincible")[0].label, "godlike hp", "a cheat is found by its description words");
     assert.equal(search("invincible")[0].matched, "invincible");
-    assert.ok(!entries.some((entry) => entry.kind && /unban|ingameUI/.test(entry.label)), "core settings stay out");
+    assert.ok(
+        !entries.some((entry) => entry.kind === "Setting" && /unban|ingameUI/.test(entry.target.setting)),
+        "core settings stay out"
+    );
 
     const stamps = search("stamps");
     assert.equal(stamps[0].label, "Stamps", "the page beats a cheat or setting with the same word");
     assert.deepEqual(stamps[0].target, { world: 1, page: "w1.stamps" });
     assert.ok(
-        stamps.some((hit) => hit.kind === "Setting" && hit.label === "stampcost"),
+        stamps.some((hit) => hit.kind === "Setting" && hit.target.setting === "cheatConfig.w1.stampcost"),
         "then the stamp settings"
     );
     assert.ok(
         stamps.some((hit) => hit.label === "w1 stampcost") && stamps.some((hit) => hit.command === "lvl stamp"),
         "and the stamp cheats"
+    );
+    assert.ok(
+        search("stampss").some((hit) => hit.label === "w1 stampcost"),
+        "each plural s folds, as before the quick skip"
     );
     const stamp = search("stamp");
     assert.ok(stamp.findIndex((hit) => hit.kind) > stamp.findIndex((hit) => hit.label === "Stamps"));
@@ -410,5 +417,44 @@ test("search finds the Exalted Stamp uses on Stamps by their name and the limite
             searchMenu(entries, words).some((hit) => hit.target.page === "w1.stamps"),
             `"${words}" finds Stamps`
         );
+    }
+});
+
+test("a setting goes by its panel name, with its topic, owner and place under it, never a config path", async () => {
+    const pages = [];
+    for (const file of await collectPageModules(PAGES_DIR))
+        pages.push((await import(pathToFileURL(file).href)).default);
+    const tree = buildMenuTree(pages);
+    const cheats = [...CHEATS, { value: "w5 holes", message: "hole boosts", category: "w5" }];
+    const descriptions = {
+        ...configDescriptions,
+        // Code-like descriptions, named up to their code.
+        "cheatConfig.w1.forge.list": "Forge: Ores to keep, { id: ore, on, stopAt }; stopAt is a level.",
+        "cheatConfig.w1.forge.rule": "Forge: Ore rule; t => t keeps the game's own",
+        "cheatConfig.godlike.range": "Godlike: Hit range",
+    };
+    const settings = cheatSearchEntries(cheats, descriptions, tree).filter((entry) => entry.kind === "Setting");
+    const of = (key) => settings.find((entry) => entry.target.setting === key);
+
+    const fountain = of("cheatConfig.w5.holes.Cost_FountainUPG");
+    assert.equal(fountain.label, "Upgrade costs");
+    assert.equal(fountain.note, "Fountain · Hole boosts setting · World 5 › Hole", "what it's about, whose, where");
+    assert.equal(fountain.noteHere, "Fountain · Hole boosts setting · Cheats", "on its own page: its Cheats panel");
+    assert.equal(
+        searchMenu(settings, "Cost_FountainUPG")[0].target.setting,
+        "cheatConfig.w5.holes.Cost_FountainUPG",
+        "still found by its key"
+    );
+    assert.equal(
+        of("cheatConfig.w1.forge.capacity").note,
+        "Faster, bigger forge setting · World 1 › Forge",
+        "no topic the place already says"
+    );
+    assert.equal(of("cheatConfig.godlike.range").note, "godlike setting · Cheats › Godlike", "a cheat off the pages");
+    assert.equal(of("cheatConfig.w1.forge.list").label, "Ores to keep", "cut at its {");
+    assert.equal(of("cheatConfig.w1.forge.rule").label, "Ore rule", "cut at its ;");
+    for (const entry of settings) {
+        assert.ok(!/cheatConfig|[{;]/.test(entry.label), `${entry.label}: a plain name`);
+        assert.ok(!/cheatConfig/.test(entry.note), `${entry.note}: no config path`);
     }
 });
