@@ -3,7 +3,8 @@
  *
  * Loadouts: predefined ones for the class of the character in play, and ones the player saved. Picking one shows what
  * applying it would change (gear, tools, food, cards, prayers, lab chips, obols) and which picks aren't available.
- * Each part has a switch in its header: switched off, Equip keeps it as worn (cheatConfig.wide.wardrobe.parts).
+ * Each part has a switch above the plan: switched off, Equip keeps it as worn (cheatConfig.wide.wardrobe.parts). A
+ * loadout that changes only some parts (a masterclass set: its gear) shows the others off and locked.
  * Equip asks in the tray (it replaces items), then saves the plan through writeManyVerified, so it is in the change
  * log and Undo puts it back; the game works the stats out again (`wide wardrobestats`), and the food stacks get their
  * size. The plan is read again first; a game that changed since the preview shows the new one instead.
@@ -13,7 +14,7 @@
  * Saved loadouts and the largest golden food stack per character are cheatConfig.wide.wardrobe, saved to
  * config.custom.js and the session from a fresh read, as the Pets page saves its pets.
  *
- * Reads: readComputed("wardrobe", status | preview | capture | food | perfect | perfectFood) and the config.
+ * Reads: readComputed("wardrobe", status | preview | compare | capture | food | perfect | perfectFood) and the config.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -22,6 +23,7 @@ import { executeCheatAction, fetchConfig, readComputed, saveConfigPart } from ".
 import { currentPlace, reloadPlace } from "../../../services/changeLog.js";
 import { announce, useSaid } from "../../../components/inPlace.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
+import { formatNumber } from "../../../utils/numberFormat.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { useWriteStatus, writeManyVerified } from "../../../components/views/account/accountShared.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
@@ -79,27 +81,19 @@ const replaced = (parts) => {
     const one = words.length === 1 && ["gear", "food"].includes(words[0]);
     return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${one ? "is" : "are"} replaced.`;
 };
+// Said where the comparison goes when the game can't work it out.
+const NOT_COMPARED = "Couldn't compare. Refresh to try again.";
 // Items the loadout leaves as they are.
 const KEPT = /^(Keep|Keep current item|Locked - unchanged)$/;
 const count = (value) => Number(value).toLocaleString("en-US");
 
 // The picker's groups, in order; a saved loadout is the player's own.
 const GROUPS = ["Skilling", "Combat & farming", "Masterclass", "Yours"];
-// A game number in a few characters: 0.25, 1,234, 12.3M, 4.5e21.
-const SUFFIXES = ["", "K", "M", "B", "T", "Qa", "Qi"];
-const short = (value) => {
-    if (value === null || !Number.isFinite(value)) return "?";
-    const size = Math.abs(value);
-    if (size < 1000) return String(Math.round(value * 100) / 100);
-    const power = Math.floor(Math.log10(size) / 3);
-    if (power >= SUFFIXES.length) return value.toExponential(2).replace("e+", "e");
-    return `${Math.round((value / 1000 ** power) * 100) / 100}${SUFFIXES[power]}`;
-};
 // How much a stat moves: +25.3%, -10%, or x12.5 once it is ten times as much.
 const change = (before, after) => {
     if (!(before > 0) || after === null) return "";
     const ratio = after / before;
-    if (ratio >= 10) return `x${short(ratio)}`;
+    if (ratio >= 10) return `x${formatNumber(ratio)}`;
     const percent = Math.round((ratio - 1) * 1000) / 10;
     return `${percent > 0 ? "+" : ""}${percent}%`;
 };
@@ -156,7 +150,7 @@ const WardrobePage = () => {
     const selected = van.state("");
     const preview = van.state(null);
     const previewing = van.state(false);
-    // What the loadout does to the stats, against what is worn; read after the preview.
+    // What the loadout does to the stats, against what is worn, read after the preview; or { failed: true }.
     const comparison = van.state(null);
     const name = van.state("");
     // The parts Equip changes: a part set to false is kept as worn.
@@ -256,8 +250,7 @@ const WardrobePage = () => {
         previewing.val = true;
         try {
             const plan = await planFor();
-            if (run === previewRun) preview.val = plan;
-            if (run === previewRun && plan.changes) void showComparison(run);
+            if (run === previewRun) showPlan(plan, run);
         } catch (caught) {
             if (run === previewRun) loadoutSaid.say("failed", caught.message);
         } finally {
@@ -265,7 +258,14 @@ const WardrobePage = () => {
         }
     };
 
-    // The stats the loadout moves; a comparison the game can't read leaves the section out, the plan still shows.
+    // A plan and, when it changes something, its comparison: never the comparison of the plan before it.
+    const showPlan = (plan, run) => {
+        preview.val = plan;
+        comparison.val = null;
+        if (plan?.changes) void showComparison(run);
+    };
+
+    // The stats the loadout moves. A comparison the game can't read says so in its place; the plan still shows.
     const showComparison = async (run) => {
         try {
             const value = await readComputed("wardrobe", "compare", [
@@ -273,7 +273,9 @@ const WardrobePage = () => {
             ]);
             if (run === previewRun) comparison.val = value;
         } catch {
-            if (run === previewRun) comparison.val = null;
+            if (run !== previewRun) return;
+            comparison.val = { failed: true };
+            announce(NOT_COMPARED);
         }
     };
 
@@ -334,7 +336,7 @@ const WardrobePage = () => {
         try {
             await readStatus();
             const plan = selected.val ? await planFor() : null;
-            if (run === previewRun) preview.val = plan;
+            if (run === previewRun) showPlan(plan, run);
         } catch {
             // The failure is already said.
         } finally {
@@ -362,7 +364,7 @@ const WardrobePage = () => {
                 if (run !== previewRun || plan.fingerprint !== shown.fingerprint) {
                     // A newer preview of this loadout (a reload after an undo, say) shows its own plan; one that failed
                     // keeps its reason said.
-                    if (run === previewRun) preview.val = plan;
+                    if (run === previewRun) showPlan(plan, run);
                     else if (!preview.val && !previewing.val) return { cancelled: true };
                     loadoutSaid.say("refused", "The game changed. This is the new plan; equip again.");
                     return { cancelled: true };
@@ -569,30 +571,47 @@ const WardrobePage = () => {
             ),
         });
 
+    // The parts the picked loadout changes at most (a masterclass set: its gear); all of them when it names none.
+    const limit = () => status.val?.presets.find((preset) => preset.id === selected.val)?.parts;
+    const allowed = (part) => limit()?.includes(part) ?? true;
     // The parts Equip changes, a switch each: on, Equip changes the part; off, it keeps the part as worn. A flip saves
-    // to the config, then shows the plan again. Made once, outside the plan, so a flip keeps its place and focus.
+    // to the config, then shows the plan again. Made once, above the plan, so a flip keeps its place and focus. No words:
+    // the heading says what on means, and "Changes" seven times says nothing more.
     const partsPanel = AccountSection({
         title: "What Equip changes",
-        body: Object.entries(PART_WORDS).map(([part, words]) =>
-            AccountRow({
-                rowClass: "wardrobe-part",
-                info: span({ class: "account-row__name" }, words.charAt(0).toUpperCase() + words.slice(1)),
-                controls: StateSwitch({
-                    checked: () => parts.val[part] !== false,
-                    words: ["Changes", "Kept"],
-                    name: `Equip changes ${words}`,
-                    disabled: () => loading.val || !status.val,
-                    ownStatus: true,
-                    onFlip: async (next) => {
-                        try {
-                            await persist((wardrobe) => ({ ...wardrobe, parts: { ...wardrobe.parts, [part]: next } }));
-                        } catch (caught) {
-                            return { ok: false, error: caught };
-                        }
-                        void showPreview();
-                        return { ok: true };
-                    },
-                }),
+        note: () =>
+            limit()
+                ? `This loadout changes only ${limit()
+                      .map((part) => PART_WORDS[part])
+                      .join(", ")}`
+                : "",
+        body: div(
+            { class: "wardrobe-parts" },
+            Object.entries(PART_WORDS).map(([part, words]) => {
+                const changes = () => parts.val[part] !== false && allowed(part);
+                return div(
+                    { class: () => (changes() ? "wardrobe-part" : "wardrobe-part wardrobe-part--kept") },
+                    span({ class: "wardrobe-part__name" }, words.charAt(0).toUpperCase() + words.slice(1)),
+                    StateSwitch({
+                        checked: changes,
+                        words: ["", ""],
+                        name: `Equip changes ${words}`,
+                        disabled: () => loading.val || !status.val || !allowed(part),
+                        ownStatus: true,
+                        onFlip: async (next) => {
+                            try {
+                                await persist((wardrobe) => ({
+                                    ...wardrobe,
+                                    parts: { ...wardrobe.parts, [part]: next },
+                                }));
+                            } catch (caught) {
+                                return { ok: false, error: caught };
+                            }
+                            void showPreview();
+                            return { ok: true };
+                        },
+                    })
+                );
             })
         ),
     });
@@ -627,7 +646,7 @@ const WardrobePage = () => {
             info: span({ class: "account-row__name" }, label),
             controls: span(
                 { class: "wardrobe-slot__item" },
-                `${short(before)} → ${short(after)} `,
+                `${formatNumber(before)} → ${formatNumber(after)} `,
                 span(
                     {
                         class:
@@ -643,6 +662,14 @@ const WardrobePage = () => {
     const comparisonView = () => {
         const value = comparison.val;
         if (!value || !preview.val) return div();
+        if (value.failed)
+            return AccountSection({
+                title: `Compared with what ${preview.val.character} wears`,
+                body: AccountRow({
+                    rowClass: "wardrobe-note",
+                    info: span({ class: "account-row__note" }, NOT_COMPARED),
+                }),
+            });
         const group = status.val?.presets.find((preset) => preset.id === selected.val)?.group;
         const stats = movedStats(value.stats, group);
         const hour = value.hour?.rows.filter(moved) ?? [];
@@ -832,8 +859,8 @@ const WardrobePage = () => {
             },
             ListPanel({
                 body: div(
-                    div(() => comparisonView()),
                     partsPanel,
+                    div(() => comparisonView()),
                     div(() => planView())
                 ),
                 tools,

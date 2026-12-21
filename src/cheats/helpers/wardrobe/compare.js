@@ -10,7 +10,7 @@ const spelunk = (name) => () => events(579)._customBlock_Spelunk(name, 0, 0);
 const arcane = (name) => () => events(579)._customBlock_ArcaneType(name, 0, 0);
 const compass = (name, arg = 0) => events(579)._customBlock_Windwalker(name, arg, 0);
 
-/** [group, label, read, classes it applies to (all when absent)] */
+/** [group (the picker's, wardrobeGroup), label, read, classes it applies to (all when absent)] */
 const STATS = [
     ["Skilling", "Mining efficiency", skill("MiningEfficiency")],
     ["Skilling", "Mining EXP", skill("MiningEXPmulti")],
@@ -26,10 +26,10 @@ const STATS = [
     ["Skilling", "Laboratory EXP", skill("LaboratoryEXPmulti")],
     ["Skilling", "Spelunking efficiency", spelunk("SpelunkingEfficiency")],
     ["Skilling", "Spelunking EXP", spelunk("SpelunkingExpMulti")],
-    ["Combat", "Damage", () => events(12)._customBlock_DamageDealed("Max")],
-    ["Combat", "Class EXP", () => events(12)._customBlock_ExpMulti(0)],
-    ["Combat", "Drop rate", () => events(12)._customBlock_TotalStats("Drop_Rarity")],
-    ["Combat", "Crystal mob chance", () => events(12)._customBlock_ArbitraryCode("CrystalSpawn")],
+    ["Combat & farming", "Damage", () => events(12)._customBlock_DamageDealed("Max")],
+    ["Combat & farming", "Class EXP", () => events(12)._customBlock_ExpMulti(0)],
+    ["Combat & farming", "Drop rate", () => events(12)._customBlock_TotalStats("Drop_Rarity")],
+    ["Combat & farming", "Crystal mob chance", () => events(12)._customBlock_ArbitraryCode("CrystalSpawn")],
     ["Masterclass", "Arcane damage", arcane("Arcane_DMG"), [40]],
     ["Masterclass", "Tachyons", arcane("ExtraTachyon"), [40]],
     [

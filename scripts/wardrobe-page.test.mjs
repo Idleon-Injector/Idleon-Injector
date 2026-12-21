@@ -72,6 +72,8 @@ let holdPreview = null;
 let holdPreviewAnswer = null;
 let previewWorkedOut = false;
 let failPreviews = 0;
+// How many of the next comparison reads fail.
+let failCompares = 0;
 const computed = router.routes.POST.get("/api/game/computed/read");
 router.routes.POST.set("/api/game/computed/read", async (req, res) => {
     const { namespace, name } = await req.json();
@@ -93,6 +95,10 @@ router.routes.POST.set("/api/game/computed/read", async (req, res) => {
         await computed(req, read);
         await held;
         return res.status(read.statusCode).json(read.answer);
+    }
+    if (name === "compare" && failCompares > 0) {
+        failCompares--;
+        return res.status(500).json({ error: "The game didn't answer" });
     }
     if (name === "preview" && failPreviews > 0) {
         failPreviews--;
@@ -1164,4 +1170,60 @@ test("a part switched off is saved to the config file, shown as kept, and left o
     cards().listeners.change({ target: { checked: true } });
     await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
     await settle();
+});
+
+test("a comparison the game can't work out says so in its place, and the plan still shows", async () => {
+    await settle();
+    const failed = /Couldn't compare\. Refresh to try again\./;
+    failCompares = 1;
+    pick(page, "rare-drops");
+    await until(() => failed.test(text(page)), "the failure said");
+    assert.ok(titles(page).includes("Compared with what Lumi_Main wears"));
+    assert.ok(titles(page).includes("Equipment & specials"), "the plan is there");
+    pick(page, "rare-drops");
+    await until(() => !failed.test(text(page)), "the next comparison clears it");
+    await settle();
+});
+
+test("a loadout that changes only some parts shows the other switches off and locked", async () => {
+    await settle();
+    const { CharacterClass } = gga;
+    const part = (words) => elements(page).find((node) => node.attributes["aria-label"] === `Equip changes ${words}`);
+    const state = (words) => [Boolean(attrOf(part(words), "checked")), Boolean(attrOf(part(words), "disabled"))];
+    assert.deepEqual(
+        [state("gear"), state("cards")],
+        [
+            [true, false],
+            [true, false],
+        ]
+    );
+    gga.CharacterClass = 40;
+    const item = (typeGen) => ({
+        h: { displayName: "Arc", typeGen, Class: "MAGE", lvReqToEquip: 1, Upgrade_Slots_Left: 0 },
+    });
+    const added = { EquipmentWandsArc0: item("aWeapon"), EquipmentRingsArc0: item("aRing") };
+    Object.assign(gga.ItemDefinitionsGET.h, added);
+    try {
+        await click(button(page, "Refresh"));
+        await settle();
+        pick(page, "masterclass-arcane");
+        await previewShown();
+        await until(() => state("cards")[1], "the switches of the parts it keeps");
+        assert.deepEqual(
+            [state("gear"), state("cards")],
+            [
+                [true, false],
+                [false, true],
+            ]
+        );
+        assert.match(text(page), /This loadout changes only gear/);
+        assert.notEqual((await wardrobeConfig()).parts?.cards, false, "the player's own switch isn't changed");
+    } finally {
+        gga.CharacterClass = CharacterClass;
+        for (const id of Object.keys(added)) delete gga.ItemDefinitionsGET.h[id];
+        pick(page, "rare-drops");
+        await click(button(page, "Refresh"));
+        await settle();
+    }
+    assert.deepEqual(state("cards"), [true, false]);
 });

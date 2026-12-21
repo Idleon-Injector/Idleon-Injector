@@ -25,7 +25,7 @@ const { bestWardrobeTool, foodStackLimits, keychainRoll, planWardrobe } = await 
 );
 const { planPerfectEquipment } = await importRepo("src/cheats/helpers/wardrobe/perfect.js");
 const { arcaneRoll, tempestRoll } = await importRepo("src/cheats/helpers/wardrobe/special.js");
-const { wardrobePresets } = await importRepo("src/cheats/helpers/wardrobe/presets.js");
+const { wardrobeGroup, wardrobePresets } = await importRepo("src/cheats/helpers/wardrobe/presets.js");
 
 const read = (name, args = {}) => {
     const result = readComputed("wardrobe", name, [args]);
@@ -322,6 +322,14 @@ test("a loadout never puts on an item the game hasn't released: a tool falls bac
     }
 });
 
+test("every compared stat is in a group the picker has, so a loadout's own stats come first", () => {
+    reset();
+    const { stats } = read("compare", { loadout: "rare-drops" });
+    const groups = new Set(wardrobePresets.map(wardrobeGroup));
+    assert.deepEqual([...new Set(stats.map(({ group }) => group))], ["Skilling", "Combat & farming"]);
+    assert.ok(stats.every(({ group }) => groups.has(group)));
+});
+
 test("compare reads the stats as worn and with the loadout on, and leaves the game as it was", () => {
     reset();
     const before = snapshot();
@@ -330,7 +338,7 @@ test("compare reads the stats as worn and with the loadout on, and leaves the ga
     try {
         const result = read("compare", { loadout: "rare-drops" });
         const damage = result.stats.find((stat) => stat.label === "Damage");
-        assert.deepEqual([damage.group, damage.before, damage.after], ["Combat", 100, 250]);
+        assert.deepEqual([damage.group, damage.before, damage.after], ["Combat & farming", 100, 250]);
         assert.ok(
             result.stats.every((stat) => !["Arcane damage", "Dust"].includes(stat.label)),
             "a mage's own"

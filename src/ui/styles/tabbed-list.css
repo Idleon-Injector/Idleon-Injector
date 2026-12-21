@@ -1353,7 +1353,9 @@
     padding: 6px 10px 6px 24px;
     border-radius: 10px;
     overflow: hidden;
-    white-space: nowrap;
+    /* A long name (a loadout's "Arcane Cultist: Damage & Tachyons") runs on to a second line, never cut off. */
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 /* On a phone the names sit a little closer to their edges, so the longest class ("Elemental Sorcerer") fits. */
 @media (max-width: 600px) {
