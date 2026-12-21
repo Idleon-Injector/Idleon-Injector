@@ -48,7 +48,6 @@ const REACHES = { ad: "adjacent", di: "diagonal", ro: "row", cr: "corners", up: 
 const cog = (slot) => {
     if (slot >= 228) return slot % 3 === 0 ? "Blank" : `CogSm${"_ab"[slot % 3]}${slot % 6}`;
     if (slot >= 96 && slot < 108) return slot % 4 === 0 ? `Player_Lumi_${["Main", "Alt", "Third"][slot % 3]}` : "Blank";
-    if (slot === 20) return "Player_Lumi_Main";
     return slot % 5 === 0 ? "Blank" : BOARD_COGS[slot % BOARD_COGS.length];
 };
 const cogStats = (slot) => {
