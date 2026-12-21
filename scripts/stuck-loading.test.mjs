@@ -24,23 +24,26 @@ async function fakeBrowser(t) {
         );
     });
     const connected = [];
-    new WebSocketServer({ server }).on("connection", (ws, req) => {
+    const closed = [];
+    const sockets = new WebSocketServer({ server }).on("connection", (ws, req) => {
         connected.push(req.url);
+        ws.on("close", () => closed.push(req.url));
         ws.on("message", (data) => ws.send(JSON.stringify({ id: JSON.parse(data).id, result: {} })));
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address();
     const base = `ws://127.0.0.1:${port}`;
     t.after(() => {
+        sockets.clients.forEach((ws) => ws.terminate());
         server.closeAllConnections();
         server.close();
     });
-    return { port, connected, game: `${base}/devtools/page/game` };
+    return { port, connected, closed, game: `${base}/devtools/page/game` };
 }
 
-function loadIntercept() {
+function loadIntercept(readFile = async () => "") {
     return loadCommonJs("src/modules/game/cheatInjection.js", {
-        fs: { promises: { readFile: async () => "" } },
+        fs: { promises: { readFile } },
         "../utils/logger": captureLogger(),
     });
 }
@@ -65,9 +68,19 @@ test("the Steam game, the only page there, is still the one it connects to witho
     assert.deepEqual(browser.connected, ["/devtools/page/menu"], "the library's own pick: the first page");
 });
 
+test("a setup that fails after connecting lets go of the game, so Try again's copy is the only one on it", async (t) => {
+    const browser = await fakeBrowser(t);
+    const { setupIntercept } = loadIntercept(async () => {
+        throw new Error("cheats.js can't be read");
+    });
+    await assert.rejects(setupIntercept(browser.game, {}, [], {}, browser.port), /can't be read/);
+    await until(() => browser.closed.length === 1, "the connection to close");
+    assert.deepEqual(browser.connected, ["/devtools/page/game"]);
+});
+
 /** main.js with a game page whose cheats are missing until `page.cheats` is set; returns its log, the page's events to
- * fire and the fatal error's wait for Enter. */
-function startWithoutCheats(t) {
+ * fire, the console board's stop screen and the parts it settled. `enableUI` and `mocks` change what main.js gets. */
+function startWithoutCheats(t, { enableUI = false, mocks = {} } = {}) {
     const events = ["unhandledRejection", "uncaughtException"];
     const before = events.map((event) => process.listeners(event));
     t.after(() => {
@@ -77,7 +90,7 @@ function startWithoutCheats(t) {
         process.exitCode = undefined; // the fatal error's, which would fail this file
     });
     const logger = captureLogger();
-    const prompt = { closed: false };
+    const screen = { shown: 0, resumed: false, closedWithGame: false, parts: [] };
     const page = new EventEmitter();
     const client = Object.assign(new EventEmitter(), {
         Runtime: {
@@ -94,7 +107,7 @@ function startWithoutCheats(t) {
     loadCommonJs("src/main.js", {
         "./modules/config/configManager": {
             loadConfiguration() {},
-            getInjectorConfig: () => ({ enableUI: false, target: "steam" }),
+            getInjectorConfig: () => ({ enableUI, target: "steam" }),
             getStartupCheats: () => [],
             getCheatConfig: () => ({}),
             getDefaultConfig: () => ({}),
@@ -107,17 +120,28 @@ function startWithoutCheats(t) {
         "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
         "./modules/server/apiRoutes": { setupApiRoutes() {} },
         "./modules/cli/cliInterface": { startCliInterface: async () => {} },
+        "./modules/shutdown": { closeWithGame: () => (screen.closedWithGame = true), exitAfterWrites: async () => {} },
         "./modules/updateService": { createUpdater: () => ({ check: async () => null }) },
         "./modules/utils/logger": logger,
-        // The fatal error waits for Enter; here nobody presses it.
-        readline: { createInterface: () => ({ question() {}, close: () => (prompt.closed = true) }) },
+        "./modules/cli/board": {
+            start() {},
+            platform() {},
+            setUpdate() {},
+            part: (i, st) => screen.parts.push(`${i} ${st}`),
+            ready() {},
+            print() {},
+            // The stop screen waits for Enter (Try again) or Esc (Close); here nobody presses either.
+            stop: () => (screen.shown++, new Promise(() => {})),
+            resume: () => (screen.resumed = true),
+        },
+        ...mocks,
     });
     const fatal = () => logger.lines.filter((line) => line.startsWith("error: Fatal error"));
-    return { page, fatal, lines: logger.lines, prompt };
+    return { page, client, fatal, lines: logger.lines, screen };
 }
 
 test("a start whose reloaded game has no cheats ends in an error instead of loading for good", async (t) => {
-    const { page, fatal, lines } = startWithoutCheats(t);
+    const { page, client, fatal, lines, screen } = startWithoutCheats(t);
     await until(() => page.reloaded, "the injector's reload");
 
     // The game's own first load, before the reload arrived: the cheats come with the reload, so it waits.
@@ -130,10 +154,14 @@ test("a start whose reloaded game has no cheats ends in an error instead of load
     page.emit("load");
     await until(() => fatal().length === 1, "a fatal error once the reloaded game loaded without cheats");
     assert.match(fatal()[0], /The game loaded without the cheats/);
+
+    // The stop screen says to close the game, then try again: closing it leaves the screen waiting for Enter.
+    client.emit("disconnect");
+    assert.equal(screen.closedWithGame, false);
 });
 
-test("a later load that gets the cheats takes back the fatal error: no exit on the next Enter, no failed exit code", async (t) => {
-    const { page, fatal, lines, prompt } = startWithoutCheats(t);
+test("a later load that gets the cheats takes back the fatal error: no exit on the next key, no failed exit code", async (t) => {
+    const { page, fatal, lines, screen } = startWithoutCheats(t);
     await until(() => page.reloaded, "the injector's reload");
     page.emit("navigated", { frame: { id: "main" } });
     page.emit("load");
@@ -144,7 +172,8 @@ test("a later load that gets the cheats takes back the fatal error: no exit on t
     page.emit("navigated", { frame: { id: "main" } });
     page.emit("load");
     await until(() => lines.some((line) => line.includes("Cheats ready!")), "the cheats");
-    assert.equal(prompt.closed, true, "the wait for Enter, which would exit, is gone");
+    assert.equal(screen.shown, 1);
+    assert.equal(screen.resumed, true, "the stop screen, whose Esc would exit, is gone");
     assert.equal(process.exitCode, undefined);
 });
 
@@ -223,4 +252,61 @@ test("a browser still open from an earlier start: the cheats go in the game this
     ];
     const { attachToTarget } = loadWebAttach(async () => (lists.length > 1 ? lists.shift() : lists[0]));
     assert.equal(await attachToTarget(), newGame.webSocketDebuggerUrl);
+});
+
+test("a page load that comes while the menu still starts waits to hear if it did, before the board says so", async (t) => {
+    let failMenu;
+    const startServer = () => new Promise((_, reject) => (failMenu = () => reject(new Error("no port"))));
+    const { page, screen } = startWithoutCheats(t, {
+        enableUI: true,
+        mocks: { "./modules/server/webServer": { createWebServer: () => ({}), startServer } },
+    });
+    await until(() => page.reloaded, "the injector's reload");
+    page.cheats = true;
+    page.emit("load");
+    await until(() => failMenu, "the menu to start");
+    page.emit("load");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(!screen.parts.some((part) => part.startsWith("3")), "the second load says nothing about the menu yet");
+    failMenu();
+    await until(() => screen.parts.some((part) => part.startsWith("3")), "the menu's part");
+    assert.deepEqual(
+        screen.parts.filter((part) => part.startsWith("3")),
+        ["3 fail"]
+    );
+});
+
+test("Try again keeps the game connected until the save copy being taken is stored, and waits for a settings save", async (t) => {
+    const order = [];
+    const step = (name) => async () => {
+        await new Promise((resolve) => setImmediate(resolve));
+        order.push(name);
+    };
+    const { page, client } = startWithoutCheats(t, {
+        enableUI: true,
+        mocks: {
+            child_process: { spawn: () => (order.push("new copy"), new EventEmitter()) },
+            "./modules/game/gameAttachment": { attachToTarget: async () => undefined, releaseMenuFrame() {} },
+            "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
+            "./modules/server/apiRoutes": { setupApiRoutes: () => step("save copy stored") },
+            "./modules/shutdown": {
+                closeWithGame() {},
+                exitAfterWrites: async () => {},
+                settle: step("settings saved"),
+            },
+            "./modules/cli/board": {
+                start() {},
+                platform() {},
+                part() {},
+                handoff() {},
+                stop: async () => "retry",
+            },
+        },
+    });
+    client.close = step("game let go");
+    await until(() => page.reloaded, "the injector's reload");
+    page.emit("navigated", { frame: { id: "main" } });
+    page.emit("load"); // no cheats: the stop screen, where the player picks Try again
+    await until(() => order.includes("new copy"), "the new copy");
+    assert.deepEqual(order, ["save copy stored", "game let go", "settings saved", "new copy"]);
 });

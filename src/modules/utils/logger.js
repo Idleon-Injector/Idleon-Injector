@@ -15,6 +15,7 @@
 const fs = require("fs");
 const path = require("path");
 const { getRuntimePath } = require("./runtimePaths");
+const board = require("../cli/board");
 
 const LOG_LEVELS = {
     debug: 0,
@@ -79,16 +80,6 @@ const LOG_DIR = getRuntimePath("logs");
 let configuredLevel = null;
 let configLoaded = false;
 let logDirCreated = false;
-let activePrompt = null;
-
-/**
- * Sets the active CLI prompt for log rendering.
- * When set, logs will clear and re-render the prompt to appear above it.
- * @param {Object|null} prompt - The active Enquirer prompt instance, or null to clear
- */
-function setActivePrompt(prompt) {
-    activePrompt = prompt;
-}
 
 /**
  * Gets the configured log level from injectorConfig.
@@ -222,6 +213,11 @@ function formatArgs(args) {
         .join(" ");
 }
 
+/** Today's log file. */
+function logFile() {
+    return path.join(LOG_DIR, `idleon-injector-${getDateStamp()}.log`);
+}
+
 /**
  * Writes a log entry to the daily log file.
  * @param {string} formattedMessage - The full formatted log message
@@ -229,10 +225,8 @@ function formatArgs(args) {
 function writeToFile(formattedMessage) {
     ensureLogDir();
 
-    const logFile = path.join(LOG_DIR, `idleon-injector-${getDateStamp()}.log`);
-
     try {
-        fs.appendFileSync(logFile, formattedMessage + "\n", "utf8");
+        fs.appendFileSync(logFile(), formattedMessage + "\n", "utf8");
     } catch {
         // Silently fail file writes to avoid log loops
     }
@@ -265,7 +259,7 @@ function useMinimalFormat(level) {
  * @returns {Object} Logger instance with debug, info, warn, error methods
  */
 function createLogger(moduleName) {
-    const log = (level, ...args) => {
+    const log = (level, args, toConsole = true) => {
         if (!shouldLog(level)) return;
 
         const message = formatArgs(args);
@@ -273,14 +267,15 @@ function createLogger(moduleName) {
 
         // Always write full (non-colored) format to file
         writeToFile(fullMessage);
+        if (!toConsole) return;
+
+        // Once the console's status board runs, it decides what the window shows (cli/board.js).
+        if (board.on()) return board.log(level, message);
 
         // Console output with appropriate format
         const consoleMessage = useMinimalFormat(level)
             ? formatMinimal(level, moduleName, message)
             : formatFullConsole(level, moduleName, message);
-
-        // Clear active prompt before logging, re-render after
-        if (activePrompt) activePrompt.clear();
 
         switch (level) {
             case "debug":
@@ -294,21 +289,23 @@ function createLogger(moduleName) {
                 console.error(consoleMessage);
                 break;
         }
-
-        if (activePrompt) activePrompt.render();
     };
 
     return {
-        debug: (...args) => log("debug", ...args),
-        info: (...args) => log("info", ...args),
-        warn: (...args) => log("warn", ...args),
-        error: (...args) => log("error", ...args),
+        debug: (...args) => log("debug", args),
+        info: (...args) => log("info", args),
+        warn: (...args) => log("warn", args),
+        error: (...args) => log("error", args),
+        /** At `level` in the log file only: for a line the console shows its own way (a cheat's result on the board). */
+        file: (level, ...args) => log(level, args, false),
     };
 }
 
 module.exports = {
     LOG_DIR,
+    logFile,
     createLogger,
     resetLogLevel,
-    setActivePrompt,
+    // The cheat prompt under the board, which a printed line clears and draws again.
+    setActivePrompt: board.setPrompt,
 };

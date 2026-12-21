@@ -11,6 +11,7 @@ const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 
 const triggered = [];
+const noted = []; // [species, evolution + 1] noted in the Log Book
 let station;
 const setGame = ({
     bits = 1000,
@@ -42,7 +43,7 @@ const setGame = ({
     });
     const ola = Array(700).fill(0);
     for (const type of locked) ola[583 + Math.max(0, type - 2)] = 1;
-    triggered.length = 0;
+    triggered.length = noted.length = 0;
     station = {
         _UIinventory13On: Object.assign([], { 37: 1 }),
         _GenINFO: Object.assign([], { 43: [0, 0] }),
@@ -50,6 +51,8 @@ const setGame = ({
         // The game's handlers, reduced to what the automation relies on: a harvest empties its plot, a dig locks the
         // shovel and spends its time.
         _customEvent_GardenETC() {
+            // The Log Book's note, as the game's: the species in _DN1, one past its evolution in _DN2.
+            if (this._TRIGGEREDtext === "a123") return void noted.push([this._DN1, this._DN2]);
             triggered.push(this._TRIGGEREDtext);
             gga.GamingSprout[Number(this._TRIGGEREDtext.slice(1))][1] = 0;
         },
@@ -204,6 +207,7 @@ test("a full garden is harvested while Gaming is open, leaving the locked plant 
     await turnOn();
     tick();
     assert.deepEqual(triggered, ["z0", "z2", "z4"]);
+    assert.equal(noted.length, 3, "each harvested plant is noted in the Log Book");
     assert.deepEqual(
         gga.GamingSprout.slice(0, 5).map((plot) => plot[1]),
         [0, 9, 0, 9, 0]

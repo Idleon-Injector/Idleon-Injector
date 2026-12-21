@@ -53,7 +53,7 @@ function readGamePicture(gameBridge, helper, args) {
 }
 
 // The kinds of picture the menu may ask the game for in one strip (getGamePictures knows each one's files).
-const PICTURE_KINDS = ["card", "card-frame", "item", "talent", "royal"];
+const PICTURE_KINDS = ["card", "card-frame", "item", "skull", "talent", "royal"];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);
 
@@ -62,6 +62,13 @@ function readPetPicture(gameBridge, req, idle) {
     const id = Number(queryOf(req, "id"));
     if (!Number.isInteger(id) || id < 0) return Promise.resolve(null);
     return readGamePicture(gameBridge, "getPetPicture", [id, idle]);
+}
+
+/** A monster's picture by its key (see getMonsterPicture), or null: no game, no picture, or a bad key. */
+function readMonsterPicture(gameBridge, req, idle) {
+    const key = queryOf(req, "key") ?? "";
+    if (!/^\w{1,40}$/.test(key)) return Promise.resolve(null);
+    return readGamePicture(gameBridge, "getMonsterPicture", [key, idle]);
 }
 
 /** A PNG data URL as an image for <img>; 404 without one, and the menu shows the name instead. */
@@ -77,6 +84,14 @@ function setupGameRoutes(app, gameBridge) {
     // Frame 0 as a PNG for <img>. The menu falls back to the pet's name on a 404.
     app.get("/api/game/pet-picture", async (req, res) => {
         sendPicture(res, (await readPetPicture(gameBridge, req, false))?.png);
+    });
+
+    // A monster's picture by its key, as the pet's: frame 0 for <img>, its idle frames for the hover (Death Note).
+    app.get("/api/game/mob-picture", async (req, res) => {
+        sendPicture(res, (await readMonsterPicture(gameBridge, req, false))?.png);
+    });
+    app.get("/api/game/mob-frames", async (req, res) => {
+        res.json(await readMonsterPicture(gameBridge, req, true));
     });
 
     // A pack's picture (see getBundlePicture) by its code, bundle-picture?code=bun_a; the game refuses unknown codes.

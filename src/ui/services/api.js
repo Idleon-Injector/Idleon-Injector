@@ -82,10 +82,18 @@ export async function fetchPetFrames(id) {
     return _request(`/game/pet-frames?id=${id}`);
 }
 
+/** A monster's still picture by its key (frogG), as petPictureUrl gives a pet's. */
+export const mobPictureUrl = (key) => `${API_BASE}/game/mob-picture?key=${encodeURIComponent(key)}`;
+
+/** A monster's idle frames by its key, as fetchPetFrames. */
+export async function fetchMobFrames(key) {
+    return _request(`/game/mob-frames?key=${encodeURIComponent(key)}`);
+}
+
 /**
- * Up to 40 small pictures of one kind ("card": A0, Blank; "card-frame": 2; "item": StampA1; "talent": 10; "royal": 3)
- * from the running game's files, side by side: `{ png, pictures }`, each name's `{ x, width, height }` in the strip or
- * null; null with no game or no picture.
+ * Up to 40 small pictures of one kind ("card": A0, Blank; "card-frame": 2; "item": StampA1; "talent": 10; "royal": 3;
+ * "skull": 0 to 7, the Death Note's) from the running game's files, side by side: `{ png, pictures }`, each name's
+ * `{ x, width, height }` in the strip or null; null with no game or no picture.
  */
 export async function fetchGamePictures(kind, names) {
     return _request(`/game/pictures?kind=${encodeURIComponent(kind)}&names=${encodeURIComponent(names.join(","))}`);

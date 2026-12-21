@@ -5,26 +5,18 @@
  */
 
 import van from "../../vendor/van-1.6.0.js";
-import { Icons } from "../../assets/icons.js";
 import { HomeLists } from "../HomeLists.js";
+import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { balanceFrame } from "./Pages.js";
 
-const { div, h3, p, span } = van.tags;
+const { div } = van.tags;
 
 export const Home = () => {
     const root = div(
         { id: "home-tab", class: "tab-pane" },
         div(
             { class: "menu-home" },
-            div(
-                { class: "account-header account-tab-header" },
-                span({ class: "account-tab-header__icon", "aria-hidden": "true" }, Icons.System({ name: "Home" })),
-                div(
-                    { class: "account-tab-header__main" },
-                    h3({ class: "account-tab-header__title" }, "Home"),
-                    p({ class: "account-tab-header__desc" }, "Cheats that are on, and the ones you pinned.")
-                )
-            ),
+            AccountTabHeader({ title: "Home", description: "Cheats that are on, and the ones you pinned." }),
             HomeLists()
         )
     );

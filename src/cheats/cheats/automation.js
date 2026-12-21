@@ -23,8 +23,15 @@ defineCheat({
         { name: "shops", message: "buy switched-on town shop items into the chest with chest coins" },
         { name: "gemshop", message: "buy switched-on daily and weekly gem shop items, each up to its amount" },
         { name: "orion", message: "buy switched-on Orion upgrades with feathers" },
-        { name: "poppy", message: "buy switched-on Poppy upgrades with fish while her menu is open" },
-        { name: "tarpit", message: "buy switched-on Tar Pit upgrades with tartar fish while Poppy's menu is open" },
+        {
+            name: "poppy",
+            message:
+                "land Poppy's and Tar Pit catches, play her shiny catch and buy switched-on Poppy upgrades with fish",
+        },
+        {
+            name: "tarpit",
+            message: "land Tar Pit and Poppy catches and buy switched-on Tar Pit upgrades with tartar fish",
+        },
         { name: "bubbles", message: "raise switched-on alchemy bubbles with their materials or particles" },
         {
             name: "construction",
@@ -37,6 +44,10 @@ defineCheat({
         { name: "dailygifts", message: "claim today's daily gift box and open unopened ones, as switched on" },
         { name: "refinery", message: "claim the full bars of switched-on salts so they rank up" },
         { name: "gaming", message: "harvest a full garden, dig and buy switched-on Gaming upgrades with bits" },
+        {
+            name: "gamingloop",
+            message: "press Harvest All, the shovel, the squirrel and the sprinkler in turn while the garden is open",
+        },
         { name: "sneaking", message: "buy switched-on Ninja Knowledge upgrades with jade coins" },
         { name: "summoning", message: "buy switched-on summoning board upgrades with essence" },
         {
@@ -107,6 +118,15 @@ defineCheat({
             default: true,
             description:
                 "Automation: Summoning Autoplay first places units only along the top lane, letting enemies hit your base until those near it could bring it to 1 HP (half in Gambit, not in Bishop), for up to 60 s, as Seeing Red raises the damage of units placed after, then plays as usual.",
+        },
+        gamingLoopDelayMin: {
+            default: 200,
+            description: "Automation: Gaming Loop's shortest pause after a press, in ms.",
+        },
+        gamingLoopDelayMax: {
+            default: 550,
+            description:
+                "Automation: Gaming Loop's longest usual pause after a press, in ms; now and then it pauses up to 1.5 s longer.",
         },
         shops: {
             default: [],

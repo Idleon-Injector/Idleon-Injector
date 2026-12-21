@@ -177,6 +177,31 @@
 }
 
 /*
+ * A monster's picture, straight from the running game (MonsterPicture: a pet, a Death Note mob): the same box on every
+ * row, the monster centred in it. No tile and no frame: it stands on the row itself. MonsterPicture paints each one at
+ * an even size, crisp at any scale, and sets --picture-w / --picture-h.
+ */
+.monster-picture {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    /* Into the row's padding, so a row grows by less than the picture. */
+    margin-block: -4px;
+}
+
+.monster-picture[hidden] {
+    display: none;
+}
+
+.monster-picture__art {
+    width: var(--picture-w);
+    height: var(--picture-h);
+}
+
+/*
  * The game's small picture of a thing (GamePicture: a stamp, a hat, a talent, a royal resource) before its name: the
  * same box on every row, the picture centred in it. No tile and no frame: it stands on the row itself.
  */

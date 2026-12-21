@@ -28,6 +28,7 @@ const log = createLogger("API");
  * @param {number} config.cdpPort - Chrome DevTools Protocol port
  * @param {string} [config.saveCopiesDir] - Where save copies go (the injector's folder by default)
  * @param {string} [config.configCopiesDir] - Where config copies are (the injector's folder by default)
+ * @returns {() => Promise<void>} stops the routes' timers; resolves once a save copy being taken is stored
  */
 function setupApiRoutes(app, context, client, config) {
     const gameBridge = createGameBridge(client.Runtime, context);
@@ -44,10 +45,13 @@ function setupApiRoutes(app, context, client, config) {
 
     // Nothing re-attaches after the game closes, so the status stays "game closed" until a restart.
     let gameOpen = true;
+    const stop = () => {
+        support.stop();
+        return saveCopies.stop();
+    };
     client.on("disconnect", () => {
         gameOpen = false;
-        saveCopies.stop();
-        support.stop();
+        void stop();
         void gameClosed();
     });
 
@@ -106,6 +110,8 @@ function setupApiRoutes(app, context, client, config) {
             res.json({ message: "URL opened successfully" });
         });
     });
+
+    return stop;
 }
 
 module.exports = { setupApiRoutes };
