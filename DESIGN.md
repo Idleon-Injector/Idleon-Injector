@@ -368,6 +368,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   switch or a row toggle (Omni Jade, 2×), the − / + beside a field, a step pick or a dropdown pick: using it again
   undoes it. A row with a switch and fields (Research's observations) follows the control that saved it. History >
   Changes keeps every change with its own Undo (Lumi, #81).
+- **Undo and the ✓ never cover a row's name.** In a row with a small line under the name they stand level with that line,
+  at its right end.
 - **Undo all** comes up at the free right end of the tray's line, never over a control (`data-undo-at-end`). When the
   tools wrap (a phone) and that line is full, it goes to the end of the tray's first line, then of another line of
   tools; only with no room anywhere does it take its old place.
