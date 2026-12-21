@@ -4,23 +4,24 @@
  * - Under the right-hand panel, a Gaming Loop switch: turns "automation gamingloop" on or off, as its toggle does.
  * - Under each of the squirrel's acorn upgrades (its panel, open while _GenINFO[51] is 1), a MAX button: buys as many
  *   levels as the acorns pay for, each as the upgrade's own + button does (Gaming[9] less AcornShopCost, never below
- *   0.1; GamingSprout[27][2 + i], or OptionsListAccount[415] for the third).
+ *   0.1; GamingSprout[27][2 + i], or OptionsListAccount[415] for the third). Greyed out, as the + button is, while not
+ *   even one level is affordable.
  *
  * Early hooks: the station binds these methods to its listeners when it is created. _event_2 draws the garden each
  * frame; _event_press and _event_release2 are its mouse press and release.
  */
 
-import { behavior, events, gga } from "../core/globals.js";
+import { behavior, gga } from "../core/globals.js";
 import { cheatState } from "../core/state.js";
 import { defineHook } from "../core/hooks.js";
 import { runCheat } from "../core/registration.js";
 import { buttonBitmap, buttonImage, hovered } from "../helpers/gameButton.js";
+import { gaming } from "../helpers/automation/gaming.js";
 
 const CLASS = "scripts.ActorEvents_577";
 const LOOP = { x: 744, y: 450, width: 176, height: 20 };
 const MAX = { dx: 106, dy: 62, width: 52, height: 18 };
 
-const gaming = (name, index = 0) => events(579)._customBlock_GamingStatType(name, index, 0);
 const buttons = new WeakMap(); // station -> { loopOn, loopOff, max: [], armed }
 
 /** The garden, open and taking clicks: no Pong over it. */
@@ -43,20 +44,18 @@ function maxSpots(station, panelOpen = station._GenINFO[51] === 1) {
 
 const overLoop = () => hovered(LOOP.x, LOOP.y, LOOP.width, LOOP.height);
 const overMax = (spots) => spots.findIndex(({ x, y }) => hovered(x, y, MAX.width, MAX.height));
+const affordable = (i) => Number(gga.Gaming[9]) >= gaming("AcornShopCost", i);
 
-/** Buy upgrade `i` of the squirrel's acorn shop until the acorns run short; returns the levels bought. */
+/** Buy upgrade `i` of the squirrel's acorn shop until the acorns run short. */
 function buyMaxAcorns(i) {
-    let bought = 0;
     // Costs rise by a few acorns a level, so this stops long before the cap.
-    while (bought < 100000) {
+    for (let bought = 0; bought < 100000; bought++) {
         const cost = gaming("AcornShopCost", i);
         if (Number(gga.Gaming[9]) < cost) break;
         gga.Gaming[9] = Math.max(0.1, Number(gga.Gaming[9]) - cost);
         if (i === 2) gga.OptionsListAccount[415] = Math.round(Number(gga.OptionsListAccount[415]) + 1);
         else gga.GamingSprout[27][2 + i] = Number(gga.GamingSprout[27][2 + i]) + 1;
-        bought++;
     }
-    return bought;
 }
 
 function create(station) {
@@ -87,7 +86,7 @@ defineHook({ id: "w5.gamingbuttons", early: CLASS, method: "_event_2" }, functio
     const over = overMax(spots);
     const before = g.alpha;
     spots.forEach(({ x, y }, i) => {
-        g.alpha = alpha(over === i, button.armed === i);
+        g.alpha = affordable(i) ? alpha(over === i, button.armed === i) : 0.35;
         g.drawImage(button.max, x, y);
     });
     g.alpha = before;
@@ -110,23 +109,13 @@ defineHook({ id: "w5.gamingbuttons", early: CLASS, method: "_event_release2" }, 
     if (!gardenOpen(this)) return base;
     if (armed === "loop") {
         if (!overLoop()) return base;
-        const result = runCheat("automation gamingloop", this);
-        console.log("Gaming Loop:", result.message);
+        runCheat("automation gamingloop", this);
         return base;
     }
     // The panel was open at the press; the game's release closed it, as any click outside it does.
     if (overMax(maxSpots(this, true)) !== armed) return base;
     this._GenINFO[51] = 1; // kept open for the next MAX
-    const bought = buyMaxAcorns(armed);
-    if (bought > 0) {
-        // The number near the mouse, as the + button shows "1".
-        const previous = this._TRIGGEREDtext;
-        try {
-            this._TRIGGEREDtext = `z${bought}`;
-            this._customEvent_W5stuffzz();
-        } finally {
-            this._TRIGGEREDtext = previous;
-        }
-    }
+    // No number near the mouse, as the + button shows: the game's go up to +3 only.
+    buyMaxAcorns(armed);
     return base;
 });

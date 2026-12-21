@@ -13,10 +13,10 @@ import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { belowStopAt, buyCheapestFirst, inMap, nextGoal, notate } from "./engine.js";
 
-const gaming = (name, index = 0) => events(579)._customBlock_GamingStatType(name, index, 0);
+export const gaming = (name, index = 0) => events(579)._customBlock_GamingStatType(name, index, 0);
 const cleanName = (name) => String(name).replace(/_/g, " ");
 // An import is unlocked once its letter is in Gaming[6]; import 1 is the shovel.
-const unlocked = (i) => String(gga.Gaming[6]).includes(String(gga.Number2Letter[i]));
+export const unlocked = (i) => String(gga.Gaming[6]).includes(String(gga.Number2Letter[i]));
 const gamingLevel = () => Number(gga.Lv0[15]);
 
 const IMPORTS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -80,14 +80,14 @@ function buyable() {
 }
 
 /** The Gaming station, while its menu is open. */
-function openStation() {
+export function openStation() {
     if (gga.MenuType2 !== 45) return null;
     const station = gga.PixelHelperActor[23].behaviors.getBehavior("ActorEvents_577");
     return station._UIinventory13On[37] === 1 ? station : null;
 }
 
 // The station's click handlers read what was clicked from _TRIGGEREDtext.
-function trigger(station, text, method) {
+export function trigger(station, text, method) {
     const previous = station._TRIGGEREDtext;
     try {
         station._TRIGGEREDtext = text;

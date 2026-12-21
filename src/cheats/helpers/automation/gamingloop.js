@@ -9,45 +9,40 @@
  * - The squirrel ("j2") gives floor((hours × (1 + bonus%))^0.85) acorns, so it waits for 1.
  * - The sprinkler ("j0") is pressed every time round, charge or not.
  * Each import's own lock (_GenINFO[43][i], 2 to 6 s after a press) is the game's and is waited for too.
+ * It waits, as a player would, while something covers the garden: an import's panel (_GenINFO[51], 1 for the squirrel's
+ * acorn shop) or a right-hand tab such as Fertilizer (_GenINFO[36], -1 when none is open).
  * Settings: cheatConfig.automation.gamingLoopDelayMin and gamingLoopDelayMax, in ms.
  */
 
-import { events, gga } from "../../core/globals.js";
+import { gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { inMap } from "./engine.js";
+import { gaming, openStation, trigger, unlocked } from "./gaming.js";
 
 export const TICK = 100; // ms between ticks; the pauses count down in these
 
-const gaming = (name, index = 0) => events(579)._customBlock_GamingStatType(name, index, 0);
-// An import is unlocked once its letter is in Gaming[6].
-const unlocked = (i) => String(gga.Gaming[6]).includes(String(gga.Number2Letter[i]));
 const plots = () => gga.GamingSprout.slice(0, 25);
 const saved = (i) => Number(gga.GamingSprout[25 + i][1]); // seconds import i has saved up
 const free = (station, i) => station._GenINFO[43][i] === 0;
 
 /** The Gaming garden, open and taking clicks: no import held, no Pong, no popup over it. */
 function openGarden() {
-    if (gga.MenuType2 !== 45) return null;
-    const station = gga.PixelHelperActor[23].behaviors.getBehavior("ActorEvents_577");
-    if (station._UIinventory13On[37] !== 1 || station._GenINFO[42] !== -1 || station._GenINFO[57] !== -1) return null;
+    const station = openStation();
+    if (!station || station._GenINFO[42] !== -1 || station._GenINFO[57] !== -1) return null;
     return Number(station._GenINFO[172]) === 0 ? station : null;
 }
 
-// The station's click handlers read what was clicked from _TRIGGEREDtext.
-function trigger(station, text, method) {
-    const previous = station._TRIGGEREDtext;
-    try {
-        station._TRIGGEREDtext = text;
-        station[method]();
-    } finally {
-        station._TRIGGEREDtext = previous;
-    }
+/** What covers the open garden, so the loop waits like a player would; null when nothing does. */
+function covered(station) {
+    if (station._GenINFO[51] !== 0) return station._GenINFO[51] === 1 ? "the acorn shop" : "an import's panel";
+    if (station._GenINFO[36] !== -1) return "a tab";
+    return null;
 }
 
-// An import's click closes the open info panel first, as the game's own click does.
+// The squirrel's click also opens its acorn shop; the loop's press closes it again, so an open panel is the player's.
 function pressImport(station, i) {
-    station._GenINFO[51] = 0;
     trigger(station, `j${i}`, "_customEvent_W5stuffzz");
+    station._GenINFO[51] = 0;
 }
 
 const HARVEST_CLICKS = 3; // Harvest All is clicked this many times in a row, a pause between each
@@ -117,7 +112,7 @@ export const startGamingLoop = () => {
 export function runGamingLoop() {
     if (!inMap()) return;
     const station = openGarden();
-    if (!station) {
+    if (!station || covered(station)) {
         harvesting = [];
         harvestClicksLeft = 0;
         return;
@@ -156,7 +151,15 @@ export function runGamingLoop() {
 
 export function gamingLoopStatus() {
     if (!inMap()) return "Waiting for a character to be in game";
-    const parts = [openGarden() ? `Next: ${STEPS[step].name}` : "Open the Gaming garden to start the loop"];
+    const station = openGarden();
+    const cover = station && covered(station);
+    const parts = [
+        !station
+            ? "Open the Gaming garden to start the loop"
+            : cover
+              ? `Waiting while ${cover} is open`
+              : `Next: ${STEPS[step].name}`,
+    ];
     if (last) parts.push(`last pressed ${last}`);
     if (presses) parts.push(presses === 1 ? "1 press" : `${presses} presses`);
     return parts.join("; ");
