@@ -200,19 +200,21 @@ test("retention: over the size cap the oldest copies go first, the newest always
 test("retention runs on each new copy and deletes the copies it doesn't keep", async () => {
     const app = server();
     const json = JSON.stringify({ character: "Ann", players: [], save: {} });
-    const old = Date.now() - 40 * 24 * 3600e3;
+    // At noon, so the copies a minute apart are from the same day whenever the test runs.
+    const daysAgo = (days) => new Date().setHours(12, 0, 0, 0) - days * 24 * 3600e3;
+    const old = daysAgo(40);
     await writeCopy(app.dir, old, json);
     await writeCopy(app.dir, old + 60e3, json);
-    const yesterday = Date.now() - 2 * 24 * 3600e3;
-    await writeCopy(app.dir, yesterday, json);
-    await writeCopy(app.dir, yesterday - 60e3, json);
+    const twoDaysAgo = daysAgo(2);
+    await writeCopy(app.dir, twoDaysAgo, json);
+    await writeCopy(app.dir, twoDaysAgo - 60e3, json);
     fs.writeFileSync(path.join(app.dir, "notes.txt"), "not a copy");
     assert.equal((await listCopies(app.dir)).length, 4);
     await cloudSave(app);
     const left = await listCopies(app.dir);
     assert.deepEqual(
         left.map((c) => c.time),
-        [left[0].time, yesterday],
+        [left[0].time, twoDaysAgo],
         "the new copy and the newest of two days ago"
     );
     assert.ok(fs.existsSync(path.join(app.dir, "notes.txt")), "other files are left alone");
