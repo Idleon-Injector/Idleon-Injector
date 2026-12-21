@@ -48,10 +48,10 @@ function nextPurchase(items, saving) {
     return cheapest(items.filter((item) => !item.save && item.cost <= limit)) ?? goal;
 }
 
-/** The item to buy now, or null while the next one costs more than the money held. */
+/** The item to buy now, or null while the next one costs more than the money held or has to wait (item.waits). */
 export function choosePurchase(items, money, saving) {
     const next = nextPurchase(items, saving);
-    return next && next.cost <= money ? next : null;
+    return next && !next.waits && next.cost <= money ? next : null;
 }
 
 /** The least money at which choosePurchase picks one of these items; Infinity when there is none. */

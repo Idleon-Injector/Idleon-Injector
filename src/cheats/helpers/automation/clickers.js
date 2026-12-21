@@ -61,26 +61,30 @@ export function shinyFish(tiers, sizes) {
     return caught;
 }
 
-let shinyCatch = null; // the catch on its way in: { lands (ms), fish }
+// The catch on its way in: { lands (ms), fish }. It lives only here, so a page reload loses it (its bar was paid);
+// ponytail: keeping it in the save would need a save key of our own, add one if lost catches get reported.
+let shinyCatch = null;
 let shinyCatches = 0; // shiny catches played since Poppy's automation started
 
 /** Puts the catch on its way into the shiny fish (OLA 281 + tier); the game then adds up its shiny total again. */
 function landShinyCatch() {
-    const o = ola();
-    for (const [tier, amount] of shinyCatch.fish) o[281 + tier] += amount;
-    summoning("RooShinyMulti", -99, 0);
-    shinyCatch = null;
+    const { fish } = shinyCatch;
+    shinyCatch = null; // first, so a throw below can't pay the same fish again every second
     shinyCatches++;
+    const o = ola();
+    for (const [tier, amount] of fish) o[281 + tier] += amount;
+    summoning("RooShinyMulti", -99, 0);
 }
 
 /**
  * Poppy's shiny catch (the TAP HERE bar), played with her menu closed and at the menu's pace. The game's own roll
  * ("e") picks the fish; the bar empties as the game's start does; the fish land when the menu's show of them would
- * end, and the next catch starts after that. Open, the player has the bar.
+ * end, and the next catch starts after that. Open, the player has the bar, and a catch still on its way lands at
+ * once, before she can buy a reset in the menu (the menu's resets only check its own catch, _GenINFO[22]).
  */
 function playShinyCatch() {
     if (shinyCatch) {
-        if (Date.now() >= shinyCatch.lands) landShinyCatch();
+        if (poppyOpen() || Date.now() >= shinyCatch.lands) landShinyCatch();
         return;
     }
     const menu = owl();
@@ -92,29 +96,56 @@ function playShinyCatch() {
     // The roll also makes the fish pictures; it gets a spare list, so the menu's own pictures stay as they are.
     const pictures = menu._UIinventory15[17];
     menu._UIinventory15[17] = [];
-    menu._TRIGGEREDtext = "e";
-    menu._customEvent_OwlStuffz();
-    menu._UIinventory15[17] = pictures;
+    try {
+        menu._TRIGGEREDtext = "e";
+        menu._customEvent_OwlStuffz();
+    } finally {
+        menu._UIinventory15[17] = pictures;
+    }
     o[289] = o[289] > 1e6 ? 0 : o[289] - Math.floor(o[289] / need) * need;
     const tiers = [...info[23]];
     shinyCatch = { lands: Date.now() + 1000 * (0.5 * (tiers.length + 3) + 2.6), fish: shinyFish(tiers, info[24]) };
 }
 
+let runStart = null; // when the automation saw this Orion run begin (OLA 263 dropping), in ms
+let lastProduced = 0;
+let megaHeld = null; // what The Great Mega Reset costs while it holds back the restart, for the status
+
 /**
- * Feather Restart (row 4) multiplies feather making by 3 + 2 × megafeather 6, and The Great Mega Reset (row 8) wipes
- * the restarts for a megafeather. With both switched on, it goes for whichever brings the next megafeather sooner:
- * the Mega Reset now, or one more restart first (the restart's wait, then the Mega Reset at the higher rate from 5
- * feathers). The other one waits.
+ * With Feather Restart (row 4) and The Great Mega Reset (row 8) both switched on, only the one that brings the next
+ * megafeather sooner may buy. A restart starts the run over (OLA 253 to 5 feathers; 254, 256, 257, 259, 260, 261
+ * and 263 to 0), so feather making drops to 0 and the Mega Reset locks again until the new run has made Owlz[8][3]
+ * feathers. Upgrade prices don't depend on the restart count, so the new run plays this run again, only faster by
+ * the restart's boost (3 + 2 × megafeather 6). Restart first then takes: the restart's wait, plus (this run's time
+ * so far + the Mega Reset's wait) / boost. This run's time is the time since the automation saw it begin, and at
+ * least feathers made / today's rate, since the rate only grows within a run.
+ * ponytail: both waits use today's rate, which leans a little towards the restart; a full replay of the buys is the
+ * upgrade if it picks wrong in practice.
  */
-function orionResets(items) {
+function orionResets(items, settings) {
+    watchOrionRun();
+    megaHeld = null;
     const restart = items.find((item) => item.id === 4);
-    const mega = items.find((item) => item.id === 8);
+    const megaEntry = settings.get("8");
+    const o = ola();
     const rate = summoning("OwlFeatherRate", 0, 0);
-    if (!restart || !mega || !(rate > 0)) return items;
-    const wait = (cost) => Math.max(0, cost - ola()[253]) / rate;
+    if (!restart || !megaEntry?.on || !belowStopAt(o[262], megaEntry.stopAt) || !(rate > 0)) return items;
+    const megaCost = summoning("OwlCost", 8, 0);
+    // A locked Mega Reset counts too: it waits for the feathers it unlocks at, as well as its price.
+    const megaWait = Math.max(0, megaCost - o[253], Number(cList.Owlz[8][3]) - o[263]) / rate;
+    const runTime = Math.max(o[263] / rate, runStart === null ? 0 : (Date.now() - runStart) / 1000);
     const boost = 3 + 2 * summoning("OwlMegafeather", 6, 0);
-    const megaFirst = wait(mega.cost) <= wait(restart.cost) + mega.cost / (boost * rate);
-    return items.filter((item) => item !== (megaFirst ? restart : mega));
+    const restartFirst = Math.max(0, restart.cost - o[253]) / rate + (runTime + megaWait) / boost;
+    if (restartFirst < megaWait) return items.filter((item) => item.id !== 8);
+    megaHeld = megaCost;
+    return items.filter((item) => item !== restart);
+}
+
+/** Notes when an Orion run begins: a restart or Mega Reset, bought by anyone, drops feathers made (OLA 263). */
+function watchOrionRun() {
+    const produced = ola()[263];
+    if (produced < lastProduced) runStart = Date.now();
+    lastProduced = produced;
 }
 
 const CLICKERS = {
@@ -143,6 +174,11 @@ const CLICKERS = {
         },
         buy: buyWith("a"),
         choose: orionResets,
+        start: () => {
+            runStart = null;
+            lastProduced = ola()[263];
+        },
+        held: () => megaHeld !== null && `Feather Restart waits for The Great Mega Reset (${notate(megaHeld)})`,
     },
     // OLA 267 fish, 268 + i levels, 280 fish caught this run. Owlz rows 9-20; 6 = Fisheroo Reset, 11 = Greatest Catch.
     poppy: {
@@ -152,8 +188,9 @@ const CLICKERS = {
         cost: (i) => summoning("RooCost", i, 0),
         unlockAt: (i, row) => (i === 0 ? 0 : Number(row[3])),
         progress: () => ola()[280],
-        // The game refuses both resets mid shiny catch.
-        canBuy: (i) => (i !== 6 && i !== 11) || owl()._GenINFO[22] === 0,
+        // The game refuses both resets mid shiny catch (_GenINFO[22], the menu's own); so do we mid ours, or the old
+        // run's fish would land in the new run.
+        canBuy: (i) => (i !== 6 && i !== 11) || (owl()._GenINFO[22] === 0 && !shinyCatch),
         bonus: (i, row) => rooBonus(row, ola()[268 + i]),
         buy: buyWith("b"),
         before: () => {
@@ -219,12 +256,13 @@ function buyable(key) {
     const items = clicker.rows().flatMap((row, i) => {
         const entry = settings.get(String(i));
         if (!entry?.on || !unlocked(clicker, i, row) || !belowStopAt(clicker.level(i), entry.stopAt)) return [];
-        if (clicker.canBuy?.(i) === false) return [];
-        return [
-            { id: i, name: label(row), cost: clicker.cost(i), save: Boolean(entry.save), buy: () => clicker.buy(i) },
-        ];
+        const save = Boolean(entry.save);
+        // One the game refuses for now is left out, unless it is saved for: then what was saved must stay unspent.
+        const waits = clicker.canBuy?.(i) === false;
+        if (waits && !save) return [];
+        return [{ id: i, name: label(row), cost: clicker.cost(i), save, waits, buy: () => clicker.buy(i) }];
     });
-    return clicker.choose ? clicker.choose(items) : items;
+    return clicker.choose ? clicker.choose(items, settings) : items;
 }
 
 /** One clicker's currency and upgrades, for its Automation tab. */
@@ -272,6 +310,7 @@ export const clickerStatus = (key) => () => {
     if (!inMap()) return "Waiting for a character to be in game";
     const goal = anyOn && nextGoal(buyable(key));
     let doing = goal ? `Saving for ${goal.name} (${notate(goal.cost)})` : "Buying cheapest first";
+    doing = CLICKERS[key].held?.() || doing;
     if (!anyOn) doing = "Landing catches; no upgrade is switched on";
     const levels = bought[key] === 1 ? "1 level" : `${bought[key]} levels`;
     const done = [bought[key] && `${levels} bought`, CLICKERS[key].note?.()].filter(Boolean).join(" and ");

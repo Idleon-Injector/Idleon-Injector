@@ -25,9 +25,13 @@ defineCheat({
         { name: "orion", message: "buy switched-on Orion upgrades with feathers" },
         {
             name: "poppy",
-            message: "land Poppy's catches, play her shiny catch and buy switched-on Poppy upgrades with fish",
+            message:
+                "land Poppy's and Tar Pit catches, play her shiny catch and buy switched-on Poppy upgrades with fish",
         },
-        { name: "tarpit", message: "land Tar Pit catches and buy switched-on Tar Pit upgrades with tartar fish" },
+        {
+            name: "tarpit",
+            message: "land Tar Pit and Poppy catches and buy switched-on Tar Pit upgrades with tartar fish",
+        },
         { name: "bubbles", message: "raise switched-on alchemy bubbles with their materials or particles" },
         {
             name: "construction",
