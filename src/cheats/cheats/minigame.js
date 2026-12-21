@@ -20,7 +20,7 @@ defineCheat({
         { name: "mining", message: "mining minigame cheat" },
         { name: "fishing", message: "fish aimbot" },
         { name: "catching", message: "catching minigame cheat" },
-        { name: "choppin", message: "choppin minigame cheat" },
+        { name: "choppin", message: "choppin: every tap hits gold at top speed (Seriousleaf-ast! achievement)" },
         { name: "poing", message: "poing minigame cheat" },
         { name: "hoops", message: "hoops minigame cheat" },
         { name: "darts", message: "darts minigame cheat" },
