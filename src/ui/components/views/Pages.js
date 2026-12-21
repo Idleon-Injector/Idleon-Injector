@@ -61,7 +61,7 @@ const WorldFrame = (tree) => {
                 renderContent: (page) => {
                     const content = page.component();
                     // The frame leaves the cheats their column from the first paint.
-                    if (SystemCheats(page, content)) content.dataset.cheats = "";
+                    if (SystemCheats(page, content)) content.setAttribute("data-cheats", "");
                     frameSoon();
                     return content;
                 },

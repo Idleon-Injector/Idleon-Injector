@@ -83,8 +83,14 @@
         padding-left: 14px;
     }
     .viewport .page-bar .menu-close.btn-quiet {
-        height: 36px;
+        height: 30px;
         margin-left: 8px;
+        padding: 0 14px 0 10px;
+        font-size: 0.8125rem;
+    }
+    .viewport .page-bar .menu-close svg {
+        width: 16px;
+        height: 16px;
     }
 
     /* The search is the bar's middle: no box of its own, its parts one after the other, its results as wide as the bar. */
@@ -98,7 +104,7 @@
         min-width: 0;
     }
     .viewport .page-bar .menu-bar .search-icon,
-    .viewport .page-bar .menu-search-scope,
+    .viewport .page-bar .menu-search-more,
     .viewport .page-bar .menu-bar__kbd {
         position: static;
         flex: none;
@@ -120,11 +126,24 @@
         background: transparent !important;
         box-shadow: none;
     }
+    /* "4 more in the menu · Show" stands in the bar, at the field's end: it covers nothing and nothing moves. */
+    .viewport .page-bar .menu-search-more {
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        animation: none;
+    }
     .viewport .page-bar .menu-bar__kbd {
         margin-left: 12px;
     }
-    .viewport .page-bar[data-tight] .menu-bar__kbd {
+    .viewport .page-bar[data-tight] .menu-bar__kbd,
+    .viewport .page-bar .has-more .menu-bar__kbd {
         display: none;
+    }
+    /* The results open right under the bar. */
+    .viewport .page-bar .menu-search-results:not(.menu-search-more) {
+        top: 100%;
     }
 
     /* ---- What stands in the panel's top, under the bar: the description, the cheats' line where they fold, the
@@ -141,6 +160,11 @@
         padding: 0 16px 14px 62px;
         font-size: 0.875rem;
         line-height: 1.45;
+    }
+    /* A total too long for the bar stands over the description. */
+    .viewport .account-tab-header[data-docked] .amount-left {
+        display: block;
+        padding: 0 16px 4px 62px;
     }
     .viewport [data-strip] {
         flex: none;
@@ -162,6 +186,11 @@
     }
     .viewport [data-strip]:not(.account-page-top):not(.account-tab-header):not(.system-cheats) {
         padding: 0 16px 14px 62px;
+    }
+    /* A notice with nothing to say leaves no gap in the panel. */
+    .viewport .tab-container > .said--empty,
+    .viewport .tab-container > div > div > .said--empty {
+        margin: 0;
     }
     .viewport [data-strip] .account-page-toolbar {
         max-width: none;
@@ -207,6 +236,9 @@
     }
     .viewport .tabbed-list {
         min-height: 0;
+    }
+    .viewport .account-list > .tabbed-list.is-short {
+        flex: 0 1 auto;
     }
     .viewport .cheats-view,
     .viewport .settings-view {
@@ -288,7 +320,7 @@
     .viewport .account-list[data-stack]::-webkit-scrollbar-thumb:hover {
         background: var(--c-text-faint) padding-box;
     }
-    .viewport .account-list[data-stack] > .tabbed-list {
+    .viewport .account-list[data-stack] .tabbed-list {
         flex: none;
         margin: 0;
         border: 0;
@@ -297,20 +329,20 @@
         box-shadow: none;
         overflow: visible;
     }
-    .viewport .account-list[data-stack] > .tabbed-list + .tabbed-list {
+    .viewport .account-list[data-stack] .tabbed-list + .tabbed-list {
         border-top: 1px solid var(--c-border);
     }
-    .viewport .account-list[data-stack] > .tabbed-list > .tabbed-list__body {
+    .viewport .account-list[data-stack] .tabbed-list > .tabbed-list__body {
         flex: none;
         overflow: visible;
     }
-    .viewport .account-list[data-stack] > .tabbed-list > .tabbed-list__head {
+    .viewport .account-list[data-stack] .tabbed-list > .tabbed-list__head {
         position: sticky;
         top: 0;
         z-index: 4;
         background: var(--c-void-soft);
     }
-    .viewport .account-list[data-stack] > .tabbed-list:not(.has-tools) > .tabbed-list__head {
+    .viewport .account-list[data-stack] .tabbed-list:not(.has-tools) > .tabbed-list__head {
         background: var(--c-tray);
     }
     .viewport .account-list[data-stack] .account-row--head {
@@ -359,6 +391,11 @@
         background: var(--c-panel-hover);
     }
 
+    /* ---- The Config drawer: Cheats' bar and list give it their right side at once, and it stands the window's height. ---- */
+    .viewport #cheats-tab {
+        transition: none;
+    }
+
     /* ---- Views that scroll their own content: their top stands still over it. ---- */
     .viewport #home-tab.active {
         display: flex;
@@ -384,5 +421,11 @@
     }
     .history-pane > [data-strip="last"] + [data-joined] {
         margin-top: -12px;
+    }
+}
+
+@media (min-width: 1201px) {
+    .viewport #config-tab.drawer-open {
+        position: fixed;
     }
 }

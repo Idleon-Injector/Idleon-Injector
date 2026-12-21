@@ -193,7 +193,7 @@ export const Config = () => {
         store.clearForcedConfigPath();
     };
 
-    const root = div(
+    return div(
         { id: "config-tab", class: "tab-pane", "data-page": "settings" },
         div(
             { class: "settings-view" },
@@ -236,5 +236,4 @@ export const Config = () => {
             list
         )
     );
-    return root;
 };

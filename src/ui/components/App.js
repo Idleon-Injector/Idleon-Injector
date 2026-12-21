@@ -165,11 +165,7 @@ export const App = () => {
         main(
             { class: "viewport" },
             // An area's views are its list in the sidebar, so the page area has no tab row.
-            div(
-                { class: "menu-top" },
-                PageBar(MenuSearch(), inOverlay ? CloseMenu() : null),
-                SystemBar()
-            ),
+            div({ class: "menu-top" }, PageBar(MenuSearch(), inOverlay ? CloseMenu() : null), SystemBar()),
             tabContent
         ),
         UpdateModal(),

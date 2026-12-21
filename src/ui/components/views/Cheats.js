@@ -137,7 +137,7 @@ export const Cheats = () => {
         else store.openConfigDrawer();
     };
 
-    const root = div(
+    return div(
         { id: "cheats-tab", class: "tab-pane", "data-page": "cheats" },
         div(
             { class: "cheats-view" },
@@ -168,5 +168,4 @@ export const Cheats = () => {
             list
         )
     );
-    return root;
 };

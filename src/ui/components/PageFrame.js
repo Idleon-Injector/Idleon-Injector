@@ -35,6 +35,8 @@ const FULL_VIEWS = [VIEWS.SEARCH.id, VIEWS.DEVTOOLS.id];
 export const titleOnBar = van.state(false);
 
 const shown = (node) => node.getClientRects().length > 0;
+// A notice with nothing to say stands there empty.
+const says = (node) => shown(node) && node.textContent.trim() !== "";
 const openView = () => document.querySelector("#tab-content > .tab-pane.active:not(.drawer-open)");
 
 /** Works the frame out again; set once the bar is made. */
@@ -52,6 +54,7 @@ export const PageBar = (search, close) => {
     let docked = null;
     const putBack = () => {
         const { header, icon, words, actions } = docked;
+        if (lowered) raise();
         if (icon) header.prepend(icon);
         header.querySelector(".account-tab-header__main").prepend(...words);
         header.append(...actions);
@@ -73,6 +76,29 @@ export const PageBar = (search, close) => {
             docked = { header, icon, words, actions };
         }
         titleOnBar.val = Boolean(header);
+    };
+
+    // A long total ("5 of 8 slots building · ...") goes down to the description's line where it leaves the search too
+    // little room to type, and comes back up once there is room for both.
+    const ROOM = 130;
+    let lowered = null;
+    const raise = () => {
+        lead.querySelector(".account-tab-header__title").after(lowered);
+        lowered = null;
+    };
+    const fit = () => {
+        const room = () => row.querySelector(".menu-search-input").offsetWidth;
+        // The key chip gives its room first.
+        row.removeAttribute("data-tight");
+        if (!docked) return;
+        if (lowered && room() > ROOM + lowered.offsetWidth + 12) raise();
+        if (room() < ROOM) row.setAttribute("data-tight", "");
+        const total = lead.querySelector(".amount-left");
+        if (room() < ROOM && total) {
+            docked.header.querySelector(".account-tab-header__main").prepend(total);
+            lowered = total;
+            row.removeAttribute("data-tight");
+        }
     };
 
     // What the frame says about the page's nodes, taken off again once it no longer holds.
@@ -117,7 +143,7 @@ export const PageBar = (search, close) => {
         } else if (own && !drawer && room >= LIST * rem + SIDE.gap + SIDE.min) {
             inset = Math.max(0, beside(LIST * rem));
             width = own * rem;
-            if ("cheats" in page.dataset)
+            if (page.hasAttribute("data-cheats"))
                 width = Math.max(LIST * rem, Math.min(width, room - inset - SIDE.gap - SIDE.max));
         } else if (own) width = Math.min(room, TABLE * rem);
         viewport.style.setProperty("--page-inset", `${inset}px`);
@@ -130,17 +156,18 @@ export const PageBar = (search, close) => {
     const markPage = (page, found, twoColumns) => {
         const top = docked.header.closest(".account-page-top, .search-page-top") ?? docked.header;
         const under = [];
-        for (let node = top.nextElementSibling; node; node = node.nextElementSibling)
-            // A notice with nothing to say stands there empty.
-            if (shown(node) && node.textContent.trim()) under.push(node);
+        for (let node = top.nextElementSibling; node; node = node.nextElementSibling) if (says(node)) under.push(node);
         // A notice between the title and the list stands in the panel's top; the list, its loading line or why it
         // didn't load is the panel.
         const inPages = Boolean(page.closest("#pages-tab"));
         const strips = [top];
         while (under.length > 1 && inPages) strips.push(under.shift());
         let panel = under[0] ?? null;
-        while (panel && !panel.matches(".tabbed-list, .search-layout, .devtools-frame, .home-lists, .account-loader, .empty-state"))
-            panel = [...panel.children].find(shown) ?? null;
+        while (
+            panel &&
+            !panel.matches(".tabbed-list, .search-layout, .devtools-frame, .home-lists, .account-loader, .empty-state")
+        )
+            panel = [...panel.children].find(says) ?? null;
         const joined = Boolean(panel) && !panel.matches(".home-lists") && (inPages || !panel.matches(".empty-state"));
         for (const strip of strips) found.set(strip, { strip: "" });
         found.set(strips[strips.length - 1], { strip: joined ? "last" : "alone" });
@@ -149,8 +176,9 @@ export const PageBar = (search, close) => {
         const panels = [...page.querySelectorAll(".tabbed-list")].filter(
             (list) => shown(list) && !list.closest(".system-cheats")
         );
-        const stack = panels.length > 1 && panels[0].closest(".account-list");
-        if (stack) {
+        // Two panels, or one the page wraps in a box of its own (the 3D Printer's characters): their whole box scrolls.
+        const stack = panels[0]?.closest(".account-list");
+        if (stack && (panels.length > 1 || panels[0].parentElement !== stack)) {
             found.set(stack, { stack: "" });
             for (const list of panels) {
                 const head = list.querySelector(":scope > .tabbed-list__head");
@@ -204,15 +232,14 @@ export const PageBar = (search, close) => {
             });
             watchSize.disconnect();
             watchSize.observe(viewport);
+            watchSize.observe(lead);
             watched = page;
         }
         const found = new Map();
         if (docked) markPage(page, found, place(viewport, view, page));
         else page.style.removeProperty("--page-measure");
         say(found);
-        // The key chip gives its room to a long title.
-        row.removeAttribute("data-tight");
-        if (docked && row.querySelector(".menu-search-input").offsetWidth < 130) row.setAttribute("data-tight", "");
+        fit();
     };
     let queued = false;
     const soon = () => {
@@ -238,7 +265,8 @@ export const PageBar = (search, close) => {
 
 /** The open view's one scroll: the tallest box in it that has more to show. */
 const SCROLLERS = ".tabbed-list__body, .account-list, .scroll-container, .history-pane, .home-lists";
-const scrolls = (node) => node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY);
+const scrolls = (node) =>
+    node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY);
 const pageScroll = () => {
     const view = openView();
     if (!view) return null;
@@ -250,25 +278,28 @@ const pageScroll = () => {
 // A move glides like the browser's own scrolling, and a second one before it ends adds to it.
 let gliding = null;
 const glide = (box, to) => {
-    const target = Math.max(0, Math.min(to(gliding?.box === box ? gliding.target : box.scrollTop), box.scrollHeight - box.clientHeight));
+    const target = Math.max(
+        0,
+        Math.min(to(gliding?.box === box ? gliding.target : box.scrollTop), box.scrollHeight - box.clientHeight)
+    );
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         box.scrollTop = target;
         return;
     }
     const running = gliding?.box === box;
-    gliding = { box, target, at: box.scrollTop };
+    gliding = { box, target, last: box.scrollTop };
     if (running) return;
     const step = () => {
         const { box: now, target: end } = gliding;
         // Scrolled by something else meanwhile (the bar dragged, a wheel over the list): that wins.
-        if (Math.abs(now.scrollTop - gliding.at) > 2) return (gliding = null);
+        if (Math.abs(now.scrollTop - gliding.last) > 2) return (gliding = null);
         const left = end - now.scrollTop;
         if (Math.abs(left) < 1) {
             now.scrollTop = end;
             return (gliding = null);
         }
-        gliding.at = now.scrollTop + (Math.abs(left) < 4 ? Math.sign(left) : left * 0.28);
-        now.scrollTop = gliding.at;
+        gliding.last = now.scrollTop + (Math.abs(left) < 4 ? Math.sign(left) : left * 0.28);
+        now.scrollTop = gliding.last;
         requestAnimationFrame(step);
     };
     requestAnimationFrame(step);

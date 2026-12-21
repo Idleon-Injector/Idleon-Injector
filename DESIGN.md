@@ -294,6 +294,23 @@ game's.
   the game: it is a quiet button at the end of the search's row (only the cross on a narrow window, its word as the
   hover label), so it never covers the menu.
 
+### The desktop frame (Lumi picked B, 2026-12-21)
+
+From 1024 px up the page stands still and its list holds the window (`PageFrame.js`, `styles/frame.css`). It works on the
+open page by itself, so no page has code for it. Under 1024 px nothing of it applies.
+
+- **One bar over every view:** the system's tile, the title, its total and its Automation link, the search, then the
+  page's buttons, on one line. Beside the title the search only says "Search". The bar is the top of the list's own
+  panel; the description is one quiet line under it. A total too long for the bar goes down to that line.
+- **The list runs to the window's foot** and is the one thing that scrolls. The wheel moves it from anywhere on the page;
+  Page Up, Page Down, Home and End do too, outside a field.
+- **A panel over the list** (an automation's Settings, a Gem shop) is one box with it and scrolls away with it; the
+  list's tabs, tools and column names stop at the top, so the list gets the whole height.
+- **The cheats start on the bar's line** beside the page. Where the window can't hold both, they fold to one line under
+  the description.
+- **On a wide window** (from about 1840 px) a list's rows run in two columns, read across, the two on a line sharing its
+  shade. A table keeps one.
+
 ## Page layout
 
 Every page has the same parts in the same places (#26). The maintainer chose them from a live concept with four A/B
@@ -346,7 +363,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   player asks for less motion. A page comes back on the tab it was left on; a newly opened tab starts at its top. Left,
   Right, Home and End move between the tabs, and Tab goes from the open tab into its list.
 - **Only the list scrolls,** inside its panel, with a slim bar inside the panel's edge. The title, the tabs and the
-  tools stay where they are. A window too short for the panel scrolls the page instead, so nothing is cut off.
+  tools stay where they are. Under 1024 px a window too short for the panel scrolls the page instead, so nothing is
+  cut off.
 - **Tools for the open tab** (Set all, Exalt all) sit in a tray under the tabs: a toolbar set into the panel (the
   tray's ground, a step above the page), joined to the open tab. Its first line is a label strip, small spaced words
   over a hairline, saying what the tools act on: "All 30 combat stamps". While
@@ -443,8 +461,8 @@ words that keep one width (Page layout).
   to" in its tray, so switching every line is one press, never one row at a time: Alchemy Automation's "All to
   Materials | Particles", the palette's "All to None | ★ | ★★". Statues' and Sigils' "Tier for all" are this tool.
 - **Every page's search is the top bar,** with no code on the page (`src/ui/menu/pageSearch.js`). On any page with
-  shared rows (`.account-row`) the box says "Search <page> and the menu", and typing hides the rows whose name or bonus
-  doesn't match, with nothing over them. One slim line under the box (inside its right end on a phone) says "4 more
+  shared rows (`.account-row`) the box says "Search <page> and the menu" (only "Search" on the desktop bar), and typing hides the rows whose name or bonus
+  doesn't match, with nothing over them. One slim line under the box (inside its right end on a phone and on the desktop bar) says "4 more
   in the menu · Show" while the box has focus and the menu has more than the page; Show or Down opens the whole list,
   "On this page" first, and Esc folds it back. A page without rows shows the list as the player types. Another page
   starts fresh. A section left with no match hides with its heading; each tab shows how many of its rows match, as a
