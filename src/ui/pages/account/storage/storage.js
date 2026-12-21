@@ -86,7 +86,9 @@ const paintItem = (item) => {
 };
 // The pictures the list asks for while it draws, fetched together once it's drawn.
 let wanted = new Set();
+const drawn = new Set();
 const askPicture = (item) => {
+    drawn.add(item);
     if (art.has(`item:${item}`)) return;
     wanted.add(item);
     if (wanted.size > 1) return;
@@ -389,13 +391,10 @@ const StorageTab = () => {
     const readAgain = async (asked) => {
         await read(asked);
         if (!items.val.length) await readItems();
-        // A picture the game didn't have is asked again, here since the list only asks as it draws.
-        const missing = [...art].filter(([key, pic]) => pic === null && key.startsWith("item:")).map(([key]) => key);
-        missing.forEach((key) => art.delete(key));
-        void loadArt(
-            "item",
-            missing.map((key) => key.slice("item:".length))
-        );
+        // A picture the game didn't have is asked again, here since the list only asks as it draws. Only this page's
+        // own: another open page's rows hide their box by their null (see forgetMissing).
+        for (const item of drawn) if (art.get(`item:${item}`) === null) art.delete(`item:${item}`);
+        void loadArt("item", [...drawn]);
         for (const { failed } of rows.values()) failed.val = null;
     };
     const load = (asked) => runLoad(() => inTurn(() => readAgain(asked)));
