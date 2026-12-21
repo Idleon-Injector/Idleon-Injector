@@ -150,11 +150,12 @@ test("fishing: the best active fish that isn't a bomb (or a skipped whale) snaps
     assert.deepEqual(other._GenInfo[4][1], [100, 3], "off, the fish stay where they swim");
 });
 
-test("choppin: the gold zone fills the bar", () => {
+test("choppin: the gold zone fills the bar and the leaf is fast enough for Seriousleaf-ast!", () => {
     const actor = new116();
     actor.init();
     minigame.choppin = true;
-    assert.deepEqual(actor._GeneralINFO[7], [100, -1, 0, 2, 0, 220, -1, 0, -1, 0, -1, 0, 0, 220, 0, 0, 1]);
+    assert.deepEqual(actor._GeneralINFO[7], [100, -1, 0, 61, 0, 220, -1, 0, -1, 0, -1, 0, 0, 220, 0, 0, 1]);
+    assert.ok(actor._GeneralINFO[7][3] > 60, "the game gives the achievement for a point scored above speed 60");
     minigame.choppin = false;
     assert.equal(actor._GeneralINFO[7], 7);
 });

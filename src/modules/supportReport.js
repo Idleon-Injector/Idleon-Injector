@@ -1,6 +1,6 @@
 /**
  * The help report (#411): one plain text a player copies from the Support page and pastes in their lumbot thread.
- * Problems come first, so they stay in the first 8,000 characters, the part lumbot reads of a pasted file.
+ * It fits one Discord message without Nitro (2,000 characters). Problems come first, so they are the last to be cut.
  *
  * It holds paths, counts, setting names and error text, never whole save values. Character names become "Character 1"
  * and on; the guild name, the Windows user name and user folders are taken out of every line.
@@ -9,17 +9,24 @@
  * commands run (gameBridge.js).
  */
 
-const LIMIT = 8000;
+const LIMIT = 1900;
 const KEPT = 20;
+const SHOWN = 5; // menu changes and commands
+// Setup settings that say nothing about a problem: the web port, the browser and its profile folder, the debugging port.
+const SETUP = ["injector.webPort", "injector.browserPath", "injector.browserUserDataDir", "injector.cdpPort"];
 const LINE = 300;
 
 const errors = []; // oldest first: { time, text, frame, count }
-const commands = []; // oldest first: { time, action }
+const commands = []; // oldest first: { time, command, action }
 
 /** A red error from the game's console; the same one again moves to the end and counts. */
 function noteGameError(text, frame = "") {
     // Whole: the report cuts each line after it takes names out, so a name never ends up half cut and unmatched.
     text = String(text).split("\n")[0];
+    // Noise: a failed cheat command that shows under Commands run (registration.js logs it; a startup command isn't
+    // listed there, so its failure stays), and the web game's routine snapshot line (firebase.js:
+    // console.error("SNAP:", snapshot)).
+    if (commands.some((c) => text.startsWith(`Cheat '${c.command}' failed:`)) || /^SNAP:( |$)/.test(text)) return;
     const at = errors.findIndex((error) => error.text === text && error.frame === frame);
     const error = at < 0 ? { text, frame, count: 0 } : errors.splice(at, 1)[0];
     error.time = Date.now();
@@ -31,8 +38,8 @@ function noteGameError(text, frame = "") {
 /** A cheat command run from the console window or the menu; `on` when the menu set a switch rather than flipped it. */
 function noteCommand(action, on) {
     const set = typeof on === "boolean" ? (on ? " (on)" : " (off)") : "";
-    commands.push({ time: Date.now(), action: String(action) + set });
-    if (commands.length > KEPT) commands.shift();
+    commands.push({ time: Date.now(), command: String(action), action: String(action) + set });
+    if (commands.length > SHOWN) commands.shift();
 }
 
 const gameErrors = () => [...errors];
@@ -76,13 +83,16 @@ function settingNames(diff, prefix = "") {
     return Object.keys(diff).flatMap((key) => settingNames(diff[key], prefix ? `${prefix}.${key}` : key));
 }
 
-/** Every cheat that is on, by its command, from the game's cheat states (the menu's Home list does the same). */
-function cheatsOn(states, prefix = "") {
+/**
+ * Every cheat that is on, by its command, from the game's cheat states (the menu's Home list does the same); with `want`
+ * false, every one that is off.
+ */
+function cheatsOn(states, prefix = "", want = true) {
     const on = [];
     for (const key in states) {
         const value = states[key];
-        if (value && typeof value === "object") on.push(...cheatsOn(value, `${prefix}${key} `));
-        else if (value === true) {
+        if (value && typeof value === "object") on.push(...cheatsOn(value, `${prefix}${key} `, want));
+        else if (value === want) {
             const parent = key.slice(0, -1);
             on.push(prefix + (key.endsWith("s") && typeof states[parent] === "object" ? parent : key));
         }
@@ -118,12 +128,24 @@ function buildReport(data) {
     const hidden = names ? null : "Hidden while the game can't be read.";
     const characterOf = (name) => (name && players.includes(name) ? `Character ${players.indexOf(name) + 1}` : "");
 
+    // A startup entry can be a group ("w1"), which starts every cheat under it, or carry a value ("wide gembuylimit 100"
+    // starts "wide gembuylimit"; registration.js takes a number or true/false).
+    const under = (name, entry) => {
+        const command = entry.replace(/ (?:true|false|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)$/i, "");
+        return name === command || name.startsWith(`${command} `);
+    };
+    const startsOn = (name) => data.startup.some((entry) => under(name, entry));
+
     const at = players.indexOf(game?.character);
     const facts = [
         `Injector ${data.version}`,
         data.target === "web" ? "Web" : "Steam",
         game?.gameVersion !== undefined && game?.gameVersion !== null ? `Game version ${game.gameVersion}` : null,
         game && !game.error ? (at < 0 ? "No character in play" : `Character ${at + 1} of ${players.length}`) : null,
+        // The same quiet line the Support page shows (#411).
+        game?.shadowban
+            ? `Shadowban on${game.shadowban.why.length ? ` (${game.shadowban.why.join(", ")})` : ""}`
+            : null,
     ].filter(Boolean);
 
     const problems = game?.error
@@ -154,16 +176,36 @@ function buildReport(data) {
                 ),
             empty: hidden ?? "None since start.",
         },
-        { title: "Cheats on", items: data.cheatsOn, join: ", ", empty: data.cheatsOnError ?? "None." },
-        { title: "Startup cheats", items: data.startup, join: ", ", empty: "None." },
-        { title: "Changed settings (names only)", items: data.settings, join: ", ", empty: "None." },
+        {
+            title: "Cheats on",
+            n: data.cheatsOnError ? false : undefined,
+            items: data.cheatsOnError
+                ? [data.cheatsOnError, ...data.startup.map((s) => `${s} (startup)`)]
+                : [
+                      ...data.cheatsOn.map((name) => (startsOn(name) ? `${name} (startup)` : name)),
+                      // Off only when the states say so: a startup "nomore Copper" is a rule, with no switch to read.
+                      ...data.startup
+                          .filter((s) => !data.cheatsOn.some((name) => under(name, s)))
+                          .map((s) =>
+                              data.cheatsOff.some((name) => under(name, s)) ? `${s} (startup, off)` : `${s} (startup)`
+                          ),
+                  ],
+            join: ", ",
+            empty: "None.",
+        },
+        {
+            title: "Changed settings (names only)",
+            items: data.settings.filter((name) => !SETUP.includes(name)),
+            join: ", ",
+            empty: "None.",
+        },
         {
             title: "Recent menu changes",
             items: data.changes
-                .slice(-KEPT)
+                .slice(-SHOWN)
                 .reverse()
                 .map((action) => changeLine(action, characterOf)),
-            more: Math.max(0, data.changes.length - KEPT),
+            more: Math.max(0, data.changes.length - SHOWN),
             empty: "None this session.",
         },
         {
