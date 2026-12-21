@@ -50,6 +50,7 @@ let history = []; // lines printed under the block, reprinted after a resize
 let pinned = []; // [style, text] held at the window's bottom (the stop screen's support lines), wrapped to fit
 let drawn = [];
 let layout = WIDE;
+let blockHeight = WIDE.rows; // how many of the block's rows are on the screen: a short window cuts its lower ones
 let ticker = null;
 let resizeTimer = null;
 let title = "";
@@ -148,7 +149,7 @@ function windowTitle(text) {
 /** Rewrite the block's rows that changed, keeping the cursor where the prompt has it. */
 function drawBlock() {
     if (mode !== "tty" || handedOff) return;
-    const rows = blockRows();
+    const rows = blockRows().slice(0, blockHeight);
     let out = "";
     rows.forEach((row, i) => row !== drawn[i] && (out += `\x1b[${i + 1};1H${row}`));
     drawn = rows;
@@ -180,8 +181,10 @@ function drawPinned() {
 function redraw() {
     if (mode !== "tty" || handedOff) return;
     layout = cols() >= 116 ? WIDE : FOLD;
-    const top = layout.rows + 2;
     const rows = screenRows();
+    // Under the block at least five rows stay for the cheat line and its list, more for the stop screen's lines.
+    blockHeight = Math.min(layout.rows, Math.max(0, rows - 6 - pinnedRows().length));
+    const top = blockHeight + 2;
     drawn = [];
     // The cursor shows once the cheat line opens (Enquirer shows it), not while the start runs or after a stop.
     write(`\x1b[r\x1b[0m\x1b[2J${foot.st === "done" ? "" : "\x1b[?25l"}`);
@@ -476,7 +479,7 @@ function stylePrompt(p) {
             rows.push(`     ${paint("f", "Type a value after it, then press Enter.")}`);
         } else if (input) {
             // Fits the scroll region, so Enquirer's moves up and down never reach past it.
-            this.options.limit = Math.max(1, Math.min(15, screenRows() - layout.rows - 7));
+            this.options.limit = Math.max(1, Math.min(15, screenRows() - blockHeight - 7));
             // A smaller window (a resize) scrolls the picked choice into view: Enter runs it (focused) even when hidden.
             const over = this.index - this.limit + 1;
             if (over > 0) {
@@ -505,11 +508,14 @@ function stylePrompt(p) {
             else if (more > 0) rows.push(`     ${paint("f", `${more} more. Keep typing to narrow it down.`)}`);
         }
         const lead = history.length ? "\n" : "";
-        const line = `   ${paint("a", "›")} ${input ? paint("body", input) : paint("f", "Type a cheat")}`;
+        // A long command stays on one row: the part around the cursor shows.
+        const from = Math.max(0, this.state.cursor - (n - 5));
+        const view = input.slice(from, from + n - 5);
+        const line = `   ${paint("a", "›")} ${input ? paint("body", view) : paint("f", "Type a cheat")}`;
         this.write(lead + line + (rows.length ? `\n\n${rows.join("\n")}` : ""));
         const below = rows.length ? rows.length + 1 : 0;
         this.state.size = below;
-        write(`${below ? `\x1b[${below}A` : ""}\x1b[${6 + this.state.cursor}G`);
+        write(`${below ? `\x1b[${below}A` : ""}\x1b[${6 + this.state.cursor - from}G`);
     };
 }
 

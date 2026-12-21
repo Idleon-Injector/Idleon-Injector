@@ -88,6 +88,66 @@ test("a smaller window keeps the picked cheat in view, so Enter runs what the pl
     assert.ok(prompt.visible.includes(prompt.focused), "and it is on the screen");
 });
 
+/** Escape codes readable for a regex (ESLint refuses control characters in one). */
+const esc = (text) => text.replaceAll("\x1b", "ESC");
+
+/** The cheat line with `input` typed and the cursor at `cursor`, as stylePrompt draws it; returns what it writes. */
+function drawCheatLine(board, input, cursor) {
+    const lines = [];
+    const prompt = { state: { size: 0, cursor }, input, options: {}, choices: [], index: 0, limit: 1, visible: [] };
+    Object.assign(prompt, { clear() {}, write: (text) => lines.push(text) });
+    board.stylePrompt(prompt);
+    prompt.render();
+    return lines[0];
+}
+
+test("a command longer than the window stays on one row, with the cursor where the typing is", (t) => {
+    const out = fakeConsole(t, { columns: 80 });
+    const board = loadCommonJs("src/modules/cli/board.js");
+    board.start();
+    board.ready();
+    const input = `drop ${"x".repeat(84)}!`; // 90 characters
+    const row = (text) =>
+        esc(text)
+            .split("\n")[0]
+            .replace(/ESC\[[\d;]*m/g, "");
+    const column = () => Number(esc(out.at(-1)).match(/ESC\[(\d+)G$/)[1]);
+
+    const atEnd = row(drawCheatLine(board, input, 90));
+    assert.ok(atEnd.length < 80 && atEnd.endsWith("x!"), "the end shows, on one row");
+    assert.equal(column(), atEnd.length + 1, "the cursor is right after it");
+
+    const atStart = row(drawCheatLine(board, input, 0));
+    assert.ok(atStart.length < 80 && atStart.startsWith("   › drop x"), "Home shows the start");
+    assert.equal(column(), 6);
+});
+
+test("a window shorter than the block cuts the block, so the cheat line keeps rows of its own", (t) => {
+    const out = fakeConsole(t, { columns: 80, rows: 12 });
+    const board = loadCommonJs("src/modules/cli/board.js");
+    board.start();
+    const all = () => esc(out.join(""));
+    const [, top, bottom] = all()
+        .match(/ESC\[(\d+);(\d+)r/)
+        .map(Number);
+    assert.equal(bottom, 12);
+    assert.ok(bottom - top + 1 >= 5, "room under the block");
+    const drawnRows = [...all().matchAll(/ESC\[(\d+);1H/g)].map((m) => Number(m[1]));
+    assert.ok(
+        drawnRows.every((row) => row <= top),
+        "nothing of the block is drawn below it"
+    );
+
+    // The stop screen's own lines come first there too: what happened, what to do, the keys and the log file.
+    out.length = 0;
+    void board.stop({ word: "Stopped", head: "Head", hint: "Hint", error: "Error", logFile: "logs/x.log" });
+    const region = all()
+        .match(/ESC\[(\d+);(\d+)r/)
+        .map(Number);
+    const pinnedTop = Math.min(...[...all().matchAll(/ESC\[(\d+);1HESC\[2K/g)].map((m) => Number(m[1])));
+    assert.ok(region[1] + 5 <= pinnedTop, "its four lines end above the log file's");
+});
+
 test("a failed cheat's reply stays in the log at the warn level and isn't shown twice", () => {
     const written = [];
     const shown = [];

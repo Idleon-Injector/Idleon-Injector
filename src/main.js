@@ -20,7 +20,7 @@ const { createWebServer, startServer, stopServer } = require("./modules/server/w
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
 const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
-const { closeWithGame, exitAfterWrites } = require("./modules/shutdown");
+const { closeWithGame, exitAfterWrites, settle } = require("./modules/shutdown");
 const { createLogger, logFile } = require("./modules/utils/logger");
 const board = require("./modules/cli/board");
 const { runSelfCheck } = require("./modules/selfCheck");
@@ -43,15 +43,16 @@ process.on("uncaughtException", (error) => handleError(error));
  */
 
 let servicesStarted = false;
-let uiServicesStarted = false;
-// Why the menu didn't start, or null. Kept with uiServicesStarted: a page load without the cheats returns before the
-// board shows it, and the next one doesn't start the menu again.
-let menuFailed = null;
+// The menu's one start, resolving to why it failed, or null. Every page load waits for it: one without the cheats returns
+// before the board shows it, and one that comes while the menu still starts must not report it early.
+let menuStart = null;
 // While the stop screen shows: its hint says to close the game, then try again, so the game closing doesn't close it.
 let stopShown = false;
-// Held so Try again can let go of them before the new copy starts: the menu's port, and the game connection whose
-// end would close this copy (closeWithGame) while the new one runs in its window.
+// Held so Try again can let go of them before the new copy starts: the menu's port, the routes' timers (save copies,
+// help report), and the game connection whose end would close this copy (closeWithGame) while the new one runs in its
+// window.
 let gameClient = null;
+let stopApi = null;
 let menuServer = null;
 let target = "steam";
 
@@ -183,10 +184,8 @@ async function handlePageLoad(gameContext, config, app) {
     const { Runtime, context, client } = gameContext;
     log.debug("Page loaded, setting up cheats");
 
-    if (config.injectorConfig.enableUI && !uiServicesStarted) {
-        uiServicesStarted = true;
-
-        setupApiRoutes(app, context, client, {
+    if (config.injectorConfig.enableUI && !menuStart) {
+        stopApi = setupApiRoutes(app, context, client, {
             cheatConfig: config.cheatConfig,
             defaultConfig: config.defaultConfig,
             startupCheats: config.startupCheats,
@@ -194,7 +193,7 @@ async function handlePageLoad(gameContext, config, app) {
             cdpPort: config.cdpPort,
         });
 
-        menuFailed = await startWebServer(
+        menuStart = startWebServer(
             app,
             config.webPort,
             {
@@ -204,6 +203,8 @@ async function handlePageLoad(gameContext, config, app) {
             { lan: !!config.injectorConfig.webUiOnNetwork }
         );
     }
+
+    const menuFailed = await menuStart;
 
     const cheats = await initializeCheatContext(Runtime, context);
     if (cheats === null) return false;
@@ -268,14 +269,18 @@ async function tryAgain() {
     // This copy lets go of everything before the new one starts, so only the new copy works on the game: the menu's
     // port, which the new copy's menu listens on, with the open tabs' connections, so they reconnect to it (the menu
     // only runs when a crash came after the page loaded); the game connection (its request interception, page-load
-    // handler and save-copy pulls); and in web mode the browser connection that lets the game reach the menu.
+    // handler); and in web mode the browser connection that lets the game reach the menu. First the routes' timers, with
+    // a save copy the game is handing over right now: the game keeps no other one, so its connection stays open for it.
     // ponytail: 2 s cap each, as a game or browser that stopped answering may never confirm the close.
     const capped = (closing) => Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 2000))]);
+    if (stopApi) await capped(stopApi());
     await Promise.all([
         menuServer && capped(stopServer(menuServer)),
         gameClient && capped(gameClient.close()),
         capped(releaseMenuFrame()),
     ]);
+    // The new copy reads the settings as it starts, so one still on its way to disk lands first.
+    await settle();
     const child = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit" });
     child.on("exit", (code) => exitAfterWrites(code ?? 1));
     child.on("error", () => exitAfterWrites(1));

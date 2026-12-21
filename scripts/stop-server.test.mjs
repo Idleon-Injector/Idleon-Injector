@@ -11,7 +11,11 @@ const { createWebServer, startServer, stopServer } = require("../src/modules/ser
 
 test("stopping the menu server drops open tabs and requests, and frees its port for the next copy", async () => {
     const router = createWebServer({ enableUI: false });
-    router.get("/api/hang", () => new Promise(() => {}));
+    let asked = false;
+    router.get("/api/hang", () => {
+        asked = true;
+        return new Promise(() => {});
+    });
     const runtime = { evaluate: async () => ({ result: { value: {} } }) };
     const server = await startServer(router, 0, { runtime, context: "ctx" });
     const { port } = server.address();
@@ -30,6 +34,7 @@ test("stopping the menu server drops open tabs and requests, and frees its port 
     request.write(`GET /api/hang HTTP/1.1\r\nHost: localhost:${port}\r\nConnection: keep-alive\r\n\r\n`);
     const requestClosed = new Promise((resolve) => request.on("close", resolve));
     request.on("error", () => {});
+    await until(() => asked, "the request to reach its handler");
 
     let stopped = false;
     void stopServer(server).then(() => (stopped = true));

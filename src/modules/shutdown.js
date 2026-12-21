@@ -37,7 +37,7 @@ function track(promise) {
 }
 
 /** Wait for the tracked writes, ones that start meanwhile too (a settings save sent late), at most `ms` in all. */
-async function settle(ms) {
+async function settle(ms = WRITE_WAIT_MS) {
     let timer;
     let expired = false;
     const limit = new Promise((resolve) => (timer = setTimeout(() => resolve((expired = true)), ms)));
@@ -53,7 +53,7 @@ async function closeWithGame() {
     gameClosed = true;
     if (updating) return;
     log.info("The game closed, so the injector closes too.");
-    await settle(WRITE_WAIT_MS);
+    await settle();
     // An update may have started during the wait: it closes and exits by itself, after starting the updater.
     // A start that already failed (main.js's fatal error) still exits as a failure.
     if (!updating) process.exit(process.exitCode ?? 0);
@@ -61,8 +61,8 @@ async function closeWithGame() {
 
 /** The player closed the injector (Ctrl+C, Close at a stop): exit with `code` once the tracked writes are done. */
 async function exitAfterWrites(code) {
-    await settle(WRITE_WAIT_MS);
+    await settle();
     process.exit(code);
 }
 
-module.exports = { startUpdating, stopUpdating, track, closeWithGame, exitAfterWrites };
+module.exports = { startUpdating, stopUpdating, track, closeWithGame, exitAfterWrites, settle };
