@@ -365,18 +365,22 @@ test("card pictures: All to puts every card of the region in its new frame", asy
     }
 });
 
-test("card pictures: a card the game has no picture of shows no box; the others keep theirs", async () => {
+test("card pictures: a card the game has no picture of shows no box at any amount; the others keep theirs", async () => {
     const lists = gga.CustomLists.h;
     const stuff = lists.CardStuff;
     lists.CardStuff = structuredClone(stuff);
     lists.CardStuff[0][1][1] = "Q9";
-    gga.Cards[0].h.mob1 = 50;
+    gga.Cards[0].h.mob1 = 0;
     const restore = standInPictures();
     try {
         const root = await openPage(CARDS);
         const [first, second] = byClass(root, "card-row");
+        // A0 and Q9 come in one strip: once A0 is painted, Q9 is known missing.
         await until(() => String(cardArt(first).attributes.src).startsWith("painted:"), "the first picture");
-        await until(() => !shownBox(second), "the box without a picture to go");
+        assert.ok(!shownBox(second), "none owned: still no box, so the name doesn't move when one is");
+        await saveRow(second, 50);
+        assert.equal(gga.Cards[0].h.mob1, 50);
+        assert.ok(!shownBox(second), "owned: no box");
         assert.ok(shownBox(first));
     } finally {
         restore();

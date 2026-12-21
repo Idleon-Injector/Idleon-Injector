@@ -151,7 +151,9 @@ const paintCard = (cardKey, frameKey) => {
 
 /**
  * The card's picture before its name, in the pets page's 56 px box on every row. Picking a tier changes only the
- * picture. With no pictures from the game (or none for this card) the box goes and the row is as it always was.
+ * picture. With no pictures from the game (or none for this card) the box goes and the row is as it always was; that
+ * hangs on the card's own picture, not its amount, so the name doesn't move when the amount crosses 0. The frames
+ * and the blank card are all there when pictures is on.
  */
 const CardPicture = (card, valueState, pictures) => {
     const shown = () => {
@@ -164,7 +166,7 @@ const CardPicture = (card, valueState, pictures) => {
         {
             class: "card-picture",
             "aria-hidden": "true",
-            hidden: () => !pictures.val || shown().some((key) => key && art.get(key) === null),
+            hidden: () => !pictures.val || (artReady.val, art.get(`card:${card.picture}`) === null),
         },
         img({ class: "card-picture__art", alt: "", src: () => paintCard(...shown()) })
     );
