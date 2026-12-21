@@ -37,6 +37,30 @@ async function request(router, method, url, body = {}) {
     return response;
 }
 
+test("the stop it returns ends the save copy timer and waits for the copy the game is handing over", async (t) => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    let asked = 0;
+    let answer;
+    const evaluate = ({ expression }) => {
+        if (!expression.startsWith("takeSaveCopy")) return new Promise(() => {});
+        asked++;
+        return new Promise((resolve) => (answer = () => resolve({ result: { value: null } })));
+    };
+    const client = Object.assign(new EventEmitter(), { Runtime: { evaluate } });
+    const stop = setupApiRoutes(new TinyRouter(), "window.fixture", client, {});
+    t.mock.timers.tick(30_000);
+    assert.equal(asked, 1, "a copy is being taken");
+
+    let stopped = false;
+    const stopping = stop().then(() => (stopped = true));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(stopped, false, "waits for it");
+    answer();
+    await stopping;
+    t.mock.timers.tick(120_000);
+    assert.equal(asked, 1, "and no other one is taken");
+});
+
 test("API setup retains every endpoint and does not evaluate the game during registration", () => {
     const router = new TinyRouter();
     setupApiRoutes(router, "window.fixture", Object.assign(new EventEmitter(), { Runtime: {} }), {});

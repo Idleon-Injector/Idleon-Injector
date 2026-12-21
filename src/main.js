@@ -1,5 +1,7 @@
 const os = require("os");
 const fs = require("fs");
+const path = require("path");
+const { spawn } = require("child_process");
 const { getRuntimePath } = require("./modules/utils/runtimePaths");
 const {
     loadConfiguration,
@@ -11,15 +13,16 @@ const {
     getWebPort,
 } = require("./modules/config/configManager");
 const { runSetupWizard } = require("./modules/config/setupWizard");
-const { attachToTarget } = require("./modules/game/gameAttachment");
+const { attachToTarget, releaseMenuFrame } = require("./modules/game/gameAttachment");
 
 const { setupIntercept, createCheatContext } = require("./modules/game/cheatInjection");
-const { createWebServer, startServer } = require("./modules/server/webServer");
+const { createWebServer, startServer, stopServer } = require("./modules/server/webServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
 const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
-const { closeWithGame } = require("./modules/shutdown");
-const { createLogger, LOG_DIR } = require("./modules/utils/logger");
+const { closeWithGame, exitAfterWrites, settle } = require("./modules/shutdown");
+const { createLogger, logFile } = require("./modules/utils/logger");
+const board = require("./modules/cli/board");
 const { runSelfCheck } = require("./modules/selfCheck");
 const { version } = require("../package.json");
 
@@ -40,9 +43,18 @@ process.on("uncaughtException", (error) => handleError(error));
  */
 
 let servicesStarted = false;
-let uiServicesStarted = false;
-/** The fatal error's wait for Enter, while it's open. */
-let fatalPrompt = null;
+// The menu's one start, resolving to why it failed, or null. Every page load waits for it: one without the cheats returns
+// before the board shows it, and one that comes while the menu still starts must not report it early.
+let menuStart = null;
+// While the stop screen shows: its hint says to close the game, then try again, so the game closing doesn't close it.
+let stopShown = false;
+// Held so Try again can let go of them before the new copy starts: the menu's port, the routes' timers (save copies,
+// help report), and the game connection whose end would close this copy (closeWithGame) while the new one runs in its
+// window.
+let gameClient = null;
+let stopApi = null;
+let menuServer = null;
+let target = "steam";
 
 function printHeader() {
     log.info("=============================");
@@ -56,7 +68,9 @@ function printHeader() {
     createUpdater()
         .check()
         .then((update) => {
-            if (update?.updateAvailable) log.warn(`UPDATE AVAILABLE: v${update.latestVersion} - ${update.url}`);
+            if (!update?.updateAvailable) return;
+            log.info(`UPDATE AVAILABLE: v${update.latestVersion} - ${update.url}`);
+            board.setUpdate(update.latestVersion);
         });
 }
 
@@ -88,7 +102,9 @@ function initializeConfiguration() {
 
 /**
  * Run the in-game setup and report how it went.
- * @returns {Promise<boolean|null>} null when the cheats aren't in the page, else whether every hook installed
+ * @returns {Promise<{ready: boolean, startup?: Object[], failed?: boolean}|null>} null when the cheats aren't in the
+ *   page; else whether every hook installed, each startup cheat and how it went (first setup only), and whether the
+ *   setup itself failed
  */
 async function initializeCheatContext(Runtime, context) {
     log.debug("Initializing cheat context");
@@ -107,29 +123,59 @@ async function initializeCheatContext(Runtime, context) {
     });
     if (init.exceptionDetails) {
         log.error("Cheat setup failed:", init.exceptionDetails.exception?.description || init.exceptionDetails.text);
-        return false;
+        return { ready: false, failed: true };
     }
-    const { message, error, hookFailures } = init.result.value;
+    const { message, error, hookFailures, startup } = init.result.value;
     if (error) {
         log.error("Cheat setup failed:", error);
-        return false;
+        return { ready: false, failed: true };
     }
     log.debug("Cheat context initialized:", message);
-    if (hookFailures.length === 0) return true;
+    if (hookFailures.length === 0) return { ready: true, startup };
 
     const count = hookFailures.length;
+    // One entry, so the names stay in the log at the warn level too; the board shows only its first line.
     log.warn(
-        `${count} game ${count === 1 ? "hook" : "hooks"} failed to install, so the cheats that use ${count === 1 ? "it" : "them"} won't work:`
+        `${count} game ${count === 1 ? "hook" : "hooks"} failed to install, so the cheats that use ${count === 1 ? "it" : "them"} won't work. The log file names ${count === 1 ? "it" : "them"}.` +
+            hookFailures.map((failure) => `\n  ${failure}`).join("")
     );
-    for (const failure of hookFailures) log.warn(`  ${failure}`);
-    return false;
+    return { ready: false, startup, hooksFailed: count };
 }
 
+const listNames = (names) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/** The board's Cheats part: how many startup cheats run, and the ones that didn't start, named under the block. */
+function showCheats({ startup = [], failed, hooksFailed }) {
+    if (failed) return board.part(2, "fail", { word: "Didn't load", detail: "see the line below" });
+    const missed = startup.filter((run) => !run.ok);
+    // The board names them below; the reasons go in the log, kept at the warn level too.
+    for (const run of missed) log.file("warn", `Startup cheat ${run.cheat} didn't start: ${run.message}`);
+    const on = `${startup.length - missed.length} on`;
+    if (missed.length) {
+        const { paint } = board;
+        const names = missed.map((run) => paint("x", run.cheat));
+        const count = `${missed.length} ${missed.length === 1 ? "cheat" : "cheats"}`;
+        const rest = missed.length < startup.length ? " The rest work." : "";
+        board.print(
+            `   ${paint("w", "!")}  ${paint("body", `${count} didn't start: `)}${listNames(names)}${paint("body", `.${rest}`)}`
+        );
+        return board.part(2, "warn", { word: on, detail: `${missed.length} didn't start`, dfg: "w" });
+    }
+    if (hooksFailed) return board.part(2, "warn", { word: on, detail: `${hooksFailed} hooks failed`, dfg: "w" });
+    board.part(
+        2,
+        "done",
+        startup.length ? { word: on, detail: "all started" } : { word: "Ready", detail: "no startup cheats" }
+    );
+}
+
+/** @returns {Promise<string|null>} why the menu didn't start (startServer logged it), or null */
 async function startWebServer(app, webPort, wsConfig, options) {
     try {
-        await startServer(app, webPort, wsConfig, options);
+        menuServer = await startServer(app, webPort, wsConfig, options);
+        return null;
     } catch (err) {
-        log.error("Failed to start web server:", err);
+        return err.code === "EADDRINUSE" ? `port ${webPort} is busy` : "see the line below";
     }
 }
 
@@ -138,10 +184,8 @@ async function handlePageLoad(gameContext, config, app) {
     const { Runtime, context, client } = gameContext;
     log.debug("Page loaded, setting up cheats");
 
-    if (config.injectorConfig.enableUI && !uiServicesStarted) {
-        uiServicesStarted = true;
-
-        setupApiRoutes(app, context, client, {
+    if (config.injectorConfig.enableUI && !menuStart) {
+        stopApi = setupApiRoutes(app, context, client, {
             cheatConfig: config.cheatConfig,
             defaultConfig: config.defaultConfig,
             startupCheats: config.startupCheats,
@@ -149,7 +193,7 @@ async function handlePageLoad(gameContext, config, app) {
             cdpPort: config.cdpPort,
         });
 
-        await startWebServer(
+        menuStart = startWebServer(
             app,
             config.webPort,
             {
@@ -160,19 +204,26 @@ async function handlePageLoad(gameContext, config, app) {
         );
     }
 
-    const cheatsReady = await initializeCheatContext(Runtime, context);
-    if (cheatsReady === null) return false;
+    const menuFailed = await menuStart;
+
+    const cheats = await initializeCheatContext(Runtime, context);
+    if (cheats === null) return false;
 
     if (!servicesStarted) {
+        // A later load that got the cheats takes back the error of one without them: the start worked after all.
+        // Not once the player chose Try again or Close at it.
+        if (!board.resume()) return true;
+        process.exitCode = undefined;
         servicesStarted = true;
-        if (cheatsReady) log.info("Cheats ready!");
-        // A later load that got the cheats takes back the fatal error of one without them: the start worked after all,
-        // and the menu's prompt gets Enter instead of the exit.
-        if (fatalPrompt) {
-            fatalPrompt.close();
-            fatalPrompt = null;
-            process.exitCode = undefined;
+        if (cheats.ready) log.info("Cheats ready!");
+        showCheats(cheats);
+        if (!config.injectorConfig.enableUI) board.part(3, "done", { word: "Off", detail: "turned off in the config" });
+        else if (menuFailed) board.part(3, "fail", { word: "Didn't start", detail: menuFailed });
+        else {
+            const url = `http://localhost:${config.webPort}`;
+            board.part(3, "done", { word: url, detail: "Ctrl+click to open", link: true });
         }
+        board.ready();
 
         await startCliInterface(context, client, {
             injectorConfig: config.injectorConfig,
@@ -182,26 +233,75 @@ async function handlePageLoad(gameContext, config, app) {
     return true;
 }
 
-function handleError(error) {
-    log.error("Fatal error:", error);
+/** What a fatal error means for the player: the failed part's word, a head, and one line on what to do. */
+function explain(error) {
+    const text = String(error?.message ?? error);
+    const web = target === "web";
+    if (/without the cheats/.test(text))
+        return {
+            word: "Didn't load",
+            head: "The cheats didn't get into the game",
+            hint: "Close the game, then try again.",
+        };
+    if (/timeout|didn't let the injector connect|closed before|no inspectable targets|ECONNREFUSED/i.test(text))
+        return {
+            word: "Didn't answer",
+            head: "Can't reach the game",
+            hint: web
+                ? "Close the browser window the game was in, then try again."
+                : "Close the game if it's open, then try again. The injector starts it for you.",
+        };
+    if (/Steam not found/.test(text))
+        return { word: "Not found", head: "Can't find Steam", hint: "Install or start Steam, then try again." };
+    if (/browser/i.test(text))
+        return {
+            word: "Didn't open",
+            head: "Can't open the browser",
+            hint: "Fix browserPath in config.custom.js, or leave it empty, then try again.",
+        };
+    return { word: "Stopped", head: "The injector stopped", hint: "Try again. If it stops again, ask for help." };
+}
+
+/** Start a fresh copy of the injector in this window, and end with its exit code. */
+async function tryAgain() {
+    board.handoff();
+    gameClient?.removeAllListeners("disconnect");
+    // This copy lets go of everything before the new one starts, so only the new copy works on the game: the menu's
+    // port, which the new copy's menu listens on, with the open tabs' connections, so they reconnect to it (the menu
+    // only runs when a crash came after the page loaded); the game connection (its request interception, page-load
+    // handler); and in web mode the browser connection that lets the game reach the menu. First the routes' timers, with
+    // a save copy the game is handing over right now: the game keeps no other one, so its connection stays open for it.
+    // ponytail: 2 s cap each, as a game or browser that stopped answering may never confirm the close.
+    const capped = (closing) => Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 2000))]);
+    if (stopApi) await capped(stopApi());
+    await Promise.all([
+        menuServer && capped(stopServer(menuServer)),
+        gameClient && capped(gameClient.close()),
+        capped(releaseMenuFrame()),
+    ]);
+    // The new copy reads the settings as it starts, so one still on its way to disk lands first.
+    await settle();
+    const child = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit" });
+    child.on("exit", (code) => exitAfterWrites(code ?? 1));
+    child.on("error", () => exitAfterWrites(1));
+}
+
+async function handleError(error) {
     // Without a window to press Enter in (stdin closed), the program ends by itself: still as a failure.
     process.exitCode = 1;
-
-    if (error?.message?.includes("No inspectable targets")) {
-        log.info("Hint: Is Steam running? Make sure the game is not already open");
-    }
-
-    log.info(`The full log is in ${LOG_DIR}: send that file when you ask for help.`);
-    log.info("Press Enter to exit");
-    const readline = require("readline").createInterface({
-        input: process.stdin,
-        output: process.stdout,
+    log.error("Fatal error:", error);
+    const file = logFile();
+    const relative = path.relative(process.cwd(), file);
+    stopShown = true;
+    const choice = await board.stop({
+        ...explain(error),
+        error: String(error?.message ?? error).split("\n")[0],
+        logFile: relative.startsWith("..") || path.isAbsolute(relative) ? file : relative,
     });
-    fatalPrompt = readline;
-    readline.question("", () => {
-        readline.close();
-        process.exit(1);
-    });
+    // "resumed": a later page load got the cheats after all (handlePageLoad), and the start goes on.
+    stopShown = false;
+    if (choice === "retry") await tryAgain();
+    else if (choice === "close") await exitAfterWrites(1);
 }
 
 async function main() {
@@ -213,18 +313,22 @@ async function main() {
             await runSetupWizard(customConfigPath);
         }
 
+        // From here the console window shows the board; a warning while the config loads lands under it.
+        board.start();
         const config = initializeConfiguration();
+        target = (config.injectorConfig.target || "steam").toLowerCase();
+        board.platform(target === "web");
 
         printHeader();
         printConfiguration(config.injectorConfig);
 
         const app = createWebServer({ enableUI: config.injectorConfig.enableUI });
 
-        const target = (config.injectorConfig.target || "steam").toLowerCase();
         if (os.platform() === "darwin" && target !== "web") {
             throw new Error("macOS only supports the 'web' target. Set injectorConfig.target to 'web'");
         }
 
+        board.part(0, "work");
         const hook = await attachToTarget();
 
         const client = await setupIntercept(
@@ -235,12 +339,14 @@ async function main() {
             config.cdpPort
         );
         log.debug("Network interceptor ready");
+        gameClient = client;
+        board.part(1, "done", { word: "Attached", detail: target === "web" ? "Web version" : "Steam version" });
 
         const { Runtime, Page } = client;
         // Closing the game closes the injector too: without the game there's nothing left for it to do. An update
         // closes the game on purpose and exits by itself once the updater has started; a write on its way to disk
-        // gets to finish first (shutdown.js). The API's own disconnect cleanup still runs.
-        client.on("disconnect", closeWithGame);
+        // gets to finish first (shutdown.js). The API's own disconnect cleanup still runs. Not at the stop screen.
+        client.on("disconnect", () => stopShown || closeWithGame());
 
         // The game's own first load can end before the reload below, without the cheats. A page that arrives after
         // the reload was sent loads its game script through the interception, so one that loads without the cheats

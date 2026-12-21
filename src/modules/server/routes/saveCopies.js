@@ -15,7 +15,7 @@ const PULL_EVERY_MS = 30 * 1000;
  * @param {object} app - TinyRouter
  * @param {object} gameBridge
  * @param {string} [dir] - where the copies go; the injector's folder by default
- * @returns {{ pullSaveCopy: () => Promise<void>, stop: () => void }}
+ * @returns {{ pullSaveCopy: () => Promise<void>, stop: () => Promise<void> }} stop resolves once a copy being taken is stored
  */
 function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies")) {
     // The last failure to take or store a copy, for the History page; cleared by the next copy stored.
@@ -48,7 +48,8 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         }
     }
 
-    const timer = setInterval(pullSaveCopy, PULL_EVERY_MS);
+    let pulling = Promise.resolve();
+    const timer = setInterval(() => (pulling = pullSaveCopy()), PULL_EVERY_MS);
     timer.unref();
 
     /** The save now, as the game's JSON. */
@@ -233,7 +234,11 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         }
     });
 
-    return { pullSaveCopy, stop: () => clearInterval(timer) };
+    const stop = () => {
+        clearInterval(timer);
+        return pulling;
+    };
+    return { pullSaveCopy, stop };
 }
 
 module.exports = { setupSaveCopyRoutes };
