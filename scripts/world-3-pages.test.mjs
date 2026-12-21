@@ -6,7 +6,7 @@ import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
-await loadUi(router);
+const { store } = await loadUi(router);
 const gga = game.gga;
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 
@@ -725,6 +725,475 @@ test("Death Note: Set all sets the minibosses' kills and leaves the skulls alone
     assert.equal(gga.OptionsListAccount[670], 3);
     assert.equal(gga.OptionsListAccount[671], 2);
 });
+
+// Death Note skulls (3.1): each mob's skull is the opener of a pick of the skulls; a pick sets its kills to that skull's
+// step. A world's mob's kills are its characters', each keeping its share; lowering asks in place first.
+const { PLAYERS } = await import("./page-shots/data/shared.mjs");
+const firstMap = () => {
+    gga.CustomLists.h.MapDetails = gga.CustomLists.h.MapDetails.map((map) => [[Number(map[0][0]), 0, 0]]);
+    return gga.CustomLists.h.MapDetails[0][0][0];
+};
+// The first World 1 mob's kills (its map is map 0) on each character: `kills` by name, 0 for the rest.
+const setMobKills = (kills) => {
+    const required = firstMap();
+    for (const name of PLAYERS) gga.PlayerDATABASE.h[name].h.KillsLeft2Advance[0][0] = required - (kills[name] ?? 0);
+    gga.KillsLeft2Advance[0][0] = required - (kills[gga.UserInfo[0]] ?? 0);
+};
+const dbKills = (name) => gga.CustomLists.h.MapDetails[0][0][0] - gga.PlayerDATABASE.h[name].h.KillsLeft2Advance[0][0];
+const liveKills = () => gga.CustomLists.h.MapDetails[0][0][0] - gga.KillsLeft2Advance[0][0];
+const isHidden = (node) => Boolean(node.attributes.hidden);
+const openDeathNote = () =>
+    openPage(DEATH_NOTE, (r) => byClass(r, "dn-player-row").some((row) => text(row).includes("In play")));
+const firstMobRow = (root) => byClass(root, "dn-mob-row")[0];
+const skullOpener = (row) => byClass(row, "dn-skull-opener")[0];
+const skullOption = (row, id) =>
+    elements(row).find((node) => node.attributes.role === "option" && node.attributes["data-id"] === id);
+const pickSkull = (row, id) => {
+    click(skullOpener(row));
+    return click(skullOption(row, id));
+};
+const rowSaved = (row) => /save-state--success/.test(classes(byClass(row, "save-state")[0]));
+const question = (row) => byClass(row, "dn-ask")[0];
+const total = (row) => text(byClass(row, "dn-mob-row__total")[0]);
+
+test("Death Note: a mob's skull shows what its kills earned on every character, and an empty slot below the first", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    gga.Rift[0] = 0; // Eclipse skulls not unlocked
+    setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    // Without pictures from the game (the fake game has none) a skull says its name.
+    assert.equal(text(byClass(skullOpener(row), "dn-skull")[0]), "Normal");
+    assert.equal(
+        skullOpener(row).attributes["aria-label"],
+        `${text(byClass(row, "account-row__name")[0])} skull: Normal`
+    );
+    assert.equal(total(row), "30K");
+    // Every row has its slot, a skull or not: the second mob has no kills.
+    const second = byClass(root, "dn-mob-row")[1];
+    assert.ok(classes(byClass(skullOpener(second), "dn-skull")[0]).includes("is-none"));
+    assert.equal(skullOpener(second).attributes["aria-label"].endsWith("skull: None"), true);
+    // The pick lists none and the seven skulls, each with the kills it needs; the earned one is marked.
+    const options = elements(row).filter((node) => node.attributes.role === "option");
+    assert.deepEqual(
+        options.map((node) => text(node)),
+        ["None0", "Normal25K", "Copper100K", "Iron250K", "Gold500K", "Platinum1M", "Dementia5M", "Lava100M"]
+    );
+    assert.equal(skullOption(row, "0").attributes["aria-selected"], "true");
+});
+
+test("Death Note: past 1B kills a mob's skull is Eclipse once the rift's bonus is on (Rift 20), else Lava", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 1_500_000_000 });
+    const skullWord = (root) => text(byClass(skullOpener(firstMobRow(root)), "dn-skull")[0]);
+    try {
+        gga.Rift[0] = 19;
+        assert.equal(skullWord(await openDeathNote()), "Lava");
+        gga.Rift[0] = 20;
+        const root = await openDeathNote();
+        assert.equal(skullWord(root), "Eclipse");
+        assert.equal(text(skullOption(firstMobRow(root), "7")), "Eclipse1B");
+    } finally {
+        gga.Rift[0] = 0;
+    }
+});
+
+test("Death Note: picking a higher skull sets the mob's total to its step, each character keeping its share", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    await pickSkull(row, "1"); // Copper: 100K
+    await until(() => rowSaved(row), "the skull's kills to save");
+    assert.equal(dbKills("Lumi_Main"), 66_667, "two thirds, and the spare kill to the bigger share");
+    assert.equal(liveKills(), 66_667, "Main is in play: its live kills, the ones the game counts, too");
+    assert.equal(dbKills("Lumi_Alt"), 33_333);
+    assert.equal(dbKills("Lumi_Third"), 0, "a character with none keeps none");
+    assert.equal(total(row), "100K");
+    assert.equal(text(byClass(skullOpener(row), "dn-skull")[0]), "Copper");
+    assert.ok(isHidden(question(row)), "raising asks nothing");
+});
+
+test("Death Note: kills on no character split evenly when a skull is picked", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({});
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    await pickSkull(row, "0"); // Normal: 25K over the 11 characters
+    await until(() => rowSaved(row), "the skull's kills to save");
+    const each = PLAYERS.map((name) => (name === "Lumi_Main" ? liveKills() : dbKills(name)));
+    assert.equal(
+        each.reduce((a, b) => a + b, 0),
+        25_000
+    );
+    assert.ok(Math.max(...each) - Math.min(...each) <= 1, `even: ${each}`);
+});
+
+test("Death Note: a lower skull asks in place first; Cancel changes nothing, Lower it saves", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 300_000, Lumi_Alt: 100_000 }); // Iron
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    await pickSkull(row, "0");
+    await until(() => !isHidden(question(row)), "the question to show under the row");
+    assert.equal(
+        text(byClass(question(row), "dn-ask__question")[0]),
+        `Lower ${text(byClass(row, "account-row__name")[0])} to 25K kills?`
+    );
+    assert.equal(dbKills("Lumi_Main"), 300_000, "nothing written yet");
+    click(buttonIn(question(row), "Cancel"));
+    await until(() => isHidden(question(row)), "Cancel to close the question");
+    assert.equal(dbKills("Lumi_Main"), 300_000);
+
+    await pickSkull(row, NONE_ID);
+    await click(buttonIn(question(row), "Lower it"));
+    await until(() => rowSaved(row), "the lowered kills to save");
+    assert.deepEqual([liveKills(), dbKills("Lumi_Main"), dbKills("Lumi_Alt")], [0, 0, 0], "none: no kills left");
+    assert.ok(classes(byClass(skullOpener(row), "dn-skull")[0]).includes("is-none"));
+});
+const NONE_ID = "none";
+
+test("Death Note: the skull a mob has changes nothing when picked again", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 30_000 }); // Normal, above its 25K
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    const writes = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (url, options) => {
+        if (String(url).includes("/write")) writes.push(url);
+        return realFetch(url, options);
+    };
+    try {
+        await pickSkull(row, "0");
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.equal(writes.length, 0);
+    assert.ok(isHidden(question(row)), "nor asks");
+    assert.equal(liveKills(), 30_000);
+});
+
+test("Death Note: a refused skull save says why under the row, shows what the game holds, and can be tried again", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 20_000 });
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    const restore = failWrites(/KillsLeft2Advance/);
+    try {
+        await quietly(() => pickSkull(row, "2"));
+        await until(() => !isHidden(byClass(row, "dn-failed")[0]), "the failure to show");
+    } finally {
+        restore();
+    }
+    assert.match(text(byClass(row, "dn-failed")[0]), /\.$/);
+    assert.equal(total(row), "20K", "what the game still holds");
+    await pickSkull(row, "2");
+    await until(() => rowSaved(row), "trying again to work");
+    assert.ok(isHidden(byClass(row, "dn-failed")[0]), "the next try takes the failure away");
+    assert.equal(liveKills(), 250_000);
+});
+
+test("Death Note: a character switch while a skull saves leaves the new character's kills alone", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 5_000 });
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    const hold = holdWrites();
+    try {
+        const save = quietly(() => pickSkull(row, "1"));
+        await until(() => hold.held() === 1, "the kills to reach the game");
+        switchCharacter("Lumi_Alt");
+        hold.release();
+        await save;
+        await until(() => !isHidden(byClass(row, "dn-failed")[0]), "the refusal to show");
+        assert.equal(liveKills(), 5_000, "Alt, in play now, keeps its kills");
+        assert.equal(dbKills("Lumi_Main"), 20_000);
+    } finally {
+        hold.release();
+        switchCharacter("Lumi_Main");
+    }
+});
+
+test("Death Note: picks made quickly one after another end on the last one", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 1_000 });
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    const picks = ["1", "3", "5", "4"].map((id) => pickSkull(row, id)); // Copper, Gold, Dementia, then Platinum
+    await Promise.all(picks);
+    await until(() => liveKills() === 1_000_000 && rowSaved(row), "the last pick to land");
+    assert.equal(total(row), "1M");
+});
+
+// Minibosses: account-wide kills, the skull's pick saves through the row's own field.
+const setMinibosses = (kills) => {
+    gga.CustomLists.h.NinjaInfo[30] = kills.map((_, i) => `mob${i + 1}`);
+    gga.Ninja[105] = [...kills];
+};
+const minibossRows = (root) =>
+    byClass(root, "account-row").filter(
+        (row) => byClass(row, "dn-skull-opener").length && !classes(row).includes("dn-mob-row")
+    );
+
+// A click is heard by the change log first, as in the menu: it decides whether a save offers a row Undo.
+const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
+const clicks = globalThis.document.createElement("div");
+startChangeLog(store.app, clicks);
+const pressed = (node) => {
+    clicks.listeners.pointerdown({ target: node });
+    return click(node);
+};
+const undoOn = (row) => byClass(row, "save-state__undo").some((button) => !isHidden(button));
+// The fake page has no closest(): a skull option answers for the pick it sits in, as in the menu.
+const inPick = (option) =>
+    Object.assign(option, { closest: (selector) => (selector.includes(".pick-in-place") ? {} : null) });
+
+test("Death Note: a miniboss's skull follows its own steps, and every miniboss has its slot", async () => {
+    setMinibosses([0, 99, 100, 1_000_000]);
+    try {
+        const root = await openPage(DEATH_NOTE, (r) => minibossRows(r).length === 4);
+        const skull = (row) => byClass(skullOpener(row), "dn-skull")[0];
+        const rows = minibossRows(root);
+        assert.deepEqual(
+            rows.map((row) => (classes(skull(row)).includes("is-none") ? "none" : text(skull(row)))),
+            ["none", "none", "Normal", "Lava"]
+        );
+        assert.deepEqual(
+            elements(rows[0])
+                .filter((node) => node.attributes.role === "option")
+                .map((node) => text(node)),
+            ["None0", "Normal100", "Copper250", "Iron1K", "Gold5K", "Platinum25K", "Dementia100K", "Lava1M"]
+        );
+        // Up: saves at once, said by the row.
+        click(skullOpener(rows[0]));
+        await pressed(inPick(skullOption(rows[0], "3")));
+        await until(() => gga.Ninja[105][0] === 5_000, "Gold's kills");
+        // Down: asks first.
+        click(skullOpener(rows[3]));
+        clicks.listeners.pointerdown({ target: inPick(skullOption(rows[3], "0")) });
+        await click(skullOption(rows[3], "0"));
+        await until(() => !isHidden(question(rows[3])), "the question");
+        assert.equal(gga.Ninja[105][3], 1_000_000);
+        await pressed(buttonIn(question(rows[3]), "Lower it"));
+        await until(() => gga.Ninja[105][3] === 100, "Normal's kills");
+        // A skull is a pick from a list: picking the old one puts it back, so its save offers no row Undo (#81),
+        // asked first or not.
+        await until(() => rowSaved(rows[3]), "the lowered row saved");
+        assert.equal(undoOn(rows[3]), false);
+        assert.equal(undoOn(rows[0]), false);
+        // Typing still works.
+        clicks.listeners.pointerdown({ target: root }); // the field, not a pick
+        await typeAndEnter(rows[1], 250);
+        assert.equal(gga.Ninja[105][1], 250);
+        assert.equal(text(skull(rows[1])), "Copper");
+        assert.equal(undoOn(rows[1]), true);
+    } finally {
+        clicks.listeners.pointerdown({ target: clicks });
+        setMinibosses([]);
+    }
+});
+
+// All to: every mob on the open tab to one skull, from the tray.
+const openTab = (root, label) =>
+    click(elements(root).find((node) => node.attributes.role === "tab" && text(node).trim() === label));
+const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
+const allToOption = (root, id) =>
+    elements(byClass(root, "dn-skull-pick--tray")[0]).find((node) => node.attributes["data-id"] === id);
+
+test("Death Note: All to raises every mob on a world's tab at once, and asks before it lowers any", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 600_000 }); // the first mob: Gold
+    const root = await openDeathNote();
+    openTab(root, "W1");
+    const w1 = DN_MOBS_W1();
+    await until(() => trayLine(root) === `All ${w1} mobs`, "the W1 tab's tray");
+    const rows = byClass(root, "dn-mob-row").slice(0, w1);
+    // Copper for all: the first mob is above it, so the tray asks.
+    await click(allToOption(root, "1"));
+    await until(() => trayLine(root) === "Lower 1 mob to 100K kills?", "the tray's question");
+    assert.equal(liveKills(), 600_000);
+    click(buttonIn(root, "Cancel"));
+    await until(() => trayLine(root) === `All ${w1} mobs`, "Cancel to drop the question");
+
+    await click(allToOption(root, "1"));
+    await byClass(root, "tabbed-list__yes")[0].listeners.click({});
+    await until(() => rows.every((row) => total(row) === "100K"), "every W1 mob at Copper");
+    assert.equal(liveKills(), 100_000);
+    // The tab's mobs now share Copper: the pick marks it.
+    await until(() => allToOption(root, "1").attributes["aria-selected"] === "true", "Copper marked for all");
+});
+
+test("Death Note: All to on the Minibosses tab sets their kills to the skull's step", async () => {
+    setMinibosses([0, 300, 2_000_000]);
+    try {
+        const root = await openPage(DEATH_NOTE, (r) => minibossRows(r).length === 3);
+        openTab(root, "Minibosses");
+        await until(() => trayLine(root) === "All 3 minibosses", "the Minibosses tab's tray");
+        // Normal for all: the second and third are above it.
+        await click(allToOption(root, "0"));
+        await until(() => trayLine(root) === "Lower 2 minibosses to 100 kills?", "the tray's question");
+        await byClass(root, "tabbed-list__yes")[0].listeners.click({});
+        await until(() => gga.Ninja[105].join() === "100,100,100", "every miniboss at Normal");
+    } finally {
+        setMinibosses([]);
+    }
+});
+
+// Review of #565: the game keeps counting after the page read it, so a raise to the page can be a drop in the game.
+test("Death Note: a skull below what the game has counted since the page read it asks first", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 90_000 }); // Normal
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    setMobKills({ Lumi_Main: 400_000 });
+    await pickSkull(row, "1"); // Copper, 100K
+    await until(() => !isHidden(question(row)), "the question");
+    assert.equal(liveKills(), 400_000, "nothing written yet");
+    assert.equal(total(row), "400K", "the row shows what the game holds");
+    await click(buttonIn(question(row), "Lower it"));
+    await until(() => rowSaved(row), "the answer to save");
+    assert.equal(liveKills(), 100_000);
+});
+
+test("Death Note: a miniboss's skull below what the game has counted since asks first", async () => {
+    setMinibosses([90, 0]);
+    try {
+        const root = await openPage(DEATH_NOTE, (r) => minibossRows(r).length === 2);
+        const [row] = minibossRows(root);
+        gga.Ninja[105][0] = 4_000;
+        await pickSkull(row, "0"); // Normal, 100
+        await until(() => !isHidden(question(row)), "the question");
+        assert.equal(gga.Ninja[105][0], 4_000, "nothing written yet");
+        await click(buttonIn(question(row), "Lower it"));
+        await until(() => gga.Ninja[105][0] === 100, "the answer to save");
+    } finally {
+        setMinibosses([]);
+    }
+});
+
+test("Death Note: All to asks about a mob the game has counted past the skull since the page read it", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 90_000 });
+    setMinibosses([90, 0]);
+    try {
+        const root = await openDeathNote();
+        openTab(root, "W1");
+        setMobKills({ Lumi_Main: 400_000 });
+        await click(allToOption(root, "1"));
+        await until(() => trayLine(root) === "Lower 1 mob to 100K kills?", "the tray's question");
+        assert.equal(liveKills(), 400_000);
+        click(buttonIn(root, "Cancel"));
+
+        openTab(root, "Minibosses");
+        gga.Ninja[105][0] = 4_000;
+        await click(allToOption(root, "0"));
+        await until(() => trayLine(root) === "Lower 1 miniboss to 100 kills?", "the tray's question");
+        assert.deepEqual([...gga.Ninja[105]], [4_000, 0], "nothing written yet");
+        await byClass(root, "tabbed-list__yes")[0].listeners.click({});
+        await until(() => gga.Ninja[105].join() === "100,100", "both at Normal");
+    } finally {
+        setMinibosses([]);
+    }
+});
+
+test("Death Note: a character whose save has no such map counts 0 and doesn't block the others' skull", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
+    const alt = gga.PlayerDATABASE.h.Lumi_Alt.h;
+    const maps = alt.KillsLeft2Advance;
+    alt.KillsLeft2Advance = [];
+    try {
+        const root = await openDeathNote();
+        const row = firstMobRow(root);
+        await pickSkull(row, "1");
+        await until(() => rowSaved(row), "the skull to save");
+        assert.equal(liveKills(), 100_000);
+        assert.equal(total(row), "100K");
+        assert.deepEqual([...alt.KillsLeft2Advance], [], "nothing written where there's no map");
+    } finally {
+        alt.KillsLeft2Advance = maps;
+    }
+});
+
+test("Death Note: All to is the opener's change, so Undo all is offered and its next pick takes its failure away", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 20_000 });
+    const { lastBulkAction } = await importRepo("src/ui/services/changeLog.js");
+    const root = await openDeathNote();
+    openTab(root, "W1");
+    const failure = () => byClass(root, "is-failure").length > 0;
+    const pickAll = (id) => pressed(inPick(allToOption(root, id)));
+    const restore = failWrites(/KillsLeft2Advance/);
+    try {
+        await quietly(() => pickAll("1"));
+        await until(failure, "the failure on the tray");
+    } finally {
+        restore();
+    }
+    await pickAll("2");
+    await until(() => liveKills() === 250_000, "Iron's kills");
+    await until(() => !failure(), "the failure to go");
+    const [opener] = byClass(root, "dn-all-opener");
+    await until(() => lastBulkAction.val?.action.anchor === opener, "Undo all to be offered beside the opener");
+    clicks.listeners.pointerdown({ target: clicks });
+});
+
+test("Death Note: an older pick's failure doesn't stay under a newer pick's ✓", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 1_000 });
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    const realFetch = globalThis.fetch;
+    let writes = 0;
+    globalThis.fetch = async (url, options) =>
+        String(url).includes("/write") && writes++ === 0
+            ? new Response(JSON.stringify({ error: "the game refused" }), {
+                  status: 500,
+                  headers: { "content-type": "application/json" },
+              })
+            : realFetch(url, options);
+    try {
+        await quietly(() => Promise.all([pickSkull(row, "1"), pickSkull(row, "3")]));
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    await until(() => rowSaved(row), "Gold to save");
+    assert.equal(liveKills(), 500_000);
+    assert.ok(isHidden(byClass(row, "dn-failed")[0]), "no failure under the ✓");
+});
+
+test("Death Note: a character's kills typed while a skull saves land after it", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
+    const root = await openDeathNote();
+    const row = firstMobRow(root);
+    const altRow = byClass(row, "dn-player-row").find((r) => text(byClass(r, "account-row__name")[0]) === "Lumi_Alt");
+    // Only the skull's write is held on its way to the game; the typed one would overtake it.
+    const realFetch = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    let writes = 0;
+    globalThis.fetch = async (url, options) => {
+        if (String(url).includes("/write") && ++writes === 1) await gate;
+        return realFetch(url, options);
+    };
+    try {
+        const skull = pickSkull(row, "1");
+        await until(() => writes === 1, "the skull's kills to be on their way");
+        const typed = typeAndEnter(altRow, 7);
+        // Time for a typed save that doesn't wait its turn to land first.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        release();
+        await Promise.all([skull, typed]);
+        assert.equal(dbKills("Lumi_Alt"), 7);
+        assert.equal(dbKills("Lumi_Main"), 66_667);
+    } finally {
+        release();
+        globalThis.fetch = realFetch;
+    }
+});
+const DN_MOBS_W1 = () => gga.CustomLists.h.DeathNoteMobs[0].filter(Boolean).length;
 
 const openLibrary = async () => {
     const root = await openPage("src/ui/pages/world-3/library/library.js", (r) =>
@@ -1822,7 +2291,6 @@ const recordWrites = () => {
 };
 const pickOption = (popup, id) =>
     click(byClass(popup, "pick-in-place__option").find((option) => option.attributes["data-id"] === id));
-const rowSaved = (row) => /save-state--success/.test(classes(byClass(row, "save-state")[0]));
 const openCog = async (t, name, stats, index = 1) => {
     slotsAside(t, index);
     gga.FlagUnlock[index] = -11;

@@ -12,8 +12,9 @@ const { button, div, input, p, span } = van.tags;
  *
  * @param {object} opts
  * @param {*} opts.opener what the opener shows (text, nodes or a function of them)
- * @param {() => {id: string, label: string, note?: string, group?: string}[]} opts.options `note`: a quiet second line
- *   ("Death Bringer"); `group`: a heading the option sits under, once for each run of options with the same group
+ * @param {() => {id: string, label: string, note?: string, art?: Node, group?: string}[]} opts.options `note`: a quiet
+ *   second line ("Death Bringer"); `art`: a picture before the words (a Death Note skull), quiet for assistive
+ *   technology; `group`: a heading the option sits under, once for each run of options with the same group
  * @param {() => string} [opts.picked] the id picked now, marked in the list
  * @param {(id: string) => *} opts.onPick
  * @param {string} opts.name what is picked, read out by assistive technology ("Character")
@@ -100,6 +101,7 @@ export const PickInPlace = ({
                         "aria-selected": () => String(picked() === option.id),
                         onclick: () => pick(option.id),
                     },
+                    option.art ?? null,
                     option.note
                         ? span(
                               { class: "pick-in-place__option-text" },

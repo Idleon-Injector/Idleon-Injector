@@ -505,9 +505,10 @@ no game picture goes into the repo, CI, the page shots or a PR. Without a pictur
 monsters not loaded yet at character select, an unreadable canvas) a pet shows its name as before. A gem shop pack's
 picture, its shop banner, comes the same way from the images the game loads at start (`getBundlePicture`); a pack the
 game's files have no picture for isn't sold yet, which the Bundles page reads instead of a list kept by hand. Small
-pictures (cards and their tier frames, items' own icons) come several to a strip (`getGamePictures`): the menu names a
-known kind and plain names (for an item, an id the game's item list has), the game draws only files it has, never a path
-the menu gives.
+pictures (cards and their tier frames, items' own icons, the Death Note's skulls from the letters of the game's font)
+come several to a strip (`getGamePictures`): the menu names a known kind and plain names (for an item, an id the game's
+item list has), the game draws only files and letters it has, never a path the menu gives. Any monster's picture comes
+the way a pet's does, by its key (`getMonsterPicture`: the Death Note's mobs).
 
 Why: the art belongs to the game. Taking it from the game on the player's PC means the injector ships none of it.
 

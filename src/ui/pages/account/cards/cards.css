@@ -44,7 +44,7 @@
 }
 
 /*
- * A card's picture before its name, in the pets page's box (pets.css): the same 56 px box on every row, the card in
+ * A card's picture before its name, in the monster pictures' box (account.css): the same 56 px box on every row, the card in
  * its tier's frame centred in it. cards.js paints the picture at the art's size.
  */
 .viewport .card-row .account-row__info {
