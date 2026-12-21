@@ -12,8 +12,9 @@ const { button, div, input, p, span } = van.tags;
  *
  * @param {object} opts
  * @param {*} opts.opener what the opener shows (text, nodes or a function of them)
- * @param {() => {id: string, label: string, note?: string, art?: Node}[]} opts.options `note`: a quiet second line
- *   ("Death Bringer"); `art`: a picture before the words (a Death Note skull), quiet for assistive technology
+ * @param {() => {id: string, label: string, note?: string, art?: Node, group?: string}[]} opts.options `note`: a quiet
+ *   second line ("Death Bringer"); `art`: a picture before the words (a Death Note skull), quiet for assistive
+ *   technology; `group`: a heading the option sits under, once for each run of options with the same group
  * @param {() => string} [opts.picked] the id picked now, marked in the list
  * @param {(id: string) => *} opts.onPick
  * @param {string} opts.name what is picked, read out by assistive technology ("Character")
@@ -47,7 +48,9 @@ export const PickInPlace = ({
         const all = options();
         // An option is found by its quiet line too (a cheat by its command).
         const matching = words()
-            ? all.filter((option) => `${option.label} ${option.note ?? ""}`.toLowerCase().includes(words()))
+            ? all.filter((option) =>
+                  `${option.label} ${option.note ?? ""} ${option.group ?? ""}`.toLowerCase().includes(words())
+              )
             : all;
         return matching.slice(0, search ? limit : matching.length);
     };
@@ -85,7 +88,10 @@ export const PickInPlace = ({
         const options = shown();
         return div(
             { class: "pick-in-place__options" },
-            ...options.map((option) =>
+            ...options.flatMap((option, index) => [
+                option.group && option.group !== options[index - 1]?.group
+                    ? div({ class: "pick-in-place__group", role: "presentation" }, option.group)
+                    : null,
                 button(
                     {
                         type: "button",
@@ -103,8 +109,8 @@ export const PickInPlace = ({
                               span({ class: "pick-in-place__option-note" }, option.note)
                           )
                         : option.label
-                )
-            ),
+                ),
+            ]),
             options.length ? null : p({ class: "pick-in-place__none" }, "Nothing matches.")
         );
     });

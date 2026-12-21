@@ -72,6 +72,8 @@ let holdPreview = null;
 let holdPreviewAnswer = null;
 let previewWorkedOut = false;
 let failPreviews = 0;
+// How many of the next comparison reads fail.
+let failCompares = 0;
 const computed = router.routes.POST.get("/api/game/computed/read");
 router.routes.POST.set("/api/game/computed/read", async (req, res) => {
     const { namespace, name } = await req.json();
@@ -93,6 +95,10 @@ router.routes.POST.set("/api/game/computed/read", async (req, res) => {
         await computed(req, read);
         await held;
         return res.status(read.statusCode).json(read.answer);
+    }
+    if (name === "compare" && failCompares > 0) {
+        failCompares--;
+        return res.status(500).json({ error: "The game didn't answer" });
     }
     if (name === "preview" && failPreviews > 0) {
         failPreviews--;
@@ -218,8 +224,12 @@ const page = await open();
 test("the page shows who is in play, the loadouts for a mage, and what the first one would change", () => {
     assert.match(text(page), /Lumi_Main · Mage · World 5/);
     assert.match(text(page), /Stacks: golden 25,000, other 1,500/);
-    assert.equal(optionLabel(options(page)[0]), "Rare Drops (DK / RG Primarily)");
-    assert.deepEqual(titles(page).slice(0, 3), ["Equipment & specials", "Tools", "Food"]);
+    // The list is grouped: skilling first, then combat and farming; the class's first loadout is the one picked.
+    const groups = byClass(byClass(page, "account-page-toolbar")[0], "pick-in-place__group").map(text);
+    assert.deepEqual(groups, ["Skilling", "Combat & farming"]);
+    assert.equal(optionLabel(options(page)[0]), "Chopping Sampling");
+    assert.match(text(byClass(page, "character-picker__line")[0]), /Rare Drops \(DK \/ RG Primarily\)/);
+    assert.deepEqual(titles(page).slice(0, 4), ["What Equip changes", "Equipment & specials", "Tools", "Food"]);
     assert.ok(titles(page).includes("Not available"));
     assert.match(text(page), /Prehistoric Battlehair requires Character level 650/);
     assert.match(text(page), /Diabolical Wand/);
@@ -769,7 +779,7 @@ test("Apply asks again for another saved loadout of the same name", async () => 
 // CodeRabbit on #103: an Apply's recheck that comes back after a newer pick's preview doesn't replace it.
 test("an older Apply recheck doesn't put its plan under a loadout picked meanwhile", async () => {
     await settle();
-    const [first, second] = options(page).map((node) => node.attributes["data-id"]);
+    const [first, second] = ["rare-drops", "choppingmage"];
     pick(page, first);
     await previewShown();
     const firstLabel = changeLabel(page);
@@ -801,7 +811,7 @@ test("an older Apply recheck doesn't put its plan under a loadout picked meanwhi
 // meanwhile, instead of writing the first one.
 test("an Apply whose loadout was changed during its recheck writes nothing and says nothing", async () => {
     await settle();
-    const [first, second] = options(page).map((node) => node.attributes["data-id"]);
+    const [first, second] = ["rare-drops", "choppingmage"];
     pick(page, first);
     await previewShown();
     let release;
@@ -1142,4 +1152,108 @@ test("a loadout save the running game kept its old settings for is said as a fai
         await click(button(page, "Refresh"));
         await settle();
     }
+});
+
+test("a part switched off is saved to the config file, shown as kept, and left out of Equip's question", async () => {
+    await settle();
+    const cards = () => elements(page).find((node) => node.attributes["aria-label"] === "Equip changes cards");
+    cards().listeners.change({ target: { checked: false } });
+    await until(async () => (await wardrobeConfig()).parts?.cards === false, "the switch's save");
+    await until(() => /Kept as worn: Equip leaves this part alone/.test(text(page)), "the kept part");
+    const apply = button(page, "Apply");
+    await click(apply);
+    assert.equal(
+        apply.attributes["aria-label"],
+        "Equip Rare Drops (DK / RG Primarily) on Lumi_Main? Gear, tools, food, prayers, chips and obols are replaced."
+    );
+    byClass(page, "tabbed-list__no")[0]?.listeners.click({});
+    cards().listeners.change({ target: { checked: true } });
+    await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
+    await settle();
+});
+
+test("a comparison the game can't work out says so in its place, and the plan still shows", async () => {
+    await settle();
+    const failed = /Couldn't compare\. Refresh to try again\./;
+    failCompares = 1;
+    pick(page, "rare-drops");
+    await until(() => failed.test(text(page)), "the failure said");
+    assert.ok(titles(page).includes("Compared with what Lumi_Main wears"));
+    assert.ok(titles(page).includes("Equipment & specials"), "the plan is there");
+    pick(page, "rare-drops");
+    await until(() => !failed.test(text(page)), "the next comparison clears it");
+    await settle();
+});
+
+test("a loadout that changes only some parts shows the other switches off and locked", async () => {
+    await settle();
+    const { CharacterClass } = gga;
+    const part = (words) => elements(page).find((node) => node.attributes["aria-label"] === `Equip changes ${words}`);
+    const state = (words) => [Boolean(attrOf(part(words), "checked")), Boolean(attrOf(part(words), "disabled"))];
+    assert.deepEqual(
+        [state("gear"), state("cards")],
+        [
+            [true, false],
+            [true, false],
+        ]
+    );
+    gga.CharacterClass = 40;
+    const item = (typeGen) => ({
+        h: { displayName: "Arc", typeGen, Class: "MAGE", lvReqToEquip: 1, Upgrade_Slots_Left: 0 },
+    });
+    const added = { EquipmentWandsArc0: item("aWeapon"), EquipmentRingsArc0: item("aRing") };
+    Object.assign(gga.ItemDefinitionsGET.h, added);
+    try {
+        await click(button(page, "Refresh"));
+        await settle();
+        pick(page, "masterclass-arcane");
+        await previewShown();
+        await until(() => state("cards")[1], "the switches of the parts it keeps");
+        assert.deepEqual(
+            [state("gear"), state("cards")],
+            [
+                [true, false],
+                [false, true],
+            ]
+        );
+        assert.match(text(page), /This loadout changes only gear/);
+        assert.notEqual((await wardrobeConfig()).parts?.cards, false, "the player's own switch isn't changed");
+    } finally {
+        gga.CharacterClass = CharacterClass;
+        for (const id of Object.keys(added)) delete gga.ItemDefinitionsGET.h[id];
+        pick(page, "rare-drops");
+        await click(button(page, "Refresh"));
+        await settle();
+    }
+    assert.deepEqual(state("cards"), [true, false]);
+});
+
+test("Equip waits for a part switch still saving, so it never replaces a part shown as kept", async () => {
+    await settle();
+    const cards = () => elements(page).find((node) => node.attributes["aria-label"] === "Equip changes cards");
+    // The question is open when the switch is flipped, and answered before the switch's save is back.
+    await click(button(page, "Apply"));
+    const writes = log.filter((entry) => entry === "write-many").length;
+    cards().listeners.change({ target: { checked: false } });
+    byClass(page, "tabbed-list__yes")[0].listeners.click({ preventDefault() {} });
+    await until(async () => (await wardrobeConfig()).parts?.cards === false, "the switch's save");
+    await settle();
+    assert.equal(log.filter((entry) => entry === "write-many").length, writes, "nothing was equipped");
+    cards().listeners.change({ target: { checked: true } });
+    await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
+    await settle();
+});
+
+test("a part switch that worked clears an old failure from the tray's line", async () => {
+    await settle();
+    const cards = () => elements(page).find((node) => node.attributes["aria-label"] === "Equip changes cards");
+    const line = () => text(byClass(page, "tabbed-list__tools-label")[0]);
+    failPreviews = 1;
+    pick(page, "rare-drops");
+    await until(() => /The game didn't answer/i.test(line()), "the failure said");
+    cards().listeners.change({ target: { checked: false } });
+    await until(() => /changes \d+ slots/.test(line()), "the plan said again");
+    cards().listeners.change({ target: { checked: true } });
+    await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
+    await settle();
 });
