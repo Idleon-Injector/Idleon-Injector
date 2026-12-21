@@ -457,6 +457,16 @@ test("add: without room for all of it nothing changes, and it says how many fit"
     assert.equal(gga.ItemQuantity[15], 100);
 });
 
+test("add: a carry capacity that isn't a number writes nothing, so no slot gets NaN", (t) => {
+    account(t);
+    const capacity = fixture.computed._customBlock_MaxCapacity;
+    t.after(() => (capacity.bOre = 100));
+    capacity.bOre = NaN;
+    const before = everything();
+    assert.throws(() => addStorageItem("bags", "Copper", 5), { message: "Couldn't read the carry capacity." });
+    assert.equal(everything(), before);
+});
+
 test("add: refuses what isn't out yet, what a slot can't hold, and amounts that aren't whole", (t) => {
     account(t);
     const before = everything();

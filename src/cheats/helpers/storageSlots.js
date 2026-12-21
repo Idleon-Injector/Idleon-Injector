@@ -439,6 +439,9 @@ export function addStorageItem(kind, item, amount, character) {
             : kind === "chests"
               ? CHEST_STACK
               : Math.floor(Number(events(12)._customBlock_MaxCapacity(type)));
+    // A save with a broken stat can make the game's capacity NaN. An amount worked out from it is NaN too, and one of
+    // those in a bag stops the game from drawing its bottom bar.
+    if (Number.isNaN(cap)) throw new Error("Couldn't read the carry capacity.");
 
     const plan = []; // [slot, its new quantity]
     let left = amount;
