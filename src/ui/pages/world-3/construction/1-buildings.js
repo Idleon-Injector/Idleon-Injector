@@ -29,8 +29,10 @@
  *                                      board [0-95], player shelf [96-107],
  *                                      cog shelf [108-227], tiny cogs [228-251]
  *   gga.CogMap[0..251].h            - stat fields per slot (a-k); each key is a named bonus
+ *   cList.CogMatrices               - the spots each reach covers, as [columns, rows] away
  *
- * Side-rail UI slots (96-119) map to CogOrder[228-251] (tiny cog range).
+ * Side-rail UI slots (96-119) map to CogOrder[228-251] (tiny cog range): two rows under the board.
+ * A board cog's kind, reach and stats are its name and stats: every change writes both together (saveCog).
  * FlagReq formula for main slots: 25 * cList.FlagReqs[index].
  * FlagReq formula for side slots:
  *   5e6 * (1 + min(9, 9*(b-96)) + max(0, 10*(b-97))) * 4^(b-96)
@@ -75,7 +77,7 @@ import {
 } from "../../../components/views/account/accountShared.js";
 
 import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
-import { Cogs } from "../../../assets/cogs.js";
+import { Icons } from "../../../assets/icons.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
 import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
@@ -83,14 +85,13 @@ import { NumberInput, getNumberInputLiveRaw, setNumberInputValue } from "../../.
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 
-const { div, button, span } = van.tags;
+const { div, button, span, p } = van.tags;
 
 const MAIN_COLS = 12;
 const MAIN_ROWS = 8;
 const MAIN_SLOT_COUNT = MAIN_COLS * MAIN_ROWS; // 96
 const SIDE_SLOT_COUNT = 12;
 const LEFT_SIDE_START = MAIN_SLOT_COUNT; // 96
-const RIGHT_SIDE_START = LEFT_SIDE_START + SIDE_SLOT_COUNT; // 108
 const TOTAL_SLOT_COUNT = MAIN_SLOT_COUNT + SIDE_SLOT_COUNT * 2; // 120
 
 const UNLOCKED_SENTINEL = -11;
@@ -100,34 +101,223 @@ const COGS_MOVED = "Cogs moved. Not saved.";
 const COGORDER_SIDE_START = 228;
 
 const PREMIUM_COG_IDS = new Set(["CogY", "CogZA00", "CogZA01", "CogZA02", "CogZA03"]);
-const COG_MAP_FIELD_ORDER = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"];
-const COG_MAP_FIELD_META = {
-    a: { keyName: "Build rate / hr", meaning: "Flat build rate" },
-    b: { keyName: "Construction EXP / hr", meaning: "Flat construction EXP" },
-    c: { keyName: "Flaggy rate / hr", meaning: "Flat flaggy rate" },
-    d: { keyName: "Bonus construction EXP %", meaning: "% bonus construction EXP" },
-    e: { keyName: "Build rate %", meaning: "% build rate" },
-    f: { keyName: "Player construction EXP %", meaning: "% player construction EXP" },
-    g: { keyName: "Flaggy rate %", meaning: "% flaggy rate" },
-    h: { keyName: "Pattern", meaning: "Which cogs its % bonus reaches" },
-    i: { keyName: "Board marker", meaning: "Used by the game while it works out the board" },
-    j: { keyName: "Speed to flags %", meaning: "% speed to flags" },
-    k: { keyName: "Nothing", meaning: 'The game\'s empty stat ("Nothing sowwy")' },
+
+/*
+ * A cog's kind is the character after "Cog" in its name (CogOrder), and its shape the rest: its reach's two letters, or
+ * A (one stat) or B (more) with a picture number. The game makes each kind with these reaches (_customEvent_
+ * WorkbenchStuff2 "k", version 146) and has a picture for each name they give. Sniper (cn) it never makes.
+ * The board's sums read only the stats (CogMap), never the name: the name gives the cog its picture and its own name.
+ */
+const REACH = {
+    adjacent: { code: "ad", name: "Adjay", words: "The 4 spots next to it", matrix: 0 },
+    diagonal: { code: "di", name: "Diggle", words: "The 4 spots on its corners", matrix: 1 },
+    up: { code: "up", name: "Uppy", words: "6 spots above it", matrix: 4 },
+    down: { code: "do", name: "Downer", words: "6 spots below it", matrix: 5 },
+    left: { code: "le", name: "Leff", words: "6 spots to its left", matrix: 2 },
+    right: { code: "ri", name: "Rite", words: "6 spots to its right", matrix: 3 },
+    row: { code: "ro", name: "Rowow", words: "Its whole row" },
+    column: { code: "co", name: "Collumm", words: "Its whole column" },
+    corners: { code: "cr", name: "Omni", words: "4 spots two steps out on the diagonals", matrix: 8 },
+    around: { name: "Yang", words: "12 spots around it", matrix: 10 },
+    everything: { name: "Yin", words: "The whole board" },
 };
+const KINDS = [
+    { key: "0", name: "Nooby", reach: ["adjacent", "diagonal"] },
+    { key: "1", name: "Decent", reach: ["adjacent", "diagonal", "up", "down", "left", "right"] },
+    { key: "2", name: "Superb", reach: ["adjacent", "diagonal", "up", "down", "left", "right", "row", "column"] },
+    { key: "3", name: "Ultimate", reach: ["up", "down", "left", "right", "row", "column", "corners"] },
+    // The game makes a jeweled cog with build rate and EXP bonus, and with a reach one of two boosts; never the others.
+    { key: "C", name: "Jeweled", reach: ["row", "column"], stats: ["a", "d", "e", "f"] },
+    // Each time the board opens, the game sets every Yang cog's build rate and EXP boosts and drops its flaggy boost.
+    { key: "Y", name: "Yang", reach: ["around"], gameSets: ["e", "f", "g"] },
+];
+const kindByKey = (key) => KINDS.find((kind) => kind.key === key);
+// What each stat does (the game's board sums, _customEvent_WorkbenchStuff2 "m"): a, c and d count over the whole
+// board, the boosts only on the spots the cog's reach (h) reaches; b counts only on characters, k does nothing.
+const STATS = {
+    a: { name: "Build rate", note: "Per hour" },
+    c: { name: "Flaggy rate", note: "Per hour" },
+    d: { name: "Construction EXP bonus", note: "% for the whole board", percent: true },
+    e: { name: "Build rate boost", note: "% to what it reaches", percent: true, boost: true },
+    g: { name: "Flaggy rate boost", note: "% to what it reaches", percent: true, boost: true },
+    f: { name: "Character EXP boost", note: "% to characters it reaches", percent: true, boost: true },
+    j: { name: "Flag speed boost", note: "% to flags it reaches", percent: true, boost: true },
+    b: { name: "Construction EXP", note: "Counts only on characters", dead: true },
+    k: { name: "Nothing", note: "The game's empty stat", dead: true },
+};
+const BOOSTS = Object.keys(STATS).filter((key) => STATS[key].boost);
+const statKeys = (stats) => Object.keys(STATS).filter((key) => Object.prototype.hasOwnProperty.call(stats ?? {}, key));
+
+/** The kind a cog's name says ("0" to "3", "C" jeweled, "Y" Yang), or null for anything else. */
+export const cogKind = (id) => {
+    const name = String(id ?? "");
+    if (name === "CogY") return "Y";
+    if (/^CogCry[0-5]$/.test(name)) return "C";
+    return /^Cog[0-3](A\d\d?|B\d|[a-z]{2})$/.test(name) ? name.charAt(3) : null;
+};
+
+/**
+ * The name the game gives a cog of `kind` with these stats: its reach's letters, or A (one stat) or B (more) with the
+ * picture number it had, as far as the kind has pictures (Nooby 1 to Ultimate 4). A00, the game's plain first cog,
+ * stays. A jeweled cog keeps its gem; `oldId` CogCry<n> picks one.
+ */
+export const cogIdFor = (kind, stats, oldId) => {
+    if (kind === "Y") return "CogY";
+    if (kind === "C") return `CogCry${/^CogCry([0-5])$/.exec(oldId)?.[1] ?? 0}`;
+    const code = REACH[stats.h]?.code;
+    if (code) return `Cog${kind}${code}`;
+    const number = /^Cog\d[AB](\d\d?)$/.exec(oldId)?.[1] ?? "0";
+    if (number === "00") return `Cog${kind}A00`;
+    const shape = Object.keys(stats).length === 1 ? "A" : "B";
+    return `Cog${kind}${shape}${Math.min(Number(number), Number(kind) + 1)}`;
+};
+
+/** A cog made another kind: a reach the kind can't have goes with its boosts, and so do stats it can't have. */
+export const toKind = (stats, key) => {
+    const kind = kindByKey(key);
+    const next = { ...stats };
+    const said = [];
+    if (key === "Y") next.h = "around";
+    else if (next.h !== undefined && !kind.reach.includes(next.h)) {
+        const boosted = BOOSTS.some((stat) => stat in next);
+        said.push(`${kind.name} cogs can't reach like ${REACH[next.h]?.name ?? next.h}.`);
+        if (boosted) said.push("Its boosts went with it.");
+        delete next.h;
+        BOOSTS.forEach((stat) => delete next[stat]);
+    }
+    const lost = statKeys(next).filter((stat) => kind.stats && !kind.stats.includes(stat));
+    lost.forEach((stat) => delete next[stat]);
+    if (lost.length)
+        said.push(
+            `${kind.name} cogs can't have ${lost.map((stat) => STATS[stat].name).join(" or ")}, so ${lost.length > 1 ? "they're" : "it's"} gone.`
+        );
+    return { stats: next, said: said.join(" ") };
+};
+
+/** A cog given another reach ("none" for none): no reach takes its boosts; a first reach brings a boost along. */
+export const toReach = (stats, reach) => {
+    const next = { ...stats };
+    if (reach === "none") {
+        const boosted = BOOSTS.some((stat) => stat in next);
+        delete next.h;
+        BOOSTS.forEach((stat) => delete next[stat]);
+        return { stats: next, said: boosted ? "No reach, so its boosts went too." : "" };
+    }
+    if (next.h === undefined && !BOOSTS.some((stat) => stat in next)) next.e = 10;
+    next.h = reach;
+    return { stats: next, said: "" };
+};
+
+/** The stats a cog of `key` can be given: the board's, and with a reach its boosts, but none the game sets itself. */
+export const addableStats = (key, stats) => {
+    const { stats: allowed, gameSets = [] } = kindByKey(key);
+    return ["a", "c", "d", ...(stats.h !== undefined ? BOOSTS : [])].filter(
+        (stat) => !(stat in stats) && (!allowed || allowed.includes(stat)) && !gameSets.includes(stat)
+    );
+};
+
+/** The board spots a cog's reach covers from `spot`: rows of the game's CogMatrices are [columns, rows] away. */
+export const reachOf = (pattern, spot, matrices) => {
+    const column = spot % MAIN_COLS;
+    const row = Math.floor(spot / MAIN_COLS);
+    const others = [...Array(MAIN_SLOT_COUNT).keys()].filter((other) => other !== spot);
+    if (pattern === "row") return others.filter((other) => Math.floor(other / MAIN_COLS) === row);
+    if (pattern === "column") return others.filter((other) => other % MAIN_COLS === column);
+    if (pattern === "everything") return others;
+    return (matrices[REACH[pattern]?.matrix] ?? [])
+        .map(([x, y]) => [column + Number(x), row + Number(y)])
+        .filter(([x, y]) => x >= 0 && x < MAIN_COLS && y >= 0 && y < MAIN_ROWS)
+        .map(([x, y]) => x + MAIN_COLS * y);
+};
+
+// The cogs' pictures: line shapes in the kind's colour, never the game's art. A cog has more teeth the better its kind;
+// the mark inside says its reach.
+const svgTag = van.tags("http://www.w3.org/2000/svg");
+const MARKS = {
+    up: "M12 14.5v-5M9.8 11.6 12 9.4l2.2 2.2",
+    down: "M12 9.5v5M9.8 12.4 12 14.6l2.2-2.2",
+    left: "M14.5 12h-5M11.6 9.8 9.4 12l2.2 2.2",
+    right: "M9.5 12h5M12.4 9.8 14.6 12l-2.2 2.2",
+    row: "M8.8 12h6.4",
+    column: "M12 8.8v6.4",
+    adjacent: "M12 9.6v4.8M9.6 12h4.8",
+    diagonal: "m10.3 10.3 3.4 3.4M13.7 10.3l-3.4 3.4",
+};
+const teeth = (n, r1, r2, c = 12) =>
+    Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2 + Math.PI / n;
+        const at = (r) => `${(c + Math.cos(a) * r).toFixed(2)} ${(c + Math.sin(a) * r).toFixed(2)}`;
+        return `M${at(r1)}L${at(r2)}`;
+    }).join("");
+const dot = (cx, cy, r = 0.7) => svgTag.circle({ cx, cy, r, fill: "currentColor" });
+const picture = (tone, ...shapes) =>
+    svgTag.svg(
+        {
+            viewBox: "0 0 24 24",
+            class: `cogs-pic cogs-pic--${tone}`,
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-width": "1.6",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "aria-hidden": "true",
+        },
+        ...shapes
+    );
+const cogShape = (tone, count, mark) =>
+    picture(tone, svgTag.circle({ cx: 12, cy: 12, r: 6 }), svgTag.path({ d: teeth(count, 6, 8.6) }), mark);
+const reachMark = (pattern, plain) => {
+    if (pattern === "corners") return svgTag.g(dot(10, 10), dot(14, 10), dot(10, 14), dot(14, 14));
+    return MARKS[pattern] ? svgTag.path({ d: MARKS[pattern] }) : plain;
+};
+
+/** A spot's picture, from the name and stats in it; null for an empty spot. */
+const CogPicture = (id, stats = {}) => {
+    const name = String(id ?? "Blank");
+    if (name === "Blank") return null;
+    if (isPlayerCog(name))
+        return picture(
+            "player",
+            svgTag.circle({ cx: 12, cy: 9, r: 3.2 }),
+            svgTag.path({ d: "M6 19c0-3.3 2.7-6 6-6s6 2.7 6 6" })
+        );
+    if (/^CogZA0[0-3]$/.test(name)) {
+        // A quarter of the Yin cog: the four make one round cog as a 2×2 square.
+        const part = Number(name.slice(-1));
+        const cx = part % 2 ? 2 : 22;
+        const cy = part > 1 ? 2 : 22;
+        return picture("yin", svgTag.circle({ cx, cy, r: 15 }), svgTag.circle({ cx, cy, r: 8 }));
+    }
+    if (name.startsWith("CogSm"))
+        return picture("tiny", svgTag.circle({ cx: 12, cy: 12, r: 4 }), svgTag.path({ d: teeth(6, 4, 6.4) }));
+    const kind = cogKind(name);
+    if (kind === "Y") return cogShape("yang", 6, dot(12, 12, 1.6));
+    if (kind === "C")
+        return cogShape("jeweled", 9, reachMark(stats.h, svgTag.path({ d: "M12 9.4 14.6 12 12 14.6 9.4 12Z" })));
+    const plain = svgTag.circle({ cx: 12, cy: 12, r: 1.8 });
+    if (kind === null) return cogShape("other", 8, plain);
+    return cogShape(`tier-${kind}`, [7, 8, 10, 12][Number(kind)], reachMark(stats.h, plain));
+};
+
+const FlagMark = () =>
+    svgTag.svg(
+        {
+            viewBox: "0 0 24 24",
+            class: "cogs-flag",
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-width": "2",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "aria-hidden": "true",
+        },
+        svgTag.path({ d: "M7 20V5M7 5h9l-2 3.5 2 3.5H7" })
+    );
+
 const isMainSlot = (index) => index >= 0 && index < MAIN_SLOT_COUNT;
 const isSideSlot = (index) => index >= MAIN_SLOT_COUNT && index < TOTAL_SLOT_COUNT;
 const TINY_COG_TYPES = new Set(["_", "a", "b"]);
 const TINY_COG_MAX_TIER = 11;
-const renderCogSvg = (id, className) => {
-    const SvgCog = Cogs[id];
-    if (typeof SvgCog !== "function") return new Text("");
-    return SvgCog({
-        class: className,
-        width: "100%",
-        height: "100%",
-        preserveAspectRatio: "xMidYMid meet",
-    });
-};
 
 const getCogOrderIndex = (uiIndex) =>
     uiIndex < MAIN_SLOT_COUNT ? uiIndex : COGORDER_SIDE_START + (uiIndex - MAIN_SLOT_COUNT);
@@ -158,20 +348,11 @@ const getSlotState = (rawValue) => {
     return "charging";
 };
 
-const getSlotName = (index) => {
-    if (isMainSlot(index)) {
-        const row = Math.floor(index / MAIN_COLS) + 1;
-        const col = index % MAIN_COLS;
-        const letter = String.fromCharCode(65 + col);
-        return `${letter}-${row}`;
-    }
-
-    if (index >= LEFT_SIDE_START && index < TOTAL_SLOT_COUNT) {
-        return `Z-${index - LEFT_SIDE_START + 1}`;
-    }
-
-    return `SLOT-${index}`;
-};
+/** Where a spot is, in the player's words: "Row 5 · spot 1", "Tiny spot 3". */
+const spotName = (index) =>
+    isMainSlot(index)
+        ? `Row ${Math.floor(index / MAIN_COLS) + 1} · spot ${(index % MAIN_COLS) + 1}`
+        : `Tiny spot ${index - LEFT_SIDE_START + 1}`;
 
 const getSideSlotCap = (index) => {
     const r0 = Math.round(index - 96);
@@ -200,7 +381,6 @@ const stateLabel = (state) => {
 };
 
 const isPlayerCog = (cogId) => String(cogId ?? "").startsWith("Player_");
-const isReadOnlyCog = (cogId) => isPlayerCog(cogId) || PREMIUM_COG_IDS.has(String(cogId ?? ""));
 
 // One status line that stays in place, so assistive technology hears each change. A `reason` stands before the labels.
 const renderWriteStatus = (statusState, labels, reason) =>
@@ -219,16 +399,23 @@ const renderWriteStatus = (statusState, labels, reason) =>
  * One of the cog's values as the shared value row: what it is, what it means under it, and its field or pick.
  * `save` (a useAutoSave) saves this row on its own; `state` only shows one that a group of rows shares.
  */
-const CogsEditorRow = ({ stat, name, meaning, inputNode, save = null, state = save }) =>
+const CogsEditorRow = ({ stat, name, meaning, inputNode, save = null, state = save, rowProps = {}, extraClass = "" }) =>
     AccountRow({
-        rowClass: () => joinClasses("account-row--value", state && saveStateClass(state.status.val, state.undo)),
-        rowProps: { "data-stat": stat, ...(save?.handlers ?? {}) },
+        rowClass: () =>
+            joinClasses("account-row--value", extraClass, state && saveStateClass(state.status.val, state.undo)),
+        rowProps: { "data-stat": stat, ...(save?.handlers ?? {}), ...rowProps },
         info: RowTitles({ bonus: name, name: meaning }),
         controls: [state ? SaveState(state) : null, inputNode],
     });
 
+// A value the game holds that can't be changed here, as the row's text.
+const CogsValue = (text, word = false) => span({ class: joinClasses("cogs-value", word && "cogs-value--word") }, text);
+
 const CogsTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Cogs" });
+    // The cog's saves go one at a time, each from the stats the one before it left: kind, reach, gem, a stat added or
+    // taken away, and each stat's own field. A read waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Cogs", busy: inTurn.busy });
 
     const activeSlot = van.state(null);
     const slotValues = Array.from({ length: TOTAL_SLOT_COUNT }, () => van.state(0));
@@ -240,6 +427,8 @@ const CogsTab = () => {
     const loaded = van.state(false);
     const cogOrders = Array.from({ length: TOTAL_SLOT_COUNT }, () => van.state("Blank"));
     const cogMapStats = Array.from({ length: TOTAL_SLOT_COUNT }, () => van.state({}));
+    // The game's CogMatrices: for each reach that isn't a row or column, the spots it reaches as [columns, rows] away.
+    const matrices = van.state([]);
     const activeCogName = van.state("Blank");
     const activeCogNameStatus = van.state("idle");
     const cogNameCache = new Map();
@@ -270,26 +459,78 @@ const CogsTab = () => {
     const movedAt = van.state(null);
     // Goes up when the open slot holds another cog: its fields are built again, and what was typed for the old cog goes.
     const cogVersion = van.state(0);
+    const cogsMoved = (index) => {
+        cogVersion.val++;
+        void load();
+        movedAt.val = index;
+        return new Error(COGS_MOVED);
+    };
     // Write a value of slot `index`, only while the game still holds the cog shown there: its name and, for one of its
     // stats, all its stats, as cogs share names. Otherwise nothing is written, and the board is read again.
-    const writeToSlot = async (index, path, value, { stats = {} } = {}) => {
-        const at = getCogOrderIndex(index);
+    const writeToSlot = async (index, path, value) => {
         movedAt.val = null;
         try {
             await writeVerified(path, value, {
-                still: [
-                    { path: `CogOrder[${at}]`, value: getSlotCogId(index), undo: true },
-                    ...Object.entries(stats).map(([key, held]) => ({ path: `CogMap[${at}].h.${key}`, value: held })),
-                ],
+                still: [{ path: `CogOrder[${getCogOrderIndex(index)}]`, value: getSlotCogId(index), undo: true }],
             });
         } catch (error) {
             if (!error.changedSince) throw error;
-            cogVersion.val++;
-            void load();
-            movedAt.val = index;
-            throw new Error(COGS_MOVED);
+            throw cogsMoved(index);
         }
     };
+
+    /**
+     * Saves a board cog: `change(stats, id)` gives its new stats, and its new name when that changes, from what the
+     * page shows when the save's turn comes. One write of the spot's name and stats together, made only while the
+     * game still holds the cog shown there; otherwise nothing is written and the board is read again.
+     * Resolves to what a row's save takes: `{ warning }` says what else the change took, `{ cancelled }` nothing to do.
+     */
+    const saveCog = (index, change) =>
+        inTurn(async () => {
+            const id = getSlotCogId(index);
+            const stats = cogMapStats[index].rawVal;
+            const { stats: next, id: nextId = id, said = "" } = change(stats, id);
+            if (nextId === id && JSON.stringify(next) === JSON.stringify(stats)) return { cancelled: true };
+            const order = { path: `CogOrder[${index}]`, value: id };
+            const map = { path: `CogMap[${index}].h`, value: stats };
+            // A new value for one stat writes that stat alone, so its Undo puts back only it.
+            const sameStats = nextId === id && Object.keys(next).join() === Object.keys(stats).join();
+            const [only, ...more] = Object.keys(next).filter((key) => next[key] !== stats[key]);
+            const still = [{ ...order, undo: true }];
+            movedAt.val = null;
+            try {
+                // Each shown stat is checked, as cogs share names; the stats as a whole when they're written whole.
+                if (sameStats && only && !more.length)
+                    await writeVerified(`${map.path}.${only}`, next[only], {
+                        still: [
+                            ...still,
+                            ...Object.entries(stats).map(([key, held]) => ({
+                                path: `${map.path}.${key}`,
+                                value: held,
+                            })),
+                        ],
+                    });
+                else if (nextId === id) await writeVerified(map.path, next, { still: [...still, map] });
+                else
+                    await writeManyVerified([
+                        { path: order.path, value: nextId, expect: id, together: true },
+                        { path: map.path, value: next, expect: stats, together: true },
+                    ]);
+            } catch (error) {
+                if (!error.changedSince && !error.results?.some((result) => result.error === "changed since"))
+                    throw error;
+                throw cogsMoved(index);
+            }
+            // The same stats with new values change in place, so a field holding a draft keeps it.
+            if (statKeys(next).join() === statKeys(stats).join() && next.h === stats.h && nextId === id)
+                Object.assign(stats, next);
+            else cogMapStats[index].val = next;
+            if (nextId !== id) {
+                cogOrders[index].val = nextId;
+                if (activeSlot.val === index) void refreshActiveCogName(index);
+            }
+            return said ? { warning: said } : {};
+        });
 
     // A tiny cog id being written, by slot: reopening the slot meanwhile shows it, not the one it replaces.
     const pendingTiny = new Map();
@@ -332,12 +573,13 @@ const CogsTab = () => {
     const load = async () => {
         movedAt.val = null;
         return run(async () => {
-            const [rawUnlock, rawCaps, rawFlags, rawCogOrder, rawCogMap] = await Promise.all([
+            const [rawUnlock, rawCaps, rawFlags, rawCogOrder, rawCogMap, rawMatrices] = await Promise.all([
                 gga("FlagUnlock"),
                 readCList("FlagReqs"),
                 gga("FlagsPlaced"),
                 gga("CogOrder"),
                 gga("CogMap"),
+                matrices.rawVal.length ? matrices.rawVal : readCList("CogMatrices"),
             ]);
 
             const unlockArr = toIndexedArray(rawUnlock ?? []);
@@ -371,6 +613,7 @@ const CogsTab = () => {
                 cogMapStats[i].val = nextCogMapStats[i];
             }
             for (let i = 0; i < MAIN_SLOT_COUNT; i++) slotCaps[i].val = nextSlotCaps[i];
+            matrices.val = toIndexedArray(rawMatrices ?? []).map((row) => toIndexedArray(row).map(toIndexedArray));
 
             flaggedSlots.val = nextFlaggedSlots;
             flagsRaw.val = nextFlagsRaw;
@@ -456,7 +699,8 @@ const CogsTab = () => {
         return tinySaves.get(index);
     };
 
-    // A tiny cog type's name, read once from the game's name for its first tier ("Tiny T1 Flaggy Cog": Flaggy).
+    // Names read once from the game's own: a tiny cog type's from its first tier ("Tiny T1 Flaggy Cog": Flaggy), a
+    // gem's from its jeweled cog ("Topaz Cog": Topaz).
     const tinyTypeNames = van.state({});
     const readTinyTypeNames = async () => {
         if (Object.keys(tinyTypeNames.val).length) return;
@@ -467,10 +711,17 @@ const CogsTab = () => {
             [...TINY_COG_TYPES].map((type, i) => [type, names[i].replace(/^Tiny T\d+ /, "").replace(/ Cog$/, "")])
         );
     };
+    const GEMS = [0, 1, 2, 3, 4, 5];
+    const gemNames = van.state([]);
+    const readGemNames = async () => {
+        if (gemNames.val.length) return;
+        const names = await Promise.all(
+            GEMS.map((gem) => resolveCogName(`CogCry${gem}`).catch(() => `Gem ${gem + 1}`))
+        );
+        gemNames.val = names.map((name) => name.replace(/ Cog$/, ""));
+    };
 
-    const renderTinyEditor = () => {
-        const index = getActiveIndex();
-        if (!isSideSlot(index)) return null;
+    const renderTinyEditor = (index) => {
         const tinySave = tinySaveFor(index);
         void readTinyTypeNames();
         const stepTinyTier = (delta) => {
@@ -539,158 +790,95 @@ const CogsTab = () => {
         if (backToCog && index !== null) slotButtons[index].focus({ preventScroll: true });
     };
 
-    const renderCogOverlay = (index) => {
-        const cogId = getSlotCogId(index);
-        if (cogId === "Blank") return new Text("");
-        return renderCogSvg(isPlayerCog(cogId) ? "headBIG" : cogId, "cogs-slot-cog");
-    };
+    // The spots the open cog's boosts reach, washed on the board.
+    const reached = van.derive(() => {
+        const index = activeSlot.val;
+        if (index === null || !isMainSlot(index)) return new Set();
+        return new Set(reachOf(cogMapStats[index].val?.h, index, matrices.val));
+    });
 
-    const renderSlotBackground = (index) => {
+    // What a spot holds, in a word: read out for its button.
+    const spotLabel = (index) => {
         const state = getSlotState(slotValues[index].val);
-        let id = "CogSq0";
-        if (isMainSlot(index)) {
-            id = state === "unlocked" ? "CogSq1" : "CogSq0";
-        } else {
-            id = state === "unlocked" ? "CogSq_S1" : "CogSq_S0";
-        }
-        return renderCogSvg(id, "cogs-slot-bg");
+        const id = getSlotCogId(index);
+        const kind = kindByKey(cogKind(id));
+        const what =
+            state !== "unlocked"
+                ? stateLabel(state)
+                : id === "Blank"
+                  ? "Empty"
+                  : isPlayerCog(id)
+                    ? id.slice("Player_".length)
+                    : kind
+                      ? `${kind.name} cog`
+                      : id.startsWith("CogZA0")
+                        ? "Yin cog"
+                        : "Cog";
+        return `${spotName(index)}: ${what}`;
     };
 
-    const renderSlot = (index, sizeClass) =>
+    const renderSlot = (index) =>
         (slotButtons[index] = button(
             {
                 type: "button",
-                class: () => {
-                    const state = getSlotState(slotValues[index].val);
-                    return [
+                class: () =>
+                    joinClasses(
                         "cogs-slot",
-                        sizeClass,
-                        `cogs-slot--${state}`,
+                        `cogs-slot--${getSlotState(slotValues[index].val)}`,
+                        getSlotCogId(index) !== "Blank" && "cogs-slot--filled",
                         activeSlot.val === index && "cogs-slot--selected",
-                    ]
-                        .filter(Boolean)
-                        .join(" ");
-                },
+                        reached.val.has(index) && "cogs-slot--reached"
+                    ),
+                "data-spot": index,
                 // The slot opens its editor under the board; pressed again, it closes it.
                 "aria-expanded": () => String(activeSlot.val === index),
                 "aria-controls": "cogs-editor",
+                "aria-label": () => spotLabel(index),
+                title: () => spotLabel(index),
                 onclick: (e) => (activeSlot.val === index ? closeSlot() : openSlot(index, e)),
-                title: () => `${getSlotName(index)} (Index ${index})`,
             },
-            () => renderSlotBackground(index),
-            () => renderCogOverlay(index),
-            () =>
-                flaggedSlots.val.has(index)
-                    ? renderCogSvg(isMainSlot(index) ? "CogFLflag" : "CogFLflagS1", "cogs-slot-flag")
-                    : new Text("")
+            () => CogPicture(getSlotCogId(index), cogMapStats[index].val) ?? span(),
+            () => (flaggedSlots.val.has(index) ? FlagMark() : span())
         ));
 
-    const leftRail = div(
-        { class: "cogs-side-grid cogs-side-grid--left" },
-        ...Array.from({ length: SIDE_SLOT_COUNT }, (_, i) => renderSlot(LEFT_SIDE_START + i, "cogs-slot--small"))
-    );
-
-    const mainGrid = div(
-        { class: "cogs-main-grid" },
-        ...Array.from({ length: MAIN_SLOT_COUNT }, (_, i) => renderSlot(i, "cogs-slot--main"))
-    );
-
-    const rightRail = div(
-        { class: "cogs-side-grid cogs-side-grid--right" },
-        ...Array.from({ length: SIDE_SLOT_COUNT }, (_, i) => renderSlot(RIGHT_SIDE_START + i, "cogs-slot--small"))
-    );
-
+    // The board as the game lays it out, 12 by 8; the 24 tiny cog spots of its two sides as two rows under it.
     const boardPane = div(
-        { class: "cogs-scroll scrollable-panel" },
+        { class: "cogs-scroll" },
         div(
-            { class: "cogs-board-shell" },
-            div({ class: "cogs-board-content" }, div({ class: "cogs-board-layout" }, leftRail, mainGrid, rightRail))
+            { class: "cogs-board" },
+            div(
+                { class: "cogs-grid", role: "group", "aria-label": "Cog board" },
+                ...Array.from({ length: MAIN_SLOT_COUNT }, (_, i) => renderSlot(i))
+            ),
+            div({ class: "cogs-board__label", "aria-hidden": "true" }, "Tiny cogs"),
+            div(
+                { class: "cogs-grid cogs-grid--tiny", role: "group", "aria-label": "Tiny cogs" },
+                ...Array.from({ length: SIDE_SLOT_COUNT * 2 }, (_, i) => renderSlot(LEFT_SIDE_START + i))
+            )
         )
     );
 
-    // What the editor is built from: the slot, whether it's unlocked, whether its cog can be edited and which stats it
-    // has. A read that changes only the values keeps the editor, and each stat field follows the game on its own.
-    const statKeys = (stats) =>
-        COG_MAP_FIELD_ORDER.filter((key) => Object.prototype.hasOwnProperty.call(stats ?? {}, key));
-    const editorShape = van.derive(() => {
-        const index = getActiveIndex();
-        // rawVal: saving a tiny cog changes this id, and building the editor again would drop its focus.
-        const cogId = String(cogOrders[index].rawVal ?? "Blank");
-        const keys = statKeys(cogMapStats[index].val);
-        return [
-            index,
-            getSlotState(slotValues[index].val),
-            isReadOnlyCog(cogId),
-            keys.join(""),
-            isMainSlot(index) && cogVersion.val,
-        ].join("|");
-    });
+    // What a cog's panel shows: its kind, reach and stats for a board cog that can be changed; its values alone for
+    // a character, a Yin part or a cog the page doesn't know.
+    const panelKind = (id) =>
+        id === "Blank"
+            ? "blank"
+            : isPlayerCog(id)
+              ? "player"
+              : String(id).startsWith("CogSm")
+                ? "tiny"
+                : cogKind(id) !== null
+                  ? "cog"
+                  : "fixed";
 
     // A stat's field is the shared one (NumberInput): it saves on Enter or on leaving it, − / + save at once, Escape
-    // shows what the game holds. The pattern (h) is a word, picked in place out of the patterns on the board.
-    const renderStatRow = (index, key, readOnly) => {
-        const path = `CogMap[${getCogOrderIndex(index)}].h.${key}`;
+    // shows what the game holds. Remove takes the stat off the cog, unless it is the last that does something.
+    const renderStatRow = (index, key, canRemove) => {
         const held = () => cogMapStats[index].rawVal?.[key];
         // The cog this row was built for: once the slot holds another, nothing left in the row is saved.
         const version = cogVersion.rawVal;
         const gone = () => version !== cogVersion.rawVal;
-        const write = (next) => writeToSlot(index, path, next, { stats: cogMapStats[index].rawVal });
-        const label = COG_MAP_FIELD_META[key]?.keyName ?? key;
-        const row = (inputNode, save) =>
-            CogsEditorRow({
-                stat: key,
-                name: label,
-                meaning: COG_MAP_FIELD_META[key]?.meaning ?? "Unknown field",
-                inputNode,
-                save,
-            });
-
-        if (typeof held() === "string") {
-            // A pick waiting to be saved, or null. Only a pick saves: leaving the list's search field after a Refresh
-            // changed the pattern has nothing to save, so the old pattern isn't written back.
-            let picked = null;
-            const save = useAutoSave({
-                prepare: () => {
-                    // A pick of what the game holds is done: kept, a Refresh to another pattern would save it later.
-                    if (picked === held()) picked = null;
-                    if (readOnly || gone() || picked === null) return { unchanged: true };
-                    const next = picked;
-                    return {
-                        write: async () => {
-                            await write(next);
-                            if (picked === next) picked = null;
-                            cogMapStats[index].rawVal[key] = next;
-                            cogMapStats[index].val = { ...cogMapStats[index].rawVal };
-                        },
-                    };
-                },
-                revert: () => (picked = null),
-            });
-            const pick = PickInPlace({
-                name: label,
-                opener: () => {
-                    const pattern = String(cogMapStats[index].val?.[key] ?? "");
-                    return pattern.charAt(0).toUpperCase() + pattern.slice(1);
-                },
-                options: () =>
-                    [...new Set(cogMapStats.map((stats) => stats.val?.[key]).filter((v) => typeof v === "string"))]
-                        .sort()
-                        .map((pattern) => ({ id: pattern, label: pattern.charAt(0).toUpperCase() + pattern.slice(1) })),
-                picked: () => String(cogMapStats[index].val?.[key] ?? ""),
-                onPick: (id) => {
-                    picked = id;
-                    void save.save();
-                },
-                disabled: readOnly,
-                search: true,
-                // The patterns open under the row, as a character's skin does on Weekly Bosses.
-                panelClass: "row-detail pick-in-place--columns",
-            });
-            const patternRow = row(pick.opener, save);
-            patternRow.append(pick.panel);
-            return patternRow;
-        }
-
+        const stat = STATS[key];
         const value = van.state(String(toNum(held(), 0)));
         // The field's text, or the exact value while it still shows the rounded one ("1.2M").
         const typed = () => {
@@ -714,23 +902,23 @@ const CogsTab = () => {
             // The text as committed: a save waiting its turn (a second Raise while the first saves) saves its own value.
             capture: () => String(typed()).trim(),
             prepare: (committed) => {
-                if (readOnly || gone()) return { unchanged: true };
+                if (gone()) return { unchanged: true };
                 const text = committed ?? String(typed()).trim();
                 if (text === String(typed()).trim()) typedWhileSaving = false;
                 if (text === "") throw new Error("enter a value");
                 const next = parseNumber(text);
                 if (next === null || !Number.isFinite(next)) throw new Error("not a number");
+                // The game drops a stat of 0 or less from the board's sums: Remove takes it away.
+                if (next <= 0) throw new Error("above 0");
                 if (next === toNum(held(), 0)) return { unchanged: true };
                 return {
                     write: async () => {
                         saving++;
                         try {
-                            await write(next);
+                            await saveCog(index, (stats) => ({ stats: { ...stats, [key]: next } }));
                         } finally {
                             saving--;
                         }
-                        // In place: a new stats object would tell every field of the slot to follow it.
-                        cogMapStats[index].rawVal[key] = next;
                         // Text typed or stepped to since stays, for its own save, even the old value typed back.
                         if (String(typed()).trim() === text) setNumberInputValue(value, String(next));
                     },
@@ -742,52 +930,283 @@ const CogsTab = () => {
             },
         });
         const step = (delta) => {
-            if (readOnly) return;
             // A short form typed and not yet left ("1K") steps from what it means.
-            setNumberInputValue(value, String(Math.max(0, (parseNumber(String(typed()).trim()) ?? 0) + delta)));
+            setNumberInputValue(value, String(Math.max(1, (parseNumber(String(typed()).trim()) ?? 0) + delta)));
             void save.save();
         };
-        return row(
-            NumberInput({
-                value,
-                mode: "float",
-                formatter: largeFormatter,
-                parser: largeParser,
-                "aria-label": label,
-                disabled: readOnly,
-                oninput: () => (typedWhileSaving ||= saving > 0),
-                onDecrement: () => step(-1),
-                onIncrement: () => step(1),
-            }),
-            save
+        const remove = button(
+            {
+                type: "button",
+                class: "account-btn btn-quiet btn-sm cogs-remove",
+                disabled: !canRemove,
+                title: canRemove ? "" : "A cog keeps at least one stat",
+                onclick: () =>
+                    save.run(() =>
+                        saveCog(index, (stats, id) => {
+                            const next = { ...stats };
+                            delete next[key];
+                            return { stats: next, id: cogIdFor(cogKind(id), next, id) };
+                        })
+                    ),
+            },
+            "Remove"
+        );
+        return CogsEditorRow({
+            stat: key,
+            name: stat.name,
+            meaning: stat.note,
+            inputNode: [
+                NumberInput({
+                    value,
+                    mode: "float",
+                    formatter: largeFormatter,
+                    parser: largeParser,
+                    "aria-label": stat.name,
+                    oninput: () => (typedWhileSaving ||= saving > 0),
+                    onDecrement: () => step(-1),
+                    onIncrement: () => step(1),
+                }),
+                remove,
+            ],
+            save,
+            extraClass: stat.dead ? "cogs-row--dead" : "",
+        });
+    };
+
+    // A stat that can't be changed here: its value as text.
+    const fixedStatRow = (key, value, note = STATS[key]?.note ?? "") =>
+        CogsEditorRow({
+            stat: key,
+            name: STATS[key]?.name ?? key,
+            meaning: note,
+            inputNode: CogsValue(`${formatNumber(toNum(value))}${STATS[key]?.percent ? "%" : ""}`),
+        });
+
+    // The open cog's stat rows, built again when its stats or kind change (reads rawVal: statsShape says when).
+    const renderStats = (index) => {
+        const stats = cogMapStats[index].rawVal ?? {};
+        const kind = kindByKey(cogKind(getSlotCogId(index)));
+        const gameSets = kind.gameSets ?? [];
+        const keys = statKeys(stats);
+        const live = keys.filter((key) => !STATS[key].dead && !gameSets.includes(key));
+        return keys.map((key) =>
+            gameSets.includes(key)
+                ? fixedStatRow(key, stats[key], "Set by the game")
+                : renderStatRow(index, key, STATS[key].dead || live.length > 1)
         );
     };
+    const statsHost = div({ class: "cogs-editor__rows" });
+    const statsShape = van.derive(() => {
+        const index = getActiveIndex();
+        return [index, statKeys(cogMapStats[index].val).join(""), cogKind(cogOrders[index].val), cogVersion.val].join(
+            "|"
+        );
+    });
+
+    // A board cog's kind, gem and reach: each pick saves at once, its row says how it went.
+    const renderCogRows = (index) => {
+        const id = () => getSlotCogId(index);
+        const kindKey = () => cogKind(id());
+        const stats = () => cogMapStats[index].val ?? {};
+        const kindSave = useAutoSave({ prepare: () => ({ unchanged: true }) });
+        const gemSave = useAutoSave({ prepare: () => ({ unchanged: true }) });
+        const reachSave = useAutoSave({ prepare: () => ({ unchanged: true }) });
+        const addSave = useAutoSave({ prepare: () => ({ unchanged: true }) });
+        // A pick shows at once and stays while it saves; the game's answer replaces it.
+        const pending = { kind: van.state(null), gem: van.state(null), reach: van.state(null) };
+        const pickAndSave = (which, pick, save, change) => {
+            pending[which].val = pick;
+            return save
+                .run(() => saveCog(index, change))
+                .finally(() => {
+                    if (pending[which].val === pick) pending[which].val = null;
+                });
+        };
+        void readGemNames();
+
+        const reach = PickInPlace({
+            name: "Reach",
+            opener: () => (stats().h === undefined ? "Nothing" : (REACH[stats().h]?.name ?? stats().h)),
+            options: () => [
+                { id: "none", label: "Nothing", note: "No boosts" },
+                ...(kindByKey(kindKey())?.reach ?? []).map((pattern) => ({
+                    id: pattern,
+                    label: REACH[pattern].name,
+                    note: REACH[pattern].words,
+                })),
+            ],
+            picked: () => pending.reach.val ?? stats().h ?? "none",
+            onPick: (pattern) =>
+                pickAndSave("reach", pattern, reachSave, (now, nowId) => {
+                    const { stats: next, said } = toReach(now, pattern);
+                    return { stats: next, id: cogIdFor(cogKind(nowId), next, nowId), said };
+                }),
+            panelClass: "row-detail cogs-list",
+        });
+        const reachRow = CogsEditorRow({
+            stat: "reach",
+            name: "Reach",
+            meaning: () => REACH[stats().h]?.words ?? "Where its boosts go",
+            inputNode: () => (kindKey() === "Y" ? CogsValue("Around it", true) : reach.opener),
+            state: reachSave,
+        });
+
+        const add = PickInPlace({
+            name: "Add a stat",
+            look: "row",
+            openerClass: "cogs-add__opener",
+            opener: [Icons.Plus(), span("Add a stat")],
+            label: () => `${addableStats(kindKey(), stats()).length} to pick from`,
+            options: () =>
+                addableStats(kindKey(), stats()).map((key) => ({
+                    id: key,
+                    label: STATS[key].name,
+                    note: STATS[key].note,
+                })),
+            onPick: async (key) => {
+                const outcome = await addSave.run(() =>
+                    saveCog(index, (now, nowId) => {
+                        const next = { ...now, [key]: STATS[key].percent ? 10 : 50 };
+                        return { stats: next, id: cogIdFor(cogKind(nowId), next, nowId) };
+                    })
+                );
+                // The new stat's field takes focus, once its row is built.
+                if (outcome.ok) setTimeout(() => statsHost.querySelector(`[data-stat="${key}"] input`)?.focus());
+                return outcome;
+            },
+            panelClass: "row-detail cogs-list",
+        });
+        const addRow = div(
+            {
+                class: () => joinClasses("cogs-add", saveStateClass(addSave.status.val)),
+                hidden: () => !addableStats(kindKey(), stats()).length,
+            },
+            add.opener,
+            SaveState(addSave),
+            add.panel
+        );
+
+        return [
+            CogsEditorRow({
+                stat: "kind",
+                name: "Kind",
+                meaning: "Which cog it is",
+                inputNode: StepPicker({
+                    name: "Kind",
+                    className: "cogs-kinds",
+                    steps: KINDS.map((kind) => ({ value: kind.key, label: kind.name })),
+                    picked: () => pending.kind.val ?? kindKey(),
+                    onPick: (key) => {
+                        reach.close();
+                        return pickAndSave("kind", key, kindSave, (now, nowId) => {
+                            const { stats: next, said } = toKind(now, key);
+                            return { stats: next, id: cogIdFor(key, next, nowId), said };
+                        });
+                    },
+                }),
+                state: kindSave,
+            }),
+            CogsEditorRow({
+                stat: "gem",
+                name: "Gem",
+                meaning: "Its jewel",
+                inputNode: StepPicker({
+                    name: "Gem",
+                    className: "cogs-gems",
+                    steps: GEMS.map((gem) => ({ value: gem, label: () => gemNames.val[gem] ?? `Gem ${gem + 1}` })),
+                    picked: () => pending.gem.val ?? Number(/^CogCry([0-5])$/.exec(id())?.[1] ?? -1),
+                    onPick: (gem) => pickAndSave("gem", gem, gemSave, (now) => ({ stats: now, id: `CogCry${gem}` })),
+                }),
+                state: gemSave,
+                rowProps: { hidden: () => kindKey() !== "C" },
+            }),
+            reachRow,
+            reach.panel,
+            div({ class: "cogs-sub" }, "Stats"),
+            statsHost,
+            addRow,
+            p(
+                { class: "cogs-note", hidden: () => kindKey() !== "Y" },
+                "The game sets a Yang cog's boosts each time the board opens."
+            ),
+        ];
+    };
+
+    // A character's rates and a Yin part's values come from the game: shown, never changed here.
+    const renderFixedRows = (index, what) => {
+        const stats = cogMapStats[index].rawVal ?? {};
+        if (what === "player")
+            return [
+                ...["a", "b", "c"]
+                    .filter((key) => key in stats)
+                    .map((key) => fixedStatRow(key, stats[key], "Per hour, from the character")),
+                p(
+                    { class: "cogs-note" },
+                    "A character's rates come from the character. Move them in the game or with Automation."
+                ),
+            ];
+        const yin = String(getSlotCogId(index)).startsWith("CogZA0");
+        return [
+            ...statKeys(stats).map((key) => fixedStatRow(key, stats[key])),
+            p(
+                { class: "cogs-note" },
+                yin
+                    ? stats.h === "everything"
+                        ? "In a whole 2×2 square, so it boosts the whole board. The game sets its reach and boosts."
+                        : "Not in a whole 2×2 square, so it has no reach. The game sets its reach and boosts."
+                    : "This cog can't be changed here."
+            ),
+        ];
+    };
+
+    // What the editor is built from: the slot, whether it's unlocked, and what it holds. A read that changes only the
+    // cog's values keeps the editor; its stat rows follow statsShape, each field the game on its own.
+    const editorShape = van.derive(() => {
+        const index = getActiveIndex();
+        // rawVal: saving a tiny cog changes this id, and building the editor again would drop its focus.
+        const cogId = String(cogOrders[index].rawVal ?? "Blank");
+        return [index, getSlotState(slotValues[index].val), panelKind(cogId), isMainSlot(index) && cogVersion.val].join(
+            "|"
+        );
+    });
 
     // Reads rawVal only: editorShape says when to build it again. The rows go straight into the editor's group.
     const renderEditor = (index) => {
         if (getSlotState(slotValues[index].rawVal) !== "unlocked") return [];
-        if (!isMainSlot(index)) return [renderTinyEditor()];
-        const stats = cogMapStats[index].rawVal ?? {};
-        const readOnly = isReadOnlyCog(String(cogOrders[index].rawVal ?? "Blank"));
-        return statKeys(stats).map((key) => renderStatRow(index, key, readOnly));
+        if (!isMainSlot(index)) return [renderTinyEditor(index)];
+        const what = panelKind(String(cogOrders[index].rawVal ?? "Blank"));
+        if (what === "blank") return [];
+        return what === "cog" ? renderCogRows(index) : renderFixedRows(index, what);
     };
 
     // The editor is built outside VanJS's dependency capture: a field's state, which NumberInput reads as it starts,
     // would otherwise build the editor again on every − / + and save, with the value from before the save.
     const editorHost = div({ class: "cogs-editor__rows" });
+    const rebuild = (host, render) => {
+        queueMicrotask(() => {
+            // Focus in a row that goes stays in the editor.
+            const focused = host.contains(document.activeElement);
+            host.replaceChildren(...render());
+            if (focused) editor.focus({ preventScroll: true });
+        });
+    };
     van.derive(() => {
         editorShape.val;
         const index = activeSlot.rawVal ?? 0;
-        queueMicrotask(() => {
-            // Focus in a row that goes stays in the editor.
-            const focused = editorHost.contains(document.activeElement);
-            editorHost.replaceChildren(...renderEditor(index));
-            if (focused) editor.focus({ preventScroll: true });
-        });
+        rebuild(editorHost, () => renderEditor(index));
+    });
+    van.derive(() => {
+        statsShape.val;
+        const index = activeSlot.rawVal ?? 0;
+        rebuild(statsHost, () =>
+            isMainSlot(index) && panelKind(String(cogOrders[index].rawVal ?? "Blank")) === "cog"
+                ? renderStats(index)
+                : []
+        );
     });
 
-    // The slot's state in plain words: "Unlocked", "Unlocking 1,200 / 5,000", with "Flag placed" and "Can't be
-    // changed" after it when they're true. No badge and no colour of its own.
+    // The slot's state in plain words after where it is: "Unlocking 1,200 / 5,000", "Flag placed". An unlocked slot
+    // says nothing of it.
     const stateWords = () => {
         const index = getActiveIndex();
         const state = getSlotState(slotValues[index].val);
@@ -796,9 +1215,9 @@ const CogsTab = () => {
                 ? ""
                 : ` ${isMainSlot(index) ? formatMainCharge(slotValues[index].val, slotCaps[index].val) : formatSideCharge(slotValues[index].val, index)}`;
         return [
-            `${stateLabel(state)}${charge}`,
+            spotName(index),
+            state !== "unlocked" && `${stateLabel(state)}${charge}`,
             flaggedSlots.val.has(index) && "Flag placed",
-            state === "unlocked" && isReadOnlyCog(getSlotCogId(index)) && "Can't be changed",
         ]
             .filter(Boolean)
             .join(" · ");
@@ -806,7 +1225,7 @@ const CogsTab = () => {
 
     const cogTitle = () => {
         const name = activeCogNameStatus.val === "loading" ? "…" : activeCogName.val;
-        return `${getSlotName(getActiveIndex())} · ${!name || name === "Blank" ? "Empty" : name}`;
+        return !name || name === "Blank" ? "Empty" : name;
     };
 
     // Lock or Unlock: a save that works hides the pressed one and shows the other. Focus still on the pressed one (or
@@ -856,28 +1275,25 @@ const CogsTab = () => {
         onClick: () => lockAndHandOver(true),
     });
 
-    // The editor opens in place, under the board, as one group of the page's value rows: the slot and its cog on the
-    // group's line with Lock and Unlock at its end, then a row for each of the cog's values.
+    // The editor opens in place, under the board, as one group of the page's value rows: the cog's picture and its
+    // game name on the group's line, where it sits, Lock and Unlock at its end, then the cog's rows.
     const editor = div(
         {
             id: "cogs-editor",
             class: "cogs-editor",
             role: "region",
-            "aria-label": () => `Cog ${getSlotName(getActiveIndex())}`,
+            "aria-label": () => `Cog at ${spotName(getActiveIndex())}`,
             tabindex: "-1",
             hidden: () => activeSlot.val === null,
         },
         AccountSection({
-            title: cogTitle,
-            // Said only over a main cog's stats.
-            note: () => {
-                const index = getActiveIndex();
-                return isMainSlot(index) &&
-                    getSlotState(slotValues[index].val) === "unlocked" &&
-                    statKeys(cogMapStats[index].val).length
-                    ? "Base values. In the game, the cogs around it change them."
-                    : "";
-            },
+            title: [
+                span({ class: "cogs-editor__pic" }, () => {
+                    const index = getActiveIndex();
+                    return CogPicture(getSlotCogId(index), cogMapStats[index].val) ?? span();
+                }),
+                span(cogTitle),
+            ],
             meta: [
                 span({ class: "cogs-editor__state" }, stateWords),
                 renderWriteStatus(

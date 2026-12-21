@@ -179,7 +179,7 @@ export const ASSUMPTIONS = [
         expected: 27,
     },
     {
-        where: "src/cheats/helpers/cogBoard.js (WIDTH, BOARD, SHELF, MATRIX, GOALS, gameMade)",
+        where: "src/cheats/helpers/cogBoard.js (WIDTH, BOARD, SHELF, MATRIX, GOALS, gameMade), src/ui/pages/world-3/construction/1-buildings.js (REACH)",
         what: "the cog board: its row, its spots, the shelf's start and page, each pattern's row in cList.CogMatrices, a complete four-part cog's boosts, and the boosts an \"around\" cog gets again",
         actual: (game) => {
             const find = (pattern, src = game) =>
@@ -206,6 +206,27 @@ export const ASSUMPTIONS = [
             ["e 1.25", "f 20"],
             ["e", "f"],
         ],
+    },
+    {
+        where: "src/ui/pages/world-3/construction/1-buildings.js (KINDS, cogIdFor)",
+        what: "the board cogs the game has a picture for: each kind's reaches, its A and B picture numbers, the six gems",
+        actual: (game) =>
+            [
+                ...new Set(
+                    [...game.matchAll(/assets%2Fdata%2F(Cog(?:[0-3](?:[a-z]{2}|[AB]\d+)|Cry\d))\.png/g)].map(
+                        (m) => m[1]
+                    )
+                ),
+            ]
+                .sort()
+                .join(" "),
+        expected: [
+            "Cog0A0 Cog0A00 Cog0A1 Cog0B0 Cog0B1 Cog0ad Cog0di",
+            "Cog1A0 Cog1A00 Cog1A1 Cog1A2 Cog1B0 Cog1B1 Cog1B2 Cog1ad Cog1di Cog1do Cog1le Cog1ri Cog1up",
+            "Cog2A0 Cog2A00 Cog2A1 Cog2A2 Cog2A3 Cog2B0 Cog2B1 Cog2B2 Cog2B3 Cog2ad Cog2co Cog2di Cog2do Cog2le Cog2ri Cog2ro Cog2up",
+            "Cog3A0 Cog3A00 Cog3A1 Cog3A2 Cog3A3 Cog3A4 Cog3B0 Cog3B1 Cog3B2 Cog3B3 Cog3B4 Cog3co Cog3cr Cog3do Cog3le Cog3ri Cog3ro Cog3up",
+            "CogCry0 CogCry1 CogCry2 CogCry3 CogCry4 CogCry5",
+        ].join(" "),
     },
     {
         where: "src/ui/pages/world-3/refinery/refinery.js (REFINERY_COUNT)",
