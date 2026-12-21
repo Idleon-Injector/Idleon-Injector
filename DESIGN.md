@@ -709,6 +709,10 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **A loadout shows what it changes slot by slot**, a slot it keeps muted ("Kept"). Equip, Delete and Perfect equipped
   ask in the tray. A name for a new loadout is typed in the tray, joined to Add loadout: the one text field, since a
   name isn't a value (`data-name-field`, which the Fields check lets through).
+- **The Wardrobe's parts are a small block of switches** (four across, two on a phone), not a row each, so the plan
+  starts on the first screen. They have no words: the heading ("What Equip changes") says what on means. A part the
+  picked loadout never changes is off and locked, and the heading's line says which ones it does ("This loadout changes
+  only gear"). A stat that goes down is muted, never red.
 - **A level is typed up to its real max** on the Upgrade Vault (#28: the max was only a note before).
 - **Bubba's places are tabs** (Upgrades, Meat, Charisma, Gifts, Dice); its upgrades are a table of Level and Free
   levels, the game's own line first, and Set all has the pick of the two. A table line without the picked column (an

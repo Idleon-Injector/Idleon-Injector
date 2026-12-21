@@ -84,12 +84,16 @@ const new670 = gameClass(
         },
     }
 );
-const new577 = gameClass(577, ["_event_Gaming", "_customEvent_W5stuffzz"], {
-    _event_Gaming() {
-        this._GenINFO[58][1] = 55; // the game moves the AI paddle
-        return this._GenINFO[58][1];
-    },
-});
+const new577 = gameClass(
+    577,
+    ["_event_Gaming", "_customEvent_W5stuffzz", "_event_2", "_event_press", "_event_release2"],
+    {
+        _event_Gaming() {
+            this._GenINFO[58][1] = 55; // the game moves the AI paddle
+            return this._GenINFO[58][1];
+        },
+    }
+);
 const new741 = gameClass(741, [
     "_event_Minehead",
     "_event_Sushi",

@@ -1437,7 +1437,9 @@
     padding: 6px 10px 6px 24px;
     border-radius: 10px;
     overflow: hidden;
-    white-space: nowrap;
+    /* A long name (a loadout's "Arcane Cultist: Damage & Tachyons") runs on to a second line, never cut off. */
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 /* On a phone the names sit a little closer to their edges, so the longest class ("Elemental Sorcerer") fits. */
 @media (max-width: 600px) {
@@ -1480,4 +1482,19 @@
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--c-text-muted);
+}
+
+/* A heading over a run of options of one kind (the Wardrobe's Skilling, Masterclass, Yours): the whole row. */
+.pick-in-place__group {
+    grid-column: 1 / -1;
+    padding: 10px 10px 4px;
+    color: var(--c-text-muted);
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.pick-in-place__group:first-child {
+    padding-top: 2px;
 }

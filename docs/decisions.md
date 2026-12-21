@@ -460,6 +460,43 @@ rules forbid that, so applying the loadout again with the cheat off (or Undo) do
 
 Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
 
+## Let each Wardrobe part be kept as worn
+
+Decision: the Wardrobe page has a switch per part (gear, tools, food, prayers, lab chips, cards, obols), saved in
+`cheatConfig.wide.wardrobe.parts`. A part switched off is left out of the plan: no writes for it, and its preview
+section says it is kept. Food kept as worn keeps its stacks too.
+
+Why: a player switching between a skilling and a fighting loadout often wants only some parts to change, such as cards
+and prayers, while keeping the gear and obols they wear.
+
+Trade-off: the switches are account-wide, not per loadout, so a loadout picked after a flip also keeps those parts.
+
+A predefined loadout may also name its own `parts`: the masterclass sets (Arcane Cultist, Wind Walker) list only
+`gear` and keep every slot but the weapon and rings, since nothing else the character equips moves masterclass damage
+or drops. A part is changed only when the page's switch and the loadout both allow it, and the page shows the parts the
+loadout leaves alone as switched off.
+
+A loadout never takes more than the account has or lowers what is worn: a lab chip goes on while the account owns more
+copies than all its characters wear (and once per character where the game says so), a masterclass item is rebuilt only
+when no stat of the worn one is higher, and an item the game hasn't released is refused.
+
+Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
+
+## Compare a Wardrobe loadout with what is worn
+
+Decision: after a loadout is picked, the page reads `wardrobe.compare`: the game's stats for skilling, fighting and the
+character's masterclass, as worn and with the plan put on for the reading only (the same put-on-and-back as the food
+capacity), and an hour of the character's AFK activity by the game's own AFKgains math (resources or kills, and EXP).
+The page shows the stats that move, the loadout's own group first, eight at most. The picker lists loadouts under
+Skilling, Combat & farming, Masterclass and Yours.
+
+Why: a loadout's name says what it is for, not how much it helps this character, nor what it costs elsewhere.
+
+Trade-off: the hour leaves out food time and the fishing toolkit's split, so it is a rate, not a forecast; a character
+not on an AFK target gets the stats only.
+
+Source: [Wardrobe compare](../src/cheats/helpers/wardrobe/compare.js).
+
 ## Show game pictures only from the running game
 
 Decision: a pet's picture is read from the game's own sprite in the page (`getPetPicture`) and handed to the menu by
@@ -468,9 +505,10 @@ no game picture goes into the repo, CI, the page shots or a PR. Without a pictur
 monsters not loaded yet at character select, an unreadable canvas) a pet shows its name as before. A gem shop pack's
 picture, its shop banner, comes the same way from the images the game loads at start (`getBundlePicture`); a pack the
 game's files have no picture for isn't sold yet, which the Bundles page reads instead of a list kept by hand. Small
-pictures (cards and their tier frames, items' own icons) come several to a strip (`getGamePictures`): the menu names a
-known kind and plain names (for an item, an id the game's item list has), the game draws only files it has, never a path
-the menu gives.
+pictures (cards and their tier frames, items' own icons, the Death Note's skulls from the letters of the game's font)
+come several to a strip (`getGamePictures`): the menu names a known kind and plain names (for an item, an id the game's
+item list has), the game draws only files and letters it has, never a path the menu gives. Any monster's picture comes
+the way a pet's does, by its key (`getMonsterPicture`: the Death Note's mobs).
 
 Why: the art belongs to the game. Taking it from the game on the player's PC means the injector ships none of it.
 

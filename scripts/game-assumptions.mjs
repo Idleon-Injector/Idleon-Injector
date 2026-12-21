@@ -157,6 +157,32 @@ export const ASSUMPTIONS = [
         expected: [],
     },
     {
+        where: "src/cheats/helpers/wardrobe (presets.js classIds, special.js, compare.js)",
+        what: "the masterclass class ids the Wardrobe's sets and stats name (cList.ClassNames)",
+        actual: (game) => {
+            const names = readList(game, "ClassNames");
+            return { 29: names[29], 40: names[40] };
+        },
+        expected: { 29: "WIND_WALKER", 40: "ARCANE_CULTIST" },
+    },
+    {
+        where: "src/cheats/helpers/wardrobe/compare.js (ACTIVITIES)",
+        what: "the AFK kinds whose hour the game works out (_customBlock_HourlyKillRate)",
+        actual: (game) => {
+            const src = functionSource(game, "_customBlock_HourlyKillRate");
+            if (!src) throw new Error("_customBlock_HourlyKillRate isn't in the game's code");
+            // The kinds it takes: the strings its argument (what "SurvivabilityPCT" is compared with) is compared with.
+            const kind = src.match(/"SurvivabilityPCT"==(\w+)/)?.[1];
+            if (!kind) throw new Error("_customBlock_HourlyKillRate no longer reads SurvivabilityPCT");
+            return sorted(new Set([...src.matchAll(new RegExp(`"(\\w+)"==${kind}\\b`, "g"))].map((m) => m[1])));
+        },
+        expected: (src) => {
+            const block = src("src/cheats/helpers/wardrobe/compare.js").match(/\bACTIVITIES = \{([^}]*)\}/)?.[1];
+            if (block === undefined) throw new Error("no ACTIVITIES list");
+            return sorted([...[...block.matchAll(/\["(\w+)",/g)].map((m) => m[1]), "SurvivabilityPCT"]);
+        },
+    },
+    {
         where: "src/cheats/helpers/wardrobe/planner.js",
         what: "card sets paired with card regions by place (cList.CardSets rows that aren't blank vs cList.CardStuff)",
         actual: (game) => {
@@ -319,6 +345,30 @@ export const ASSUMPTIONS = [
         what: "Death Note worlds (cList.DeathNoteMobs)",
         actual: (game) => readList(game, "DeathNoteMobs").length,
         expected: (src) => stringsOf(src("src/ui/pages/world-3/death-note/death-note.js"), "WORLD_LABELS").length,
+    },
+    {
+        where: "src/ui/pages/world-3/death-note/death-note.js (MINIBOSS_SKULLS, WORLD_SKULLS)",
+        what: "the kills each Death Note skull needs (DeathNoteRank): a miniboss's, then a world mob's",
+        actual: (game) => {
+            const rank = game.match(/"DeathNoteRank"==\w\)return 7842==\w\?([^;]*);/)?.[1];
+            if (!rank) throw new Error("DeathNoteRank isn't in the game's code the way it was");
+            return [...rank.matchAll(/([\d.]+(?:[eE]\d+)?)>\w\?/g)].map((m) => Number(m[1]));
+        },
+        expected: (src) => {
+            const page = src("src/ui/pages/world-3/death-note/death-note.js");
+            const steps = (name) =>
+                page
+                    .match(new RegExp(`\\b${name} = \\[([^\\]]*)\\]`))[1]
+                    .split(",")
+                    .map(Number);
+            return [...steps("MINIBOSS_SKULLS"), ...steps("WORLD_SKULLS")];
+        },
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (SKULL_FONT)",
+        what: "the font the Death Note writes its skulls in, letters 0 to 7",
+        actual: (game) => game.match(/_DummyText2="7"\)\),\w\.setFont\(\w\.getFont\((\d+)\)\)/)?.[1] ?? null,
+        expected: (src) => src("src/cheats/helpers/gamePictures.js").match(/\bSKULL_FONT = (\d+)/)[1],
     },
     {
         where: "src/ui/pages/world-1/ore-munchers/ore-munchers.js (MUNCHERS)",

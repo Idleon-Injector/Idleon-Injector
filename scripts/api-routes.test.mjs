@@ -25,12 +25,41 @@ async function request(router, method, url, body = {}) {
             this.body = JSON.parse(JSON.stringify(value));
             return this;
         },
+        // A picture's bytes.
+        setHeader() {},
+        end(bytes) {
+            this.body = bytes;
+        },
     };
     const handler = router.routes[method].get(url.split("?")[0]);
     assert.equal(typeof handler, "function", `${method} ${url} must be registered`);
     await handler({ url, headers: { host: "localhost" }, json: async () => body }, response);
     return response;
 }
+
+test("the stop it returns ends the save copy timer and waits for the copy the game is handing over", async (t) => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    let asked = 0;
+    let answer;
+    const evaluate = ({ expression }) => {
+        if (!expression.startsWith("takeSaveCopy")) return new Promise(() => {});
+        asked++;
+        return new Promise((resolve) => (answer = () => resolve({ result: { value: null } })));
+    };
+    const client = Object.assign(new EventEmitter(), { Runtime: { evaluate } });
+    const stop = setupApiRoutes(new TinyRouter(), "window.fixture", client, {});
+    t.mock.timers.tick(30_000);
+    assert.equal(asked, 1, "a copy is being taken");
+
+    let stopped = false;
+    const stopping = stop().then(() => (stopped = true));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(stopped, false, "waits for it");
+    answer();
+    await stopping;
+    t.mock.timers.tick(120_000);
+    assert.equal(asked, 1, "and no other one is taken");
+});
 
 test("API setup retains every endpoint and does not evaluate the game during registration", () => {
     const router = new TinyRouter();
@@ -52,6 +81,8 @@ test("API setup retains every endpoint and does not evaluate the game during reg
             "GET /api/game/bundles",
             "GET /api/game/pet-frames",
             "GET /api/game/pet-picture",
+            "GET /api/game/mob-frames",
+            "GET /api/game/mob-picture",
             "GET /api/game/bundle-picture",
             "GET /api/game/pictures",
             "GET /api/heartbeat",
@@ -232,6 +263,47 @@ test("pet pictures come from the game as PNG bytes, one at a time, and are 404 w
     assert.equal(overlap, false);
 });
 
+test("mob pictures come by monster key as pets' do; a key that isn't a plain word never reaches the game", async () => {
+    const router = new TinyRouter();
+    const calls = [];
+    const png = Buffer.from("png-bytes");
+    setupGameRoutes(router, {
+        callHelper: async (name, args) => {
+            calls.push([name, ...args]);
+            if (args[0] === "frogG")
+                return {
+                    value: {
+                        png: `data:image/png;base64,${png.toString("base64")}`,
+                        width: 2,
+                        height: 3,
+                        durations: [100, 200],
+                    },
+                };
+            return { value: null };
+        },
+    });
+    const [still, none, path, empty, frames, noFrames] = await Promise.all([
+        request(router, "GET", "/api/game/mob-picture?key=frogG"),
+        request(router, "GET", "/api/game/mob-picture?key=fm_rat"),
+        request(router, "GET", "/api/game/mob-picture?key=..%2FfrogG"),
+        request(router, "GET", "/api/game/mob-picture"),
+        request(router, "GET", "/api/game/mob-frames?key=frogG"),
+        request(router, "GET", "/api/game/mob-frames?key=a.b"),
+    ]);
+    assert.equal(still.statusCode, 200);
+    assert.deepEqual(
+        [none, path, empty].map((response) => response.statusCode),
+        [404, 404, 404]
+    );
+    assert.deepEqual(frames.body.durations, [100, 200]);
+    assert.equal(noFrames.body, null);
+    assert.deepEqual(calls, [
+        ["getMonsterPicture", "frogG", false],
+        ["getMonsterPicture", "fm_rat", false],
+        ["getMonsterPicture", "frogG", true],
+    ]);
+});
+
 test("pack pictures come from the game as PNG bytes, one at a time, and are 404 when the game has none", async () => {
     const router = new TinyRouter();
     const calls = [];
@@ -326,6 +398,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     const answers = await Promise.all([
         get("/api/game/pictures?kind=card&names=A0,ZZ9"),
         get("/api/game/pictures?kind=card-frame&names=2,3"),
+        get("/api/game/pictures?kind=skull&names=0,7"),
         get("/api/game/pictures?kind=item&names=EquipmentHats38,EquipmentNametagReplica10"),
         get("/api/game/pictures?kind=card&names=Closed"),
         get("/api/game/pictures?kind=card&names=Old"),
@@ -343,11 +416,12 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     // Everything else answers null (200, so the browser logs no error) and the page shows the rows without pictures.
     assert.deepEqual(
         answers.slice(1).map((answer) => [answer.statusCode, answer.body]),
-        Array(13).fill([200, null])
+        Array(14).fill([200, null])
     );
     assert.deepEqual(calls, [
         ["getGamePictures", "card", ["A0", "ZZ9"]],
         ["getGamePictures", "card-frame", ["2", "3"]],
+        ["getGamePictures", "skull", ["0", "7"]],
         ["getGamePictures", "item", ["EquipmentHats38", "EquipmentNametagReplica10"]],
         ["getGamePictures", "card", ["Closed"]],
         ["getGamePictures", "card", ["Old"]],
