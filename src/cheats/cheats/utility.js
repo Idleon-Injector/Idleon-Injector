@@ -295,7 +295,7 @@ function createListFunction(params) {
 
         nans: () => {
             const findings = [];
-            results.push("NaNs scan:");
+            results.push("NaN and Infinity scan:");
 
             const globalVisited = new Set();
 
@@ -306,8 +306,9 @@ function createListFunction(params) {
                 traverseAll(
                     gga[key],
                     (val, path) => {
-                        if (typeof val === "number" && isNaN(val)) {
-                            findings.push(buildPath([key, ...path]));
+                        // Infinity too: a saved Infinity broke Tome money (#411), and it hid from a NaN-only scan.
+                        if (typeof val === "number" && !Number.isFinite(val)) {
+                            findings.push(`${buildPath([key, ...path])}${Number.isNaN(val) ? "" : ` (${val})`}`);
                         }
                     },
                     globalVisited
@@ -320,7 +321,9 @@ function createListFunction(params) {
                     }
                 }
             }
-            results.push(findings.length === 0 ? "No NaNs found" : `${findings.length} NaNs found`);
+            results.push(
+                findings.length === 0 ? "No NaN or Infinity found" : `${findings.length} NaN or Infinity values found`
+            );
         },
     };
 
@@ -508,6 +511,6 @@ defineCheat({
         { name: "eventshop", message: "list eventshop items", fn: createListFunction },
         { name: "gga", message: "list game attributes. third param optional filter", fn: createListFunction },
         { name: "companion", message: "list all companions", fn: createListFunction },
-        { name: "nans", message: "scan game attributes for NaN values", fn: createListFunction },
+        { name: "nans", message: "scan game attributes for NaN and Infinity values", fn: createListFunction },
     ],
 });

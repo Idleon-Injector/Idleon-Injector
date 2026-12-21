@@ -7,7 +7,7 @@
  * - Mining (ActorEvents_229) - Never game over
  * - Fishing (ActorEvents_229) - Fish aimbot
  * - Catching (ActorEvents_229) - Static fly/hoop positions
- * - Choppin (ActorEvents_116) - Gold zone fills bar
+ * - Choppin (ActorEvents_116) - Gold zone fills bar, leaf at top speed (Seriousleaf-ast! achievement)
  * - Hoops (ActorEvents_510) - Perfect ball/hoop position
  * - Darts (ActorEvents_510) - Bullseye position
  * - Scratch (ActorEvents_670) - Auto reveal all, and its waits before and after each card get shorter
@@ -94,7 +94,9 @@ defineHook({ id: "minigame", target: () => events(229).prototype, method: "init"
 
 // choppin
 
-// choppin proxy _GeneralINFO for gold zone
+// choppin proxy _GeneralINFO: the leaf sits in a gold zone as wide as the bar, at a speed above 60.
+// _GeneralINFO[7] is the leaf: [0] x, [1] direction, [3] speed, [4..13] the zones, [12..13] the gold zone.
+// A point scored at a speed above 60 gives the Seriousleaf-ast! achievement (Reg_ach_add_status(49) in MinigameTap).
 defineHook({ id: "minigame", target: () => events(116).prototype, method: "init" }, function (base) {
     this._GeneralINFO = new Proxy(this._GeneralINFO, {
         get(target, prop, receiver) {
@@ -102,7 +104,7 @@ defineHook({ id: "minigame", target: () => events(116).prototype, method: "init"
 
             const index = Number(prop);
             if (cheatState.minigame.choppin && index === 7) {
-                return [100, -1, 0, 2, 0, 220, -1, 0, -1, 0, -1, 0, 0, 220, 0, 0, 1];
+                return [100, -1, 0, 61, 0, 220, -1, 0, -1, 0, -1, 0, 0, 220, 0, 0, 1];
             }
 
             return Reflect.get(target, prop, receiver);

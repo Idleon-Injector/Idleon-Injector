@@ -57,6 +57,8 @@ const appState = vanX.reactive({
     // System problems the sidebar's status line shows until they're fixed (#77).
     gameClosed: false,
     hookFailures: [],
+    // The account check found a break in the save (#411): the sidebar marks Support.
+    saveBroken: false,
     sidebarCollapsed: localStorage.getItem("sidebarCollapsed") === "true",
     configForcedPath: null,
     // The cheat the menu search sent the player to: the Cheats page shows that row (and `setting` in the drawer).
@@ -93,7 +95,7 @@ const SystemService = {
     initHeartbeat: () => {
         initWebSocket();
 
-        onStateUpdate((states, hookFailures, gameOpen) => {
+        onStateUpdate((states, hookFailures, gameOpen, saveBroken) => {
             setCheatStates(states || {});
             // Opened while the game loads, the cheat list fails: the states the game sends once its cheats are ready
             // bring it, so the rows get their switches and fields without a reload.
@@ -106,6 +108,7 @@ const SystemService = {
             // Every state update repeats the list; the status line changes only when it does.
             if (hookFailures && hookFailures.join("\n") !== appState.hookFailures.join("\n"))
                 appState.hookFailures = hookFailures;
+            if (typeof saveBroken === "boolean") appState.saveBroken = saveBroken;
         });
 
         onMonitorUpdate((data) => {

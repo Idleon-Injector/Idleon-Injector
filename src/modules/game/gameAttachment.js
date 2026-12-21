@@ -274,9 +274,10 @@ function resolveBrowserPath(injectorConfig = getInjectorConfig()) {
  * Wait for an Idleon page target to appear in CDP.
  * @param {string} idleonUrl - Idleon web URL to match.
  * @param {number} timeout - Timeout in milliseconds.
+ * @param {Set<string>} [older] - ids of the tabs open before the launch, which aren't the game it opened
  * @returns {Promise<Object>} The matching CDP target.
  */
-async function waitForIdleonTarget(idleonUrl, timeout = DEFAULT_TIMEOUT) {
+async function waitForIdleonTarget(idleonUrl, timeout = DEFAULT_TIMEOUT, older = new Set()) {
     const cdpPort = getCdpPort();
     const startTime = Date.now();
 
@@ -302,7 +303,7 @@ async function waitForIdleonTarget(idleonUrl, timeout = DEFAULT_TIMEOUT) {
         try {
             const targets = await CDP.List({ port: cdpPort });
             const target = targets.find((candidate) => {
-                if (candidate.type !== "page") {
+                if (candidate.type !== "page" || older.has(candidate.id)) {
                     return false;
                 }
 
@@ -355,6 +356,14 @@ async function attachToWeb() {
         args.push("--disable-gpu");
     }
 
+    // A browser still open from an earlier start opens the game in a new window and keeps the old game tabs: those
+    // lost the account to the new one, so the cheats go in the game this launch opens.
+    // Only a refused connection means no browser is open yet; any other failure would leave the old game tabs in.
+    const tabsBefore = await CDP.List({ port: cdpPort }).catch((err) => {
+        if (err.code === "ECONNREFUSED") return [];
+        throw err;
+    });
+    const older = new Set(tabsBefore.map((tab) => tab.id));
     log.info(`Launching browser: ${browserPath}`);
     // A browser that can't start fails the attach instead of crashing the injector (an "error" nobody listens to does).
     const browser = spawn(browserPath, args, { detached: true, stdio: "ignore" });
@@ -385,7 +394,7 @@ async function attachToWeb() {
     if (getCheatConfig().ingameUI && injectorConfig.enableUI)
         await allowMenuFrame(browserUrl, new URL(idleonUrl).origin);
 
-    const target = await waitForIdleonTarget(idleonUrl, timeout);
+    const target = await waitForIdleonTarget(idleonUrl, timeout, older);
     const hook = target.webSocketDebuggerUrl || target;
 
     log.info("Connected to Idleon web session");
@@ -457,7 +466,7 @@ function launchIdleonViaSteamProtocol() {
 
 /**
  * Main entry point for game attachment that handles platform detection
- * @returns {Promise<string>} WebSocket URL for Chrome DevTools Protocol
+ * @returns {Promise<void>} once the game's browser answers
  */
 async function attachToGame() {
     const platform = os.platform();
@@ -469,23 +478,21 @@ async function attachToGame() {
         );
     }
 
-    let hook;
-
     if (isLinux()) {
         try {
-            hook = await autoAttachLinux(timeout);
+            await autoAttachLinux(timeout);
         } catch (autoErr) {
             // The board says it; the reason goes in the log.
             log.info("Steam auto-launch failed:", autoErr.message);
             log.info("Waiting for manual game launch");
             board.part(0, "warn", { word: "Start it yourself", detail: "Steam didn't start it" });
-            hook = await waitForCdpEndpoint(timeout);
+            await waitForCdpEndpoint(timeout);
         }
     } else if (platform === "win32") {
         let exePath = findIdleonExe();
         if (exePath) {
             try {
-                hook = await attach(exePath);
+                await attach(exePath);
             } catch (err) {
                 // The Steam launch below tries again; the reason goes in the log.
                 log.info(`Direct launch failed: ${err.message}`);
@@ -495,19 +502,19 @@ async function attachToGame() {
         if (!exePath) {
             log.info("Launching Idleon via Steam");
             launchIdleonViaSteamProtocol().on("spawn", gameStarted);
-            hook = await waitForCdpEndpoint(timeout);
+            await waitForCdpEndpoint(timeout);
         }
     } else {
         throw new Error(`Unsupported platform for Steam target: ${platform}`);
     }
 
     log.info("Connected to game process");
-    return hook;
+    // The game is ready once its browser answers; the connection takes the game's window, its only page.
 }
 
 /**
  * Attach to Idleon based on the configured target.
- * @returns {Promise<Object|string>} CDP target or WebSocket URL.
+ * @returns {Promise<string|undefined>} the game page's WebSocket URL on the web; none for Steam
  */
 async function attachToTarget() {
     const injectorConfig = getInjectorConfig();

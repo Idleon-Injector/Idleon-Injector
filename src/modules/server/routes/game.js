@@ -52,6 +52,9 @@ function readGamePicture(gameBridge, helper, args) {
     return read;
 }
 
+// The kinds of picture the menu may ask the game for in one strip (getGamePictures knows each one's files).
+const PICTURE_KINDS = ["card", "card-frame"];
+
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);
 
 /** A pet's picture (see getPetPicture), or null: no game, no picture, or a bad id. */
@@ -79,6 +82,18 @@ function setupGameRoutes(app, gameBridge) {
     // A pack's picture (see getBundlePicture) by its code, bundle-picture?code=bun_a; the game refuses unknown codes.
     app.get("/api/game/bundle-picture", async (req, res) => {
         sendPicture(res, await readGamePicture(gameBridge, "getBundlePicture", [queryOf(req, "code")]));
+    });
+
+    // Small pictures from the game's files in one strip (see getGamePictures), pictures?kind=card&names=A0,A1,Blank:
+    // a known kind and up to 40 plain names, nothing else reaches the game. Null without a game or picture.
+    app.get("/api/game/pictures", async (req, res) => {
+        const kind = queryOf(req, "kind");
+        const names = (queryOf(req, "names") ?? "").split(",");
+        const fits =
+            PICTURE_KINDS.includes(kind) &&
+            names.length <= 40 &&
+            names.every((name) => /^[A-Za-z0-9]{1,24}$/.test(name));
+        res.json(fits ? await readGamePicture(gameBridge, "getGamePictures", [kind, names]) : null);
     });
 
     // The idle frames in one strip, for the hover animation; null without a game or picture. The menu also asks it

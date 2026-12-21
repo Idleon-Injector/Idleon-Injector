@@ -237,10 +237,12 @@ test("unban: the ban mark (account option 26) reads 0 and keeps the game's write
     cheatConfig.unban = true;
 });
 
-// Dungeon credits and flurbos, bones, dust and tachyons: the account options the broken-number guard covers.
-const GUARDED = [71, 72, 73, 329, 330, 331, 332, 333, 357, 358, 359, 360, 361, 362, 388, 389, 390, 391, 392, 393, 394];
+// Dungeon credits and flurbos, Tome money, bones, dust and tachyons: the account options the broken-number guard covers.
+const GUARDED = [
+    71, 72, 73, 198, 329, 330, 331, 332, 333, 357, 358, 359, 360, 361, 362, 388, 389, 390, 391, 392, 393, 394,
+];
 
-test("account options: dungeon credits, flurbos, bones, dust and tachyons keep real numbers of any size", () => {
+test("account options: dungeon credits, flurbos, Tome money, bones, dust and tachyons keep real numbers of any size", () => {
     const options = gga.OptionsListAccount;
     assert.equal(cheatConfig.maxval, undefined, "no caps in the settings");
     for (const index of GUARDED) {
@@ -287,7 +289,7 @@ test("account options: an infinite or broken number never gets into those slots,
     }
     options[72] = 5;
     // Outside the guard the account options are the game's own.
-    for (const index of [70, 74, 328, 334, 356, 363, 387, 395, 400]) {
+    for (const index of [70, 74, 197, 199, 328, 334, 356, 363, 387, 395, 400]) {
         options[index] = Infinity;
         assert.equal(options[index], Infinity, `${index} isn't guarded`);
         options[index] = 5;

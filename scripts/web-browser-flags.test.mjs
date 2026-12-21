@@ -22,7 +22,7 @@ test("web mode allows only the debugging port's own DevTools page, not every ori
     const { attachToTarget } = loadCommonJs("src/modules/game/gameAttachment.js", {
         child_process: { spawn: (file, args) => ((launched = args), { on() {}, unref() {} }) },
         http,
-        "chrome-remote-interface": { List: async () => [page] },
+        "chrome-remote-interface": { List: async () => (launched ? [page] : []) },
         "../config/configManager": {
             getCdpPort: () => 9999,
             getCheatConfig: () => ({ ingameUI: false }),

@@ -54,6 +54,7 @@ let ticker = null;
 let resizeTimer = null;
 let title = "";
 let stopped = false;
+let endStop = null; // ends the stop screen's wait for a key with a choice, while it waits
 let handedOff = false;
 let listening = false;
 
@@ -364,10 +365,12 @@ function result(command, text, ok = true) {
 /**
  * The start failed: the part that was working turns red, the ones after it go dim, and the status line says
  * Stopped. Under the block: what happened, what to do, Enter Try again and Esc Close; at the bottom, the log file.
- * Resolves "retry" or "close". Without the board: plain lines and "Press Enter to close", which resolves "close".
+ * Resolves "retry" or "close", or "resumed" from resume(). Without the board: plain lines and "Press Enter to close",
+ * which resolves "close".
  */
 function stop({ word, detail, head, hint, error, logFile }) {
-    if (handedOff) return new Promise(() => {});
+    // One stop screen: a second error while it shows (another load without the cheats) leaves it as it is.
+    if (handedOff || stopped) return new Promise(() => {});
     if (mode === "off") mode = "plain";
     stopped = true;
     const at = parts.findIndex((p) => p.st === "work");
@@ -385,7 +388,12 @@ function stop({ word, detail, head, hint, error, logFile }) {
         [head, hint, support, "Press Enter to close."].forEach((line) => print(line));
         return new Promise((resolve) => {
             const rl = require("readline").createInterface({ input: process.stdin, output: process.stdout });
-            rl.once("line", () => rl.close()).once("close", () => resolve("close"));
+            endStop = (choice) => {
+                endStop = null;
+                rl.removeAllListeners("close").close();
+                resolve(choice);
+            };
+            rl.once("line", () => endStop("close")).once("close", () => endStop("close"));
         });
     }
 
@@ -407,7 +415,10 @@ function stop({ word, detail, head, hint, error, logFile }) {
         const onKey = (data) => {
             const key = String(data);
             const choice = key === "\r" || key === "\n" ? "retry" : key === "\x1b" || key === "\x03" ? "close" : null;
-            if (!choice) return;
+            if (choice) endStop(choice);
+        };
+        endStop = (choice) => {
+            endStop = null;
             process.stdin.off("data", onKey).setRawMode(false);
             process.stdin.pause();
             write("\x1b[?25h");
@@ -416,6 +427,30 @@ function stop({ word, detail, head, hint, error, logFile }) {
         process.stdin.setRawMode(true);
         process.stdin.on("data", onKey).resume();
     });
+}
+
+/**
+ * A page load got the cheats after a stop: the stop screen goes, its wait resolves "resumed", and the start goes on
+ * from the part that failed.
+ * @returns {boolean} false when the player already chose Try again or Close; true when it went or there was none
+ */
+function resume() {
+    if (!stopped) return true;
+    if (!endStop) return false;
+    endStop("resumed");
+    stopped = false;
+    parts.forEach((p, i) => {
+        if (p.st === "fail") Object.assign(p, { st: "work", word: WORKING()[i], detail: "", dfg: undefined, time: "" });
+        if (p.st === "skip") Object.assign(p, { st: "wait", word: "Waiting", detail: "", time: "" });
+    });
+    foot = { st: "work", ms: 0 };
+    if (mode === "plain") return true;
+    history = [];
+    pinned = [];
+    holdKeys();
+    tick();
+    redraw();
+    return true;
 }
 
 /** Try again started a new copy in this window: from now on this one leaves the screen to it. */
@@ -490,6 +525,7 @@ module.exports = {
     log,
     result,
     stop,
+    resume,
     handoff,
     stylePrompt,
     setPrompt: (p) => (prompt = p),

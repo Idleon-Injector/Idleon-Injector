@@ -55,7 +55,8 @@ async function closeWithGame() {
     log.info("The game closed, so the injector closes too.");
     await settle(WRITE_WAIT_MS);
     // An update may have started during the wait: it closes and exits by itself, after starting the updater.
-    if (!updating) process.exit(0);
+    // A start that already failed (main.js's fatal error) still exits as a failure.
+    if (!updating) process.exit(process.exitCode ?? 0);
 }
 
 /** The player closed the injector (Ctrl+C, Close at a stop): exit with `code` once the tracked writes are done. */

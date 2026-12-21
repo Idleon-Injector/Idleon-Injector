@@ -24,6 +24,8 @@ const clients = new Set();
 
 let gameBridge = null;
 let monitors = null;
+// Whether the account check (#411) last found a break in the save: the sidebar marks Support while it did.
+let saveBroken = false;
 
 /**
  * Initializes the WebSocket server attached to the HTTP server
@@ -156,7 +158,18 @@ async function cheatStatesMessage() {
     ]);
     // null: unknown, for example before the cheats are injected or after the game closed.
     const hookFailures = failures && !failures.error ? failures.value : null;
-    return JSON.stringify({ type: "cheat-states", data: states, hookFailures, gameOpen: !!gameBridge });
+    return JSON.stringify({ type: "cheat-states", data: states, hookFailures, gameOpen: !!gameBridge, saveBroken });
+}
+
+/**
+ * The account check's newest answer (routes/support.js): every UI hears it when it changes.
+ * @param {boolean} broken
+ * @returns {Promise<void>}
+ */
+function setSaveBroken(broken) {
+    if (broken === saveBroken) return Promise.resolve();
+    saveBroken = broken;
+    return broadcastCheatStates();
 }
 
 /**
@@ -237,6 +250,7 @@ module.exports = {
     gameKey,
     initWebSocket,
     broadcastCheatStates,
+    setSaveBroken,
     gameClosed,
     getConnectedClients,
     closeWebSocket,

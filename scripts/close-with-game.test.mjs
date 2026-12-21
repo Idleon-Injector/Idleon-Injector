@@ -58,6 +58,14 @@ test("the game closing exits once the write on its way to disk is done", async (
     assert.deepEqual(events, ["written", "exit 0"]);
 });
 
+test("closing the game after a fatal start error still exits as a failure", async (t) => {
+    const { events, shutdown } = setup(t);
+    process.exitCode = 1;
+    t.after(() => (process.exitCode = undefined));
+    await shutdown.closeWithGame();
+    assert.deepEqual(events, ["exit 1"]);
+});
+
 test("a write that never ends keeps the injector open 5 s, no longer", async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const { events, shutdown } = setup(t);

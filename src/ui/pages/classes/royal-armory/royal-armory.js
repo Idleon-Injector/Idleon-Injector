@@ -13,7 +13,8 @@
  *   gga.RoyalG[0][s]       - Royal Statue s's level, 0 while locked (cList.Research[40]: its bonus; "4" to "7" are
  *                            statues still to come)
  *   gga.RoyalMaps[m]       - map m: a built outpost (13 values: [0-2] Barracks, Logistics, Education, [3-7] rank EXP,
- *                            [10] type, [11] slots, one digit each, [12] glorified), or [kills toward building one]
+ *                            [8] and [9] links, -1 for none, [10] type, [11] slots, one digit each, [12] glorified), or
+ *                            [kills toward building one]
  *   gga.RoyalG[6-13]       - the map units of W1 to W4, a type list and a map list each
  *   gga.RoyalG[23][n]      - Lil' Orblet Shop upgrade n's level (cList.OrbletMarket: [0] name, [3] max level, [6] line)
  */
@@ -37,7 +38,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { Said, useSaid } from "../../../components/inPlace.js";
 import { NumberInput } from "../../../components/NumberInput.js";
-import { gga, readCList, readComputed } from "../../../services/api.js";
+import { deleteGga, gga, matchesVerifiedValue, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
@@ -721,9 +722,33 @@ const OutpostsTab = ({ pending, reload }) => {
                     steps: TYPES,
                     state: type,
                     said,
+                    // The links [8] and [9] are a node (0-79) on a depot or savage and 1000 + a map on a support camp,
+                    // so they go with the type, as in the game: a depot left on 1015 stops every collection after it.
+                    // The game's support totals (DNSM RG_suppo) go too, so it counts the camps again: its only reader
+                    // (RoyalG "TotalSupports") builds them again when they're missing. A failed delete leaves the save
+                    // saved, so it isn't said.
                     write: async (value) => {
-                        await writeVerified(at(10), value);
+                        const writes = [
+                            { path: at(10), value },
+                            { path: at(8), value: -1 },
+                            { path: at(9), value: -1 },
+                        ];
+                        try {
+                            await writeManyVerified(writes).catch(async (error) => {
+                                // #191: an answer lost on its way back (no results) isn't a refusal: the pick counts
+                                // as saved when the game holds all of it.
+                                if (error.results) throw error;
+                                const now = await Promise.all(writes.map((entry) => gga(entry.path))).catch(() => {
+                                    throw error;
+                                });
+                                if (!writes.every((entry, i) => matchesVerifiedValue(entry.value, now[i]))) throw error;
+                            });
+                        } catch (error) {
+                            await deleteGga("DNSM.h.RG_suppo").catch(() => {});
+                            throw error;
+                        }
                         type.val = value;
+                        await deleteGga("DNSM.h.RG_suppo").catch(() => {});
                     },
                     onFailed: reload,
                 }),

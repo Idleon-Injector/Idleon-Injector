@@ -30,6 +30,7 @@ export async function createFakeGame(fixture = fakeGameData()) {
     const { getAutoCompleteSuggestions } = await importRepo("src/cheats/api/suggestions.js");
     const { getGgaKeys, searchGga } = await importRepo("src/cheats/api/search.js");
     const { getBundleCatalog } = await importRepo("src/cheats/helpers/bundles.js");
+    const { getGamePictures } = await importRepo("src/cheats/helpers/gamePictures.js");
     const { getHookFailures } = await importRepo("src/cheats/core/hooks.js");
     const { checkSave, readSave, takeSaveCopy } = await importRepo("src/cheats/core/saveCopy.js");
     const { runCheat } = await importRepo("src/cheats/core/registration.js");
@@ -112,6 +113,7 @@ export async function createFakeGame(fixture = fakeGameData()) {
         deleteGamePath: paths.deletePath,
         getAutoCompleteSuggestions,
         getBundleCatalog,
+        getGamePictures,
         getGgaKeys,
         searchGga,
         getHookFailures,

@@ -13,6 +13,7 @@ const page = { type: "page", url: "https://www.legendsofidleon.com/ytGl5oc/", we
 function load({ refuse = [], ingameUI = true, enableUI = true } = {}) {
     const grants = [];
     let closed = 0;
+    let launched = false;
     const cdp = Object.assign(
         async ({ target }) => {
             assert.equal(target, browserUrl, "the grant goes through the browser's own connection");
@@ -26,7 +27,7 @@ function load({ refuse = [], ingameUI = true, enableUI = true } = {}) {
                 close: async () => closed++,
             };
         },
-        { List: async () => [page] }
+        { List: async () => (launched ? [page] : []) }
     );
     const http = {
         get(url, onResponse) {
@@ -41,7 +42,7 @@ function load({ refuse = [], ingameUI = true, enableUI = true } = {}) {
         },
     };
     const { attachToTarget } = loadCommonJs("src/modules/game/gameAttachment.js", {
-        child_process: { spawn: () => ({ on() {}, unref() {} }) },
+        child_process: { spawn: () => ((launched = true), { on() {}, unref() {} }) },
         http,
         "chrome-remote-interface": cdp,
         "../config/configManager": {

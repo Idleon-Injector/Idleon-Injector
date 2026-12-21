@@ -176,6 +176,7 @@ async function startWebServer(app, webPort, wsConfig, options) {
     }
 }
 
+/** @returns {Promise<boolean>} false when the loaded page has no cheats in it */
 async function handlePageLoad(gameContext, config, app) {
     const { Runtime, context, client } = gameContext;
     log.debug("Page loaded, setting up cheats");
@@ -203,9 +204,13 @@ async function handlePageLoad(gameContext, config, app) {
     }
 
     const cheats = await initializeCheatContext(Runtime, context);
-    if (cheats === null) return;
+    if (cheats === null) return false;
 
     if (!servicesStarted) {
+        // A later load that got the cheats takes back the error of one without them: the start worked after all.
+        // Not once the player chose Try again or Close at it.
+        if (!board.resume()) return true;
+        process.exitCode = undefined;
         servicesStarted = true;
         if (cheats.ready) log.info("Cheats ready!");
         showCheats(cheats);
@@ -222,12 +227,19 @@ async function handlePageLoad(gameContext, config, app) {
             cdpPort: config.cdpPort,
         });
     }
+    return true;
 }
 
 /** What a fatal error means for the player: the failed part's word, a head, and one line on what to do. */
 function explain(error) {
     const text = String(error?.message ?? error);
     const web = target === "web";
+    if (/without the cheats/.test(text))
+        return {
+            word: "Didn't load",
+            head: "The cheats didn't get into the game",
+            hint: "Close the game, then try again.",
+        };
     if (/timeout|didn't let the injector connect|closed before|no inspectable targets|ECONNREFUSED/i.test(text))
         return {
             word: "Didn't answer",
@@ -278,8 +290,9 @@ async function handleError(error) {
         error: String(error?.message ?? error).split("\n")[0],
         logFile: relative.startsWith("..") || path.isAbsolute(relative) ? file : relative,
     });
+    // "resumed": a later page load got the cheats after all (handlePageLoad), and the start goes on.
     if (choice === "retry") await tryAgain();
-    else await exitAfterWrites(1);
+    else if (choice === "close") await exitAfterWrites(1);
 }
 
 async function main() {
@@ -326,11 +339,23 @@ async function main() {
         // gets to finish first (shutdown.js). The API's own disconnect cleanup still runs.
         client.on("disconnect", closeWithGame);
 
+        // The game's own first load can end before the reload below, without the cheats. A page that arrives after
+        // the reload was sent loads its game script through the interception, so one that loads without the cheats
+        // never gets them: that start ends in an error instead of waiting for good.
+        let reloadSent = false;
+        let reloadArrived = false;
+        Page.frameNavigated(({ frame }) => {
+            if (reloadSent && !frame.parentId) reloadArrived = true;
+        });
         log.debug("Registering page load handler");
         Page.loadEventFired(async () => {
             try {
+                const afterReload = reloadArrived;
                 const context = createCheatContext();
-                await handlePageLoad({ Runtime, Page, context, client }, config, app);
+                const hasCheats = await handlePageLoad({ Runtime, Page, context, client }, config, app);
+                if (!hasCheats && afterReload && !servicesStarted) {
+                    handleError(new Error("The game loaded without the cheats. Close the game and start again."));
+                }
             } catch (loadEventError) {
                 log.error("Page load handler failed:", loadEventError);
             }
@@ -341,6 +366,7 @@ async function main() {
         }
 
         log.debug("Reloading page to trigger injection");
+        reloadSent = true;
         await Page.reload({ ignoreCache: true });
     } catch (error) {
         handleError(error);
