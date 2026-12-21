@@ -161,3 +161,23 @@ export function copyToClipboard(text) {
         return false;
     }
 }
+
+/**
+ * One frame of a picture (frame `index` of a strip of `width`-wide frames) drawn at the canvas's size: grown by the
+ * smallest whole step that reaches it with no smoothing, then shrunk smoothly to the exact size, so the pixels stay
+ * crisp at any size. The pets and cards pages draw the game's pictures with it.
+ */
+export const paintFrame = (canvas, source, index, width, height) => {
+    const step = Math.max(1, Math.ceil(Math.max(canvas.width / width, canvas.height / height)));
+    const grown = document.createElement("canvas");
+    grown.width = width * step;
+    grown.height = height * step;
+    const grow = grown.getContext("2d");
+    grow.imageSmoothingEnabled = false;
+    grow.drawImage(source, index * width, 0, width, height, 0, 0, grown.width, grown.height);
+    const pen = canvas.getContext("2d");
+    pen.imageSmoothingEnabled = true;
+    pen.imageSmoothingQuality = "high";
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(grown, 0, 0, canvas.width, canvas.height);
+};
