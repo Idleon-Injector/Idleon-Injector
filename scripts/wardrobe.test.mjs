@@ -213,6 +213,9 @@ test("a masterclass item worn at a higher roll than the best drop is left alone,
     gga.EquipmentMap[0][1] = { h: { ...best, UQ1val: 999, Weapon_Power: 1 } };
     worn = read("preview", { loadout: "masterclass-arcane" });
     assert.deepEqual([worn.changes, worn.writes], [0, []], "a mixed roll stays");
+    // Something the best roll doesn't have at all would be lost: it stays too.
+    gga.EquipmentMap[0][1] = { h: { ...best, UQ2val: 1, Premiumified: 1 } };
+    assert.equal(read("preview", { loadout: "masterclass-arcane" }).changes, 0);
     // Every stat at or below the best, one lower: rebuilt to the best.
     gga.EquipmentMap[0][1] = { h: { ...best, UQ2val: best.UQ2val - 1 } };
     worn = read("preview", { loadout: "masterclass-arcane" });
@@ -349,6 +352,41 @@ test("compare reads the stats as worn and with the loadout on, and leaves the ga
         delete game.returns._customBlock_DamageDealed;
     }
     assert.deepEqual(snapshot(), before, "every value is put back");
+});
+
+test("compare reads the loadout's food at the stacks Equip fills, not at the 1 the plan puts on", () => {
+    reset();
+    const before = snapshot();
+    const skillStats = game.returns._customBlock_SkillStats;
+    game.returns._customBlock_SkillStats = (key) =>
+        key === "MiningEfficiency" ? gga.EquipmentQuantity[2][0] : skillStats(key);
+    const efficiency = (args) =>
+        read("compare", { loadout: savedLoadout(), ...args }).stats.find(({ label }) => label === "Mining efficiency");
+    try {
+        // Golden Kebabs (25000) make room for Golden Nomwich, which gets the same stack.
+        assert.deepEqual([efficiency().before, efficiency().after], [25000, 25000]);
+        assert.equal(efficiency({ goldenFood: { Lumi: 40000 } }).after, 40000, "the largest stack recorded");
+        assert.equal(efficiency({ parts: { food: false } }).after, 25000, "food kept as worn keeps its stack");
+    } finally {
+        game.returns._customBlock_SkillStats = skillStats;
+    }
+    assert.deepEqual(snapshot(), before, "every value is put back");
+    reset();
+});
+
+test("the crystal mob chance stops at the game's cap, as the game rolls it", () => {
+    reset();
+    const chance = (raw) => {
+        game.returns._customBlock_ArbitraryCode = (key) => ({ CrystalSpawnCAP: 0.1, CrystalSpawn: raw })[key];
+        try {
+            const { stats } = read("compare", { loadout: "rare-drops" });
+            const { before, unit } = stats.find(({ label }) => label === "Crystal mob chance");
+            return before + unit;
+        } finally {
+            delete game.returns._customBlock_ArbitraryCode;
+        }
+    };
+    assert.deepEqual([chance(0.002), chance(0.14)], ["0.2%", "10%"]);
 });
 
 test("an hour of AFK: the game's kills or resources and EXP, as worn and with the loadout on", async () => {
@@ -723,10 +761,29 @@ test("perfect equipment leaves premium, keychain and protected items alone", () 
 });
 
 test("food stacks: golden keeps the largest stack seen, other food the capacity", () => {
-    const a = wardrobeGame().gga;
-    assert.deepEqual(foodStackLimits(a, 1500, 0), { golden: 25000, regular: 1500 });
-    assert.deepEqual(foodStackLimits(a, 1500, 90000), { golden: 90000, regular: 1500 });
-    assert.throws(() => foodStackLimits(a, -1, 0), /Invalid food capacity/);
+    const { gga: a, definitions } = wardrobeGame();
+    assert.deepEqual(foodStackLimits(a, definitions, 1500, 0), { golden: 25000, regular: 1500 });
+    assert.deepEqual(foodStackLimits(a, definitions, 1500, 90000), { golden: 90000, regular: 1500 });
+    assert.throws(() => foodStackLimits(a, definitions, -1, 0), /Invalid food capacity/);
+});
+
+test("Golden Peanuts are golden food too: Equip never shrinks their stack to the carry capacity", () => {
+    reset();
+    gga.ItemDefinitionsGET.h.PeanutG = { h: { displayName: "Golden_Peanut", typeGen: "cFood", Type: "GOLDEN_FOOD" } };
+    gga.EquipmentOrder[2][0] = "PeanutG";
+    try {
+        const food = savedLoadout().food.slice();
+        food[0] = "PeanutG";
+        const plan = read("preview", { loadout: savedLoadout({ food }) });
+        assert.deepEqual(plan.sections.find(({ part }) => part === "food").quantities.slice(0, 2), [25000, 1500]);
+        assert.deepEqual(plan.foodLimits, { golden: 25000, regular: 1500 });
+        save(plan.writes);
+        const { writes } = read("food", { goldenMaximum: plan.foodLimits.golden, character: "Lumi" });
+        assert.equal(writes.find(({ path }) => path === "EquipmentQuantity[2][0]").value, 25000);
+    } finally {
+        delete gga.ItemDefinitionsGET.h.PeanutG;
+        reset();
+    }
 });
 
 test("special gear rolls: arcane by drop quality, tempest by the world it drops in", () => {
