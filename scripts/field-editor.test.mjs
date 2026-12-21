@@ -300,3 +300,53 @@ test("a value typed after a queued Enter stays in the field when the queued save
         ola[188] = before;
     }
 });
+
+// #566: a whole-number box in a row of several showed a stored 198.82 as "198.82", though it never saves decimals.
+test("a whole-number box in a table line shows a stored 198.82 as 199, saves nothing when left, and + saves 200", async () => {
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const { ValueTableRow } = await importRepo("src/ui/components/views/account/EditableFieldsRow.js");
+    const ola = game.gga.OptionsListAccount;
+    const before = [ola[500], ola[501]];
+    [ola[500], ola[501]] = [198.82, 1.5];
+    try {
+        const row = ValueTableRow({
+            name: "Thing",
+            info: "Thing",
+            fields: [
+                { key: "level", label: "Level", valueState: van.state(ola[500]), paths: ["OptionsListAccount[500]"] },
+                {
+                    key: "rate",
+                    label: "Rate",
+                    float: true,
+                    valueState: van.state(ola[501]),
+                    paths: ["OptionsListAccount[501]"],
+                },
+            ],
+            read: async () => ({ level: ola[500], rate: ola[501] }),
+        });
+        const [level, rate] = inputs(row);
+        assert.equal(shown(level), "199");
+        assert.equal(shown(rate), "1.5", "a float box keeps its decimals");
+        const start = requests.length;
+        focus(level);
+        press(row, level, "Enter");
+        leave(row, level);
+        await tick();
+        assert.deepEqual(
+            requests.slice(start).filter((entry) => entry.includes("/write")),
+            [],
+            "left as shown, nothing saves"
+        );
+        assert.equal(ola[500], 198.82);
+        elements(row)
+            .find((node) => node.nodeName === "button" && node.attributes["aria-label"] === "Raise")
+            .listeners.click({ preventDefault() {}, currentTarget: null });
+        press(row, level, "Enter");
+        await settled(row);
+        assert.deepEqual([ola[500], ola[501]], [200, 1.5]);
+        await tick();
+        assert.equal(shown(level), "200");
+    } finally {
+        [ola[500], ola[501]] = before;
+    }
+});

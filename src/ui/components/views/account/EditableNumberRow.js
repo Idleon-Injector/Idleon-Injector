@@ -106,19 +106,18 @@ export const EditableNumberRow = ({
     };
     // A real cap is what Max fills up to, so a capped row has Max; it steps aside while the cap is unknown.
     const max = maxAction ?? (cap === null ? null : { value: capNow, hidden: () => capNow() === null });
-    // A whole-number field shows the save's 198.82 as the 199 it saves; left as shown, it saves nothing.
-    const shownOf = (value) => (inputMode === "int" && Number.isFinite(value) ? Math.round(value) : (value ?? 0));
     const formatCommittedValue = (value) =>
         unset !== null && value === unset
             ? ""
             : typeof formatter === "function"
-              ? formatter(shownOf(value))
-              : String(shownOf(value));
+              ? formatter(value ?? 0)
+              : String(value ?? 0);
     const { inputValue, status, reason, undo, handlers, run, isDisabled, applyValue, focus, blur } = useNumericEditor({
         valueState,
         normalize,
         write,
         format: formatCommittedValue,
+        whole: inputMode === "int",
         disabled: () => Boolean(resolveValue(disabled)) || Boolean(resolveValue(inputDisabled)),
     });
 

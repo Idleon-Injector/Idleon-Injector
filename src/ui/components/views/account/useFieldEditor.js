@@ -6,6 +6,9 @@ import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
 import { currentPlace, reloadPlace, withAction } from "../../../services/changeLog.js";
 
 const defaultToDraft = (value) => String(value ?? 0);
+// A `whole` field shows the game's 198.82 as the 199 it would save; left as shown, it keeps 198.82.
+const draftOf = (field, value) =>
+    (field.toDraft ?? defaultToDraft)(field.whole && Number.isFinite(value) ? Math.round(value) : value);
 
 /**
  * A field still showing the value its draft was taken from (as typed back, or as its rounded display, like
@@ -14,9 +17,7 @@ const defaultToDraft = (value) => String(value ?? 0);
  */
 const isUntouched = (field, raw, stored) => {
     const text = String(raw ?? "").trim();
-    return [String(stored ?? ""), (field.toDraft ?? defaultToDraft)(stored), largeFormatter(stored ?? 0)].includes(
-        text
-    );
+    return [String(stored ?? ""), draftOf(field, stored), largeFormatter(stored ?? 0)].includes(text);
 };
 const sameValue = (a, b) => a === b || (a !== null && a !== undefined && String(a) === String(b));
 
@@ -52,7 +53,7 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
         const field = fieldByKey.get(key);
         if (!field) return;
         baseByKey.set(key, field.valueState.val);
-        const text = (field.toDraft ?? defaultToDraft)(field.valueState.val);
+        const text = draftOf(field, field.valueState.val);
         shownByKey.set(key, text);
         edited.delete(key);
         setNumberInputValue(draftStates[key], text);
@@ -185,7 +186,7 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
     fields.forEach((field) => {
         // rawVal: a row made inside a page's reactive list doesn't make that list depend on its value, or every
         // save would rebuild the list and take the row's Undo with it (Observations, #290).
-        draftStates[field.key] = van.state((field.toDraft ?? defaultToDraft)(field.valueState.rawVal));
+        draftStates[field.key] = van.state(draftOf(field, field.valueState.rawVal));
         shownByKey.set(field.key, draftStates[field.key].rawVal);
         baseByKey.set(field.key, field.valueState.rawVal);
         // A reload shows the new value, in a focused field too, unless the field is being saved or holds the
