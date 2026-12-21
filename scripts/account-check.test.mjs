@@ -1,0 +1,450 @@
+// The account check (#411) on the fake game: the real check, server and Support page. Done when the page lists what
+// the check finds ("Your save: N problems"), with Fix only on single values (NaN, Infinity, an amount's fraction, a vial
+// over 13), each fix copies the save first ("Before fix") and restoring that copy undoes it, a refused or failed fix
+// says so on its row and can be tried again, the shadowban is a quiet line that never marks the sidebar, the sidebar's
+// Support marks a broken save, and the check runs by itself once a character is in play.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { fakeGameData } from "./page-shots/fake-game-data.mjs";
+
+const require = createRequire(import.meta.url);
+// What the server tells every UI: the last answer, recorded before the routes take the function.
+const ws = require("../src/modules/server/wsServer");
+const marks = [];
+ws.setSaveBroken = (broken) => {
+    marks.push(broken);
+    return Promise.resolve();
+};
+const { createFakeApi } = await import("./page-shots/fake-api.mjs");
+const { listCopies } = require("../src/modules/saveCopies");
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "account-check-"));
+process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
+
+const fixture = fakeGameData();
+const gga = fixture.gga;
+const BROKEN = {
+    ItemQuantity: [1, 2.5, 0.4, 3],
+    FarmPlot: Array.from({ length: 37 }, () => [0, 0, 0, 0, 0, 0, 0]),
+    PlayerDATABASE: { h: { Bobby: { h: {} }, Al_ice: { h: { ItemQuantity: [1, NaN] } } } },
+};
+Object.assign(gga, { UserInfo: ["Bobby"], GetPlayersUsernames: ["Bobby", "Al_ice"], ...structuredClone(BROKEN) });
+gga.CauldronInfo[4] = [6, 20, 20, 3];
+gga.OptionsListAccount[199] = NaN;
+gga.OptionsListAccount[26] = 0;
+
+const { router, game } = await createFakeApi(fixture, { saveCopiesDir: dir });
+await loadUi(router);
+const store = (await importRepo("src/ui/state/store.js")).default;
+const { VIEWS } = await importRepo("src/ui/state/constants.js");
+store.app.activeTab = VIEWS.SUPPORT.id;
+const { Support } = await importRepo("src/ui/components/views/Support.js");
+const { restoreSaveCopy } = await importRepo("src/ui/services/api.js");
+const { checkSave } = await importRepo("src/cheats/core/saveCopy.js");
+const state = await importRepo("src/cheats/core/state.js");
+const globals = await importRepo("src/cheats/core/globals.js");
+
+const find = (node, test) => (test(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, test)));
+const classOf = (node) => String(node.attributes?.class ?? node.className ?? "");
+const byClass = (root, name) => find(root, (node) => classOf(node).split(/\s+/).includes(name));
+const text = (node) =>
+    typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
+const title = (page) => text(byClass(page, "support-check__title")[0]);
+const rows = (page) => byClass(page, "support-problem");
+// A problem's row, by the check's path (the row keeps it for tests and lumbot's eyes; it never shows).
+const rowOf = (page, path) => rows(page).find((row) => String(row.attributes["data-path"]).startsWith(path));
+// What each row says: its line, the limit under it, and its note.
+const said = (page) =>
+    rows(page).map((row) =>
+        ["account-row__bonus", "account-row__name", "account-row__note"].map((name) =>
+            text(byClass(row, name)[0] ?? "")
+        )
+    );
+const fixOf = (row) => byClass(row, "support-fix")[0];
+const headSaid = (page) => text(byClass(page, "support-check__said")[0]);
+const opened = async () => {
+    const page = Support();
+    await until(() => /^Your save: /.test(title(page)), "the check");
+    return page;
+};
+const expectedTitle = () => {
+    const n = checkSave().problems.length;
+    return `Your save: ${n ? `${n} problem${n === 1 ? "" : "s"}` : "no problems"}`;
+};
+
+test("the check offers a fix for single values only, guarded by the broken value", () => {
+    const check = checkSave();
+    const by = Object.fromEntries(check.problems.map((p) => [p.path, p]));
+    assert.deepEqual(by["ItemQuantity[1…2]"].fix, [
+        { path: "gga.ItemQuantity[1]", value: 2, expect: 2.5 },
+        { path: "gga.ItemQuantity[2]", value: 1, expect: 0.4 },
+    ]);
+    assert.deepEqual(by["CauldronInfo[4][1…2]"]?.fix, [
+        { path: "gga.CauldronInfo[4][1]", value: 13, expect: 20 },
+        { path: "gga.CauldronInfo[4][2]", value: 13, expect: 20 },
+    ]);
+    assert.equal(by["OptionsListAccount[199]"].fix[0].value, 0);
+    assert.ok(Number.isNaN(by["OptionsListAccount[199]"].fix[0].expect));
+    // Another character's value is saved only while it plays; a row's shape isn't a single value.
+    const other = by["PlayerDATABASE.h.Al_ice.h.ItemQuantity[1]"];
+    assert.deepEqual([other.fix, other.switchTo], [undefined, "Al_ice"]);
+    assert.equal(by.FarmPlot.fix, undefined);
+    assert.equal(check.inPlay, true);
+    assert.equal(check.shadowban, null);
+    // Infinity is fixed the same way, and a vial at Infinity is one problem, not two.
+    gga.CauldronInfo[4][3] = Infinity;
+    const infinite = checkSave().problems.filter((p) => p.path === "CauldronInfo[4][3]");
+    assert.deepEqual(
+        infinite.map((p) => [p.what, p.fix]),
+        [["is Infinity", [{ path: "gga.CauldronInfo[4][3]", value: 0, expect: Infinity }]]]
+    );
+    gga.CauldronInfo[4][3] = 3;
+});
+
+test("the shadowban: the flag with the reasons that still hold, nothing while unban keeps it off", () => {
+    const { cheatConfig } = state;
+    const level = gga.Lv0[0];
+    try {
+        cheatConfig.unban = false;
+        gga.OptionsListAccount[26] = 1;
+        gga.Lv0[0] = 3000;
+        assert.deepEqual(checkSave().shadowban, { why: ["Level over 2999"] });
+        gga.Lv0[0] = 10;
+        assert.deepEqual(checkSave().shadowban, { why: [] });
+        cheatConfig.unban = true;
+        assert.equal(checkSave().shadowban, null);
+        cheatConfig.unban = false;
+        gga.OptionsListAccount[26] = 0;
+        assert.equal(checkSave().shadowban, null);
+    } finally {
+        cheatConfig.unban = true;
+        gga.OptionsListAccount[26] = 0;
+        gga.Lv0[0] = level;
+    }
+});
+
+test("at character select there is no character in play", () => {
+    const scene = globals.bEngine.scene;
+    scene.name = "PlayerSelect";
+    assert.equal(checkSave().inPlay, false);
+    scene.name = "";
+    assert.equal(checkSave().inPlay, true);
+});
+
+test("the page lists each problem, with Fix only where the check offers one", async () => {
+    const page = await opened();
+    const check = checkSave();
+    assert.equal(title(page), expectedTitle());
+    assert.equal(rows(page).length, check.problems.length);
+    assert.equal(byClass(page, "support-fix").length, check.problems.filter((p) => p.fix).length);
+    assert.deepEqual(said(page), [
+        ["Vials 2 to 3 are level 20", "Vials go up to 13", ""],
+        ["Farming plots: 37 saved", "At most 36", ""],
+        ["Inventory slots 2 to 3: the amounts have fractions", "Amounts are whole numbers", ""],
+        ["Account option 199 is broken", "", ""],
+        ["Al_ice's inventory slot 2: the amount is broken", "", "Play Al_ice to fix it."],
+        ["Research, part 9: a value is broken", "", ""],
+        ["Research, part 18: a value is broken", "", ""],
+    ]);
+    for (const row of rows(page)) assert.doesNotMatch(text(row), /\[|NaN|Infinity|OptionsList/, "no code on the page");
+    const other = rowOf(page, "PlayerDATABASE");
+    assert.equal(fixOf(other), undefined);
+    assert.equal(fixOf(rowOf(page, "FarmPlot")), undefined);
+    assert.equal(marks.at(-1), true, "the sidebar marks Support");
+    // The help report reads the same check.
+    let report;
+    await router.routes.GET.get("/api/support-report")({}, { json: (value) => (report = value.text) });
+    for (const p of check.problems.filter((p) => !p.path.startsWith("PlayerDATABASE")))
+        assert.ok(report.includes(`! ${p.path}`), p.path);
+});
+
+test("one value says the game's own name for its place: the vial, the stamp, the slot and what it holds", async () => {
+    const { normalCase, cleanName } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const { itemDefs, cList } = globals;
+    const saved = structuredClone({
+        vials: [...gga.CauldronInfo[4]],
+        stamp: gga.StampLevel[0][5],
+        chest: [...gga.ChestQuantity],
+        food: [...gga.EquipmentQuantity[2]],
+        items: [...gga.ItemQuantity],
+    });
+    try {
+        gga.CauldronInfo[4][2] = 5;
+        gga.StampLevel[0][5] = null;
+        gga.ChestQuantity[0] = 1.5;
+        gga.EquipmentQuantity[2][0] = Infinity;
+        gga.ItemQuantity[2] = 3;
+        const page = await opened();
+        const line = (path) => said(page)[rows(page).indexOf(rowOf(page, path))];
+        // The game's name for an item, or none when the fake game has no definition for it.
+        const item = (code) => (itemDefs[code] && code !== "Blank" ? cleanName(itemDefs[code].h.displayName) : null);
+        const named = (place, code) => `${place}${item(code) ? ` (${item(code)})` : ""}`;
+        assert.deepEqual(line("CauldronInfo[4][1]"), [
+            `${normalCase(cList.AlchemyDescription[4][1][0])} is level 20`,
+            "Vials go up to 13",
+            "",
+        ]);
+        assert.deepEqual(line("StampLevel[0][5]"), [`${item("StampA6") ?? "Stamp 6 in Combat"} is empty`, "", ""]);
+        const chest = gga.ChestOrder[0];
+        assert.deepEqual(line("ChestQuantity[0]"), [
+            `${named("Chest slot 1", chest)}: the amount has a fraction`,
+            "Amounts are whole numbers",
+            "",
+        ]);
+        const food = gga.EquipmentOrder[2][0];
+        assert.deepEqual(line("EquipmentQuantity[2][0]"), [
+            `${named("Food slot 1", food)}: the amount is broken`,
+            "",
+            "",
+        ]);
+        const slot = gga.InventoryOrder[1];
+        assert.equal(line("ItemQuantity[1]")[0], `${named("Inventory slot 2", slot)}: the amount has a fraction`);
+        assert.ok(item(slot) || item(chest) || item(food), "at least one slot shows its item's name");
+    } finally {
+        gga.CauldronInfo[4] = saved.vials;
+        gga.StampLevel[0][5] = saved.stamp;
+        gga.ChestQuantity = saved.chest;
+        gga.EquipmentQuantity[2] = saved.food;
+        gga.ItemQuantity = saved.items;
+    }
+});
+
+test("Fix copies the save first, writes the fix, and the row goes; restoring the copy undoes it", async () => {
+    const page = await opened();
+    const before = rows(page).length;
+    await fixOf(rowOf(page, "ItemQuantity[1…2]")).listeners.click({});
+    await until(() => !rowOf(page, "ItemQuantity[1…2]"), "the row to go");
+    assert.deepEqual(gga.ItemQuantity, [1, 2, 1, 3]);
+    assert.equal(rows(page).length, before - 1);
+    assert.equal(title(page), expectedTitle());
+    assert.equal(headSaid(page), "Fixed. Undo it in History › Save copies.");
+    const copy = (await listCopies(dir)).find((entry) => entry.label?.kind === "fix");
+    assert.ok(copy, "a Before fix copy");
+    const { labelText } = await importRepo("src/ui/components/views/SaveCopies.js");
+    assert.equal(labelText(copy.label), "Before fix");
+
+    const undone = await restoreSaveCopy(copy.id, "all");
+    assert.equal(undone.ok, true);
+    assert.deepEqual(gga.ItemQuantity, [1, 2.5, 0.4, 3]);
+});
+
+test("a vial over 13 is set to 13, and NaN to 0", async () => {
+    const page = await opened();
+    await fixOf(rowOf(page, "CauldronInfo[4][1…2]")).listeners.click({});
+    await until(() => !rowOf(page, "CauldronInfo[4][1…2]"), "the vials row to go");
+    assert.deepEqual([...gga.CauldronInfo[4]], [6, 13, 13, 3]);
+    await fixOf(rowOf(page, "OptionsListAccount[199]")).listeners.click({});
+    await until(() => !rowOf(page, "OptionsListAccount[199]"), "the NaN row to go");
+    assert.equal(gga.OptionsListAccount[199], 0);
+});
+
+test("a fix the game refuses or can't land says so on its row, and the next try works and clears it", async (t) => {
+    t.mock.method(console, "error", () => {}); // the failed requests log
+    gga.OptionsListAccount[199] = NaN;
+    const page = await opened();
+    // The player switched characters after the page read the save: nothing is written.
+    gga.UserInfo[0] = "Al_ice";
+    await fixOf(rowOf(page, "OptionsListAccount[199]")).listeners.click({});
+    await until(() => /Character changed\. Refresh\./.test(text(rowOf(page, "OptionsListAccount[199]"))));
+    assert.ok(Number.isNaN(gga.OptionsListAccount[199]));
+    gga.UserInfo[0] = "Bobby";
+    await opened();
+
+    // The game's write fails.
+    const real = game.page.writeGamePaths;
+    game.page.writeGamePaths = (writes) => ({ ok: false, results: writes.map((w) => ({ path: w.path, ok: false })) });
+    const again = await opened();
+    await fixOf(rowOf(again, "OptionsListAccount[199]")).listeners.click({});
+    await until(() => /Couldn't fix\. Try again\./.test(text(rowOf(again, "OptionsListAccount[199]"))), "the failure");
+    assert.ok(Number.isNaN(gga.OptionsListAccount[199]));
+    game.page.writeGamePaths = real;
+    await fixOf(rowOf(again, "OptionsListAccount[199]")).listeners.click({});
+    await until(() => !rowOf(again, "OptionsListAccount[199]"), "the row to go");
+    assert.equal(headSaid(again), "Fixed. Undo it in History › Save copies.");
+
+    // No character in play: the game refuses.
+    gga.OptionsListAccount[199] = Infinity;
+    const third = await opened();
+    globals.bEngine.scene.name = "PlayerSelect";
+    try {
+        await fixOf(rowOf(third, "OptionsListAccount[199]")).listeners.click({});
+        await until(() => /No character in play\./.test(text(rowOf(third, "OptionsListAccount[199]"))));
+        assert.equal(gga.OptionsListAccount[199], Infinity);
+    } finally {
+        globals.bEngine.scene.name = "";
+    }
+    gga.OptionsListAccount[199] = 0;
+});
+
+test("presses while a fix runs don't start another", async () => {
+    gga.OptionsListAccount[199] = NaN;
+    const page = await opened();
+    const asked = [];
+    const real = router.routes.POST.get("/api/account-check/fix");
+    router.post("/api/account-check/fix", async (req, res) => {
+        asked.push(1);
+        return real(req, res);
+    });
+    const button = fixOf(rowOf(page, "OptionsListAccount[199]"));
+    const first = button.listeners.click({});
+    button.listeners.click({});
+    await fixOf(rowOf(page, "ItemQuantity[1…2]")).listeners.click({}); // another row's Fix waits its turn: ignored
+    await first;
+    assert.equal(asked.length, 1);
+    router.post("/api/account-check/fix", real);
+});
+
+test("a run whose ends changed since the page read isn't called fixed: it says try again and shows the new run", async (t) => {
+    t.mock.method(console, "error", () => {}); // the refused request logs
+    gga.ItemQuantity = [1, 2.5, 0.4, 3];
+    const page = await opened();
+    gga.ItemQuantity[1] = 2; // the game put the first amount right: the run is "ItemQuantity[2]" now
+    await fixOf(rowOf(page, "ItemQuantity[1…2]")).listeners.click({});
+    await until(() => /Couldn't fix\. Try again\./.test(headSaid(page)), "the failure");
+    assert.equal(gga.ItemQuantity[2], 0.4);
+    assert.ok(rowOf(page, "ItemQuantity[2]"), "the new run's row");
+    await fixOf(rowOf(page, "ItemQuantity[2]")).listeners.click({});
+    await until(() => !rowOf(page, "ItemQuantity[2]"), "the row to go");
+    assert.deepEqual(gga.ItemQuantity, [1, 2, 1, 3]);
+});
+
+test("a fix that lands but can't clear the game's totals says so; a failed fix still clears them", async (t) => {
+    t.mock.method(console, "error", () => {}); // the failed requests log
+    // OptionsListAccount[670] feeds the cached total DNSM.h.CelSkl_T.
+    gga.OptionsListAccount[670] = NaN;
+    gga.DNSM.h.CelSkl_T = 5;
+    const realWrite = game.page.writeGamePaths;
+    game.page.writeGamePaths = (writes) => ({ ok: false, results: writes.map((w) => ({ path: w.path, ok: false })) });
+    const page = await opened();
+    await fixOf(rowOf(page, "OptionsListAccount[670]")).listeners.click({});
+    await until(() => /Couldn't fix\. Try again\./.test(text(rowOf(page, "OptionsListAccount[670]"))), "the failure");
+    assert.equal("CelSkl_T" in gga.DNSM.h, false);
+    game.page.writeGamePaths = realWrite;
+
+    const realDelete = game.page.deleteGamePath;
+    game.page.deleteGamePath = () => ({ error: "No such path" });
+    try {
+        await fixOf(rowOf(page, "OptionsListAccount[670]")).listeners.click({});
+        await until(() => !rowOf(page, "OptionsListAccount[670]"), "the row to go");
+        assert.equal(gga.OptionsListAccount[670], 0);
+        assert.equal(headSaid(page), "Fixed. Totals may be off. Refresh. Undo it in History › Save copies.");
+    } finally {
+        game.page.deleteGamePath = realDelete;
+    }
+});
+
+test("news of the check from elsewhere reads the open page again", async () => {
+    const page = await opened();
+    const shown = title(page);
+    gga.OptionsListAccount[201] = NaN; // a new problem the page hasn't read yet
+    store.app.saveBroken = !store.app.saveBroken;
+    await until(() => title(page) !== shown, "the page to read again");
+    assert.equal(title(page), expectedTitle());
+    gga.OptionsListAccount[201] = 0;
+});
+
+test("a check the server can't make says so, and Check again reads it", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const real = router.routes.GET.get("/api/account-check");
+    router.get("/api/account-check", (req, res) => res.status(503).json({ error: "The game closed." }));
+    const page = Support();
+    await until(() => title(page) === "Couldn't check your save.", "the failure");
+    assert.equal(rows(page).length, 0);
+    router.get("/api/account-check", real);
+    await byClass(page, "support-check__again")[0].listeners.click({});
+    await until(() => /^Your save: /.test(title(page)), "the check");
+});
+
+test("a clean save says no problems; the shadowban alone is a quiet line and leaves the sidebar unmarked", async () => {
+    const saved = { ...structuredClone(BROKEN), ItemQuantity: [...gga.ItemQuantity] };
+    gga.ItemQuantity = [1, 2, 3, 4];
+    gga.FarmPlot = gga.FarmPlot.slice(0, 36);
+    gga.PlayerDATABASE.h.Al_ice.h.ItemQuantity = [1, 1];
+    // The fake game's own two NaNs (Research), so nothing is left.
+    const research = [gga.Research[8][29], gga.Research[17][37]];
+    gga.Research[8][29] = gga.Research[17][37] = 0;
+    assert.equal(checkSave().total, 0, JSON.stringify(checkSave().problems));
+    const page = await opened();
+    assert.equal(title(page), "Your save: no problems");
+    assert.equal(rows(page).length, 0);
+    assert.equal(marks.at(-1), false);
+
+    state.cheatConfig.unban = false;
+    gga.OptionsListAccount[26] = 8;
+    try {
+        const banned = await opened();
+        assert.equal(title(banned), "Your save: no problems");
+        assert.equal(rows(banned).length, 1);
+        assert.equal(text(rows(banned)[0]), "Shadowban is on");
+        assert.ok(classOf(rows(banned)[0]).includes("support-problem--quiet"));
+        assert.equal(marks.at(-1), false, "a shadowban alone doesn't mark the sidebar");
+    } finally {
+        state.cheatConfig.unban = true;
+        gga.OptionsListAccount[26] = 0;
+        Object.assign(gga, { FarmPlot: saved.FarmPlot, ItemQuantity: saved.ItemQuantity });
+        gga.PlayerDATABASE.h.Al_ice.h.ItemQuantity = [1, NaN];
+        [gga.Research[8][29], gga.Research[17][37]] = research;
+    }
+});
+
+test("the check runs by itself until a character is in play, then stops", async (t) => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    const { setupSupportRoutes } = require("../src/modules/server/routes/support");
+    let inPlay = false;
+    let asked = 0;
+    const gameBridge = {
+        callHelper: async () => {
+            asked++;
+            return { value: { character: "", players: [], guild: null, problems: [], total: 3, inPlay } };
+        },
+    };
+    marks.length = 0;
+    const routes = setupSupportRoutes({ get() {}, post() {} }, gameBridge, { injectorConfig: {} }, []);
+    t.after(routes.stop);
+    const tick = async () => {
+        t.mock.timers.tick(10000);
+        await new Promise((resolve) => setImmediate(resolve));
+    };
+    await tick();
+    assert.equal(asked, 1);
+    inPlay = true;
+    await tick();
+    assert.deepEqual([asked, marks.at(-1)], [2, true]);
+    await tick();
+    assert.equal(asked, 2, "no more checks once one ran in play");
+});
+
+test("the sidebar's Support carries a still dot, said to screen readers, while the save is broken", async () => {
+    globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
+    globalThis.document.addEventListener ??= () => {};
+    const { Sidebar } = await importRepo("src/ui/components/Sidebar.js");
+    const sidebar = Sidebar();
+    const dot = () => byClass(sidebar, "support-broken-dot")[0];
+    const support = byClass(sidebar, "system-support-button")[0];
+    store.app.saveBroken = false;
+    await until(() => classOf(dot()).includes("is-hidden"));
+    assert.equal(text(support), "Support");
+    store.app.saveBroken = true;
+    await until(() => !classOf(dot()).includes("is-hidden"), "the dot");
+    assert.equal(text(support), "Support: your save has problems");
+    store.app.saveBroken = false;
+});
+
+test("list nans finds Infinity too, and drop refuses Bits", async (t) => {
+    t.mock.method(console, "error", () => {}); // the refused drop logs
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    gga.OptionsListAccount[199] = Infinity;
+    const listed = runCheat("list nans", {});
+    assert.match(listed.message, /OptionsListAccount\[199\] \(Infinity\)/);
+    assert.match(listed.message, /\nResearch\[8\]\[29\]\n/, "a NaN, as before");
+    gga.OptionsListAccount[199] = 0;
+    assert.deepEqual(runCheat("drop Bits 5", {}), {
+        ok: false,
+        message: "Bits can't be dropped. They only exist in the menu.",
+    });
+});

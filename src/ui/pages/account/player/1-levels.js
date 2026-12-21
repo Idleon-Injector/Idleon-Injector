@@ -117,9 +117,9 @@ const PlayerTab = () => {
             normalize: (raw) => {
                 if (String(raw).trim() === "") return null;
                 const next = money ? parseNumber(String(raw)) : Number(raw);
-                return Number.isFinite(next) && next >= (money ? 0 : 1) && (money || Number.isSafeInteger(next))
-                    ? next
-                    : null;
+                const lowest = money ? 0 : 1;
+                if (Number.isFinite(next) && next < lowest) throw new Error(`Lowest is ${lowest}.`);
+                return Number.isFinite(next) && (money || Number.isSafeInteger(next)) ? next : null;
             },
             write: (next) => setValues(name, [[index, next]]),
             renderInfo: () =>

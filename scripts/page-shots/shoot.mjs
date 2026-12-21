@@ -48,6 +48,7 @@ const VIEW_AREAS = [
     { name: "history/changes", open: { view: "HISTORY" } },
     { name: "history/save-copies", open: { view: "SAVE_COPIES" } },
     { name: "history/config-history", open: { view: "CONFIG_HISTORY" } },
+    { name: "support", open: { view: "SUPPORT" } },
 ];
 // ponytail: the usual install paths; CHROME_PATH covers anything else.
 const BROWSERS = [
