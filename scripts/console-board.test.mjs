@@ -185,37 +185,38 @@ test("on exit the console gets its cursor back through stdout, where the old con
     assert.deepEqual(out, ["\x1b[r\x1b[0m\x1b[?25h\x1b[24;1H\n"]);
 });
 
-test("one stop screen at a time, taken back by a load that got the cheats, but not once the player chose", async (t) => {
+test("the stop screen: its text can change under the same keys, and it can ask again when Try again couldn't", async (t) => {
     const out = fakeConsole(t);
     const keys = [];
     patch(t, process.stdin, "on", (event, handler) => (keys.push(handler), process.stdin));
     const board = loadCommonJs("src/modules/cli/board.js");
     const screen = {
         word: "Didn't load",
-        head: "The cheats didn't get into the game",
-        hint: "",
+        head: "The cheats didn't load.",
+        hint: "Press Enter.",
         error: "",
         logFile: "",
     };
+    const shows = () => esc(out.splice(0).join(""));
     board.start();
+    assert.equal(board.isPlain(), false);
     board.part(0, "done");
     board.part(1, "done");
 
     const first = board.stop(screen);
-    const heads = () => out.join("").split(screen.head).length - 1;
-    const shown = heads();
-    assert.ok(shown > 0);
-    board.stop(screen); // another load without the cheats
-    assert.equal(heads(), shown, "the screen shows once");
-
-    assert.equal(board.resume(), true);
-    assert.equal(await first, "resumed");
-    out.length = 0;
-    board.part(2, "done", { word: "3 on" });
-    assert.match(out.join(""), /3 on/, "the start goes on");
-
-    const second = board.stop(screen);
+    assert.match(shows(), /The cheats didn't load\.[\s\S]*Press Enter\.[\s\S]*Try again/);
+    board.stopText(screen.head, "The game is closed.");
+    assert.match(shows(), /The cheats didn't load\.[\s\S]*The game is closed\.[\s\S]*Try again/);
+    keys.at(-1)("x");
     keys.at(-1)("\r");
-    assert.equal(await second, "retry");
-    assert.equal(board.resume(), false, "Try again already started");
+    assert.equal(await first, "retry");
+    board.stopText("Closing the game…");
+    assert.doesNotMatch(shows(), /Try again/, "no key to press while the game closes");
+
+    const second = board.stop({ ...screen, head: "The game is still open.", hint: "Close it, then press Enter." });
+    const again = shows();
+    assert.match(again, /The game is still open\.[\s\S]*Close it, then press Enter\.[\s\S]*Try again/);
+    assert.match(again, /Didn't load/, "the failed part stays");
+    keys.at(-1)("\x1b");
+    assert.equal(await second, "close");
 });

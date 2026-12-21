@@ -90,9 +90,10 @@ function startWithoutCheats(t, { enableUI = false, mocks = {} } = {}) {
         process.exitCode = undefined; // the fatal error's, which would fail this file
     });
     const logger = captureLogger();
-    const screen = { shown: 0, resumed: false, closedWithGame: false, parts: [] };
+    const screen = { shown: 0, closedWithGame: false, parts: [] };
     const page = new EventEmitter();
     const client = Object.assign(new EventEmitter(), {
+        close: async () => {},
         Runtime: {
             evaluate: async ({ expression }) => ({
                 result: { value: expression.startsWith("!!") ? !!page.cheats : { message: "ok", hookFailures: [] } },
@@ -115,7 +116,11 @@ function startWithoutCheats(t, { enableUI = false, mocks = {} } = {}) {
             getWebPort: () => 8080,
         },
         "./modules/config/setupWizard": { runSetupWizard: async () => {} },
-        "./modules/game/gameAttachment": { attachToTarget: async () => undefined },
+        "./modules/game/gameAttachment": {
+            attachToTarget: async () => undefined,
+            releaseMenuFrame() {},
+            gameIsOpen: async () => false,
+        },
         "./modules/game/cheatInjection": { setupIntercept: async () => client, createCheatContext: () => "window.x" },
         "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
         "./modules/server/apiRoutes": { setupApiRoutes() {} },
@@ -132,7 +137,8 @@ function startWithoutCheats(t, { enableUI = false, mocks = {} } = {}) {
             print() {},
             // The stop screen waits for Enter (Try again) or Esc (Close); here nobody presses either.
             stop: () => (screen.shown++, new Promise(() => {})),
-            resume: () => (screen.resumed = true),
+            stopText() {},
+            isPlain: () => false,
         },
         ...mocks,
     });
@@ -160,21 +166,19 @@ test("a start whose reloaded game has no cheats ends in an error instead of load
     assert.equal(screen.closedWithGame, false);
 });
 
-test("a later load that gets the cheats takes back the fatal error: no exit on the next key, no failed exit code", async (t) => {
-    const { page, fatal, lines, screen } = startWithoutCheats(t);
+test("the stop screen lets go of the game at once, and a second error leaves the screen as it is", async (t) => {
+    const { page, client, fatal, screen } = startWithoutCheats(t);
+    let letGo = 0;
+    client.close = async () => void letGo++;
     await until(() => page.reloaded, "the injector's reload");
     page.emit("navigated", { frame: { id: "main" } });
     page.emit("load");
-    await until(() => fatal().length === 1, "the fatal error");
-    assert.equal(process.exitCode, 1);
-
-    page.cheats = true; // the player reloads, and this time the cheats are in
-    page.emit("navigated", { frame: { id: "main" } });
-    page.emit("load");
-    await until(() => lines.some((line) => line.includes("Cheats ready!")), "the cheats");
+    await until(() => letGo === 1, "the connection to the game to close, with no key pressed");
+    page.emit("load"); // it was on its way already
+    await until(() => fatal().length === 2, "the second error in the log");
     assert.equal(screen.shown, 1);
-    assert.equal(screen.resumed, true, "the stop screen, whose Esc would exit, is gone");
-    assert.equal(process.exitCode, undefined);
+    assert.equal(letGo, 1);
+    assert.equal(process.exitCode, 1);
 });
 
 /** gameAttachment.js on the web with a debugging port that lists `list()`, and the browsers it launched. */
@@ -276,8 +280,10 @@ test("a page load that comes while the menu still starts waits to hear if it did
     );
 });
 
-test("Try again keeps the game connected until the save copy being taken is stored, and waits for a settings save", async (t) => {
+/** main.js stopped without cheats, its keys answered by `choices` in turn; `closes` says each time if the game closed. */
+function stopped(t, { choices, closes }) {
     const order = [];
+    const screens = [];
     const step = (name) => async () => {
         await new Promise((resolve) => setImmediate(resolve));
         order.push(name);
@@ -286,12 +292,21 @@ test("Try again keeps the game connected until the save copy being taken is stor
         enableUI: true,
         mocks: {
             child_process: { spawn: () => (order.push("new copy"), new EventEmitter()) },
-            "./modules/game/gameAttachment": { attachToTarget: async () => undefined, releaseMenuFrame() {} },
+            "./modules/game/gameAttachment": {
+                attachToTarget: async () => undefined,
+                releaseMenuFrame: step("menu's connection closed"),
+                gameIsOpen: async () => true,
+                closeGame: async () => {
+                    const closed = closes.shift();
+                    order.push(closed ? "game closed" : "game still open");
+                    return closed;
+                },
+            },
             "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
             "./modules/server/apiRoutes": { setupApiRoutes: () => step("save copy stored") },
             "./modules/shutdown": {
                 closeWithGame() {},
-                exitAfterWrites: async () => {},
+                exitAfterWrites: async (code) => order.push(`exit ${code}`),
                 settle: step("settings saved"),
             },
             "./modules/cli/board": {
@@ -299,14 +314,44 @@ test("Try again keeps the game connected until the save copy being taken is stor
                 platform() {},
                 part() {},
                 handoff() {},
-                stop: async () => "retry",
+                isPlain: () => false,
+                stopText() {},
+                stop: async ({ head, hint }) => (screens.push(`${head} ${hint}`), choices.shift()),
             },
         },
     });
     client.close = step("game let go");
-    await until(() => page.reloaded, "the injector's reload");
-    page.emit("navigated", { frame: { id: "main" } });
-    page.emit("load"); // no cheats: the stop screen, where the player picks Try again
+    void until(() => page.reloaded, "the injector's reload").then(() => {
+        page.emit("navigated", { frame: { id: "main" } });
+        page.emit("load"); // no cheats: the stop screen
+    });
+    return { order, screens };
+}
+
+test("Try again lets go of the game, closes it, and only then starts the new copy", async (t) => {
+    const { order, screens } = stopped(t, { choices: ["retry"], closes: [true] });
     await until(() => order.includes("new copy"), "the new copy");
-    assert.deepEqual(order, ["save copy stored", "game let go", "settings saved", "new copy"]);
+    // The save copy the game is handing over is stored before the connection closes.
+    assert.deepEqual(order, [
+        "save copy stored",
+        "game let go",
+        "menu's connection closed",
+        "game closed",
+        "settings saved",
+        "new copy",
+    ]);
+    assert.deepEqual(screens, ["The cheats didn't load. Press Enter to try again. The game restarts."]);
+});
+
+test("a game that won't close: no second one starts, the screen says so, and Enter tries once more", async (t) => {
+    const { order, screens } = stopped(t, { choices: ["retry", "retry"], closes: [false, true] });
+    await until(() => order.includes("new copy"), "the new copy");
+    assert.deepEqual(order.slice(3), ["game still open", "game closed", "settings saved", "new copy"]);
+    assert.equal(screens[1], "The game is still open. Close it, then press Enter.");
+});
+
+test("Esc at the stop screen closes the injector and leaves the game alone", async (t) => {
+    const { order } = stopped(t, { choices: ["close"], closes: [] });
+    await until(() => order.includes("exit 1"), "the exit");
+    assert.ok(!order.some((step) => /game closed|still open|new copy/.test(step)));
 });
