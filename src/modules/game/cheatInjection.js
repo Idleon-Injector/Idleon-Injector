@@ -18,7 +18,7 @@ const log = createLogger("Injection");
 
 /**
  * Set up CDP interception and inject cheats into the game
- * @param {string} hook - WebSocket URL for CDP connection
+ * @param {string|undefined} hook - the game page's WebSocket URL; none for the Steam game, whose only page is the game
  * @param {Object} config - Configuration object containing injection settings
  * @param {Array} startupCheats - Array of cheat names to run on startup
  * @param {Object} cheatConfig - Configuration for individual cheats
@@ -26,11 +26,8 @@ const log = createLogger("Injection");
  * @returns {Promise<Object>} CDP client instance
  */
 async function setupIntercept(hook, config, startupCheats, cheatConfig, cdpPort) {
-    const options = {
-        tab: hook,
-        port: cdpPort,
-    };
-    const client = await CDP(options);
+    // Without a target the library takes the browser's first tab: a menu tab listed before the game got the cheats.
+    const client = await CDP({ target: hook, port: cdpPort });
 
     const { DOM, Page, Network, Runtime, Fetch } = client;
     log.info("Setting up cheat injection");
