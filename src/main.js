@@ -401,7 +401,7 @@ async function main() {
                 const context = createCheatContext();
                 const hasCheats = await handlePageLoad({ Runtime, Page, context, client }, config, app);
                 if (!hasCheats && afterReload && !servicesStarted) {
-                    handleError(new Error("The game loaded without the cheats. Close the game and start again."));
+                    handleError(new Error("The game loaded without the cheats."));
                 }
             } catch (loadEventError) {
                 log.error("Page load handler failed:", loadEventError);

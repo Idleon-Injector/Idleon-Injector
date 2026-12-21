@@ -350,7 +350,7 @@ test("a game that won't close: no second one starts, the screen says so, and Ent
     assert.equal(screens[1], "The game is still open. Close it, then press Enter.");
 });
 
-test("Esc at the stop screen closes the injector and leaves the game alone", async (t) => {
+test("Esc at the stop screen closes the injector and starts nothing", async (t) => {
     const { order } = stopped(t, { choices: ["close"], closes: [] });
     await until(() => order.includes("exit 1"), "the exit");
     assert.ok(!order.some((step) => /game closed|still open|new copy/.test(step)));
