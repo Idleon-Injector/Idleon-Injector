@@ -210,10 +210,34 @@ export const toReach = (stats, reach) => {
 
 /** The stats a cog of `key` can be given: the board's, and with a reach its boosts, but none the game sets itself. */
 export const addableStats = (key, stats) => {
-    const { stats: allowed, gameSets = [] } = kindByKey(key);
+    // A Refresh that finds a character or a Yin part in the spot reads the old rows once more, with no kind.
+    const { stats: allowed, gameSets = [] } = kindByKey(key) ?? {};
     return ["a", "c", "d", ...(stats.h !== undefined ? BOOSTS : [])].filter(
         (stat) => !(stat in stats) && (!allowed || allowed.includes(stat)) && !gameSets.includes(stat)
     );
+};
+
+/**
+ * Why `next` can't be saved as cog `nextId` over `stats` as cog `id`, or null when it can: a reach or a new stat its kind
+ * can't have, a value the game sets, or no stat left that counts. A save checks it when its turn comes, as a save before
+ * it may have changed the cog's kind since the pick was offered. A cog the game made keeps what it has.
+ */
+export const refuseChange = (stats, id, next, nextId) => {
+    const kind = kindByKey(cogKind(nextId));
+    const newKind = kind.key !== cogKind(id);
+    if (newKind || next.h !== stats.h) {
+        if (next.h === undefined && kind.key === "Y") return "Yang cogs always reach around them.";
+        if (next.h !== undefined && !kind.reach.includes(next.h))
+            return `${kind.name} cogs can't reach like ${REACH[next.h]?.name ?? next.h}.`;
+    }
+    for (const key of statKeys(next)) {
+        if ((newKind || !(key in stats)) && kind.stats && !kind.stats.includes(key))
+            return `${kind.name} cogs can't have ${STATS[key].name}.`;
+        if (next[key] !== stats[key] && kind.gameSets?.includes(key))
+            return `The game sets a ${kind.name} cog's ${STATS[key].name}.`;
+    }
+    const counts = (all) => statKeys(all).some((key) => !STATS[key].dead);
+    return counts(stats) && !counts(next) ? "A cog keeps at least one stat." : null;
 };
 
 /** The board spots a cog's reach covers from `spot`: rows of the game's CogMatrices are [columns, rows] away. */
@@ -463,8 +487,12 @@ const CogsTab = () => {
     const movedAt = van.state(null);
     // Goes up when the open slot holds another cog: its fields are built again, and what was typed for the old cog goes.
     const cogVersion = van.state(0);
+    // Each slot's count of cogs the page has found there: it goes up when a read or a refused save finds another cog
+    // than the page showed. A save asked for one cog is never made to the next one.
+    const slotSeen = Array(TOTAL_SLOT_COUNT).fill(0);
     const cogsMoved = (index) => {
         cogVersion.val++;
+        slotSeen[index]++;
         void load();
         movedAt.val = index;
         return new Error(COGS_MOVED);
@@ -488,42 +516,43 @@ const CogsTab = () => {
      * page shows when the save's turn comes. One write of the spot's name and stats together, made only while the
      * game still holds the cog shown there; otherwise nothing is written and the board is read again.
      * Resolves to what a row's save takes: `{ warning }` says what else the change took, `{ cancelled }` nothing to do.
+     * `seen`: the slot's slotSeen when the editor was built for the cog; once another is found there, nothing is saved.
      */
-    const saveCog = (index, change) =>
+    const saveCog = (index, change, seen) =>
         inTurn(async () => {
+            if (slotSeen[index] !== seen) {
+                movedAt.val = index;
+                throw new Error(COGS_MOVED);
+            }
             const id = getSlotCogId(index);
             const stats = cogMapStats[index].rawVal;
             const { stats: next, id: nextId = id, said = "" } = change(stats, id);
             if (nextId === id && JSON.stringify(next) === JSON.stringify(stats)) return { cancelled: true };
+            const refused = refuseChange(stats, id, next, nextId);
+            if (refused) throw new Error(refused);
             const order = { path: `CogOrder[${index}]`, value: id };
             const map = { path: `CogMap[${index}].h`, value: stats };
             // A new value for one stat writes that stat alone, so its Undo puts back only it.
             const sameStats = nextId === id && Object.keys(next).join() === Object.keys(stats).join();
             const [only, ...more] = Object.keys(next).filter((key) => next[key] !== stats[key]);
-            const still = [{ ...order, undo: true }];
+            // The stats as a whole are checked too, as cogs share names.
+            const still = [{ ...order, undo: true }, map];
             movedAt.val = null;
             try {
-                // Each shown stat is checked, as cogs share names; the stats as a whole when they're written whole.
                 if (sameStats && only && !more.length)
-                    await writeVerified(`${map.path}.${only}`, next[only], {
-                        still: [
-                            ...still,
-                            ...Object.entries(stats).map(([key, held]) => ({
-                                path: `${map.path}.${key}`,
-                                value: held,
-                            })),
-                        ],
-                    });
-                else if (nextId === id) await writeVerified(map.path, next, { still: [...still, map] });
+                    await writeVerified(`${map.path}.${only}`, next[only], { still });
+                else if (nextId === id) await writeVerified(map.path, next, { still });
                 else
                     await writeManyVerified([
                         { path: order.path, value: nextId, expect: id, together: true },
                         { path: map.path, value: next, expect: stats, together: true },
                     ]);
             } catch (error) {
-                if (!error.changedSince && !error.results?.some((result) => result.error === "changed since"))
-                    throw error;
-                throw cogsMoved(index);
+                if (error.changedSince || error.results?.some((result) => result.error === "changed since"))
+                    throw cogsMoved(index);
+                // A write with no answer may have landed: the board is read again before the next save starts from it.
+                if (!error.results) await load();
+                throw error;
             }
             // The same stats with new values change in place, so a field holding a draft keeps it.
             if (statKeys(next).join() === statKeys(stats).join() && next.h === stats.h && nextId === id)
@@ -604,14 +633,14 @@ const CogsTab = () => {
                 return cloneCogMapStats(cogMapArr[cogIdx]);
             });
 
+            // Another cog: another name or other stats. New values alone are the same cog's.
+            const another = (i) =>
+                nextCogOrders[i] !== cogOrders[i].rawVal ||
+                statKeys(nextCogMapStats[i]).join() !== statKeys(cogMapStats[i].rawVal).join();
             const at = getActiveIndex();
-            if (
-                isMainSlot(at) &&
-                (nextCogOrders[at] !== cogOrders[at].rawVal ||
-                    statKeys(nextCogMapStats[at]).join() !== statKeys(cogMapStats[at].rawVal).join())
-            )
-                cogVersion.val++;
+            if (isMainSlot(at) && another(at)) cogVersion.val++;
             for (let i = 0; i < TOTAL_SLOT_COUNT; i++) {
+                if (another(i)) slotSeen[i]++;
                 slotValues[i].val = nextSlotValues[i];
                 cogOrders[i].val = nextCogOrders[i];
                 cogMapStats[i].val = nextCogMapStats[i];
@@ -882,6 +911,7 @@ const CogsTab = () => {
         // The cog this row was built for: once the slot holds another, nothing left in the row is saved.
         const version = cogVersion.rawVal;
         const gone = () => version !== cogVersion.rawVal;
+        const seen = slotSeen[index];
         const stat = STATS[key];
         const value = van.state(String(toNum(held(), 0)));
         // The field's text, or the exact value while it still shows the rounded one ("1.2M").
@@ -919,7 +949,15 @@ const CogsTab = () => {
                     write: async () => {
                         saving++;
                         try {
-                            await saveCog(index, (stats) => ({ stats: { ...stats, [key]: next } }));
+                            await saveCog(
+                                index,
+                                (stats) => {
+                                    // Taken off by a save before this one: not put back.
+                                    if (!(key in stats)) throw new Error(`${stat.name} was taken off.`);
+                                    return { stats: { ...stats, [key]: next } };
+                                },
+                                seen
+                            );
                         } finally {
                             saving--;
                         }
@@ -946,11 +984,15 @@ const CogsTab = () => {
                 title: canRemove ? "" : "A cog keeps at least one stat",
                 onclick: () =>
                     save.run(() =>
-                        saveCog(index, (stats, id) => {
-                            const next = { ...stats };
-                            delete next[key];
-                            return { stats: next, id: cogIdFor(cogKind(id), next, id) };
-                        })
+                        saveCog(
+                            index,
+                            (stats, id) => {
+                                const next = { ...stats };
+                                delete next[key];
+                                return { stats: next, id: cogIdFor(cogKind(id), next, id) };
+                            },
+                            seen
+                        )
                     ),
             },
             "Remove"
@@ -977,13 +1019,15 @@ const CogsTab = () => {
         });
     };
 
-    // A stat that can't be changed here: its value as text.
-    const fixedStatRow = (key, value, note = STATS[key]?.note ?? "") =>
+    // A stat that can't be changed here: its value as text, following each read.
+    const fixedStatRow = (index, key, note = STATS[key]?.note ?? "") =>
         CogsEditorRow({
             stat: key,
             name: STATS[key]?.name ?? key,
             meaning: note,
-            inputNode: CogsValue(`${formatNumber(toNum(value))}${STATS[key]?.percent ? "%" : ""}`),
+            inputNode: CogsValue(
+                () => `${formatNumber(toNum(cogMapStats[index].val?.[key]))}${STATS[key]?.percent ? "%" : ""}`
+            ),
         });
 
     // The open cog's stat rows, built again when its stats or kind change (reads rawVal: statsShape says when).
@@ -995,7 +1039,7 @@ const CogsTab = () => {
         const live = keys.filter((key) => !STATS[key].dead && !gameSets.includes(key));
         return keys.map((key) =>
             gameSets.includes(key)
-                ? fixedStatRow(key, stats[key], "Set by the game")
+                ? fixedStatRow(index, key, "Set by the game")
                 : renderStatRow(index, key, STATS[key].dead || live.length > 1)
         );
     };
@@ -1012,6 +1056,7 @@ const CogsTab = () => {
         const id = () => getSlotCogId(index);
         const kindKey = () => cogKind(id());
         const stats = () => cogMapStats[index].val ?? {};
+        const seen = slotSeen[index];
         const kindSave = useAutoSave({ prepare: () => ({ unchanged: true }) });
         const gemSave = useAutoSave({ prepare: () => ({ unchanged: true }) });
         const reachSave = useAutoSave({ prepare: () => ({ unchanged: true }) });
@@ -1021,7 +1066,7 @@ const CogsTab = () => {
         const pickAndSave = (which, pick, save, change) => {
             pending[which].val = pick;
             return save
-                .run(() => saveCog(index, change))
+                .run(() => saveCog(index, change, seen))
                 .finally(() => {
                     if (pending[which].val === pick) pending[which].val = null;
                 });
@@ -1074,10 +1119,14 @@ const CogsTab = () => {
                 })),
             onPick: async (key) => {
                 const outcome = await addSave.run(() =>
-                    saveCog(index, (now, nowId) => {
-                        const next = { ...now, [key]: STATS[key].percent ? 10 : 50 };
-                        return { stats: next, id: cogIdFor(cogKind(nowId), next, nowId) };
-                    })
+                    saveCog(
+                        index,
+                        (now, nowId) => {
+                            const next = { ...now, [key]: STATS[key].percent ? 10 : 50 };
+                            return { stats: next, id: cogIdFor(cogKind(nowId), next, nowId) };
+                        },
+                        seen
+                    )
                 );
                 // The new stat's field takes focus, once its row is built.
                 if (outcome.ok) setTimeout(() => statsHost.querySelector(`[data-stat="${key}"] input`)?.focus());
@@ -1124,7 +1173,12 @@ const CogsTab = () => {
                     className: "cogs-gems",
                     steps: GEMS.map((gem) => ({ value: gem, label: () => gemNames.val[gem] ?? `Gem ${gem + 1}` })),
                     picked: () => pending.gem.val ?? Number(/^CogCry([0-5])$/.exec(id())?.[1] ?? -1),
-                    onPick: (gem) => pickAndSave("gem", gem, gemSave, (now) => ({ stats: now, id: `CogCry${gem}` })),
+                    onPick: (gem) =>
+                        pickAndSave("gem", gem, gemSave, (now, nowId) => {
+                            // Made another kind by a save before this one: a gem would make it jeweled again.
+                            if (cogKind(nowId) !== "C") throw new Error("Only Jeweled cogs have a gem.");
+                            return { stats: now, id: `CogCry${gem}` };
+                        }),
                 }),
                 state: gemSave,
                 rowProps: { hidden: () => kindKey() !== "C" },
@@ -1148,7 +1202,7 @@ const CogsTab = () => {
             return [
                 ...["a", "b", "c"]
                     .filter((key) => key in stats)
-                    .map((key) => fixedStatRow(key, stats[key], "Per hour, from the character")),
+                    .map((key) => fixedStatRow(index, key, "Per hour, from the character")),
                 p(
                     { class: "cogs-note" },
                     "A character's rates come from the character. Move them in the game or with Automation."
@@ -1156,11 +1210,10 @@ const CogsTab = () => {
             ];
         const yin = String(getSlotCogId(index)).startsWith("CogZA0");
         return [
-            ...statKeys(stats).map((key) => fixedStatRow(key, stats[key])),
-            p(
-                { class: "cogs-note" },
+            ...statKeys(stats).map((key) => fixedStatRow(index, key)),
+            p({ class: "cogs-note" }, () =>
                 yin
-                    ? stats.h === "everything"
+                    ? cogMapStats[index].val?.h === "everything"
                         ? "In a whole 2×2 square, so it boosts the whole board. The game sets its reach and boosts."
                         : "Not in a whole 2×2 square, so it has no reach. The game sets its reach and boosts."
                     : "This cog can't be changed here."
