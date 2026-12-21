@@ -82,7 +82,8 @@ function checkForUpdates(currentVersion) {
 
         req.on("timeout", () => req.destroy(new Error(`no answer within ${CHECK_TIMEOUT_MS / 1000} seconds`)));
         req.on("error", (error) => {
-            log.error("Update check failed:", error.message);
+            // Offline or blocked: not something to show the player, who can't act on it (the log keeps it).
+            log.info("Update check failed:", error.message);
             resolve(null);
         });
 

@@ -28,7 +28,17 @@ const log = createLogger("Injection");
 async function setupIntercept(hook, config, startupCheats, cheatConfig, cdpPort) {
     // Without a target the library takes the browser's first tab: a menu tab listed before the game got the cheats.
     const client = await CDP({ target: hook, port: cdpPort });
+    try {
+        await intercept(client, config, startupCheats, cheatConfig);
+        return client;
+    } catch (error) {
+        // Nobody else holds this connection yet: left open, it would keep working on the game beside a Try again's.
+        client.close().catch(() => {});
+        throw error;
+    }
+}
 
+async function intercept(client, config, startupCheats, cheatConfig) {
     const { DOM, Page, Network, Runtime, Fetch } = client;
     log.info("Setting up cheat injection");
 
@@ -165,7 +175,6 @@ async function setupIntercept(hook, config, startupCheats, cheatConfig, cdpPort)
     });
 
     log.debug("Request interceptor attached");
-    return client;
 }
 
 /**
