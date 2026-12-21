@@ -17,7 +17,21 @@ const files = {
     // In the game's files but not loaded.
     "assets/data/CardsC9.png": null,
 };
+// A stand-in for the game's font 474: its letters "0" and "7" (the Normal and Eclipse skulls) on one sheet.
+const fontSheet = { buffer: { __srcImage: { label: "font474" } } };
+const fonts = {
+    474: {
+        font: {
+            _glyphs: { h: { 48: { tileID: 3 }, 55: { tileID: 9 } } },
+            _tileset: {
+                __bitmapData: { image: fontSheet },
+                __data: { 3: { x: 40, y: 5, width: 22, height: 23 }, 9: { x: 90, y: 5, width: 24, height: 20 } },
+            },
+        },
+    },
+};
 globals.registerCommonVariables({
+    "com.stencyl.Data": { get: () => ({ resources: { get: (id) => fonts[id] } }) },
     "com.stencyl.Engine": {
         engine: {
             gameAttributes: {
@@ -41,7 +55,10 @@ globalThis.document = {
         return {
             width: 0,
             height: 0,
-            getContext: () => ({ drawImage: (image, x, y) => drawn.push(`${image.label}@${x},${y}`) }),
+            getContext: () => ({
+                drawImage: (image, sx, sy, width, height, x, y) =>
+                    drawn.push(`${image.label}${sx || sy ? `[${sx},${sy}]` : ""}@${x},${y}`),
+            }),
             toDataURL(type) {
                 if (taint) throw new Error("SecurityError: tainted canvas");
                 return `data:${type};${this.width}x${this.height};${drawn.join(" ")}`;
@@ -65,6 +82,24 @@ test("cards side by side in one strip, each name's place in it, null for one the
         png: "data:image/png;31x43;Border2@0,0",
         pictures: [{ x: 0, width: 31, height: 43 }],
     });
+});
+
+test("Death Note skulls are letters 0 to 7 of the game's font, cut from its sheet; only those letters", () => {
+    assert.deepEqual(getGamePictures("skull", ["0", "3", "7"]), {
+        png: "data:image/png;46x23;font474[40,5]@0,0 font474[90,5]@22,0",
+        pictures: [
+            { x: 0, width: 22, height: 23 },
+            null, // a letter the font hasn't
+            { x: 22, width: 24, height: 20 },
+        ],
+    });
+    assert.equal(getGamePictures("skull", ["8", "A0", "_"]), null);
+    delete fonts[474];
+    try {
+        assert.equal(getGamePictures("skull", ["0"]), null, "a font the game hasn't loaded");
+    } finally {
+        fonts[474] = { font: { _glyphs: { h: {} }, _tileset: { __bitmapData: { image: fontSheet }, __data: {} } } };
+    }
 });
 
 test("only a known kind and plain names: never a path, never more than 40", () => {

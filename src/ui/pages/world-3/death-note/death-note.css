@@ -1,12 +1,174 @@
-/* Death Note: a mob's kills on all characters, as plain text in the fields' column. */
+/*
+ * Death Note: a mob's kills on all characters, as plain text in the fields' column. The totals take one width (5.53M,
+ * 117M, 204K), so the skulls before them and the arrows line up down the list.
+ */
 .dn-mob-row__total {
+    min-width: 3.6em;
     font-family: var(--font-display);
     font-size: 1rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
 
 /* The Celestial Skulls sit in their own short panel over the tabs, a step apart, so the tray speaks only for the kills. */
 .viewport .tabbed-list.dn-skulls {
     flex: none;
     margin-bottom: 12px;
+}
+
+/* A mob's picture (the shared monster picture box, account.css) before its name. */
+.viewport .dn-row--picture > .account-row__info,
+.viewport .dn-row--picture > .account-row__info > .row-opener {
+    align-items: center;
+    gap: 12px;
+}
+
+/*
+ * The skull the kills earned, the game's own picture at its own pixel size, in a fixed slot just before the kills. It is
+ * the opener of the skull pick: bare until pointed at, like an icon button. No skull yet is a quiet empty slot, a
+ * dashed outline that lifts with its row, so every row has its skull's place to press.
+ */
+.viewport .account-row__badge.dn-skull-slot,
+.viewport .account-row:hover .account-row__badge.dn-skull-slot,
+.viewport .account-row:focus-within .account-row__badge.dn-skull-slot {
+    display: flex;
+    padding: 0;
+    background: none;
+}
+
+.viewport .pick-in-place__opener.dn-skull-opener {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 10px;
+    background: none;
+}
+
+.viewport .pick-in-place__opener.dn-skull-opener:hover:not(:disabled),
+.viewport .pick-in-place__opener.dn-skull-opener[aria-expanded="true"] {
+    background: var(--c-well-hover);
+}
+
+.viewport .dn-skull-opener::after {
+    display: none;
+}
+
+.viewport .dn-skull-opener .pick-in-place__value {
+    display: flex;
+    overflow: visible;
+}
+
+.dn-skull {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+}
+
+.dn-skull__art {
+    image-rendering: pixelated;
+}
+
+.dn-skull__word {
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--c-text-muted);
+}
+
+.dn-skull.is-none::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    border: 1.5px dashed var(--c-border-strong);
+    border-radius: 5px;
+    transition: border-color var(--dur-hover) var(--ease-soft);
+}
+
+.viewport .account-row:hover .dn-skull.is-none::before,
+.viewport .account-row:focus-within .dn-skull.is-none::before,
+.pick-in-place__option:hover .dn-skull.is-none::before {
+    border-color: var(--c-text-faint);
+}
+
+/* The pick of skulls under the row (or the tray): each skull with its name and the kills it needs, in columns. */
+.viewport .pick-in-place.dn-skull-pick .pick-in-place__option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 50px;
+    padding: 6px 10px 6px 24px;
+}
+
+.viewport .pick-in-place.dn-skull-pick .dn-skull {
+    width: 28px;
+}
+
+/* In the tray the pick takes a line of its own under the tools. */
+.viewport .tabbed-list__tools .dn-skull-pick {
+    flex: 1 1 100%;
+    margin-top: 0;
+    background: var(--c-panel-dim);
+}
+
+.viewport .tabbed-list__tools .dn-all .pick-in-place__opener {
+    height: 36px;
+    border-radius: 0 10px 10px 0;
+    background: none;
+}
+
+.viewport .tabbed-list__tools .dn-all .pick-in-place__opener:hover:not(:disabled),
+.viewport .tabbed-list__tools .dn-all .pick-in-place__opener[aria-expanded="true"] {
+    background: var(--c-well-hover);
+}
+
+.viewport .tabbed-list__tools .dn-all .tabbed-list__tool-label {
+    padding: 0 2px 0 12px;
+}
+
+/* A pick that lowers the kills asks first, in the same place: the question, then the change in soft red, and Cancel. */
+.viewport .tabbed-list .row-detail.dn-ask,
+.viewport .tabbed-list .row-detail.dn-failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+}
+
+.viewport .tabbed-list .row-detail.dn-ask[hidden],
+.viewport .tabbed-list .row-detail.dn-failed[hidden] {
+    display: none;
+}
+
+.dn-ask__question {
+    flex: 1 1 14rem;
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--c-text-main);
+}
+
+.dn-ask__answers {
+    display: flex;
+    gap: 8px;
+}
+
+.viewport .tabbed-list .row-detail.dn-failed {
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--c-danger-soft-text);
+}
+
+/* Narrow, a miniboss's field drops to the line under its name: the skull stays on the picture's line, in its middle. */
+@media (max-width: 600px) {
+    .viewport .account-row--value > .account-row__badge.dn-skull-slot {
+        align-self: center;
+        padding: 0;
+    }
 }
