@@ -1115,10 +1115,11 @@
 }
 
 /* Under 1024px a table's lines fold as above, but the column names are said once, in the list's head (folded the same
-   way, two to a line), not over every value. Lines without a head over them (a page's Settings) keep their names. */
+   way, two to a line), not over every value. Lines without a head over them (a page's Settings) keep their names, and so
+   does a field the head names differently (value-cell--named: the Gem shop's "Per day" under "Amount"). */
 @media (max-width: 1023px) {
-    .viewport .tabbed-list .value-head ~ .value-row .value-cell__label,
-    .viewport .tabbed-list .value-head ~ * .value-row .value-cell__label {
+    .viewport .tabbed-list .value-head ~ .value-row .value-cell:not(.value-cell--named) .value-cell__label,
+    .viewport .tabbed-list .value-head ~ * .value-row .value-cell:not(.value-cell--named) .value-cell__label {
         position: absolute;
         width: 1px;
         height: 1px;
