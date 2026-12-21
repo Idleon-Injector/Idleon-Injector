@@ -382,6 +382,35 @@ test("Hat Rack: with more hats than a strip holds, pictures are asked 40 at a ti
     }
 });
 
+test("Hat Rack: pictures another page is still loading are waited for, so the rows get their boxes", async () => {
+    const { art, loadArt } = await importRepo("src/ui/services/gamePictures.js");
+    setRack([], []);
+    const { asked, restore } = askGame({ pictures: true });
+    const realFetch = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    globalThis.fetch = async (url, options) => {
+        if (String(url).includes("/game/pictures")) await gate;
+        return realFetch(url, options);
+    };
+    try {
+        for (const [id] of PREMIUM_HATS) art.delete(`item:${id}`);
+        const elsewhere = loadArt(
+            "item",
+            PREMIUM_HATS.map(([id]) => id)
+        );
+        const opened = openPage(HAT_RACK, (r) => rackRows(r).filter(shownHatBox).length === 11);
+        setTimeout(release, 50);
+        await opened;
+        await elsewhere;
+        assert.equal(asked.length, 1, "asked once, by the other page");
+    } finally {
+        release();
+        globalThis.fetch = realFetch;
+        restore();
+    }
+});
+
 const SMITHY = "src/ui/pages/world-3/armor-smithy/armor-smithy.js";
 const smithyRows = (root) => byClass(root, "smithy-row");
 const smithyRowFor = (root, setKey) => smithyRows(root).find((row) => row.attributes["data-set"] === setKey);

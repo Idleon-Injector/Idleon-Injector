@@ -18,23 +18,39 @@ export const art = new Map();
 /** Ticks as pictures come in, so the rows paint them. */
 export const artReady = van.state(0);
 
-/** Asks the game for the pictures not asked yet, STRIP at a time; each strip shows as soon as it's in. */
+// The strip each picture on its way comes in, so a page that needs one another page asked for waits for it too.
+const onTheirWay = new Map();
+
+const loadStrip = async (kind, batch) => {
+    const strip = await fetchGamePictures(kind, batch).catch(() => null);
+    let image = null;
+    if (strip?.png) {
+        image = new Image();
+        image.src = strip.png;
+        await image.decode().catch(() => (image = null));
+    }
+    batch.forEach((name, i) => {
+        const place = image && strip.pictures?.[i];
+        art.set(`${kind}:${name}`, place ? { image, ...place } : null);
+        onTheirWay.delete(`${kind}:${name}`);
+    });
+    artReady.val++;
+};
+
+/**
+ * Asks the game for the pictures not asked yet, STRIP at a time; each strip shows as soon as it's in. Done once every
+ * picture in `names` is in, the ones asked before too.
+ */
 export const loadArt = async (kind, names) => {
     const wanted = [...new Set(names)].filter((name) => !art.has(`${kind}:${name}`));
-    wanted.forEach((name) => art.set(`${kind}:${name}`, undefined));
+    let strip = Promise.resolve();
     for (let at = 0; at < wanted.length; at += STRIP) {
         const batch = wanted.slice(at, at + STRIP);
-        const strip = await fetchGamePictures(kind, batch).catch(() => null);
-        let image = null;
-        if (strip?.png) {
-            image = new Image();
-            image.src = strip.png;
-            await image.decode().catch(() => (image = null));
+        strip = strip.then(() => loadStrip(kind, batch));
+        for (const name of batch) {
+            art.set(`${kind}:${name}`, undefined);
+            onTheirWay.set(`${kind}:${name}`, strip);
         }
-        batch.forEach((name, i) => {
-            const place = image && strip.pictures?.[i];
-            art.set(`${kind}:${name}`, place ? { image, ...place } : null);
-        });
-        artReady.val++;
     }
+    await Promise.all(names.map((name) => onTheirWay.get(`${kind}:${name}`)));
 };
