@@ -44,7 +44,7 @@ import {
 import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { announce } from "../../../components/inPlace.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
-import { captureGesture } from "../../../services/changeLog.js";
+import { captureGesture, labelOf, withAction } from "../../../services/changeLog.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -140,6 +140,10 @@ const skullOf = (kills, steps) => steps.filter((step) => kills >= step).length -
 const NONE = "none";
 const idOf = (skull) => (skull < 0 ? NONE : String(skull));
 const killsFor = (id, steps) => (id === NONE ? 0 : steps[Number(id)]);
+// The game keeps counting after the page read it: a skull the page took for a raise lowers a mob the game has now
+// counted past it. Such a save writes nothing and answers LOWERS, the row shows the new kills, and the pick asks.
+const countedPast = ({ now, shown, target }) => now > target && now > shown;
+const LOWERS = { cancelled: true, lowers: true };
 
 // The skulls' pictures from the running game, each painted once at its own size, crisp at any screen scale; null
 // without them (no game, or a picture the game won't hand over): then a skull shows its name.
@@ -238,8 +242,8 @@ const skullOptions = (steps) => [
 
 /**
  * The skull a row's kills earned, as the opener of a pick of the skulls, which opens in place under the row. Picking
- * one sets the kills to its step (`save(kills)`); one that lowers them asks first, in the same place, and only its
- * answer saves. The skull already earned changes nothing. `panel` and `question` go under the row.
+ * one sets the kills to its step (`save(kills, asked)`); one that lowers them asks first, in the same place, and only its
+ * answer saves (`asked`). The skull already earned changes nothing. `panel` and `question` go under the row.
  */
 const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
     const skull = () => skullOf(kills(), steps());
@@ -247,7 +251,22 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
     const ask = (question, run) => {
         asking.val = { question, run };
         announce(question);
-        requestAnimationFrame(() => yes.focus({ preventScroll: true }));
+        // A pick leaves focus on the opener; a question that comes after a save's read leaves a player who moved on alone.
+        requestAnimationFrame(() => document.activeElement === pick.opener && yes.focus({ preventScroll: true }));
+    };
+    let picks = 0;
+    const choose = async (id) => {
+        const thisPick = ++picks;
+        asking.val = null;
+        if (id === idOf(skull())) return undefined;
+        const target = killsFor(id, steps());
+        // The answer saves as the pick did: a pick from a list, which offers no row Undo (#81).
+        const asPick = captureGesture();
+        if (target < kills())
+            return ask(`Lower ${name} to ${formatNumber(target)} kills?`, () => asPick(() => save(target, true)));
+        const outcome = await save(target, false);
+        if (outcome?.result?.lowers && thisPick === picks) return asPick(() => choose(id));
+        return outcome;
     };
     const answer = (yesPicked) => {
         const asked = asking.val;
@@ -262,15 +281,7 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
         label: () => (skull() < 0 ? "None" : SKULL_NAMES[skull()]),
         options: () => skullOptions(steps()),
         picked: () => idOf(skull()),
-        onPick: (id) => {
-            asking.val = null;
-            if (id === idOf(skull())) return undefined;
-            const target = killsFor(id, steps());
-            if (target >= kills()) return save(target);
-            // The answer saves as the pick did: a pick from a list, which offers no row Undo (#81).
-            const asPick = captureGesture();
-            return ask(`Lower ${name} to ${formatNumber(target)} kills?`, () => asPick(() => save(target)));
-        },
+        onPick: choose,
         disabled,
         openerClass: "dn-skull-opener",
         panelClass: "row-detail pick-in-place--columns dn-skull-pick",
@@ -340,7 +351,8 @@ const KillCountRow = ({
         },
     });
 
-const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob }) =>
+// Its save takes its turn with the skulls' (`queue`), so neither writes over the other.
+const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue }) =>
     KillCountRow({
         killState,
         rowClass: "dn-player-row",
@@ -359,16 +371,19 @@ const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob }) =>
             const newKillsLeft = mob.required - nextKills;
             const dbPath = playerDbKillsLeftPath(playerName, mob.mapIndex);
 
-            // Who is in play now, not when the page read the game: the live kills belong to that character. The game
-            // checks again as it writes, so a switch meanwhile refuses the save instead of changing another's kills.
-            if ((await readCharacterInPlay()) === playerName) {
-                await writeManyVerified([{ path: liveKillsLeftPath(mob.mapIndex), value: newKillsLeft }], {
-                    character: playerName,
-                });
-            }
+            return queue(async () => {
+                const inSave = captureGesture();
+                // Who is in play now, not when the page read the game: the live kills belong to that character. The
+                // game checks again as it writes, so a switch meanwhile refuses the save instead of changing another's
+                // kills.
+                if ((await readCharacterInPlay()) === playerName) {
+                    const live = [{ path: liveKillsLeftPath(mob.mapIndex), value: newKillsLeft }];
+                    await inSave(() => writeManyVerified(live, { character: playerName }));
+                }
 
-            await writeVerified(dbPath, newKillsLeft);
-            return nextKills;
+                await inSave(() => writeVerified(dbPath, newKillsLeft));
+                return nextKills;
+            });
         },
         onWriteError: (error, nextKills) => {
             console.error("[DeathNote][World SET] write failed", {
@@ -384,7 +399,7 @@ const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob }) =>
 
 // A mob and its kills on all characters; its name opens each character's kills in place, under the row. Its skull sets
 // the kills on all of them at once (`setTotal`), said on the row.
-const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, steps, setTotal }) => {
+const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, steps, setTotal, queue }) => {
     const playerNames = Object.keys(mob.perCharacterKills);
     const totalKills = () => playerNames.reduce((sum, name) => sum + toInt(getKillState(mob.mobId, name).val), 0);
     const playerRows = playerNames.map((name) =>
@@ -393,6 +408,7 @@ const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, ste
             killState: getKillState(mob.mobId, name),
             isCurrentPlayer: name === currentPlayer,
             mob,
+            queue,
         })
     );
     // Saving… and ✓ beside the total; a failure is said under the row instead, where it stays until the next try, so
@@ -404,9 +420,13 @@ const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, ste
         },
     };
     const failure = van.state("");
-    const save = async (target) => {
+    let tries = 0;
+    const save = async (target, asked) => {
+        const thisTry = ++tries;
         failure.val = "";
-        const result = await saving.run(() => setTotal([{ mob, names: playerNames, target }]));
+        const result = await saving.run(() => setTotal([{ mob, names: playerNames, target, asked }]));
+        // A newer pick says how it went; an older one's failure would stay under its ✓.
+        if (thisTry !== tries) return result;
         // As a sentence, as the tray says its tools' failures ("Game kept old value.").
         const why = result.error ? saveFailureReason(result.error) : "";
         if (why) failure.val = `${why.charAt(0).toUpperCase()}${why.slice(1)}${/[.!?]$/.test(why) ? "" : "."}`;
@@ -443,18 +463,23 @@ const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, ste
         div({ class: "row-detail dn-failed", role: "status", hidden: () => !failure.val }, () => failure.val),
         div({ class: "row-detail", hidden: () => !isOpen() }, ...playerRows)
     );
-    return { row, kills: totalKills, save: (target) => save(target), names: playerNames };
+    return { row, kills: totalKills, names: playerNames };
 };
 
 const MinibossRow = ({ mob, killState, picture }) => {
     const path = `Ninja[105][${mob.mobIndex}]`;
     // The skull's pick saves through the row's own field save, so the row says it (saving…, ✓, or why not).
     let applyValue = null;
+    // The kills of a pick that wasn't asked about, until its save starts (LOWERS).
+    let raiseTo = null;
     const skull = SkullPick({
         name: mob.mobName,
         steps: () => MINIBOSS_SKULLS,
         kills: () => toInt(killState.val),
-        save: (target) => applyValue(target),
+        save: (target, asked) => {
+            raiseTo = asked ? null : target;
+            return applyValue(target);
+        },
     });
     const row = KillCountRow({
         killState,
@@ -467,7 +492,18 @@ const MinibossRow = ({ mob, killState, picture }) => {
             return null;
         },
         setAll: { path },
-        write: (nextKills) => writeVerified(path, nextKills),
+        write: async (nextKills) => {
+            const inSave = captureGesture();
+            if (raiseTo === nextKills) {
+                raiseTo = null;
+                const now = toInt(await gga(path));
+                if (countedPast({ now, shown: toInt(killState.val), target: nextKills })) {
+                    killState.val = now;
+                    return LOWERS;
+                }
+            }
+            return inSave(() => writeVerified(path, nextKills));
+        },
     });
     if (picture) {
         row.addEventListener("mouseenter", picture.play);
@@ -676,7 +712,9 @@ const DeathNoteTab = () => {
 
     const getKillState = (mobId, playerName) => getOrCreateState(killStates, `${mobId}:${playerName}`);
 
-    // Each character's kills of a world's mob as the game holds them now: the live copy for the one in play.
+    // Each character's kills of a world's mob as the game holds them now: the live copy for the one in play. Null for a
+    // character whose save has no such map (it counts 0, as load does), which a skull leaves out: there is no place to
+    // write its kills.
     const readKills = async (plans, inPlay) => {
         const paths = plans.flatMap(({ mob, names }) =>
             names.map((name) =>
@@ -684,42 +722,66 @@ const DeathNoteTab = () => {
             )
         );
         const reads = await readGgaMany(paths);
-        if (reads.some((read) => !read.ok)) throw new Error("Couldn't read the kills. Try again.");
+        if (reads.every((read) => !read.ok)) throw new Error("Couldn't read the kills. Try again.");
         let at = 0;
-        return plans.map(({ mob, names }) => names.map(() => mob.required - toInt(reads[at++].value ?? mob.required)));
+        return plans.map(({ mob, names }) =>
+            names.map(() => {
+                const { ok, value } = reads[at++];
+                return ok ? mob.required - toInt(value ?? mob.required) : null;
+            })
+        );
     };
+    const showKills = (plans, kills) =>
+        plans.forEach(({ mob, names }, p) =>
+            names.forEach((name, c) => {
+                if (kills[p][c] !== null) getKillState(mob.mobId, name).val = kills[p][c];
+            })
+        );
+    const sum = (kills) => kills.reduce((a, b) => a + b, 0);
     /**
-     * World mobs' kills set so each one's total is its `target` (plans: `{ mob, names, target }`), spread over its
+     * World mobs' kills set so each one's total is its `target` (plans: `{ mob, names, target, asked }`), spread over its
      * characters (spreadKills), from what the game holds as the write starts. One write, only while the same character
-     * is in play; afterwards, worked or not, the rows show what the game holds.
+     * is in play; afterwards, worked or not, the rows show what the game holds. A mob the game has counted past its
+     * target since the page read it, and the player wasn't `asked` to lower, stops all of it (LOWERS).
      */
     const setTotals = (plans) =>
         // An All to with nothing left to change (every mob without a map) writes nothing.
         !plans.length
             ? Promise.resolve({ cancelled: true })
             : queue(async () => {
+                  const inSave = captureGesture();
                   const inPlay = await readCharacterInPlay();
                   const before = await readKills(plans, inPlay);
+                  const lowers = plans.some(({ mob, names, target, asked }, p) => {
+                      const shown = sum(names.map((name) => toInt(getKillState(mob.mobId, name).val)));
+                      return !asked && countedPast({ now: sum(before[p]), shown, target });
+                  });
+                  if (lowers) {
+                      showKills(plans, before);
+                      return LOWERS;
+                  }
                   const writes = [];
                   plans.forEach(({ mob, names, target }, p) => {
-                      const next = spreadKills(before[p], target);
+                      const next = spreadKills(
+                          before[p].filter((kills) => kills !== null),
+                          target
+                      );
                       names.forEach((name, c) => {
-                          if (next[c] === before[p][c]) return;
-                          const left = mob.required - next[c];
+                          if (before[p][c] === null) return;
+                          const kills = next.shift();
+                          if (kills === before[p][c]) return;
+                          const left = mob.required - kills;
                           if (name === inPlay) writes.push({ path: liveKillsLeftPath(mob.mapIndex), value: left });
                           writes.push({ path: playerDbKillsLeftPath(name, mob.mapIndex), value: left });
                       });
                   });
                   try {
-                      await writeManyVerified(writes, { character: inPlay });
+                      await inSave(() => writeManyVerified(writes, { character: inPlay }));
                   } finally {
                       const now = await readCharacterInPlay()
                           .then((player) => readKills(plans, player))
                           .catch(() => null);
-                      if (now)
-                          plans.forEach(({ mob, names }, p) =>
-                              names.forEach((name, c) => (getKillState(mob.mobId, name).val = now[p][c]))
-                          );
+                      if (now) showKills(plans, now);
                   }
                   return writes.length ? true : { cancelled: true };
               });
@@ -753,6 +815,7 @@ const DeathNoteTab = () => {
                           picture: picture(mob),
                           steps: worldSteps,
                           setTotal: setTotals,
+                          queue,
                       }),
                   }));
         paneStore.listNode.replaceChildren(...paneStore.lines.map((line) => line.row));
@@ -865,6 +928,31 @@ const DeathNoteTab = () => {
         tabId === "miniboss" ? `miniboss${n === 1 ? "" : "es"}` : `mob${n === 1 ? "" : "s"}`;
     const bulk = useWriteStatus({ errorMs: 0 });
 
+    // Minibosses' kills set to `target`, as setTotals does the world mobs': `asked` are the ones the player was asked to
+    // lower.
+    const setMinibosses = async (todo, target, asked) => {
+        const inSave = captureGesture();
+        const shown = todo.map((line) => line.kills());
+        const reads = todo.length ? await readGgaMany(todo.map((line) => line.path)) : [];
+        const past = todo.filter(
+            (line, i) =>
+                reads[i].ok &&
+                !asked.includes(line) &&
+                line.kills() === shown[i] && // a row saved since says its own
+                countedPast({ now: toInt(reads[i].value), shown: shown[i], target })
+        );
+        past.forEach((line) => (line.killState.val = toInt(reads[todo.indexOf(line)].value)));
+        if (past.length) return LOWERS;
+        return inSave(() =>
+            runBulkSet({
+                entries: todo,
+                getTargetValue: () => target,
+                getValueState: (line) => line.killState,
+                getPath: (line) => line.path,
+            })
+        );
+    };
+
     /**
      * All to: every mob on the open tab to one skull, picked from the same skulls as a row's. A mob already on it keeps
      * its kills; one above it asks first, in the tray, and goes down to the skull's step.
@@ -883,35 +971,41 @@ const DeathNoteTab = () => {
             const target = killsFor(id, steps);
             const changing = () => linesOn(tab).filter((line) => idOf(skullOf(line.kills(), steps)) !== id);
             const lowered = () => changing().filter((line) => line.kills() > target);
-            const press = async () => {
+            const save = async (asked) => {
                 const result = await bulk.run(() => {
                     const todo = changing();
                     return tab === "miniboss"
-                        ? runBulkSet({
-                              entries: todo,
-                              getTargetValue: () => target,
-                              getValueState: (line) => line.killState,
-                              getPath: (line) => line.path,
-                          })
+                        ? setMinibosses(todo, target, asked)
                         : setTotals(
                               todo
                                   .filter((line) => writable(line.mob) && line.names.length)
-                                  .map((line) => ({ mob: line.mob, names: line.names, target }))
+                                  .map((line) => ({
+                                      mob: line.mob,
+                                      names: line.names,
+                                      target,
+                                      asked: asked.includes(line),
+                                  }))
                           );
                 });
+                // Asked now with the game's kills; on another tab by then, nothing changed and nothing is asked.
+                if (result.result?.lowers) return tab === activeId.val ? askOrRun(id) : result;
                 // A failure is said on the tray's line (and read out) by the tray itself.
                 if (result.ok || result.cancelled) announce("All to: done");
                 return result;
             };
+            // The change is the opener's, asked first or not: its Undo all comes up beside it, and its next try takes
+            // its failure away.
+            const press = (asked) =>
+                withAction({ label: labelOf(pick.opener), anchor: pick.opener }, () => save(asked));
             const n = lowered().length;
-            if (!n) return press();
+            if (!n) return press([]);
             return ask({
                 question: `Lower ${n} ${wordOn(tab)(n)} to ${formatNumber(target)} kills?`,
                 confirmLabel: n === 1 ? "Lower it" : "Lower them",
                 from: pick.opener,
                 lowers: () => lowered().map((line) => line.row),
                 again: () => askOrRun(id),
-                onConfirm: press,
+                onConfirm: () => press(lowered()),
             });
         };
         const pick = PickInPlace({

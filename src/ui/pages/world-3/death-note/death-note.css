@@ -37,6 +37,20 @@
     background: none;
 }
 
+/*
+ * The skull is a button, so unlike a row's state word it never steps aside for the save's words or Undo: they lie to its
+ * left instead.
+ */
+.viewport .account-row > .account-row__badge.dn-skull-slot {
+    visibility: visible;
+    animation: none;
+}
+
+.viewport .dn-skull-slot + .account-row__controls .save-state__label,
+.viewport .dn-skull-slot + .account-row__controls .save-state__undo {
+    right: calc(100% + 52px);
+}
+
 .viewport .pick-in-place__opener.dn-skull-opener {
     justify-content: center;
     width: 36px;
@@ -174,5 +188,24 @@
     .viewport .account-row--value > .account-row__badge.dn-skull-slot {
         align-self: center;
         padding: 0;
+    }
+
+    /* Its save's words and Undo go to the end of the field's line, as the skull keeps the end of the name's. */
+    .viewport .account-row--value > .dn-skull-slot + .account-row__controls .save-state {
+        position: relative;
+        top: auto;
+        right: auto;
+        order: 1;
+        margin-left: auto;
+        transform: none;
+    }
+
+    .viewport .account-row--value > .dn-skull-slot + .account-row__controls .save-state__label,
+    .viewport .account-row--value > .dn-skull-slot + .account-row__controls .save-state__undo {
+        right: calc(100% + 2px);
+    }
+
+    .viewport .account-row--value > .dn-skull-slot + .account-row__controls .save-state__label {
+        max-width: 12ch;
     }
 }
