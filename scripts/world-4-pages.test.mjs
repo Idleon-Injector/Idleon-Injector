@@ -429,6 +429,20 @@ test("Tome: Set all with a number a record can't hold writes no record, and the 
     assert.match(trayLine(root), /^.+ can't be 0\.$/);
 });
 
+test("Tome: 0 on a 1 / x record says it can't be 0 and writes nothing", async () => {
+    const before = gga.OptionsListAccount[202];
+    const root = await openPage("src/ui/pages/world-4/tome/tome.js");
+    const row = rowNamed(root, "Average kills for a Crystal Spawn");
+    const field = byTag(row, "input")[0];
+    field.listeners.focus?.({ target: field });
+    field.value = "0";
+    field.listeners.input({ target: field });
+    row.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
+    await until(() => text(byClass(row, "save-state__label")[0]) !== "", "the row's reason");
+    assert.equal(text(byClass(row, "save-state__label")[0]), "Can't be 0.");
+    assert.equal(gga.OptionsListAccount[202], before, "nothing written");
+});
+
 // #247: record 94 is Round(Min(12, x) + 1), so it shows 1 to 13; Set all wrote 12 for 20 and the row kept 20.
 const MEMORY = "Best Pure Memory Round Reached";
 const fieldOf = (row) => byTag(row, "input")[0];

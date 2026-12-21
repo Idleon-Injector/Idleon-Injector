@@ -1102,6 +1102,54 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
     }
 });
 
+test("levels: 0 in Main level says its lowest is 1 and saves nothing", async () => {
+    const root = await openPage("src/ui/pages/account/player/1-levels.js");
+    const main = byClass(root, "account-row").find(
+        (node) => text(byClass(node, "account-row__name")[0]) === "Main level"
+    );
+    const before = gga.Lv0[0];
+    const input = field(main);
+    input.value = "0";
+    input.listeners.input({ target: input });
+    main.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    await until(() => words(main) !== "", "the row's reason");
+    assert.equal(words(main), "Lowest is 1.");
+    assert.equal(gga.Lv0[0], before, "nothing saved");
+});
+
+// The save tests found 198.82 in a whole-number field: it showed what it never saves.
+test("levels: a whole-number field shows the stored 198.82 as 199, saves nothing when left, and + saves 200", async () => {
+    const before = gga.Lv0[2];
+    gga.Lv0[2] = 198.82;
+    try {
+        const root = await openPage("src/ui/pages/account/player/1-levels.js");
+        const mining = byClass(root, "account-row").find(
+            (node) => text(byClass(node, "account-row__name")[0]) === "Mining level"
+        );
+        const input = field(mining);
+        assert.equal(input.attributes.value, "199");
+        const start = requests.length;
+        mining.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        mining.listeners.focusout({ target: input, currentTarget: mining, relatedTarget: null });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert.deepEqual(
+            requests.slice(start).filter((entry) => entry.includes("/write")),
+            [],
+            "left as shown, nothing saves"
+        );
+        assert.equal(gga.Lv0[2], 198.82);
+        elements(mining)
+            .find((node) => node.nodeName === "button" && node.attributes["aria-label"] === "Raise")
+            .listeners.click({ preventDefault() {}, currentTarget: null });
+        mining.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        await until(() => /save-state--(success|error)/.test(saveState(mining)), "the + to save");
+        assert.equal(gga.Lv0[2], 200);
+        assert.equal(input.attributes.value, "200");
+    } finally {
+        gga.Lv0[2] = before;
+    }
+});
+
 test("levels: fields stay enabled while a save runs, and a second field's save waits its turn", async () => {
     const root = await openPage("src/ui/pages/account/player/1-levels.js");
     const row = (label) =>
