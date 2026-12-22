@@ -21,6 +21,12 @@ const nameOf = (id) => cList.MapDispName[id].replace(/_/g, " ");
 const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const whose = (names, all) => (all ? `all ${count(names.length, "character")}` : names[0]);
 
+// The places the game keeps shut until enough characters have them open.
+const stillShut = (waiting) =>
+    waiting
+        .map(({ id, need, have }) => ` ${nameOf(id)} stays shut until ${need} characters have it open, ${have} so far.`)
+        .join("");
+
 // [command, what it does, its number, an example, the change, its word for one place]
 const CHANGES = [
     ["open", "Open one place", "place", 57, openPlace, "opened"],
@@ -43,12 +49,14 @@ defineCheat({
             fn: ([, id, ...character]) => {
                 if (!id) throw new Error(`Say which ${unit}, like map ${name} ${example}`);
                 const who = character.join(" ") || undefined;
-                const { characters, places, cleared } = change(Number(id), who);
+                const { characters, places, cleared, waiting } = change(Number(id), who);
                 const of = whose(characters, who === EVERYONE);
+                const waits = done === "opened" ? stillShut(waiting) : "";
+                if (!places.length && waits) return `Nothing to change for ${of}.${waits}`;
                 if (!places.length) return `Nothing to change for ${of}: already ${done === "opened" ? "open" : done}.`;
                 const which = places.length === 1 ? nameOf(places[0]) : count(places.length, "place");
                 const lost = cleared ? ` ${count(cleared, "Death Note kill")} cleared.` : "";
-                return `${which} ${done} for ${of}.${lost} map undo puts it back.`;
+                return `${which} ${done} for ${of}.${lost}${waits} map undo puts it back.`;
             },
         })),
         {

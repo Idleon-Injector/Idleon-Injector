@@ -147,9 +147,11 @@ test("a town opens by the portal of the town before it, not by the free one back
 test("a portal that wants more characters stays shut until enough have it", async (t) => {
     const shut = { 255: [400000] };
     account(t, { kills: { [ME]: shut, [SECOND]: shut, [THIRD]: shut } });
-    await run("map open 256");
+    const stays = "Bamboo Laboredge stays shut until 2 characters have it open, 1 so far.";
+    assert.equal(await run("map open 256"), `Bamboo Laboredge opened for ${ME}. ${stays} map undo puts it back.`);
+    assert.equal(await run("map open 256"), `Nothing to change for ${ME}. ${stays}`);
     assert.deepEqual([place(256).many, place(256).characters[ME].open], [{ need: 2, have: 1 }, false]);
-    await run(`map open 256 ${SECOND}`);
+    assert.equal(await run(`map open 256 ${SECOND}`), `Bamboo Laboredge opened for ${SECOND}. map undo puts it back.`);
     assert.deepEqual([place(256).many, place(256).characters[ME].open], [{ need: 2, have: 2 }, true]);
     assert.equal(place(256).characters[THIRD].open, false);
 });
@@ -222,6 +224,27 @@ test("a whole world for every character, its own town with it, and undo to the e
     assert.equal(listOf(ME)[0][0], 1);
     await run("map openall 2");
     assert.equal(listOf(ME)[0][0], 0);
+});
+
+test("the sewers read as the Rats Nest they open with", async (t) => {
+    account(t);
+    await run("map lock 15");
+    await run("map lock 14");
+    const [sewers, nest] = [place(8).characters[ME], place(15).characters[ME]];
+    assert.ok(nest.left > 0);
+    assert.deepEqual(sewers, { ...nest, clears: 0 });
+});
+
+test("undo leaves out a character deleted since", async (t) => {
+    account(t);
+    const before = JSON.parse(everything());
+    await run("map lock 14 *");
+    const { h } = gga.PlayerDATABASE;
+    const names = gga.GetPlayersUsernames;
+    gga.GetPlayersUsernames = names.filter((name) => name !== SECOND);
+    gga.PlayerDATABASE = map(Object.fromEntries(Object.entries(h).filter(([name]) => name !== SECOND)));
+    assert.equal(await run("map undo"), "Put back for all 2 characters.");
+    assert.deepEqual([listOf(ME), listOf(THIRD)], [before[0], before[2]]);
 });
 
 test("undo only for the character that was in play", async (t) => {

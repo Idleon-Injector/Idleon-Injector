@@ -183,15 +183,18 @@ export function mapPlaces(world) {
         };
     };
     const places = numbers(all, world).map((place) => {
-        const { id, ways, way } = place;
-        const entrances = ways.filter(({ map }) => map !== id);
+        const { id } = place;
+        // One that follows another goes by the portals of that one.
+        const { id: led, ways, way } = all.get(FOLLOWS[id] ?? id);
+        const entrances = ways.filter(({ map }) => map !== led);
         const forEach = (name) => ({
             open: placeOpen(all, place, name),
             left: entrances.length
                 ? Math.max(0, Math.ceil(Math.min(...entrances.map((portal) => leftAt(name, portal)))))
                 : 0,
-            clears: ways.reduce((sum, portal) => sum + clearedBy(name, portal), 0),
-            way: way.filter((portal) => portal.to !== id && !isOpen(name, portal)).map(({ to }) => to),
+            // Its own only, so a world's add up.
+            clears: place.ways.reduce((sum, portal) => sum + clearedBy(name, portal), 0),
+            way: way.filter((portal) => portal.to !== led && !isOpen(name, portal)).map(({ to }) => to),
             returns: ways.some((portal) => comesBack(name, portal)),
         });
         return {
@@ -264,7 +267,8 @@ const ARROW_OFF = -1;
 /**
  * On the map the character is on, a portal out of view has an arrow that takes a click straight through it. The game
  * shows one for an open portal and doesn't look again, so after a lock it still lets the character through until they
- * leave the map: it stops taking clicks here, and takes them again once the portal is open.
+ * leave the map: it stops taking clicks here, and takes them again once the portal is opened here. Opened by kills
+ * instead, the portal itself lets them through and the arrow is back the next time they're on the map.
  */
 function syncArrows() {
     const arrows = behavior.getValueForScene(gga.SceneEvents_n, "_PortalsXY") ?? [];
@@ -279,8 +283,9 @@ function syncArrows() {
  * Change these portals for these characters, as one step undoPlaces takes back whole.
  *
  * @param {(left: number, portal: object) => number | null} change - the new number, or null to leave it
- * @returns {{ characters: string[], places: number[], changed: number, cleared: number }} `places`: those a portal
- *   changed for; `cleared`: the Death Note kills it took
+ * @returns {{ characters: string[], places: number[], changed: number, cleared: number, waiting: object[] }}
+ *   `places`: those a portal changed for; `cleared`: the Death Note kills it took; `waiting`: the places among these
+ *   the game still lets no one into, for too few characters have them open ({ id, need, have })
  */
 function changePortals(names, portals, change) {
     const writes = [];
@@ -299,7 +304,11 @@ function changePortals(names, portals, change) {
         for (const { name, map, portal, next } of writes) setLeft(name, map, portal, next);
         syncArrows();
     }
-    return { characters: names, places: [...new Set(writes.map(({ to }) => to))], changed: writes.length, cleared };
+    const waiting = portals
+        .map((portal) => ({ id: portal.to, ...manyOf(portal) }))
+        .filter(({ need, have }) => have < need);
+    const places = [...new Set(writes.map(({ to }) => to))];
+    return { characters: names, places, changed: writes.length, cleared, waiting };
 }
 
 // Already open keeps its number, kills past it included; one that isn't a number (a broken save) opens too.
@@ -361,7 +370,9 @@ export function undoPlaces(id = step?.id) {
     if (!step || step.id !== id) throw new Error("Nothing to put back.");
     characterInPlay(step.character);
     if (step.characters.includes(step.character)) notInRerun();
-    const { writes, characters: names } = step;
+    // Not one deleted since.
+    const names = step.characters.filter((name) => characters().includes(name));
+    const writes = step.writes.filter(({ name }) => names.includes(name));
     for (const { name, map, portal, was } of writes) setLeft(name, map, portal, was);
     syncArrows();
     step = null;
