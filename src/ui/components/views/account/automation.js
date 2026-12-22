@@ -2,7 +2,7 @@
  * Building blocks for the Automation section: its Overview and each system's automation page.
  *
  * An automation is an "automation <system>" toggle cheat; its picks are cheatConfig.automation[system]. The game
- * lists them in readComputed("automation", "list"): { id, cheat, label, on, error, status }.
+ * lists them in readComputed("automation", "list"); core/automations.js has what each entry holds.
  *
  * Everything these pages do with the game and the config file runs as steps in one queue, one at a time, in the order
  * the player asked: item saves, automation switches, startup changes, bulk actions and the pages' reads. Nothing runs
@@ -235,8 +235,9 @@ const ensureNow = async (cheat, entry = null, why = null) => {
     await changeStartup(cheat, true);
 };
 
-/** Turn an automation on or off, now and at every start. */
-export const switchAutomation = (cheat, on, onLate = null) => inTurn(() => switchNow(cheat, on), onLate);
+/** Turn an automation on or off, now and at every start; `startup` as its entry says it (false: never at start). */
+export const switchAutomation = (cheat, on, onLate = null, startup = true) =>
+    inTurn(() => switchNow(cheat, on, null, startup), onLate);
 
 /** Make sure an automation runs, now and at every start; one already running is only put in the startup cheats. */
 export const ensureOn = (cheat, onLate = null) => inTurn(() => ensureNow(cheat), onLate);
@@ -323,13 +324,21 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null, what = 
         if (why) return said ? `On, since ${why} was switched on. ${said}` : `On, since ${why} was switched on`;
         return said ?? "On";
     };
+    // What it's doing, and what went wrong; red only while it fails now, waiting is as grey as the rest.
     const line = () => {
-        const { on, error } = entry.val;
+        const { on, error, failed } = entry.val;
         // Not knowing whether it runs comes first: an older tick error says nothing about that.
-        if (on === null) return "Unknown: press Refresh";
+        if (on === null) return span("Unknown: press Refresh");
+        const now = String(doing());
+        if (on && failed && failed === now) return span({ class: "is-failed" }, now);
         // A tick's error stays until the automation is switched on again, so it follows what it's doing instead of
         // hiding it (Lumi 2026-12-05: one Open Gift error hid "Saving for Fun Gifts", and Bubba looked stuck).
-        return error ? `${String(doing()).replace(/\.$/, "")}. Last error: ${error}` : doing();
+        const trouble = failed ?? error;
+        if (!trouble) return span(now);
+        return span(
+            `${now.replace(/\.$/, "")}. `,
+            span({ class: failed ? "is-failed" : "" }, `Last error: ${trouble}`)
+        );
     };
     return AccountRow({
         rowClass: column === null ? "automation-row" : "value-row automation-row",

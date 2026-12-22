@@ -24,7 +24,7 @@ export const notANumber = (text) => {
  * @param {string} command - A key of VALUE_COMMANDS ("spawn")
  * @param {string} label - What the row is called, for screen readers
  * @param {string} [picked] - The value when it is already known (the menu search found it): only the amount is asked for
- * @returns {{ element: Element | null, read: () => ({ action: string } | { refuse: string, field: Element }) }}
+ * @returns {{ element: Element | null, read: () => ({ action: string } | { refuse: string, field: Element, empty?: boolean }) }}
  */
 export const ValueFields = (command, label, picked = "") => {
     const spec = VALUE_COMMANDS[command];
@@ -63,7 +63,7 @@ export const ValueFields = (command, label, picked = "") => {
 
     const read = () => {
         const name = text.val.trim();
-        if (!name) return { refuse: `Needs ${withArticle(spec.noun)}`, field: choice };
+        if (!name) return { refuse: `Needs ${withArticle(spec.noun)}`, field: choice, empty: !count.val.trim() };
         const values = listed();
         // A name two values share ("Premium Stone") needs its code, which the list shows after it.
         const shared =

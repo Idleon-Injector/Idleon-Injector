@@ -1,64 +1,29 @@
 /**
- * Home's two lists, side by side, stacked when the window is narrow (Lumi, 2026-12-01). Each cheat shows once.
+ * Home's two lists of cheats, one under the other, their rows in two columns where they fit. Each cheat shows once.
  * Pinned: the cheats the player keeps close to turn on now and then (menu/pins.js), on or off, and at its end Pin a
- * cheat, a search of every cheat. Active: every other cheat that is on now, however it was turned on, then under the
- * line "Autostart, off now" the ones set to start with the injector (the startup cheats, the list Settings › Startup
- * edits) that are off.
+ * cheat, a search of every cheat. On: every other cheat that is on now, however it was turned on. The automations have a
+ * list of their own (HomeAutomations.js).
  *
- * Each row is a page's cheat row (`CheatRow`, SystemCheats.js): the short name with the command under it, its real
- * switch (or Run, or a value field) at the row's right edge. An Active row has a small Autostart checkbox at the end of
- * its command line; a Pinned row has the row's own pin, shown only while the row is pointed at or has keyboard focus, to
- * unpin it. Each part is A to Z by command. A row that loses its reason to be where it is stays in its place while the
- * pointer or focus is in its list: nothing moves under the player's hand. Stacked, Active is above Pinned, so it waits
- * while the player is in Pinned: a pinned cheat turned on there doesn't push the row under the pointer down.
+ * Each row is a page's cheat row (`CheatRow`, SystemCheats.js) with the picture of its page before it. Each list is A to
+ * Z by command. A row that loses its reason to be where it is stays in its place while the pointer is on Home's lists or
+ * focus is in its own: nothing moves under the player's hand.
  */
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
-import { fetchConfig, inConfigTurn, saveConfigPart, startupWith } from "../services/api.js";
-import { pageRowOf, startupEntry, withNewNames } from "../menu/pageCheats.js";
-import { cheatOf, rowCommandsOf } from "../menu/cheatIndex.js";
+import { PAGE_RUNS, pageRowOf } from "../menu/pageCheats.js";
+import { cheatOf, entriesOf, rowCommandsOf } from "../menu/cheatIndex.js";
 import { cheatName } from "../menu/cheatNames.js";
+import { startup } from "../menu/autostart.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
-import { pins, isPinned, setPinned, takePins } from "../menu/pins.js";
+import { pins, isPinned, setPinned } from "../menu/pins.js";
 import { Icons } from "../assets/icons.js";
+import { AUTOMATIONS } from "./HomeAutomations.js";
 import { CheatRow, PIN_FAILED } from "./SystemCheats.js";
 import { Said, useSaid } from "./inPlace.js";
 import { PickInPlace } from "./views/account/components/PickInPlace.js";
 
-const { aside, button, div, input, label, p, span } = van.tags;
-
-/** What Autostart says on its row when its save fails; the next one that saves takes it away. */
-export const AUTOSTART_FAILED = "Couldn't save Autostart. Try again.";
-
-// The startup cheats as the config file holds them; null until read. The same read gives the rows their settings.
-const startup = van.state(null);
-const config = van.state(null);
-// True when the last read of the file failed: Active says so at its top, with Try again.
-const readFailed = van.state(false);
-const loadStartup = () =>
-    inConfigTurn(fetchConfig)
-        .then((file) => {
-            config.val = file;
-            startup.val = withNewNames(file.startupCheats ?? []);
-            takePins(file);
-            readFailed.val = false;
-        })
-        .catch(() => (readFailed.val = true));
-// Read again when the window comes back: the file may have changed in the other window (the in-game overlay and a
-// browser both show the menu).
-window.addEventListener("focus", loadStartup);
-
-// The startup entries as commands with their values split off ("multiply damage 3": "multiply damage" with "3"), the
-// way Settings › Startup reads them: a row is a command.
-const entries = () => (startup.val ?? []).map((action) => startupEntry(action, store.data.cheats));
-const startCommands = () => entries().map((entry) => entry.command);
-const startValueOf = (cheat) => entries().find((entry) => entry.command === cheat)?.value ?? "";
-
-const groupOf = (cheat) => cheat.split(" ")[0];
-// "w4" in the startup cheats starts every W4 cheat: only "w4"'s own row can change that.
-const throughGroup = (cheat) => groupOf(cheat) !== cheat && startCommands().includes(groupOf(cheat));
-const autostarts = (cheat) => startCommands().includes(cheat) || throughGroup(cheat);
+const { aside, button, div, p, span } = van.tags;
 
 /** A command as the cheat rows take it: its short name, a hint when it takes a value, and whether it's dangerous. */
 const rowOf = (command) => {
@@ -73,7 +38,8 @@ const rowOf = (command) => {
         cheat: command,
         label,
         ...(found?.needsParam && !VALUE_COMMANDS[command] && { hint: hint ?? "value" }),
-        ...(found?.dangerous && { dangerous: true }),
+        // The list has some only by their values ("class Archer").
+        ...((found ?? entriesOf(store.data.cheats, command)[0])?.dangerous && { dangerous: true }),
     };
 };
 
@@ -91,151 +57,61 @@ const arrive = (el) => {
     el.addEventListener("animationend", () => el.classList.remove("is-arriving"), { once: true });
 };
 
-/**
- * Active's Autostart: a small checkbox, the menu's drawn box (Value search's keys). A press shows at once and saves the
- * startup cheats in the config file, in turn with the menu's other saves, one press at a time in order, the box showing
- * the newest press while they run. A failure is said on the row and the file read again, so the box shows what will
- * really start; the next press that saves takes the failure away.
- */
-const AutostartBox = (command, linger) => (row) => {
-    const want = van.state(null);
-    const isAuto = () => want.val ?? autostarts(command);
-    let queue = Promise.resolve();
-    let runs = 0;
-    // The value its startup entry last had: a row without a plain field (a pick, like "w4 chips") starts with it again.
-    let kept = "";
-    const flip = (next) => {
-        kept = startValueOf(command) || kept;
-        // The value the field shows at the press.
-        const value = row.value ? row.value() : kept;
-        want.val = next;
-        runs++;
-        queue = queue.then(async () => {
-            try {
-                const { config: file } = await saveConfigPart((current) => {
-                    // Off takes the cheat with any value; on starts it with the row's value ("multiply damage 3").
-                    const others = withNewNames(current.startupCheats ?? []).filter(
-                        (action) => startupEntry(action, store.data.cheats).command !== command
-                    );
-                    return {
-                        startupCheats: next
-                            ? startupWith(others, value ? `${command} ${value}` : command, true)
-                            : others,
-                    };
-                });
-                startup.val = withNewNames(file.startupCheats ?? []);
-                if (row.said.val?.text === AUTOSTART_FAILED) row.clear();
-            } catch {
-                row.say("failed", AUTOSTART_FAILED);
-                await loadStartup();
-            }
-            if (--runs === 0) want.val = null;
-        });
-        // The row stays where it is until this save answers, so a failure is said on it.
-        linger(command, queue);
-    };
-    return label(
-        {
-            class: () => `key-checkbox my-auto${isAuto() ? " checked" : ""}`,
-            // Started through its group ("w4" starts every W4 cheat): only the group's own row changes that.
-            title: () => (throughGroup(command) ? `Starts with ${groupOf(command)}` : ""),
-        },
-        input({
-            type: "checkbox",
-            checked: isAuto,
-            // Not before the cheat list: without it a value can't be told from a command.
-            disabled: () => startup.val === null || !store.data.cheats.length || throughGroup(command),
-            onchange: (e) => flip(e.target.checked),
-        }),
-        span({ class: "key-checkbox-label" }, "Autostart")
-    );
-};
+/** The page whose picture a cheat wears, "" for a cheat of no page. */
+const placeOf = (command) =>
+    AUTOMATIONS[command]?.place ?? pageRowOf(command)?.key.split(":")[1] ?? PAGE_RUNS[command] ?? "";
 
 /**
- * One list, in sections (Active: on, then "Autostart, off now"; Pinned: one). `sections` gives each its key, its line
- * (none for the first) and the cheats it holds now; a cheat sits in the first section that holds it. `tag` is the row's
- * extra (Active's Autostart); `pin` keeps the row's own pin (Pinned's unpin). A row that loses its reason to be where it
- * is (switched off, unpinned, Autostart off) stays in its place while the pointer or keyboard focus is in the list.
- * `waits` holds the rows as they are; `inside` is kept true while the player (pointer or keyboard focus) is in the list. The list's
- * `held` says which cheats it shows only because the player is in it.
+ * One list. `wanted` gives the cheats it holds now; `pin` keeps the row's own pin (Pinned's unpin). A row that loses its
+ * reason to be there (switched off, unpinned) stays in its place until the pointer has left all of Home's lists
+ * (`resting`: they stand one under the other, so a row that goes moves the ones below) and keyboard focus this one. The
+ * list's `held` says which cheats it shows only because of that.
  */
 const CheatList = ({
     id,
     title,
+    config,
     meta = null,
-    sections,
-    tag = null,
+    wanted,
+    resting,
     pin = false,
     empty,
-    waits = () => false,
-    inside = van.state(false),
     top = null,
     foot = null,
 }) => {
-    // Cheat -> the section it stays in while the player works in the list; they go when the pointer (or focus) leaves,
-    // but not before the saves sent from their row answer (`saving`), so a failure is said on the row the player used.
-    const lingering = van.state(new Map());
+    // The cheats that stay while the player works on Home; they go when the pointer (or focus) leaves, but not before
+    // the saves sent from their row answer (`saving`), so a failure is said on the row the player used.
+    const lingering = van.state([]);
     const saving = new Map();
-    const sectionNow = (cheat) => sections.find((section) => section.wanted().includes(cheat))?.key ?? null;
     const letGo = () => {
-        const kept = [...lingering.val].filter(([cheat]) => saving.has(cheat));
-        if (kept.length !== lingering.val.size) lingering.val = new Map(kept);
+        const kept = lingering.rawVal.filter((cheat) => saving.has(cheat));
+        if (kept.length !== lingering.rawVal.length) lingering.val = kept;
     };
-    // The part a row is shown in: while the list waits (`waits`), that can be another part than its cheat's now.
-    const shownIn = (cheat) => sections[parts.findIndex((part) => part.rowsNode.contains(rows.get(cheat)))]?.key;
     const linger = (cheat, save = null) => {
         if (!cheat) return;
-        if (!lingering.val.has(cheat))
-            lingering.val = new Map([
-                ...lingering.val,
-                [cheat, shownIn(cheat) ?? sectionNow(cheat) ?? sections[0].key],
-            ]);
+        if (!lingering.val.includes(cheat)) lingering.val = [...lingering.val, cheat];
         if (!save) return;
         saving.set(cheat, (saving.get(cheat) ?? 0) + 1);
         const answered = () => {
             const left = saving.get(cheat) - 1;
             if (left) return saving.set(cheat, left);
             saving.delete(cheat);
-            if (!inside.val) letGo();
+            if (resting.val && !keyboardIn()) letGo();
         };
         save.then(answered, answered);
-    };
-    /** Each section's cheats, by command A to Z. */
-    const placed = () => {
-        const where = new Map();
-        for (const section of sections)
-            for (const cheat of section.wanted()) if (!where.has(cheat)) where.set(cheat, section.key);
-        for (const [cheat, key] of lingering.val) where.set(cheat, key);
-        return sections.map((section) =>
-            [...where]
-                .filter(([, key]) => key === section.key)
-                .map(([cheat]) => cheat)
-                .sort((a, b) => a.localeCompare(b))
-        );
     };
 
     const openId = van.state(null);
     const hasRows = van.state(true);
     // One element per cheat, kept while it is listed, so a row keeps its state; a new one arrives in the accent.
     const rows = new Map();
-    const parts = sections.map((section, i) => {
-        const shown = van.state(false);
-        const rowsNode = div({ class: "home-list__rows" });
-        const node = div(
-            { class: "home-list__part", hidden: () => !shown.val },
-            i ? p({ class: "home-list__line" }, section.title) : null,
-            rowsNode
-        );
-        return { shown, rowsNode, node };
-    });
+    const rowsNode = div({ class: "home-list__rows" });
     let ready = false;
     let knowsCheats = false;
     const firstStates = store.data.activeCheatStates;
     van.derive(() => {
-        if (waits()) return;
         store.data.cheats; // the rows' names and fields come with the cheat list
-        const lists = placed();
-        const names = lists.flat();
+        const names = [...new Set([...wanted(), ...lingering.val])].sort((a, b) => a.localeCompare(b));
         // Rows made before the cheat list came in don't know their value field: they are made again, once.
         if (!knowsCheats && store.data.cheats.length) {
             knowsCheats = true;
@@ -247,27 +123,22 @@ const CheatList = ({
                 el.remove();
                 rows.delete(name);
             }
-        lists.forEach((list, s) => {
-            const { rowsNode, shown } = parts[s];
-            list.forEach((name, i) => {
-                let el = rows.get(name);
-                if (!el) {
-                    el = CheatRow(rowOf(name), {
-                        openId,
-                        config,
-                        pin,
-                        onPin: linger,
-                        extra: tag && tag(name, linger),
-                        fill: () => startValueOf(name),
-                        rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
-                    });
-                    rows.set(name, el);
-                    if (ready) arrive(el);
-                }
-                // Moved only when out of place: moving a row that holds focus would drop it.
-                if (rowsNode.children[i] !== el) rowsNode.insertBefore(el, rowsNode.children[i] ?? null);
-            });
-            shown.val = list.length > 0;
+        names.forEach((name, i) => {
+            let el = rows.get(name);
+            if (!el) {
+                el = CheatRow(rowOf(name), {
+                    openId,
+                    config,
+                    pin,
+                    onPin: linger,
+                    art: placeOf(name),
+                    rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
+                });
+                rows.set(name, el);
+                if (ready) arrive(el);
+            }
+            // Moved only when out of place: moving a row that holds focus would drop it.
+            if (rowsNode.children[i] !== el) rowsNode.insertBefore(el, rowsNode.children[i] ?? null);
         });
         hasRows.val = names.length > 0;
         // Not until the startup list and the game's first cheat states are in: what was on at start doesn't "arrive".
@@ -280,27 +151,15 @@ const CheatList = ({
             id,
             class: `system-cheats home-list ${id}`,
             "aria-label": title,
-            onpointerenter: () => (inside.val = true),
-            // Not while a control in it has keyboard focus: its row would go with the focus (focus-out lets it go).
-            onpointerleave: () => {
-                const keyboard = keyboardIn();
-                if (!keyboard) letGo();
-                inside.val = keyboard;
-            },
             // The row with focus keeps its part too: moved, it would drop the focus (#344).
-            onfocusin: (e) => {
-                inside.val = true;
-                linger(e.target.closest("[data-cheat]")?.dataset.cheat);
-            },
-            // A switch flipped here keeps its row in place until the player leaves the list (a pin pressed too: `onPin`).
+            onfocusin: (e) => linger(e.target.closest("[data-cheat]")?.dataset.cheat),
+            // A switch flipped here keeps its row in place until the player leaves (a pin pressed too: `onPin`).
             onchange: (e) =>
                 e.target.matches("[role=switch]") && linger(e.target.closest("[data-cheat]")?.dataset.cheat),
             // Focus moving out by keyboard. Not a click inside, and not the whole window losing focus (the player went to
             // the game).
             onfocusout: (e) => {
-                const stays = panel.matches(":hover") || panel.contains(e.relatedTarget);
-                inside.val = stays;
-                if (document.hasFocus() && !stays) letGo();
+                if (document.hasFocus() && resting.val && !panel.contains(e.relatedTarget)) letGo();
             },
         },
         div(
@@ -313,13 +172,17 @@ const CheatList = ({
             div(
                 { class: "tabbed-list__body system-cheats__rows home-list__body" },
                 top,
-                ...parts.map((part) => part.node),
+                rowsNode,
                 div({ class: "home-list__empty", hidden: () => hasRows.val }, ...empty),
                 foot
             )
         )
     );
-    panel.held = () => [...lingering.val.keys()];
+    // Not while a control in it has keyboard focus: its row would go with the focus (focus-out lets it go).
+    van.derive(() => {
+        if (resting.val && !keyboardIn()) letGo();
+    });
+    panel.held = () => lingering.val;
     return panel;
 };
 
@@ -352,60 +215,53 @@ const PinACheat = () => {
     return div({ class: "home-pin-add" }, pick.opener, Said({ said, className: "said--line" }), pick.panel);
 };
 
-/** Home's Active and Pinned lists, in one frame that puts them side by side where they fit (menu.css). */
-export const HomeLists = () => {
-    // Read now, and again when the player moves on: Settings › Startup may have changed the file. Again when the cheat
-    // list comes in too: opened while the game loaded, the settings the game's cheats set weren't in yet.
-    van.derive(() => {
-        store.data.cheats;
-        store.app.activeTab;
-        store.app.menuPage;
-        loadStartup();
-    });
-
-    // True while the pointer, or keyboard focus, is in Pinned.
-    const inPinned = van.state(false);
-    // A cheat shows once: Pinned holds its own (and the ones it keeps while the player unpins), Active the rest.
-    const inPinnedList = (cheat) => pins.val.includes(cheat) || pinned.held().includes(cheat);
-    const onNow = () => store.getActiveCheats().filter((cheat) => !inPinnedList(cheat));
+/** Pinned, then On. `cheats` is Home's read of the config (`useCheatsConfig`), `resting` whether no pointer is on Home. */
+export const HomeLists = ({ config, loadFailed, load }, resting) => {
     const pinned = CheatList({
         id: "home-pinned",
         title: "Pinned",
+        config,
+        resting,
         pin: true,
-        sections: [{ key: "pinned", wanted: () => pins.val }],
-        inside: inPinned,
-        empty: [p("Nothing pinned yet."), p("Pin a cheat on any page to keep it here.")],
+        wanted: () => pins.val,
+        // Without the file, the pins aren't known: said here, as a page's cheats panel says it.
+        top: div(
+            { class: "system-cheats__failed", hidden: () => !loadFailed.val, role: "status" },
+            span("Couldn't read the settings."),
+            button({ type: "button", class: "btn-quiet btn-sm", onclick: load }, "Try again")
+        ),
+        empty: [p("Nothing pinned yet. Pin the cheats you use often.")],
         foot: PinACheat(),
     });
-    const onCount = van.derive(() => onNow().length);
-    const active = CheatList({
+    // A cheat shows once: Pinned holds its own (and the ones it keeps while the player unpins), On the rest.
+    const inPinned = (cheat) => pins.val.includes(cheat) || pinned.held().includes(cheat);
+    const active = () => store.getActiveCheats().filter((cheat) => !AUTOMATIONS[cheat]);
+    const onNow = () => active().filter((cheat) => !inPinned(cheat));
+    const on = CheatList({
         id: "home-active",
-        title: "Active",
-        meta: () => (onCount.val ? `${onCount.val} on` : ""),
-        sections: [
-            { key: "on", wanted: onNow },
-            {
-                key: "off",
-                title: "Autostart, off now",
-                wanted: () => startCommands().filter((cheat) => !inPinnedList(cheat)),
-            },
-        ],
-        tag: AutostartBox,
-        // Without the file, Autostart and the pins aren't known: said here, as a page's cheats panel says it.
-        top: div(
-            { class: "system-cheats__failed", hidden: () => !readFailed.val, role: "status" },
-            span("Couldn't read the settings."),
-            button({ type: "button", class: "btn-quiet btn-sm", onclick: loadStartup }, "Try again")
-        ),
-        // Stacked (Active's top above Pinned's), rows added or taken here would move Pinned under the player's hand.
-        waits: () => inPinned.val && active.offsetTop < pinned.offsetTop,
+        title: "On",
+        config,
+        meta: () => (onNow().length ? `${onNow().length} on` : ""),
+        resting,
+        wanted: onNow,
         empty: [
-            p("Nothing on yet."),
+            p(() =>
+                !store.app.heartbeat
+                    ? "Not connected to the game."
+                    : active().length
+                      ? "No other cheat is on."
+                      : "No cheat is on."
+            ),
             button(
-                { type: "button", class: "btn-quiet btn-sm", onclick: () => store.openMenu({ view: "CHEATS" }) },
+                {
+                    type: "button",
+                    class: "btn-quiet btn-sm",
+                    hidden: () => !store.app.heartbeat,
+                    onclick: () => store.openMenu({ view: "CHEATS" }),
+                },
                 "Open Cheats"
             ),
         ],
     });
-    return div({ class: "home-lists" }, active, pinned);
+    return [pinned, on];
 };

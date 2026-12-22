@@ -9,6 +9,7 @@
  */
 import van from "../vendor/van-1.6.0.js";
 import { fetchCheatsData, fetchConfig, inConfigTurn, saveConfigPart } from "../services/api.js";
+import { takeStartup } from "./autostart.js";
 import { withNewNames } from "./pageCheats.js";
 import { valueCommandOf } from "./valueCommands.js";
 
@@ -24,7 +25,7 @@ export const isPinned = (cheat) => pins.val.includes(cheat);
 let saving = 0;
 // The pins as the file last said, to go back to when a save fails and the file can't be read either.
 let confirmed = [];
-/** Take the pins from a config read (Home reads the file for the startup cheats too). */
+/** Take the pins from a config read. */
 export const takePins = (file) => {
     confirmed = pinsOf(file);
     if (!saving) pins.val = confirmed;
@@ -32,7 +33,10 @@ export const takePins = (file) => {
 // In the config turn, so a read can't answer with a list older than a save sent before it.
 const loadPins = () =>
     inConfigTurn(fetchConfig)
-        .then(takePins)
+        .then((file) => {
+            takePins(file);
+            takeStartup(file); // the same read, for every row's Autostart
+        })
         .catch(() => {});
 loadPins();
 
@@ -84,7 +88,7 @@ export const takeStars = async () => {
     }
 };
 takeStars();
-// The other window (the in-game menu, a browser) may have pinned one.
+// The other window (the in-game menu, a browser) may have changed them.
 window.addEventListener("focus", loadPins);
 
 /** Pin or unpin `cheat`. Resolves once saved; rejects when the save failed (the pins are then the file's again). */
