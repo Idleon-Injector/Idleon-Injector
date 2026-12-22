@@ -1,14 +1,14 @@
 /**
- * W4 - Breeding › Pets
+ * W4 - Breeding › Mobs (the game's code, the id and this file still say pets)
  *
  * Data sources:
- *   cList.PetStats[w][p][0]   - the monster id of world w's pet p
+ *   cList.PetStats[w][p][0]   - the monster id of world w's mob p
  *   gga.Breeding[4 + w][p]    - its DNA level
  *   gga.Breeding[13 + w][p]   - its breedability
  *   gga.Breeding[22 + w][p]   - its shiny days
  *   gga.MonsterDefinitionsGET - the monster's name
  *
- * The game's worlds are tabs; one pet per line, its DNA level, then breedability and shiny days (the progress the game
+ * The game's worlds are tabs; one mob per line, its DNA level, then breedability and shiny days (the progress the game
  * counts toward the next multi and shiny level, so the quiet columns).
  */
 
@@ -25,7 +25,7 @@ import { cleanName, createStaticRowReconciler, toInt, toNum } from "../../../com
 
 const { div, span } = van.tags;
 
-// The breeding screen's four worlds of pets.
+// The breeding screen's four worlds of mobs.
 const WORLDS = [1, 2, 3, 4];
 const FIELDS = [
     { key: "dna", label: "DNA", base: 4 },
@@ -34,7 +34,7 @@ const FIELDS = [
 ];
 
 const PetsTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Breeding pets" });
+    const { loading, error, run } = useAccountLoad({ label: "Breeding mobs" });
     const states = new Map();
     const stateOf = (key) => {
         if (!states.has(key)) states.set(key, Object.fromEntries(FIELDS.map((field) => [field.key, van.state(0)])));
@@ -57,7 +57,7 @@ const PetsTab = () => {
                 const values = await Promise.all(FIELDS.map((field) => gga(at(field))));
                 return Object.fromEntries(FIELDS.map((field, i) => [field.key, toNum(values[i], 0)]));
             },
-            // Set all sets each pet's DNA; its breedability and shiny days stay its own.
+            // Set all sets each mob's DNA; its breedability and shiny days stay its own.
             setAll: "dna",
         });
     };
@@ -93,23 +93,23 @@ const PetsTab = () => {
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container breeding-pets-tab",
-        title: "Pets",
-        description: "Each breeding pet's DNA level, breedability and shiny days.",
+        title: "Mobs",
+        description: "Each breeding mob's DNA level, breedability and shiny days.",
         actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
         state: { loading, error },
-        loadingText: "Reading the pets",
-        errorTitle: "Couldn't read the pets",
+        loadingText: "Reading the mobs",
+        errorTitle: "Couldn't read the mobs",
         initialWrapperClass: "account-list",
         body: div(
             { class: "account-list account-list--tabbed" },
             TabbedList({
-                name: "Breeding pets",
-                setAll: { word: (n) => `pet${n === 1 ? "" : "s"}`, placeholder: "DNA" },
+                name: "Breeding mobs",
+                setAll: { word: (n) => `mob${n === 1 ? "" : "s"}`, placeholder: "DNA" },
                 tabs: WORLDS.map((world, w) => ({
                     id: `w${world}`,
                     label: `World ${world}`,
                     content: [
-                        ValueTableHead({ name: "Pet", columns: FIELDS.map((field) => field.label) }),
+                        ValueTableHead({ name: "Mob", columns: FIELDS.map((field) => field.label) }),
                         listNodes[w],
                     ],
                 })),
@@ -122,8 +122,8 @@ export default definePage({
     id: "w4.breeding.pets",
     world: 4,
     system: "Breeding",
-    tab: "Pets",
-    description: "Each pet's DNA level, breedability and shiny days.",
-    keywords: ["Shiny", "Breedability", "DNA"],
+    tab: "Mobs",
+    description: "Each mob's DNA level, breedability and shiny days.",
+    keywords: ["Shiny mobs", "Breedability", "DNA"],
     component: PetsTab,
 });

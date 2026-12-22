@@ -93,7 +93,7 @@ test("saving a meal's Level keeps the Amount and Ribbon the game moved on since 
     await until(() => shown(amount) === largeFormatter(50000) && shown(ribbon) === "9", "the game's Amount and Ribbon");
 });
 
-test("saving a pet's DNA keeps the Breedability and Shiny Days the game counted since the page read them", async () => {
+test("saving a mob's DNA keeps the Breedability and Shiny Days the game counted since the page read them", async () => {
     const root = await openPage("src/ui/pages/world-4/breeding/3-pets.js");
     const row = rowNamed(root, "Crabcake");
     const [dna, breedField, shinyField] = byTag(row, "input");
