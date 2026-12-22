@@ -408,6 +408,10 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     const get = (url) => request(router, "GET", url);
     const forty = Array.from({ length: 40 }, (_, i) => `A${i}`).join(",");
     const worldFour = ["meal", "spice", "egg", "breeding-upgrade", "chip", "jewel", "mob"];
+    const worldsThreeAndSix =
+        "atom prayer building crop land-rank sticker ninja-upgrade jade-upgrade charm summon-upgrade essence".split(
+            " "
+        );
     const answers = await Promise.all([
         get("/api/game/pictures?kind=card&names=A0,ZZ9"),
         get("/api/game/pictures?kind=card-frame&names=2,3"),
@@ -419,7 +423,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
         get("/api/game/pictures?kind=town&names=Postboy_Pablob"),
         get("/api/game/pictures?kind=background&names=6bg"),
         get("/api/game/pictures?kind=dot&names=here,townopen"),
-        ...worldFour.map((kind) => get(`/api/game/pictures?kind=${kind}&names=3`)),
+        ...[...worldFour, ...worldsThreeAndSix].map((kind) => get(`/api/game/pictures?kind=${kind}&names=3`)),
         get("/api/game/pictures?kind=card&names=Closed"),
         get("/api/game/pictures?kind=card&names=Old"),
         get(`/api/game/pictures?kind=card&names=A0,${forty}`), // 41 names
@@ -436,7 +440,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     // Everything else answers null (200, so the browser logs no error) and the page shows the rows without pictures.
     assert.deepEqual(
         answers.slice(1).map((answer) => [answer.statusCode, answer.body]),
-        Array(27).fill([200, null])
+        Array(38).fill([200, null])
     );
     assert.deepEqual(calls, [
         ["getGamePictures", "card", ["A0", "ZZ9"]],
@@ -449,7 +453,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
         ["getGamePictures", "town", ["Postboy_Pablob"]],
         ["getGamePictures", "background", ["6bg"]],
         ["getGamePictures", "dot", ["here", "townopen"]],
-        ...worldFour.map((kind) => ["getGamePictures", kind, ["3"]]),
+        ...[...worldFour, ...worldsThreeAndSix].map((kind) => ["getGamePictures", kind, ["3"]]),
         ["getGamePictures", "card", ["Closed"]],
         ["getGamePictures", "card", ["Old"]],
     ]);

@@ -71,6 +71,17 @@ const PICTURE_KINDS = [
     "chip",
     "jewel",
     "mob",
+    "atom",
+    "prayer",
+    "building",
+    "crop",
+    "land-rank",
+    "sticker",
+    "ninja-upgrade",
+    "jade-upgrade",
+    "charm",
+    "summon-upgrade",
+    "essence",
 ];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);
