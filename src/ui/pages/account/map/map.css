@@ -31,8 +31,11 @@
     overflow: auto;
     overscroll-behavior: contain;
 }
+/* The picture is 799 by 421 of its own pixels, and everything on it stands at --x, --y of them. */
 .map-stage {
     position: relative;
+    width: calc(799px * var(--scale));
+    height: calc(421px * var(--scale));
     margin: 0 auto;
     user-select: none;
 }
@@ -49,22 +52,46 @@
 .map-dots {
     animation: pageIn 260ms var(--ease-soft);
 }
-/* The nearest place takes the pointer (map.js), so its own box needn't. */
-.map-dot {
+/* The nearest place takes the pointer (map.js), so its own box needn't. The dot, the ring and a town's are as far from
+   a place's own spot as in the game. */
+.map-dot,
+.map-ring {
     position: absolute;
+    top: calc((var(--y) + 2) * var(--scale) * 1px);
+    left: calc((var(--x) + var(--off)) * var(--scale) * 1px);
+    width: calc(var(--wide) * var(--scale) * 1px);
+    height: calc(var(--high) * var(--scale) * 1px);
+}
+.map-dot {
+    --off: 1;
+    --wide: 29;
+    --high: 24;
     padding: 0;
     border: 0;
     background: none;
     outline: none;
     pointer-events: none;
 }
-.map-dot img {
+.map-dot.is-town {
+    --off: -2;
+    --wide: 35;
+    --high: 30;
+}
+.map-ring.is-town {
+    --off: -1;
+    --wide: 33;
+    --high: 28;
+}
+.map-dot img,
+.map-ring img {
     display: block;
     width: 100%;
     height: 100%;
 }
 .map-ring {
-    position: absolute;
+    --off: 2;
+    --wide: 27;
+    --high: 24;
     pointer-events: none;
 }
 /* Without the game's pictures: a plain dot, and a plain ring around it. */
@@ -84,6 +111,8 @@
 }
 .map-name {
     position: absolute;
+    top: calc((var(--y) - 13) * var(--scale) * 1px);
+    left: calc(var(--x) * var(--scale) * 1px);
     padding: 5px 10px;
     border-radius: 8px;
     background: var(--c-panel);

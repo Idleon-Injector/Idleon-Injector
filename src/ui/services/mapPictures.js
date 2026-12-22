@@ -125,7 +125,7 @@ export const paintMap = (canvas, { picture, mask }, scale) => {
 // The dots and rings are drawn large once and shown smaller, so they are sharp at every size the map has.
 const SIZE = 6;
 /** Room around a dot for its shadow, in the game's pixels. */
-export const DOT_ROOM = 3;
+const DOT_ROOM = 3;
 
 const glyph = (key, room) => {
     const { image, x, width, height } = art.get(key);

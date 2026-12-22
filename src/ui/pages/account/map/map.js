@@ -10,7 +10,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
 import { executeCheatAction, fetchMobFrames, mobPictureUrl, readComputed } from "../../../services/api.js";
-import { DOT_ROOM, FRAME, HIGH, WIDE, mapMarks, paintMap, worldMap } from "../../../services/mapPictures.js";
+import { FRAME, HIGH, WIDE, mapMarks, paintMap, worldMap } from "../../../services/mapPictures.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { createStaticRowReconciler, joinClasses, oneAtATime } from "../../../components/views/account/accountShared.js";
 import { UNDO_MS, saveFailureReason } from "../../../components/views/account/autoSave.js";
@@ -33,19 +33,13 @@ const EVERYONE = "*";
 const ALL = "All characters";
 const TOWN = 50; // every 50th map is a world's town
 const isTown = (id) => id % TOWN === 0;
+const kindOf = (id) => (isTown(id) ? "town" : "place");
 const worldOf = (id) => String(Math.floor(id / TOWN) + 1);
 
-// Where the game draws a place's dot and ring on the picture: the map window has the picture at 75, 27, and its frame is
-// cut off here.
-const LEFT = 75 + FRAME;
-const TOP = 27 + FRAME;
-const boxOf = (width, height, dx, dy) => ({ width, height, dx, dy });
-const DOT = boxOf(23 + DOT_ROOM * 2, 18 + DOT_ROOM * 2, 4 - DOT_ROOM, 5 - DOT_ROOM);
-const TOWN_DOT = boxOf(29 + DOT_ROOM * 2, 24 + DOT_ROOM * 2, 1 - DOT_ROOM, 5 - DOT_ROOM);
-const RING = boxOf(27, 24, 2, 2);
-const TOWN_RING = boxOf(33, 28, -1, 2);
-const placed = ({ at }, { width, height, dx, dy }) => ({ x: at.x - LEFT + dx, y: at.y - TOP + dy, width, height });
-const middleOf = ({ at }) => ({ x: at.x - LEFT + 15.5, y: at.y - TOP + 13.5 });
+// Where a place's dot is on the picture (map.css draws it there): the map window has the picture at 75, 27, and its frame
+// is cut off here.
+const spotOf = ({ at }) => ({ x: at.x - 75 - FRAME, y: at.y - 27 - FRAME });
+const middleOf = (place) => ({ x: spotOf(place).x + 15.5, y: spotOf(place).y + 13.5 });
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const number = (n) => (n >= 1e6 ? compact.format(n) : n.toLocaleString("en-US"));
@@ -190,8 +184,6 @@ const MapTab = () => {
 
     // ---- The map ----
     const scale = van.state(2);
-    const px = (n) => `${n * scale.val}px`;
-    const styleOf = ({ x, y, width, height }) => `left:${px(x)};top:${px(y)};width:${px(width)};height:${px(height)}`;
     // The world's picture and the game's dots, or false when the game gave none: then the dots are drawn plain.
     const marks = van.state(null);
     const painted = van.state(""); // the world whose picture is on the canvas
@@ -214,22 +206,22 @@ const MapTab = () => {
 
     const Dot = (id) => {
         const place = places.get(id);
-        const kind = isTown(id) ? "town" : "place";
         const open = () => isOpen(place.val);
         return button(
             {
                 type: "button",
-                class: () => joinClasses("map-dot", !marks.val && "is-plain", open() && "is-open"),
+                class: () =>
+                    joinClasses("map-dot", isTown(id) && "is-town", !marks.val && "is-plain", open() && "is-open"),
                 "data-place": id,
                 "aria-label": () => `${place.val.name}, ${open() ? "open" : "locked"}`,
                 "aria-expanded": () => String(picked.val === id),
-                style: () => styleOf(placed(place.val, isTown(id) ? TOWN_DOT : DOT)),
+                style: () => `--x: ${spotOf(place.val).x}; --y: ${spotOf(place.val).y}`,
                 // A click lands on the frame; this is the keyboard's.
                 onclick: () => pick(id, true),
             },
             () =>
                 marks.val
-                    ? img({ src: marks.val[kind][open() ? "open" : "locked"], alt: "", draggable: "false" })
+                    ? img({ src: marks.val[kindOf(id)][open() ? "open" : "locked"], alt: "", draggable: "false" })
                     : span()
         );
     };
@@ -239,19 +231,16 @@ const MapTab = () => {
         ids.val = list;
         placeDots(list.join(), () => list.map(Dot));
     };
-    const Ring = (id) =>
-        marks.val
-            ? img({
-                  class: "map-ring",
-                  src: marks.val[isTown(id) ? "town" : "place"].ring,
-                  style: () => styleOf(placed(places.get(id).val, isTown(id) ? TOWN_RING : RING)),
-                  alt: "",
-                  draggable: "false",
-              })
-            : span({
-                  class: "map-ring is-plain",
-                  style: () => styleOf(placed(places.get(id).val, isTown(id) ? TOWN_RING : RING)),
-              });
+    const Ring = (id) => {
+        const { x, y } = spotOf(places.get(id).val);
+        return div(
+            {
+                class: joinClasses("map-ring", isTown(id) && "is-town", !marks.val && "is-plain"),
+                style: `--x: ${x}; --y: ${y}`,
+            },
+            marks.val ? img({ src: marks.val[kindOf(id)].ring, alt: "", draggable: "false" }) : null
+        );
+    };
     const rings = () =>
         span(
             ...[...new Set([...lit.val, near.val, picked.val])]
@@ -262,15 +251,9 @@ const MapTab = () => {
         const place = near.val !== null && near.val !== picked.val && places.get(near.val)?.val;
         if (!place) return span({ hidden: true });
         const { x, y } = middleOf(place);
-        return span({ class: "map-name", "aria-hidden": "true", style: `left:${px(x)};top:${px(y - 13)}` }, place.name);
+        return span({ class: "map-name", "aria-hidden": "true", style: `--x: ${x}; --y: ${y}` }, place.name);
     };
-    const stage = div(
-        { class: "map-stage", style: () => `width:${px(WIDE)};height:${px(HIGH)}` },
-        paper,
-        dots,
-        rings,
-        label
-    );
+    const stage = div({ class: "map-stage", style: () => `--scale: ${scale.val}` }, paper, dots, rings, label);
     const pan = div({ class: "map-pan" }, stage);
 
     // Where dots sit close together the nearest one takes the pointer, so each has all the room there is.
@@ -477,8 +460,8 @@ const MapTab = () => {
     // is large already.
     const SEA = 16; // so much of the map's foot is only fading sea and may run off the window
     const fit = () => {
-        const view = frame.closest(".viewport");
-        if (!view || !body.offsetWidth) return;
+        const view = body.offsetWidth && frame.closest(".viewport");
+        if (!view) return;
         const { left, width } = view.getBoundingClientRect();
         const density = window.devicePixelRatio || 1;
         const under = line.getBoundingClientRect().bottom;
