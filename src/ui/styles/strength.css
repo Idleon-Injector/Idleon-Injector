@@ -40,7 +40,7 @@
     gap: 2px;
 }
 
-/* The value: words on the row, not a field. Being changed, a line under it. */
+/* The value: words on the row, not a field. */
 .strength__row .account-row__controls > .number-input-wrapper.number-input-wrapper {
     order: 4;
     width: auto;
@@ -68,10 +68,6 @@
 }
 .strength__row.is-changed .number-input-wrapper input {
     color: var(--c-accent);
-}
-.strength__row .number-input-wrapper:focus-within input {
-    border-radius: 0;
-    box-shadow: inset 0 -1.5px 0 var(--c-accent);
 }
 
 /* A value that is code: its word, which opens the code. */
@@ -142,7 +138,7 @@
     display: none;
 }
 
-/* A refused value is words with a line under it, like one being typed. */
+/* A refused value is words with a line under it, not a box. */
 .account-row.strength__row.is-save-failed .number-input-wrapper {
     box-shadow: none;
 }

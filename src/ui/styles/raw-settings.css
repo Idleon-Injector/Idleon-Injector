@@ -145,7 +145,7 @@
     resize: vertical;
     tab-size: 2;
 }
-.raw-editor__code:focus {
+.raw-editor__code:focus-visible {
     outline: none;
     box-shadow: inset 0 0 0 1.5px var(--c-accent);
 }

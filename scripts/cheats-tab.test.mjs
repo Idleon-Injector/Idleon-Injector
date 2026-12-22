@@ -162,29 +162,19 @@ test("a config read that fails is said with Try again, and Try again that works 
     await until(() => view.querySelectorAll(".row-opener").length > 0, "the settings openers");
 });
 
-test("a page cheat's setting picked from search is shown and focused in the drawer", async (t) => {
-    const owner = store.data.cheats.find((cheat) => isPageCheat(cheat.value)).value;
-    const key = `cheatConfig.${owner.split(" ").join(".")}.test`;
-    let focused = false;
-    const setting = {
-        offsetParent: {},
-        scrollIntoView() {},
-        classList: { add() {}, remove() {} },
-        addEventListener() {},
-        matches: () => false,
-        querySelectorAll: () => [{ offsetParent: {}, focus: () => (focused = true), addEventListener() {} }],
-    };
-    const realQuery = globalThis.document.querySelector;
-    globalThis.document.querySelector = (selector) =>
-        selector === `[data-config-key="${key}"]` ? setting : realQuery?.call(globalThis.document, selector);
-    const { activeTab, cheatFocus, configDrawerOpen, configForcedPath } = store.app;
-    t.after(() => {
-        if (realQuery) globalThis.document.querySelector = realQuery;
-        else delete globalThis.document.querySelector;
-        Object.assign(store.app, { activeTab, cheatFocus, configDrawerOpen, configForcedPath });
-    });
-    store.openMenu({ view: "CHEATS", cheat: owner, setting: key, focus: true });
-    await until(() => focused, "the setting's field to take focus");
+test("a setting picked from search opens its cheat's strength under the row", async (t) => {
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const { activeTab, cheatFocus } = store.app;
+    t.after(() => Object.assign(store.app, { activeTab, cheatFocus }));
+    const key = "cheatConfig.godlike.respawn";
+    const view = Cheats();
+    store.app.activeTab = VIEWS.CHEATS.id;
+    const setting = () => elements(view).find((node) => node.attributes["data-setting"] === key);
+    await until(() => view.querySelectorAll(".row-opener").length > 0, "the settings openers");
+    assert.equal(setting(), undefined, "closed until it is asked for");
+    store.openMenu({ view: "CHEATS", cheat: "godlike respawn", setting: key, focus: true });
+    await until(setting, "the setting under its cheat");
+    assert.match(text(setting()), /Respawn/);
 });
 
 test("an older config read that ends last changes nothing: no old failure over the settings", async (t) => {

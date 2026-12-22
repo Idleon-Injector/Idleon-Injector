@@ -76,8 +76,8 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
         if (draft.rawVal === filled && now !== filled) fill(now);
     });
 
-    const write = async (value) => {
-        const typed = draft.rawVal;
+    // `typed` is what the field held when the save was asked for: it may wait its turn while the player types on.
+    const write = async (value, typed = draft.rawVal) => {
         const { result, config: read } = await saveConfigPart(() => ({ [part]: { [name]: value } }));
         // The field shows what reads back, unless the player typed on meanwhile (that saves next).
         if (draft.rawVal === typed) fill(read?.[part]?.[name]);
@@ -92,7 +92,8 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
             // A switch or a pick saves itself when used; leaving it has nothing to save.
             if (kind === "switch" || kind === "words") return { unchanged: true };
             const value = kind === "number" ? numberFrom(draft.val) : draft.val.trim();
-            return same(value, stored()) ? { unchanged: true } : { write: () => write(value) };
+            const typed = draft.val;
+            return same(value, stored()) ? { unchanged: true } : { write: () => write(value, typed) };
         },
         revert: () => fill(stored()),
     });
@@ -153,7 +154,10 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
                 tabindex: () => (differs() ? "0" : "-1"),
                 "aria-hidden": () => String(!differs()),
                 "aria-label": `Reset ${label}`,
-                onclick: () => differs() && void run(() => write(fallback())),
+                onclick: () => {
+                    const typed = draft.val;
+                    if (differs()) void run(() => write(fallback(), typed));
+                },
             },
             "Reset"
         );

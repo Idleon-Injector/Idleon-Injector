@@ -203,13 +203,13 @@ export const MOVED_PAGES = {
 /** The areas next to the worlds. `view` names a key of VIEWS; `words` are the names search also knows. */
 export const AREAS = [
     { id: "cheats", code: "CHT", label: "Cheats", view: "CHEATS", words: ["Commands"] },
-    { id: "settings", code: "SET", label: "Settings", view: "CONFIG", words: ["Phone", "Browser", "Steam"] },
+    { id: "settings", code: "SET", label: "Settings", view: "CONFIG", words: ["Config", "Phone", "Browser", "Steam"] },
     {
         id: "advanced",
         code: "ADV",
         label: "Advanced",
         tabs: [
-            { label: "Raw settings", view: "RAW", words: ["Config", "Code", "Formula", "Settings as code"] },
+            { label: "Raw settings", view: "RAW", words: ["Config file", "Code", "Formula", "Settings as code"] },
             { label: "Account Options", view: "ACCOUNT_OPTIONS", words: ["Raw save values", "OptionsListAccount"] },
             { label: "Value search", view: "SEARCH", words: ["Search", "GGA search", "Scanner"] },
             { label: "DevTools", view: "DEVTOOLS", words: ["ChromeDebug"] },
@@ -670,14 +670,15 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
               ? { world: onCheat.world.id, page: onCheat.page.id }
               : { view: at.cheat ? "CHEATS" : "RAW" };
         // "Fountain" says what it's about, unless the name or the place already does.
-        const topic = strengthRow(key)?.title || (description.match(/^([^:]{1,30}):\s/)?.[1] ?? "");
+        const subject = description.match(/^([^:]{1,30}):\s/)?.[1] ?? "";
+        const topic = strengthRow(key)?.title || subject;
         const about = topic && !`${label} ${where}`.toLowerCase().includes(topic.toLowerCase()) ? topic : "";
         const whose = at.cheat && `${row?.label ?? CHEAT_NAMES[at.cheat]?.label ?? at.cheat} setting`;
         out.push({
             kind: "Setting",
             group: groups.get(path[0]),
             label,
-            words: [path[path.length - 1]],
+            words: [path[path.length - 1], subject].filter(Boolean),
             where: `Setting · ${at.cheat || where}`,
             note: [about, whose, where].filter(Boolean).join(" · "),
             noteHere: [about, whose, "Cheats"].filter(Boolean).join(" · "),

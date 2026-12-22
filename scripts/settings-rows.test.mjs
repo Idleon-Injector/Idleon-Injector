@@ -1,5 +1,6 @@
-// Settings lists the settings, not a page's own data: a map a page fills (the Wardrobe's golden food per character,
-// default {}) is no row of its own. A Reset names its setting for screen readers.
+// Settings is one page with the injector's own settings, by plain names; how strong a cheat is, is set at the cheat.
+// "Restart to use this" stands only at a setting that isn't what the injector started with. Raw settings lists every
+// setting as the file has it, but no map a page fills and no pins, and only takes code where code belongs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -8,42 +9,120 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 const { router } = await createFakeApi();
 const { store } = await loadUi(router);
 globalThis.requestAnimationFrame = () => {};
-const { saveConfigPart } = await importRepo("src/ui/services/api.js");
+globalThis.document.fonts = { ready: Promise.resolve() };
+const { fetchConfig, saveConfigPart } = await importRepo("src/ui/services/api.js");
+const { VIEWS } = await importRepo("src/ui/state/constants.js");
+const { Config } = await importRepo("src/ui/components/views/Config.js");
+const { RawSettings } = await importRepo("src/ui/components/views/RawSettings.js");
+const { INJECTOR_NAMES } = await importRepo("src/ui/menu/settingPlaces.js");
 
+const text = (node) =>
+    typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
 const elements = (node, out = []) => {
     if (node?.nodeType !== 1) return out;
     out.push(node);
     for (const child of node.childNodes) elements(child, out);
     return out;
 };
+const byClass = (node, name) => elements(node).find((n) => String(n.attributes.class).split(" ").includes(name));
 
 await saveConfigPart(() => ({ cheatConfig: { wide: { wardrobe: { goldenfood: { SchiKrom1: 3 } } } } }));
-const { VIEWS } = await importRepo("src/ui/state/constants.js");
-const { Config } = await importRepo("src/ui/components/views/Config.js");
 store.app.activeTab = VIEWS.CONFIG.id;
 const page = Config();
-const keys = () =>
+const row = (key) => elements(page).find((n) => n.attributes["data-config-key"] === key);
+const settings = () =>
     elements(page)
-        .map((n) => n.attributes?.["data-config-key"])
+        .map((n) => n.attributes["data-config-key"])
         .filter(Boolean);
-await until(() => keys().includes("cheatConfig.w4.fasteggs"), "the settings");
+await until(() => settings().length, "the settings");
 
-test("a map a page fills is no row of its own", () => {
+test("Settings holds the injector's own settings, and none of the cheats'", () => {
     assert.deepEqual(
-        keys().filter((key) => key.startsWith("cheatConfig.wide.wardrobe.goldenfood")),
-        [],
-        "golden food per character stays on the Wardrobe page"
+        settings().sort(),
+        [
+            "cheatConfig.ingameUI",
+            "cheatConfig.steamachieve",
+            "cheatConfig.unban",
+            ...Object.keys(INJECTOR_NAMES).map((name) => `injectorConfig.${name}`),
+        ].sort()
     );
-    assert.ok(keys().includes("cheatConfig.wide.wardrobe.loadouts"), "the loadouts list is still a row");
+    assert.match(text(page), /Where you play/);
+    assert.match(text(page), /Ban protection/);
 });
 
-test("the pins list is no row: pins are set on Home and on cheat rows", () => {
-    assert.ok(keys().includes("injectorConfig.webPort"), "the Injector tab's settings are rows");
-    assert.ok(!keys().includes("injectorConfig.pinnedCheats"));
+test("Restart to use this stands only at the setting that was changed, until it is put back", async () => {
+    const said = (key) => text(byClass(row(key), "settings-row__restart"));
+    const flip = async (checked) => {
+        elements(row("injectorConfig.webUiOnNetwork"))
+            .find((n) => n.nodeName === "input")
+            .listeners.change({ target: { checked } });
+        await until(async () => (await fetchConfig()).injectorConfig.webUiOnNetwork === checked, "the save");
+    };
+    await flip(true);
+    await until(() => said("injectorConfig.webUiOnNetwork") === "Restart to use this", "the word to come up");
+    assert.equal(said("injectorConfig.target"), "", "nothing at the others");
+    assert.equal(
+        byClass(row("cheatConfig.unban"), "settings-row__restart"),
+        undefined,
+        "a cheat's switch works at once"
+    );
+    await flip(false);
+    await until(() => said("injectorConfig.webUiOnNetwork") === "", "the word to go");
 });
 
 test("Reset names its setting", () => {
-    const row = elements(page).find((n) => n.attributes?.["data-config-key"] === "cheatConfig.w4.fasteggs");
-    const reset = elements(row).find((n) => String(n.attributes.class).includes("settings-row__reset"));
-    assert.equal(reset.attributes["aria-label"], "Reset Egg incubation speed");
+    assert.equal(byClass(row("injectorConfig.webPort"), "settings-row__reset").attributes["aria-label"], "Reset Port");
+});
+
+test("the phone line gives an address to open, or says which one it takes", () => {
+    const { address } = store.app;
+    assert.equal(address, undefined, "kept on the page, not in the store");
+    assert.match(
+        text(row("injectorConfig.webUiOnNetwork")),
+        /Open (\d+\.\d+\.\d+\.\d+:\d+ on the phone|your PC's address)/
+    );
+});
+
+store.app.activeTab = VIEWS.RAW.id;
+const raw = RawSettings();
+const rawRow = (key) => elements(raw).find((n) => n.attributes["data-key"] === key);
+await until(() => rawRow("cheatConfig.w4.fasteggs"), "the raw settings");
+
+test("Raw settings has every setting, but no map a page fills and no pins", () => {
+    const keys = elements(raw)
+        .map((n) => n.attributes["data-key"])
+        .filter(Boolean);
+    assert.ok(keys.includes("startupCheats") && keys.includes("injectorConfig.webPort"));
+    assert.ok(keys.includes("cheatConfig.wide.wardrobe.loadouts") && keys.includes("cheatConfig.automation.gaming"));
+    assert.deepEqual(
+        keys.filter((key) => /goldenfood|pinnedCheats/.test(key)),
+        []
+    );
+    assert.equal(new Set(keys).size, keys.length, "each once");
+});
+
+test("Raw settings refuses what isn't code, saves code as typed, and Reset puts the default back", async () => {
+    const key = "cheatConfig.w4.fasteggs";
+    const stored = async () => (await fetchConfig()).cheatConfig.w4.fasteggs;
+    const before = await stored();
+    rawRow(key).listeners.click({});
+    await until(() => byClass(raw, "raw-editor__code"), "the editor");
+    const field = byClass(raw, "raw-editor__code");
+    const said = () => text(byClass(raw, "raw-editor__said"));
+    const press = (name) => byClass(raw, name).listeners.click({});
+    const type = (value) => field.listeners.input({ target: { value } });
+
+    type("nonsense");
+    press("raw-editor__save");
+    await until(() => said() === "Needs code like (t) => t", "it to say what is wrong");
+    assert.equal(await stored(), before, "nothing is saved");
+
+    type("(t) => Math.min(t, 7)");
+    press("raw-editor__save");
+    await until(() => said() === "Saved", "the save");
+    assert.equal(await stored(), "(t) => Math.min(t, 7)");
+    assert.match(text(rawRow(key)), /Math\.min\(t, 7\)/, "the list shows it");
+
+    press("raw-editor__reset");
+    await until(async () => (await stored()) === before, "Reset");
 });
