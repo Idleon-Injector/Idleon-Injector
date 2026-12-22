@@ -5,6 +5,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -18,9 +19,13 @@ const { div } = van.tags;
 
 const GLIMBO_LEVELS_PATH = "Research[12]";
 
-const GlimboRow = ({ entry, levelState }) =>
+const GlimboRow = ({ entry, levelState, pictures }) =>
     SimpleNumberRow({
-        entry,
+        entry: {
+            ...entry,
+            leading: () => pictures.of(entry.itemId),
+            rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
+        },
         valueState: levelState,
     });
 
@@ -28,6 +33,7 @@ const GlimboTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Glimbo" });
     const entriesState = van.state([]);
     const levelStates = new Map();
+    const pictures = rowPictures({ kind: "item", box: 48, size: 40 });
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
 
@@ -61,6 +67,7 @@ const GlimboTab = () => {
             entriesState.val.map((entry) =>
                 GlimboRow({
                     entry,
+                    pictures,
                     levelState: getOrCreateState(levelStates, entry.index),
                 })
             )
@@ -70,6 +77,7 @@ const GlimboTab = () => {
     const load = async () =>
         run(async () => {
             entriesState.val = await buildEntries(await readCList("Research[27]"));
+            await pictures.load(entriesState.val.map((entry) => entry.itemId));
             reconcileGlimboRows();
 
             const levels = toIndexedArray((await gga(GLIMBO_LEVELS_PATH)) ?? []);

@@ -5,6 +5,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
@@ -20,13 +21,16 @@ const { div } = van.tags;
 
 const SHOP_LEVELS_PATH = "Spelunk[5]";
 
-const ShopUpgradeRow = ({ entry }) =>
+const shopPicture = (index) => `ShopUpg${index}`;
+
+const ShopUpgradeRow = ({ entry, pictures }) =>
     ClampedLevelRow({
         valueState: entry.levelState,
         writePath: `${SHOP_LEVELS_PATH}[${entry.index}]`,
         max: entry.maxLevel,
         integerMode: "round",
-        renderInfo: () => RowTitles({ bonus: entry.bonus, name: entry.name }),
+        renderInfo: () => [pictures.of(shopPicture(entry.index)), RowTitles({ bonus: entry.bonus, name: entry.name })],
+        rowClass: pictures.rowClass,
         maxAction: entry.maxLevel === null ? null : true,
     });
 
@@ -50,13 +54,14 @@ const buildShopDefinitions = (rawDefinitions) =>
 function SpelunkingShopTab() {
     const { loading, error, run } = useAccountLoad({ label: "Spelunking Shop" });
     const upgradeEntries = van.state([]);
+    const pictures = rowPictures({ kind: "cave", box: 48, size: 40 });
     const shopListNode = div();
     const reconcileShopRows = createStaticRowReconciler(shopListNode);
     let definitionsCache = [];
 
     const reconcileRows = () => {
         reconcileShopRows(upgradeEntries.val.map((entry) => entry.rawName).join("|"), () =>
-            upgradeEntries.val.map((entry) => ShopUpgradeRow({ entry }))
+            upgradeEntries.val.map((entry) => ShopUpgradeRow({ entry, pictures }))
         );
     };
 
@@ -64,7 +69,11 @@ function SpelunkingShopTab() {
         run(async () => {
             definitionsCache = buildShopDefinitions(await readCList("SpelunkUpg"));
 
-            const rawLevels = toIndexedArray((await gga(SHOP_LEVELS_PATH)) ?? []);
+            const [levels] = await Promise.all([
+                gga(SHOP_LEVELS_PATH),
+                pictures.load(definitionsCache.map((definition) => shopPicture(definition.index))),
+            ]);
+            const rawLevels = toIndexedArray(levels ?? []);
             const existing = upgradeEntries.val;
             const sameShape =
                 existing.length === definitionsCache.length &&

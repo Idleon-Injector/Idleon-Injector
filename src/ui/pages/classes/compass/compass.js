@@ -200,6 +200,19 @@ const MedallionsTab = ({ pending, bulk, pictures: picturesOf }) => {
         return row;
     };
 
+    let read = [];
+    const showRows = () =>
+        groups.forEach((group) => {
+            const own = read.filter((medal) => medal.world === group.world);
+            group.reconcile(`${pictures.shown.val}|${own.map((medal) => `${medal.id}:${medal.name}`).join("|")}`, () =>
+                own.map(MedalRow)
+            );
+            group.ids.val = own.map((medal) => medal.id);
+        });
+    // The open tab's pictures may tell only after this one's rows stand that the game hands them over: the rows get
+    // their boxes then, before anyone sees them.
+    van.derive(showRows);
+
     const unlockButton = (label, ids) =>
         ActionButton({
             label,
@@ -232,14 +245,8 @@ const MedallionsTab = ({ pending, bulk, pictures: picturesOf }) => {
         load: async () => {
             const next = await readMedallions();
             await pictures.load(next.map((medal) => medal.id));
-            groups.forEach((group) => {
-                const own = next.filter((medal) => medal.world === group.world);
-                group.reconcile(
-                    `${pictures.shown.val}|${own.map((medal) => `${medal.id}:${medal.name}`).join("|")}`,
-                    () => own.map(MedalRow)
-                );
-                group.ids.val = own.map((medal) => medal.id);
-            });
+            read = next;
+            showRows();
             medallions.val = next;
             // Read in turn with the changes, so a read from before a switch's save never lands after it.
             await inTurn(async () => (owned.val = (await readOwned()).held));

@@ -37,37 +37,41 @@ export const pictureRow = (shown) => (shown.val ? "account-row--picture" : "");
  *     // in a row:
  *     info: [pictures.of(String(meal.index)), RowTitles({ bonus, name })], rowClass: pictures.rowClass
  *
- * With tabs, `load` gets the open tab's names, and the next tab's once it opens (its boxes are there already). A row
- * whose thing changes (an egg's rarity) gives `of` a function; an empty name (no egg there) keeps the picture's room, so
- * the names stay in line. A row of another kind in the list (Dead cells) makes its own GamePicture with `shown`. Tabs
- * of different kinds share the page's one `shown`, so a tab opened later has its boxes before its pictures are in.
+ * A row whose thing changes (an egg's rarity) gives `of` a function; an empty name (no egg there) keeps the picture's
+ * room, so the names stay in line. A row of another kind in the list (Dead cells) makes its own GamePicture with
+ * `shown`. A NumberList takes the whole of it. Tabs that are read together: tabPictures.
  *
  * @param {{ kind: string, box?: number, size?: number, most?: number, shown?: object }} opts as GamePicture takes them
  */
-export const rowPictures = (opts, shown = van.state(false)) => ({
+export const rowPictures = ({ kind, box = 48, size = 40, most, shown = van.state(false) }) => ({
     shown,
-    load: (names) => loadPictures(opts.kind, names, shown),
-    of: (name) => GamePicture({ box: 48, size: 40, ...opts, name, shown }),
+    load: (names) => loadPictures(kind, names, shown),
+    of: (name) => GamePicture({ kind, name, shown, box, size, most }),
     rowClass: () => pictureRow(shown),
 });
 
 /**
  * The pictures of a page that reads every tab at once: `tabPictures(activeId)` gives a maker, and
- * `maker(tabId, opts)` one tab's rowPictures. Its `load` asks for the open tab's pictures; a tab still closed asks for
- * its first one only and for the rest once it opens. The tabs share `shown`, so a closed tab's rows have their boxes
- * before it opens and nothing moves then. Only a tab's first `load` waits for its pictures: once its rows stand, a
- * reload (after a save, say) is done without them.
+ * `maker(tabId, opts)` one tab's rowPictures (a tab with pictures of two kinds makes two).
+ *
+ *     const activeId = van.state("boats"); // also the TabbedList's
+ *     const picturesOf = tabPictures(activeId);
+ *     const pictures = picturesOf("islands", { kind: "treasure" }); // then as rowPictures'
+ *
+ * Only the open tab's pictures are asked for, another tab's once it opens. The tabs share `shown`, so a closed tab's
+ * rows have their boxes before it opens and nothing moves then; when the open tab has no pictures, the first one that
+ * has some asks for one, to know whether the game hands them over. Only a tab's first `load` waits for its pictures:
+ * once its rows stand, a reload (after a save, say) is done without them.
  *
  * @param {{ val: string }} activeId the page's open tab
  */
 export const tabPictures = (activeId) => {
     const shown = van.state(false);
     const tabs = [];
+    const isOpen = (tab) => tab.id === activeId.val;
     const ask = async (tab) => {
-        const names = activeId.val === tab.id ? tab.names : tab.names.slice(0, 1);
-        await loadArt(tab.kind, names.slice(0, STRIP));
-        if (names.some((name) => art.get(`${tab.kind}:${name}`))) shown.val = true;
-        void loadArt(tab.kind, names.slice(STRIP));
+        if (isOpen(tab)) await loadPictures(tab.kind, tab.names, shown);
+        else if (tab === tabs[0] && !tabs.some(isOpen)) await loadPictures(tab.kind, tab.names.slice(0, 1), shown);
     };
     van.derive(() => {
         const open = activeId.val;
@@ -77,7 +81,7 @@ export const tabPictures = (activeId) => {
         const tab = { id, kind: opts.kind, names: [], waited: false };
         tabs.push(tab);
         return {
-            ...rowPictures(opts, shown),
+            ...rowPictures({ ...opts, shown }),
             load: async (names) => {
                 tab.names = names.filter(Boolean);
                 const asked = ask(tab);
@@ -103,7 +107,8 @@ const paint = (kind, name, size, most) => {
     const cell = document.createElement("canvas");
     cell.width = pic.width;
     cell.height = pic.height;
-    const pen = cell.getContext("2d");
+    // Read back right after it's drawn: kept off the graphics card, where reading each back takes a millisecond.
+    const pen = cell.getContext("2d", { willReadFrequently: true });
     pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
     const shot = pen.getImageData(0, 0, pic.width, pic.height);
     const pixels = shot.data;
@@ -131,6 +136,7 @@ const paint = (kind, name, size, most) => {
         const out = document.createElement("canvas");
         out.width = Math.max(1, Math.round(crop.width * scale * ratio));
         out.height = Math.max(1, Math.round(crop.height * scale * ratio));
+        out.getContext("2d", { willReadFrequently: true });
         paintFrame(out, crop, 0, crop.width, crop.height);
         result = { url: out.toDataURL("image/png"), width: out.width / ratio, height: out.height / ratio };
     }
@@ -149,18 +155,21 @@ const paint = (kind, name, size, most) => {
  * @param {number} opts.box the box's side in px, the same on every row so the names line up
  * @param {number} opts.size how big it looks: drawn with the area of a square this wide. A dial set by eye
  * @param {number} [opts.most] its longest side in px
+ * @param {boolean} [opts.keepsRoom] a name with no picture keeps the box's room, so the names stay in line
  */
-export const GamePicture = ({ kind, name, shown, box, size, most = box }) => {
+export const GamePicture = ({ kind, name, shown, box, size, most = box, keepsRoom = false }) => {
     const picture = () => {
-        void artReady.val;
         const now = resolveValue(name);
-        return now === "" ? undefined : paint(kind, now, size, most);
+        if (now === "") return undefined;
+        // Only while it's missing: with it in, the pictures still to come (the Slab has 1983) leave this row alone.
+        if (!art.get(`${kind}:${now}`)) void artReady.val;
+        return paint(kind, now, size, most);
     };
     return span(
         {
             class: "game-picture",
             "aria-hidden": "true",
-            hidden: () => !shown.val || picture() === null,
+            hidden: () => !shown.val || (!keepsRoom && picture() === null),
             style: () => {
                 const now = picture();
                 return `--picture-box: ${box}px; --picture-w: ${now?.width ?? 0}px; --picture-h: ${now?.height ?? 0}px`;

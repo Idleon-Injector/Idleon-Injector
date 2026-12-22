@@ -29,7 +29,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList, loadParts, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
@@ -63,9 +63,8 @@ const KNOWLEDGE_FIELDS = [
     { key: "omni", label: "Omni Jade levels", path: (n) => `Menagerie[7][${n}]`, quiet: true },
 ];
 
-const KnowledgePart = ({ shown }) => {
-    const pictures = rowPictures({ kind: "ninja-upgrade", shown });
-    let names = [];
+const KnowledgePart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "ninja-upgrade" });
     const states = new Map();
     const stateOf = (n) => {
         if (!states.has(n)) states.set(n, { level: van.state(0), omni: van.state(0), on: van.state(0) });
@@ -127,7 +126,6 @@ const KnowledgePart = ({ shown }) => {
     };
 
     return {
-        pictures: () => pictures.load(names),
         content: div(
             { class: "sneaking-knowledge" },
             // The last column is the Omni Jade button's.
@@ -150,7 +148,7 @@ const KnowledgePart = ({ shown }) => {
                     return { n, raw: String(def[4] ?? "").trim(), name: cleanName(def[4]), bonus: bonusText(def[6]) };
                 })
                 .filter((upgrade) => !isPlaceholder(upgrade.raw));
-            names = upgrades.map((upgrade) => String(upgrade.n));
+            await pictures.load(upgrades.map((upgrade) => String(upgrade.n)));
             reconcileRows(upgrades.map((upgrade) => upgrade.raw).join("|"), () => upgrades.map(UpgradeRow));
             upgrades.forEach((upgrade) => {
                 const state = stateOf(upgrade.n);
@@ -166,9 +164,8 @@ const KnowledgePart = ({ shown }) => {
 
 const JADE_PATH = "Ninja[102][9]";
 
-const JadePart = ({ shown }) => {
-    const pictures = rowPictures({ kind: "jade-upgrade", shown });
-    let names = [];
+const JadePart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "jade-upgrade" });
     const bought = van.state("");
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
@@ -193,7 +190,6 @@ const JadePart = ({ shown }) => {
         });
 
     return {
-        pictures: () => pictures.load(names),
         content: listNode,
         // A reload waits for the flips queued or running (#470).
         busy: inTurn.busy,
@@ -214,7 +210,7 @@ const JadePart = ({ shown }) => {
                     return { n, raw: name, name: cleanName(name), letter: letters[n], picture: String(def[3] ?? "") };
                 })
                 .filter((upgrade) => Number.isInteger(upgrade.n) && upgrade.letter && !isPlaceholder(upgrade.raw));
-            names = upgrades.map((upgrade) => upgrade.picture).filter(Boolean);
+            await pictures.load(upgrades.map((upgrade) => upgrade.picture));
             reconcileRows(upgrades.map((upgrade) => `${upgrade.raw}:${upgrade.letter}`).join("|"), () =>
                 upgrades.map(UpgradeRow)
             );
@@ -227,7 +223,6 @@ const JadePart = ({ shown }) => {
 
 const CHARMS_PATH = "Ninja[107]";
 const CHARM_COUNT = 23;
-const CHARM_PICTURES = Array.from({ length: CHARM_COUNT }, (_, n) => String(n));
 
 const readCharms = async () => {
     const records = await Promise.all(
@@ -239,8 +234,8 @@ const readCharms = async () => {
     });
 };
 
-const CharmsPart = ({ pending, reload, shown: picturesShown }) => {
-    const pictures = rowPictures({ kind: "charm", shown: picturesShown });
+const CharmsPart = ({ pending, reload, pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "charm" });
     const bulk = useWriteStatus();
     const getState = createIndexedStateGetter(0);
     const charms = van.state([]);
@@ -276,12 +271,12 @@ const CharmsPart = ({ pending, reload, shown: picturesShown }) => {
     };
 
     return {
-        pictures: () => pictures.load(CHARM_PICTURES),
         content: listNode,
         busy: () => bulk.status.val === "loading",
         load: async () => {
             const [rawUnlocked, next] = await Promise.all([gga(CHARMS_PATH), readCharms()]);
             const unlocked = toIndexedArray(rawUnlocked ?? []);
+            await pictures.load(next.map((charm) => String(charm.n)));
             reconcileRows(next.map((charm) => charm.name).join("|"), () =>
                 next.map((charm) => {
                     const row = CharmRow(charm);
@@ -349,17 +344,12 @@ const SneakingTab = () => {
     const { loading, error, run, reload, pending: reloadPending } = useAccountLoad({ label: "Sneaking", busy });
     // After a read that failed, what the tabs show may be old: their tools wait for one that works.
     const pending = () => loading.val || reloadPending.val || Boolean(error.val);
-    // The tabs' pictures come from different kinds: a tab's own are asked for once it's the open one.
     const activeId = van.state(TABS[0].id);
-    const shown = van.state(false);
-    const showPictures = () => parts.get(activeId.val).pictures();
-    const load = () =>
-        run(async () => {
-            await loadParts(parts);
-            await showPictures();
-        });
+    const picturesOf = tabPictures(activeId);
+    const load = () => run(() => loadParts(parts));
     // A part's reload after a bulk write that landed in part waits for the writes still queued (#470).
-    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload, shown }));
+    for (const tab of TABS)
+        parts.set(tab.id, tab.part({ pending, reload, pictures: (opts) => picturesOf(tab.id, opts) }));
 
     load();
 
@@ -378,7 +368,6 @@ const SneakingTab = () => {
             TabbedList({
                 name: "Sneaking",
                 activeId,
-                onTab: () => void showPictures(),
                 page: "w6.sneaking",
                 busy,
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: parts.get(tab.id).content })),

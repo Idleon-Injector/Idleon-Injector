@@ -271,7 +271,10 @@ export const PageBar = ({ bar, panel }, close) => {
         }
     };
 
-    const watchPage = new MutationObserver(() => soon());
+    // A row's picture that arrives moves nothing, and measuring the page for each would halt a list that scrolls.
+    const watchPage = new MutationObserver((changes) => {
+        if (changes.some(({ target }) => !target.closest(".game-picture"))) soon();
+    });
     const watchSize = new ResizeObserver(() => apply());
     let watched = null;
     const apply = () => {

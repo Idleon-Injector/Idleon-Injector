@@ -195,14 +195,9 @@
 .game-picture:not([hidden]) ~ .account-row__titles,
 .game-picture:not([hidden]) ~ .account-row__name-group,
 .game-picture:not([hidden]) ~ .account-row__name,
-.value-row .monster-picture:not([hidden]),
-.value-row .monster-picture:not([hidden]) ~ .account-row__name,
 .account-row__info > .monster-picture:not([hidden]),
+.account-row__info > .monster-picture:not([hidden]) ~ .account-row__titles,
 .account-row__info > .monster-picture:not([hidden]) ~ .account-row__name {
-.account-row--picture .monster-picture:not([hidden]),
-.account-row--picture .monster-picture:not([hidden]) ~ .account-row__titles {
-.account-row--picture .monster-picture:not([hidden]),
-.account-row--picture .monster-picture:not([hidden]) ~ .account-row__name {
     align-self: center;
 }
 

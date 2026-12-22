@@ -7,6 +7,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -49,6 +50,8 @@ const buildTalentRows = (rawDefinitions, rawOrder, rawLevels, rawMaxResults) => 
 
                 return {
                     displayIndex,
+                    // Its picture goes by its place in the game's order, not its own number.
+                    picture: String(section.sliceStart + displayIndex),
                     talentIndex,
                     rawName,
                     name: cleanName(rawName, `Talent ${talentIndex}`),
@@ -66,18 +69,20 @@ const buildTalentRows = (rawDefinitions, rawOrder, rawLevels, rawMaxResults) => 
     });
 };
 
-const LegendTalentRow = ({ talent }) =>
+const LegendTalentRow = ({ talent, pictures }) =>
     ClampedLevelRow({
         valueState: talent.levelState,
         writePath: `${LEGEND_TALENT_LEVELS_PATH}[${talent.talentIndex}]`,
         max: talent.maxLevel,
         integerMode: "round",
-        renderInfo: () => RowTitles({ bonus: talent.bonus, name: talent.name }),
+        renderInfo: () => [pictures.of(talent.picture), RowTitles({ bonus: talent.bonus, name: talent.name })],
+        rowClass: pictures.rowClass,
         maxAction: true,
     });
 
 const LegendTalentTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Legend Talents" });
+    const pictures = rowPictures({ kind: "legend-talent", box: 48, size: 38 });
     const sectionsState = van.state([]);
     const sectionNodes = new Map();
     const reconcilers = new Map();
@@ -96,7 +101,7 @@ const LegendTalentTab = () => {
         const reconcileRows = reconcilers.get(section.id);
         // The cap is built into each row, so a new max (Research grid bonuses raise it) rebuilds the section's rows.
         reconcileRows(section.talents.map((talent) => `${talent.talentIndex}:${talent.maxLevel}`).join("|"), () =>
-            section.talents.map((talent) => LegendTalentRow({ talent }))
+            section.talents.map((talent) => LegendTalentRow({ talent, pictures }))
         );
         return node;
     };
@@ -121,6 +126,7 @@ const LegendTalentTab = () => {
                 talentIndexes.map((talentIndex, i) => [talentIndex, maxResults[i]])
             );
             const nextSections = buildTalentRows(rawDefinitions, rawOrder, rawLevels, maxByTalentIndex);
+            await pictures.load(nextSections.flatMap((section) => section.talents.map((talent) => talent.picture)));
             const existing = sectionsState.val;
 
             if (existing.length === 0) {

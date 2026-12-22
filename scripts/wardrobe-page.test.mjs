@@ -1270,6 +1270,8 @@ test("each slot asks for the picture of what the loadout puts there, of its own 
     const of = (wanted) => askedPictures.filter(([kind]) => kind === wanted).flatMap(([, ...names]) => names);
     assert.ok(of("item").some((name) => name.startsWith("Equipment")));
     assert.ok(of("item").some((name) => name.startsWith("Food")));
+    const prayers = of("prayer");
+    assert.ok(prayers.length > 0 && prayers.every((id) => gga.CustomLists.h.PrayerInfo[id]), prayers.join());
     assert.ok(!of("item").includes("") && !of("item").includes("Blank"), "an empty slot asks for nothing");
     const boxes = byClass(page, "game-picture");
     assert.ok(boxes.length > 0);

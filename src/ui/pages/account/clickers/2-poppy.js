@@ -67,8 +67,7 @@ const ALL_FIELDS = [...POPPY_FIELDS, ...TAR_PIT_FIELDS];
 
 const PoppyRow = ({ field, fieldState, onWrite, pictures }) =>
     ClickerRow({
-        field,
-        picture: field.picture ? pictures.of(field.picture) : null,
+        field: { ...field, leading: field.picture ? pictures.of(field.picture) : null },
         rowClass: field.picture ? pictures.rowClass : "",
         fieldState,
         onWrite,

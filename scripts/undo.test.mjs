@@ -8,6 +8,11 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
 const { store, requests } = await loadUi(router);
+// The rows' pictures are left out: they come one turn at a time, and a turn that ends while a test holds the timers never
+// lets the next one start.
+const { fetch } = globalThis;
+globalThis.fetch = async (url, options) =>
+    String(url).includes("/game/pictures") ? Response.json(null) : fetch(url, options);
 const gga = game.gga;
 const ola = gga.OptionsListAccount;
 const { fetchChanges } = await importRepo("src/ui/services/api.js");

@@ -16,15 +16,7 @@ const { div, span } = van.tags;
 /**
  * Shared EditableNumberRow adapter for clicker-style OptionsListAccount fields.
  */
-export const ClickerRow = ({
-    field,
-    fieldState,
-    onWrite,
-    warnBadgeClass,
-    picture = null,
-    rowClass = "",
-    controlsClass,
-}) => {
+export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClass = "", controlsClass }) => {
     const isFormatted = field.formatted || field.float;
     const isFloat = field.float;
     // A typed value below 0 is refused with the reason; −/+ stop at 0.
@@ -40,7 +32,7 @@ export const ClickerRow = ({
             });
         },
         renderInfo: () => [
-            picture,
+            resolveValue(field.leading), // the row's picture, as SimpleNumberRow's
             // A description sits under the name, as SimpleNumberRow's sub-label.
             field.description
                 ? div(

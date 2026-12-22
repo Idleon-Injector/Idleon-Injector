@@ -20,7 +20,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga, readCList } from "../../../services/api.js";
-import { loadArt } from "../../../services/gamePictures.js";
+import { artReady } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
@@ -28,7 +28,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { loadPictures, pictureRow, rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
@@ -55,9 +55,8 @@ const NO_MAX = 9999;
 
 // ---- Upgrades ----------------------------------------------------------------------------------------------------
 
-const UpgradesPart = ({ shown }) => {
-    const pictures = rowPictures({ kind: "summon-upgrade", shown });
-    let names = [];
+const UpgradesPart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "summon-upgrade" });
     const getLevelState = createIndexedStateGetter(0);
     const nodes = COLOURS.map(() => div());
     const reconcilers = nodes.map(createStaticRowReconciler);
@@ -88,7 +87,6 @@ const UpgradesPart = ({ shown }) => {
     };
 
     return {
-        pictures: () => pictures.load(names),
         content: div(
             { class: "field-columns" },
             ...COLOURS.map((colour, c) =>
@@ -113,9 +111,8 @@ const UpgradesPart = ({ shown }) => {
                 })
                 .filter((upgrade) => upgrade.raw);
             // As the page shows them, a colour at a time, so the first strip is the top of the list.
-            names = COLOURS.flatMap((_, c) => upgrades.filter((upgrade) => upgrade.colour === c)).map((upgrade) =>
-                String(upgrade.n)
-            );
+            const shownFirst = COLOURS.flatMap((_, c) => upgrades.filter((upgrade) => upgrade.colour === c));
+            await pictures.load(shownFirst.map((upgrade) => String(upgrade.n)));
             COLOURS.forEach((_, c) => {
                 const own = upgrades.filter((upgrade) => upgrade.colour === c);
                 reconcilers[c](own.map((upgrade) => `${upgrade.raw}:${upgrade.max}`).join("|"), () =>
@@ -130,22 +127,19 @@ const UpgradesPart = ({ shown }) => {
 
 // ---- Essence -----------------------------------------------------------------------------------------------------
 
-const EssencePart = ({ shown }) => {
-    const list = NumberList();
-    const pictures = rowPictures({ kind: "essence", shown });
-    let icons = [];
+const EssencePart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "essence" });
+    const list = NumberList({ pictures });
     return {
-        pictures: () => pictures.load(icons),
         content: list.node,
         load: async () => {
             const amounts = toIndexedArray((await gga("Summon[2]")) ?? []);
-            icons = COLOURS.map((_, c) => String(c + 1));
+            await pictures.load(COLOURS.map((_, c) => String(c + 1)));
             list.show(
                 COLOURS.map((colour, c) => ({
                     key: colour,
                     name: `${colour} Essence`,
-                    leading: () => pictures.of(String(c + 1)),
-                    rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
+                    picture: String(c + 1),
                     path: `Summon[2][${c}]`,
                     value: toNum(amounts[c], 0),
                     float: true,
@@ -191,7 +185,7 @@ const opponentsOf = (rawEnemies) => {
         .sort((a, b) => a.step - b.step || a.i - b.i);
 };
 
-const BattlesPart = ({ shown }) => {
+const BattlesPart = ({ pictures: picturesOf }) => {
     const endless = NumberList();
     const won = van.state([]);
     const nodes = COLOURS.map(() => div());
@@ -202,22 +196,19 @@ const BattlesPart = ({ shown }) => {
     const isWon = (id) => (WON_AS[id] ?? [id]).some((saved) => won.val.includes(saved));
 
     // Each opponent as it stands in the game, alive while its row is pointed at (as on Breeding's mobs).
-    let opponents = [];
+    const pictures = picturesOf({ kind: "mob" });
     const pictureOf = new Map();
-    const showPictures = async () => {
-        const ids = opponents.map((opponent) => opponent.id);
-        await loadPictures("mob", ids, shown);
+    van.derive(() => {
+        void artReady.val;
         pictureOf.forEach((picture) => picture.retry());
-        await loadArt("mob", ids);
-        pictureOf.forEach((picture) => picture.retry());
-    };
+    });
 
     const OpponentRow = (opponent) => {
-        const picture = shown.val ? MobPicture(opponent.id) : null;
+        const picture = pictures.shown.val ? MobPicture(opponent.id) : null;
         if (picture) pictureOf.set(opponent.id, picture);
         return AccountToggleRow({
             info: [picture?.box, RowTitles({ bonus: opponent.bonus, name: opponent.name })],
-            rowClass: pictureRow(shown),
+            rowClass: pictures.rowClass,
             rowProps: picture ? { onmouseenter: picture.play, onmouseleave: picture.stop } : {},
             words: ["Won", ""],
             name: opponent.name,
@@ -238,12 +229,15 @@ const BattlesPart = ({ shown }) => {
         });
     };
 
+    let opponents = [];
     const showRows = () => {
         let first = 0;
         COLOURS.forEach((_, c) => {
             const own = opponents.slice(first, first + COLOUR_SIZES[c]);
             first += COLOUR_SIZES[c];
-            reconcilers[c](`${shown.val}|${own.map((opponent) => opponent.id).join("|")}`, () => own.map(OpponentRow));
+            reconcilers[c](`${pictures.shown.val}|${own.map((opponent) => opponent.id).join("|")}`, () =>
+                own.map(OpponentRow)
+            );
             counts[c].val = own.length;
         });
     };
@@ -252,7 +246,6 @@ const BattlesPart = ({ shown }) => {
     van.derive(showRows);
 
     return {
-        pictures: showPictures,
         content: div(
             endless.node,
             ...COLOURS.map((colour, c) =>
@@ -280,6 +273,7 @@ const BattlesPart = ({ shown }) => {
             ]);
             won.val = toIndexedArray(rawWon ?? []);
             opponents = opponentsOf(rawEnemies);
+            await pictures.load(opponents.map((opponent) => opponent.id));
             showRows();
         },
     };
@@ -302,16 +296,10 @@ const SummoningTab = () => {
     const parts = new Map();
     const busy = () => [...parts.values()].some((part) => part.busy?.());
     const { loading, error, run } = useAccountLoad({ label: "Summoning", busy });
-    // The tabs' pictures come from different kinds: a tab's own are asked for once it's the open one.
     const activeId = van.state(TABS[0].id);
-    const shown = van.state(false);
-    const showPictures = () => parts.get(activeId.val).pictures();
-    const load = () =>
-        run(async () => {
-            await loadParts(parts);
-            await showPictures();
-        });
-    for (const tab of TABS) parts.set(tab.id, tab.part({ shown }));
+    const picturesOf = tabPictures(activeId);
+    const load = () => run(() => loadParts(parts));
+    for (const tab of TABS) parts.set(tab.id, tab.part({ pictures: (opts) => picturesOf(tab.id, opts) }));
 
     load();
 
@@ -330,7 +318,6 @@ const SummoningTab = () => {
             TabbedList({
                 name: "Summoning",
                 activeId,
-                onTab: () => void showPictures(),
                 page: "w6.summoning",
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: parts.get(tab.id).content })),
                 // A tab whose numbers include one without a max has Set all.

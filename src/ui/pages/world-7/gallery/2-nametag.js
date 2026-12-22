@@ -3,6 +3,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readGgaEntries } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
@@ -41,12 +42,14 @@ const buildNametagCatalog = (rawItemDefs) =>
         .filter(Boolean)
         .sort((a, b) => a.nametagNumber - b.nametagNumber);
 
-const NametagRow = ({ row, amountState }) =>
+const NametagRow = ({ row, amountState, pictures }) =>
     SimpleNumberRow({
         entry: {
             ...row,
             path: `${NAMETAG_COUNTS_PATH}[${row.nametagNumber}]`,
             formatted: false,
+            leading: () => pictures.of(row.itemId),
+            rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
         },
         valueState: amountState,
     });
@@ -55,6 +58,7 @@ const NametagTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Nametags" });
     const amountStates = new Map();
     const catalogState = van.state([]);
+    const pictures = rowPictures({ kind: "item", box: 48, size: 40 });
     const listNode = div();
     const reconcileNametagRows = createStaticRowReconciler(listNode);
     let catalogCache = [];
@@ -64,6 +68,7 @@ const NametagTab = () => {
             catalogCache.map((row) =>
                 NametagRow({
                     row,
+                    pictures,
                     amountState: getOrCreateState(amountStates, row.nametagNumber),
                 })
             )
@@ -73,6 +78,7 @@ const NametagTab = () => {
     const load = async () =>
         run(async () => {
             catalogCache = buildNametagCatalog(await gga(ITEM_DEFS_PATH));
+            await pictures.load(catalogCache.map((row) => row.itemId));
             catalogState.val = catalogCache;
 
             const counts = toIndexedArray((await gga(NAMETAG_COUNTS_PATH)) ?? []);

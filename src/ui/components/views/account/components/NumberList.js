@@ -21,24 +21,21 @@ const { div, span } = van.tags;
  * the list's Set all sets (ValueTableRow's).
  *
  * With `pictures` (rowPictures, loaded by the page before `show`), a row's `picture` is the name of its picture; ""
- * keeps the room, for a row without one between rows that have theirs.
+ * keeps the room, for a row without one between rows that have theirs. A row that names none stands as without pictures.
  */
 export const NumberList = ({ pictures = null } = {}) => {
     const node = div();
     const reconcile = createStaticRowReconciler(node);
     const states = new Map();
     const state = (key) => getOrCreateState(states, key);
+    const isPictured = (entry) => Boolean(pictures) && entry.picture !== undefined;
+    const pictureOf = (entry) => (isPictured(entry) ? pictures.of(entry.picture) : null);
     const title = (entry) => (entry.bonus ? RowTitles({ bonus: entry.bonus, name: entry.name }) : null);
-    const pictured = (entry) =>
-        pictures && {
-            leading: pictures.of(entry.picture),
-            rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
-        };
 
     const tableRow = (entry) =>
         ValueTableRow({
             name: entry.name,
-            info: title(entry) ?? span({ class: "account-row__name" }, entry.name),
+            info: [pictureOf(entry), title(entry) ?? span({ class: "account-row__name" }, entry.name)],
             fields: entry.fields.map((field) => ({
                 ...field,
                 valueState: state(`${entry.key}:${field.key}`),
@@ -57,7 +54,13 @@ export const NumberList = ({ pictures = null } = {}) => {
         });
     const numberRow = (entry) =>
         SimpleNumberRow({
-            entry: { ...entry, cap: entry.max ?? null, info: title(entry), ...pictured(entry) },
+            entry: {
+                ...entry,
+                cap: entry.max ?? null,
+                info: title(entry),
+                leading: pictureOf(entry),
+                ...(isPictured(entry) && { rowClass: () => `account-row--wide-controls ${pictures.rowClass()}` }),
+            },
             valueState: state(entry.key),
         });
     const rowsOf = (entries) => [
