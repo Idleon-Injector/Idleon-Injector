@@ -85,6 +85,8 @@ const files = {
     "assets/graphics/1x/sprite-359-19.png": picture("Captains", 324, 385),
     "assets/graphics/1x/sprite-359-20.png": picture("Boats", 135, 120),
     "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
+    "assets/graphics/1x/sprite-673-49.png": picture("Fires", 376, 329),
+    "assets/data/Sushi12.png": picture("Sushi12", 40, 40),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -101,6 +103,21 @@ const fonts = {
         },
     },
 };
+// The fonts of the Sushi Station's signs, each a letter of its own; the Bucks one also has the letter of the Fuel sign.
+for (const [id, letters] of [
+    [472, [0x7b52, 0x501f]],
+    [223, [0x501f]],
+    [650, [0x8077]],
+])
+    fonts[id] = {
+        font: {
+            _glyphs: { h: Object.fromEntries(letters.map((letter, i) => [letter, { tileID: i }])) },
+            _tileset: {
+                __bitmapData: { image: { buffer: { __srcImage: { label: `font${id}` } } } },
+                __data: letters.map((_, i) => ({ x: 10 * i, y: 2, width: 24 - i, height: 22 })),
+            },
+        },
+    };
 // Font 106, loaded: its letters "[" (an open place) and U+20B9 (an open town).
 const loadedFonts = {
     106: {
@@ -129,7 +146,7 @@ const sprites = {
         animation(19, "Captain", 12, 11),
         animation(20, "CaptBoat", 3, 3),
     ],
-    6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3)],
+    6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3), animation(49, "Charfire", 8, 7)],
 };
 class MbsSprite {
     setAddress(address) {
@@ -436,6 +453,33 @@ test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object a
 test("a villager comes without its name, and a Menagerie unlock without its page's", () => {
     assert.deepEqual(getGamePictures("hole", ["UIvillager0"]).pictures, [{ x: 0, width: 56, height: 64 }]);
     assert.deepEqual(getGamePictures("menagerie", ["IconO0"]).pictures, [{ x: 0, width: 44, height: 46 }]);
+});
+
+test("the Sushi Station's fires by their colour and its signs, beside its own files", () => {
+    assert.deepEqual(
+        getGamePictures("sushi", ["12", "Fire0", "Fire4", "Fire5", "Bucks", "Fuel", "Perfect", "toString"]),
+        {
+            // Frame 3 stands on the sheet's first line, frame 43 on its sixth.
+            png: "data:image/png;206x47;Sushi12@0,0 Fires[141,0]@40,0 Fires[141,235]@87,0 font472[0,2]@134,0 font223[0,2]@158,0 font650[0,2]@182,0",
+            pictures: [
+                { x: 0, width: 40, height: 40 },
+                { x: 40, width: 47, height: 47 },
+                { x: 87, width: 47, height: 47 },
+                null, // no such colour
+                { x: 134, width: 24, height: 22 },
+                { x: 158, width: 24, height: 22 },
+                { x: 182, width: 24, height: 22 },
+                null,
+            ],
+        }
+    );
+    const font = fonts[223];
+    delete fonts[223];
+    try {
+        assert.equal(getGamePictures("sushi", ["Fuel"]), null, "a font the game doesn't have");
+    } finally {
+        fonts[223] = font;
+    }
 });
 
 test("a captain by rarity and a boat by the frame its levels give it; no frame past the sheet", () => {
