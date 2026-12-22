@@ -98,6 +98,15 @@ const PICTURE_KINDS = [
     "charm",
     "summon-upgrade",
     "essence",
+    "statue",
+    "bubble",
+    "liquid",
+    "sigil",
+    "post-box",
+    "arcade",
+    "island",
+    "arcade-ball",
+    "main-bar",
 ];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);
