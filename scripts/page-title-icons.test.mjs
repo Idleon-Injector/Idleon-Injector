@@ -42,6 +42,16 @@ test("every page's title shows its system's drawing, or the plain one when the s
     assert.ok(checked > 60, `only ${checked} titles with a drawing were checked`);
 });
 
+test("Stamps & Bribes has the stamp and Resource Fund the pig, as pictures and as drawings", async () => {
+    const { hasPicture, lightOf } = await importRepo("src/ui/services/pagePictures.js");
+    const drawing = (name) => shapes(Icons.System({ name }));
+    assert.ok(hasPicture("Resource Fund"), "not only a light");
+    assert.equal(lightOf("Stamps & Bribes"), lightOf("Stamps"));
+    assert.notEqual(lightOf("Resource Fund"), lightOf("Stamps"));
+    assert.equal(drawing("Stamps & Bribes"), drawing("Stamps"));
+    assert.notEqual(drawing("Resource Fund"), drawing("Stamps"));
+});
+
 test("a view outside the menu's pages (History, Save copies) shows its title alone", async () => {
     const { AccountTabHeader } = await importRepo("src/ui/components/views/account/components/AccountTabHeader.js");
     const header = AccountTabHeader({ title: "Save copies" });
