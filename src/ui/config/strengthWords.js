@@ -1154,12 +1154,15 @@ export const sayRaw = (meaning, raw) => {
     const n = Number(text);
     return meaning === "number" ? String(n) : n === 1 ? "Normal" : SAYS[meaning](n);
 };
-/** What was typed ("8", "8×", "free", "normal") as the row's number in text; null when it is none of these. */
+/**
+ * What was typed ("8", "8×", "8× faster", "free", "normal") as the row's number in text; null for anything else, so
+ * "0,5" or "1e6" is refused, not read as another number.
+ */
 export const readRaw = (meaning, text) => {
     const words = text.trim().toLowerCase();
     if (words === "free" && meaning === "price") return "0";
     if (words === "normal" && meaning !== "number") return "1";
-    return words.match(/^\d*\.?\d+/)?.[0] ?? null;
+    return words.match(/^(\d*\.?\d+)(\s*[×x](\s*(cheaper|faster|lower|shorter|slower))?)?$/)?.[1] ?? null;
 };
 
 /** One press of − or +: halves while small, then ones, then fives. Below the game's own there is nothing to step to. */

@@ -126,3 +126,55 @@ test("Raw settings refuses what isn't code, saves code as typed, and Reset puts 
     press("raw-editor__reset");
     await until(async () => (await stored()) === before, "Reset");
 });
+
+test("Raw settings says where code has a mistake, and refuses a number too big to keep", async () => {
+    const pick = async (key) => {
+        rawRow(key).listeners.click({});
+        await until(() => text(byClass(raw, "raw-editor__key") ?? "") === key, "the editor");
+    };
+    const said = () => text(byClass(raw, "raw-editor__said"));
+    const type = (value) => byClass(raw, "raw-editor__code").listeners.input({ target: { value } });
+    const save = () => byClass(raw, "raw-editor__save").listeners.click({});
+    const routes = router.routes.POST;
+    const real = routes.get("/api/config/save");
+    routes.set("/api/config/save", async (req, res) =>
+        res.status(400).json({ error: "The code has a mistake: Unexpected token ';'" })
+    );
+    try {
+        await pick("cheatConfig.w4.fasteggs");
+        type("(t) => t * 2;");
+        save();
+        await until(() => /^The code has a mistake: /.test(said()), "the reason");
+    } finally {
+        routes.set("/api/config/save", real);
+    }
+    await pick("cheatConfig.automation.gamingLoopDelayMin");
+    type("1e400");
+    save();
+    await until(() => said() === "Needs a number", "the refusal");
+});
+
+test("Raw settings keeps what was typed, but no edit that was taken back", async () => {
+    const key = "cheatConfig.w4.fasteggs";
+    const other = "cheatConfig.w4.petchance";
+    const code = () => byClass(raw, "raw-editor__code");
+    const value = () => code().value ?? code().attributes.value;
+    const pick = async (name) => {
+        rawRow(name).listeners.click({});
+        await until(() => text(byClass(raw, "raw-editor__key") ?? "") === name, "the editor");
+    };
+    await pick(key);
+    const before = (await fetchConfig()).cheatConfig.w4.fasteggs;
+    code().listeners.input({ target: { value: "(t) => t * 8" } });
+    await pick(other);
+    await pick(key);
+    assert.equal(value(), "(t) => t * 8", "typed, not saved yet");
+    code().listeners.input({ target: { value: before } });
+    await pick(other);
+    store.app.activeTab = VIEWS.CONFIG.id;
+    await saveConfigPart(() => ({ cheatConfig: { w4: { fasteggs: "(t) => t * 3" } } }));
+    store.app.activeTab = VIEWS.RAW.id;
+    await until(() => /t \* 3/.test(text(rawRow(key))), "the list to read it");
+    await pick(key);
+    assert.equal(value(), "(t) => t * 3", "what is saved now");
+});

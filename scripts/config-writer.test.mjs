@@ -3,7 +3,7 @@
  * the generated config.js, and the file is never lost or left half-written.
  */
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -260,6 +260,27 @@ test("two saves at once write the file one after the other, so it still loads", 
         "a save starts its temporary file after the last one is in place"
     );
     assert.equal(start().config.getCheatConfig().unlock.islands, "abc", "the file loads with the later save");
+});
+
+test("code that doesn't parse is refused with the reason, and nothing is written", async (t) => {
+    const dir = useInstall(t);
+    const { config } = start();
+    const router = new TinyRouter();
+    loadCommonJs("src/modules/server/routes/config.js", { "../../config/configManager": config }).setupConfigRoutes(
+        router,
+        { isAttached: async () => false },
+        { cheatConfig: config.getCheatConfig(), startupCheats: config.getStartupCheats() }
+    );
+    const path = join(dir, "config.custom.js");
+    const file = () => (existsSync(path) ? readFileSync(path, "utf8") : "");
+    const before = file();
+    const save = (fasteggs) => request(router, "POST", "/api/config/save", { cheatConfig: { w4: { fasteggs } } });
+    const refused = await save("(t) => t * 2;");
+    assert.equal(refused.statusCode, 400);
+    assert.match(refused.body.error, /^The code has a mistake: /);
+    assert.equal(file(), before);
+    assert.equal((await save("(t) => t * 2")).statusCode, 200);
+    assert.match(file(), /fasteggs: \(t\) => t \* 2/);
 });
 
 test("a save the running game refuses is still written, and says the game kept its old settings", async (t) => {

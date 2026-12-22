@@ -20,7 +20,7 @@ import {
     stepRaw,
     storedOf,
 } from "../config/strengthWords.js";
-import { FUNCTION_TYPES, generateFunctionString } from "../utils/functionParser.js";
+import { FUNCTION_TYPES, generateFunctionString, parseFunction } from "../utils/functionParser.js";
 import { Icons } from "../assets/icons.js";
 import { saveWarning } from "./config/SettingRow.js";
 import { AccountRow, RowTitles } from "./views/account/components/AccountRow.js";
@@ -35,6 +35,9 @@ const nest = (key, value) => key.split(".").reduceRight((inner, part) => ({ [par
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const openRaw = (key) => store.openMenu({ view: "RAW", setting: key });
 
+// What a switch turned off, so On brings back a code of the player's own, not the injector's.
+const turnedOff = new Map();
+
 /** `config`: the state holding the config as last read (`useCheatsConfig`); a save puts the one read after it there. */
 export const Strength = ({ command, config }) => {
     const stored = (key) => at(config.val, key);
@@ -47,8 +50,11 @@ export const Strength = ({ command, config }) => {
         if (warning) throw new Error(warning);
     };
 
-    /** On or off. A value that is code says "Boosted" or "Custom" before it (`state`), which opens its code. */
-    const SwitchRow = ({ key, name, note, isOn, on, off, state = null }) =>
+    /**
+     * On or off. A value that is code says "Boosted" or "Custom" before it (`state`), which opens its code; one that is
+     * either on or off (`plain`) says only "Custom".
+     */
+    const SwitchRow = ({ key, name, note, isOn, on, off, state = null, plain = false }) =>
         AccountRow({
             rowClass: "strength__row strength__row--switch",
             rowProps: { "data-setting": key },
@@ -61,6 +67,7 @@ export const Strength = ({ command, config }) => {
                                   type: "button",
                                   class: () => `strength__word${state() ? "" : " is-normal"}`,
                                   "aria-label": () => `${name}: ${state() || "Normal"}, see the code`,
+                                  hidden: () => plain && !state(),
                                   onclick: () => openRaw(key),
                               },
                               () => state() || "Normal"
@@ -74,7 +81,8 @@ export const Strength = ({ command, config }) => {
                     name,
                     ownStatus: true,
                     onFlip: async (next) => {
-                        await write(key, next ? on() : off);
+                        if (!next) turnedOff.set(key, stored(key));
+                        await write(key, next ? (turnedOff.get(key) ?? on()) : off);
                         return { ok: true };
                     },
                 }),
@@ -164,7 +172,18 @@ export const Strength = ({ command, config }) => {
             return SwitchRow({ ...given, isOn: () => stored(key) === true, on: () => true, off: false });
         if (onValue !== undefined) {
             const on = generateFunctionString(FUNCTION_TYPES.FIXED, onValue);
-            return SwitchRow({ ...given, isOn: () => stored(key) === on, on: () => on, off: NORMAL });
+            const says = () => {
+                const { type, value } = parseFunction(stored(key));
+                return type === FUNCTION_TYPES.FIXED && value === onValue ? "" : codeState(stored(key), on);
+            };
+            return SwitchRow({
+                ...given,
+                isOn: () => codeState(stored(key), on) !== "",
+                on: () => on,
+                off: NORMAL,
+                state: says,
+                plain: true,
+            });
         }
         const meaning = meaningOf(key, configDescriptions[key], first);
         const speaks = van.derive(() => rawOf(meaning, stored(key)) !== null && rawOf(meaning, fallback(key)) !== null);

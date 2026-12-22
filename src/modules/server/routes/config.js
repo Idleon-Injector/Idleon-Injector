@@ -1,4 +1,4 @@
-const { prepareConfigForJson } = require("../../utils/helpers");
+const { parseConfigFromJson, prepareConfigForJson } = require("../../utils/helpers");
 const {
     pullGameConfig,
     heldForGame,
@@ -89,6 +89,13 @@ function setupConfigRoutes(app, gameBridge, config) {
             return res.status(400).json({
                 error: "Invalid configuration data received for saving. Expected { startupCheats?: [...], cheatConfig?: {...} }",
             });
+        }
+
+        // Code that doesn't parse would be kept as text, and the cheat that calls it would fail.
+        try {
+            parseConfigFromJson(receivedFullConfig.cheatConfig ?? {}, { strict: true });
+        } catch (error) {
+            return res.status(400).json({ error: error.message });
         }
 
         try {

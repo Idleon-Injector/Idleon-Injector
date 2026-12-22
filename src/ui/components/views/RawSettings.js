@@ -9,6 +9,7 @@ import { VIEWS } from "../../state/constants.js";
 import { saveConfigPart } from "../../services/api.js";
 import { configDescriptions } from "../../config/configDescriptions.js";
 import { headingOf, injectorLabel, settingLabel } from "../../menu/menuModel.js";
+import { searchHits } from "../../menu/pageSearch.js";
 import { placeOfSetting } from "../../menu/settingPlaces.js";
 import { isFunction } from "../../utils/functionParser.js";
 import { revealFound } from "../../utils/index.js";
@@ -68,6 +69,7 @@ const valueOf = (text, kind) => {
     }
     if (typeof value !== typeof kind || Array.isArray(value) !== Array.isArray(kind))
         throw new Error(wrong ?? "Not a list");
+    if (typeof value === "number" && !Number.isFinite(value)) throw new Error(wrong);
     return value;
 };
 
@@ -167,8 +169,10 @@ export const RawSettings = () => {
                 const warning = saveWarning(result.message);
                 if (same(at(now, key), value)) say(warning || "Saved", Boolean(warning));
                 else say("Couldn't save. Try again.", true);
-            } catch {
-                if (turn === saves) say("Couldn't save. Try again.", true);
+            } catch (error) {
+                // The server says where code has a mistake; it saved nothing then.
+                const mistake = /^The code has a mistake/.test(error.message);
+                if (turn === saves) say(mistake ? error.message : "Couldn't save. Try again.", true);
             }
         };
         const save = () => {
@@ -187,7 +191,8 @@ export const RawSettings = () => {
             value: draft,
             oninput: (e) => {
                 draft.val = e.target.value;
-                drafts.set(key, draft.val);
+                if (edited()) drafts.set(key, draft.val);
+                else drafts.delete(key);
                 say("");
             },
             onkeydown: (e) => {
@@ -242,12 +247,28 @@ export const RawSettings = () => {
         );
     };
     const rowOf = (key) => view.querySelector(`[data-key="${CSS.escape(key)}"]`);
-    // On a narrow window the editor stands over the list: back goes to its row.
+    // On a narrow window the editor stands over the list, with a way back: to the setting's row, once the list shows.
+    const coveringBack = () => {
+        const button = view.querySelector(".raw-editor__back");
+        return button?.offsetParent ? button : null;
+    };
     const back = () => {
         const was = picked.val;
         picked.val = null;
-        rowOf(was)?.focus({ preventScroll: true });
+        setTimeout(() => rowOf(was)?.focus({ preventScroll: true }));
     };
+    // The row it was opened from is behind it now: the keyboard goes on from Back.
+    van.derive(() => {
+        if (!picked.val) return;
+        setTimeout(() => {
+            if ([document.body, null].includes(document.activeElement) || view.contains(document.activeElement))
+                coveringBack()?.focus({ preventScroll: true });
+        });
+    });
+    // A search shows the list. What was typed stays with its setting.
+    van.derive(() => {
+        if (searchHits.val && picked.rawVal && coveringBack()) picked.val = null;
+    });
 
     const build = () => {
         const now = config.rawVal;

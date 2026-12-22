@@ -546,6 +546,16 @@ test("Show in the pet menus saves its setting, says what it costs, and goes back
     } finally {
         routes.set("/api/config/save", save);
     }
+    // The running game refused it, but the file has it: the switch says so.
+    const busy = "Configuration saved to config.custom.js. The running game kept its old settings (The game is busy)";
+    const stop = onSave(() => {}, busy);
+    try {
+        assert.equal(await flip(false), false, "off, as saved");
+        await until(() => /Saved\. The game kept the old one\./.test(text(root)), "the reason");
+    } finally {
+        stop();
+    }
+    assert.equal(await flip(true), true);
     assert.equal(await flip(false), false);
     assert.equal(await stored(), false);
     await until(() => note() === "" && !/Couldn't save/.test(text(root)), "all calm again");

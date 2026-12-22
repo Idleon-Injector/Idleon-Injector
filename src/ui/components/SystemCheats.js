@@ -438,9 +438,10 @@ export const SystemCheats = (page, content) => {
     const watcher = new ResizeObserver(() => place());
     // Open where the cheats fold, it stands in the page's place: the page behind it isn't seen, pressed or tabbed into.
     van.derive(() => content.toggleAttribute("data-behind-cheat", !side.val && Boolean(openId.val)));
-    // A search of the page shows the page.
+    // A search of the page shows the page. A world's first page opens without naming it (menuPage is "").
     van.derive(() => {
-        if (searchHits.val && openId.rawVal && !side.rawVal && store.app.menuPage === page.id) openId.val = null;
+        const elsewhere = store.app.menuPage && store.app.menuPage !== page.id;
+        if (searchHits.val && openId.rawVal && !side.rawVal && !elsewhere) openId.val = null;
     });
     const place = () => {
         const box = content.parentElement;

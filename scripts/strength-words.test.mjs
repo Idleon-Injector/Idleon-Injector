@@ -133,7 +133,10 @@ test("typed words, and what one press of − and + gives", () => {
     assert.equal(readRaw("price", "free"), "0");
     assert.equal(readRaw("times", " 8× "), "8");
     assert.equal(readRaw("times", "Normal"), "1");
-    for (const typed of ["", "abc", "-3", "free"]) assert.equal(readRaw("times", typed), null, typed);
+    assert.equal(readRaw("faster", "5x faster"), "5");
+    assert.equal(readRaw("times", ".5"), ".5");
+    for (const typed of ["", "abc", "-3", "free", "0,5", "1,000", "1e6", "5 apples", "8 9"])
+        assert.equal(readRaw("times", typed), null, typed);
     assert.deepEqual(
         [1, 2.5, 3, 19, 20].map((raw) => stepRaw("times", raw, 1)),
         [1.5, 3, 4, 20, 25]

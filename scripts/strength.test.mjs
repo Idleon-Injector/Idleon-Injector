@@ -146,9 +146,34 @@ test("a value that is code: Boosted, off is the game's own, on is the same code 
     const { config: read } = await saveConfigPart(() => nest(key, "(t) => Math.min(t, 7)"));
     config.val = read;
     await until(() => word() === "Custom", "the word");
+    await flip(false);
+    await until(() => word() === "Normal", "the word");
+    await flip(true);
+    await until(() => word() === "Custom", "her own code again, not the injector's");
+    assert.equal(await stored(key), "(t) => Math.min(t, 7)");
     press(byClass(part.row(key), "strength__word"));
     assert.equal(store.app.activeTab, VIEWS.RAW.id, "it opens its code");
     config.val = (await saveConfigPart(() => nest(key, code))).config;
+});
+
+test("a switch whose value somebody wrote is on and says Custom, and comes back as it was", async () => {
+    const key = "w5.gaming.NewMutantChanceDEC";
+    const code = await stored(key);
+    const put = async (value) => (config.val = (await saveConfigPart(() => nest(key, value))).config);
+    const part = strengthOf("w5 gaming");
+    const input = elements(part.row(key)).find((n) => n.nodeName === "input");
+    const word = byClass(part.row(key), "strength__word");
+    const hidden = () => word.hidden ?? word.attributes.hidden;
+    assert.equal(hidden(), true, "on or off says it all");
+    await put("t => 1");
+    await until(() => hidden() === true && input.checked !== false, "the same value written another way is on");
+    await put("(t) => 3");
+    await until(() => hidden() === false && text(word) === "Custom", "the word");
+    await input.listeners.change({ target: { checked: false } });
+    assert.equal(await stored(key), "(t) => t");
+    await input.listeners.change({ target: { checked: true } });
+    assert.equal(await stored(key), "(t) => 3");
+    await put(code);
 });
 
 test("a switch that couldn't save goes back, and says so", async () => {
@@ -190,7 +215,7 @@ test("where it stands in the page's place, a search of the page shows the page a
         store.app.menuPage = before;
         searchHits.val = null;
     });
-    store.app.menuPage = page.id;
+    store.app.menuPage = ""; // a world's first page, opened from the rail
     const panel = SystemCheats(page, globalThis.document.createElement("div"));
     const row = () =>
         elements(panel).find((n) => n.attributes["data-cheat"] === "w5 gaming" && byClass(n, "row-opener"));

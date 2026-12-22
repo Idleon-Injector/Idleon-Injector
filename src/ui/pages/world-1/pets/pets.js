@@ -28,6 +28,7 @@ import {
     startupWith,
 } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
+import { saveWarning } from "../../../components/config/SettingRow.js";
 import { RefreshButton, WarningBanner } from "../../../components/views/account/components/AccountPageChrome.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -636,15 +637,17 @@ const CompanionsTab = () => {
             const { result, config } = await saveConfigPart(() => ({
                 cheatConfig: { w1: { companion: { showInGame: next } } },
             }));
-            if (result.message.includes("kept its old settings")) throw new Error(result.message);
+            // The file has it, whether the running game took it or not.
             await readSelection(config);
+            const warning = saveWarning(result.message);
+            if (warning) throw new Error(warning);
         });
     // The switch shows what the config holds, so a refused flip goes back by itself.
     const onShowInGame = async (e) => {
         const box = e.target;
         const next = box.checked;
-        await setShowInGame(next);
-        if (showInGameWrite.status.val === "error") writeError.val = "Couldn't save. Try again.";
+        const { ok, error } = await setShowInGame(next);
+        if (!ok) writeError.val = /^Saved/.test(error?.message) ? error.message : "Couldn't save. Try again.";
         box.checked = showInGame.val;
     };
 
