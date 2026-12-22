@@ -443,21 +443,17 @@ const FenceyardTab = () => {
                     picture = null;
                     return span({ class: "yard-slot__mob yard-slot__plus", "aria-hidden": "true" }, Icons.Plus());
                 }
-                // Without its picture the mob's name stands in its place, until the picture is in.
                 const drawn = art.get(`mob:${entry[0]}`);
                 if (!drawn) void artReady.val;
                 picture = drawn ? MobPicture(String(entry[0]), 58) : null;
                 const colour = toInt(entry[1]) === SHINY ? toNum(entry[3], 0) : 0;
-                return span(
-                    { class: "yard-slot__mob", style: `--mob-hue: ${colour}deg` },
-                    picture?.box ?? span({ class: "yard-slot__name" }, nameOf(entry[0]))
-                );
+                return span({ class: "yard-slot__mob", style: `--mob-hue: ${colour}deg` }, picture?.box ?? "");
             },
-            span({ class: "yard-slot__gene" }, () => (filled(index) ? geneName(slot.val) : ""))
+            span({ class: "yard-slot__name" }, () => (filled(index) ? nameOf(slot.val[0]) : ""))
         );
         withTooltip(
             node,
-            () => `${nameOf(slot.val[0])} · Power ${largeFormatter(toNum(slot.val[2], 0))}`,
+            () => `${geneName(slot.val)} · Power ${largeFormatter(toNum(slot.val[2], 0))}`,
             "top",
             () => filled(index) && editor.picked.val !== index
         );
