@@ -592,9 +592,13 @@ async function closeGame(timeout = 10000) {
         if (Date.now() > end) return false;
         if (Date.now() > nextAsk) {
             nextAsk = Date.now() + 3000;
-            const pages = await (game.web || (await steamGameAnswers().catch(() => false)) ? openPages() : []);
-            for (const { id } of pages.filter((page) => !game.web || page.id === game.pageId))
-                await answer(CDP.Close({ port: getCdpPort(), id })).catch(() => {});
+            try {
+                const pages = game.web || (await steamGameAnswers()) ? await openPages() : [];
+                for (const { id } of pages.filter((page) => !game.web || page.id === game.pageId))
+                    await answer(CDP.Close({ port: getCdpPort(), id }));
+            } catch {
+                // The port can go away between two questions as the game closes; the next round asks again.
+            }
         }
         await pause(250);
     }

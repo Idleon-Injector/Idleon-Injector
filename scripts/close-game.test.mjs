@@ -15,6 +15,7 @@ const tab = (id, url = WEB_URL) => ({ id, type: "page", url, webSocketDebuggerUr
  */
 function setup(target) {
     const port = {
+        resets: 0, // how many page lists fail first
         pages: null,
         asked: [],
         onClose() {},
@@ -47,6 +48,7 @@ function setup(target) {
     const CDP = {
         async List() {
             if (!port.pages) throw failure("ECONNREFUSED");
+            if (port.resets-- > 0) throw failure("ECONNRESET");
             return port.pages;
         },
         async Version() {
@@ -104,6 +106,20 @@ test("a game that won't close is reported still open, and is never killed", asyn
     port.child.kill = () => assert.fail("killed");
     assert.equal(await closeGame(400), false);
     assert.deepEqual(port.asked, ["game"]);
+});
+
+test("a page list that fails while the game closes is asked for again", async () => {
+    for (const target of ["steam", "web"]) {
+        const { port, attachToTarget, closeGame } = setup(target);
+        await attachToTarget();
+        port.resets = 2;
+        port.onClose = () => {
+            port.pages = null;
+            port.child.exitCode = 0;
+        };
+        assert.equal(await closeGame(), true, target);
+        assert.deepEqual(port.asked, ["game"], target);
+    }
 });
 
 test("on the web only the game's tab is closed: an older game and the browser stay", async () => {
