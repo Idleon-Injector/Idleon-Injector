@@ -205,7 +205,7 @@ export const RawSettings = () => {
             button(
                 { type: "button", class: "strength-pane__back raw-editor__back", onclick: back },
                 Icons.Chevron({ dir: "left" }),
-                span("Raw settings")
+                span("All settings")
             ),
             h3({ class: "raw-editor__title" }, labelOf(key)),
             code({ class: "raw-editor__key" }, key),
@@ -306,7 +306,13 @@ export const RawSettings = () => {
     };
 
     const view = div(
-        { id: VIEWS.RAW.id, class: "tab-pane", "data-page": "raw" },
+        {
+            id: VIEWS.RAW.id,
+            class: "tab-pane",
+            "data-page": "raw",
+            // Where the editor takes the list's place, the list behind it isn't seen, pressed or tabbed into.
+            "data-picked": () => String(Boolean(picked.val)),
+        },
         div(
             { class: "settings-view" },
             div(

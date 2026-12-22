@@ -13,7 +13,6 @@ import { strengthRow } from "../../config/strengthWords.js";
 import { revealFound } from "../../utils/index.js";
 import { Icons } from "../../assets/icons.js";
 import { Loader } from "../Loader.js";
-import { EmptyState } from "../EmptyState.js";
 import { SettingRow } from "../config/SettingRow.js";
 import { StartupCheats } from "../config/StartupCheats.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
@@ -71,11 +70,7 @@ export const WithConfig = ({ config, failed, load }, build) => {
         () => {
             if (ready.val) return (built ??= build());
             if (failed.val)
-                return div(
-                    { class: "settings-unread" },
-                    EmptyState({ failed: true, title: "Couldn't read the settings" }),
-                    again()
-                );
+                return div({ class: "settings-failed", role: "status" }, span("Couldn't read the settings."), again());
             return div({ class: "account-loader" }, Loader({ text: "Reading the settings" }));
         }
     );

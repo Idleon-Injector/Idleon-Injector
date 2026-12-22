@@ -35,9 +35,6 @@
 .settings-failed[hidden] {
     display: none;
 }
-.settings-unread > .btn-quiet {
-    margin-left: var(--row-pad);
-}
 
 .settings-group {
     display: grid;

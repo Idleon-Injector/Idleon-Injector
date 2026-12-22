@@ -214,7 +214,7 @@
         min-height: 54px;
     }
 }
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
     .raw-editor {
         display: none;
     }
@@ -226,8 +226,12 @@
         bottom: 0;
         left: 0;
         display: block;
-        padding: 24px var(--page-pad) 40px;
-        background: var(--c-void);
+        visibility: visible;
+        padding: 18px calc(var(--page-pad) + var(--row-pad)) 40px;
+        padding-left: calc(var(--page-pad) + var(--page-inset, 0px) + var(--row-pad));
+    }
+    #raw-settings-tab[data-picked="true"] {
+        visibility: hidden;
     }
     .raw-editor__back.raw-editor__back {
         display: inline-flex;
