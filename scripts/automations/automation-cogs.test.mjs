@@ -216,15 +216,12 @@ testOn("another rate picked is arranged for at once", async () => {
 });
 
 testOn("a board that is at its best already says so, without cogs moved", async () => {
+    const did = didOf("w3.automation.cogs");
     await cheat("cogs build");
     await cheat(CHEAT, true);
     seconds(1);
     assert.equal(read().status, "Best layout found for build rate");
-    assert.deepEqual(didOf("w3.automation.cogs"), [
-        "Moved cogs for build rate",
-        "Moved cogs for flaggy rate",
-        "Moved cogs for build rate",
-    ]);
+    assert.deepEqual(didOf("w3.automation.cogs"), did);
 });
 
 testOn("a rate the config file can't mean counts as build", async () => {

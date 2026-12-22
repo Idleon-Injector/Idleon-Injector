@@ -368,7 +368,7 @@ test("Poppy plays her shiny catch with her menu closed, at the menu's pace", asy
     assert.deepEqual([o[283], o[281]], [12, 15], "the ×3 multiplies the 4 before it and the 5 after it");
     assert.equal(shinyTotals, 1, "the shiny total is added up again");
     assert.match(entry("poppy").status, /; 1 shiny catch since it started$/);
-    assert.deepEqual(didOf("w2.automation.poppy"), ["Played the shiny catch", "Bought Poppy 0 to 2"]);
+    assert.equal(didOf("w2.automation.poppy")[0], "Played the shiny catch");
 
     // Open, the player has the bar; a catch the game runs (_GenINFO[22]) is left alone too.
     events.length = 0;

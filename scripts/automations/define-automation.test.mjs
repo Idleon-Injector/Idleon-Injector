@@ -288,6 +288,12 @@ test("the log stays when it's switched off and on, and goes with the account", a
     await cheat("fixturelog", false);
 });
 
+test("what is switched on counts an id's last entry, as the automations read them", async () => {
+    const { countOn } = await importRepo("src/cheats/helpers/automation/engine.js");
+    const entries = [{ id: "0", on: true }, { id: 0, on: false }, { id: 1, on: true }, { id: 9, on: true }]; // prettier-ignore
+    assert.deepEqual(countOn("row", [0, 1, 2], entries), { what: "row", on: 1, total: 3 });
+});
+
 test("a running automation shows in the WebUI's active-cheats list, and a click there turns it off", async () => {
     const client = Object.assign(new EventEmitter(), { Runtime: game.runtime });
     const router = new TinyRouter();

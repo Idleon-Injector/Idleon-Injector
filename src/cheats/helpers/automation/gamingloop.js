@@ -124,8 +124,8 @@ export const startGamingLoop = () => {
 };
 
 export function runGamingLoop() {
-    if (!inMap()) return;
-    const station = openGarden();
+    // Out of the map too: at character select the last harvest is still this account's to note.
+    const station = inMap() && openGarden();
     if (!station || covered(station)) {
         noteHarvest();
         harvesting = [];

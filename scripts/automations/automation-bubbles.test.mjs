@@ -421,11 +421,7 @@ test("the status says 1 level after a single level", async () => {
     await cheat("automation bubbles", true);
     tick();
     assert.equal(bubbles().status, "Raising 1 bubble to 90%; 1 level since it started");
-    assert.deepEqual(didOf("w2.automation.bubbles"), [
-        "Raised Roid Ragin to 11",
-        "Raised Roid Ragin to 50",
-        "Raised Hearty Diggy to 10",
-    ]);
+    assert.equal(didOf("w2.automation.bubbles")[0], "Raised Roid Ragin to 11");
     await cheat("automation bubbles", false);
 });
 
@@ -438,11 +434,7 @@ test("a free extra level can pass the stop-at, and the status counts levels", as
     assert.deepEqual(buys, ["0:0"]);
     assert.equal(levels()[0], 12);
     assert.equal(bubbles().status, "Raising 1 bubble to 90%; 2 levels since it started");
-    assert.deepEqual(didOf("w2.automation.bubbles"), [
-        "Raised Roid Ragin to 12",
-        "Raised Roid Ragin to 11",
-        "Raised Roid Ragin to 50",
-    ]);
+    assert.equal(didOf("w2.automation.bubbles")[0], "Raised Roid Ragin to 12");
     await cheat("automation bubbles", false);
 });
 

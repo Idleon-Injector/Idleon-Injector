@@ -191,7 +191,7 @@ export function check(file, source) {
                 )
                     add("route", node, route.value);
                 if (callee === "defineAutomation" && node.arguments[0]?.type === "ObjectExpression") {
-                    const given = node.arguments[0].properties.map((prop) => prop.key?.name);
+                    const given = node.arguments[0].properties.map(({ key }) => key?.name ?? key?.value);
                     const missing = ["waiting", "picks"].filter((part) => !given.includes(part)).join(" and ");
                     if (missing) add("automation-parts", node, missing);
                 }

@@ -128,7 +128,13 @@ function blocker() {
 }
 
 // Not a bar still filling: that goes on by itself.
-export const refineryWaiting = () => blocker() ?? (inMap() ? null : "Waiting for a character to be in game");
+export function refineryWaiting() {
+    const wait = blocker();
+    if (wait) return wait;
+    const building = actor();
+    if (!building || !inMap()) return "Waiting for a character to be in game";
+    return menuOpen(building) ? "Waiting for the refinery menu to close" : null;
+}
 
 export const refineryPicks = () => [
     countOn(

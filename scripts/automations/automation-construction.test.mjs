@@ -192,6 +192,7 @@ test("a finished build is completed at once and paid with its salt, one level pe
 });
 
 test("a completed build waits for its salt: inventory, refinery storage and chest must reach it, then the game's own count", async () => {
+    const did = didOf("w3.automation.construction");
     setGame();
     setConstruction(on([0]));
     gga.TowerInfo[27] = 2; // built to 2, level 1
@@ -199,7 +200,7 @@ test("a completed build waits for its salt: inventory, refinery storage and ches
     await cheat(CHEAT, true);
     tick();
     assert.equal(level(0), 1, "short by one");
-    assert.deepEqual(didOf("w3.automation.construction"), ["Built Building 4 to 2"]);
+    assert.deepEqual(didOf("w3.automation.construction"), did);
     assert.deepEqual(world.removed, []);
     assert.equal(world.refreshes, 0, "the owned-items map isn't rebuilt while the salt isn't there");
     assert.deepEqual(slots(), Array(8).fill(-1), "a building waiting for salt isn't queued again");

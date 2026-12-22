@@ -158,6 +158,22 @@ test("it notes one harvest for all its plants, and an import only once the game 
     await turnOff();
 });
 
+test("leaving the map mid-harvest notes what was picked, so another account never gets it", async () => {
+    setGame({ plants: 5 });
+    gga.GetPlayersUsernames = ["Ann"];
+    await turnOn();
+    ticks(3);
+    context["com.stencyl.Engine"].engine.scene.name = "PlayerSelect";
+    ticks(1);
+    assert.match(didOf("w5.automation.gamingloop")[0], /^Harvested \d plants?$/);
+    gga.GetPlayersUsernames = ["Cid"];
+    context["com.stencyl.Engine"].engine.scene.name = "Town";
+    gga.GamingSprout.forEach((plot) => (plot[1] = 0));
+    ticks(5);
+    await turnOff();
+    assert.deepEqual(didOf("w5.automation.gamingloop"), []);
+});
+
 test("it waits while a right-hand tab such as Fertilizer covers the garden", async () => {
     setGame({ plants: 5, tab: 0 });
     await turnOn();

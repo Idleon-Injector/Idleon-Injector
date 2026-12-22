@@ -52,6 +52,7 @@ test("a boss seen alive and then dead reloads its map 5 seconds later, and again
 });
 
 test("turning it off, leaving the map, or a map without a boss cancels the reload", async () => {
+    const did = didOf("wide.autoboss");
     const start = reloads.length;
     const killBoss = async () => {
         gga.BossHP = 100;
@@ -65,7 +66,7 @@ test("turning it off, leaving the map, or a map without a boss cancels the reloa
     await cheat("wide autoboss", false);
     seconds(10);
     assert.equal(reloads.length, start, "turned off");
-    assert.deepEqual(didOf("wide.autoboss"), ["Reloaded the boss map", "Reloaded the boss map"]);
+    assert.deepEqual(didOf("wide.autoboss"), did);
 
     await cheat("wide autoboss", true);
     await killBoss();

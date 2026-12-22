@@ -118,6 +118,7 @@ test("an automation that doesn't say why it waits or what is switched on in it i
     );
     assert.match(found.message, / declares an automation without waiting\. .*note what it does with logDone/);
     assert.deepEqual(rulesOf(HOOK, 'defineAutomation({ id: "a" });'), ["automation-parts"]);
+    assert.deepEqual(rulesOf(HOOK, 'defineAutomation({ "waiting": () => null, "picks": () => [] });'), []);
 });
 
 test("pages save through writeVerified", () => {

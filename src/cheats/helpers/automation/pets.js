@@ -81,7 +81,7 @@ export function runPets() {
         send(setting("daily").box === "legacy" ? 0 : 4);
 }
 
-export function petsWaiting() {
+function blocker() {
     if (!switchedOn("daily")) return "Free pet switched off.";
     if (showsCheatPets()) return "Off while the game shows the cheat's pets.";
     const left = firebase.getFreeCompanionRemainingTime(now());
@@ -89,12 +89,19 @@ export function petsWaiting() {
     return left > 0 || room() ? null : "Pet storage is full.";
 }
 
+export const petsWaiting = () => {
+    const wait = blocker();
+    if (wait || firebase.getFreeCompanionRemainingTime(now()) > 0) return wait;
+    if (!inMap()) return "Waiting for a character to be in game";
+    return gga.CurrentMap === PET_ROOM ? "Waiting for you to leave the pet room" : null;
+};
+
 export const petsPicks = () => [countOn("switch", ["daily"], cheatConfig.automation.pets)];
 
 export function petsStatus() {
     if (last && now() - last.time < HOUR)
         return `Pulled ${petName(last.id)} ${Math.floor((now() - last.time) / 60e3)}m ago.`;
-    const wait = petsWaiting();
+    const wait = blocker();
     if (wait) return wait;
     const left = firebase.getFreeCompanionRemainingTime(now());
     return left > 0 ? `Next free pull in ${duration(left)}.` : "Free pull ready.";

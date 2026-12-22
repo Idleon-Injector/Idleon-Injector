@@ -144,13 +144,14 @@ test("covers every live tab, never the stand-ins", async () => {
 });
 
 test("a tick with nothing to afford buys nothing and doesn't recount", async () => {
+    const did = didOf("w1.automation.resfund");
     setGame({ chest: [["Copper", 5]] });
     await turnOn();
     tick();
     tick();
     assert.equal(world.removed.length, 0);
     assert.equal(world.recounts, 0);
-    assert.deepEqual(didOf("w1.automation.resfund"), ["Bought 4 upgrades", "Bought 3 upgrades"]);
+    assert.deepEqual(didOf("w1.automation.resfund"), did);
     assert.equal(world.bonusCounts, 0);
     await turnOff();
 });

@@ -181,12 +181,16 @@ test("with pet storage full it waits and says so; storage counts at least 120", 
 });
 
 test("in the pet room or before a character is in game, a ready pull waits", async () => {
-    for (const place of [{ map: 41 }, { scene: "PlayerSelect" }, { scene: "TitleScreen" }]) {
+    for (const place of [{ map: 41, scene: "Pet_Room" }, { scene: "PlayerSelect" }, { scene: "TitleScreen" }]) {
         await fresh(place);
         await turnOn();
         tick();
         assert.deepEqual(calls, [], JSON.stringify(place));
         assert.equal(status(), "Free pull ready.");
+        assert.equal(
+            standsOf("w1.automation.pets").waiting,
+            place.map ? "Waiting for you to leave the pet room" : "Waiting for a character to be in game"
+        );
         await turnOff();
     }
     // Leaving the pet room lets it go.

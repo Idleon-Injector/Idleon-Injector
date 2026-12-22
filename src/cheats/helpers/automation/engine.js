@@ -36,8 +36,8 @@ export const inMap = () => bEngine.scene.name === cList.MapName[gga.CurrentMap];
 
 /** How many of a list's switches are on: `ids` is what it can hold, `entries` its saved { id, on }. */
 export function countOn(what, ids, entries) {
-    const on = new Set(entries.filter((entry) => entry.on).map((entry) => String(entry.id)));
-    return { what, on: ids.filter((id) => on.has(String(id))).length, total: ids.length };
+    const on = new Map(entries.map((entry) => [String(entry.id), entry.on]));
+    return { what, on: ids.filter((id) => on.get(String(id))).length, total: ids.length };
 }
 
 /** What the system is saving for: the cheapest item with "Save for it" on. */
