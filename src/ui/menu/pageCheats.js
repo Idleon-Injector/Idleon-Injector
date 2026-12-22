@@ -238,17 +238,17 @@ export const withNewNames = (list) =>
     });
 
 /**
- * A startup entry as `{ command, value, cheat }`: `cheat` is the one of `cheats` (the cheat list) it runs, the longest
- * command it starts with, and the value is split off only for a cheat that takes one ("multiply damage 3" is
+ * A startup entry as `{ command, value }`: the command is the longest one of `cheats` (the cheat list) it starts
+ * with, and the value is split off only for a cheat that takes one ("multiply damage 3" is
  * "multiply damage" with "3"). Every row's Autostart (menu/autostart.js) reads the list through this.
  */
 export const startupEntry = (action, cheats) => {
     // A hand-edited config.custom.js can hold something else than a command: it shows as written.
-    if (typeof action !== "string") return { command: JSON.stringify(action), value: null, cheat: null };
+    if (typeof action !== "string") return { command: JSON.stringify(action), value: null };
     // Every cheat row asks this for every startup cheat: a lookup per word, not a scan of the list.
     let cheat = cheatOf(cheats, action) ?? null;
     for (let space = action.lastIndexOf(" "); !cheat && space > 0; space = action.lastIndexOf(" ", space - 1))
         cheat = cheatOf(cheats, action.slice(0, space)) ?? null;
-    if (!cheat?.needsParam) return { command: action, value: null, cheat };
-    return { command: cheat.value, value: action.slice(cheat.value.length + 1), cheat };
+    if (!cheat?.needsParam) return { command: action, value: null };
+    return { command: cheat.value, value: action.slice(cheat.value.length + 1) };
 };

@@ -190,16 +190,22 @@
     height: 18px;
 }
 
-/* In a list (the Cheats page, Home) it opens under the cheat's row. */
+/* In a list (the Cheats page, Home) it opens under the cheat's row, under its words where a picture stands before them. */
 .system-cheats__row > .row-detail {
-    order: 5;
+    order: 6;
     flex: 1 0 100%;
     margin: 8px calc(0px - var(--row-pad)) 2px;
+}
+@media (min-width: 761px) {
+    .system-cheats__row.has-art > .row-detail {
+        flex-basis: calc(100% - 58px);
+        margin-left: calc(58px - var(--row-pad));
+    }
 }
 
 /* ---- Beside a page: in the cheats' place, on to the window's edge ---- */
 /* The arrow leads into the cheat, so it points there. */
-.system-cheats:not(.cheats-rows) .system-cheats__row .row-opener::after {
+.system-cheats:not(.cheats-rows):not(.home-list) .row-opener .account-row__bonus::before {
     transform: rotate(-45deg);
 }
 .system-cheats.is-deep > .tabbed-list,

@@ -207,13 +207,6 @@
     margin: 0 0 0 auto;
 }
 
-/* How strong a cheat is opens under it, each value ending on the same line as the switches above. */
-.system-cheats__row > .row-detail {
-    order: 6;
-    flex: 1 0 100%;
-    margin: 8px 0 2px;
-}
-
 /* Folded: one line under the title that opens the rows in place. */
 .system-cheats.is-folded {
     max-width: var(--page-measure);
