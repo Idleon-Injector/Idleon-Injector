@@ -45,8 +45,14 @@ export const wholeMenu = async ({ items, monsters } = finds) => {
         if (file.endsWith(".js"))
             pages.push((await import(pathToFileURL(join(root, "src/ui/pages", file)).href)).default);
     const tree = model.buildMenuTree(pages);
+    // The Map's places are named in the code, so they are here without a game to read.
+    const { linesToEntries } = await importRepo("src/ui/menu/pageLines.js");
+    const world = tree.find(({ id }) => id === "account");
+    const system = world.systems.find(({ pages }) => pages.some(({ id }) => id === "account.map"));
+    const [page] = system.pages;
     return [
         ...model.menuEntries(tree),
+        ...linesToEntries(page.lines(), { world, system, page }),
         ...model.cheatSearchEntries(cheats, configDescriptions, tree),
         ...model.optionSearchEntries(read("src/ui/config/optionsAccountSchema.json")),
     ];

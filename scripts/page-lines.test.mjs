@@ -51,7 +51,8 @@ test("a page that lists what the game names gives its lines to the search", () =
         assert.ok(!reasons.some((reason) => reason.test(id)), `${id} has lines now, so take it off NO_LINES`);
 });
 
-for (const page of pages.filter(({ lines }) => lines))
+// The Map's places stand on it once a hit opens their card: map-page.test.mjs, which has the game's maps.
+for (const page of pages.filter(({ id, lines }) => lines && id !== "account.map"))
     test(`${page.id}: every line it gives stands on it`, async () => {
         const lines = (await page.lines()).filter((line) => line?.[0]);
         assert.ok(lines.length, "no lines");
@@ -114,7 +115,9 @@ test("with every line in it, the search still finds what players look for", asyn
     for (const world of tree)
         for (const system of world.systems)
             for (const page of system.pages)
-                if (page.lines) lines.push(...linesToEntries(await page.lines(), { world, system, page }));
+                // The whole menu has the Map's already.
+                if (page.lines && page.id !== "account.map")
+                    lines.push(...linesToEntries(await page.lines(), { world, system, page }));
     assert.ok(lines.length > 4000, `${lines.length} lines`);
     const all = [...menu, ...lines];
     const listed = (query) => searchMenu(all, query).map(nameOf);
