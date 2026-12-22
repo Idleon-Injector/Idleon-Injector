@@ -149,13 +149,20 @@ const dotPicture = (name) =>
         ? letterPicture(gameContext["com.stencyl.Data"].get().resources.map.h[DOT_FONT], DOTS[name])
         : null;
 
-/** Takes a painted-in tile out of a picture in the strip: every colour its left edge has is the tile's. */
+/**
+ * Takes a painted-in tile out of a picture in the strip: in each row, whatever has about the colour of the row's left end
+ * (the web game's pictures are off by a few in every colour, seen in v146).
+ */
 const clearTile = (pen, { x, width, height }) => {
     const pixels = pen.getImageData(x, 0, width, height);
-    const colours = new Uint32Array(pixels.data.buffer);
-    const tile = new Set();
-    for (let y = 0; y < height; y++) tile.add(colours[y * width]).add(colours[y * width + 1]);
-    colours.forEach((colour, i) => tile.has(colour) && (colours[i] = 0));
+    const { data } = pixels;
+    const row = width * 4;
+    for (let start = 0; start < data.length; start += row) {
+        const tile = [...data.slice(start, start + 8)];
+        for (let at = start; at < start + row; at += 4)
+            if ([0, 4].some((t) => tile[t + 3] && [0, 1, 2].every((c) => Math.abs(data[at + c] - tile[t + c]) <= 8)))
+                data[at + 3] = 0;
+    }
     pen.putImageData(pixels, x, 0);
 };
 

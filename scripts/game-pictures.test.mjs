@@ -142,7 +142,7 @@ globals.registerCommonVariables({
 
 // A canvas that writes down what's drawn where; its "PNG" is that list.
 let taint = false;
-// The pixels a picture with a painted-in tile has, and what's put back of them.
+// The pixels a picture with a painted-in tile has; what's put back is written down as how solid each one is.
 let tiled = null;
 globalThis.document = {
     createElement: () => {
@@ -159,7 +159,7 @@ globalThis.document = {
                             i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
                         ),
                     },
-                putImageData: (pixels, x, y) => drawn.push(`${[...pixels.data]}@${x},${y}`),
+                putImageData: (pixels, x, y) => drawn.push(`${pixels.data.filter((_, i) => i % 4 === 3)}@${x},${y}`),
             }),
             toDataURL(type) {
                 if (taint) throw new Error("SecurityError: tainted canvas");
@@ -264,12 +264,14 @@ test("World 3's and 6's pictures, each by the number its own screen draws it wit
 });
 
 test("a Ninja Knowledge upgrade painted on the game's tile comes without the tile; the others stay as they are", () => {
-    // Two rows of four: the tile's edge and its fill (1 and 2, then 3 and 2), then the picture (7, 8), then the fill.
-    tiled = { data: Uint32Array.of(1, 2, 7, 1, 3, 2, 8, 3) };
+    // Two rows of four greys: the tile's edge and fill, then the picture, then a fill off by a few. The second row's
+    // picture has the first row's tile colour, and starts see-through.
+    const greys = [60, 120, 200, 63, 0, 30, 60, 27];
+    tiled = { data: Uint8ClampedArray.from(greys.flatMap((grey) => [grey, grey, grey, grey && 255])) };
     try {
         assert.equal(
             getGamePictures("ninja-upgrade", ["16", "17"]).png,
-            "data:image/png;8x2;Ninja16@0,0 Ninja17@4,0 0,0,7,0,0,0,8,0@4,0"
+            "data:image/png;8x2;Ninja16@0,0 Ninja17@4,0 0,0,255,0,0,0,255,0@4,0"
         );
     } finally {
         tiled = null;
