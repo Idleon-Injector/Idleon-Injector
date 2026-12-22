@@ -67,6 +67,7 @@ export async function fetchCheatStates() {
     return _request("/cheat-states");
 }
 
+/** The cheat list, or null while the game is still loading. */
 export async function fetchCheatsData() {
     return _request("/cheats");
 }
@@ -235,9 +236,10 @@ export async function openExternalUrl(url) {
     });
 }
 
+/** The game's top-level keys, or null while it is still loading. */
 export async function fetchGgaKeys() {
     const data = await _request("/search/keys");
-    return data.keys || [];
+    return data.keys;
 }
 
 /**

@@ -307,7 +307,7 @@ const BubbaTab = () => {
         });
         const row = AccountRow({
             rowClass: () => `${saveStateClass(write.status.val, write.undo)} ${pictureClass(tabId, field)}`,
-            rowProps: write.handlers,
+            // No write.handlers: only a pick saves. Leaving the row would save the last pick, or none, again.
             info: [pictureOf(tabId, field, valueState), pick.opener],
             controls: SaveState(write),
         });

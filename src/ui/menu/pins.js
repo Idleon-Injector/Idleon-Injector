@@ -60,6 +60,7 @@ export const takeStars = async () => {
     } catch {
         return;
     }
+    if (!cheats) return; // the game is still loading
     const commands = new Set(cheats.map((cheat) => valueCommandOf(cheat.value) || cheat.value));
     const takesValue = cheats.filter((cheat) => cheat.needsParam).map((cheat) => cheat.value);
     const pinOf = (star) =>
