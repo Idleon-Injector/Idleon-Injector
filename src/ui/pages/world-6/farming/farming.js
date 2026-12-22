@@ -374,8 +374,8 @@ const FarmingTab = () => {
                                   { value: "level", label: "Land Rank" },
                               ]
                             : null,
-                    word: (n, tab) => {
-                        const word = tab !== "plots" ? "line" : column.val === "rank" ? "plot" : "upgrade";
+                    word: (n, tab, picked) => {
+                        const word = tab !== "plots" ? "line" : picked === "rank" ? "plot" : "upgrade";
                         return n === 1 ? word : `${word}s`;
                     },
                     placeholder: "Value",

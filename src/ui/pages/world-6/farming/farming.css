@@ -424,9 +424,10 @@
 }
 .viewport .field-card .field-card__rows .account-row__info {
     display: flex;
-    flex: 0 1 auto;
+    flex: 1 1 0;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
+    gap: 0 8px;
     min-width: 0;
     margin-right: auto;
     overflow: hidden;

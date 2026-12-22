@@ -182,8 +182,20 @@ export const toolsPerTab = (byTab) => (activeId, ask) =>
 const hasSetAll = (lines) => lines.length >= 2 && lines.some((line) => line.max === null);
 const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
     const columnsOf = (tab) => (typeof setAll.columns === "function" ? setAll.columns(tab) : setAll.columns) ?? null;
+    // The columns with a line now, and the one Set all acts on: the picked one, or where the search leaves none of its
+    // lines (Farming's plots and upgrades are lines of their own), the first that has some.
+    const filled = (tab) => {
+        const having = new Set(allLinesOf(tab).map((line) => line.column));
+        return (columnsOf(tab) ?? []).filter(({ value }) => having.has(value));
+    };
+    const columnOf = (tab) => {
+        const picked = setAll.column?.val;
+        const columns = filled(tab);
+        return columns.some(({ value }) => value === picked) ? picked : (columns[0]?.value ?? picked);
+    };
     const linesOf = (tab) =>
-        columnsOf(tab) ? allLinesOf(tab).filter((line) => line.column === setAll.column.val) : allLinesOf(tab);
+        columnsOf(tab) ? allLinesOf(tab).filter((line) => line.column === columnOf(tab)) : allLinesOf(tab);
+    const wordOf = (n, tab) => setAll.word(n, tab, columnOf(tab));
     // With a pick of columns the tool stays while the list has lines, so a player can pick another column
     // (Bubba's free levels have no max where every level has one). The tray shows by the same rule.
     const shown = (tab) => (columnsOf(tab) ? linesOf(tab).length >= 2 : hasSetAll(linesOf(tab)));
@@ -191,9 +203,9 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
         linesOf,
         shown,
         tools: (activeId, ask) => {
-            const word = (n) => setAll.word(n, activeId.val);
+            const word = (n) => wordOf(n, activeId.val);
             const { placeholder } = setAll;
-            const picked = () => columnsOf(activeId.val)?.find((step) => step.value === setAll.column.val);
+            const picked = () => columnsOf(activeId.val)?.find((step) => step.value === columnOf(activeId.val));
             const tool = SetAllTool({
                 ...setAll,
                 ask,
@@ -211,20 +223,20 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
                     ? StepPicker({
                           name: "Column",
                           steps: columns,
-                          picked: () => setAll.column.val,
+                          picked: () => columnOf(activeId.val),
                           onPick: (value) => (setAll.column.val = value),
                       })
                     : span();
             });
             van.derive(() => {
                 tool.hidden = !shown(activeId.val);
-                pick.hidden = tool.hidden || !columnsOf(activeId.val);
+                pick.hidden = tool.hidden || filled(activeId.val).length < 2;
             });
             return [pick, tool, ...toNodes(tools?.(activeId, ask))];
         },
         // The page's own words where it has them for the open tab; else what Set all acts on.
         toolsLabel: (activeId) =>
-            toolsLabel?.(activeId) || trayLabel(linesOf(activeId.val).length, (n) => setAll.word(n, activeId.val)),
+            toolsLabel?.(activeId) || trayLabel(linesOf(activeId.val).length, (n) => wordOf(n, activeId.val)),
     };
 };
 
