@@ -83,8 +83,7 @@ export const AUTOMATIONS = {
         page: "summoning",
         change: "Change how it plays",
         does: "Plays the battle you open",
-        inside: ({ summonPlayEndless }) =>
-            summonPlayEndless ? "Keeps playing Endless" : "Plays the battle you open",
+        inside: ({ summonPlayEndless }) => (summonPlayEndless ? "Keeps playing Endless" : "Plays the battle you open"),
     },
     "automation grimoire": {
         place: "Grimoire",
@@ -198,7 +197,8 @@ export const AUTOMATIONS = {
     },
 };
 // One the table doesn't know yet (new in the game code): the section's own icon and its overview.
-const aboutOf = (cheat) => AUTOMATIONS[cheat] ?? { place: "Automation", page: "overview", does: "Hasn't done anything yet" };
+const aboutOf = (cheat) =>
+    AUTOMATIONS[cheat] ?? { place: "Automation", page: "overview", does: "Hasn't done anything yet" };
 
 /** What is in it, or "" while the game or the config can't say. */
 const insideOf = ({ cheat, picks }, settings) => {
@@ -262,7 +262,10 @@ const Card = ({ entry, settings, said, flip, openPage }) => {
         ),
         div({ class: "home-card__word", hidden: () => !inside() }, "What's in it"),
         p({ hidden: () => !inside() }, inside),
-        button({ type: "button", class: "btn-quiet btn-sm", onclick: openPage }, aboutOf(cheat).change ?? "Open Automation")
+        button(
+            { type: "button", class: "btn-quiet btn-sm", onclick: openPage },
+            aboutOf(cheat).change ?? "Open Automation"
+        )
     );
 };
 

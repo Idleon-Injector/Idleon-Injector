@@ -36,6 +36,7 @@ let holdNextConfigRead = null; // a promise the next config read waits on, answe
 let failNextConfigRead = false; // the next config read fails
 let failNextListRead = false; // the next automation list read fails
 let failListReadAt = null; // the automation list read with this number (listAsked once it arrived) fails
+let shopsFails = false; // whether that error still holds (the newest tick threw too)
 let shopsTickError = null; // an error the automation list reads give Shops, as after a tick that threw
 let holdNextOff = null; // a promise the next switch-off waits on before the game applies it
 let holdNextOn = null; // a promise the next switch-on waits on before the game applies it
@@ -104,7 +105,9 @@ router.routes.POST.set("/api/game/computed/read", async (req, res) => {
         read = {
             ...read,
             value: read.value.map((entry) =>
-                entry.cheat === "automation shops" ? { ...entry, error: shopsTickError } : entry
+                entry.cheat === "automation shops"
+                    ? { ...entry, error: shopsTickError, failed: shopsFails ? shopsTickError : null }
+                    : entry
             ),
         };
     listAnswered++;
@@ -1891,8 +1894,15 @@ test("a tick error follows what the automation is doing instead of hiding it", a
         await button(shops, "Refresh").listeners.click({ preventDefault() {} });
         await until(() => /the shop closed/.test(statusOf(shops)), "the tab to read Shops with its tick error");
         assert.equal(statusOf(shops), `${doing.replace(/\.$/, "")}. Last error: the shop closed`);
+        const red = () => byClass(byClass(row(shops, "Shops"), "automation-row__status")[0], "is-failed").map(text);
+        assert.deepEqual(red(), [], "one it went on from is as quiet as the rest");
+        shopsFails = true;
+        await button(shops, "Refresh").listeners.click({ preventDefault() {} });
+        await until(() => red().length === 1, "red while it fails");
+        assert.equal(red()[0], "Last error: the shop closed", "the error only, not what it is doing");
     } finally {
         shopsTickError = null;
+        shopsFails = false;
         await ui.switchAutomation("automation shops", false);
     }
 });

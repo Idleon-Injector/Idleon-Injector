@@ -335,7 +335,10 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null, what = 
         // hiding it (Lumi 2026-12-05: one Open Gift error hid "Saving for Fun Gifts", and Bubba looked stuck).
         const trouble = failed ?? error;
         if (!trouble) return span(now);
-        return span(`${now.replace(/\.$/, "")}. `, span({ class: failed ? "is-failed" : "" }, `Last error: ${trouble}`));
+        return span(
+            `${now.replace(/\.$/, "")}. `,
+            span({ class: failed ? "is-failed" : "" }, `Last error: ${trouble}`)
+        );
     };
     return AccountRow({
         rowClass: column === null ? "automation-row" : "value-row automation-row",

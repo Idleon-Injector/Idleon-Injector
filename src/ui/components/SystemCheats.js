@@ -35,14 +35,7 @@ import { Said, clickAgain, plainReason, replay, useSaid } from "./inPlace.js";
 import { PagePicture } from "./PagePicture.js";
 import { withTooltip } from "./Tooltip.js";
 import { isPinned, setPinned, takePins } from "../menu/pins.js";
-import {
-    autostarts,
-    setAutostart,
-    startsWithGroup,
-    startup,
-    startValueOf,
-    takeStartup,
-} from "../menu/autostart.js";
+import { autostarts, setAutostart, startsWithGroup, startup, startValueOf, takeStartup } from "../menu/autostart.js";
 
 const { aside, button, div, input, span } = van.tags;
 
@@ -254,8 +247,7 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, rowC
     const { said, say, clear } = useSaid();
     const isOpen = () => openId.val === cheat.cheat;
     // Made again when the row learns it has settings (it then opens them), so the words never move between parents.
-    const titles = () =>
-        div({ class: "system-cheats__titles" }, RowTitles({ bonus: cheat.label, name: cheat.cheat }));
+    const titles = () => div({ class: "system-cheats__titles" }, RowTitles({ bonus: cheat.label, name: cheat.cheat }));
     const kind = van.derive(() => kindOf(cheat.cheat));
     // A command that takes a value from a list (a chip, a pack) suggests them; one with a plain value has a field.
     const fields = VALUE_COMMANDS[cheat.cheat] ? ValueFields(cheat.cheat, cheat.label) : null;
@@ -264,7 +256,7 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, rowC
     // The field holds the value the cheat starts with ("multiply damage 3"), following it until the player types
     // something else. One that stops starting keeps its value, so Autostart on again starts it the same.
     if (field) {
-        let filled = "";
+        let filled = field.value;
         van.derive(() => {
             const now = startValueOf(cheat.cheat);
             if (field.value === filled && now) field.value = now;
@@ -350,7 +342,7 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, rowC
     van.derive(() => found().settings.forEach(valueOf));
 
     const line = Said({ said, className: "system-cheats__said" });
-    line.dataset.command = cheat.cheat; // it stands beside the command where there is room (system-cheats.css)
+    line.setAttribute("data-command", cheat.cheat); // it stands beside the command where there is room (system-cheats.css)
     const buttons = RowMore({}, cheat.label);
     const row = AccountRow({
         rowClass: () =>

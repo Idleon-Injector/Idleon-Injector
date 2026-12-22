@@ -1,0 +1,146 @@
+// Autostart on a cheat row (menu/autostart.js, SystemCheats.js): every cheat row can have its cheat turned on each time
+// the injector starts. It changes the config file's startup list, the one Settings › Startup shows, and only its own
+// entry in it; one that starts by itself but is off now stays in sight; a dangerous cheat isn't offered it, but can be
+// taken out; and a save that fails is said on its row.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+
+const { router } = await createFakeApi();
+// The next `failSaves` file saves fail, as a locked config.custom.js does.
+let failSaves = 0;
+let saves = 0;
+const save = router.routes.POST.get("/api/config/save");
+router.routes.POST.set("/api/config/save", async (req, res) => {
+    saves++;
+    if (failSaves > 0) {
+        failSaves--;
+        return res.status(500).json({ error: "The config file is locked" });
+    }
+    return save(req, res);
+});
+const { store } = await loadUi(router);
+globalThis.window = { addEventListener() {} };
+const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
+const { fetchConfig, saveConfigPart } = await importRepo("src/ui/services/api.js");
+const { autostarts, setAutostart, startValueOf, takeStartup } = await importRepo("src/ui/menu/autostart.js");
+const { AUTOSTART_FAILED, CheatRow } = await importRepo("src/ui/components/SystemCheats.js");
+await store.loadCheats();
+await store.loadCheatStates();
+
+const find = (node, test) => (test(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, test)));
+const classOf = (node) => node.className ?? node.attributes?.class ?? "";
+const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
+const startup = async () => (await fetchConfig()).startupCheats;
+const hold = async (...list) => {
+    await saveConfigPart(() => ({ startupCheats: list }));
+    takeStartup(await fetchConfig());
+};
+const rowFor = (cheat, more = {}) =>
+    CheatRow({ cheat, label: cheat, ...more }, { openId: van.state(null), config: van.state(null) });
+const autoOf = (row) => find(row, (node) => /\bauto-start\b/.test(classOf(node)))[0];
+const isOn = (row) => autoOf(row).attributes["aria-pressed"] === "true";
+const press = (row, detail = 1) => autoOf(row).listeners.click({ currentTarget: autoOf(row), detail });
+const said = (row) => text(find(row, (node) => /system-cheats__said/.test(classOf(node)))[0]);
+const waits = (row) => /\bis-waiting\b/.test(classOf(row));
+// On in the fake game: godlike crit. Off: godlike food.
+const ON = "godlike crit";
+const OFF = "godlike food";
+
+test("Autostart on and off changes only that cheat's entry in the file's startup list", async () => {
+    await hold("w1 anvil", "multiply damage 3");
+    const row = rowFor(ON);
+    assert.equal(isOn(row), false);
+    press(row);
+    await until(() => isOn(row), "the box to show it");
+    await until(async () => (await startup()).includes(ON), "the save");
+    assert.deepEqual((await startup()).sort(), [ON, "multiply damage 3", "w1 anvil"].sort());
+    press(row);
+    await until(async () => !(await startup()).includes(ON), "it to be taken out");
+    assert.deepEqual((await startup()).sort(), ["multiply damage 3", "w1 anvil"]);
+    assert.equal(isOn(row), false);
+});
+
+test("one that starts by itself but is off now says so in sight; one that is on, or off for good, doesn't", async () => {
+    await hold(ON, OFF);
+    const [on, off, other] = [ON, OFF, "w1 anvil"].map((cheat) => rowFor(cheat));
+    assert.equal(waits(off), true);
+    assert.equal(waits(on), false, "it runs: nothing to point out");
+    assert.equal(waits(other), false);
+    press(off);
+    await until(() => !waits(off), "taken out");
+});
+
+test("a cheat that takes a value starts with the one in its field, keeps it, and refuses without one", async () => {
+    await hold();
+    const row = rowFor("multiply damage", { hint: "number" });
+    const field = find(row, (node) => /system-cheats__value/.test(classOf(node)))[0];
+    field.value = "";
+    press(row);
+    await until(() => said(row) === "Needs a number", "the reason on the row");
+    assert.deepEqual(await startup(), []);
+
+    field.value = "3";
+    press(row);
+    await until(async () => (await startup())[0] === "multiply damage 3", "its value with it");
+    assert.equal(startValueOf("multiply damage"), "3");
+    press(row);
+    await until(async () => !(await startup()).length, "taken out with its value");
+    press(row);
+    await until(async () => (await startup())[0] === "multiply damage 3", "started the same again");
+
+    const again = rowFor("multiply damage", { hint: "number" });
+    assert.equal(find(again, (node) => /system-cheats__value/.test(classOf(node)))[0].value, "3", "its field shows it");
+});
+
+test("a group in the list starts every cheat of it, which only the group's own row changes", async () => {
+    await hold("godlike");
+    const row = rowFor(ON);
+    assert.equal(autostarts(ON), true);
+    assert.equal(isOn(row), true);
+    assert.equal(autoOf(row).attributes.disabled, true);
+    assert.equal(autoOf(row).attributes.title, "Starts with godlike");
+});
+
+test("a dangerous cheat isn't offered Autostart, but one in the list can be taken out", async () => {
+    await hold("w1 anvil");
+    const kept = rowFor("w1 anvil", { dangerous: true });
+    const other = rowFor(OFF, { dangerous: true });
+    assert.equal(autoOf(other).attributes.hidden, true);
+    assert.equal(autoOf(kept).attributes.hidden, false);
+    press(kept);
+    await until(async () => !(await startup()).length, "taken out");
+    await until(() => autoOf(kept).attributes.hidden === true, "and not offered again");
+});
+
+test("a save that fails goes back to what the file holds and says so on its row; the next that works clears it", async () => {
+    await hold();
+    const row = rowFor(ON);
+    failSaves = 1;
+    press(row);
+    await until(() => said(row) === AUTOSTART_FAILED, "the failure on the row");
+    await until(() => !isOn(row), "back to what the file holds");
+    assert.deepEqual(await startup(), []);
+    press(row);
+    await until(() => isOn(row) && said(row) === "", "the retry");
+    assert.deepEqual(await startup(), [ON]);
+});
+
+test("quick presses end as the last one, in the file and on the box", async () => {
+    await hold();
+    const row = rowFor(ON);
+    const before = saves;
+    press(row);
+    press(row);
+    press(row);
+    await until(() => saves === before + 3, "all three saves");
+    await until(async () => (await startup()).length === 1, "the last press in the file");
+    await until(() => isOn(row), "and on the box");
+});
+
+test("two cheats' Autostart pressed at once both land", async () => {
+    await hold();
+    await Promise.all([setAutostart(ON, true), setAutostart(OFF, true)]);
+    assert.deepEqual((await startup()).sort(), [ON, OFF].sort());
+});
