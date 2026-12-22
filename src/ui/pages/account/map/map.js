@@ -14,6 +14,7 @@ import { DOT_ROOM, FRAME, HIGH, WIDE, mapMarks, paintMap, worldMap } from "../..
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { createStaticRowReconciler, joinClasses, oneAtATime } from "../../../components/views/account/accountShared.js";
 import { UNDO_MS, saveFailureReason } from "../../../components/views/account/autoSave.js";
+import { PLACE_NAMES } from "../../../components/views/account/placeNames.js";
 import { SlidingTabs } from "../../../components/views/account/tabShared.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -26,7 +27,7 @@ import { showTooltip } from "../../../components/Tooltip.js";
 
 const { button, canvas, div, img, span } = van.tags;
 
-const WORLDS = [1, 2, 3, 4, 5, 6, 7].map(String);
+const WORLDS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: String(n), label: `World ${n}` }));
 // The game's word for every character (map open 57 *).
 const EVERYONE = "*";
 const ALL = "All characters";
@@ -53,7 +54,7 @@ const sum = (list, value) => list.reduce((total, item) => total + value(item), 0
 const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? "" : "."}`;
 
 // Kept while the menu runs, so the page comes back as it was left. `who` is empty until a read says who is in play.
-const world = van.state(WORLDS[0]);
+const world = van.state(WORLDS[0].id);
 const who = van.state("");
 
 const MapTab = () => {
@@ -560,7 +561,7 @@ const MapTab = () => {
     };
     const line = div(
         { class: "map-line" },
-        SlidingTabs({ tabs: WORLDS.map((id) => ({ id, label: `World ${id}` })), activeId: world, label: "World" }),
+        SlidingTabs({ tabs: WORLDS, activeId: world, label: "World" }),
         div(
             { class: "map-tools" },
             selector.node,
@@ -610,7 +611,7 @@ const MapTab = () => {
     // A search hit on one of its worlds opens it.
     van.derive(() => {
         const asked = tabRequest.val;
-        if (asked?.page === "account.map" && WORLDS.includes(asked.tab)) world.val = asked.tab;
+        if (asked?.page === "account.map" && WORLDS.some(({ id }) => id === asked.tab)) world.val = asked.tab;
     });
 
     return PersistentAccountListPage({
@@ -634,5 +635,6 @@ export default definePage({
     system: "Map",
     description: "Every place of a world, open or locked.",
     keywords: ["Portals", "World map", "Maps", "Unlock maps", "Unlock portals", "Teleport", "Travel", "Kills left"],
+    tabs: WORLDS.map((tab) => ({ ...tab, keywords: PLACE_NAMES[tab.id] })),
     component: MapTab,
 });
