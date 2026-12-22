@@ -96,7 +96,7 @@ test("Auto Play buys, merges and waits for East Wind on the same steps, then idl
     assert.equal(status.message, "Finished: 2/2 tier 3+ sushi.");
     assert.deepEqual([status.enabled, status.busy, status.merges, status.cycles], [true, false, 6, 3]);
     assert.deepEqual(board.slice(0, 6), [2, 2, -1, -1, -1, -1], "sorted at the end");
-    assert.deepEqual(didOf("w7.sushi"), ["Finished 2 tier 3 sushi", "Merged sushi 2 times", "Bought 1 tier 1 sushi"]);
+    assert.deepEqual(didOf("w7.sushi"), ["Finished 2 tier 3+ sushi", "Merged sushi 2 times", "Bought 1 tier 1 sushi"]);
     assert.deepEqual(log, [
         "50:A",
         "150:A",
@@ -133,6 +133,16 @@ test("Auto Play buys, merges and waits for East Wind on the same steps, then idl
     assert.equal(log.length, 28);
     assert.deepEqual(await run("w7 sushitools"), OFF);
     assert.equal((await run("w7 sushitools status")).enabled, false);
+});
+
+test("a goal the board has met already isn't noted as its doing", async () => {
+    station([2, 2]);
+    const did = didOf("w7.sushi");
+    assert.deepEqual(await run("w7 sushitools"), ON);
+    await advance(1000);
+    assert.equal((await run("w7 sushitools status")).message, "Finished: 2/2 tier 3+ sushi.");
+    assert.deepEqual(didOf("w7.sushi"), did);
+    assert.deepEqual(await run("w7 sushitools"), OFF);
 });
 
 test("turning it off stops it before its next step", async () => {

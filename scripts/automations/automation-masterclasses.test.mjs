@@ -220,7 +220,7 @@ function setArmory({ parchments = 0, unlocked = 2, random = [] } = {}) {
         Research: Object.assign([], {
             43: SHELF,
             // Statue lines: two statues, then one still to come.
-            40: ["+{%_Power千Power_Statue", "+{%_Speed千Speed_Statue", "4"],
+            40: ["}千_POWER", "}千_SPEED", "4"],
         }),
     });
     gga.RoyalG = [[2, 1, 0], Array(10).fill(100), [0, 0, 0]];
@@ -360,7 +360,7 @@ test("a statue at its stop-at rolls no more, and the status counts rolls", async
     assert.deepEqual(gga.RoyalG[0], [2, 2, 0], "statue 1 rolled once and levelled; statue 0 was already at 2");
     assert.equal(gga.ChestQuantity[0], 9);
     assert.equal(automation("automation armory").status, "Rolling 2 statues; 1 roll, 1 level since it started");
-    assert.equal(didOf("classes.automation.armory")[0], "Raised Speed Statue to 2");
+    assert.equal(didOf("classes.automation.armory")[0], "Raised Speed to 2");
     await cheat("automation armory", false);
     mock.restoreAll();
 });

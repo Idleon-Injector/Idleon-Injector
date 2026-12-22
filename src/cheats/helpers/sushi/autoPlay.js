@@ -101,7 +101,9 @@ function play(state) {
     if (state.capped >= options.targetCount) {
         call("sort", state.board);
         end(`Finished: ${state.capped}/${options.targetCount} tier ${state.targetTier + 1}+ sushi.`);
-        return logDone("Finished", `${state.capped} tier ${state.targetTier + 1} sushi`);
+        // A goal the board had met before it started is not its doing.
+        if (merges || cycles) logDone("Finished", `${state.capped} tier ${state.targetTier + 1}+ sushi`);
+        return;
     }
     const plan = call("plan", { board: state.board });
     if (!plan) {

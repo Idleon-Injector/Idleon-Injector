@@ -79,7 +79,7 @@ export const armory = masterclass({
 let rolls = 0; // parchments rolled since the automation turned on
 let raised = 0; // statue levels those won
 
-// "+{%_…千EMPOWERED_STATUE": the name comes after the 千.
+// "}千_TOTAL_DAMAGE": the name comes after the 千.
 const statueName = (s) => String(cList.Research[40][s]).replace(/^.*千/, "");
 const statueIds = () => cList.Research[40].flatMap((line, s) => (/^\d+$/.test(String(line)) ? [] : [s]));
 
