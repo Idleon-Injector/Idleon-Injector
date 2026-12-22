@@ -23,6 +23,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -62,6 +63,7 @@ const ChipsTab = () => {
         }
         return slotStates.get(character);
     };
+    const pictures = rowPictures({ kind: "chip", box: 48, size: 36 });
     const slotNode = div();
     const ownedNode = div();
     // Each character's seven rows in one box, made the first time that character shows and kept: a row switched away
@@ -101,7 +103,12 @@ const ChipsTab = () => {
             opener: RowTitles({ bonus: chipBonus, name: slotLine }),
             options: () => [
                 { id: String(EMPTY), label: "Empty" },
-                ...chips.val.map((chip) => ({ id: String(chip.index), label: chip.name, note: chip.bonus })),
+                ...chips.val.map((chip) => ({
+                    id: String(chip.index),
+                    label: chip.name,
+                    note: chip.bonus,
+                    art: () => pictures.of(String(chip.index)),
+                })),
             ],
             picked: () => String(chipState.val),
             onPick: (id) => {
@@ -110,12 +117,12 @@ const ChipsTab = () => {
             },
             search: true,
             disabled: uneditable,
-            panelClass: "row-detail",
+            panelClass: "row-detail pick-in-place--pictures",
         });
         const row = AccountRow({
             rowClass: () => `chip-slot-row ${saveStateClass(write.status.val, write.undo)}`,
             rowProps: write.handlers,
-            info: pick.opener,
+            info: [pictures.of(() => (chipState.val === EMPTY ? "" : String(chipState.val))), pick.opener],
             controls: SaveState(write),
         });
         row.append(pick.panel);
@@ -168,6 +175,7 @@ const ChipsTab = () => {
                 })
                 .filter(Boolean);
 
+            await pictures.load(nextChips.map((chip) => String(chip.index)));
             chips.val = nextChips;
             characters.val = names;
             characterSelector.setCharacters(names);
@@ -186,7 +194,11 @@ const ChipsTab = () => {
                         max: Infinity,
                         integerMode: "trunc",
                         name: chip.name,
-                        renderInfo: () => RowTitles({ bonus: chip.short, name: chip.name }),
+                        renderInfo: () => [
+                            pictures.of(String(chip.index)),
+                            RowTitles({ bonus: chip.short, name: chip.name }),
+                        ],
+                        rowClass: pictures.rowClass,
                     })
                 )
             );

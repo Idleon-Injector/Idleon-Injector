@@ -6,9 +6,11 @@
 }
 
 /* Meals: Level, Amount, Ribbon and Mastery, four full-width columns; a closer gap keeps them inside the table, and beside
-   the cheats, where the page is narrower, they give some of their width to the meals' names. */
+   the cheats, where the page is narrower, they give some of their width to the meals' pictures and names. */
 .meals-table {
-    --value-columns: repeat(4, clamp(7.5rem, var(--page-measure) * 0.16, 9.5rem));
+    --meals-column: clamp(6.5rem, var(--page-measure) * 0.26 - 6.1rem, 9.5rem);
+    /* An amount runs to "1.00E30". */
+    --value-columns: var(--meals-column) max(var(--meals-column), 7.75rem) var(--meals-column) var(--meals-column);
 }
 .viewport .meals-table .value-cells {
     gap: 6px;

@@ -19,6 +19,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -59,6 +60,7 @@ const JewelsTab = () => {
     const getUnlockedState = createIndexedStateGetter(0);
     const jewels = van.state([]);
     const rowOf = new Map();
+    const pictures = rowPictures({ kind: "jewel", box: 48, size: 40 });
     const listNode = div({ class: "account-page-pane" });
     const reconcileRows = createStaticRowReconciler(listNode);
     // Switch saves still running, which Unlock all and Lock all wait for.
@@ -78,11 +80,12 @@ const JewelsTab = () => {
     const load = async () =>
         run(async () => {
             const next = await readJewels();
+            await pictures.load(next.map((jewel) => String(jewel.index)));
             reconcileRows(next.map((jewel) => `${jewel.index}:${jewel.name}`).join("|"), () =>
                 next.map((jewel) => {
                     const unlockedState = getUnlockedState(jewel.index);
                     const row = AccountToggleRow({
-                        info: RowTitles({ bonus: jewel.bonus, name: jewel.name }),
+                        info: [pictures.of(String(jewel.index)), RowTitles({ bonus: jewel.bonus, name: jewel.name })],
                         words: ["Unlocked", ""],
                         name: `${jewel.name} unlocked`,
                         checked: () => unlockedState.val > 0,

@@ -772,6 +772,10 @@
     order: -1;
 }
 
+/* The square's name and its tool stand on one middle line, which stays while the tool's save state comes and goes. */
+.board-editor .account-section__header {
+    align-items: center;
+}
 /* A row a board's square opens (BoardEditor), reached from the keyboard. Inside its edge: the list scrolls, and would cut
    a ring drawn outside it. */
 .board-editor:focus-visible {
