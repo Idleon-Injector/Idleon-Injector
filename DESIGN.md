@@ -265,9 +265,9 @@ game's.
 - **The icon rail** (the folded sidebar and a phone) is the same column of pictures without the words, each name its hover
   label. Nothing is grouped by lines there but Automation.
 - **The sidebar's foot** (Lumi, 2026-12-22): Discord and GitHub by name, like entries, and the fold button (a sidebar
-  drawing) at the end of GitHub's line. Support is an entry of the list, under History; while the save is broken it says
-  "check your save" in the muted colour. The version stands under the name at the top. A line over the foot says what is
-  wrong ("Not connected to the game", "Hook failed"), and is not there when nothing is. The keys are on the Support page.
+  drawing) at the end of GitHub's line. Support is an entry of the list, under History. The version stands under the
+  name at the top. A line over the foot says what is wrong ("Not connected to the game", "Hook failed", "Check your
+  save", which opens Support), in the rail as a dot, and is not there when nothing is. The keys are on the Support page.
 - **Support** (#411) is a page in the normal frame: "Something broke? lumbot can look at it." and three numbered steps
   (Copy report, the page's one main button; Open Discord to #ask-lumbot; paste in your lumbot thread). The report is
   folded away under one small "See what's in it" line, closed by default, because shown in full it scares a new player.
@@ -319,8 +319,8 @@ switches, picking the first option each time.
   Unlocked / Locked, On / Off. It saves on flip; the row shows saving and the ✓ like any save, with no Undo (flipping
   again undoes it), and the switch goes back if the game refuses. The words keep one width, so the switches in a list
   line up. A switch is reachable and flips from the keyboard; it has no glow.
-- **In the narrow overlay** a value row keeps its name and state word on the first line and puts the field and its
-  buttons on the line under it.
+- **On a touch screen and up to 600 px** a value row shows its name, its field and "…", which opens − and + and the row's
+  buttons on a second line (`has-more`, `RowMore`). What is on stands on that line all the time.
 - **A search with no results** shows the shared empty state (`EmptyState`), and a save's error shows next to its field.
 
 Not switches, on purpose: picks with a limit or an order (the 2× doublers, Organic labels, palette stars, the cape
