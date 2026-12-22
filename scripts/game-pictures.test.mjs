@@ -254,7 +254,7 @@ test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object a
 });
 
 test("a villager comes without its name, and a Menagerie unlock without its page's", () => {
-    assert.deepEqual(getGamePictures("hole", ["UIvillager0"]).pictures, [{ x: 0, width: 64, height: 64 }]);
+    assert.deepEqual(getGamePictures("hole", ["UIvillager0"]).pictures, [{ x: 0, width: 56, height: 64 }]);
     assert.deepEqual(getGamePictures("menagerie", ["IconO0"]).pictures, [{ x: 0, width: 44, height: 46 }]);
 });
 

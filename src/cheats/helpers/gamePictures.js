@@ -35,9 +35,9 @@ const FILES = {
     import: "GamingItem",
     plant: "GamingPlant",
     hole: "Hole",
-    // World 7: cave "Door3" and "Rocka0" (an object: "_" for the first cave, then a, b, c, and its number), shop upgrade n
-    // (SpelunkUpg[n]), legend talent n (Spelunky[26][n]), reef coral "z1", "A1" to "D1", Minehead upgrade n, observation n
-    // (Occurrences[n]). sushi: "12" (a tier), "Upg3", "Button7" (salt); jelly: "Upg3", "Unit0" (a cell); menagerie:
+    // World 7: cave "Door3", "Rocka0" (an object: "_" for the first cave, then a, b, c, and its number) and "ShopUpg3"
+    // (SpelunkUpg[3]), legend talent n (Spelunky[26][n]), reef coral "z1", "A1" to "D1", Minehead upgrade n, observation
+    // n (Occurrences[n]). sushi: "12" (a tier), "Upg3", "Button7" (salt); jelly: "Upg3", "Unit0" (a cell); menagerie:
     // "IconY3" (a mission), "IconO3" (an unlock), "IconP3" (a boost), "Jelly1".
     cave: "Cave",
     "legend-talent": "LegendTalentIcon",
@@ -48,10 +48,10 @@ const FILES = {
     jelly: "Jelly",
     menagerie: "Mena",
 };
-// Files with words on them: how much of each is the picture (a villager's face, left of its name; an unlock's icon, above
+// Files with words on them: how much of each is the picture (a villager, left of its name; an unlock's icon, above
 // its page's name).
 const WORDLESS = [
-    { start: "HoleUIvillager", width: 64 },
+    { start: "HoleUIvillager", width: 56 },
     { start: "MenaIconO", height: 46 },
 ];
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
