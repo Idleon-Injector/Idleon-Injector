@@ -252,7 +252,8 @@ function setLeft(name, map, portal, left) {
 
 /**
  * Add the changed lists of characters not in play to the cloud save the game is about to send, by its own save entry:
- * without it their change is gone after a restart, unless each of them was played first.
+ * without it their change is only in the local save, and gone when the game loads the cloud's (it does unless the local
+ * one is newer: another PC, a cleared browser), unless each of them was played first.
  */
 export function saveOthersPlaces() {
     for (const name of touched) {
