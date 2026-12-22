@@ -360,7 +360,7 @@
     initial-value: 0px;
 }
 .tabbed-list__body[data-scrolled],
-[data-stack][data-scrolled] {
+.account-list[data-scrolled] {
     --rows-fade: linear-gradient(#000 var(--stand), transparent var(--stand), #000 calc(var(--stand) + var(--fade)));
     border-top: var(--stand) solid transparent;
     scroll-padding-top: var(--stand-clear);
@@ -371,10 +371,18 @@
         linear-gradient(#000, #000) 100% 0 / 10px 100% no-repeat,
         var(--rows-fade);
 }
+.tabbed-list__body .account-row--head,
+[data-stack] .tabbed-list__head {
+    position: sticky;
+    top: var(--stops-at, 0);
+    z-index: 4;
+}
+.tabbed-list [data-gone] {
+    position: static;
+}
 .viewport .tabbed-list [data-stands] {
     position: absolute;
     top: var(--stands-top);
-    z-index: 4;
     box-sizing: border-box;
     width: var(--stands-width);
     opacity: var(--stands-shows);

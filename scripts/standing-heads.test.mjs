@@ -58,8 +58,14 @@ class Box {
     all() {
         return this.children.flatMap((child) => [child, ...child.all()]);
     }
+    contains(node) {
+        return this.all().includes(node);
+    }
     matches(selector) {
-        return this.kind === selector;
+        return selector.split(", ").includes(this.kind);
+    }
+    closest(selector) {
+        return this.matches(selector) ? this : (this.parentElement?.closest(selector) ?? null);
     }
     querySelectorAll(selector) {
         return this.all().filter((box) => box.kind === selector || (selector === "[data-stands]" && box.stands));
@@ -74,6 +80,7 @@ class Box {
         this.attrs[on ? "add" : "delete"](name);
     }
 }
+const ROWS = ".tabbed-list__body";
 const NAMES = ".account-row--head";
 const names = () => new Box(NAMES, 36);
 const rows = (count) => Array.from({ length: count }, () => new Box("row", 50));
@@ -92,7 +99,7 @@ test("a table's names stand once their own place is past the top, and no row mov
     const head = names();
     const list = rows(20);
     const setting = new Box("row", 60);
-    const box = scroller("body", setting, new Box("section", 0, head, ...list));
+    const box = scroller(ROWS, setting, new Box("section", 0, head, ...list));
     const place = list[5].top;
     for (const at of [0, 30, 59, 60, 61, 200, 59, 600, 0]) {
         scrollTo(box, at);
@@ -111,7 +118,7 @@ test("each table's own names stand over it, from above and from below", () => {
     const [first, second] = [names(), names()];
     const title = new Box("title", 40);
     const box = scroller(
-        "body",
+        ROWS,
         new Box("section", 0, first, ...rows(4)),
         new Box("section", 0, title, second, ...rows(8))
     );
@@ -132,6 +139,17 @@ test("each table's own names stand over it, from above and from below", () => {
     }
     scrollTo(box, 192);
     assert.equal(first.vars["--stands-shows"], "0.5", "names leave with their table's last row");
+    assert.deepEqual(
+        [first, second].map((node) => node.vars["--stops-at"]),
+        ["-36px", "-36px"]
+    );
+    scrollTo(box, 220);
+    // One on its way up stops at the top by itself; one that went with its rows goes on.
+    assert.deepEqual(
+        [first, second].map((node) => node.attrs.has("data-gone")),
+        [true, false]
+    );
+    assert.equal(second.vars["--stops-at"], "0px");
 });
 
 test("a panel over a list scrolls away; the list's tabs and names stand, one under the other", () => {
@@ -140,13 +158,20 @@ test("a panel over a list scrolls away; the list's tabs and names stand, one und
     const list = rows(20);
     const box = scroller(
         "[data-stack]",
-        new Box("list", 0, new Box(".tabbed-list__head", 51), new Box("body", 0, ...rows(3))),
-        new Box("list", 0, tabs, new Box("body", 0, head, ...list))
+        new Box("list", 0, new Box(".tabbed-list__head", 51), new Box(ROWS, 0, ...rows(3))),
+        new Box("list", 0, tabs, new Box(ROWS, 0, head, ...list))
     );
     const place = list[9].top;
     scrollTo(box, 500);
     assert.deepEqual(standing(box), [tabs, head]);
     assert.deepEqual([tabs.top, head.top], [100, 147]);
+    scrollTo(box, 0);
+    assert.deepEqual(
+        [tabs, head].map((node) => node.vars["--stops-at"]),
+        ["0px", "47px"],
+        "names stop under the tabs"
+    );
+    scrollTo(box, 500);
     assert.equal(list[9].top, place - 500);
     // Another tab opens: its list is measured where it lies.
     restHeads(box);
@@ -154,12 +179,23 @@ test("a panel over a list scrolls away; the list's tabs and names stand, one und
     assert.equal(tabs.top, 100 + 201 - 500);
 });
 
+test("in a narrow window the box around two lists scrolls past, and what stands in a list stays", () => {
+    const head = names();
+    const list = new Box(ROWS, 0, head, ...rows(9));
+    const box = scroller(".account-list", new Box("list", 0, list));
+    head.setAttribute("data-stands");
+    scrollTo(box, 200);
+    assert.deepEqual(standing(box), [head]);
+    assert.equal(box.vars["--stand"], "0px");
+    assert.equal(box.attrs.has("data-scrolled"), true);
+});
+
 test("a pane without a box of its own still has its table's names stand", () => {
     const head = names();
     const pane = new Box("pane", 0, head, ...rows(20));
     pane.getClientRects = () => [];
     pane.getBoundingClientRect = () => ({ top: 0, bottom: 0, width: 0, height: 0 });
-    const box = scroller("body", pane);
+    const box = scroller(ROWS, pane);
     box.getBoundingClientRect = () => ({ top: 100, bottom: 500, width: 600, height: 400 });
     scrollTo(box, 100);
     assert.deepEqual(standing(box), [head]);
@@ -167,7 +203,7 @@ test("a pane without a box of its own still has its table's names stand", () => 
 
 test("names with no row left under them don't stand", () => {
     const list = rows(6);
-    const box = scroller("body", new Box("section", 0, names(), ...list), new Box("row", 900));
+    const box = scroller(ROWS, new Box("section", 0, names(), ...list), new Box("row", 900));
     for (const row of list) row.hidden = true;
     scrollTo(box, 100);
     assert.deepEqual(standing(box), []);

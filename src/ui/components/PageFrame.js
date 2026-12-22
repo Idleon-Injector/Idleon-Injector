@@ -293,8 +293,7 @@ export const PageBar = ({ bar, panel }, close) => {
         fit();
         // A list first, then the box it scrolls with: what stands there is the box's to say. One that is no longer such a
         // box lets go of it.
-        const scrolled = view.querySelectorAll(`${LIST_SCROLLERS}, [data-scrolled]`);
-        for (const box of [...scrolled].filter(shown).reverse()) standHeads(box);
+        for (const box of [...view.querySelectorAll(LIST_SCROLLERS)].filter(shown).reverse()) standHeads(box);
         const loading = [...view.querySelectorAll(".account-loader")].some(shown);
         // The page's own list, not a short one over it.
         const list =
