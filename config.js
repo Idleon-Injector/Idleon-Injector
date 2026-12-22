@@ -183,8 +183,8 @@ exports.cheatConfig = {
     },
     w4: {
         fasteggs: (t) => t / 4, // Breeding: Egg incubation speed. (lower is better)
-        petchance: (t) => t * 2, // Breeding: New pet discovery chance
-        petupgrades: (t) => t / 4, // Breeding: Pet upgrade costs. (lower is better)
+        petchance: (t) => t * 2, // Breeding: New mob discovery chance
+        petupgrades: (t) => t / 4, // Breeding: Mob upgrade costs. (lower is better)
         mealspeed: (t) => t / 4, // Cooking: Meal preparation speed. (lower is better)
         recipespeed: (t) => t / 4, // Cooking: Recipe research speed. (lower is better)
         kitchensdiscount: (t) => t / 4, // Cooking: Kitchen and spice costs. (lower is better)
@@ -192,8 +192,8 @@ exports.cheatConfig = {
         fastforaging: (t) => t * 4, // Cooking: Foraging speed
         luckychef: (t) => t * 2, // Cooking: New recipe discovery luck
         superpets: {
-            BlockChance: (t) => t * 2, // Pet Arena: Block chance when attacked
-            TotalDMG: (t) => t * 4, // Pet Arena: Total pet damage
+            BlockChance: (t) => t * 2, // Mob Arena: Block chance when attacked
+            TotalDMG: (t) => t * 4, // Mob Arena: Total mob damage
         },
         mainframe: {
             0: (t) => Math.max(t, 200), // Mainframe: Animal farm damage bonus percentage
@@ -211,7 +211,7 @@ exports.cheatConfig = {
             12: (t) => 1, // Mainframe: Enable sigils in alchemy
             13: (t) => Math.max(t, 300), // Mainframe: Lab connection range multiplier
             100: (t) => Math.max(t, 10), // Mainframe: Meal cooking speed multiplier
-            101: (t) => Math.max(t, 3), // Mainframe: Additional animal farm damage % per pet
+            101: (t) => Math.max(t, 3), // Mainframe: Additional animal farm damage % per mob species
             102: (t) => Math.max(t, 60), // Mainframe: Lab XP gain bonus percentage
             103: (t) => Math.max(t, 36), // Mainframe: Trim all building slots bonus
             104: (t) => Math.max(t, 15), // Mainframe: All Stat bonus percentage
@@ -225,7 +225,7 @@ exports.cheatConfig = {
             112: (t) => Math.max(t, 1500), // Mainframe: Base efficiency bonus for all skills
             113: (t) => Math.max(t, 1.5), // Mainframe: Fungi Finger Pocketer extra cash percentage
             114: (t) => t * 3, // Mainframe: Meal cooking bonus speed percentage
-            115: (t) => Math.max(t, 45), // Mainframe: Pet passive ability speed percentage
+            115: (t) => Math.max(t, 45), // Mainframe: Shiny mob passive level up speed percentage
             116: (t) => Math.max(t, 50), // Mainframe: Additional meal bonus percentage
             117: (t) => Math.max(t, 1.5), // Mainframe: Damage per greened stack bonus
         },
