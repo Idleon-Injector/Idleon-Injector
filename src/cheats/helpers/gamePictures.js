@@ -11,7 +11,14 @@ import { getMonsterStill } from "./petPictures.js";
 // EquipmentHats38 the item's own icon, as the inventory shows it, talent 10 UISkillIcon10, royal 3 the Royal Armory's
 // resource RGres3). World 4's, each by the number its own screen draws it with (game 146, checked 2026-12-22): meal n
 // (Meals[0][n]), spice n (Meals[3][n]), egg by rarity (Breeding[0][slot], from 1), breeding upgrade n (Breeding[2][n + 1]:
-// the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]). World 3's and 6's, found the same way:
+// the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]). The Account's and the Classes', each
+// by the number the game draws it with (game 146, checked 2026-12-22): vault upgrade n (UpgVault[n]), event shop item n
+// (NinjaInfo[39][2 * n]), Ballot bonus n (NinjaInfo[38][3 * n]) and Meritocracy bonus n (NinjaInfo[41][3 * n]); task: a
+// merit shop upgrade by its own file (TaskShopDesc[world][n][10], "Sa1") or an achievement ("AchA1": World 1's first, 70 a
+// world); class: a class by its number, a skill by its level's (Lv0[n] is 41 + n); bubba: "Gift0", "Dice20", "Smokedmeat4";
+// poppy: "FishS0" (shiny fish, OptionsListAccount[281 + n]) and "Reset0" (the spiral upgrades, [291 + n]); grimoire,
+// tesseract and armory upgrade n; compass: the number CompassIconz gives upgrade n, plus 106, else n; and what those
+// classes collect, as it drops ("0_x1"): bone n, dust n, tachyon n. World 3's and 6's, found the same way:
 // atom n (Atoms[n]), prayer n (PrayerInfo[n]), building n (TowerInfo[n]), crop n (FarmCrop[n], Bean the magic bean), Land
 // Rank upgrade n (FarmRank[2][n]), sticker n (Research[9][n]), Ninja Knowledge upgrade n (NinjaUpg[n]), Jade Emporium
 // upgrade by the number in its own row (JadeUpg[n][3]), charm n (NjTrP<n>), summoning upgrade n (SummonUPG[n]) and the
@@ -28,6 +35,21 @@ const FILES = {
     "breeding-upgrade": "PetUpg",
     chip: "ConsoleChip",
     jewel: "ConsoleJwl",
+    vault: "VaultUpg",
+    "event-shop": "EventShopBuy",
+    ballot: "VoteBon",
+    meritocracy: "MeritBon",
+    task: "Task",
+    class: "ClassIcons",
+    bubba: "Bubba",
+    poppy: "Roo",
+    grimoire: "GrimoireUpg",
+    bone: "Bone",
+    compass: "CompassUpg",
+    dust: "Dust",
+    tesseract: "ArcaneUpg",
+    tachyon: "Tach",
+    armory: "RAupg",
     atom: "Atom",
     prayer: "Prayer",
     building: "ConTowerB",
@@ -85,9 +107,7 @@ const filePicture = (path) => {
  * Something that stands in a town, from anywhere: the sprite's list of animations says which sheet of frames has that
  * name, and the sheets are loaded pictures like any other, so the town and its sprite needn't be loaded.
  */
-const townPicture = (name) => {
-    const spriteName = Object.keys(TOWN).find((key) => TOWN[key].split(" ").includes(name));
-    if (!spriteName) return null;
+const spritePicture = (spriteName, name, frame = 0) => {
     const data = gameContext["com.stencyl.Data"].get();
     const id = data.resourceNameLookup.h[`Sprite_${spriteName}`];
     if (id === undefined) return null;
@@ -99,11 +119,24 @@ const townPicture = (name) => {
         const animation = animations.getNextObject();
         if (animation.getName() !== name) continue;
         const sheet = filePicture(`assets/graphics/1x/sprite-${id}-${animation.getId()}.png`);
-        if (!sheet) return null;
-        return { ...sheet, width: sheet.width / animation.getAcross(), height: sheet.height / animation.getDown() };
+        const across = animation.getAcross();
+        const down = animation.getDown();
+        if (!sheet || frame >= across * down) return null;
+        const width = sheet.width / across;
+        const height = sheet.height / down;
+        return { ...sheet, x: (frame % across) * width, y: Math.floor(frame / across) * height, width, height };
     }
     return null;
 };
+
+/** One of TOWN's, as it stands there first. */
+const townPicture = (name) => {
+    const spriteName = Object.keys(TOWN).find((key) => TOWN[key].split(" ").includes(name));
+    return spriteName ? spritePicture(spriteName, name) : null;
+};
+
+/** Royal Statue n (RoyalG[0][n]) as it stands in its town: the game shows frame n of one animation for it. */
+const royalStatuePicture = (n) => (/^\d$/.test(n) ? spritePicture("Scenery3", "RGstat", Number(n)) : null);
 
 /**
  * A world's background or map as the game's own file (20 to 210 KB). Drawing it like the others would hold the game up
@@ -175,13 +208,13 @@ const clearTile = (pen, { x, width, height }) => {
  * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
  * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
  *
- * @param {string} kind - a key of FILES, "mob", "skull", "dot", "page", "town" or "background"
+ * @param {string} kind - a key of FILES, "mob", "skull", "dot", "page", "town", "royal-statue" or "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function getGamePictures(kind, names) {
     const known =
-        ["mob", "skull", "dot", "page", "town", "background"].includes(kind) ||
+        ["mob", "skull", "dot", "page", "town", "royal-statue", "background"].includes(kind) ||
         Object.prototype.hasOwnProperty.call(FILES, kind);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
     try {
@@ -193,6 +226,7 @@ export function getGamePictures(kind, names) {
             if (kind === "skull") return skullPicture(name);
             if (kind === "dot") return dotPicture(name);
             if (kind === "town") return townPicture(name);
+            if (kind === "royal-statue") return royalStatuePicture(name);
             if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
             return filePicture(`assets/data/${FILES[kind]}${name}.png`);
         });
