@@ -5,10 +5,6 @@
     color: var(--c-text-muted);
 }
 
-.bundle-row__waiting[hidden] {
-    display: none;
-}
-
 /* On a starter card it takes its own line under the name and switch. */
 .bundle-card .bundle-row__waiting {
     flex-basis: 100%;
@@ -29,10 +25,6 @@
     width: var(--bundle-picture-w, 355.5px);
     max-width: 100%;
     height: auto;
-}
-
-.bundle-picture[hidden] {
-    display: none;
 }
 
 /* Under its picture, the name steps down to the muted line. */

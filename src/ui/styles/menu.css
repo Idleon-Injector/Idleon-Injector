@@ -57,10 +57,6 @@
     mask: var(--land-fade-shape) 0 0 / 100% var(--land-fade, 100%) no-repeat;
     animation: pageIn 0.4s var(--ease-soft);
 }
-.page-light[hidden],
-.page-land[hidden] {
-    display: none;
-}
 @media (min-width: 1921px) {
     .page-land {
         width: max(100%, 2308px);
@@ -218,9 +214,6 @@
     color: var(--c-text-muted);
     white-space: nowrap;
     animation-duration: 140ms;
-}
-.menu-search-more[hidden] {
-    display: none;
 }
 .menu-search-more__dot {
     opacity: 0.7;
@@ -718,14 +711,7 @@
 .home-list__empty .btn-quiet {
     margin-top: 10px;
 }
-.home-list__empty[hidden] {
-    display: none;
-}
 
-/* A part of a list after the first (Active's "Autostart, off now"): a small quiet line over its rows, a hairline above. */
-.home-list__part[hidden] {
-    display: none;
-}
 /* Active's first part has the body's 2px at its top too while the read-failure line above it is hidden. */
 .viewport .home-list__body > .system-cheats__failed[hidden] + .home-list__part {
     padding-top: 2px;

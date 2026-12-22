@@ -18,10 +18,6 @@
     gap: 6px;
 }
 
-.emperor-answer[hidden] {
-    display: none;
-}
-
 .viewport .emperor-tab .account-btn.is-asking {
     visibility: hidden;
 }

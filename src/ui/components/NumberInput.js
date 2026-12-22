@@ -83,6 +83,21 @@ export const CappedValue = ({ value, cap, formatter = null }) => {
     );
 };
 
+// The − before the number and the + after it.
+const Step = (label, onclick, disabled) =>
+    button(
+        {
+            type: "button",
+            class: "btn-quiet btn-icon btn-sm number-input-btn",
+            disabled,
+            onclick,
+            tabindex: -1,
+            onmousedown: keepFocus,
+            "aria-label": label,
+        },
+        label === "Lower" ? Icons.Minus() : Icons.Plus()
+    );
+
 export const getNumberInputLiveRaw = (state) => liveRawByState.get(state);
 
 /** Explicit commits and cancellations also replace browser-owned formatted drafts. */
@@ -258,32 +273,10 @@ export const NumberInput = ({
 
         return div(
             { class: capped.wrapperClass, style: () => `--chars: ${chars.val}` },
+            Step("Lower", step(onDecrement), restInputProps.disabled),
             inputEl,
             capped.node,
-            button(
-                {
-                    type: "button",
-                    class: "btn-quiet btn-icon btn-sm number-input-btn",
-                    disabled: restInputProps.disabled,
-                    onclick: step(onDecrement),
-                    tabindex: -1,
-                    onmousedown: keepFocus,
-                    "aria-label": "Lower",
-                },
-                Icons.Minus()
-            ),
-            button(
-                {
-                    type: "button",
-                    class: "btn-quiet btn-icon btn-sm number-input-btn",
-                    disabled: restInputProps.disabled,
-                    onclick: step(onIncrement),
-                    tabindex: -1,
-                    onmousedown: keepFocus,
-                    "aria-label": "Raise",
-                },
-                Icons.Plus()
-            )
+            Step("Raise", step(onIncrement), restInputProps.disabled)
         );
     }
 
@@ -330,31 +323,9 @@ export const NumberInput = ({
 
     return div(
         { class: capped.wrapperClass, style: () => `--chars: ${Math.max(String(value.val ?? "").length, 1)}` },
+        Step("Lower", onDecrement, restInputProps.disabled),
         inputEl,
         capped.node,
-        button(
-            {
-                type: "button",
-                class: "btn-quiet btn-icon btn-sm number-input-btn",
-                disabled: restInputProps.disabled,
-                onclick: onDecrement,
-                tabindex: -1,
-                onmousedown: keepFocus,
-                "aria-label": "Lower",
-            },
-            Icons.Minus()
-        ),
-        button(
-            {
-                type: "button",
-                class: "btn-quiet btn-icon btn-sm number-input-btn",
-                disabled: restInputProps.disabled,
-                onclick: onIncrement,
-                tabindex: -1,
-                onmousedown: keepFocus,
-                "aria-label": "Raise",
-            },
-            Icons.Plus()
-        )
+        Step("Raise", onIncrement, restInputProps.disabled)
     );
 };

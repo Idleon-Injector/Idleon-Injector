@@ -61,7 +61,7 @@
     .page-bar .account-tab-header__line {
         flex-wrap: nowrap;
         align-items: center;
-        gap: 12px;
+        gap: 16px;
     }
     .page-bar .account-tab-header__title {
         white-space: nowrap;
@@ -215,12 +215,10 @@
     .viewport .account-list[data-stack] .tabbed-list:not(:last-child) > .tabbed-list__body {
         padding-bottom: 20px;
     }
-    /* What stays at the top covers the rows under it. */
     .viewport .account-list[data-stack] .tabbed-list > .tabbed-list__head {
         position: sticky;
         top: 0;
         z-index: 4;
-        background: var(--c-void);
     }
     .viewport .account-list[data-stack] .account-row--head {
         top: var(--head-height, 0);

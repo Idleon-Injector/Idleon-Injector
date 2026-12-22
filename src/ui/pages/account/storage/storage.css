@@ -47,9 +47,6 @@
     box-shadow: 0 14px 28px var(--c-black-50);
     animation: character-picker-in 180ms var(--ease-soft);
 }
-.item-card[hidden] {
-    display: none;
-}
 @media (prefers-reduced-motion: reduce) {
     .item-card {
         animation: none;
@@ -59,9 +56,6 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-}
-.item-card__view > [hidden] {
-    display: none;
 }
 .item-card__head {
     display: flex;
@@ -77,9 +71,6 @@
     height: 48px;
     border-radius: 10px;
     background: var(--c-panel-dim);
-}
-.item-card__picture[hidden] {
-    display: none;
 }
 .item-card__words {
     flex: 1 1 auto;
@@ -129,9 +120,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-}
-.item-card__row[hidden] {
-    display: none;
 }
 .item-card__amount {
     flex: 1 1 auto;

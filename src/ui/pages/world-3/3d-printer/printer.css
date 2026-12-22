@@ -10,9 +10,6 @@
 .printer-row__controls .number-input-wrapper {
     width: var(--field-columns-width, 9.5rem);
 }
-.printer-row__controls[hidden] {
-    display: none;
-}
 .printer-row__clear {
     min-width: 4.5rem;
     justify-content: center;
@@ -26,9 +23,6 @@
     font-size: 0.8125rem;
     font-weight: 500;
     color: var(--c-text-muted);
-}
-.printer-row__locked[hidden] {
-    display: none;
 }
 
 /* On a phone the amount and the button go on the line under the slot's title; the save mark sits at its end. */

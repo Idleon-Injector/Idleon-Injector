@@ -274,9 +274,11 @@ export const PageBar = (search, close) => {
         fit();
         const loading = [...view.querySelectorAll(".account-loader")].some(shown);
         // The page's own list, not a short one over it.
-        const list = [...view.querySelectorAll(".tabbed-list__body, .account-list")]
-            .filter(shown)
-            .sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+        const list =
+            [...view.querySelectorAll(".tabbed-list__body")]
+                .filter((body) => shown(body) && !body.closest(".system-cheats"))
+                .sort((a, b) => b.scrollHeight - a.scrollHeight)[0] ??
+            [...view.querySelectorAll(".account-list")].find(shown);
         pageLight.show({
             world: view.id === VIEWS.PAGES.id ? store.app.menuWorld : null,
             light: header?.dataset.light,
@@ -306,7 +308,21 @@ export const PageBar = (search, close) => {
         soon();
     });
     scrollFromAnywhere();
+    document.addEventListener("scroll", endUnderHeads, { capture: true, passive: true });
     return row;
+};
+
+/** Rows that scroll under a stack's standing head end at it: it has no ground of its own, so a landscape shows behind it. */
+const endUnderHeads = ({ target }) => {
+    if (!target.matches?.("[data-stack]")) return;
+    for (const list of target.querySelectorAll(".tabbed-list")) {
+        const [head, body] = [".tabbed-list__head", ".tabbed-list__body"].map((part) =>
+            list.querySelector(`:scope > ${part}`)
+        );
+        if (!head || !body) continue;
+        const under = head.getBoundingClientRect().bottom - body.getBoundingClientRect().top;
+        body.style.clipPath = under > 0 ? `inset(${under}px 0 0)` : "";
+    }
 };
 
 /** The open view's one scroll: the tallest box in it that has more to show. */

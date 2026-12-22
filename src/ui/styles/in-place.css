@@ -150,10 +150,6 @@
     gap: 3px;
 }
 
-.menu-command-result[hidden] {
-    display: none;
-}
-
 .said--command {
     font-size: 0.8rem;
 }

@@ -208,9 +208,6 @@
     display: flex;
     padding-top: 6px;
 }
-.viewport .settings-row__code[hidden] {
-    display: none;
-}
 
 /* Words, lists and code sit in the number field's shape without − / +, a wider one, their text at its start in the code
    font (a path, a pattern, a list of ids): the voice keys and commands have. */
@@ -248,11 +245,6 @@
     font-family: var(--font-display);
 }
 
-/* One cheat's settings, while one is asked for: its command in the code font, and the way back to all of them. */
-.viewport .settings-toolbar[hidden],
-.viewport .settings-only[hidden] {
-    display: none;
-}
 .viewport .settings-only {
     display: flex;
     align-items: center;
@@ -268,19 +260,10 @@
     color: var(--c-text-main);
 }
 
-/* In the drawer beside Cheats the page keeps its own top; Close sits where a page's buttons do. */
-.viewport .settings-close[hidden] {
-    display: none;
-}
 #config-tab.drawer-open .settings-list {
     max-width: none;
 }
 
-/* A cheat's settings only: the rows and headings of the others step aside (a row's own display would keep them). */
-.viewport #config-tab .settings-row[hidden],
-.viewport #config-tab .settings-section[hidden] {
-    display: none;
-}
 
 /* Add cheat: its pick opens in place under the tray's tools, across the tray, as Give everyone's does. */
 .viewport .tabbed-list__tools-row .settings-add__list {

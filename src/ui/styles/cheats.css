@@ -1,181 +1,83 @@
 /*
- * The Cheats area (views/Cheats.js): the page top, then the list of groups as tabs (TabbedList) at a table page's width,
- * so its nine tabs stand in one row. Its rows are the ones a page's cheats panel has (system-cheats.css).
+ * The Cheats area (views/Cheats.js): the page top, then the list of groups as tabs (TabbedList). Its rows are the ones a
+ * page's cheats panel has (system-cheats.css).
  */
-#cheats-tab {
-    --page-measure: 60rem;
-}
-
-/* The view fills the window under the search; only the list's rows scroll. */
-.viewport .cheats-view,
-.viewport .cheats-list {
+.cheats-view,
+.cheats-list {
     display: flex;
-    flex-direction: column;
     flex: 1 1 auto;
+    flex-direction: column;
     min-height: 0;
 }
-.viewport .cheats-list {
+.cheats-list {
     max-width: var(--page-measure);
 }
 /* A settings read that failed, above the list at its width (the notice a page's cheats panel has). */
-.viewport .cheats-view > .system-cheats__failed {
+.cheats-view > .system-cheats__failed {
     flex: 0 0 auto;
     max-width: var(--page-measure);
 }
-.viewport .cheats-list > .tabbed-list {
-    flex: 0 1 auto;
+.cheats-list > .tabbed-list {
     min-height: 0;
 }
-
-/* Nine tabs share the row, so each still fits on it with a search's count after its name. */
-.viewport .cheats-list .tabbed-list .tabbed-list__tab {
-    flex: 1 1 auto;
-    padding: 0 6px;
-}
-/* On a phone the row slides instead (tabbed-list.css), so they keep a phone's usual room. */
-@media (max-width: 760px) {
-    .viewport .cheats-list .tabbed-list .tabbed-list__tab {
-        flex: 1 0 auto;
-        padding: 0 12px;
-    }
-}
 /* Dangerous keeps its warning colour on its tab, open or not. */
-.viewport .tabbed-list__tab .cheats-danger-word {
+.cheats-danger-word {
     color: var(--c-danger-soft-text);
 }
-
-/* A group's rows: the panel's rows across the list's width, one height, their words and their switches as far in from
-   the list's two edges. */
-.viewport .cheats-rows {
-    --row-end: 16px;
-    display: flex;
-    flex-direction: column;
-}
-.viewport .cheats-rows > .account-row + .account-row,
-.viewport .cheats-rows > .cheats-warning + .account-row {
-    border-top: 1px solid var(--c-hairline);
-}
-.viewport .system-cheats.cheats-rows > .account-row {
-    min-height: 56px;
-    padding-top: 8px;
-    padding-bottom: 8px;
-}
-/* The first row has no line over it, so this room stands in for it. */
-.viewport .system-cheats.cheats-rows > .account-row:first-child {
-    padding-top: 9px;
-}
-.viewport .system-cheats.cheats-rows > .account-row > .row-detail {
-    margin-bottom: -8px;
-}
-.viewport .cheats-rows > .cheats-warning {
+.cheats-rows > .cheats-warning {
     margin: 0;
-    padding: 12px 16px;
-}
-
-/* The switch alone says on or off here; its failure is said under the command. */
-.viewport .cheats-rows .state-switch__words {
-    display: none;
+    padding: 0 var(--row-pad) 14px;
 }
 
 /* Fields on the row's own line, as wide as each other down the list: the value, then the amount, then the switch or Run
    in one slot. Where the line has no room for them (a phone, the Config drawer beside the list) they go under the name
    and fill the line. */
-.viewport .cheats-rows .system-cheats__run,
-.viewport .cheats-rows .system-cheats__row--field .state-switch {
+.cheats-rows .system-cheats__run,
+.cheats-rows .system-cheats__row--field .state-switch {
+    justify-content: flex-end;
     min-width: 70px;
 }
-.viewport .cheats-rows .system-cheats__row--field .state-switch {
-    justify-content: flex-end;
+.cheats-rows .system-cheats__run {
+    justify-content: center;
 }
-.viewport .system-cheats.cheats-rows .system-cheats__row--field,
-.viewport .system-cheats.cheats-rows .system-cheats__row--value {
-    flex-wrap: wrap;
-    row-gap: 8px;
+.system-cheats.cheats-rows .system-cheats__row--field > .account-row__info,
+.system-cheats.cheats-rows .system-cheats__row--value > .account-row__info {
+    flex: 9999 1 9rem;
 }
-.viewport .system-cheats.cheats-rows .system-cheats__row--field > .account-row__info,
-.viewport .system-cheats.cheats-rows .system-cheats__row--value > .account-row__info {
-    flex: 9999 1 11rem;
+.system-cheats.cheats-rows .system-cheats__row--field > .account-row__controls,
+.system-cheats.cheats-rows .system-cheats__row--value > .account-row__controls {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0 0 0 auto;
 }
-.viewport .system-cheats.cheats-rows .system-cheats__row > .account-row__controls {
+.cheats-rows .system-cheats__row--field .system-cheats__controls,
+.cheats-rows .system-cheats__value,
+.cheats-rows .system-cheats__row .value-fields__choice {
+    flex: 1 1 7rem;
     min-width: 0;
 }
-.viewport .system-cheats.cheats-rows .system-cheats__row--field > .account-row__controls {
-    flex: 1 1 calc(7rem + 6px + 70px);
+.cheats-rows .system-cheats__row .value-fields {
+    flex: 1 1 auto;
 }
-.viewport .system-cheats.cheats-rows .system-cheats__row--value > .account-row__controls {
-    flex: 1 1 calc(14rem + 6px + 7rem + 6px + 70px);
-}
-.viewport .system-cheats.cheats-rows .system-cheats__row--field .system-cheats__controls,
-.viewport .system-cheats.cheats-rows .system-cheats__value,
-.viewport .system-cheats.cheats-rows .value-fields {
-    flex: 1;
-    min-width: 0;
-}
-.viewport .system-cheats.cheats-rows .value-fields {
-    gap: 6px;
-}
-.viewport .system-cheats.cheats-rows .value-fields__amount {
+.cheats-rows .system-cheats__row .value-fields .value-fields__amount {
+    flex: 1 1 7rem;
     width: 7rem;
 }
 
 /* What a press did, beside the command it ran, so the row keeps its height. */
-.viewport .cheats-rows .system-cheats__titles {
+.cheats-rows .system-cheats__titles {
     flex: 1;
 }
 @media (min-width: 761px) {
-    .viewport .cheats-rows .system-cheats__titles {
+    .cheats-rows .system-cheats__titles {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
         align-items: end;
         column-gap: 16px;
     }
-    .viewport .cheats-rows .system-cheats__said {
+    .cheats-rows .system-cheats__said {
         margin-top: 0;
     }
-}
-
-/* The Config page's sections (ConfigNode.js) */
-/* --- CHEAT CATEGORY --- */
-.cheat-category {
-    background: var(--c-panel);
-    border: 1px solid var(--c-border);
-    border-radius: 10px;
-    overflow: hidden;
-    position: relative;
-    transition: z-index 0s;
-}
-
-.cheat-category:hover {
-    z-index: 100;
-}
-
-.cheat-category[open] {
-    border-color: var(--c-border-strong);
-    grid-column: 1 / -1;
-}
-
-.cheat-category summary {
-    padding: 12px 15px;
-    cursor: pointer;
-    background: var(--c-white-02);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    list-style: none;
-    font-weight: 600;
-    user-select: none;
-}
-
-.cheat-category summary .group-chevron {
-    order: 1;
-}
-
-.cheat-category-content {
-    padding: 15px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    border-top: 1px solid var(--c-border);
 }
 
 /* Value Search's Load more (search/sections.js) */
@@ -189,5 +91,5 @@
 .value-fields {
     display: flex;
     flex: none;
-    gap: 8px;
+    gap: 6px;
 }

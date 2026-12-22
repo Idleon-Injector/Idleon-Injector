@@ -1,701 +1,108 @@
-@media (max-width: 600px) {
-    .viewport .field-columns .account-row--value .account-row__controls > .btn-danger:last-child {
-        position: static;
-        transform: none;
-    }
-}
+/*
+ * A page's list (TabbedList, ListPanel): the tabs as plain words, one line of tools for the open tab, then the rows,
+ * which scroll on their own. No box around it: a hairline under the head is its one line.
+ */
 .tabbed-list {
-    --tab-open-fill: var(--c-tray);
     display: flex;
-    flex-direction: column;
     flex: 0 1 auto;
+    flex-direction: column;
     width: 100%;
     min-height: 17rem;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-group);
-    background: var(--c-void-soft);
-    box-shadow: var(--shadow-panel);
     overflow: hidden;
 }
 
-/* A panel that ends where its content ends, with no room kept below: a few rows (The Button), only a tray (Sushi Tools)
-   or an empty list. */
-.viewport .account-list > .tabbed-list.is-short {
+/* A list that ends where its content ends, with no room kept below: a few rows (The Button), only tools (Sushi Tools)
+   or nothing yet. */
+.account-list > .tabbed-list.is-short {
     flex-shrink: 0;
     min-height: 0;
 }
-/* Two panels stacked (an automation page's settings above its tabs) keep the gap stacked sections have. */
-.viewport .account-list > .tabbed-list + .tabbed-list {
-    margin-top: 14px;
-}
-.tabbed-list__head:last-child {
-    border-bottom: 0;
+/* Two stacked (an automation page's settings above its tabs) keep the gap stacked sections have. */
+.account-list > .tabbed-list + .tabbed-list {
+    margin-top: 28px;
 }
 
-/* The panel's head: the tabs, then the open tab's tools; a hairline parts it from the rows. */
 .tabbed-list__head {
     flex: none;
-    border-bottom: 1px solid var(--c-border);
+    border-bottom: 1px solid var(--c-hairline);
 }
 
 /* A pick in place of the tabs ("Cavern [The Well]") starts the head, its word in line with the row names. */
 .tabbed-list__pick {
-    padding: 12px 16px 4px;
-}
-.tabbed-list:not(.has-tools) .tabbed-list__pick {
-    padding-bottom: 12px;
+    padding: 4px var(--row-pad) 10px;
 }
 
-/* Without tools the head is the darker ground and the open tab runs down into the rows. */
-.tabbed-list:not(.has-tools) {
-    --tab-open-fill: var(--c-void-soft);
-}
-.tabbed-list:not(.has-tools) .tabbed-list__head {
-    background: var(--c-tray);
-    border-bottom: 0;
-}
-
-/* The tabs: plain words; the open one is a block with soft top corners that runs down into what it opens. */
-.viewport .tabbed-list .tabbed-list__tabs {
-    position: relative;
-    z-index: auto;
+/* The tabs: words, the open one bright. */
+.tabbed-list .tabbed-list__tabs {
+    display: flex;
     flex-wrap: nowrap;
-    gap: 4px;
-    max-width: none;
-    padding: 8px 8px 0;
-    border: 0;
+    gap: 4px 0;
+    padding: 0 0 6px 2px;
     overflow-x: auto;
     scrollbar-width: none;
-}
-
-/*
- * Many tabs (a farm's crops, Death Note's eight on a phone) wrap onto rows that fill the panel's width. The open tab runs
- * down into what it opens from any row: on a row above the last, the rows of tabs under it stand on the band, the open
- * tab's own ground carried on down into the tray or the list (TabbedList sets --pill-y and --band).
- */
-.viewport .tabbed-list .tabbed-list__tabs--wrap {
-    flex-wrap: wrap;
-    row-gap: 4px;
-    overflow: visible;
-}
-.viewport .tabbed-list .tabbed-list__tabs--wrap::before {
-    content: "";
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: var(--band, 0);
-    background: var(--tab-open-fill);
-    box-shadow: inset 0 -1px var(--c-hairline);
-    pointer-events: none;
-}
-/* With tools the band is the top of the tray, so it takes the tray's shape and no line parts them. */
-.viewport .tabbed-list.has-tools .tabbed-list__tabs--wrap::before {
-    right: 8px;
-    left: 8px;
-    border-radius: 12px 12px 0 0;
-    box-shadow: none;
-}
-.tabbed-list.has-tools .has-band + .tabbed-list__tools {
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-}
-
-/* A tab's own tools (toolsPerTab): laid out as if the tray held them directly; another tab's stay out of sight. */
-.tabbed-list__tab-tools {
-    display: contents;
-}
-.tabbed-list__tab-tools[hidden] {
-    display: none;
-}
-
-/* The block is drawn once and glides to the open tab (placed from the tab's box by TabbedList). Its feet curve out into
-   the tray, so the tab and the tray read as one shape. */
-.tabbed-list__pill {
-    position: absolute;
-    top: 8px;
-    left: 0;
-    width: var(--pill-w, 0);
-    height: 40px;
-    border-radius: 10px 10px 0 0;
-    background: var(--tab-open-fill);
-    transform: translate(var(--pill-x, 0), var(--pill-y, 0));
-    opacity: 0;
-    pointer-events: none;
-}
-.tabbed-list__tabs.has-pill .tabbed-list__pill {
-    opacity: 1;
-}
-.tabbed-list__pill::before,
-.tabbed-list__pill::after {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    width: 10px;
-    height: 10px;
-}
-.tabbed-list__pill::before {
-    left: -10px;
-    background: radial-gradient(circle at 0 0, transparent 10px, var(--tab-open-fill) 10.5px);
-}
-.tabbed-list__pill::after {
-    right: -10px;
-    background: radial-gradient(circle at 100% 0, transparent 10px, var(--tab-open-fill) 10.5px);
-}
-
-/* A tab at its row's start (or end) stands on the tray's edge: the tray's corner there is square and there is no foot to
-   curve. */
-.viewport .tabbed-list.has-tools .pill-at-start::before,
-.tabbed-list.has-tools .pill-at-start + .tabbed-list__tools {
-    border-top-left-radius: 0;
-}
-.viewport .tabbed-list.has-tools .pill-at-end::before,
-.tabbed-list.has-tools .pill-at-end + .tabbed-list__tools {
-    border-top-right-radius: 0;
-}
-.tabbed-list.has-tools .pill-at-start .tabbed-list__pill::before,
-.tabbed-list.has-tools .pill-at-end .tabbed-list__pill::after {
-    display: none;
-}
-.tabbed-list__tabs.pill-glides .tabbed-list__pill {
-    transition:
-        transform 260ms var(--ease-soft),
-        width 260ms var(--ease-soft);
-}
-.viewport .tabbed-list .tabbed-list__tabs--wrap.pill-glides::before {
-    transition: height 260ms var(--ease-soft);
-}
-
-/*
- * The tools for the open tab: a toolbar set into the panel (the tray's ground, a step above the page), joined to the open
- * tab, so what you do never reads as more tabs. Its first line is a label strip saying what the tools act on, parted
- * from the tools by a hairline; under it, each tool is one segmented shape with soft corners (not a pill, which is a
- * tab's shape): the level and its Set all, then Exalt all | Unexalt all.
- */
-.tabbed-list__tools {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    margin: 0 8px 8px;
-    padding: 0 0 14px;
-    border-radius: 12px;
-    background: var(--c-tray);
-}
-/* One line height for the line and the question that takes its place, so asking moves nothing under it. */
-.tabbed-list__tools-label {
-    padding: 11px 14px 10px;
-    border-bottom: 1px solid var(--c-border);
-    font-size: 0.75rem;
-    font-weight: 600;
-    line-height: 1.25rem;
-    letter-spacing: 0.02em;
-    font-variant-numeric: tabular-nums;
-    color: var(--c-text-muted);
-}
-.tabbed-list__tools-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-    padding: 12px 14px 0;
-}
-
-/* What a tool does that its rows don't show, as quiet text beside it (Storage), or in its place (the starter packs have
-   no Buy all). */
-.tabbed-list__tools-note {
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    color: var(--c-text-muted);
-}
-
-/* A joined tool: one filled shape with a faint lit top edge, so it reads as something to press; its parts are cut
-   apart by the tray's own ground and fill on their own when pointed at. */
-.viewport .tabbed-list__tools .account-setall-row,
-.viewport .tabbed-list__tools .tabbed-list__tool-group,
-.viewport .tabbed-list__tools .step-picker {
-    box-shadow: var(--shadow-tool);
-}
-.viewport .tabbed-list__tools .account-setall-row,
-.viewport .tabbed-list__tools .tabbed-list__tool-group {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    height: 36px;
-    border-radius: 10px;
-    background: var(--c-panel-dim);
-}
-.viewport .tabbed-list__tools .account-setall-row__label {
-    padding: 0 2px 0 12px;
-    font-family: var(--font-display);
-    font-size: 0.875rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--c-text-muted);
-}
-.viewport .tabbed-list__tools .number-input-wrapper input::placeholder {
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--c-text-muted);
-    opacity: 1;
-}
-
-/* The tray's own field stays centred in a list whose rows end their values in one column (field-columns). */
-.viewport .tabbed-list__tools .number-input-wrapper input {
-    text-align: center;
-}
-
-/* No ring or fill while typing in the tray's field (Lumi, 2026-11-21): the caret shows where the typing goes. */
-.viewport .tabbed-list__tools .number-input-wrapper:focus-within {
-    outline: none;
-    box-shadow: none;
-    background: transparent;
-}
-.viewport .tabbed-list__tools .account-btn {
-    height: 36px;
-    padding: 0 14px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--c-text-main);
-}
-.viewport .tabbed-list__tools .account-setall-row .account-btn,
-.viewport .tabbed-list__tools .tabbed-list__tool-group .account-btn + .account-btn,
-.viewport .tabbed-list__tools .step-picker__step + .step-picker__step {
-    border-left: 2px solid var(--c-tray);
-}
-.viewport .tabbed-list__tools .account-setall-row .account-btn,
-.viewport .tabbed-list__tools .tabbed-list__tool-group .account-btn:last-of-type {
-    border-radius: 0 10px 10px 0;
-}
-.viewport .tabbed-list__tools .tabbed-list__tool-group .account-btn:first-child {
-    border-radius: 10px 0 0 10px;
-}
-.viewport .tabbed-list__tools .account-btn.btn-quiet:hover:not(:disabled):not([aria-disabled="true"]) {
-    border-color: var(--c-tray);
-    background: var(--c-well-hover);
-}
-.viewport .tabbed-list__tools .account-btn.btn-danger:hover:not(:disabled):not([aria-disabled="true"]) {
-    border-color: var(--c-tray);
-    background: rgba(255, 138, 128, 0.14);
-    color: var(--c-danger-soft-text);
-}
-.viewport .tabbed-list__tools .account-btn:disabled,
-.viewport .tabbed-list__tools .account-btn[aria-disabled="true"] {
-    border-color: var(--c-tray);
-    background: transparent;
-    color: var(--c-text-disabled);
-}
-.viewport .tabbed-list__tools .account-btn:focus-visible {
-    outline-offset: -2px;
-}
-
-/* A row with a bonus (RowTitles): what it does first, in the row's name style, then its name small and muted under it. */
-.account-row__titles {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-}
-.viewport .account-row__bonus {
-    font-size: 1rem;
-    font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: -0.005em;
-    color: var(--c-text-main);
-}
-/* The name under the bonus a weight lighter, so the bonus leads; the bonus goes white on the row you touch. */
-.viewport .account-row__bonus + .account-row__name {
-    margin-top: 2px;
-    font-size: 0.8125rem;
-    font-weight: 400;
-    line-height: 1.25;
-    color: var(--c-text-muted);
-}
-.viewport .account-row:hover .account-row__bonus,
-.viewport .account-row:focus-within .account-row__bonus {
-    color: #ffffff;
-}
-
-/* A quiet fact under the name (RowTitles' note): the muted line's size, wrapping rather than cut off. */
-.viewport .account-row__note {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    line-height: 1.3;
-    color: var(--c-text-muted);
-    overflow-wrap: anywhere;
-}
-
-/* A warning under the name, only while its trouble is real: amber, the name's size, one short line. */
-.viewport .account-row__warning {
-    margin-top: 3px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--c-warning);
-}
-
-/* A tab's count (how many of its rows match a search): a small muted number after the label. */
-.viewport .tabbed-list__tab[data-search-count]::after {
-    content: attr(data-search-count);
-    display: inline !important;
-    position: static;
-    width: auto;
-    height: auto;
-    background: none;
-    margin-left: 6px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--c-text-muted);
-}
-
-/* Set all's pick of a table's columns (Speed | Fire | Luck): each step as wide as its name ("Loot Value"). */
-.tabbed-list__column-pick .step-picker__step {
-    flex: none;
-    padding: 0 12px;
-}
-
-/* A joined tool can start with a quiet word saying what it sets ("Tier for all"). */
-.tabbed-list__tool-label {
-    padding: 0 12px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--c-text-muted);
-    white-space: nowrap;
-}
-.viewport .tabbed-list__tools .tabbed-list__tool-label + .account-btn {
-    border-left: 2px solid var(--c-tray);
-}
-
-/* A list without tabs (ListPanel): the tray is the head's only part. */
-.tabbed-list.no-tabs .tabbed-list__tools {
-    margin-top: 8px;
-}
-
-/*
- * A step picker (StepPicker): one choice out of a few, as one joined shape like the tools. The picked step is lit; a
- * step with a tone (a tier) lights in its own colour, because it names a thing.
- */
-.step-picker {
-    display: flex;
-    height: 36px;
-    border-radius: 10px;
-    background: var(--c-panel-dim);
-}
-.step-picker__step {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 0 8px;
-    border: 0;
-    border-left: 1px solid var(--c-btn-edge);
-    background: transparent;
-    color: var(--c-text-muted);
-    font-family: var(--font-display);
-    font-size: 0.875rem;
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-        background-color 150ms var(--ease-soft),
-        color 150ms var(--ease-soft);
-}
-/* Each step keeps room for its word in the picked weight (a hidden copy, out of the accessibility tree), so the picked
-   one getting bolder never widens it or moves the steps beside it. */
-.step-picker__step::after {
-    content: attr(data-label);
-    display: block;
-    height: 0;
-    overflow: hidden;
-    visibility: hidden;
-    font-weight: 650;
-}
-.step-picker__step:first-child {
-    border-left: 0;
-    border-radius: 10px 0 0 10px;
-}
-.step-picker__step:last-child {
-    border-radius: 0 10px 10px 0;
-}
-.step-picker__step:hover {
-    background: var(--c-well-hover);
-    color: var(--c-text-main);
-}
-.step-picker__step.is-picked {
-    background: var(--c-well-hover);
-    color: var(--c-text-main);
-    font-weight: 650;
-}
-.step-picker__step--gold.is-picked {
-    background: rgba(255, 183, 0, 0.14);
-    color: var(--c-tier-gold);
-}
-.step-picker__step--onyx.is-picked {
-    background: rgba(191, 133, 255, 0.16);
-    color: var(--c-tier-onyx);
-}
-.step-picker__step--zenith.is-picked {
-    background: rgba(0, 229, 255, 0.12);
-    color: var(--c-tier-zenith);
-}
-
-/* "Off" picked is the quiet state; an accent step (Pets+) is "what is on" in lavender. */
-.step-picker__step--off.is-picked {
-    color: var(--c-text-muted);
-    font-weight: 500;
-}
-.step-picker__step--accent.is-picked {
-    background: rgba(176, 167, 255, 0.14);
-    color: var(--c-accent);
-}
-.step-picker__step:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: -2px;
-}
-
-/* In a row a step picker is cut like the tray's tools and lit along its top. */
-.viewport .tabbed-list__body .step-picker {
-    box-shadow: var(--shadow-tool);
-}
-.viewport .tabbed-list__body .step-picker__step {
-    border-left: 2px solid var(--c-tray);
-}
-.viewport .tabbed-list__body .step-picker__step:first-child {
-    border-left: 0;
-}
-
-/*
- * A value you can change reads as a number, not a heading: the value's size at medium weight, lining same-width
- * digits, in the middle of its field's line (the field before its − / +). The − / + only fade in, so they keep their
- * room and the number never moves when the box shows. A capped value ("40 / 600") centres with its cap as one unit:
- * the number is as wide as its text (NumberInput's --chars) and equal room on either side puts the pair in the middle.
- * `.viewport.viewport` (one element, counted twice) outranks the lists that keep a cap's room after an uncapped value
- * (field-columns: Anvil, the Gem shop), so a value without a cap centres on its own line.
- */
-.viewport.viewport .tabbed-list__body .account-row .account-row__controls .number-input-wrapper input {
-    padding-left: 4px;
-    padding-right: 4px;
-    font-size: var(--size-value);
-    font-weight: 500;
-    letter-spacing: 0;
-    font-variant-numeric: tabular-nums lining-nums;
-    text-align: center;
-    color: #ffffff;
-}
-.viewport.viewport .tabbed-list__body .account-row .account-row__controls .number-input-wrapper--capped input {
-    flex: 0 0 auto;
-    width: calc(var(--chars, 2) * 1ch + 2px);
-    min-width: 0;
-    margin-left: auto;
-    padding: 0;
-    text-align: right;
-}
-.viewport.viewport
-    .tabbed-list__body
-    .account-row
-    .account-row__controls
-    .number-input-wrapper--capped
-    .number-input__cap {
-    flex: 0 0 auto;
-    min-width: 0;
-    margin: 0 auto 0 0;
-    padding-left: 4px;
-    font-size: 0.8125rem;
-    font-weight: 400;
-    text-align: left;
-    white-space: nowrap;
-}
-.viewport.viewport
-    .tabbed-list__body
-    .account-row
-    .account-row__controls
-    .number-input-wrapper--capped
-    .number-input-btn:first-of-type {
-    margin-left: 0;
-}
-/* A number you can't change keeps no line and no box: text, not a field. */
-.viewport .tabbed-list__body .capped-value,
-.viewport .tabbed-list__body .account-row__value {
-    font-variant-numeric: tabular-nums lining-nums;
-}
-
-@media (hover: hover) {
-    .viewport .tabbed-list__body .account-row .number-input-wrapper {
-        position: relative;
-    }
-    /* At rest a faint fill-in line under the number says "you can type here"; the box and its − / + replace it when the
-       row is touched (rows stay quiet until touched). */
-    .viewport .tabbed-list__body .account-row:not(:hover):not(:focus-within) .number-input-wrapper::after {
-        content: "";
-        position: absolute;
-        right: calc(var(--field-steppers) + 4px);
-        bottom: 5px;
-        left: 4px;
-        height: 1px;
-        background: var(--c-border-strong);
-        pointer-events: none;
-    }
-    .viewport .tabbed-list__body .account-row:not(:hover):not(:focus-within) .step-picker {
-        box-shadow: none;
-    }
-    .viewport .tabbed-list__body .account-row .number-input-wrapper,
-    .viewport .tabbed-list__body .account-row .number-input-btn {
-        transition:
-            background-color 150ms var(--ease-soft),
-            opacity 150ms var(--ease-soft);
-    }
-    .viewport .tabbed-list__body .account-row:not(:hover):not(:focus-within) .number-input-wrapper {
-        background: transparent;
-    }
-    .viewport .tabbed-list__body .account-row:not(:hover):not(:focus-within) .number-input-btn {
-        opacity: 0;
-    }
-    .viewport .tabbed-list__body .account-row:not(:hover):not(:focus-within) .step-picker {
-        background: transparent;
-    }
-    .viewport .tabbed-list__body .account-row:not(:hover):not(:focus-within) .step-picker__step:not(.is-picked) {
-        display: none;
-    }
-    .viewport .tabbed-list__body .account-row:not(:hover):not(:focus-within) .step-picker__step.is-picked {
-        flex: none;
-        padding: 0 12px;
-        border-left: 0;
-        background: transparent;
-    }
-}
-
-/* A tab without tools has no tray (TabbedList's toolsOn), and a tool for other tabs steps out of the row. */
-.viewport .tabbed-list .tabbed-list__tools[hidden],
-.viewport .tabbed-list .tabbed-list__tools-row > [hidden] {
-    display: none;
-}
-
-/* A question in the tray: its first line asks, in the main colour; the answer is two shapes of their own, the change
-   in the soft red (it lowers or takes away) and Cancel plain. Nothing times out. */
-.tabbed-list__tools-row[hidden] {
-    display: none;
-}
-.tabbed-list__tools-label.is-question {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--c-text-main);
-}
-/* A tool that stopped says why on the same line, in the soft red, until its next try. */
-.tabbed-list__tools-label.is-failure {
-    color: var(--c-danger-soft-text);
-}
-.viewport .tabbed-list__tools .tabbed-list__answer .account-btn {
-    padding: 0 16px;
-    border-radius: 10px;
-    background: var(--c-panel-dim);
-}
-.viewport .tabbed-list__tools .tabbed-list__answer .account-btn.btn-danger {
-    background: rgba(255, 138, 128, 0.14);
-    color: var(--c-danger-soft-text);
-}
-.viewport .tabbed-list__tools .tabbed-list__answer .account-btn.btn-danger:hover {
-    background: rgba(255, 138, 128, 0.24);
-}
-/* An answer that only raises (Set all's "Stop at max" and "Go past") reads in the main text; Cancel stays muted. */
-.viewport .tabbed-list__tools .tabbed-list__answer .account-btn.btn-quiet:not(:last-child) {
-    color: var(--c-text-main);
-}
-.viewport .tabbed-list__tools .tabbed-list__answer .account-btn.btn-quiet:hover {
-    background: var(--c-well-hover);
-}
-.tabbed-list__answer:not([hidden]) {
-    animation: tabbed-list-in 200ms var(--ease-soft);
-}
-@media (prefers-reduced-motion: reduce) {
-    .tabbed-list__answer:not([hidden]) {
-        animation: none;
-    }
-}
-
-/* A newly opened tab's rows rise into place. */
-.tabbed-list__body[data-switched] {
-    animation: tabbed-list-in 240ms var(--ease-soft);
-}
-@media (prefers-reduced-motion: reduce) {
-    .tabbed-list__body[data-switched] {
-        animation: none;
-    }
-    .tabbed-list__tabs.pill-glides .tabbed-list__pill,
-    .viewport .tabbed-list .tabbed-list__tabs--wrap.pill-glides::before {
-        transition: none;
-    }
 }
 .tabbed-list__tabs::-webkit-scrollbar {
     display: none;
 }
-.viewport .tabbed-list .tabbed-list__tab {
-    z-index: 1;
-    flex: none;
-    bottom: 0;
-    height: 40px;
-    padding: 0 18px;
-    border-radius: 10px 10px 0 0;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    white-space: nowrap;
-    color: var(--c-text-muted);
-    transition:
-        background-color 150ms var(--ease-soft),
-        color 150ms var(--ease-soft),
-        transform 120ms var(--ease-soft);
+/* Many tabs (a farm's crops, Death Note's eight) wrap onto rows. */
+.tabbed-list .tabbed-list__tabs--wrap {
+    flex-wrap: wrap;
+    overflow: visible;
 }
-.viewport .tabbed-list .tabbed-list__tab:not(.active):hover {
-    background: var(--c-panel-hover) !important;
+.tabbed-list__tab {
+    flex: none;
+    height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 11px;
+    background: none;
+    color: var(--c-text-muted);
+    font-size: 1rem;
+    font-weight: 550;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transition: color 150ms var(--ease-soft);
+}
+.tabbed-list__tab:hover {
+    color: var(--c-text-body);
+}
+.tabbed-list__tab.active {
     color: var(--c-text-main);
 }
-
-/* The open tab is where you are, so its word takes the lavender (Ink: lavender is where you are and what is on); until
-   the block is placed, it carries the block's fill itself. */
-.viewport .tabbed-list .tabbed-list__tab.active {
-    background: var(--tab-open-fill) !important;
-    color: var(--c-accent);
-    font-weight: 600;
-}
-.viewport .tabbed-list .has-pill .tabbed-list__tab.active {
-    background: transparent !important;
-}
-.viewport .tabbed-list .tabbed-list__tab:active {
-    transform: scale(0.96);
-}
-.viewport .tabbed-list .tabbed-list__tab:focus-visible {
+.tabbed-list__tab:focus-visible {
     outline: 2px solid var(--c-accent);
     outline-offset: -2px;
 }
+/* A tab's count (how many of its rows match a search): a small muted number after the label. */
+.tabbed-list__tab[data-search-count]::after {
+    content: attr(data-search-count);
+    margin-left: 6px;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
 
-/* On a phone the tabs share the row in a step smaller type, so five short names fit on one line without scrolling. More
-   than fit slide sideways in that one row, never a second: a fade at a cut edge says there are more (TabbedList sets
-   is-cut-start / is-cut-end), and the open tab slides into view. */
+/* On a phone the tabs keep to one line and slide: a fade at a cut edge says there are more (TabbedList sets is-cut-start
+   / is-cut-end), and the open tab slides into view. */
 @media (max-width: 760px) {
-    .viewport .tabbed-list .tabbed-list__tabs {
-        gap: 2px;
-        padding: 8px 4px 0;
-    }
-    .viewport .tabbed-list .tabbed-list__tabs,
-    .viewport .tabbed-list .tabbed-list__tabs--wrap {
+    .tabbed-list .tabbed-list__tabs {
         flex-wrap: nowrap;
         max-width: 100%;
+        margin-left: -4px;
+        padding-left: 0;
         overflow-x: auto;
         overflow-y: hidden;
         overscroll-behavior-x: contain;
     }
-    .viewport .tabbed-list .tabbed-list__tabs--wrap::before {
-        display: none;
+    .tabbed-list__tab {
+        height: 44px;
+        padding: 0 10px;
     }
-    /* The sliding row never widens the list: it scrolls inside the panel's width. */
-    .viewport .account-list--tabbed,
-    .viewport .tabbed-list,
-    .viewport .tabbed-list__head {
+    /* The sliding row never widens the list. */
+    .account-list--tabbed,
+    .tabbed-list,
+    .tabbed-list__head {
         min-width: 0;
-    }
-    .tabbed-list__tabs .tabbed-list__pill {
-        transform: translate(var(--pill-x, 0), 0);
     }
     .tabbed-list__tabs.is-cut-end {
         -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
@@ -709,40 +116,201 @@
         -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
         mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
     }
-    /* The tray's top corners stay square under a sliding row, so a scrolled-off open tab leaves no notch. */
-    .viewport .tabbed-list.has-tools .tabbed-list__tabs + .tabbed-list__tools {
-        border-top-left-radius: 0;
-        border-top-right-radius: 0;
-    }
-    /* The tray as far in as the tabs, so the first one open stands on its edge. */
-    .tabbed-list:not(.no-tabs) .tabbed-list__tools {
-        margin: 0 4px 4px;
-    }
-    .viewport .tabbed-list.has-tools .tabbed-list__tabs--wrap::before {
-        right: 4px;
-        left: 4px;
-    }
-    .viewport .tabbed-list .tabbed-list__tab {
-        flex: 1 0 auto;
-        padding: 0 12px;
-        font-size: 0.875rem;
-    }
-    /* The last tab ends at the panel's edge: no foot to curve out past it. */
-    .tabbed-list__tabs.pill-at-end .tabbed-list__pill::after {
-        display: none;
-    }
 }
 
-/* The rows' own scroll, with a slim bar inside the panel's edge (no arrows). The page's scroll-container sets the
-   standard scrollbar-color, which newer Chrome obeys over the bar drawn below (it then adds arrows); it is reset here
-   so Chrome, new and 87, draws this bar, and only browsers without it take the standard thin one. */
+/* ---- The tools: one airy line, what they act on and then the tools as bare words ---- */
+/* A tab's own tools (toolsPerTab): laid out as if the line held them directly; another tab's stay out of sight. */
+.tabbed-list__tab-tools {
+    display: contents;
+}
+.tabbed-list__tools {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 0 10px;
+}
+/* One line height for the line and the question that takes its place, so asking moves nothing under it. */
+.tabbed-list__tools-label {
+    padding: 6px var(--row-pad);
+    font-size: 0.875rem;
+    line-height: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-muted);
+}
+.tabbed-list__tools-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+}
+/* What a tool does that its rows don't show, as quiet text beside it (Storage), or in its place (the starter packs have
+   no Buy all). */
+.tabbed-list__tools-note {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--c-text-muted);
+}
+.tabbed-list__tools-row > .tabbed-list__tools-note:first-child {
+    padding-left: var(--row-pad);
+}
+.tabbed-list__tool-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+.tabbed-list__tools .btn-sm {
+    height: 36px;
+    padding: 0 12px;
+    background-color: transparent;
+    color: var(--c-text-body);
+}
+.tabbed-list__tools .btn-sm:hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--c-text-main);
+}
+.tabbed-list__tools .btn-danger:hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--c-danger-soft-text);
+}
+.tabbed-list__tools .btn-sm:disabled,
+.tabbed-list__tools .btn-sm[aria-disabled="true"] {
+    color: var(--c-text-disabled);
+}
+.tabbed-list__tools .number-input-wrapper {
+    width: 8.5rem;
+    background: var(--c-panel-dim);
+}
+.tabbed-list__tools .number-input-wrapper input::placeholder {
+    font-size: 0.875rem;
+    font-weight: 450;
+    color: var(--c-text-muted);
+    opacity: 1;
+}
+/* A tool can start with a quiet word saying what it sets ("Tier for all"). */
+.tabbed-list__tool-label,
+.account-setall-row__label {
+    padding: 0 8px 0 var(--row-pad);
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+    white-space: nowrap;
+}
+
+/* A question on the line: it asks in the main colour; the answers are filled, the change in the soft red where it lowers
+   or takes away, and Cancel plain. Nothing times out. */
+.tabbed-list__tools-label.is-question {
+    font-weight: 550;
+    color: var(--c-text-main);
+}
+/* A tool that stopped says why on the same line, in the soft red, until its next try. */
+.tabbed-list__tools-label.is-failure {
+    color: var(--c-danger-soft-text);
+}
+.tabbed-list__answer {
+    padding-left: var(--row-pad);
+}
+.tabbed-list__tools .tabbed-list__answer .btn-sm {
+    padding: 0 16px;
+    background-color: var(--c-btn);
+}
+.tabbed-list__tools .tabbed-list__answer .btn-danger {
+    background-color: var(--c-danger-flash);
+    color: var(--c-danger-soft-text);
+}
+.tabbed-list__answer:not([hidden]) {
+    animation: tabbed-list-in 200ms var(--ease-soft);
+}
+
+/*
+ * A step picker (StepPicker): one choice out of a few, as one soft shape. The picked step is lit; a step with a tone (a
+ * tier) lights in its own colour, because it names a thing.
+ */
+.step-picker {
+    display: flex;
+    height: 36px;
+    border-radius: 11px;
+    background: var(--c-panel-dim);
+}
+.step-picker__step {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--c-text-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+        background-color 150ms var(--ease-soft),
+        color 150ms var(--ease-soft);
+}
+/* Each step keeps room for its word in the picked weight (a hidden copy, out of the accessibility tree), so the picked
+   one getting bolder never widens it or moves the steps beside it. */
+.step-picker__step::after {
+    content: attr(data-label);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 600;
+}
+.step-picker__step:hover {
+    color: var(--c-text-main);
+}
+.step-picker__step.is-picked {
+    background: var(--c-well-hover);
+    color: var(--c-text-main);
+    font-weight: 600;
+}
+.step-picker__step--gold.is-picked {
+    background: rgba(255, 183, 0, 0.14);
+    color: var(--c-tier-gold);
+}
+.step-picker__step--onyx.is-picked {
+    background: rgba(191, 133, 255, 0.16);
+    color: var(--c-tier-onyx);
+}
+.step-picker__step--zenith.is-picked {
+    background: rgba(0, 229, 255, 0.12);
+    color: var(--c-tier-zenith);
+}
+/* "Off" picked is the quiet state; an accent step (Pets+) is "what is on" in lavender. */
+.step-picker__step--off.is-picked {
+    color: var(--c-text-muted);
+    font-weight: 500;
+}
+.step-picker__step--accent.is-picked {
+    background: var(--c-accent-dim);
+    color: var(--c-accent);
+}
+.step-picker__step:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+/* Set all's pick of a table's columns (Speed | Fire | Luck): each step as wide as its name ("Loot Value"). */
+.tabbed-list__column-pick .step-picker__step {
+    flex: none;
+    padding: 0 12px;
+}
+
+/* ---- The rows ---- */
+/* Their own scroll, with a slim bar at its edge (no arrows). The page's scroll-container sets the standard
+   scrollbar-color, which newer Chrome obeys over the bar drawn below (it then adds arrows); it is reset here so Chrome,
+   new and 87, draws this bar, and only browsers without it take the standard thin one. */
 .tabbed-list__body {
     flex: 1 1 auto;
     min-height: 0;
+    padding: 10px 0 40px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-color: auto;
     scrollbar-width: auto;
+}
+.account-list > .tabbed-list.is-short > .tabbed-list__body,
+.account-list > .tabbed-list:not(:last-child) > .tabbed-list__body {
+    padding-bottom: 16px;
+}
+.tabbed-list.no-tabs:not(.has-tools) > .tabbed-list__body {
+    padding-top: 0;
 }
 @supports not selector(::-webkit-scrollbar) {
     .tabbed-list__body {
@@ -765,198 +333,204 @@
     background: var(--c-text-faint) padding-box;
 }
 
-/* Inside the panel the rows are its lines: no edges or corners of their own. */
-.viewport .tabbed-list .account-row,
-.viewport .tabbed-list .account-row:first-child,
-.viewport .tabbed-list .account-row:last-child {
-    border-width: 1px 0 0;
-    border-radius: 0;
+/* A newly opened tab's rows rise into place. */
+.tabbed-list__body[data-switched] {
+    animation: tabbed-list-in 240ms var(--ease-soft);
 }
-.viewport .tabbed-list .account-row:first-child {
-    border-top-width: 0;
-}
-
-/*
- * A list's rows are rounded lines inset in the panel, every other one a step deeper (never lighter), so the eye holds a
- * line from the bonus to the row's buttons without a hairline between them. The row under the pointer fills and its
- * bonus goes white. A table's head (account-row--head) is the band at the top instead.
- */
-.viewport .tabbed-list__body .account-row:not(.account-row--head) {
-    min-height: 58px;
-    margin: 0 6px;
-    padding-left: 10px;
-    padding-right: 10px;
-    border-top-color: transparent;
-    border-radius: 10px;
-    transition: background-color var(--dur-hover) var(--ease-soft);
-}
-/* On a desktop window a row whose words are one line (AccountRow's watchOneLine) is 44px, not 58px; a row with a second
-   line (a bonus and its name) stays as it is. */
-@media (min-width: 1024px) {
-    .viewport .account-row.account-row--one-line:not(.account-row--head) {
-        min-height: 44px !important;
-        padding-top: 4px;
-        padding-bottom: 4px;
-    }
-}
-.viewport .tabbed-list__body .account-row:not(.account-row--head):nth-child(even) {
-    background: var(--c-row-alt);
-}
-.viewport .tabbed-list__body .account-row:not(.account-row--head):hover,
-.viewport .tabbed-list__body .account-row:not(.account-row--head):focus-within {
-    background: var(--c-panel-hover);
-}
-.viewport .tabbed-list__body > :first-child,
-.viewport .tabbed-list__body .account-item-stack {
-    padding-top: 2px;
-}
-.viewport .tabbed-list__body {
-    padding-bottom: 6px;
-}
-/* A short panel without tools holds only its rows: their fill sits as far from its top as from its sides and bottom.
-   An automation list's rows run edge to edge, with no inset fill, so it keeps its spacing. */
-.viewport .tabbed-list.is-short:not(.has-tools):not(.automation-list) .tabbed-list__body {
-    padding-top: 4px;
-}
-/* The index ("#0") steps back: small and quiet, so the bonus leads. */
-.viewport .tabbed-list .account-row__index {
-    align-self: flex-start;
-    min-width: 2.6em;
-    padding-top: 3px;
-    font-size: 0.6875rem;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    font-variant-numeric: tabular-nums;
-}
-/* The row's own buttons (Relock, Max) a weight lighter than the bonus, so content leads and controls stay in reach. */
-.viewport .tabbed-list__body .account-row__controls .account-btn {
-    font-weight: 500;
-}
-
-/* A table's column names: a band in the tray's ground at the top of the list, small spaced labels on it. */
-.viewport .tabbed-list .account-row--head,
-.viewport .tabbed-list .account-row--head:hover {
-    min-height: 40px;
-    margin: 0;
-    padding-left: 16px;
-    padding-right: 16px;
-    border-radius: 0;
-    border-bottom: 1px solid var(--c-border);
-    background: var(--c-tray);
-}
-
-/*
- * A group of rows inside a panel (an AccountSection in a TabbedList or ListPanel, Anvil's "Points" and "Spent on") and the
- * head of a panel without tabs (Gem shop, Cheats): its name in white, the tabs' size, a hairline under it; never a box or
- * a big heading of its own. A hairline parts two groups.
- */
-.viewport .tabbed-list .account-section__header {
-    align-items: baseline;
-    min-height: 48px;
-    box-sizing: border-box;
-    padding: 14px 16px 12px;
-    border-bottom: 1px solid var(--c-hairline);
-}
-.viewport .tabbed-list .account-section + .account-section .account-section__header {
-    border-top: 1px solid var(--c-border);
-}
-.viewport .tabbed-list .account-section__title {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: -0.005em;
-    color: var(--c-text-main);
-}
-.viewport .tabbed-list .account-section__note,
-.viewport .tabbed-list .account-section__meta {
-    font-size: 0.8125rem;
-    font-weight: 400;
-    color: var(--c-text-muted);
-}
-.viewport .tabbed-list .account-section__header + .account-row,
-.viewport .tabbed-list .account-section__header + * > .account-row:first-child {
-    border-top-width: 0;
-}
-
-/* On a phone it starts where the rows' names do. (The fill-in line stays at every width with a pointer: 400 px is also
-   the game's overlay, used with a mouse. A touch screen shows the field's box at rest instead, as it has no hover.) */
-@media (max-width: 760px) {
-    .viewport .tabbed-list .account-section__header {
-        padding-inline: 14px;
-    }
-}
-
 @keyframes tabbed-list-in {
     from {
         opacity: 0;
         transform: translateY(8px);
     }
 }
+@media (prefers-reduced-motion: reduce) {
+    .tabbed-list__answer:not([hidden]),
+    .tabbed-list__body[data-switched] {
+        animation: none;
+    }
+}
+
+/* On a desktop window a row whose words are one line (AccountRow's watchOneLine) is lower; a row with a second line (a
+   bonus and its name) stays as it is. */
+@media (min-width: 1024px) {
+    .account-row.account-row--one-line {
+        min-height: 48px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+}
+
+/* A row with a bonus (RowTitles): what it does first, in the row's name style, then its name small and muted under it. */
+.account-row__titles {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.account-row__bonus {
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: 1.3;
+    letter-spacing: -0.012em;
+    color: var(--c-text-main);
+    overflow-wrap: anywhere;
+}
+.account-row__bonus + .account-row__name {
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    line-height: 1.35;
+    letter-spacing: 0;
+    color: var(--c-text-muted);
+}
+/* A quiet fact under the name (RowTitles' note). */
+.account-row__note {
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--c-text-muted);
+    overflow-wrap: anywhere;
+}
+/* A warning under the name, only while its trouble is real: amber, one short line. */
+.account-row__warning {
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--c-warning);
+}
+
+/* A row's quiet controls (Max, Exalted) come up beside its value once the row is pointed at or used; their room is kept, so
+   nothing moves. What is on, and a press's answer, stay. */
+@media (hover: hover) {
+    .account-row:not(:hover):not(:focus-within)
+        .number-input-wrapper
+        ~ .account-btn:not([aria-pressed="true"]):not(.account-btn--error):not(.account-btn--loading),
+    .account-row:not(:hover):not(:focus-within)
+        .number-input-wrapper
+        ~ .row-toggle
+        .account-btn:not([aria-pressed="true"]):not(.account-btn--error):not(.account-btn--loading),
+    .account-row:not(:hover):not(:focus-within)
+        .number-input-wrapper
+        ~ .state-switch:not(.is-on):not(.is-failed):not(:focus-within) {
+        opacity: 0;
+    }
+    /* At rest a pick shows only what is picked. */
+    .account-row:not(:hover):not(:focus-within) .step-picker {
+        background: transparent;
+    }
+    .account-row:not(:hover):not(:focus-within) .step-picker__step:not(.is-picked) {
+        display: none;
+    }
+    .account-row:not(:hover):not(:focus-within) .step-picker__step.is-picked {
+        flex: none;
+        padding: 0 12px;
+        background: transparent;
+    }
+}
+
+/* On a touch screen they wait behind the row's own button (RowMore), which opens them on a second line. */
+@media (hover: none) {
+    .account-row--value {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 8px;
+    }
+    .account-row--value > .account-row__info {
+        flex: 1 1 0;
+    }
+    .account-row--value > .account-row__controls {
+        display: contents;
+    }
+    .account-row--value > .account-row__controls > .number-input-wrapper {
+        min-height: 44px;
+    }
+    .account-row--value > .row-more.btn-quiet {
+        display: inline-flex;
+        order: 2;
+        height: 44px;
+        margin-right: -6px;
+        color: var(--c-text-muted);
+    }
+    .account-row--value.is-more {
+        background: var(--c-white-05);
+    }
+    .account-row--value.is-more > .row-more.btn-quiet {
+        color: var(--c-text-main);
+    }
+    .account-row--value:not(.is-more) .number-input-wrapper ~ .account-btn,
+    .account-row--value:not(.is-more) .number-input-wrapper ~ .row-toggle .account-btn,
+    .account-row--value:not(.is-more) .number-input-wrapper ~ .state-switch {
+        display: none;
+    }
+    /* The second line starts here. */
+    .account-row--value.is-more::after {
+        content: "";
+        order: 3;
+        flex: 0 0 100%;
+        height: 6px;
+    }
+    .account-row--value.is-more .number-input-wrapper ~ .account-btn,
+    .account-row--value.is-more .number-input-wrapper ~ .row-toggle .account-btn,
+    .account-row--value.is-more .number-input-wrapper ~ .state-switch {
+        order: 4;
+        min-height: 44px;
+    }
+}
+
+/* A table's column names: one quiet line at the top of the list. */
+.account-row--head,
+.account-row--head:hover {
+    min-height: 36px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    border-radius: 0;
+    background: var(--c-void);
+    color: var(--c-text-muted);
+}
 
 /*
  * A table in a list (Liquid, Pay 2 Win; Statues keeps its own): one thing per line, each value in its own column. The
  * column names are said once, in a head that stays at the top of the list while it scrolls; the fields keep their names
- * for screen readers. The head and every row share one grid (`--value-columns`), so values line up under their names
- * and each starts 12px into its column, where the name starts.
+ * for screen readers. The head and every row share one grid (`--value-columns`), so values line up under their names.
  */
-.viewport .value-cells {
+.value-cells {
     display: grid;
     grid-template-columns: var(--value-columns, repeat(3, 9.5rem));
     align-items: center;
     gap: 10px;
 }
+/* A name longer than its column never widens it. */
 .value-cell {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 4px;
     min-width: 0;
 }
-/* A value that only supports the line's main one (a meal's amount): a step smaller and muted, beating the value's own
-   look (one main number a row). */
-.viewport .value-cell--quiet .number-input-wrapper input,
-.viewport.viewport
-    .tabbed-list__body
-    .account-row
-    .account-row__controls
-    .value-cell--quiet
-    .number-input-wrapper
-    input {
+/* A value that only supports the line's main one (a meal's amount): a step smaller and muted (one main number a row). */
+.value-cell--quiet .number-input-wrapper input {
     font-size: 0.9375rem;
-    font-weight: 500;
+    font-weight: 450;
     color: var(--c-text-muted);
 }
 
 /*
  * A column's name sits by what it holds (its kind, columnKind in EditableFieldsRow.js; Lumi, 2026-11-27): over a column
- * of fields or of read-only numbers the name is centred over the numbers (a field's numbers centre in the room before
- * its − / +); over a pick (Tier) or a switch, and in the thing's own name column, it stays at the left. The same goes
- * for a field's own name where a table folds (a phone).
+ * of fields or of read-only numbers the name is centred over the numbers; over a pick (Tier) or a switch, and in the
+ * thing's own name column, it stays at the left. The same goes for a field's own name where a table folds (a phone).
  */
-.viewport .value-head__label.column--field,
-.viewport .statue-head__label.column--field,
-.viewport .column--field > .value-cell__label,
-.viewport .column--field > .statue-cell__label {
-    padding-left: 0;
-    padding-right: var(--field-steppers);
-    text-align: center;
-}
-.viewport .value-head__label.column--number,
-.viewport .column--number > .value-cell__label {
-    padding-left: 0;
-    padding-right: 0;
-    text-align: center;
-}
-.viewport .column--number > .automation-value {
+.value-head__label.column--field,
+.statue-head__label.column--field,
+.value-head__label.column--number,
+.column--field > .value-cell__label,
+.column--field > .statue-cell__label,
+.column--number > .value-cell__label,
+.column--number > .automation-value {
     padding-left: 0;
     text-align: center;
-}
-/* The centring room never widens a folded cell past its column: a long name runs on into the − / + room instead. */
-.viewport .value-cell.column--field,
-.viewport .value-cell.column--number,
-.viewport .statue-cell.column--field {
-    grid-template-columns: minmax(0, 1fr);
 }
 /* A pick in a table column (ValueTableRow's `steps`): its words start where the column's name starts. */
-.viewport .value-cell--steps {
+.value-cell--steps {
     display: flex;
     align-items: center;
     min-width: 0;
@@ -969,157 +543,84 @@
     clip: rect(0 0 0 0);
     white-space: nowrap;
 }
-/* A table's field fills its own column and no more, capped or not, also in a list that sets every field's width
-   (field-columns): with its − / + showing it never reaches into the next column. */
-.viewport .value-cells .number-input-wrapper,
-.viewport .account-row .account-row__controls .value-cells .number-input-wrapper.number-input-wrapper {
+/* A table's field fills its own column and no more, capped or not, also in a list that sets every field's width. */
+.viewport .value-cells .number-input-wrapper.number-input-wrapper {
+    flex: none;
     width: 100%;
     min-width: 0;
     max-width: none;
-    flex: none;
 }
-.viewport .value-cells .number-input-wrapper input {
-    padding: 0 4px 0 12px;
-    text-align: left;
-}
-/* A capped value ("33 / 150") keeps its cap right after it, and the caps line up down the column: the value ends where
-   three digits would. */
-.viewport .value-cells .number-input-wrapper--capped input {
-    flex: 0 0 calc(3ch + 16px);
-    min-width: 0;
-    padding-right: 0;
-    text-align: right;
-}
-.viewport .value-cells .number-input-wrapper--capped .number-input__cap {
-    margin-right: auto;
-}
-.viewport .tabbed-list .value-head,
-.viewport .tabbed-list .value-head:hover {
+.value-head,
+.value-head:hover {
     position: sticky;
     top: 0;
     z-index: 3;
-    min-height: 40px;
-    /* The rows' own 7px, not the list's 2px first-child top, so the column names sit in the band's middle (Lumi). */
-    padding-top: 7px;
-    border-width: 0 0 1px;
-    background: var(--c-tray);
 }
 .value-head__label {
-    font-family: var(--font-display);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    letter-spacing: 0;
     color: var(--c-text-muted);
 }
 /* A pick's or a switch's name starts 12px in, where its words do; a number column's name is centred (above). */
 .value-head .value-cells > .value-head__label:not(.column--field):not(.column--number) {
     padding-left: 12px;
 }
-.viewport .tabbed-list .value-head + * .account-row:first-child,
-.viewport .tabbed-list .value-head + .account-row {
-    border-top-width: 0;
-}
 
-/* Where a line's name and its columns don't fit side by side (a phone, and up to 1023px with the sidebar), each line
-   folds: its name, then its fields two to a line (room for a value and its − / +), each showing its name again. */
+/*
+ * Where a line's name and its columns don't fit side by side (a phone, and up to 1023px with the sidebar; a table with
+ * four or more columns, value-table--wide, up to 1279px), each line folds: its name, then its fields two to a line, each
+ * showing its name again.
+ */
 @media (max-width: 1023px) {
-    .viewport .tabbed-list .value-row {
+    .value-row {
         position: relative;
         grid-template-columns: minmax(0, 1fr);
-        row-gap: 10px;
+        row-gap: 6px;
     }
-    .viewport .value-row .account-row__info,
-    .viewport .value-row .account-row__controls {
+    .value-row .account-row__info,
+    .value-row .account-row__controls {
         grid-column: 1 / -1;
         width: 100%;
     }
     /* The save mark (✓, Undo) goes to the end of the name's line, so the fields start under the name. */
-    .viewport .value-row > .account-row__controls > .save-state {
+    .value-row > .account-row__controls > .save-state {
         position: absolute;
         top: 10px;
         right: 14px;
     }
-    .viewport .value-cells {
+    .value-row .value-cells {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         width: 100%;
     }
-    /* A pick's column on a phone: its name over it, like a number's. */
-    .viewport .value-cell--steps {
+    /* A pick's name stands over it, like a number's. */
+    .value-row .value-cell--steps {
         flex-direction: column;
         align-items: flex-start;
         gap: 6px;
     }
-    .value-cell__label {
+    .value-row .value-cell__label {
         position: static;
         width: auto;
         height: auto;
         padding-left: 12px;
         overflow: visible;
         clip: auto;
-        font-size: 0.75rem;
+        font-size: 0.8125rem;
         color: var(--c-text-muted);
     }
-    .viewport .tabbed-list .value-head {
-        display: none;
-    }
     /* A line's switch comes before its word, so the switches line up down the list whether the word shows or not. */
-    .viewport .value-cell--action .state-switch {
+    .value-cell--action .state-switch {
         flex-direction: row-reverse;
         justify-content: flex-end;
         padding-left: 12px;
     }
-}
 
-/* A table with four or more columns (value-table--wide: Captains, Meals) needs about 1280px with the sidebar, so it
-   folds the same way below that. */
-@media (max-width: 1279px) {
-    .viewport .value-table--wide .value-row {
-        position: relative;
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 10px;
-    }
-    .viewport .value-table--wide .value-row .account-row__info,
-    .viewport .value-table--wide .value-row .account-row__controls {
-        grid-column: 1 / -1;
-        width: 100%;
-    }
-    /* The save mark (✓, Undo) goes to the end of the name's line, so the fields start under the name. */
-    .viewport .value-table--wide .value-row > .account-row__controls > .save-state {
-        position: absolute;
-        top: 10px;
-        right: 14px;
-    }
-    .viewport .value-table--wide .value-cells {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        width: 100%;
-    }
-    /* A pick's column on a phone: its name over it, like a number's. */
-    .viewport .value-table--wide .value-cell--steps {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 6px;
-    }
-    .value-table--wide .value-cell__label {
-        position: static;
-        width: auto;
-        height: auto;
-        padding-left: 12px;
-        overflow: visible;
-        clip: auto;
-        font-size: 0.75rem;
-        color: var(--c-text-muted);
-    }
-    .viewport .value-table--wide .value-head {
-        display: none;
-    }
-}
-
-/* Under 1024px a table's lines fold as above, but the column names are said once, in the list's head (folded the same
-   way, two to a line), not over every value. Lines without a head over them (a page's Settings) keep their names, and so
-   does a field the head names differently (value-cell--named: the Gem shop's "Per day" under "Amount"). */
-@media (max-width: 1023px) {
-    .viewport .tabbed-list .value-head ~ .value-row .value-cell:not(.value-cell--named) .value-cell__label,
-    .viewport .tabbed-list .value-head ~ * .value-row .value-cell:not(.value-cell--named) .value-cell__label {
+    /* The column names are said once, in the list's head (folded the same way, two to a line), not over every value.
+       Lines without a head over them (a page's Settings) keep their names, and so does a field the head names
+       differently (value-cell--named: the Gem shop's "Per day" under "Amount"). */
+    .value-head ~ .value-row .value-cell:not(.value-cell--named) .value-cell__label,
+    .value-head ~ * .value-row .value-cell:not(.value-cell--named) .value-cell__label {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -1127,59 +628,67 @@
         overflow: hidden;
         clip: rect(0 0 0 0);
     }
-    .viewport .tabbed-list .value-row {
-        row-gap: 6px;
-    }
-    .viewport .tabbed-list .value-head,
-    .viewport .tabbed-list .value-head:hover {
-        display: grid;
+    .tabbed-list .value-head {
         grid-template-columns: minmax(0, 1fr);
-        min-height: 0;
-        padding-top: 8px;
-        padding-bottom: 8px;
     }
-    .viewport .tabbed-list .value-head .account-row__info {
+    .value-head .account-row__info {
         display: none;
     }
-    .viewport .tabbed-list .value-head .account-row__controls {
+    .value-head .account-row__controls {
         width: 100%;
     }
-    .viewport .tabbed-list .value-head .value-cells {
+    .value-head .value-cells {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         width: 100%;
     }
 }
-
-/* In a list's panel a row's state (Cosmic, Active) is a plain muted word before the field, never a pill. */
-.viewport .tabbed-list .account-row__badge {
-    padding: 0;
-    border-radius: 0;
-    background: transparent;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--c-text-muted);
-}
-
-/* A value with no field (Best stage "3 / 5") reads like the fields' values, and in a list of fields it ends in their
-   column. */
-.viewport .tabbed-list .capped-value {
-    font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 600;
-}
-.viewport .field-columns .account-row__controls > .capped-value {
-    box-sizing: border-box;
-    justify-content: flex-end;
-    width: var(--field-columns-width);
-    padding-right: 54px; /* where a field's − / + sit (two 24px buttons and their 6px) */
+@media (min-width: 1024px) and (max-width: 1279px) {
+    .value-table--wide .value-row {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 6px;
+    }
+    .value-table--wide .value-row .account-row__info,
+    .value-table--wide .value-row .account-row__controls {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    /* The save mark (✓, Undo) goes to the end of the name's line, so the fields start under the name. */
+    .value-table--wide .value-row > .account-row__controls > .save-state {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+    }
+    .value-table--wide .value-row .value-cells {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+    /* A pick's name stands over it, like a number's. */
+    .value-table--wide .value-row .value-cell--steps {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .value-table--wide .value-row .value-cell__label {
+        position: static;
+        width: auto;
+        height: auto;
+        padding-left: 12px;
+        overflow: visible;
+        clip: auto;
+        font-size: 0.8125rem;
+        color: var(--c-text-muted);
+    }
+    .value-table--wide .value-head {
+        display: none;
+    }
 }
 
 /*
  * A row that holds a list (a Death Note mob's characters, a star sign's players, a captain's bonuses): its name is the
  * opener, plain text that reads like any row, with the focus ring when keyed to. Its arrow has one place in every row,
  * the end of the name's column, centred on the name's lines, so it never moves with the name's length and lines up
- * down the list (Lumi: the arrow after the text looked misplaced). What it opens spans the row, under it; the rows in
- * it sit a step in, on the page's own ground, with no lines of their own.
+ * down the list (Lumi: the arrow after the text looked misplaced). What it opens spans the row, under it.
  */
 .row-opener {
     display: flex;
@@ -1206,7 +715,7 @@
     width: 6px;
     height: 6px;
     margin-left: auto;
-    margin-right: 14px;
+    margin-right: 4px;
     border-right: 1.5px solid var(--c-text-muted);
     border-bottom: 1.5px solid var(--c-text-muted);
     transform: translateY(-2px) rotate(45deg);
@@ -1219,25 +728,20 @@
     outline-offset: 4px;
     border-radius: 4px;
 }
-.viewport .tabbed-list .account-row > .row-detail {
+.account-row > .row-detail {
     grid-column: 1 / -1;
     min-width: 0;
-    margin: 2px 0 -6px;
-    border-radius: 10px;
-    background: var(--c-tray);
+    margin: 2px calc(0px - var(--row-pad)) 0;
 }
-.viewport .tabbed-list .row-detail > .account-row {
-    border-width: 0;
+.row-detail > .account-row {
+    min-height: 48px;
     background: transparent;
 }
-.viewport .tabbed-list .row-detail > .account-row + .account-row {
-    border-top: 1px solid var(--c-hairline);
-}
+
 
 /*
- * A pick that opens in place (PickInPlace): the opener is a soft filled shape like the tray's tools, with the pick in
- * the page's own type and a small chevron; the list opens under it (or under its row) on the page's ground, the
- * picked one in lavender. A search field narrows a long list as the player types.
+ * A pick that opens in place (PickInPlace): the opener is a soft filled shape with the pick in the page's own type and a
+ * small chevron; the list opens under it (or under its row), the picked one in lavender. A search field narrows a long list as the player types.
  */
 .pick-in-place__opener {
     display: inline-flex;
@@ -1247,13 +751,11 @@
     height: 36px;
     padding: 0 12px 0 14px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 11px;
     background: var(--c-panel-dim);
     color: var(--c-text-main);
-    font-family: var(--font-display);
     font-size: 0.9375rem;
-    font-weight: 600;
-    cursor: pointer;
+    font-weight: 550;
 }
 /* A pick that is a row's value (a character's skin) keeps one width down the list, like a field, so the picks line up
    and the row's save state beside it doesn't move when the pick changes. */
@@ -1292,26 +794,22 @@
 .pick-in-place__opener[aria-expanded="true"]::after {
     transform: translateY(1px) rotate(-135deg);
 }
-.pick-in-place[hidden] {
-    display: none;
-}
 .pick-in-place {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin-top: 8px;
     padding: 8px;
-    border-radius: 12px;
-    background: var(--c-tray);
+    border-radius: 14px;
+    background: var(--c-panel);
 }
 .pick-in-place__search {
     height: 34px;
     padding: 0 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--c-panel-dim);
     color: var(--c-text-main);
-    font-family: var(--font-display);
     font-size: 0.9375rem;
 }
 .pick-in-place__search::placeholder {
@@ -1328,22 +826,20 @@
     min-height: 36px;
     padding: 0 10px 0 24px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     background: none;
     color: var(--c-text-main);
     transition: background-color var(--dur-hover) var(--ease-soft);
-    font-family: var(--font-display);
     font-size: 0.9375rem;
     font-weight: 500;
     text-align: left;
-    cursor: pointer;
 }
 .pick-in-place__option:hover {
     background: var(--c-panel-hover);
 }
 .pick-in-place__option.is-picked {
     color: var(--c-accent);
-    font-weight: 600;
+    font-weight: 550;
 }
 /* The current pick also has a lavender dot before its word, so it shows without reading every name. */
 .pick-in-place__option.is-picked::before {
@@ -1387,20 +883,14 @@
     border: 1px solid var(--c-border);
     border-radius: var(--radius-group);
     background: var(--c-panel);
-    box-shadow: 0 14px 28px var(--c-black-50);
+    box-shadow: var(--shadow-float);
     outline: none;
     animation: character-picker-in 180ms var(--ease-soft);
 }
-/* On the line under the title the list spans the page's own box, its names starting under "Character". */
 /* In a row (the toolbar) it takes the line; in a column (Player's levels) it stays one line tall, so the list opens
    right under it. */
 .account-page-toolbar > .character-picker {
     flex: 1 1 100%;
-    max-width: calc(var(--page-measure) - 36px);
-}
-.account-page-toolbar > .character-picker .pick-in-place {
-    left: -18px;
-    right: -18px;
 }
 @keyframes character-picker-in {
     from {
@@ -1461,11 +951,11 @@
 }
 .pick-in-place__option-label {
     color: var(--c-text-main);
-    font-weight: 600;
+    font-weight: 550;
 }
 .pick-in-place__option-note {
     font-size: 0.8125rem;
-    font-weight: 500;
+    font-weight: 450;
     color: var(--c-text-muted);
 }
 .pick-in-place__option.is-picked .pick-in-place__option-label {
@@ -1480,7 +970,6 @@
 .character-picker__label,
 .character-picker__info {
     font-size: 0.875rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 
@@ -1489,11 +978,7 @@
     grid-column: 1 / -1;
     padding: 10px 10px 4px;
     color: var(--c-text-muted);
-    font-family: var(--font-display);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
 }
 .pick-in-place__group:first-child {
     padding-top: 2px;

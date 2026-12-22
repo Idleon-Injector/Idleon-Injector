@@ -7,6 +7,10 @@
 * {
     box-sizing: border-box;
 }
+/* A hidden part is gone, whatever its class sets. */
+[hidden] {
+    display: none !important;
+}
 
 body {
     margin: 0;

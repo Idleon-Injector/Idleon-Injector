@@ -478,10 +478,6 @@
     padding: 0 12px 8px 12px;
 }
 
-.list-filter-row[hidden] {
-    display: none;
-}
-
 .viewport .list-filter-row .search-field input {
     height: 32px;
     font-size: 0.875rem;

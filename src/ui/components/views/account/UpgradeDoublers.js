@@ -72,41 +72,34 @@ export const useUpgradeDoublers = ({ path, ownedMethod, eligiblePath }, loading)
     return { selected, eligible, capacity, lastIndex, status, writeError, disabled, load, toggle };
 };
 
-/** A ClampedLevelRow's Max and 2× after its field; a line without a max keeps Max's room, so the fields line up. */
+/** A ClampedLevelRow's Max and 2×, beside its field. */
 export const doublerRow = (entry, doublers) => ({
     rowClass: "doubler-row",
     maxAction: entry.maxLevel === null ? null : true,
-    renderExtraActions: () => [
-        entry.maxLevel === null ? span({ class: "account-row__max-slot", "aria-hidden": "true" }) : null,
-        UpgradeDoublerButton({ doublers, index: entry.index, name: entry.name }),
-    ],
+    renderExtraActions: () => UpgradeDoublerButton({ doublers, index: entry.index, name: entry.name }),
 });
 
 /**
  * A doubler is a setting on its line (DESIGN.md's row toggle, like Omni Jade): a quiet "2×" that is lavender while the
- * upgrade is doubled. A line that can't be doubled keeps the button's room, so the fields line up. Why a press didn't
- * save is said before the button.
+ * upgrade is doubled. Why a press didn't save is said before the button.
  */
 export const UpgradeDoublerButton = ({ doublers, index, name }) => {
     const status = () => (doublers.lastIndex.val === index ? doublers.status.val : null);
     return span(
         { class: "row-toggle" },
         span({ class: "row-toggle__failure" }, () => (status() === "error" ? doublers.writeError.val : "")),
-        span(
-            { class: "upgrade-doubler-slot" },
-            ActionButton({
-                label: "2×",
-                status,
-                className: "row-toggle__button",
-                buttonProps: {
-                    hidden: () => !doublers.eligible.val.includes(index),
-                    "aria-label": `Double ${name}`,
-                    "aria-pressed": () => String(doublers.selected.val.includes(index)),
-                },
-                disabled: () => doublers.disabled(index),
-                onClick: () => void doublers.toggle(index),
-            })
-        ),
+        ActionButton({
+            label: "2×",
+            status,
+            className: "row-toggle__button",
+            buttonProps: {
+                hidden: () => !doublers.eligible.val.includes(index),
+                "aria-label": `Double ${name}`,
+                "aria-pressed": () => String(doublers.selected.val.includes(index)),
+            },
+            disabled: () => doublers.disabled(index),
+            onClick: () => void doublers.toggle(index),
+        }),
         span({ class: "account-write-feedback", role: "status" }, () => {
             if (status() === "loading") return `${name}: saving doubler.`;
             if (status() === "success") return `${name}: doubler saved.`;

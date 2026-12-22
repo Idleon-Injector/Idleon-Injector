@@ -66,6 +66,7 @@ const COINS = {
 // The light of a place the game has no picture for, and of the menu's own places: Home like a camp.
 const LIGHTS = {
     Home: "#58c79c",
+    Cheats: "#e29e50",
     "Resource Fund": "#cab95d",
     Greenstack: "#51d683",
     Shops: "#d6b851",
@@ -82,13 +83,13 @@ const LIGHTS = {
  * ponytail: the lights are measured once from the pictures; a changed game picture keeps its old light.
  */
 const PICTURES = {
-    "World 1": { town: "green", light: "#74c95a", oval: [7, 11] },
-    "World 2": { town: "orange", light: "#e9ad4e", oval: [5, 0] },
-    "World 3": { town: "blue", light: "#86c8f2", oval: [4, 3] },
-    "World 4": { town: "purple", light: "#a877f5", oval: [6, 0] },
-    "World 5": { town: "red", light: "#f2683c", oval: [0, 1] },
-    "World 6": { town: "w6", light: "#3fcf9f", oval: [8, 4] },
-    "World 7": { town: "w7", light: "#4a86f0", oval: [6, 13] },
+    "World 1": { town: "green", light: "#74c95a", oval: [8, 13] },
+    "World 2": { town: "orange", light: "#e9ad4e", oval: [8, 13] },
+    "World 3": { town: "blue", light: "#86c8f2", oval: [8, 13] },
+    "World 4": { town: "purple", light: "#a877f5", oval: [8, 13] },
+    "World 5": { town: "red", light: "#f2683c", oval: [8, 13] },
+    "World 6": { town: "w6", light: "#3fcf9f", oval: [10, 12] },
+    "World 7": { town: "w7", light: "#4a86f0", oval: [8, 13] },
     Account: { page: "ClassIcons1", light: "#65bfc2" },
     Classes: { page: "ClassSwap", light: "#51bdd6" },
     "Stamps & Bribes": { page: "Pigbank", light: "#bd746a", half: true },

@@ -20,7 +20,7 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { doublerRow, useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
 
-const { div, span } = van.tags;
+const { div } = van.tags;
 
 const MINEHEAD_STATS_PATH = "Research[7]";
 const MINEHEAD_UPGRADES_PATH = "Research[8]";
@@ -42,11 +42,6 @@ const MineheadStatRow = ({ stat, valueState }) => {
             formatted: isCurrency,
         },
         valueState,
-        // Max's room and the doubler's, so the stats' values stand in the upgrades' column.
-        renderExtraActions: () => [
-            span({ class: "account-row__max-slot", "aria-hidden": "true" }),
-            span({ class: "upgrade-doubler-slot" }),
-        ],
     });
 };
 

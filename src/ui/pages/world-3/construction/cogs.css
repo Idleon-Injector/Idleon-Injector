@@ -210,13 +210,6 @@
     margin-inline: 12px;
 }
 
-/* Lock or Unlock: only the change the slot can take shows. */
-.cogs-editor .account-btn[hidden],
-.cogs-editor .account-row[hidden],
-.cogs-add[hidden],
-.cogs-note[hidden] {
-    display: none;
-}
 
 /* The steps keep their whole word ("Ultimate", "Amethyst"). */
 .cogs-editor .step-picker__step {

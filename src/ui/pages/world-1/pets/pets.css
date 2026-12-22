@@ -46,10 +46,6 @@
     color: var(--c-accent);
 }
 
-.pet-row__follows[hidden] {
-    display: none;
-}
-
 .viewport .pet-token {
     justify-self: start;
     margin-left: 12px;

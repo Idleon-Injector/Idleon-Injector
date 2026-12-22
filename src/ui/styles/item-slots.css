@@ -95,9 +95,6 @@
         1px -1px 1px var(--c-tray),
         -1px -1px 1px var(--c-tray);
 }
-.item-slot__amount[hidden] {
-    display: none;
-}
 /* No picture: the item's name in its place, cut to the slot. */
 .item-slot__name {
     display: -webkit-box;
@@ -113,10 +110,6 @@
     text-align: center;
     overflow-wrap: anywhere;
     color: var(--c-text-main);
-}
-.item-slot__name[hidden],
-.item-slot__lock[hidden] {
-    display: none;
 }
 /* Not the player's yet: the padlock always shows, quieter than an item. */
 .item-slot.is-closed {

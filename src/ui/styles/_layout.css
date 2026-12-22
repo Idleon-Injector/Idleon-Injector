@@ -19,7 +19,7 @@
     isolation: isolate; /* the page's light lies behind its content (menu.css) */
     min-width: 0;
     overflow: hidden;
-    padding-top: 30px;
+    padding-top: 54px;
     background: var(--c-void);
 }
 
@@ -97,6 +97,6 @@
 }
 @media (max-height: 760px) and (min-width: 761px) {
     .viewport {
-        padding-top: 20px;
+        padding-top: 44px;
     }
 }
