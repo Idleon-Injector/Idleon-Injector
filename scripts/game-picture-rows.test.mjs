@@ -321,8 +321,11 @@ test("a line the game draws nothing for keeps the room: the total, AFK Bones", a
     }
 });
 
-test("Compass: an upgrade past the 106th shows the picture its kind shares", async () => {
+test("Compass: an upgrade shows its own picture, and one past the 106th the picture its kind shares", async () => {
     askGame({});
+    const first = await openTab("src/ui/pages/classes/compass/compass.js", "Elemental");
+    await until(() => drawn(rowNamed(first, "Pathfinder")).startsWith("painted:"), "Pathfinder");
+    assert.equal(drawn(rowNamed(first, "Pathfinder")), "painted:compass:0");
     const root = await openTab("src/ui/pages/classes/compass/compass.js", "Survival");
     const row = () => rowNamed(root, "De Dust I");
     await until(() => row() && drawn(row()).startsWith("painted:"), "De Dust I");
@@ -362,12 +365,12 @@ test("Bubba: a die shows the side it is on, a gift slot the gift in it, and None
     }
 });
 
-test("Poppy: the shiny fish and the Spiral upgrades have theirs, the rest keep the room", async () => {
+test("Poppy: the shiny fish and the Spiral upgrades have theirs, the rest stay as they were", async () => {
     const asked = askGame({});
     const root = await open("src/ui/pages/account/clickers/2-poppy.js", "Poppy");
     await until(() => drawn(rowNamed(root, "Spiral Upgrade 5")) === "painted:poppy:Reset4", "the last one");
     assert.equal(drawn(rowNamed(root, "Yellow Shiny Fish")), "painted:poppy:FishS0");
-    assert.ok(drawn(rowNamed(root, "Tasty Fishbait")).startsWith("data:image/gif"));
+    assert.equal(rowNamed(root, "Tasty Fishbait"), undefined);
     assert.equal(asked.filter(([kind]) => kind === "poppy").length, 1);
 });
 

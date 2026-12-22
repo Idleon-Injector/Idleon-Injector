@@ -68,9 +68,8 @@ const ALL_FIELDS = [...POPPY_FIELDS, ...TAR_PIT_FIELDS];
 const PoppyRow = ({ field, fieldState, onWrite, pictures }) =>
     ClickerRow({
         field,
-        // A line the game draws nothing for keeps the room, so the names stay in line.
-        picture: pictures?.of(field.picture ?? ""),
-        rowClass: pictures?.rowClass,
+        picture: field.picture ? pictures.of(field.picture) : null,
+        rowClass: field.picture ? pictures.rowClass : "",
         fieldState,
         onWrite,
         controlsClass: "account-row__controls--xl",
@@ -96,7 +95,7 @@ const PoppyTab = () => {
         return true;
     };
 
-    const rows = (fields, pictures = null) =>
+    const rows = (fields) =>
         div(
             { class: "account-page-pane" },
             ...fields.map((f) => PoppyRow({ field: f, fieldState: fieldStates.get(f.index), onWrite, pictures }))
@@ -120,7 +119,7 @@ const PoppyTab = () => {
                 name: "Kangaroo",
                 setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
                 tabs: [
-                    { id: "poppy", label: "Poppy", content: rows(POPPY_FIELDS, pictures) },
+                    { id: "poppy", label: "Poppy", content: rows(POPPY_FIELDS) },
                     { id: "tar-pit", label: "Tar Pit", content: rows(TAR_PIT_FIELDS) },
                 ],
             })

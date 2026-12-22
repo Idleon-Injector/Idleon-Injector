@@ -81,8 +81,12 @@ export const readUpgrades = async ({ definitions, maxAt = 4, orderPath = null, o
 const COMPASS_PICTURES = 106;
 /** Reads which picture Compass upgrade n has, as the game picks it (CustomMaps.CompassIconz, else n's own). */
 export const readCompassPictures = async () => {
-    const shared = (await gga("CustomMaps.h.CompassIconz.h").catch(() => null)) ?? {};
-    return (n) => (n in shared ? String(COMPASS_PICTURES + Number(shared[n])) : n < COMPASS_PICTURES ? String(n) : "");
+    // An object with numbers for keys comes as a list with holes: null for an upgrade with a picture of its own.
+    const shared = (await gga("CustomMaps.h.CompassIconz.h").catch(() => null)) ?? [];
+    return (n) => {
+        if ((shared[n] ?? null) !== null) return String(COMPASS_PICTURES + Number(shared[n]));
+        return n < COMPASS_PICTURES ? String(n) : "";
+    };
 };
 
 /**

@@ -210,3 +210,10 @@
         right: 12px;
     }
 }
+
+/* The state word on a row's second line starts under the name, past the picture. */
+@media (hover: none), (max-width: 600px) {
+    .has-more.account-row--picture > .account-row__badge {
+        padding-left: 60px;
+    }
+}
