@@ -43,6 +43,10 @@ const ITEMS = [
     ["CardsA0", "DONTFILL", "dCard"],
     ["SmithingRecipes1", "Recipe", "aRecipe"],
     ["CraftMat15", "Filler", "bCraft"],
+    ["XP", "Experience", "dQuest", { Type: "CURRENCY" }],
+    ["Genetic0", "Grassy_Gene|Spiral", "dQuest", { Type: "DUNGEON_EVAPORATE" }],
+    ["EquipmentKeychain4", "Card_Keychain", "aKeychain", { UQ1txt: "0", UQ2txt: "0" }],
+    ["EquipmentKeychain7", "Wis_Keychain", "aKeychain", { UQ1txt: "0", UQ2txt: "0" }],
     ["Blank", "ERROR", "NothingERROR"],
 ];
 const fixture = fakeGameData();
@@ -55,6 +59,12 @@ fixture.gga.ItemDefinitionsGET = map({
 });
 fixture.gga.CustomLists.h.ItemToCraftNAME = [["EquipmentRings13", "Brimstone1"]];
 fixture.gga.CustomLists.h.ItemToCraftEXP = [["5"]];
+// The game's rows for two keychains, the second with two (N.js 146): ID, bonus, and what the game rolls it at.
+fixture.gga.CustomLists.h.DungKEYCHAINS = [
+    ["EquipmentKeychain4", "%_CARD_DROP_CHANCE", "3", "6", "10"],
+    ["EquipmentKeychain7", "_WIS", "2", "4", "6"],
+    ["EquipmentKeychain7", "_LUK", "2", "4", "6"],
+];
 // The carry capacity of the character in play (N.js MaxCapacity): copper ore stacks to 100 here.
 fixture.computed._customBlock_MaxCapacity = { bOre: 100, dStone: 999999999, dQuest: 999999999 };
 fixture.gga.CustomLists.h.PlayerCapacities = [BAGS, CHESTS].map((items) =>
@@ -460,6 +470,15 @@ test("add: equipment goes one to a slot with its own stats, never onto one alrea
     assert.notEqual(gga.ItemMap[1], gga.ItemMap[2], "each has a map of its own");
 });
 
+test("add: a keychain comes with its bonuses, as the game never makes one without", (t) => {
+    account(t);
+    addStorageItem("bags", "EquipmentKeychain4", 1);
+    fillSlot("chests", 0, "EquipmentKeychain7", 1);
+    const bonuses = ({ UQ1txt, UQ1val, UQ2txt, UQ2val }) => [UQ1txt, UQ1val, UQ2txt, UQ2val];
+    assert.deepEqual(bonuses(gga.ItemMap[0].h), ["%_CARD_DROP_CHANCE", 10, "%_CARD_DROP_CHANCE", 10]);
+    assert.deepEqual(bonuses(gga.ChestMap[0].h), ["_WIS", 6, "_LUK", 6]);
+});
+
 test("add: without room for all of it nothing changes, and it says how many fit", (t) => {
     account(t, { Me: { items: { ...full(0, 15), 15: ["Copper", 60] } }, chest: { items: full(0, 54) } });
     const before = everything();
@@ -485,7 +504,7 @@ test("add: refuses what isn't out yet, what a slot can't hold, and amounts that 
     account(t);
     const before = everything();
     assert.throws(() => addStorageItem("chests", "Brimstone1", 1), { message: "Brimstone Sword isn't out yet." });
-    for (const item of ["Bits", "ObolBronze0", "CardsA0", "SmithingRecipes1", "CraftMat15", "Blank"])
+    for (const item of ["Bits", "XP", "Genetic0", "ObolBronze0", "CardsA0", "SmithingRecipes1", "CraftMat15", "Blank"])
         assert.throws(() => addStorageItem("chests", item, 1), /can't go in a bag or chest slot\.$/, item);
     assert.throws(() => addStorageItem("chests", "Nope", 1), { message: "No item is called Nope." });
     for (const amount of [0, -3, 1.5, NaN, 2 ** 60])

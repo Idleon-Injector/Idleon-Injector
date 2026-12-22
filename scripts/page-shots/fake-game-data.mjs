@@ -44,6 +44,7 @@ const base = () => ({
         // Lists of lists that pages of several worlds index into.
         CustomLists: {
             h: {
+                DungKEYCHAINS: [],
                 NinjaInfo: list(45, () => []),
                 Research: list(65, () => []),
                 Spelunky: list(45, () => []),

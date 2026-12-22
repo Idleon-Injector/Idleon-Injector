@@ -335,14 +335,31 @@ export function dropStorageItem(kind, item, character) {
 // The most a chest slot holds: the game tops a chest stack up to 2E9 (N.js 146, GiveItem into the chest, the anvil).
 const CHEST_STACK = 2e9;
 
+// Counted the moment they're picked up (_customEvent_ItemPickupInTheFirstPlace, N.js 146), or only in the menu (Bits,
+// #411), so a slot never holds one.
+const COUNTED = [
+    "Bits",
+    "XP",
+    "XPskill",
+    "Cash",
+    "Cashb",
+    "LootDice",
+    "Motherlode",
+    "MotherlodeTREE",
+    "Bug14",
+    "Fish14",
+];
+
 /**
  * Whether `item` is something a bag or chest slot holds: not the game's placeholders and error items, obols (their own
- * inventory), cards (the card book), or recipes and talent books, whose amount says which one (GiveItem, N.js 146).
- * Bits only live in the menu (#411). The game's list also has unused rows with a stand-in name ("Filler", "ERROR",
- * "REPLACE_ME", game of 2026-12-21). ponytail: names checked by hand; a new stand-in name shows until it's added here.
+ * inventory), cards (the card book), or recipes and talent books, whose amount says which one (GiveItem, N.js 146), nor
+ * what its pickup counts elsewhere (genes, pearls, dust: "DUNGEON_EVAPORATE"). The game's list also has unused rows with
+ * a stand-in name ("Filler", "ERROR", "REPLACE_ME", game of 2026-12-21). ponytail: names checked by hand; a new stand-in
+ * name shows until it's added here.
  */
 const isHeld = (item) =>
-    item !== "Bits" &&
+    !COUNTED.includes(item) &&
+    itemDefs[item].h.Type !== "DUNGEON_EVAPORATE" &&
     !/^(NothingERROR|aError|aRecipe|aTalentBook|dCard)$|^aObol/.test(String(itemDefs[item].h.typeGen)) &&
     !/^(filler|error|replace_me|dontfill)/i.test(itemDefs[item].h.displayName);
 
@@ -449,6 +466,13 @@ function newStats(id) {
     for (const stat of ["Speed", "Reach", "Weapon_Power", "STR", "AGI", "WIS", "LUK", "Defence"]) map.h[stat] = 0;
     if (String(UQ1txt) !== "0") map.h.UQ1txt = 0;
     if (String(UQ2txt) !== "0") map.h.UQ2txt = 0;
+    // A keychain is nothing but its two bonuses, which the game rolls as it makes one (_customBlock_keychainn): one of
+    // the list's rows for this keychain (some have two, "_WIS" and "_LUK"), and any other. Here both are its own rows,
+    // at the best roll.
+    const rows = cList.DungKEYCHAINS.filter(([keychain]) => keychain === id);
+    [rows[0], rows[rows.length - 1]].forEach((row, i) => {
+        if (row) Object.assign(map.h, { [`UQ${i + 1}txt`]: row[1], [`UQ${i + 1}val`]: Number(row[4]) });
+    });
     return map;
 }
 
