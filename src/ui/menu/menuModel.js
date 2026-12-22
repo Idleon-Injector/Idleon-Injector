@@ -8,7 +8,12 @@
 import { OLD_NAMES, isPageCheat, pageRowOf } from "./pageCheats.js";
 import { cheatOf, familyOf } from "./cheatIndex.js";
 import { VALUE_COMMANDS, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
-import { configShortNames } from "../config/configDescriptions.js";
+import { CHEAT_NAMES } from "./cheatNames.js";
+import { PAGE_PARTS } from "./pageParts.js";
+import { pageWords } from "./menuSearch.js";
+import { configDescriptions, configShortNames } from "../config/configDescriptions.js";
+
+export { primeSearch, searchMenu } from "./menuSearch.js";
 
 /**
  * The worlds and their systems in game order, with IdleonToolbox names. A page's `system` must be one of these.
@@ -363,7 +368,9 @@ export const searchEntries = (tree) => {
         out.push({ label: world.label, where: world.name, words: [world.code, world.name], target });
         for (const system of world.systems) {
             const first = { world: world.id, page: system.pages[0].id };
-            const systemWords = system.pages.length === 1 ? system.pages[0].keywords : [];
+            // Several pages: the words they all go by are the system's ("Sushi").
+            const [{ keywords }, ...rest] = system.pages;
+            const systemWords = keywords.filter((word) => rest.every((page) => page.keywords.includes(word)));
             const description = system.pages.length === 1 ? system.pages[0].description : "";
             out.push({ label: system.name, where: world.label, words: systemWords, description, target: first });
             // A page's own tabs: each found by its name and words, and opened on.
@@ -397,7 +404,13 @@ export const searchEntries = (tree) => {
             });
         }
     }
-    // Support sits on the sidebar's last line and the rail's bottom, not in a list (#411).
+    // Home is the sidebar's first line; Support sits on its last and the rail's bottom, not in a list (#411).
+    out.push({
+        label: "Home",
+        where: "",
+        words: ["My cheats", "Pinned", "Autostart", "Running cheats"],
+        target: { view: "HOME" },
+    });
     out.push({
         label: "Support",
         where: "",
@@ -406,6 +419,71 @@ export const searchEntries = (tree) => {
     });
     return out;
 };
+
+/**
+ * What stands on the pages (menu/pageParts.js): headings, fields, switches and buttons, each opening its page on it
+ * (`part`, store.openMenu). A page's own tabs and keywords are searched with the page.
+ */
+const partEntries = (tree) =>
+    tree.flatMap((world) =>
+        world.systems.flatMap((system) =>
+            system.pages.flatMap((page) =>
+                (PAGE_PARTS[page.id] ?? []).map(([label, about]) => ({
+                    label,
+                    where: [world.label, system.name, system.pages.length > 1 ? pageTitle(page, system) : ""]
+                        .filter(Boolean)
+                        .join(" › "),
+                    description: about,
+                    target: { world: world.id, page: page.id, part: label },
+                }))
+            )
+        )
+    );
+
+// The cheat settings no cheat's panel has: the injector's own switches, on the Settings page's General tab.
+const OWN_SWITCH = /^cheatConfig\.\w+$/;
+/** An injector setting's plain name: its description up to its first stop ("Log verbosity level"). */
+export const injectorLabel = (key, description) => {
+    const words = description.split(/:\s|\.\s|\s\(/)[0].trim() || key;
+    return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** The Settings page's Startup tab and the injector's own settings, each opening its tab there. */
+const settingsPageEntries = () => {
+    const at = (tab, part) => ({ view: "CONFIG", page: "settings", tab, ...(part && { part }) });
+    const out = [
+        {
+            label: "Startup",
+            where: "Settings",
+            words: ["Startup cheats", "Autostart", "Run at start"],
+            target: at("startup"),
+        },
+        { label: "Injector", where: "Settings", words: ["Injector settings"], target: at("injector") },
+    ];
+    for (const [key, description] of Object.entries(configDescriptions)) {
+        const name = key.split(".").pop();
+        const own = OWN_SWITCH.test(key);
+        if (!own && !key.startsWith("injectorConfig.")) continue;
+        // Neither has a row there: Home shows the pins, and the path is only for a config file of one's own.
+        if (name === "pinnedCheats" || name === "gameExePath") continue;
+        const label = own ? settingLabel(key, description) : injectorLabel(name, description);
+        const tab = own ? "general" : "injector";
+        out.push({
+            kind: "Setting",
+            label,
+            words: [name],
+            where: "Setting · Settings",
+            note: `Settings › ${own ? "General" : "Injector"}`,
+            command: "",
+            description,
+            target: { ...at(tab, label), cheat: "", setting: key },
+        });
+    }
+    return out;
+};
+
+/** Everything search can reach that isn't a cheat or an account option: places, what stands on them, own settings. */
+export const menuEntries = (tree) => [...searchEntries(tree), ...partEntries(tree), ...settingsPageEntries()];
 
 /**
  * A setting's name in its cheat's panel: its short name (`short` in its cheat row), or its description cut down,
@@ -462,7 +540,11 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             shownNames.set(command, new Map(valuesOf(command, cheats).map((value) => [value.code, value.name])));
         return shownNames.get(command).get(code);
     };
-    const out = cheats.map((cheat) => {
+    // A command whose row the list hides ("lvl", "drop": only its values are in it) is found by its row on the Cheats page.
+    const hiddenRows = Object.keys(VALUE_COMMANDS)
+        .filter((command) => !values.has(command) && cheats.some(({ value }) => value.startsWith(`${command} `)))
+        .map((value) => ({ value, message: VALUE_COMMANDS[value].label, category: value }));
+    const entryOf = (cheat) => {
         const value = cheat.value;
         const base = value.split(" ")[0];
         const onPage = pageOf(value);
@@ -523,6 +605,13 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             description: named ? "" : message,
             target: { command: value, message, needsParam: cheat.needsParam === true },
         };
+    };
+    // `name` is what the menu calls the cheat ("Never lose HP"), beside the command it runs.
+    const out = [...cheats, ...hiddenRows].map((cheat) => {
+        const name =
+            CHEAT_NAMES[cheat.value]?.label ??
+            (pageRowOf(cheat.value)?.cheat === cheat.value ? pageRowOf(cheat.value).label : undefined);
+        return { ...entryOf(cheat), ...(name && { name }) };
     });
     const byValue = new Map(cheats.map((cheat) => [cheat.value, cheat]));
     for (const [key, description] of Object.entries(descriptions)) {
@@ -595,13 +684,6 @@ export const commandHint = (command) => {
 export const optionNote = (schema) =>
     schema ? (schema.AI ? `Unchecked AI guess. ${schema.description ?? ""}` : schema.description) : "Not mapped yet.";
 
-// The top bar's words for a page's row: lower case, runs of spaces and underscores as one space (pageSearch.js).
-const pageWords = (text) =>
-    text
-        .toLowerCase()
-        .replace(/[_\s]+/g, " ")
-        .trim();
-
 /**
  * Search entries for Account Options' slots, from the slot list the page names them by (optionsAccountSchema.json,
  * index: { name, description, warning?, AI? }); the game isn't read. Each opens the page searched for its slot alone.
@@ -622,136 +704,3 @@ export const optionSearchEntries = (schema) =>
             target: { view: "ACCOUNT_OPTIONS", query: label, slot: Number(index) },
         };
     });
-
-const MAX_RESULTS = 8;
-// Account Options' slots shown at most, then one line for the rest, so 700 slots never push pages and cheats out.
-const MAX_OPTIONS = 3;
-
-const scoreText = (text, q) => {
-    const t = text.toLowerCase();
-    if (t === q) return 100;
-    if (t.startsWith(q)) return 80;
-    if (t.split(/[^a-z0-9']+/).some((word) => word.startsWith(q))) return 65;
-    if (t.includes(q)) return 55;
-    return 0;
-};
-
-/**
- * How well a cheat, setting or command matches, 0-100: by name or command (NAME_MATCH and up), then description,
- * then every word.
- */
-const scoreCheat = (entry, q) => {
-    const last = entry.command.split(" ").pop();
-    const score = Math.max(scoreText(entry.label, q), scoreText(entry.command, q), scoreText(last, q));
-    if (score) return { score, matched: null };
-    // An old name it had ("w5 collider"), a little below its own.
-    for (const word of entry.words ?? [])
-        if (scoreText(word, q)) return { score: scoreText(word, q) - 2, matched: word };
-    // Every typed word in the name, in any order: "damage multiply".
-    const name = `${entry.label} ${entry.command}`.toLowerCase();
-    if (q.includes(" ") && q.split(/\s+/).every((part) => name.includes(part))) return { score: 50, matched: null };
-    const word = entry.description.split(/[^A-Za-z0-9']+/).find((w) => w.toLowerCase().startsWith(q));
-    if (word) return { score: 20, matched: word };
-    if (entry.description.toLowerCase().includes(q)) return { score: 10, matched: null };
-    // Every word somewhere, like the terminal's autocomplete: "drop candy".
-    const all = `${entry.label} ${entry.command} ${entry.description}`.toLowerCase();
-    if (q.includes(" ") && q.split(/\s+/).every((part) => all.includes(part))) return { score: 15, matched: null };
-    // ponytail: one plural fold, so "stamps" also finds the stamp cheats; a stemmer if more words need it.
-    if (q.length > 3 && q.endsWith("s")) {
-        const single = scoreCheat(entry, q.slice(0, -1));
-        return { score: Math.max(0, single.score - 5), matched: single.matched };
-    }
-    return { score: 0, matched: null };
-};
-
-// Tiers: menu places; cheats and settings matched by name, then commands; then the same matched only by
-// description, so a name with every typed word ("multiply damage") beats a description that has them. Best first.
-const TIER = { Cheat: 100, Setting: 100, Option: 100, Command: 0 };
-const NAME_MATCH = 45; // the lowest name score (50, less 5 for the plural fold); descriptions score 20 at most
-const BY_NAME = 200;
-
-// Every word an entry can be found by, in lower case, read once per entry. Every match below is a substring of one of
-// these, so an entry whose words lack one of the typed words (or that word less a plural "s") can't match and is
-// skipped at once: with the game's ~10,000 cheat suggestions that is most of a search's time.
-const haystacks = new WeakMap();
-const haystackOf = (entry) => {
-    if (!haystacks.has(entry))
-        haystacks.set(
-            entry,
-            [entry.label, entry.command, entry.where, entry.description, ...(entry.words ?? [])]
-                .join("\n")
-                .toLowerCase()
-        );
-    return haystacks.get(entry);
-};
-
-/**
- * Search the menu. Matches labels, then extra words (returned as `matched` so the result can show the old name),
- * then descriptions. Every menu place ranks above every cheat, setting or command; a cheat or setting matched by
- * name ranks above a command, and a command matched by name above anything matched only by description.
- * Best first, at most MAX_RESULTS.
- */
-export const searchMenu = (entries, query) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const hits = [];
-    const optionWords = pageWords(q);
-    // Less any plural "s", which a cheat may be found without (once for each "s": "shopss" finds "shop").
-    const parts = q.split(/\s+/).map((part) => part.replace(/s+$/, ""));
-    for (const entry of entries) {
-        // A slot is found exactly when its row on the page would be (its index, name, note or warning), by name first.
-        if (entry.kind === "Option") {
-            if (!entry.text.includes(optionWords)) continue;
-            const name = scoreText(entry.label, q);
-            hits.push({ ...entry, matched: null, score: TIER.Option + (name >= NAME_MATCH ? BY_NAME + name : 10) });
-            continue;
-        }
-        const hay = haystackOf(entry);
-        if (!parts.every((part) => hay.includes(part))) continue;
-        if (entry.kind) {
-            const { score, matched } = scoreCheat(entry, q);
-            const byName = score >= NAME_MATCH ? BY_NAME : 0;
-            if (score > 0) hits.push({ ...entry, matched, score: byName + TIER[entry.kind] + score });
-            continue;
-        }
-        let score = scoreText(entry.label, q);
-        let matched = null;
-        for (const word of entry.words || []) {
-            const wordScore = scoreText(word, q) - 2;
-            if (wordScore > score) {
-                score = wordScore;
-                matched = word;
-            }
-        }
-        // Every typed word in its name, place or words, in any order: "bubble automation", "automation cooking".
-        if (!score && q.includes(" ")) {
-            const all = [entry.label, entry.where, ...(entry.words || [])].join(" ").toLowerCase();
-            if (q.split(/\s+/).every((part) => all.includes(part))) score = 30;
-        }
-        if (!score && entry.description && entry.description.toLowerCase().includes(q)) score = 25;
-        if (score > 0) hits.push({ ...entry, matched, score: BY_NAME + 200 + score });
-    }
-    // Of two with the same score a page comes before a tab on another page (Automation's Overview, Menagerie's).
-    const byRank = (a, b) =>
-        b.score - a.score || (a.group ?? 0) - (b.group ?? 0) || Boolean(a.target?.tab) - Boolean(b.target?.tab);
-    hits.sort(byRank);
-    const options = hits.filter((hit) => hit.kind === "Option");
-    if (!options.length) return hits.slice(0, MAX_RESULTS);
-    // The best few slots, then "12 more in Account Options", which opens the page searched for the same words.
-    const shown = options.slice(0, MAX_OPTIONS);
-    const rest = options.length - shown.length;
-    if (rest)
-        shown.push({
-            kind: "Option",
-            more: rest,
-            group: Infinity,
-            label: `${rest} more in Account Options`,
-            where: "Option · Account Options",
-            command: "",
-            description: "",
-            target: { view: "ACCOUNT_OPTIONS", query: query.trim() },
-            score: shown[shown.length - 1].score,
-        });
-    const others = hits.filter((hit) => hit.kind !== "Option").slice(0, MAX_RESULTS - shown.length);
-    return [...others, ...shown].sort(byRank);
-};

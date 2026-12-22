@@ -1,0 +1,120 @@
+// The menu's search finds what players look for (menu-search-finds.json): the answer in the first five rows, typos and
+// their own words included, and nothing for what the injector doesn't have.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { importRepo } from "./known-bugs/index.mjs";
+import { finds, nameOf, placeOf, shown, wholeMenu } from "./menu-search-finds.mjs";
+import { pagePartsSource, partsFile } from "./page-parts.mjs";
+
+const { searchMenu } = await importRepo("src/ui/menu/menuModel.js");
+const { entryKey } = await importRepo("src/ui/menu/menuSearch.js");
+const { PLAYER_WORDS } = await importRepo("src/ui/menu/playerWords.js");
+const { findPart } = await importRepo("src/ui/menu/pageSearch.js");
+const entries = await wholeMenu();
+const listed = (query) => shown(searchMenu(entries, query)).map(nameOf);
+
+for (const part of ["asked", "typed", "fresh"])
+    test(`${part}: 95 of 100 searches have the answer in the first five rows`, () => {
+        const missed = finds[part].filter((ask) => {
+            const at = placeOf(searchMenu, entries, ask);
+            return at < 0 || at > 4;
+        });
+        const list = missed.map(({ type, want }) => `"${type}" -> ${want[0]}, got ${listed(type).join("; ")}`);
+        assert.ok(missed.length <= finds[part].length * 0.05, `missed:\n${list.join("\n")}`);
+    });
+
+test("a page or cheat searched by its own name comes first", () => {
+    for (const ask of finds.easy)
+        assert.equal(placeOf(searchMenu, entries, ask), 0, `"${ask.type}" got ${listed(ask.type).join("; ")}`);
+});
+
+test("what the injector doesn't have finds nothing, not the nearest rows", () => {
+    for (const type of finds.nothing) assert.deepEqual(listed(type), [], type);
+});
+
+test("every answer in the set is in the menu, and so is everything a player word stands for", () => {
+    const names = new Set(entries.map(nameOf));
+    for (const part of ["asked", "typed", "fresh", "easy"])
+        for (const { type, want } of finds[part])
+            for (const name of want) assert.ok(names.has(name), `"${type}": no ${name} in the menu`);
+    const keys = new Set(entries.map(entryKey));
+    for (const key of Object.keys(PLAYER_WORDS)) assert.ok(keys.has(key), `playerWords.js: no "${key}" in the menu`);
+});
+
+test("pageParts.js is what the pages declare now", async () => {
+    assert.equal(
+        readFileSync(partsFile, "utf8").replace(/\r\n/g, "\n"),
+        await pagePartsSource(),
+        "run npm run search:generate"
+    );
+});
+
+test("odd input finds nothing or something, and never throws", () => {
+    for (const query of [
+        "",
+        "   ",
+        "???",
+        "'",
+        "’",
+        "(",
+        "[a-z]+",
+        ".*",
+        "\\",
+        "__proto__",
+        "constructor",
+        "💎",
+        "日本",
+    ])
+        assert.ok(Array.isArray(searchMenu(entries, query)), query);
+    for (const query of ["", "   ", "???"]) assert.deepEqual(searchMenu(entries, query), []);
+    assert.deepEqual(listed("constructor hasOwnProperty"), []);
+    assert.deepEqual(listed("x".repeat(5000)), []);
+    assert.equal(listed("  STAMPS  ")[0], listed("stamps")[0]);
+    assert.equal(listed("the stamps?")[0], listed("stamps")[0]);
+    // Only what to do, or only small words: still a search.
+    assert.ok(listed("unlock").length);
+    for (const letter of "abcdefghijklmnopqrstuvwxyz") assert.ok(searchMenu(entries, letter).length <= 8, letter);
+});
+
+test("a key stays quick with the whole menu to search", () => {
+    const keys = finds.asked.flatMap(({ type }) => [...type].map((_, i) => type.slice(0, i + 1)));
+    searchMenu(entries, "a");
+    const start = performance.now();
+    for (const query of keys) searchMenu(entries, query);
+    const each = (performance.now() - start) / keys.length;
+    assert.ok(each < 40, `${each.toFixed(1)} ms a key`);
+});
+
+test("a found part is its row on the open page, its tab opened first, and nothing once the player left", (t) => {
+    const clicked = [];
+    const row = { offsetParent: {} };
+    const node = (text, on, closest) => ({
+        textContent: text,
+        firstElementChild: null,
+        offsetParent: on ? {} : null,
+        closest: (what) => closest[what.includes("pane--hidden") ? "pane" : "row"] ?? null,
+    });
+    const hiddenPane = { getAttribute: () => "tab-2" };
+    const pane = {
+        offsetParent: {},
+        querySelectorAll: () => [
+            node("Free levels", true, { row }),
+            node("Kill (count)", false, { pane: hiddenPane }),
+            node("Heading", true, {}),
+        ],
+    };
+    globalThis.document = {
+        querySelector: () => pane,
+        getElementById: (id) => ({ click: () => clicked.push(id) }),
+    };
+    t.after(() => delete globalThis.document);
+    assert.equal(findPart("account.bubba", "Free Levels"), row);
+    assert.equal(findPart("account.bubba", "Heading").textContent, "Heading");
+    assert.equal(findPart("account.bubba", "Not there"), null);
+    assert.deepEqual(clicked, []);
+    assert.equal(findPart("account.bubba", "Kill (count)"), null);
+    assert.deepEqual(clicked, ["tab-2"]);
+    pane.offsetParent = null;
+    assert.equal(findPart("account.bubba", "Free levels"), null);
+});
