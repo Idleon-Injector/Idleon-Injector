@@ -72,7 +72,8 @@ export const findPart = (pageId, part, line = null) => {
     const [row] = line ? rowsOfLine(pane, text, line) : [];
     const found = row ? [row] : textsIn(pane, text);
     const shown = found.find((el) => el.offsetParent);
-    if (shown) return shown.closest(`${ROW}, button`) ?? shown;
+    // A place on the Map is its card, which comes up as it is found.
+    if (shown) return shown.closest(`${ROW}, button, .map-card`) ?? shown;
     const hidden = found[0]?.closest(".account-page-pane--hidden");
     if (hidden) {
         // The page's own tabs and pickers (Caverns) follow a request; a list inside it has only its tab to click.
