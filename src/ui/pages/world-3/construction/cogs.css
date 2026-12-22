@@ -203,7 +203,6 @@
     margin-inline: 12px;
 }
 
-
 /* The steps keep their whole word ("Ultimate", "Amethyst"). */
 .cogs-editor .step-picker__step {
     flex: 0 0 auto;

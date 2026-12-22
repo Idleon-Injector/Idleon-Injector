@@ -46,6 +46,11 @@
     height: 52px;
     color: var(--c-text-body);
 }
+/* No picture (yet): the line icon at the picture's weight. */
+.account-tab-header__icon svg {
+    width: 30px;
+    height: 30px;
+}
 
 .account-tab-header__title {
     margin: 0;
@@ -185,6 +190,13 @@
 }
 .account-section + .account-section {
     margin-top: 28px;
+}
+/* In a list a part starts under rows, column names or the tools' line: its name brings the room with it. */
+.tabbed-list__body .account-section__header {
+    padding-top: 18px;
+}
+.tabbed-list__body .account-section + .account-section {
+    margin-top: 10px;
 }
 .account-section__header {
     display: flex;

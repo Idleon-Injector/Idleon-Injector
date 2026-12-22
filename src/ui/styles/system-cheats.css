@@ -124,6 +124,7 @@
 .system-cheats .system-cheats__row--field > .account-row__controls,
 .system-cheats .system-cheats__row--value > .account-row__controls {
     flex: 1 1 100%;
+    min-width: 0;
     margin: 8px 0 2px;
 }
 

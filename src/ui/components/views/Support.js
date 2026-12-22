@@ -444,7 +444,11 @@ export const Support = () => {
                 dl(
                     { class: "support-keys" },
                     ...KEYS.map(([what, key]) =>
-                        div({ class: "support-keys__row" }, dt(what), dd(kbd({ class: "menu-bar__kbd support-kbd" }, key)))
+                        div(
+                            { class: "support-keys__row" },
+                            dt(what),
+                            dd(kbd({ class: "menu-bar__kbd support-kbd" }, key))
+                        )
                     )
                 )
             )

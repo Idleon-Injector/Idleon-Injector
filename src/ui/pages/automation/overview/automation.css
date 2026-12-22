@@ -46,10 +46,20 @@
     color: var(--c-text-muted);
 }
 
-/* A switch starts where its column's name starts, like the values. */
+/* A switch starts where its column's name starts; the last ones end at the row's edge, as every switch of the menu. */
 .viewport .automation-rows .value-cell > .toggle-switch {
     justify-self: start;
     margin-left: 12px;
+}
+.viewport .automation-rows .value-cell:last-child > .toggle-switch {
+    justify-self: end;
+    margin-left: 0;
+}
+.automation-rows .value-head .value-cells > .column--switch:last-child {
+    padding-left: 6px;
+}
+.automation-rows .value-row ~ .value-head {
+    margin-top: 14px;
 }
 
 /* "No limit" is the absence of a number: as quiet as a field's cap, not a value. */

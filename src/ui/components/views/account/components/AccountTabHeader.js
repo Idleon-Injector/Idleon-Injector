@@ -84,7 +84,9 @@ export const AccountTabHeader = ({
     const name = (buildingSystem === "Clickers" ? own : buildingSystem) ?? own;
     return div(
         { class: "account-header account-tab-header", "data-light": name ? lightOf(name) : "" },
-        buildingSystem ? span({ class: "account-tab-header__icon", "aria-hidden": "true" }, PagePicture(name, 52)) : null,
+        buildingSystem
+            ? span({ class: "account-tab-header__icon", "aria-hidden": "true" }, PagePicture(name, 52))
+            : null,
         div(
             { class: "account-tab-header__main" },
             total || automation

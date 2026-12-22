@@ -38,37 +38,13 @@
     min-width: 0;
 }
 
-/* Every value starts 12px into its column, where the column's name starts, so a column reads straight down whether
-   the row is quiet or touched. A value with a cap (Flair "1 / 4") keeps its cap right after it. */
-.viewport .statue-cells .number-input-wrapper input {
-    padding: 0 4px 0 12px;
-    text-align: left;
-}
-
-/* Flair is one digit (0 to 4): its box holds just that, so "/ 4" follows it closely. */
-.viewport .statue-cells .number-input-wrapper--capped input {
-    flex: 0 0 26px;
-    min-width: 0;
-    padding-right: 0;
-}
-
-.viewport .statue-cells .number-input-wrapper--capped .number-input__cap {
-    margin-right: auto;
-}
-
 .statue-head .statue-cells > .statue-head__label:not(.column--field) {
     padding-left: 12px;
 }
 
 /* Deposited is progress toward the next level, so it reads a step quieter than the level: one main number a row. */
 .viewport .statue-cell--quiet .number-input-wrapper input,
-.viewport
-    .tabbed-list__body
-    .account-row
-    .account-row__controls
-    .statue-cell--quiet
-    .number-input-wrapper
-    input {
+.viewport .tabbed-list__body .account-row .account-row__controls .statue-cell--quiet .number-input-wrapper input {
     font-size: 0.9375rem;
     color: var(--c-text-muted);
 }

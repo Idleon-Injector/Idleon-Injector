@@ -406,6 +406,12 @@
         .number-input-wrapper
         ~ .account-btn:not([aria-pressed="true"]):not(.account-btn--error):not(.account-btn--loading),
     .account-row:not(:hover):not(:focus-within)
+        .value-cell
+        > .account-btn:not([aria-pressed="true"]):not(.account-btn--error):not(.account-btn--loading),
+    .account-row:not(:hover):not(:focus-within)
+        .capped-value
+        ~ .account-btn:not(.account-btn--error):not(.account-btn--loading),
+    .account-row:not(:hover):not(:focus-within)
         .number-input-wrapper
         ~ .row-toggle
         .account-btn:not([aria-pressed="true"]):not(.account-btn--error):not(.account-btn--loading),
@@ -740,7 +746,6 @@
     min-height: 48px;
     background: transparent;
 }
-
 
 /*
  * A pick that opens in place (PickInPlace): the opener is a soft filled shape with the pick in the page's own type and a

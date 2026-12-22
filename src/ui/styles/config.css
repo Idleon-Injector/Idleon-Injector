@@ -19,10 +19,6 @@
     min-height: 0;
 }
 
-* + .settings-section {
-    margin-top: 28px;
-}
-
 /*
  * A row: the name takes the line; the value's controls end at its right edge. Where the line has no room for both (the
  * drawer, a phone) the controls go under the name. A formula's controls keep the room they take when shown (its whole

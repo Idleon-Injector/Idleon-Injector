@@ -367,7 +367,7 @@ const EquinoxTab = () => {
     const content = div(
         { class: "account-list account-list--tabbed" },
         ListPanel({
-            className: "field-columns equinox-list",
+            className: "field-columns",
             setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
             body: [
                 BarRow({ barFillState, barFillReqState, barFillRateState, fillBarStatus, doFillBar }),

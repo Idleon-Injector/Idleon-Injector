@@ -194,8 +194,6 @@ html:not([data-keyboard]) .viewport .item-card .pick-in-place__search:focus {
 .viewport .item-card .pick-in-place__option.is-picked::before {
     display: none;
 }
-.viewport .item-card .pick-in-place__option > .pick-in-place__option-label {
-}
 /* A second line under the name only where it's needed: the ID of a name two items share, or "Not out yet". */
 .viewport .item-card .pick-in-place__option-text {
     flex: 1 1 auto;
