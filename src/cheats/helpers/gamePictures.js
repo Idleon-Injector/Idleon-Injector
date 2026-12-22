@@ -11,8 +11,19 @@ import { getMonsterStill } from "./petPictures.js";
 // EquipmentHats38 the item's own icon, as the inventory shows it, talent 10 UISkillIcon10, royal 3 the Royal Armory's
 // resource RGres3). World 4's, each by the number its own screen draws it with (game 146, checked 2026-12-22): meal n
 // (Meals[0][n]), spice n (Meals[3][n]), egg by rarity (Breeding[0][slot], from 1), breeding upgrade n (Breeding[2][n + 1]:
-// the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]). World 1's and 2's, the same way
-// (game 146, checked 2026-12-22): statue by its tier's letter and its place from 1 (none, G gold, O onyx, Z zenith:
+// the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]). The Account's and the Classes', each
+// by the number the game draws it with (game 146, checked 2026-12-22): vault upgrade n (UpgVault[n]), event shop item n
+// (NinjaInfo[39][2 * n]), Ballot bonus n (NinjaInfo[38][3 * n]) and Meritocracy bonus n (NinjaInfo[41][3 * n]); task: a
+// merit shop upgrade by its own file (TaskShopDesc[world][n][10], "Sa1") or an achievement ("AchA1": World 1's first, 70 a
+// world); class: a class by its number, a skill by its level's (Lv0[n] is 41 + n); bubba: "Gift0", "Dice20", "Smokedmeat4";
+// poppy: "FishS0" (shiny fish, OptionsListAccount[281 + n]) and "Reset0" (the spiral upgrades, [291 + n]); grimoire,
+// tesseract and armory upgrade n; compass: the number CompassIconz gives upgrade n, plus 106, else n; and what those
+// classes collect, as it drops ("0_x1"): bone n, dust n, tachyon n. World 3's and 6's, found the same way:
+// atom n (Atoms[n]), prayer n (PrayerInfo[n]), building n (TowerInfo[n]), crop n (FarmCrop[n], Bean the magic bean), Land
+// Rank upgrade n (FarmRank[2][n]), sticker n (Research[9][n]), Ninja Knowledge upgrade n (NinjaUpg[n]), Jade Emporium
+// upgrade by the number in its own row (JadeUpg[n][3]), charm n (NjTrP<n>), summoning upgrade n (SummonUPG[n]) and the
+// stone of an essence colour (Summon[2][n], from 1).
+// World 1's and 2's, the same way: statue by its tier's letter and its place from 1 (none, G gold, O onyx, Z zenith:
 // StatueG4 is StatueLevels[3] in gold), bubble by its cauldron's letter (O, G, P, Y) and number, liquid n_x1 (from 1,
 // CauldronInfo[6][n - 1]), sigil n (CauldronP2W[4][2n]), post office box n (PostOffUpgradeInfo[n]), arcade upgrade n
 // (ArcadeShopInfo[n]) and the Trash Island's garbage and bottle (island 0_x1 and 1_x1: garbage's icon as an item is blank).
@@ -28,6 +39,32 @@ const FILES = {
     "breeding-upgrade": "PetUpg",
     chip: "ConsoleChip",
     jewel: "ConsoleJwl",
+    vault: "VaultUpg",
+    "event-shop": "EventShopBuy",
+    ballot: "VoteBon",
+    meritocracy: "MeritBon",
+    task: "Task",
+    class: "ClassIcons",
+    bubba: "Bubba",
+    poppy: "Roo",
+    grimoire: "GrimoireUpg",
+    bone: "Bone",
+    compass: "CompassUpg",
+    dust: "Dust",
+    tesseract: "ArcaneUpg",
+    tachyon: "Tach",
+    armory: "RAupg",
+    atom: "Atom",
+    prayer: "Prayer",
+    building: "ConTowerB",
+    crop: "FarmCrop",
+    "land-rank": "RankUpg",
+    sticker: "FarmStickerB",
+    "ninja-upgrade": "NjUpgI",
+    "jade-upgrade": "NjJupg",
+    charm: "NjTrP",
+    "summon-upgrade": "SumUpgIc",
+    essence: "SummC",
     statue: "Statue",
     bubble: "aUpgrades",
     liquid: "Liquid",
@@ -49,6 +86,8 @@ const PARTS = {
     "arcade-ball": (name) => BALLS.get(name),
     "main-bar": (letter) => [`UImain_${letter}`, 600, 4, 58],
 };
+// The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
+const FIRST_TILED_UPGRADE = 17;
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).
 const SKULL_FONT = 474;
@@ -100,9 +139,7 @@ const partPicture = (kind, name) => {
  * Something that stands in a town, from anywhere: the sprite's list of animations says which sheet of frames has that
  * name, and the sheets are loaded pictures like any other, so the town and its sprite needn't be loaded.
  */
-const townPicture = (name) => {
-    const spriteName = Object.keys(TOWN).find((key) => TOWN[key].split(" ").includes(name));
-    if (!spriteName) return null;
+const spritePicture = (spriteName, name, frame = 0) => {
     const data = gameContext["com.stencyl.Data"].get();
     const id = data.resourceNameLookup.h[`Sprite_${spriteName}`];
     if (id === undefined) return null;
@@ -114,11 +151,24 @@ const townPicture = (name) => {
         const animation = animations.getNextObject();
         if (animation.getName() !== name) continue;
         const sheet = filePicture(`assets/graphics/1x/sprite-${id}-${animation.getId()}.png`);
-        if (!sheet) return null;
-        return { ...sheet, width: sheet.width / animation.getAcross(), height: sheet.height / animation.getDown() };
+        const across = animation.getAcross();
+        const down = animation.getDown();
+        if (!sheet || frame >= across * down) return null;
+        const width = sheet.width / across;
+        const height = sheet.height / down;
+        return { ...sheet, x: (frame % across) * width, y: Math.floor(frame / across) * height, width, height };
     }
     return null;
 };
+
+/** One of TOWN's, as it stands there first. */
+const townPicture = (name) => {
+    const spriteName = Object.keys(TOWN).find((key) => TOWN[key].split(" ").includes(name));
+    return spriteName ? spritePicture(spriteName, name) : null;
+};
+
+/** Royal Statue n (RoyalG[0][n]) as it stands in its town: the game shows frame n of one animation for it. */
+const royalStatuePicture = (n) => (/^\d$/.test(n) ? spritePicture("Scenery3", "RGstat", Number(n)) : null);
 
 /**
  * A world's background or map as the game's own file (20 to 210 KB). Drawing it like the others would hold the game up
@@ -165,6 +215,23 @@ const dotPicture = (name) =>
         : null;
 
 /**
+ * Takes a painted-in tile out of a picture in the strip: in each row, whatever has about the colour of the row's left end
+ * (the web game's pictures are off by a few in every colour, seen in v146).
+ */
+const clearTile = (pen, { x, width, height }) => {
+    const pixels = pen.getImageData(x, 0, width, height);
+    const { data } = pixels;
+    const row = width * 4;
+    for (let start = 0; start < data.length; start += row) {
+        const tile = [...data.slice(start, start + 8)];
+        for (let at = start; at < start + row; at += 4)
+            if ([0, 4].some((t) => tile[t + 3] && [0, 1, 2].every((c) => Math.abs(data[at + c] - tile[t + c]) <= 8)))
+                data[at + 3] = 0;
+    }
+    pen.putImageData(pixels, x, 0);
+};
+
+/**
  * Pictures of one kind side by side in one PNG, read from the game's loaded pictures (checked 2026-12-21 at character
  * select), as a data URL with each name's place in it (null for a name the game has no picture of). Only a known kind,
  * and names its own files or font have: never a free path.
@@ -173,13 +240,13 @@ const dotPicture = (name) =>
  * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
  * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
  *
- * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town" or "background"
+ * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town", "royal-statue" or "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function getGamePictures(kind, names) {
     const known =
-        ["mob", "skull", "dot", "page", "town", "background"].includes(kind) ||
+        ["mob", "skull", "dot", "page", "town", "royal-statue", "background"].includes(kind) ||
         Object.prototype.hasOwnProperty.call(PARTS, kind) ||
         Object.prototype.hasOwnProperty.call(FILES, kind);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
@@ -192,6 +259,7 @@ export function getGamePictures(kind, names) {
             if (kind === "skull") return skullPicture(name);
             if (kind === "dot") return dotPicture(name);
             if (kind === "town") return townPicture(name);
+            if (kind === "royal-statue") return royalStatuePicture(name);
             if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
             if (kind in PARTS) return partPicture(kind, name);
             return filePicture(`assets/data/${FILES[kind]}${name}.png`);
@@ -209,6 +277,8 @@ export function getGamePictures(kind, names) {
             at += width;
             return { x: at - width, width, height };
         });
+        if (kind === "ninja-upgrade")
+            pictures.forEach((place, i) => place && Number(names[i]) >= FIRST_TILED_UPGRADE && clearTile(pen, place));
         return { png: strip.toDataURL("image/png"), pictures };
     } catch {
         // A disposed or tainted image (Steam's file:// page, if it ever taints one), or a font not loaded the way it

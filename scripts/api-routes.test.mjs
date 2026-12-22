@@ -408,6 +408,14 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     const get = (url) => request(router, "GET", url);
     const forty = Array.from({ length: 40 }, (_, i) => `A${i}`).join(",");
     const worldFour = ["meal", "spice", "egg", "breeding-upgrade", "chip", "jewel", "mob"];
+    const account = (
+        "vault event-shop ballot meritocracy task class bubba poppy grimoire bone compass dust tesseract tachyon " +
+        "armory royal-statue"
+    ).split(" ");
+    const worldsThreeAndSix =
+        "atom prayer building crop land-rank sticker ninja-upgrade jade-upgrade charm summon-upgrade essence".split(
+            " "
+        );
     const worldsOneAndTwo = "statue bubble liquid sigil post-box arcade island arcade-ball main-bar".split(" ");
     const answers = await Promise.all([
         get("/api/game/pictures?kind=card&names=A0,ZZ9"),
@@ -420,7 +428,9 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
         get("/api/game/pictures?kind=town&names=Postboy_Pablob"),
         get("/api/game/pictures?kind=background&names=6bg"),
         get("/api/game/pictures?kind=dot&names=here,townopen"),
-        ...[...worldFour, ...worldsOneAndTwo].map((kind) => get(`/api/game/pictures?kind=${kind}&names=3`)),
+        ...[...worldFour, ...account, ...worldsThreeAndSix, ...worldsOneAndTwo].map((kind) =>
+            get(`/api/game/pictures?kind=${kind}&names=3`)
+        ),
         get("/api/game/pictures?kind=card&names=Closed"),
         get("/api/game/pictures?kind=card&names=Old"),
         get(`/api/game/pictures?kind=card&names=A0,${forty}`), // 41 names
@@ -450,7 +460,11 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
         ["getGamePictures", "town", ["Postboy_Pablob"]],
         ["getGamePictures", "background", ["6bg"]],
         ["getGamePictures", "dot", ["here", "townopen"]],
-        ...[...worldFour, ...worldsOneAndTwo].map((kind) => ["getGamePictures", kind, ["3"]]),
+        ...[...worldFour, ...account, ...worldsThreeAndSix, ...worldsOneAndTwo].map((kind) => [
+            "getGamePictures",
+            kind,
+            ["3"],
+        ]),
         ["getGamePictures", "card", ["Closed"]],
         ["getGamePictures", "card", ["Old"]],
     ]);
