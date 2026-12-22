@@ -1,6 +1,6 @@
 // The default settings. Don't edit this file: it is generated (npm run config:generate) from the cheats in
 // src/cheats/cheats/ and from src/modules/config/coreSettings.js, and an update replaces it.
-// Put your own settings in config.custom.js; the WebUI saves them there.
+// Put your own settings in config.custom.js; the WebUI's Config page saves them there.
 
 exports.startupCheats = [];
 

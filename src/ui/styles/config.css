@@ -55,13 +55,6 @@
 .settings-group__head > .account-section__title {
     margin: 0;
 }
-.settings-group__note {
-    max-width: 24ch;
-    margin: 6px 0 0;
-    font-size: 0.9375rem;
-    line-height: 1.45;
-    color: var(--c-text-muted);
-}
 
 /* A row: the name and its line take the room, what it holds ends the line. */
 .account-row.settings-row {
@@ -200,44 +193,6 @@
     transform: rotate(180deg);
 }
 
-/* Starts by itself: its cheats, then Add a cheat, whose pick opens in place across the line. */
-.settings-startup > .settings-empty {
-    display: flex;
-    align-items: center;
-    min-height: 68px;
-    margin: 0;
-    padding: 0 var(--row-pad);
-    font-size: 1.0625rem;
-    color: var(--c-text-muted);
-}
-.settings-startup > .settings-empty[hidden] {
-    display: none;
-}
-.settings-add {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 14px;
-    padding: 4px var(--row-pad) 8px;
-}
-.settings-add .settings-add__list {
-    flex: 1 0 100%;
-}
-.settings-add__failed {
-    margin: 0;
-    font-size: 0.9375rem;
-    color: var(--c-danger-soft-text);
-}
-.settings-add__list .pick-in-place__option-label,
-.settings-add__list .pick-in-place__option-note {
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-.settings-add__list .pick-in-place__option {
-    padding-top: 5px;
-    padding-bottom: 5px;
-}
-
 /* A phone: the group's name over its rows; a pick or a text goes under its name. */
 @media (max-width: 760px) {
     .settings-page.tabbed-list.no-tabs > .tabbed-list__body.tabbed-list__body {
@@ -250,10 +205,6 @@
     .settings-group__head {
         padding-top: 8px;
         padding-bottom: 4px;
-    }
-    .settings-group__note {
-        max-width: none;
-        margin-top: 3px;
     }
     .account-row.settings-row {
         flex-wrap: nowrap;

@@ -1,12 +1,15 @@
-// Home's two lists and the pins on every cheat row. Each cheat shows once: Pinned holds the pins, Active every other
-// cheat that is on, then the Autostart ones that are off. A pin and an Autostart press are saved in the config file and
-// read back, each part is A to Z by command, a row that loses its reason to be where it is stays until the pointer
-// leaves, and a failed save is said on its row.
+// Home's two lists and the pins on every cheat row. Each cheat shows once: Pinned holds the pins, On every other cheat
+// that is on, but no automation (they have their own list, home-automations.test.mjs). A pin is saved in the config file
+// and read back, each list is A to Z by command, a row that loses its reason to be where it is stays until the pointer
+// leaves, and a failed save is said on its row. Autostart on the rows: autostart.test.mjs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
+// Home reads the running automations every few seconds; that timer mustn't keep the test's process alive.
+const setIntervalReal = globalThis.setInterval;
+globalThis.setInterval = (...args) => setIntervalReal(...args).unref();
 const { router } = await createFakeApi();
 // The next `failSaves` file saves fail, as a locked config.custom.js does; the rest save as the server does.
 let failSaves = 0;
@@ -38,8 +41,8 @@ globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
 const { fetchConfig, saveConfigPart } = await importRepo("src/ui/services/api.js");
 const { isPinned, setPinned, takePins } = await importRepo("src/ui/menu/pins.js");
-const { CheatRow, PIN_FAILED } = await importRepo("src/ui/components/SystemCheats.js");
-const { HomeLists, AUTOSTART_FAILED } = await importRepo("src/ui/components/HomeLists.js");
+const { CheatRow, PIN_FAILED, useCheatsConfig } = await importRepo("src/ui/components/SystemCheats.js");
+const { HomeLists } = await importRepo("src/ui/components/HomeLists.js");
 await store.loadCheats();
 await store.loadCheatStates();
 
@@ -55,19 +58,13 @@ const reset = async () => {
     takePins(await fetchConfig());
 };
 
-const home = HomeLists();
-const listOf = (id) => find(home, (node) => node.attributes?.id === id)[0];
-const active = listOf("home-active");
-const pinned = listOf("home-pinned");
+const cheats = useCheatsConfig();
+await cheats.load();
+const resting = van.state(true); // no pointer on Home
+const [pinned, active] = HomeLists(cheats, resting);
 const listed = (list) =>
     find(list, (node) => node.attributes?.["data-cheat"]).map((row) => row.attributes["data-cheat"]);
-/** Each part of a list (Active: on, then "Autostart, off now") with the cheats it shows. */
-const partsOf = (list) => find(list, (node) => /home-list__part/.test(classOf(node))).map(listed);
 const rowIn = (list, cheat) => find(list, (node) => node.attributes?.["data-cheat"] === cheat)[0];
-const autoOf = (cheat) => find(rowIn(active, cheat), (node) => /my-auto/.test(classOf(node)))[0];
-const isAuto = (cheat) => /\bchecked\b/.test(classOf(autoOf(cheat)));
-const boxOf = (cheat) => rowIn(active, cheat) && find(autoOf(cheat), (node) => node.attributes?.type === "checkbox")[0];
-const tick = (cheat, on) => boxOf(cheat).listeners.change({ target: { checked: on } });
 const pinOf = (cheat) => find(rowIn(pinned, cheat), (node) => /cheat-pin/.test(classOf(node)))[0];
 const pinShows = (cheat) => pinOf(cheat).attributes["aria-pressed"];
 const press = (node) => node.listeners.click({ currentTarget: node });
@@ -77,9 +74,16 @@ const countOf = (list) => text(find(list, (node) => /system-cheats__count/.test(
 // On in the fake game: godlike crit, godlike reach, w1 companion, wide attire. Off: godlike food, w1 anvil.
 const ON = "godlike crit";
 const OFF = "godlike food";
-// Home reads the startup cheats again when the player moves on.
-let moves = 0;
-const moveOn = () => (store.app.menuPage = `again ${++moves}`);
+const states = store.data.activeCheatStates;
+/** `cheats` ("w1 anvil") turned on in the game too, by the game or another window. */
+const turnOn = (...commands) => {
+    const next = { ...states };
+    for (const command of commands) {
+        const [group, name] = command.split(" ");
+        next[group] = { ...next[group], [name]: true };
+    }
+    store.data.activeCheatStates = next;
+};
 
 test("a pin is saved in the config file, read back, and an unpin takes it out", async () => {
     await reset();
@@ -93,160 +97,115 @@ test("a pin is saved in the config file, read back, and an unpin takes it out", 
     assert.equal(isPinned(OFF), false);
 });
 
-test("each cheat shows once: Pinned its pins, Active the rest that are on, then the Autostart ones that are off", async () => {
+test("each cheat shows once: Pinned its pins, On the rest that are on, without the automations", async () => {
     await reset();
-    await saveConfigPart(() => ({ startupCheats: ["w1 anvil", ON, "godlike reach"] }));
-    await setPinned(OFF, true);
-    await setPinned(ON, true);
-    moveOn();
-    await until(() => listed(active).includes("w1 anvil"), "the autostart cheat that is off");
-    await until(() => !listed(active).includes(ON), "the pinned cheat to leave Active");
-    assert.deepEqual(partsOf(active), [["godlike reach", "w1 companion", "wide attire"], ["w1 anvil"]]);
-    assert.match(text(active), /Autostart, off now/);
-    assert.equal(countOf(active), "3 on", "the cheats on in Active, the pinned one left out");
-    assert.deepEqual(listed(pinned), [ON, OFF], "on or off, by command");
-    assert.match(classOf(rowIn(active, "w1 anvil")), /is-off/, "off, its name steps back");
-    assert.equal(isAuto("w1 anvil"), true);
-    assert.equal(isAuto("w1 companion"), false);
-    assert.equal(emptyOf(pinned).attributes.hidden, true);
+    try {
+        turnOn("automation shops");
+        assert.ok(store.getActiveCheats().includes("automation shops"), "on in the game");
+        await setPinned(OFF, true);
+        await setPinned(ON, true);
+        await until(() => !listed(active).includes(ON), "the pinned cheat to leave On");
+        assert.deepEqual(listed(active), ["godlike reach", "w1 companion", "wide attire"]);
+        assert.equal(countOf(active), "3 on", "the cheats in On, the pinned one left out");
+        assert.deepEqual(listed(pinned), [ON, OFF], "on or off, by command");
+        assert.match(classOf(rowIn(pinned, OFF)), /is-off/, "off, its picture steps back");
+        assert.doesNotMatch(classOf(rowIn(pinned, ON)), /is-off/);
+        assert.equal(emptyOf(pinned).attributes.hidden, true);
+    } finally {
+        store.data.activeCheatStates = states;
+    }
 });
 
-test("each part is A to Z by command, not by name", async () => {
+test("a pinned command the list has only by its values keeps its danger", async () => {
+    await reset();
+    await setPinned("class", true);
+    await until(() => rowIn(pinned, "class"), "its row");
+    const row = rowIn(pinned, "class");
+    assert.equal(find(row, (n) => /\bauto-start\b/.test(classOf(n)))[0].attributes.hidden, true, "no Autostart");
+    assert.equal(find(row, (n) => /\bbtn-danger\b/.test(classOf(n))).length, 1, "its Run asks first");
+});
+
+test("an empty On says why: nothing on, only pinned ones on, or no game", async () => {
+    await reset();
+    const says = () =>
+        emptyOf(active).attributes.hidden ? "" : text(find(emptyOf(active), (n) => n.nodeName === "p")[0]);
+    const connected = store.app.heartbeat;
+    try {
+        store.app.heartbeat = true;
+        await setPinned(ON, true);
+        store.data.activeCheatStates = { godlike: { crit: true } };
+        await until(() => says() === "No other cheat is on.", "the one that is on, pinned");
+        store.data.activeCheatStates = {};
+        await until(() => says() === "No cheat is on.", "none on");
+        store.app.heartbeat = false;
+        await until(() => says() === "Not connected to the game.", "no game");
+    } finally {
+        store.app.heartbeat = connected;
+        store.data.activeCheatStates = states;
+    }
+});
+
+test("each list is A to Z by command, not by name", async () => {
     await reset();
     for (const cheat of ["w1 anvil", OFF, "multiply damage", "w4 chips"]) await setPinned(cheat, true);
     await until(() => listed(pinned).includes("w4 chips"), "the pins to arrive");
     assert.deepEqual(listed(pinned), [OFF, "multiply damage", "w1 anvil", "w4 chips"]);
-    for (const part of partsOf(active))
-        assert.deepEqual(
-            part,
-            [...part].sort((a, b) => a.localeCompare(b))
-        );
+    const on = listed(active);
+    assert.deepEqual(
+        on,
+        [...on].sort((a, b) => a.localeCompare(b))
+    );
 });
 
-test("unpinned, a cheat stays in Pinned while the pointer is there, then shows in Active, as it is on", async () => {
+test("unpinned, a cheat stays in Pinned while the pointer is on Home, then shows in On", async () => {
     await reset();
     await setPinned(ON, true);
     await until(() => listed(pinned).includes(ON) && !listed(active).includes(ON), "the pin to arrive");
 
-    pinned.listeners.pointerenter();
+    resting.val = false;
     press(pinOf(ON));
     await until(() => pinShows(ON) === "false", "the pin to show it unpinned");
     await until(async () => !(await file()).pins.length, "the unpin to be saved");
     assert.ok(listed(pinned).includes(ON), "nothing moves under the player's hand");
     assert.ok(!listed(active).includes(ON), "and it shows once");
 
-    pinned.listeners.pointerleave();
+    resting.val = true;
     await until(() => !listed(pinned).includes(ON), "the row to leave Pinned");
-    await until(() => listed(active).includes(ON), "Active to list it");
+    await until(() => listed(active).includes(ON), "On to list it");
     assert.equal(emptyOf(pinned).attributes.hidden, false, "Pinned says it is empty");
     assert.match(text(emptyOf(pinned)), /Nothing pinned yet\./);
 });
 
-// #344: a row with keyboard focus moved to another part when its cheat was turned on elsewhere, and the focus dropped.
-test("a row with keyboard focus keeps its part when its cheat turns on elsewhere, until focus leaves the list", async () => {
+// #344: a row with keyboard focus left its list when its cheat was turned off elsewhere, and the focus dropped.
+test("a row with keyboard focus stays when its cheat turns off elsewhere, until focus leaves the list", async () => {
     await reset();
-    await saveConfigPart(() => ({ startupCheats: [OFF] }));
-    moveOn();
-    await until(() => partsOf(active)[1]?.includes(OFF), "the off cheat that autostarts, under its line");
-    // Tabbed onto a control in the row (no pointer in the list).
-    active.listeners.focusin({ target: { closest: () => ({ dataset: { cheat: OFF } }) } });
-    const states = store.data.activeCheatStates;
     try {
+        turnOn(OFF);
+        await until(() => listed(active).includes(OFF), "the cheat that is on");
+        const row = rowIn(active, OFF);
+        // Tabbed onto a control in the row (no pointer in the list).
+        active.listeners.focusin({ target: { closest: () => ({ dataset: { cheat: OFF } }) } });
         const before = countOf(active);
-        store.data.activeCheatStates = { ...states, godlike: { ...states.godlike, food: true } };
-        await until(() => countOf(active) !== before, "Active's count to see it on");
-        assert.deepEqual(partsOf(active)[1], [OFF], "it stays under its line while it has focus");
+        store.data.activeCheatStates = states;
+        await until(() => countOf(active) !== before, "the count to see it off");
+        assert.equal(rowIn(active, OFF), row, "the same row, in its place while it has focus");
         // Tabbed out of the list.
         active.matches = () => false;
         globalThis.document.hasFocus = () => true;
         active.listeners.focusout({ relatedTarget: null });
-        await until(() => partsOf(active)[0].includes(OFF), "the row to move up once focus left");
+        await until(() => !listed(active).includes(OFF), "the row to go once focus left");
     } finally {
         store.data.activeCheatStates = states;
         delete active.matches;
         delete globalThis.document.hasFocus;
     }
-});
-
-// CodeRabbit on #413: focus that enters a row while Active waits (stacked, the pointer in Pinned) keeps the part the
-// row shows, not its cheat's part now.
-test("a row focused while Active waits keeps the part it shows once the wait ends", async () => {
-    await reset();
-    await saveConfigPart(() => ({ startupCheats: [OFF] }));
-    moveOn();
-    await until(() => partsOf(active)[1]?.includes(OFF), "the off cheat that autostarts, under its line");
-    const states = store.data.activeCheatStates;
-    active.offsetTop = 0;
-    pinned.offsetTop = 400;
-    try {
-        pinned.listeners.pointerenter();
-        // Turned on elsewhere while Active waits, with another cheat whose arrival shows when Active places again.
-        store.data.activeCheatStates = {
-            ...states,
-            godlike: { ...states.godlike, food: true },
-            w1: { ...states.w1, anvil: true },
-        };
-        assert.deepEqual(partsOf(active)[1], [OFF], "held while the pointer is in Pinned");
-        active.listeners.focusin({ target: { closest: () => ({ dataset: { cheat: OFF } }) } });
-        pinned.listeners.pointerleave();
-        await until(() => partsOf(active)[0].includes("w1 anvil"), "Active to place its rows again");
-        assert.deepEqual(partsOf(active)[1], [OFF], "the focused row stays where it was shown");
-        active.matches = () => false;
-        globalThis.document.hasFocus = () => true;
-        active.listeners.focusout({ relatedTarget: null });
-        await until(() => partsOf(active)[0].includes(OFF), "the row to move up once focus left");
-    } finally {
-        store.data.activeCheatStates = states;
-        delete active.matches;
-        delete globalThis.document.hasFocus;
-        delete active.offsetTop;
-        delete pinned.offsetTop;
-    }
-});
-
-test("Autostart saves the startup cheats, on and then off; an off cheat then leaves Active once the pointer does", async () => {
-    await reset();
-    moveOn();
-    await until(() => boxOf(ON) && boxOf(ON).attributes.disabled === false, "the startup cheats to be read");
-    tick(ON, true);
-    await until(() => isAuto(ON), "the box to show it on");
-    await until(async () => (await file()).startup.includes(ON), "the startup cheats to be saved");
-
-    tick(ON, false);
-    await until(async () => !(await file()).startup.length, "it to be taken out");
-    await until(() => !isAuto(ON), "the box to show it off");
-
-    await saveConfigPart(() => ({ startupCheats: [OFF] }));
-    moveOn();
-    await until(() => partsOf(active)[1]?.includes(OFF), "the off cheat that autostarts, under its line");
-    active.listeners.pointerenter();
-    tick(OFF, false);
-    await until(async () => !(await file()).startup.length, "its autostart to be taken out");
-    assert.ok(listed(active).includes(OFF), "nothing moves under the player's hand");
-    active.listeners.pointerleave();
-    await until(() => !listed(active).includes(OFF), "the row to leave");
-});
-
-test("an Autostart save that fails is said on its row, shows the file's state, and a retry that saves clears it", async () => {
-    await reset();
-    moveOn();
-    await until(() => boxOf(ON) && boxOf(ON).attributes.disabled === false, "the startup cheats to be read");
-    failSaves = 1;
-    tick(ON, true);
-    await until(() => said(active, ON) === AUTOSTART_FAILED, "the failure on the row");
-    await until(() => !isAuto(ON), "back to what the file holds");
-    assert.deepEqual((await file()).startup, []);
-
-    tick(ON, true);
-    await until(() => isAuto(ON) && said(active, ON) === "", "the retry");
-    assert.deepEqual((await file()).startup, [ON]);
 });
 
 test("an unpin whose save fails goes back to the file's state and says so on its row; a retry that saves clears it", async () => {
     await reset();
     await setPinned(OFF, true);
     await until(() => listed(pinned).includes(OFF), "the pinned cheat");
-    pinned.listeners.pointerenter();
+    resting.val = false;
     failSaves = 1;
     press(pinOf(OFF));
     await until(() => said(pinned, OFF) === PIN_FAILED, "the failure on the row");
@@ -256,7 +215,7 @@ test("an unpin whose save fails goes back to the file's state and says so on its
     press(pinOf(OFF));
     await until(() => pinShows(OFF) === "false" && said(pinned, OFF) === "", "the retry to save and clear it");
     assert.deepEqual((await file()).pins, []);
-    pinned.listeners.pointerleave();
+    resting.val = true;
 });
 
 test("a pin that can't be saved or read back goes back to what the file last said", async () => {
@@ -285,7 +244,7 @@ test("quick presses on a pinned row's pin end as the last press, in the file and
     await until(() => saves === before + 3, "all three saves");
     await until(() => pin.attributes["aria-pressed"] === "false", "the pin to settle");
     assert.deepEqual((await file()).pins, [], "the file ends as the last press");
-    pinned.listeners.pointerleave();
+    resting.val = true;
 });
 
 test("Pin a cheat searches every cheat that isn't pinned, and a pick pins it; a pin that can't be saved says so", async () => {
@@ -316,28 +275,6 @@ test("Pin a cheat searches every cheat that isn't pinned, and a pick pins it; a 
     assert.deepEqual((await file()).pins.sort(), [ON, OFF].sort());
     // The pick gave focus back to Pin a cheat; the next test starts with nothing focused.
     globalThis.document.activeElement = null;
-});
-
-test("stacked, Active waits while the pointer is in Pinned, so a cheat turned on elsewhere doesn't move Pinned", async () => {
-    await reset();
-    await setPinned("w1 anvil", true);
-    await until(() => listed(pinned).includes("w1 anvil"), "the pinned cheat");
-    // Stacked: Active's top above Pinned's.
-    active.offsetTop = 0;
-    pinned.offsetTop = 400;
-    pinned.listeners.pointerenter();
-    const before = listed(active);
-    const states = store.data.activeCheatStates;
-    store.data.activeCheatStates = { ...states, godlike: { ...states.godlike, food: true } };
-    assert.ok(store.getActiveCheats().includes(OFF), "on in the game");
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.deepEqual(listed(active), before, "Active held");
-
-    pinned.listeners.pointerleave();
-    await until(() => listed(active).includes(OFF), "Active to list it once the pointer left Pinned");
-    store.data.activeCheatStates = states;
-    delete active.offsetTop;
-    delete pinned.offsetTop;
 });
 
 test("a new read of the config keeps a cheat's settings rows, so a focused field stays, and shows the new number", async () => {
@@ -376,12 +313,12 @@ test("a page's cheat row pins from its own pin, and a failed pin is said on that
     await until(() => listed(pinned).includes(OFF), "Home's Pinned list to list it");
 });
 
-test("a read of the settings that fails is said at the top of Active, and Try again reads them again", async () => {
+test("a read of the settings that fails is said at the top of Pinned, and Try again reads them again", async () => {
     await reset();
-    const line = find(active, (node) => /system-cheats__failed/.test(classOf(node)))[0];
+    const line = find(pinned, (node) => /system-cheats__failed/.test(classOf(node)))[0];
     failReads = 1;
-    moveOn();
-    await until(() => line.attributes.hidden === false, "the failure at the top of Active");
+    await cheats.load();
+    await until(() => line.attributes.hidden === false, "the failure at the top of Pinned");
     assert.match(text(line), /Couldn't read the settings\./);
     press(find(line, (node) => node.attributes?.type === "button")[0]);
     await until(() => line.attributes.hidden === true, "the read again to clear it");
@@ -392,11 +329,44 @@ test("an unpin that fails after the pointer left keeps its row, and the failure 
     await setPinned(OFF, true);
     await until(() => listed(pinned).includes(OFF), "the pinned cheat");
     const row = rowIn(pinned, OFF);
-    pinned.listeners.pointerenter();
+    resting.val = false;
     failSaves = 1;
     press(pinOf(OFF));
-    pinned.listeners.pointerleave(); // gone before the save answers
+    resting.val = true; // gone before the save answers
     await until(() => said(pinned, OFF) === PIN_FAILED, "the failure on the row");
     assert.equal(rowIn(pinned, OFF), row, "the same row, not a new one");
     assert.equal(pinShows(OFF), "true", "still pinned, as the file says");
+});
+
+test("the save line shows only while the save has problems, never under the pointer, and Fix opens Support", async () => {
+    let problems = [];
+    router.routes.GET.set("/api/account-check", (req, res) => res.json({ check: { problems } }));
+    const { Home } = await importRepo("src/ui/components/views/Home.js");
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const connected = store.app.heartbeat;
+    store.app.heartbeat = true;
+    store.app.activeTab = VIEWS.HOME.id;
+    const page = Home();
+    const line = find(page, (node) => /home-save/.test(classOf(node)))[0];
+    const lists = find(page, (node) => classOf(node) === "home-lists")[0];
+    const shown = () => (line.attributes.hidden ? "" : text(line));
+    const news = () => (store.app.saveBroken = !store.app.saveBroken);
+    assert.equal(shown(), "");
+    problems = [{}, {}];
+    lists.listeners.pointerenter();
+    news();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(shown(), "", "nothing moves under the pointer");
+    lists.listeners.pointerleave();
+    await until(() => shown() === "Your save has 2 problemsFix", "the line");
+    problems = [{}];
+    news();
+    await until(() => shown() === "Your save has 1 problemFix", "one problem");
+    press(find(line, (node) => node.nodeName === "button")[0]);
+    assert.equal(store.app.activeTab, VIEWS.SUPPORT.id);
+    store.app.activeTab = VIEWS.HOME.id;
+    problems = [];
+    news();
+    await until(() => shown() === "", "gone once fixed");
+    store.app.heartbeat = connected;
 });

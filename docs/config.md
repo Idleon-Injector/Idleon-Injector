@@ -19,7 +19,7 @@ Raw settings and are saved with the next save.
 If `config.custom.js` has an error, the injector says where, runs with the defaults, and keeps the broken file as
 `config.custom.broken-<date and time>.js` when you next save from the WebUI.
 
-Use Startup Cheats for commands you want to run on startup. Check command descriptions before making
+Turn on Autostart at a cheat to run it on startup (`startupCheats` in the file). Check command descriptions before making
 an action automatic.
 
 ## Safety

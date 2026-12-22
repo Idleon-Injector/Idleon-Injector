@@ -1,6 +1,6 @@
 /**
  * History › Config history: each settings change, newest first, like History › Changes. A line says the change in the
- * menu's words ("Pets: Pets+ on for 10 pets", "Startup: Pets+ turned on"), with Undo (Undo all for several settings)
+ * menu's words ("Pets: Pets+ on for 10 pets", "Autostart: Pets+ turned on"), with Undo (Undo all for several settings)
  * at its end; it opens in place to each setting, old → new, each with its own Undo. Saves less than 5 minutes apart are
  * one change. An undo puts the old values back through the settings save, so the game gets them, and a startup cheat
  * turned back is turned on or off in the game too; it is a change of its own ("Undo of 17:12"), so it can be undone.
@@ -47,9 +47,9 @@ const cheatLabel = (command) =>
     pageRowOf(command)?.label ??
     (PAGE_RUNS[command] ? `${PAGE_RUNS[command]} cheat` : command);
 
-/** Where a setting is in the menu, as a line starts with it: "Startup", "Settings", "Fountain", "Pets", "Stamps". */
+/** Where a setting is in the menu, as a line starts with it: "Autostart", "Settings", "Fountain", "Pets", "Stamps". */
 const placeOf = (keys) => {
-    if (keys[0] === "startupCheats") return "Startup";
+    if (keys[0] === "startupCheats") return "Autostart";
     if (keys[1] === "pinnedCheats") return "Home";
     const key = keys.join(".");
     if (keys[0] === "injectorConfig" || placeOfSetting(key)?.settings) return "Settings";
@@ -192,7 +192,7 @@ const titleOf = (line) =>
               : `Undo of ${when(timeOfId(line.label.of))}`
           : sentence(line.entries[0]);
 
-/** Under a line's name: the rest of its change ("Startup: Pets+ turned on · 2 more"). */
+/** Under a line's name: the rest of its change ("Autostart: Pets+ turned on · 2 more"). */
 const underOf = (line) => {
     if (line.id === BEFORE_3)
         return line.entries.length

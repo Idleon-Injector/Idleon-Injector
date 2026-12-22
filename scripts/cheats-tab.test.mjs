@@ -177,7 +177,7 @@ test("a setting picked from search opens its cheat's strength under the row", as
     assert.match(text(setting()), /Respawn/);
 });
 
-test("an older config read that ends last changes nothing: no old failure over the settings", async (t) => {
+test("config reads take turns, and an older one that fails says nothing once a newer one was asked for", async (t) => {
     const { VIEWS } = await importRepo("src/ui/state/constants.js");
     const realFetch = globalThis.fetch;
     const answers = [];
@@ -198,13 +198,14 @@ test("an older config read that ends last changes nothing: no old failure over t
     again.listeners.click({ currentTarget: again });
     await until(() => answers.length === 1, "the first read");
     again.listeners.click({ currentTarget: again });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(answers.length, 1, "Try again's read waits: the file is read after every save asked for before it");
+    answers[0].reject(new TypeError("down"));
     await until(() => answers.length === 2, "Try again's read");
+    assert.equal(notice().attributes.hidden, true, "the older failure isn't said");
     answers[1].resolve(await realFetch("/api/config"));
     await until(() => view.querySelectorAll(".row-opener").length > 0, "the newer read's settings");
-    answers[0].reject(new TypeError("down"));
-    // A refused fetch settles in promise steps only, so one turn of the event loop lets the older read finish.
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(notice().attributes.hidden, true, "the older failure isn't said");
+    assert.equal(notice().attributes.hidden, true);
 });
 
 test("the settings notice waits for the cheat list: without it, only the list's own message shows", async (t) => {

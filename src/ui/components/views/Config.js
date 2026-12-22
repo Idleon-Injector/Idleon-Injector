@@ -14,19 +14,14 @@ import { revealFound } from "../../utils/index.js";
 import { Icons } from "../../assets/icons.js";
 import { Loader } from "../Loader.js";
 import { SettingRow } from "../config/SettingRow.js";
-import { StartupCheats } from "../config/StartupCheats.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 
-const { button, div, h3, p, section, span } = van.tags;
+const { button, div, h3, section, span } = van.tags;
 
-const Group = (title, note, ...rows) =>
+const Group = (title, ...rows) =>
     section(
         { class: "account-section settings-group" },
-        div(
-            { class: "settings-group__head" },
-            h3({ class: "account-section__title" }, title),
-            note ? p({ class: "settings-group__note" }, note) : null
-        ),
+        div({ class: "settings-group__head" }, h3({ class: "account-section__title" }, title)),
         div({ class: "settings-group__rows" }, ...rows)
     );
 
@@ -109,19 +104,17 @@ export const Config = () => {
     };
 
     const build = () => {
-        const startup = StartupCheats(config);
         const more = van.state(false);
         const moreShown = () => more.val || isSearching();
         const behindMore = div(
             { class: "settings-more__groups", hidden: () => !moreShown() },
             Group(
                 "In the browser",
-                "",
                 Own("webUrl"),
                 Own("browserPath", { placeholder: "Found by itself" }),
                 Own("browserUserDataDir", { placeholder: "The injector's own" })
             ),
-            Group("This menu", "", Own("webPort", { note: "Change it if another program uses it." }), Own("logLevel"))
+            Group("This menu", Own("webPort", { note: "Change it if another program uses it." }), Own("logLevel"))
         );
         const page = div(
             { class: "tabbed-list no-tabs settings-page" },
@@ -129,19 +122,12 @@ export const Config = () => {
                 { class: "tabbed-list__body" },
                 Group(
                     "The game",
-                    "",
                     Own("target"),
                     Switch("ingameUI", "A tab at the edge of the game opens this menu."),
                     Switch("unban", "It can't stop every kind of ban."),
                     Switch("steamachieve", "Off: nothing new unlocks on Steam.")
                 ),
-                Group("Phone", "", Own("webUiOnNetwork", { note: phoneNote })),
-                Group(
-                    "Starts by itself",
-                    "These turn on each time the game starts.",
-                    startup.content,
-                    div({ class: "settings-add" }, ...startup.tools(), startup.failed)
-                ),
+                Group("Phone", Own("webUiOnNetwork", { note: phoneNote })),
                 div(
                     { class: "settings-more" },
                     button(

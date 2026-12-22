@@ -428,7 +428,7 @@ export const searchEntries = (tree) => {
     out.push({
         label: "Home",
         where: "",
-        words: ["My cheats", "Pinned", "Autostart", "Running cheats"],
+        words: ["My cheats", "Pinned", "Autostart", "Startup cheats", "Running cheats"],
         target: { view: "HOME" },
     });
     return out;
@@ -461,16 +461,9 @@ export const injectorLabel = (key, description) => {
     return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-/** What stands on the Settings page: the injector's own settings, and the cheats that start by themselves. */
+/** What stands on the Settings page: the injector's own settings. */
 const settingsPageEntries = () => {
-    const out = [
-        {
-            label: "Starts by itself",
-            where: "Settings",
-            words: ["Startup", "Startup cheats", "Autostart", "Run at start"],
-            target: { view: "CONFIG", page: "settings", part: "Starts by itself" },
-        },
-    ];
+    const out = [];
     for (const [key, description] of Object.entries(configDescriptions)) {
         if (!placeOfSetting(key)?.settings) continue;
         const name = key.split(".").pop();

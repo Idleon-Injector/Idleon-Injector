@@ -44,6 +44,7 @@ defineCheat({
         scratch: {
             speed: {
                 default: 5,
+                short: "Scratch speed",
                 description:
                     "Event scratch card: how many times shorter the waits before and after each card are, 1 (the game's own) to 20",
             },

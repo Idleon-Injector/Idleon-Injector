@@ -9,30 +9,41 @@
  * per cheat with its short label first and its command small under it (`RowTitles`), the one on/off switch
  * (`StateSwitch`). The arrow on a cheat's name opens how strong it is (Strength.js) in the list's place, the way the
  * menu on the left opens a world: "‹ Gaming boosts". A switch runs the cheat the way the Cheats area does
- * (`store.executeCheat`), so it is on until the injector restarts; a cheat turned on here arrives in Home's Active list,
- * whose autostart keeps it on at every start. A command (a reset, an unlock) gets a Run
- * button instead, with a field when it takes a value.
+ * (`store.executeCheat`), so it is on until the injector restarts; the row's Autostart turns it on at every start. A
+ * command (a reset, an unlock) gets a Run button instead, with a field when it takes a value.
  */
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
-import { fetchConfig } from "../services/api.js";
+import { fetchConfig, inConfigTurn } from "../services/api.js";
+import { hasPicture } from "../services/pagePictures.js";
 import { hasStrength } from "../config/strengthWords.js";
 import { cheatsOfPage } from "../menu/pageCheats.js";
-import { cheatOf } from "../menu/cheatIndex.js";
-import { VALUE_COMMANDS } from "../menu/valueCommands.js";
+import { cheatOf, entriesOf } from "../menu/cheatIndex.js";
+import { VALUE_COMMANDS, valuesOf } from "../menu/valueCommands.js";
 import { ValueFields, notANumber, withArticle } from "./ValueFields.js";
 import { whenShown } from "../menu/menuModel.js";
 import { searchHits } from "../menu/pageSearch.js";
 import { revealFound } from "../utils/index.js";
 import { Icons } from "../assets/icons.js";
-import { AccountRow, RowTitles } from "./views/account/components/AccountRow.js";
+import { AccountRow, RowMore, RowTitles } from "./views/account/components/AccountRow.js";
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
 import { Strength } from "./Strength.js";
+import { joinClasses } from "./views/account/accountShared.js";
 import { Said, clickAgain, plainReason, replay, useSaid } from "./inPlace.js";
+import { PagePicture } from "./PagePicture.js";
 import { withTooltip } from "./Tooltip.js";
-import { isPinned, setPinned } from "../menu/pins.js";
+import { isPinned, setPinned, takePins } from "../menu/pins.js";
+import {
+    autostarts,
+    setAutostart,
+    startsOf,
+    startsWithGroup,
+    startup,
+    startValueOf,
+    takeStartup,
+} from "../menu/autostart.js";
 
 const { aside, button, div, input, span } = van.tags;
 
@@ -62,7 +73,8 @@ export const PIN_FAILED = "Couldn't save the pin. Try again.";
 /**
  * The pin that keeps a cheat in Home's Pinned list (menu/pins.js). It rests hidden in its own room before the controls
  * (nothing moves when it shows), shows while the row is pointed at or the pin has keyboard focus, and stays once pinned.
- * A save that fails is said on the row (`say`). `onPin` hears a press and its save (Home's Pinned keeps the row in place until the save answers).
+ * On a touch screen it waits behind the row's "…", with its word (`data-word`). A save that fails is said on the row
+ * (`say`). `onPin` hears a press and its save (Home's Pinned keeps the row in place until the save answers).
  */
 const PinButton = (command, label, { said, say, clear }, onPin) =>
     withTooltip(
@@ -72,6 +84,7 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
                 class: () => `cheat-pin${isPinned(command) ? " is-pinned" : ""}`,
                 "aria-pressed": () => String(isPinned(command)),
                 "aria-label": `Pin ${label} to Home`,
+                "data-word": () => (isPinned(command) ? "Pinned" : "Pin"),
                 onclick: () => {
                     const saved = setPinned(command, !isPinned(command)).then(
                         () => said.val?.text === PIN_FAILED && clear(),
@@ -85,53 +98,117 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
         () => (isPinned(command) ? "Unpin" : "Pin to Home")
     );
 
+/** What Autostart says on its row when its save fails; the next one that saves takes it away. */
+export const AUTOSTART_FAILED = "Couldn't save. Try again.";
+
+/**
+ * Autostart: whether the cheat turns on by itself when the injector starts (menu/autostart.js), a box with a tick and
+ * the word. It shows like the pin, in room of its own; one that starts by itself but is off now stays in sight. `asked`
+ * gives what a press of the cheat would run now ("multiply damage 3"), or why it can't yet, which `refuse` says. A
+ * command that takes its value from a list can start with several: it is about the one in the fields, once they're filled.
+ */
+const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked, refuse }) => {
+    // An entry's value by the name its field takes ("Lucky Whisker 5").
+    const valueIn = (action) => {
+        const value = action.slice(cheat.length + 1);
+        const known = valuesOf(cheat, entriesOf(store.data.cheats, cheat)).find(({ code }) =>
+            `${value} `.startsWith(`${code} `)
+        );
+        return known ? value.replace(known.code, () => known.name) : value;
+    };
+    const many = Boolean(VALUE_COMMANDS[cheat]);
+    const isAuto = () => {
+        const { action } = many ? asked() : {};
+        return action ? startsOf(cheat).includes(action) : autostarts(cheat);
+    };
+    // What it last started with: off and on again, with nothing typed, starts it the same.
+    let kept = "";
+    const press = (e) => {
+        const next = !isAuto();
+        const starts = startsOf(cheat);
+        const { action: typed, empty, ...refusal } = asked();
+        let action = typed;
+        if (!next && (empty || !many)) {
+            if (many && starts.length > 1)
+                return refuse({ ...refusal, reason: `Which one? ${starts.map(valueIn).join(", ")}` });
+            action = starts[0];
+        } else if (empty) action = kept;
+        if (!action) return refuse(refusal);
+        if (!next) kept = action;
+        setAutostart(cheat, next, action).then(
+            () => said.val?.text === AUTOSTART_FAILED && clear(),
+            () => say("failed", AUTOSTART_FAILED)
+        );
+        // A dangerous cheat's goes once it's out of the list: from the keyboard, focus stays on the row.
+        if (dangerous && !next && e.detail === 0)
+            e.currentTarget.closest("[data-cheat]").querySelector("[role=switch], .system-cheats__run")?.focus();
+    };
+    return button(
+        {
+            type: "button",
+            class: () => `auto-start${isAuto() ? " is-auto" : ""}`,
+            "aria-pressed": () => String(isAuto()),
+            "aria-label": `Autostart ${label}`,
+            // Started through its group ("w4" starts every W4 cheat): only the group's own row changes that.
+            title: () => (startsWithGroup(cheat) ? `Starts with ${startsWithGroup(cheat)}` : ""),
+            // Not before the cheat list: without it a value can't be told from a command.
+            disabled: () => startup.val === null || !store.data.cheats.length || startsWithGroup(cheat) !== "",
+            // One that can wipe the save isn't offered; one already in the list can be taken out.
+            hidden: () => Boolean(dangerous) && !isAuto(),
+            onclick: press,
+        },
+        span({ class: "auto-start__box", "aria-hidden": "true" }, Icons.Check()),
+        "Autostart"
+    );
+};
+
 /**
  * A cheat: its label and its command, then what it takes: a switch for an on/off cheat, a Run button
  * for a command, and a field first when it takes a value. A cheat with a strength opens it from its name: under the row
  * in a list, or, beside a page (`drill`), in the list's place, so no other row moves.
- * What a press did, or why it couldn't, is said under the command. Shared with the Cheats area (views/Cheats.js), where
- * a `dangerous` cheat's Run asks "Click again" first, and with Home's lists: Active leaves out the pin (`pin`) and adds
- * its Autostart (`extra`, given the row's own `said`, `say` and `clear`, so its failure is said on its row, and the
- * field's `value`, null without a plain field) and fills the field with the value the cheat starts with (`fill`),
- * Pinned hears its pin's press (`onPin`), and both add their own classes (`rowClass`).
+ * What a press did, or why it couldn't, is said under the command. Before the controls come its Autostart and its pin,
+ * on a touch screen behind the row's "…". Shared with the Cheats area (views/Cheats.js), where a `dangerous` cheat's Run
+ * asks "Click again" first, and with Home's lists: On leaves out the pin (`pin`), Pinned hears its press (`onPin`), and
+ * both add their own classes (`rowClass`) and the picture of the cheat's page (`art`, "" for one without: its room
+ * stays, so the names line up).
  */
 export const CheatRow = (
     cheat,
-    { openId, config, pin = true, onPin = null, extra = null, rowClass = () => "", fill = null, drill = false }
+    { openId, config, pin = true, onPin = null, rowClass = () => "", art = null, drill = false }
 ) => {
     const { said, say, clear } = useSaid();
     const isOpen = () => openId.val === cheat.cheat;
-    const titles = div(
-        { class: "system-cheats__titles" },
-        RowTitles({ bonus: cheat.label, name: cheat.cheat }),
-        Said({ said, className: "system-cheats__said" })
-    );
+    const titles = div({ class: "system-cheats__titles" }, RowTitles({ bonus: cheat.label, name: cheat.cheat }));
     const kind = van.derive(() => kindOf(cheat.cheat));
     // A command that takes a value from a list (a chip, a pack) suggests them; one with a plain value has a field.
     const fields = VALUE_COMMANDS[cheat.cheat] ? ValueFields(cheat.cheat, cheat.label) : null;
     const field = cheat.hint ? ValueField(cheat) : null;
     const value = () => field?.value.trim() ?? "";
-    // Home's rows fill the field with the value the cheat starts with ("multiply damage 3"), following it until the
-    // player types something else. One that stops starting keeps its value, so Autostart on again starts it the same.
-    if (field && fill) {
-        let filled = "";
+    // The field holds the value the cheat starts with ("multiply damage 3"), following it until the player types
+    // something else. One that stops starting keeps its value, so Autostart on again starts it the same.
+    if (field) {
+        let filled = field.value;
         van.derive(() => {
-            const now = fill();
+            const now = startValueOf(cheat.cheat);
             if (field.value === filled && now) field.value = now;
             if (field.value === now) filled = now;
         });
     }
 
-    // What a press runs now, with its value, or why it can't yet (the field to pulse and the reason).
+    // What a press runs now, with its value, or why it can't yet (the field to pulse, the reason, whether nothing is typed).
     const command = () => {
         if (field) {
             const number = NUMBERS.includes(cheat.hint);
             if (!value())
-                return { at: field, reason: `Needs ${withArticle(number ? "number" : cheat.hint.split(" ")[0])}` };
+                return {
+                    at: field,
+                    reason: `Needs ${withArticle(number ? "number" : cheat.hint.split(" ")[0])}`,
+                    empty: true,
+                };
             if (number && notANumber(value())) return { at: field, reason: notANumber(value()) };
         }
         const read = fields?.read();
-        if (read?.refuse) return { at: read.field, reason: read.refuse };
+        if (read?.refuse) return { at: read.field, reason: read.refuse, empty: read.empty };
         return { action: read?.action ?? (field ? `${cheat.cheat} ${value()}` : cheat.cheat) };
     };
     const refuse = ({ at, reason }) => {
@@ -182,26 +259,43 @@ export const CheatRow = (
     // Whether its strength can be set: a row with none has no arrow.
     const opens = hasStrength(cheat.cheat);
     const ready = van.derive(() => Boolean(config.val));
+
+    const line = Said({ said, className: "system-cheats__said" });
+    line.setAttribute("data-command", cheat.cheat); // it stands beside the command where there is room (system-cheats.css)
+    const buttons = RowMore({}, cheat.label);
     const row = AccountRow({
         rowClass: () =>
-            `system-cheats__row${fields ? " system-cheats__row--value" : ""}${field ? " system-cheats__row--field" : ""}${isOpen() ? " is-open" : ""} ${rowClass()}`,
+            joinClasses(
+                "system-cheats__row has-more",
+                fields && "system-cheats__row--value",
+                field && "system-cheats__row--field",
+                art !== null && "has-art",
+                isOpen() && "is-open",
+                // Starts by itself but is off now: its Autostart stays in sight.
+                autostarts(cheat.cheat) && !store.isCheatOn(cheat.cheat) && "is-waiting",
+                buttons.open() && "is-more",
+                rowClass()
+            ),
         rowProps: { "data-cheat": cheat.cheat },
-        info: opens
-            ? button(
-                  {
-                      type: "button",
-                      class: "row-opener",
-                      "aria-expanded": () => String(isOpen()),
-                      onclick: () => (openId.val = isOpen() ? null : cheat.cheat),
-                  },
-                  titles
-              )
-            : titles,
+        info: [
+            opens
+                ? button(
+                      {
+                          type: "button",
+                          class: "row-opener",
+                          "aria-expanded": () => String(isOpen()),
+                          onclick: () => (openId.val = isOpen() ? null : cheat.cheat),
+                      },
+                      titles
+                  )
+                : titles,
+            line,
+            AutostartButton(cheat, { said, say, clear, asked: command, refuse }),
+        ],
         // Rebuilt only when the kind is first known, so a switch keeps its state as cheats turn on and off.
         controls: () =>
             div(
                 { class: "system-cheats__controls" },
-                pin ? PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin) : null,
                 field,
                 fields?.element,
                 kind.val === "toggle"
@@ -218,8 +312,10 @@ export const CheatRow = (
                       : null
             ),
     });
-    // Home's lists put their tag at the end of the command line, before the settings.
-    if (extra) row.append(extra({ said, say, clear, value: field && value }));
+    const [info, controls] = row.children;
+    if (art !== null) row.insertBefore(span({ class: "row-art" }, hasPicture(art) ? PagePicture(art, 44) : null), info);
+    if (pin) row.insertBefore(PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin), controls);
+    row.append(buttons.button);
     if (opens && !drill)
         row.append(
             div({ class: "row-detail", hidden: () => !isOpen() }, () =>
@@ -238,8 +334,9 @@ const DEEP = { edge: 14, max: 540, narrow: 430 };
 let shownFocus = 0;
 
 /**
- * The cheats' config, read on `load()`; a failed read sets `loadFailed` until one works. Only the newest read's answer
- * counts, so an older one that ends last can't put back old numbers or a failure that no longer holds.
+ * The cheats' config, read on `load()`, with the pins and the startup list it holds; a failed read sets `loadFailed` until
+ * one works. It waits for the saves asked for before it. Only the newest read's answer counts, so an older one that ends
+ * last can't put back old numbers or a failure that no longer holds.
  */
 export const useCheatsConfig = () => {
     const config = van.state(null);
@@ -247,10 +344,12 @@ export const useCheatsConfig = () => {
     let reads = 0;
     const load = () => {
         const read = ++reads;
-        return fetchConfig().then(
+        return inConfigTurn(fetchConfig).then(
             (file) => {
                 if (read !== reads) return;
                 config.val = file;
+                takePins(file);
+                takeStartup(file);
                 loadFailed.val = false;
             },
             () => read === reads && (loadFailed.val = true)

@@ -229,7 +229,7 @@ test("a command that takes a value from a list is one row: names, codes, and sea
     assert.deepEqual(chips.target, { world: 4, page: "w4.lab.chips", cheat: "w4 chips", fill: "all" });
 });
 
-test("a startup entry with a value is its cheat's command (Home's Autostart and Settings › Startup)", () => {
+test("a startup entry with a value is its cheat's command (a row's Autostart)", () => {
     const list = [
         { value: "multiply", needsParam: true },
         { value: "multiply damage", needsParam: true },
