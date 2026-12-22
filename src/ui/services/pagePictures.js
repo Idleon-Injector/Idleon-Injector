@@ -393,7 +393,8 @@ const wanted = new Set();
 let asking = null;
 let tries = 0;
 const ask = async () => {
-    await 0; // everything the sidebar's list and the page ask for in one go
+    // Everything the sidebar's list and the page ask for in one go, once the page's own reads are on their way.
+    await new Promise(idle);
     const names = [...wanted];
     wanted.clear();
     // A portal is cut with World 7's.

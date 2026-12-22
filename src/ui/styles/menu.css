@@ -94,9 +94,6 @@
 .viewport.has-land .page-bar .btn-quiet:hover:not(:disabled) {
     background-image: linear-gradient(rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.13));
 }
-[data-keyboard] .viewport.has-land .page-bar .menu-search-input:focus {
-    box-shadow: inset 0 0 0 1.5px var(--c-accent);
-}
 
 /* --- A PLACE'S PICTURE (PagePicture.js) --- */
 .page-picture {
@@ -146,9 +143,6 @@
 }
 .menu-bar .menu-search-input:focus {
     background-color: rgba(255, 255, 255, 0.11);
-}
-[data-keyboard] .menu-bar .menu-search-input:focus {
-    box-shadow: inset 0 0 0 1.5px var(--c-accent);
 }
 .menu-bar__kbd {
     position: absolute;
