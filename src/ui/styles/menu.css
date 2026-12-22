@@ -716,7 +716,7 @@
 }
 
 /* ============ HOME: the player's cheats as two lists, Active and Pinned (HomeLists.js) ============ */
-/* At the Cheats area's width, in the pages' frame (Pages.js); the whole page scrolls. */
+/* At the Cheats area's width, in the pages' frame (PageFrame.js); its lists scroll together. */
 #home-tab {
     --page-measure: 60rem;
 }

@@ -1,0 +1,449 @@
+/*
+ * The desktop window's frame (components/PageFrame.js): the page stands still and its list holds the window. The bar
+ * (the page's tile and title, the search, the page's buttons) is the top line of the page's own panel; under it one
+ * quiet line says what the page is, then the list runs to the window's foot. The cheats stand beside it from the bar's
+ * line (system-cheats.css). Under 1024 px the search stands alone and the page keeps its own top.
+ */
+
+/* The bar's two ends, empty until a page's title stands on it. */
+.page-bar__lead:empty,
+.page-bar__tail:empty {
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    /* The page column, in the same place on every view (PageFrame sets --page-inset and --frame-width). */
+    .viewport.pages-frame .menu-top,
+    .viewport.pages-frame #tab-content > .tab-pane:not(.drawer-open) {
+        padding-left: calc(var(--page-pad) + var(--page-inset, 0px));
+    }
+    .viewport.pages-frame .menu-top__row {
+        max-width: var(--frame-width, var(--page-measure));
+    }
+
+    /* The folded sidebar's own line stands over the bar, so the bar stays joined to its page. */
+    .viewport.pages-frame .menu-top {
+        display: flex;
+        flex-direction: column;
+        /* Its empty right side lies over the cheats, which start on this line. */
+        pointer-events: none;
+    }
+    .viewport.pages-frame .menu-top > * {
+        pointer-events: auto;
+    }
+    .viewport.pages-frame .syslist-bar:not([hidden]) {
+        order: -1;
+        max-width: var(--frame-width, var(--page-measure));
+        margin: 0 0 12px;
+    }
+
+    /* ---- The bar ---- */
+    .viewport .page-bar {
+        position: relative;
+        gap: 0;
+        box-sizing: border-box;
+        width: 100%;
+        height: 60px;
+        padding: 0 10px 0 11px;
+        border: 1px solid var(--c-border);
+        border-bottom: 0;
+        border-radius: var(--radius-group) var(--radius-group) 0 0;
+        background: var(--c-void-soft);
+    }
+    .page-bar__lead {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 12px;
+        height: 36px;
+        padding-right: 18px;
+        border-right: 1px solid var(--c-hairline);
+    }
+    .viewport .page-bar .account-tab-header__icon {
+        align-self: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        box-shadow: inset 0 0 0 1px var(--c-border);
+    }
+    .viewport .page-bar .account-tab-header__icon svg {
+        width: 21px;
+        height: 21px;
+    }
+    .viewport .page-bar .account-tab-header__line {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 12px;
+    }
+    .viewport .page-bar .account-tab-header__title {
+        font-size: 1.5rem;
+        line-height: 1;
+        white-space: nowrap;
+    }
+    .page-bar__tail {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        padding-left: 14px;
+    }
+    .viewport .page-bar .menu-close.btn-quiet {
+        height: 30px;
+        margin-left: 8px;
+        padding: 0 14px 0 10px;
+        font-size: 0.8125rem;
+    }
+    .viewport .page-bar .menu-close svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    /* The search is the bar's middle: no box of its own, its parts one after the other, its results as wide as the bar. */
+    .viewport .page-bar > .menu-bar,
+    .viewport .page-bar .search-wrapper {
+        position: static;
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        align-self: stretch;
+        min-width: 0;
+    }
+    .viewport .page-bar .menu-bar .search-icon,
+    .viewport .page-bar .menu-search-more,
+    .viewport .page-bar .menu-bar__kbd {
+        position: static;
+        flex: none;
+        transform: none;
+    }
+    .viewport .page-bar .menu-bar .search-icon {
+        padding-left: 18px;
+    }
+    .viewport .page-bar .menu-bar .menu-search-input,
+    .viewport .page-bar .menu-bar .menu-search-input:hover,
+    .viewport .page-bar .menu-bar .menu-search-input:focus {
+        flex: 1 1 0;
+        width: 0;
+        min-width: 0;
+        height: 100%;
+        padding: 0 12px 0 11px !important;
+        border-color: transparent !important;
+        border-radius: 8px;
+        background: transparent !important;
+        box-shadow: none;
+    }
+    /* "4 more in the menu · Show" stands in the bar, at the field's end: it covers nothing and nothing moves. */
+    .viewport .page-bar .menu-search-more {
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        animation: none;
+    }
+    .viewport .page-bar .menu-bar__kbd {
+        margin-left: 12px;
+    }
+    .viewport .page-bar[data-tight] .menu-bar__kbd,
+    .viewport .page-bar .has-more .menu-bar__kbd {
+        display: none;
+    }
+    /* The results open right under the bar. */
+    .viewport .page-bar .menu-search-results:not(.menu-search-more) {
+        top: 100%;
+    }
+
+    /* ---- What stands in the panel's top, under the bar: the description, the cheats' line where they fold, the
+       page's own picks (a character), a notice. ---- */
+    .viewport .account-tab-header[data-docked] {
+        display: block;
+        margin: 0;
+        padding: 0;
+        border-bottom: 0;
+    }
+    .viewport .account-tab-header[data-docked] .account-tab-header__desc {
+        max-width: none;
+        margin: 0;
+        padding: 0 16px 14px 62px;
+        font-size: 0.875rem;
+        line-height: 1.45;
+    }
+    /* A total too long for the bar stands over the description. */
+    .viewport .account-tab-header[data-docked] .amount-left {
+        display: block;
+        width: max-content;
+        max-width: calc(100% - 78px);
+        margin: 0 16px 4px 62px;
+    }
+    .viewport [data-strip] {
+        flex: none;
+        box-sizing: border-box;
+        max-width: var(--page-measure);
+        margin: 0;
+        border: 0 solid var(--c-border);
+        border-width: 0 1px;
+        background: var(--c-void-soft);
+    }
+    .viewport [data-strip="last"][data-strip] {
+        border-bottom: 1px solid var(--c-hairline);
+    }
+    /* Nothing joins it (Home's two lists, an empty History): the bar and its line are a panel of their own. */
+    .viewport [data-strip="alone"][data-strip] {
+        border-bottom: 1px solid var(--c-border);
+        border-radius: 0 0 var(--radius-group) var(--radius-group);
+        margin-bottom: 20px;
+    }
+    .viewport [data-strip]:not(.account-page-top):not(.account-tab-header):not(.system-cheats) {
+        padding: 0 16px 14px 62px;
+    }
+    /* A notice with nothing to say leaves no gap in the panel. */
+    .viewport .tab-container > .said--empty,
+    .viewport .tab-container > div > div > .said--empty {
+        margin: 0;
+    }
+    .viewport [data-strip] .account-page-toolbar {
+        max-width: none;
+        padding: 0 16px 14px 62px;
+    }
+    .viewport [data-strip] .account-page-toolbar > .character-picker {
+        max-width: none;
+    }
+    .viewport [data-strip] .account-page-toolbar > .character-picker .pick-in-place {
+        right: 0;
+        left: 0;
+    }
+
+    /* The cheats, folded, are a line of the same panel under a hairline. */
+    .viewport .system-cheats.is-folded {
+        flex: none;
+        margin: 0;
+    }
+    .viewport .system-cheats.is-folded > .tabbed-list {
+        border-width: 1px 0 0;
+        border-color: var(--c-hairline);
+        border-radius: 0;
+        box-shadow: none;
+    }
+    .viewport .account-page-top > .system-cheats.is-folded {
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--c-hairline);
+    }
+    .viewport .system-cheats.is-folded .system-cheats__toggle {
+        min-height: 40px;
+    }
+    .viewport .system-cheats.is-folded .system-cheats__rows {
+        max-height: min(50vh, calc(100vh - 28rem));
+    }
+
+    /* ---- The list holds the window: it runs to the foot, and its rows are the page's one scroll. ---- */
+    .viewport .world-sub-pane .account-list,
+    .viewport #account-options-tab .account-list {
+        padding: 0 0 24px;
+    }
+    .viewport .account-list:not([data-stack]) {
+        overflow: hidden;
+    }
+    .viewport .tabbed-list {
+        min-height: 0;
+    }
+    .viewport .account-list > .tabbed-list.is-short {
+        flex: 0 1 auto;
+    }
+    .viewport .cheats-view,
+    .viewport .settings-view {
+        padding-bottom: 24px;
+    }
+    .viewport .tabbed-list[data-joined],
+    .viewport .search-layout[data-joined],
+    .viewport .devtools-frame[data-joined] {
+        margin-top: 0;
+        border-top: 0;
+        border-radius: 0 0 var(--radius-group) var(--radius-group);
+    }
+    .viewport .search-page-top {
+        margin-bottom: 0;
+    }
+    /* A page still reading, or one whose read failed, says so in the panel its list will take. */
+    .viewport .account-loader[data-joined],
+    .viewport .empty-state[data-joined] {
+        box-sizing: border-box;
+        max-width: var(--page-measure);
+        border: 1px solid var(--c-border);
+        border-top: 0;
+        border-radius: 0 0 var(--radius-group) var(--radius-group);
+        background: var(--c-void-soft);
+    }
+
+    /* The tray in one line: what the tools act on, then the tools. */
+    .viewport .tabbed-list__tools {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 0;
+        padding: 8px 0;
+    }
+    .viewport .tabbed-list__tools-label {
+        flex: none;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 0 6px 0 14px;
+        border-bottom: 0;
+    }
+    .viewport .tabbed-list__tools-row {
+        flex: 1 1 auto;
+        padding: 0 8px;
+    }
+
+    /* ---- A panel over the list (Stamps' Gem shop, an automation's Settings): the two are one box with one scroll,
+       parted by a line, and the list's tabs, tools and column names stay at the top once they get there, so the list has
+       the whole height. ---- */
+    .viewport .world-sub-pane .account-list[data-stack] {
+        flex: 0 1 auto;
+        align-self: flex-start;
+        box-sizing: border-box;
+        width: 100%;
+        max-width: var(--page-measure);
+        max-height: calc(100% - 24px);
+        padding: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scroll-padding-top: var(--stack-head, 0);
+        scrollbar-color: auto;
+        scrollbar-width: auto;
+        border: 1px solid var(--c-border);
+        border-top: 0;
+        border-radius: 0 0 var(--radius-group) var(--radius-group);
+        background: var(--c-void-soft);
+        box-shadow: var(--shadow-panel);
+    }
+    .viewport .account-list[data-stack]::-webkit-scrollbar {
+        width: 10px;
+    }
+    .viewport .account-list[data-stack]::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    .viewport .account-list[data-stack]::-webkit-scrollbar-thumb {
+        border: 3px solid transparent;
+        border-radius: 999px;
+        background: var(--c-scrollbar-thumb) padding-box;
+    }
+    .viewport .account-list[data-stack]::-webkit-scrollbar-thumb:hover {
+        background: var(--c-text-faint) padding-box;
+    }
+    .viewport .account-list[data-stack] .tabbed-list {
+        flex: none;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        overflow: visible;
+    }
+    .viewport .account-list[data-stack] .tabbed-list + .tabbed-list {
+        border-top: 1px solid var(--c-border);
+    }
+    .viewport .account-list[data-stack] .tabbed-list > .tabbed-list__body {
+        flex: none;
+        overflow: visible;
+    }
+    .viewport .account-list[data-stack] .tabbed-list > .tabbed-list__head {
+        position: sticky;
+        top: 0;
+        z-index: 4;
+        background: var(--c-void-soft);
+    }
+    .viewport .account-list[data-stack] .tabbed-list:not(.has-tools) > .tabbed-list__head {
+        background: var(--c-tray);
+    }
+    .viewport .account-list[data-stack] .account-row--head {
+        top: var(--head-height, 0);
+    }
+
+    /* ---- Two columns of rows on a wide window, read across: the two on a line share its shade, and a hairline parts
+       the columns. While the page searches, the rows that match keep their order. ---- */
+    .viewport [data-columns="2"] {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-content: start;
+        gap: 0;
+    }
+    .viewport [data-columns="2"] > :not(.account-row) {
+        grid-column: 1 / -1;
+    }
+    .viewport .tabbed-list__body .account-row[data-cell]:not(.account-row--head) {
+        margin-right: 0;
+        border-top-color: transparent;
+        border-radius: 10px 0 0 10px;
+        background: transparent;
+    }
+    .viewport .tabbed-list__body .account-row[data-cell="right"]:not(.account-row--head) {
+        margin-right: 6px;
+        margin-left: 0;
+        padding-left: 28px;
+        border-radius: 0 10px 10px 0;
+        box-shadow: inset 1px 0 0 var(--c-hairline);
+    }
+    .viewport .tabbed-list__body .account-row[data-beside]:not(.account-row--head) {
+        align-self: start;
+    }
+    /* Half the width each: a value keeps its seven digits and gives the rest to the name, so a bonus stays on one line. */
+    .viewport .account-row--value[data-cell] {
+        column-gap: 8px;
+    }
+    .viewport .account-row--value[data-cell] .account-row__controls {
+        gap: 8px;
+    }
+    .viewport [data-fields="narrow"] > .account-row--value .number-input-wrapper:not(.number-input-wrapper--capped) {
+        width: 8.5rem;
+    }
+    .viewport .tabbed-list__body .account-row[data-shaded]:not(.account-row--head) {
+        background: var(--c-row-alt);
+    }
+    .viewport .tabbed-list__body .account-row[data-cell]:not(.account-row--head):hover,
+    .viewport .tabbed-list__body .account-row[data-cell]:not(.account-row--head):focus-within {
+        background: var(--c-panel-hover);
+    }
+
+    /* ---- The Config drawer: Cheats' bar and list give it their right side at once, and it stands the window's height. ---- */
+    .viewport #cheats-tab {
+        transition: none;
+    }
+
+    /* ---- Views that scroll their own content: their top stands still over it. ---- */
+    .viewport #home-tab.active {
+        display: flex;
+        overflow: hidden;
+        padding-bottom: 0;
+    }
+    .viewport #home-tab .menu-home {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+    }
+    .viewport #home-tab .home-lists {
+        flex: 0 1 auto;
+        /* One under the other, each list keeps its height. */
+        grid-auto-rows: max-content;
+        min-height: 0;
+        overflow-y: auto;
+        padding-bottom: 24px;
+    }
+    /* Value search in a short window: its results keep a few rows, and their column scrolls. */
+    .viewport .search-right-column {
+        grid-template-rows: max-content minmax(12rem, 1fr) minmax(10rem, 0.75fr);
+        overflow-y: auto;
+    }
+    .history-pane > [data-strip] {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+    }
+    .history-pane > [data-strip="last"] + [data-joined] {
+        margin-top: -12px;
+    }
+}
+
+@media (min-width: 1201px) {
+    .viewport #config-tab.drawer-open {
+        position: fixed;
+    }
+}

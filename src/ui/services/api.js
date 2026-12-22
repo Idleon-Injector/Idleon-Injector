@@ -91,9 +91,9 @@ export async function fetchMobFrames(key) {
 }
 
 /**
- * Up to 40 small pictures of one kind ("card": A0, Blank; "card-frame": 2; "skull": 0 to 7, the Death Note's) from the
- * running game's files, side by side: `{ png, pictures }`, each name's `{ x, width, height }` in the strip or null; null
- * with no game or no picture.
+ * Up to 40 small pictures of one kind ("card": A0, Blank; "card-frame": 2; "item": StampA1; "talent": 10; "royal": 3;
+ * "skull": 0 to 7, the Death Note's) from the running game's files, side by side: `{ png, pictures }`, each name's
+ * `{ x, width, height }` in the strip or null; null with no game or no picture.
  */
 export async function fetchGamePictures(kind, names) {
     return _request(`/game/pictures?kind=${encodeURIComponent(kind)}&names=${encodeURIComponent(names.join(","))}`);
