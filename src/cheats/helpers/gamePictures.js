@@ -11,7 +11,11 @@ import { getMonsterStill } from "./petPictures.js";
 // EquipmentHats38 the item's own icon, as the inventory shows it, talent 10 UISkillIcon10, royal 3 the Royal Armory's
 // resource RGres3). World 4's, each by the number its own screen draws it with (game 146, checked 2026-12-22): meal n
 // (Meals[0][n]), spice n (Meals[3][n]), egg by rarity (Breeding[0][slot], from 1), breeding upgrade n (Breeding[2][n + 1]:
-// the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]).
+// the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]). World 3's and 6's, found the same way:
+// atom n (Atoms[n]), prayer n (PrayerInfo[n]), building n (TowerInfo[n]), crop n (FarmCrop[n], Bean the magic bean), Land
+// Rank upgrade n (FarmRank[2][n]), sticker n (Research[9][n]), Ninja Knowledge upgrade n (NinjaUpg[n]), Jade Emporium
+// upgrade by the number in its own row (JadeUpg[n][3]), charm n (NjTrP<n>), summoning upgrade n (SummonUPG[n]) and the
+// stone of an essence colour (Summon[2][n], from 1).
 const FILES = {
     card: "Cards",
     "card-frame": "CardsBorder",
@@ -24,7 +28,20 @@ const FILES = {
     "breeding-upgrade": "PetUpg",
     chip: "ConsoleChip",
     jewel: "ConsoleJwl",
+    atom: "Atom",
+    prayer: "Prayer",
+    building: "ConTowerB",
+    crop: "FarmCrop",
+    "land-rank": "RankUpg",
+    sticker: "FarmStickerB",
+    "ninja-upgrade": "NjUpgI",
+    "jade-upgrade": "NjJupg",
+    charm: "NjTrP",
+    "summon-upgrade": "SumUpgIc",
+    essence: "SummC",
 };
+// The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
+const FIRST_TILED_UPGRADE = 17;
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).
 const SKULL_FONT = 474;
@@ -132,6 +149,16 @@ const dotPicture = (name) =>
         ? letterPicture(gameContext["com.stencyl.Data"].get().resources.map.h[DOT_FONT], DOTS[name])
         : null;
 
+/** Takes a painted-in tile out of a picture in the strip: every colour its left edge has is the tile's. */
+const clearTile = (pen, { x, width, height }) => {
+    const pixels = pen.getImageData(x, 0, width, height);
+    const colours = new Uint32Array(pixels.data.buffer);
+    const tile = new Set();
+    for (let y = 0; y < height; y++) tile.add(colours[y * width]).add(colours[y * width + 1]);
+    colours.forEach((colour, i) => tile.has(colour) && (colours[i] = 0));
+    pen.putImageData(pixels, x, 0);
+};
+
 /**
  * Pictures of one kind side by side in one PNG, read from the game's loaded pictures (checked 2026-12-21 at character
  * select), as a data URL with each name's place in it (null for a name the game has no picture of). Only a known kind,
@@ -175,6 +202,8 @@ export function getGamePictures(kind, names) {
             at += width;
             return { x: at - width, width, height };
         });
+        if (kind === "ninja-upgrade")
+            pictures.forEach((place, i) => place && Number(names[i]) >= FIRST_TILED_UPGRADE && clearTile(pen, place));
         return { png: strip.toDataURL("image/png"), pictures };
     } catch {
         // A disposed or tainted image (Steam's file:// page, if it ever taints one), or a font not loaded the way it

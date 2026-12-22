@@ -27,6 +27,19 @@ const files = {
     "assets/data/PetUpg11.png": picture("Upgrade11", 133, 96),
     "assets/data/ConsoleChip21.png": picture("Chip21", 42, 42),
     "assets/data/ConsoleJwl20.png": picture("Jewel20", 66, 66),
+    "assets/data/Atom16.png": picture("Atom16", 100, 81),
+    "assets/data/Prayer24.png": picture("Prayer24", 78, 78),
+    "assets/data/ConTowerB26.png": picture("Building26", 66, 66),
+    "assets/data/FarmCrop329.png": picture("Crop329", 20, 20),
+    "assets/data/FarmCropBean.png": picture("Bean", 20, 20),
+    "assets/data/RankUpg19.png": picture("Rank19", 47, 43),
+    "assets/data/FarmStickerB0.png": picture("Sticker0", 80, 80),
+    "assets/data/NjUpgI16.png": picture("Ninja16", 4, 2),
+    "assets/data/NjUpgI17.png": picture("Ninja17", 4, 2),
+    "assets/data/NjJupg43.png": picture("Jade43", 132, 78),
+    "assets/data/NjTrP22.png": picture("Charm22", 56, 56),
+    "assets/data/SumUpgIc81.png": picture("Summon81", 42, 42),
+    "assets/data/SummC8.png": picture("Stone8", 25, 26),
     "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
     "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
     "assets/data/6bg.png": picture("World1", 1200, 674),
@@ -129,6 +142,8 @@ globals.registerCommonVariables({
 
 // A canvas that writes down what's drawn where; its "PNG" is that list.
 let taint = false;
+// The pixels a picture with a painted-in tile has, and what's put back of them.
+let tiled = null;
 globalThis.document = {
     createElement: () => {
         const drawn = [];
@@ -138,11 +153,13 @@ globalThis.document = {
             getContext: () => ({
                 drawImage: (image, sx, sy, width, height, x, y) =>
                     drawn.push(`${image.label}${sx || sy ? `[${sx},${sy}]` : ""}@${x},${y}`),
-                getImageData: (x, y, width, height) => ({
-                    data: Uint32Array.from({ length: width * height }, (_, i) =>
-                        i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
-                    ),
-                }),
+                getImageData: (x, y, width, height) =>
+                    tiled ?? {
+                        data: Uint32Array.from({ length: width * height }, (_, i) =>
+                            i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
+                        ),
+                    },
+                putImageData: (pixels, x, y) => drawn.push(`${[...pixels.data]}@${x},${y}`),
             }),
             toDataURL(type) {
                 if (taint) throw new Error("SecurityError: tainted canvas");
@@ -222,6 +239,41 @@ test("World 4's pictures: a meal, a spice, an egg by its rarity, a breeding upgr
         });
     }
     assert.equal(getGamePictures("egg", ["0"]), null, "an empty egg slot");
+});
+
+test("World 3's and 6's pictures, each by the number its own screen draws it with", () => {
+    for (const [kind, name, label, width, height] of [
+        ["atom", "16", "Atom16", 100, 81],
+        ["prayer", "24", "Prayer24", 78, 78],
+        ["building", "26", "Building26", 66, 66],
+        ["crop", "329", "Crop329", 20, 20],
+        ["crop", "Bean", "Bean", 20, 20],
+        ["land-rank", "19", "Rank19", 47, 43],
+        ["sticker", "0", "Sticker0", 80, 80],
+        ["ninja-upgrade", "16", "Ninja16", 4, 2],
+        ["jade-upgrade", "43", "Jade43", 132, 78],
+        ["charm", "22", "Charm22", 56, 56],
+        ["summon-upgrade", "81", "Summon81", 42, 42],
+        ["essence", "8", "Stone8", 25, 26],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("a Ninja Knowledge upgrade painted on the game's tile comes without the tile; the others stay as they are", () => {
+    // Two rows of four: the tile's edge and its fill (1 and 2, then 3 and 2), then the picture (7, 8), then the fill.
+    tiled = { data: Uint32Array.of(1, 2, 7, 1, 3, 2, 8, 3) };
+    try {
+        assert.equal(
+            getGamePictures("ninja-upgrade", ["16", "17"]).png,
+            "data:image/png;8x2;Ninja16@0,0 Ninja17@4,0 0,0,7,0,0,0,8,0@4,0"
+        );
+    } finally {
+        tiled = null;
+    }
 });
 
 test("mobs stand still in one strip, cut to the mob; none before the game has loaded its monsters", () => {
