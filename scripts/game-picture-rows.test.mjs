@@ -1,5 +1,5 @@
-// The game's pictures on Stamps, Library, Royal Armory and World 4 (GamePicture), on the fake game with stand-in pictures: no
-// game picture is ever in the repo or its tests.
+// The game's pictures on Stamps, Library, Royal Armory and Worlds 4, 5 and 7 (GamePicture), on the fake game with
+// stand-in pictures: no game picture is ever in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -260,5 +260,185 @@ test("Tables: a kitchen shows the meal it cooks, and one that cooks none keeps t
         assert.ok(asked.some(([kind, ...names]) => kind === "meal" && names.includes("5")));
     } finally {
         was.forEach((kitchen, i) => kitchens[i].splice(0, kitchen.length, ...kitchen));
+    }
+});
+
+// Each of these pages' tabs (the first one opens with the page), the pictures asked when it opens, and one row's own.
+const WORLDS = [
+    ["world-5/divinity/god.js", [[null, { god: 10 }, "Bagur", "god:9"]]],
+    [
+        "world-5/gaming/gaming.js",
+        [
+            ["Garden", { plant: 10 }, "Plant 2", "plant:b5"],
+            ["Imports", { import: 9 }],
+            ["Rat King", { plant: 90 }, "Mutation 9", "plant:a9"],
+            ["Superbits", {}],
+        ],
+    ],
+    [
+        "world-5/hole/1-villagers.js",
+        [
+            ["Villagers", { hole: 6 }, "Engineer", "hole:UIvillager1"],
+            ["Opals", { hole: 18 }, "The Cove", "hole:POI17"],
+            ["Engineer", { hole: 107 }],
+            ["Conjuror", {}],
+        ],
+    ],
+    [
+        "world-5/hole/2-caverns.js",
+        [
+            ["The Well", { hole: 10 }, "Hyper Coral", "hole:WellFill10"],
+            ["Motherlode", {}],
+            ["The Harp", { hole: 10 }],
+            ["The Lamp", { hole: 12 }],
+            ["The Jars", { hole: 62 }, "Black rupies found", "hole:JarR11"],
+            ["Fountain", { hole: 69 }],
+            ["The Cove", { hole: 12 }],
+        ],
+    ],
+    [
+        "world-5/sailing/sailing.js",
+        [
+            ["Boats", { boat: 8 }, "Boat 13", "boat:0"],
+            ["Captains", { captain: 7 }],
+            ["Islands", { treasure: 17 }],
+            ["Artifacts", { artifact: 41 }],
+            // Every island's first treasure is its mark on Islands.
+            ["Loot Pile", { treasure: 18 }, "The Maw treasure 2", "treasure:34"],
+        ],
+    ],
+    ["world-7/clam-work/clam-work.js", [[null, { item: 1 }, "Pearls", "item:ClamPearl0"]]],
+    ["world-7/coral-reef/1-coral.js", [[null, { reef: 5 }, "The Gallery gives higher", "reef:D1"]]],
+    ["world-7/gallery/1-trophy.js", [[null, { item: 10 }, "Trophy", "item:Trophy1"]]],
+    ["world-7/gallery/2-nametag.js", [[null, { item: 10 }, "Nametag", "item:EquipmentNametag1"]]],
+    ["world-7/glimbo/glimbo.js", [[null, { item: 22 }]]],
+    [
+        "world-7/jelly-operator/jelly-operator.js",
+        [
+            ["Upgrades", { jelly: 40 }, "Unlock the Amoeba Cell!", "jelly:Upg0"],
+            ["Cells", { jelly: 8 }],
+        ],
+    ],
+    [
+        "world-7/legend-talents/legend-talents.js",
+        [[null, { "legend-talent": 40 }, "Super Talent PTS", "legend-talent:1"]],
+    ],
+    [
+        "world-7/menagerie/menagerie.js",
+        [
+            ["Overview", {}],
+            ["Unlocks", { menagerie: 25 }],
+            ["Boosts", { menagerie: 25 }, "Drop Rate", "menagerie:IconP24"],
+            ["Missions", { menagerie: 34 }],
+            ["Side jellies", { menagerie: 6, cave: 14 }, "Spelunking progress", "menagerie:Jelly6"],
+        ],
+    ],
+    ["world-7/minehead/minehead.js", [[null, { minehead: 30 }]]],
+    ["world-7/research/observations.js", [[null, { observation: 43 }, "Happy Tree", "observation:42"]]],
+    ["world-7/spelunking/1-caves.js", [[null, { cave: 115 }, "Sedimeadow", "cave:Door1"]]],
+    ["world-7/spelunking/2-shop.js", [[null, { cave: 68 }, "Discovering the POW", "cave:ShopUpg1"]]],
+    ["world-7/spelunking/3-lore.js", [[null, { cave: 7 }]]],
+    ["world-7/sushi-station/1-general.js", [[null, { sushi: 67 }, "Chromatic Nigiri", "sushi:63"]]],
+    ["world-7/sushi-station/3-shop.js", [[null, { sushi: 46 }, "Faster Fuel generation", "sushi:Upg8"]]],
+];
+
+for (const [file, tabs] of WORLDS) {
+    const page = `src/ui/pages/${file}`;
+
+    test(`${file}: only the open tab's pictures are asked, each once, and each row has its own`, async () => {
+        const asked = askGame({});
+        const root = (await importRepo(page)).default.component();
+        await until(() => rowsOf(root).length > 0, "the rows");
+        // The menu asks for a mob of its own now and then.
+        const names = () =>
+            asked.flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)));
+        for (const [i, [tab, wanted, name, picture]] of tabs.entries()) {
+            if (i) {
+                asked.length = 0;
+                click(button(root, tab));
+            }
+            const count = Object.values(wanted).reduce((sum, n) => sum + n, 0);
+            await until(() => names().length >= count, `${tab ?? "the page"}'s pictures`);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            const seen = {};
+            for (const each of new Set(names())) seen[each.split(":")[0]] = (seen[each.split(":")[0]] ?? 0) + 1;
+            assert.deepEqual(seen, wanted, `${tab ?? file}`);
+            assert.equal(new Set(names()).size, names().length, "each picture asked once");
+            const isDrawn = (each) => shows(each) && drawn(each).startsWith("painted:");
+            if (name) await until(() => isDrawn(rowNamed(root, name)), `${name}'s picture`);
+            if (name) assert.equal(drawn(rowNamed(root, name)), `painted:${picture}`);
+        }
+        // With every tab opened, no row is left with an empty box, but Sushi's Fuel and Bucks: they have none.
+        const empty = rowsOf(root).filter((row) => shows(row) && !drawn(row).startsWith("painted:"));
+        assert.ok(empty.length <= (file.includes("1-general") ? 2 : 0), empty.map(text).join());
+    });
+
+    test(`${file}: without pictures from the game no row shows a box`, async () => {
+        const asked = askGame({ pictures: false });
+        const root = (await importRepo(page)).default.component();
+        await until(() => rowsOf(root).length > 0, "the rows");
+        for (const [i, [tab, wanted]] of tabs.entries()) {
+            // The page opens on the tab the test above left it on.
+            if (i) asked.length = 0;
+            if (tab) click(button(root, tab));
+            if (Object.keys(wanted).length) await until(() => asked.length > 0, "the pictures to be asked");
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            assert.equal(rowsOf(root).filter(shows).length, 0);
+        }
+    });
+}
+
+test("Slab: 1983 items ask only for the pictures near the rows on screen; one without a picture keeps its room", async () => {
+    const watch = globalThis.IntersectionObserver;
+    const list = game.cList?.SlabItemSort ?? game.gga.CustomLists.h.SlabItemSort;
+    const was = [...list];
+    const watched = [];
+    let seen;
+    globalThis.IntersectionObserver = class {
+        constructor(call) {
+            seen ??= (rows) => call(rows);
+        }
+        observe(row) {
+            watched.push(row);
+        }
+        unobserve() {}
+        disconnect() {}
+    };
+    try {
+        const items = Array.from({ length: 1983 }, (_, i) => `Slab${i}`);
+        list.splice(0, list.length, ...items);
+        const asked = askGame({ missing: ["Slab1001"] });
+        const root = (await importRepo("src/ui/pages/world-5/slab/slab.js")).default.component();
+        await until(() => rowsOf(root).length >= items.length, "the rows");
+        const names = () => asked.flatMap(([kind, ...batch]) => (kind === "item" ? batch : []));
+        await until(() => names().length > 0, "the first pictures");
+        assert.ok(names().length <= 20, "the first rows' only");
+
+        const rowOf = (name) => watched.find((row) => text(row).includes(name));
+        const scroll = (from, to, isIntersecting) =>
+            seen(items.slice(from, to).map((name) => ({ target: rowOf(name), isIntersecting })));
+        scroll(1000, 1010, true);
+        await until(() => names().includes("Slab1029"), "the rows close by");
+        const near = names().filter((name) => Number(name.slice(4)) >= 20);
+        assert.deepEqual(near.map((name) => Number(name.slice(4))).sort((a, b) => a - b)[0], 980);
+        assert.equal(near.length, 50, "the ten on screen, and twenty each way");
+        assert.equal(near[0], "Slab1000", "the ones on screen first");
+        const rowAt = (name) => rowsOf(rowOf(name))[0];
+        const art_ = (name) => byClass(rowAt(name), "game-picture__art").map((node) => value(node.attributes.src));
+        await until(() => art_("Slab1005")[0] === "painted:item:Slab1005", "a row's picture");
+        assert.ok(shows(rowAt("Slab1001")), "no icon in the game: its room stays");
+        assert.ok(!art_("Slab1001")[0]?.startsWith("painted:"));
+
+        // Rows that have left the screen before the next look aren't asked for.
+        scroll(1000, 1010, false);
+        scroll(400, 405, true);
+        scroll(400, 405, false);
+        scroll(1500, 1505, true);
+        await until(() => names().includes("Slab1524"), "the new rows");
+        assert.ok(!names().includes("Slab402"));
+        assert.equal(new Set(names()).size, names().length, "none is asked twice");
+    } finally {
+        globalThis.IntersectionObserver = watch;
+        list.splice(0, list.length, ...was);
     }
 });
