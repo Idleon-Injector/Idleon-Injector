@@ -311,18 +311,19 @@ function changePortals(names, portals, change) {
     return { characters: names, places, changed: writes.length, cleared, waiting };
 }
 
-// Already open keeps its number, kills past it included; one that isn't a number (a broken save) opens too.
+// Already open keeps its number, kills past it included; one that isn't a number (a broken save) opens too. One between 0
+// and 1 is open but becomes 0: where a portal wants several characters, the game counts only those at 0 or below.
 const opened = (left) => (left <= 0 ? null : 0);
 // One that's locked keeps the kills already made for it.
 const locked = (left, { need }) => (left < 1 && need > 0 ? need : null);
 
-/** The place of a map number, or an Error; `change`: for one a portal opens and locks. */
-function placeAt(places, id) {
+/** The place of a map number, or an Error. One nothing locks counts only when `onlyWay`, for the way to it. */
+function placeAt(places, id, onlyWay = false) {
     const place = places.get(id);
     const name = plain(cList.MapDispName[id] ?? "");
     if (!place) throw new Error(name ? `No portal leads to ${name}.` : "No place has that number.");
     if (id in FOLLOWS) throw new Error(`${name} opens and locks with ${plain(cList.MapDispName[FOLLOWS[id]])}.`);
-    if (stays(place)) throw new Error(`${name} is always open.`);
+    if (!onlyWay && stays(place)) throw new Error(`${name} is always open.`);
     return place;
 }
 
@@ -341,7 +342,7 @@ export function openPlace(id, character) {
 /** Open a place and every locked one before it, on the shortest way from the first town. */
 export function openWay(id, character) {
     const names = owners(character);
-    return changePortals(names, placeAt(readPlaces(), id).way, opened);
+    return changePortals(names, placeAt(readPlaces(), id, true).way, opened);
 }
 
 /** Lock one place: every portal that leads to it asks for its kills again. */

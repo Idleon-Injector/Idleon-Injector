@@ -46,6 +46,8 @@ defineCheat({
             name,
             message: `${what}. Usage: map ${name} [${unit}] [character, or ${EVERYONE} for all]`,
             needsParam: true,
+            // A lock can clear Death Note kills.
+            dangerous: done === "locked",
             fn: ([, id, ...character]) => {
                 if (!id) throw new Error(`Say which ${unit}, like map ${name} ${example}`);
                 const who = character.join(" ") || undefined;

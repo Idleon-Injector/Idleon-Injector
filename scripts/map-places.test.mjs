@@ -144,6 +144,22 @@ test("a town opens by the portal of the town before it, not by the free one back
     assert.deepEqual(listOf(ME)[100], KILLS[ME][100]);
 });
 
+test("the way to an always open place opens the town before it", async (t) => {
+    account(t, { kills: { [ME]: { 0: [1, 0] } } });
+    assert.ok(place(51).characters[ME].way.includes(50));
+    await run("map way 51");
+    assert.equal(place(50).characters[ME].open, true);
+    assert.deepEqual(place(51).characters[ME].way, []);
+    assert.equal(await run("map open 51"), "refused: Jar Bridge is always open.");
+});
+
+test("a number between 0 and 1 is open, and opening makes it count for a portal that wants more characters", async (t) => {
+    account(t, { kills: { [ME]: { 255: [0.5] }, [SECOND]: { 255: [0] }, [THIRD]: { 255: [400000] } } });
+    assert.deepEqual(place(256).many, { need: 2, have: 1 });
+    await run("map open 256");
+    assert.deepEqual([place(256).many.have, place(256).characters[ME].open], [2, true]);
+});
+
 test("a portal that wants more characters stays shut until enough have it", async (t) => {
     const shut = { 255: [400000] };
     account(t, { kills: { [ME]: shut, [SECOND]: shut, [THIRD]: shut } });
