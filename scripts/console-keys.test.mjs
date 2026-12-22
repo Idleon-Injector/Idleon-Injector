@@ -1,0 +1,325 @@
+// The console's cheat line with real keys: the real Enquirer prompts under the real board, on a pretend terminal and game.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { PassThrough } from "node:stream";
+import { test } from "node:test";
+import { screenOf } from "./console-screen.mjs";
+import { loadCommonJs, until } from "./known-bugs/index.mjs";
+
+const Enquirer = createRequire(import.meta.url)("enquirer");
+const quiet = { debug() {}, info() {}, warn() {}, error() {}, file() {} };
+
+function patch(t, obj, key, value) {
+    const before = Object.getOwnPropertyDescriptor(obj, key);
+    Object.defineProperty(obj, key, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(obj, key, before) : delete obj[key]));
+}
+
+const CHOICES = [
+    { value: "automation orion", message: "buy upgrades" },
+    { value: "godlike reach", message: "reach" },
+    { value: "wide candy", message: "candy" },
+    { value: "drop", message: "drop an item", needsParam: true },
+];
+
+/** The cheat line, open on a pretend terminal: `type` sends keys, `ran` is what the game was told to run. */
+async function cheatLine(
+    t,
+    { run = async () => ({ ok: true, message: "Done." }), fakes = {}, rows = 30, columns = 110, choices = CHOICES } = {}
+) {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true, isRaw: false, setRawMode: () => stdin });
+    const out = [];
+    patch(t, process, "stdin", stdin);
+    patch(t, process, "on", () => process);
+    patch(t, process.stdout, "isTTY", true);
+    patch(t, process.stdout, "columns", columns);
+    patch(t, process.stdout, "rows", rows);
+    let onResize = null; // the board's
+    patch(t, process.stdout, "on", (name, listener) => {
+        if (name === "resize") onResize ??= listener;
+        return process.stdout;
+    });
+    // Bytes are the test runner's own reports, which go through the same stream.
+    const report = process.stdout.write.bind(process.stdout);
+    patch(t, process.stdout, "write", (data, ...rest) =>
+        typeof data === "string" ? out.push(data) > 0 : report(data, ...rest)
+    );
+    const board = loadCommonJs("src/modules/cli/board.js");
+    const seen = { ran: [], replies: [], errors: [], exits: [] };
+    const result = board.result;
+    board.result = (command, text, ok) => (seen.replies.push([command, text]), result(command, text, ok));
+    let prompt = null;
+    const { startCliInterface } = loadCommonJs("src/modules/cli/cliInterface.js", {
+        enquirer: Enquirer,
+        "./board": board,
+        "../shutdown": { exitAfterWrites: (code) => seen.exits.push(code) },
+        "../server/wsServer": { broadcastCheatStates: async () => {} },
+        "../config/configManager": {
+            getInjectorConfig: () => ({}),
+            getCheatConfig: () => ({}),
+            pullGameConfig: async () => {},
+        },
+        "../utils/logger": {
+            createLogger: () => ({ ...quiet, error: (...words) => seen.errors.push(words.join(" ")) }),
+            setActivePrompt: (now) => {
+                prompt = now;
+                board.setPrompt(now);
+            },
+        },
+        ...fakes,
+    });
+    const Runtime = {
+        evaluate: async ({ expression }) => {
+            if (expression.startsWith("getAutoComplete"))
+                return { result: { type: "object", value: structuredClone(choices) } };
+            const command = JSON.parse(expression.match(/, ("(?:[^"\\]|\\.)*"),/)[1]);
+            seen.ran.push(command);
+            return { result: { type: "object", value: await run(command) } };
+        },
+    };
+    board.start();
+    board.ready();
+    void startCliInterface("window.x", { Runtime }, {});
+    const opened = () => until(() => prompt?.stop && !prompt.state.submitted, "the prompt opens");
+    await opened();
+    t.after(() => {
+        try {
+            prompt?.stop?.();
+        } catch {
+            // Ctrl+C closed its readline already
+        }
+    });
+    const size = { columns, rows };
+    /** Another width; resolves with where the drawing for it starts in `out`. */
+    const resize = async (now) => {
+        size.columns = process.stdout.columns = now;
+        const from = out.length;
+        onResize();
+        await until(() => out.length > from, "the window is drawn again");
+        return from;
+    };
+    return { ...seen, board, out, size, resize, opened, type: (keys) => stdin.write(keys), prompt: () => prompt };
+}
+
+/** The line at the update question. */
+async function updateQuestion(t, columns) {
+    patch(t, process, "pkg", {});
+    const updates = [];
+    const line = await cheatLine(t, {
+        columns,
+        fakes: {
+            "../updateService": {
+                createUpdater: () => ({
+                    check: async () => ({ updateAvailable: true, latestVersion: "9.9.9" }),
+                    prepareAndExit: async () => updates.push("update"),
+                }),
+            },
+        },
+    });
+    const before = line.prompt();
+    line.type("update");
+    await until(() => before.input === "update", "the text is in");
+    line.type("\r");
+    await until(() => line.prompt() && line.prompt() !== before && line.prompt().stop, "the question opens");
+    return { ...line, updates };
+}
+
+test("Esc at the update question means no, and the cheat line is back", async (t) => {
+    const line = await updateQuestion(t);
+    line.type("\x1b");
+    await until(() => line.replies.length || line.errors.length, "an answer");
+    assert.deepEqual(line.errors, []);
+    assert.deepEqual(line.replies, [["update", "Not updated."]]);
+    assert.deepEqual([line.updates, line.exits], [[], []]);
+    await line.opened();
+});
+
+test("Ctrl+C at the update question closes the injector, as at the cheat line", async (t) => {
+    const line = await updateQuestion(t);
+    line.type("\x03");
+    await until(() => line.exits.length || line.errors.length, "it closes");
+    assert.deepEqual([line.errors, line.exits, line.updates], [[], [130], []]);
+});
+
+test("Y at the update question updates", async (t) => {
+    const line = await updateQuestion(t);
+    line.type("y");
+    await until(() => line.updates.length, "the update");
+    assert.deepEqual(line.errors, []);
+});
+
+const MANY = Array.from({ length: 40 }, (_, i) => ({
+    value: `reach ${String(i).padStart(2, "0")}`,
+    message: `row ${i}`,
+}));
+const settle = () => new Promise((done) => setTimeout(done, 20));
+/** What one key writes, and the window after it. */
+async function press(line, key) {
+    const from = line.out.length;
+    line.type(key);
+    await settle();
+    return { writes: line.out.slice(from), screen: screenOf(line.out, line.size) };
+}
+const readable = (text) => text.replaceAll("\x1b", "ESC");
+/** The suggestions a window shows. */
+const listed = ({ lines }) => lines.filter((line) => /^ {5}(reach|automation|godlike|wide|drop)/.test(line)).length;
+
+test("one key is one write, and only the rows that changed are in it", async (t) => {
+    const line = await cheatLine(t, { choices: MANY });
+    await settle();
+    for (const key of ["r", "e", "\x1b[B", "\x1b[B", "\x7f", "\x1b[A"]) {
+        const { writes } = await press(line, key);
+        assert.equal(writes.length, 1, JSON.stringify(key));
+        const bytes = readable(writes[0]);
+        assert.match(bytes, /^ESC\[\?2026hESC\[\?25l.*ESC\[\?25hESC\[\?2026l$/s, "whole, with the cursor hidden");
+        assert.doesNotMatch(bytes, /ESC\[[012]?J|ESC\[[12]K/, "no row is emptied before its text");
+        for (const [, before] of bytes.matchAll(/(.{0,30})ESC\[K/gs))
+            assert.match(before, /48;2;11;11;12m$/, "the rest of a row is cleared in the window's black");
+    }
+    const { writes, screen } = await press(line, "\x1b[B"); // the mark goes one row down: two rows
+    assert.deepEqual(writes[0].match(/reach \d\d/g), ["reach 01", "reach 02"]);
+    assert.equal(listed(screen), 14);
+});
+
+test("a shorter list leaves nothing behind, and a key that changes nothing writes nothing of the list", async (t) => {
+    const line = await cheatLine(t, { choices: MANY });
+    await settle();
+    assert.equal(listed((await press(line, "reach")).screen), 14);
+    const { screen } = await press(line, " 07");
+    assert.equal(listed(screen), 1);
+    assert.doesNotMatch(screen.text, /more\./);
+    assert.equal(screen.lines.filter(Boolean).at(-1).trim(), "reach 07            row 7");
+    const { writes } = await press(line, "\x1b[D"); // the cursor goes left
+    assert.doesNotMatch(writes.join(""), /reach/);
+});
+
+test("keys that come in at once, as a held key's do, are one drawing", async (t) => {
+    const line = await cheatLine(t, { choices: MANY });
+    await settle();
+    await press(line, "reach");
+    const { writes, screen } = await press(line, "\x1b[B".repeat(5));
+    assert.equal(writes.length, 1);
+    assert.match(screen.text, /reach 05/);
+});
+
+test("near the window's bottom a longer list scrolls the lines above it, and the cursor stays in the line", async (t) => {
+    const rows = 20;
+    const line = await cheatLine(t, { choices: MANY, rows });
+    await settle();
+    for (let i = 0; i < 6; i++) line.board.log("warn", `Line ${i}`);
+    const { writes, screen } = await press(line, "reach");
+    assert.equal(writes.length, 1);
+    const at = screen.lines.findIndex((row) => row.startsWith("   › reach"));
+    assert.deepEqual(screen.cursor, { row: at, col: 10 });
+    assert.match(screen.lines.at(-1), /more\. Keep typing/);
+    assert.match(screen.text, /! {2}Line 5\n\n {3}› reach\n\n {5}reach 00/);
+    const less = (await press(line, " 07")).screen;
+    assert.equal(listed(less), 1);
+    assert.match(less.text, /! {2}Line 5\n\n {3}› reach 07\n\n {5}reach 07/);
+});
+
+test("a line printed above the cheat line is one write, and so is the running command's answer", async (t) => {
+    let answer;
+    const line = await cheatLine(t, {
+        run: () => new Promise((done) => (answer = () => done({ ok: true, message: "Done." }))),
+    });
+    await settle();
+    await press(line, "candy");
+    const from = line.out.length;
+    line.board.log("warn", "Something to know");
+    assert.equal(line.out.length, from + 1);
+    let { text } = screenOf(line.out, line.size);
+    assert.match(text, /! {2}Something to know\n\n {3}› candy\n\n {5}wide candy/);
+
+    ({ text } = (await press(line, "\r")).screen);
+    assert.match(text, /! {2}Something to know\n {3}› wide candy\n/, "the command stays while it runs");
+    assert.doesNotMatch(text, / {5}wide candy/);
+    answer();
+    await line.opened();
+    await settle();
+    ({ text } = screenOf(line.out, line.size));
+    assert.match(text, /Something to know\n {3}› wide candy {6}Done\.\n\n {3}› Type a cheat/);
+});
+
+test("in a narrow window the hints and the question fit, and nothing stays behind", async (t) => {
+    const line = await cheatLine(t, { columns: 40, choices: [...MANY, CHOICES[3]] });
+    await settle();
+    const empty = screenOf(line.out, line.size).text;
+    for (const key of "reach") assert.match((await press(line, key)).screen.text, /\d\d more\. Keep typing/);
+    for (let i = 0; i < 5; i++) await press(line, "\x7f");
+    assert.equal(screenOf(line.out, line.size).text, empty);
+    await press(line, "drop");
+    assert.match((await press(line, "\r")).screen.text, / {3}› drop\n\n {5}Type a value after it/);
+    await press(line, "\x7f".repeat(4));
+    assert.equal(screenOf(line.out, line.size).text, empty);
+});
+
+test("in a narrow window the update question wraps, whole", async (t) => {
+    const line = await updateQuestion(t, 40);
+    await settle();
+    const { text } = screenOf(line.out, line.size);
+    assert.match(text, / {3}Update to 9\.9\.9\? The injector closes\n {3}for it\.\n\n {3}Y {2}Update/);
+    line.type("n");
+    await line.opened();
+    await settle();
+    const after = screenOf(line.out, line.size).text;
+    assert.doesNotMatch(after, /for it|Y {2}Update/);
+    assert.match(after, /Not updated\.\n\n {3}› Type a cheat/);
+});
+
+test("typed characters that take two columns stay on one row, with the cursor behind them", async (t) => {
+    const line = await cheatLine(t, { columns: 60 });
+    await settle();
+    const empty = screenOf(line.out, line.size).text;
+    for (const typed of ["漢", "あ"]) {
+        for (let i = 1; i <= 40; i++) {
+            const { screen } = await press(line, typed);
+            assert.equal(screen.text.match(/›/g).length, 1, `${i} of ${typed}`);
+            const shown = Math.min(i, 27); // 54 columns
+            const at = screen.lines.findIndex((row) => row.includes("›"));
+            assert.equal(screen.lines[at], `   › ${typed.repeat(shown)}`);
+            assert.deepEqual(screen.cursor, { row: at, col: 5 + 2 * shown });
+        }
+        line.prompt().input = "";
+        line.prompt().cursor = 0;
+        await line.prompt().complete();
+        await settle();
+        assert.equal(screenOf(line.out, line.size).text, empty);
+    }
+});
+
+test("a long command that runs while the window gets narrower leaves no copy", async (t) => {
+    let answer;
+    const line = await cheatLine(t, {
+        run: () => new Promise((done) => (answer = () => done({ ok: true, message: "Done." }))),
+    });
+    await settle();
+    await press(line, `${"word ".repeat(18)}end`);
+    await press(line, "\r");
+    const from = await line.resize(43);
+    const shown = () => screenOf(line.out.slice(from), line.size).text;
+    assert.equal(shown().match(/›/g).length, 1);
+    answer();
+    await line.opened();
+    await settle();
+    assert.equal(shown().match(/› word/g).length, 1);
+    assert.match(shown(), / {3}› word [^\n]*…\n {5}Done\.\n\n {3}› Type a cheat/);
+});
+
+test("a line and an answer with characters of two columns wrap whole", async (t) => {
+    const line = await cheatLine(t, { columns: 60, run: async () => ({ ok: true, message: "漢".repeat(40) }) });
+    await settle();
+    line.board.log("warn", `${"字".repeat(30)} ${"語".repeat(30)}`);
+    await press(line, "漢字");
+    line.type("\r");
+    await line.opened();
+    await settle();
+    const { text } = screenOf(line.out, line.size);
+    for (const [c, times] of [
+        ["字", 31],
+        ["語", 30],
+        ["漢", 41],
+    ])
+        assert.equal(text.split(c).length - 1, times, c);
+    assert.match(text, / {3}› 漢字 {12}漢/);
+});

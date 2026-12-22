@@ -17,6 +17,7 @@ const { attachToTarget, releaseMenuFrame } = require("./modules/game/gameAttachm
 
 const { setupIntercept, createCheatContext } = require("./modules/game/cheatInjection");
 const { createWebServer, startServer, stopServer } = require("./modules/server/webServer");
+const { broadcastCheatStates, connectGame } = require("./modules/server/wsServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
 const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
@@ -144,29 +145,22 @@ async function initializeCheatContext(Runtime, context) {
 
 const listNames = (names) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-/** The board's Cheats part: how many startup cheats run, and the ones that didn't start, named under the block. */
+/** The board's Cheats part: whether they loaded, and the startup cheats that didn't start, named under the block. */
 function showCheats({ startup = [], failed, hooksFailed }) {
-    if (failed) return board.part(2, "fail", { word: "Didn't load", detail: "see the line below" });
+    if (failed) return board.part(2, "fail", { word: "Didn't load" });
     const missed = startup.filter((run) => !run.ok);
     // The board names them below; the reasons go in the log, kept at the warn level too.
     for (const run of missed) log.file("warn", `Startup cheat ${run.cheat} didn't start: ${run.message}`);
-    const on = `${startup.length - missed.length} on`;
     if (missed.length) {
-        const { paint } = board;
-        const names = missed.map((run) => paint("x", run.cheat));
+        const names = missed.map((run) => run.cheat);
         const count = `${missed.length} ${missed.length === 1 ? "cheat" : "cheats"}`;
         const rest = missed.length < startup.length ? " The rest work." : "";
-        board.print(
-            `   ${paint("w", "!")}  ${paint("body", `${count} didn't start: `)}${listNames(names)}${paint("body", `.${rest}`)}`
-        );
-        return board.part(2, "warn", { word: on, detail: `${missed.length} didn't start`, dfg: "w" });
+        board.log("warn", `${count} didn't start: ${listNames(names)}.${rest}`);
+        return board.part(2, "warn", { word: `${missed.length} didn't start` });
     }
-    if (hooksFailed) return board.part(2, "warn", { word: on, detail: `${hooksFailed} hooks failed`, dfg: "w" });
-    board.part(
-        2,
-        "done",
-        startup.length ? { word: on, detail: "all started" } : { word: "Ready", detail: "no startup cheats" }
-    );
+    if (hooksFailed)
+        return board.part(2, "warn", { word: `${hooksFailed} ${hooksFailed === 1 ? "hook" : "hooks"} failed` });
+    board.part(2, "done", { word: "Loaded" });
 }
 
 /** @returns {Promise<string|null>} why the menu didn't start (startServer logged it), or null */
@@ -175,7 +169,7 @@ async function startWebServer(app, webPort, wsConfig, options) {
         menuServer = await startServer(app, webPort, wsConfig, options);
         return null;
     } catch (err) {
-        return err.code === "EADDRINUSE" ? `port ${webPort} is busy` : "see the line below";
+        return err.code === "EADDRINUSE" ? `Port ${webPort} is busy` : "Didn't start";
     }
 }
 
@@ -208,6 +202,9 @@ async function handlePageLoad(gameContext, config, app) {
 
     const cheats = await initializeCheatContext(Runtime, context);
     if (cheats === null) return false;
+    // Every load starts from the startup cheats, with the menu on or off.
+    connectGame(Runtime, context);
+    void broadcastCheatStates();
 
     if (!servicesStarted) {
         // A later load that got the cheats takes back the error of one without them: the start worked after all.
@@ -217,11 +214,11 @@ async function handlePageLoad(gameContext, config, app) {
         servicesStarted = true;
         if (cheats.ready) log.info("Cheats ready!");
         showCheats(cheats);
-        if (!config.injectorConfig.enableUI) board.part(3, "done", { word: "Off", detail: "turned off in the config" });
-        else if (menuFailed) board.part(3, "fail", { word: "Didn't start", detail: menuFailed });
+        if (!config.injectorConfig.enableUI) board.part(3, "off", { word: "Off" });
+        else if (menuFailed) board.part(3, "fail", { word: menuFailed });
         else {
             const url = `http://localhost:${config.webPort}`;
-            board.part(3, "done", { word: url, detail: "Ctrl+click to open", link: true });
+            board.part(3, "done", { word: url, link: true });
         }
         board.ready();
 
@@ -340,7 +337,7 @@ async function main() {
         );
         log.debug("Network interceptor ready");
         gameClient = client;
-        board.part(1, "done", { word: "Attached", detail: target === "web" ? "Web version" : "Steam version" });
+        board.part(1, "done", { word: "Connected" });
 
         const { Runtime, Page } = client;
         // Closing the game closes the injector too: without the game there's nothing left for it to do. An update

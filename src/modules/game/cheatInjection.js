@@ -10,7 +10,7 @@ const CDP = require("chrome-remote-interface");
 const fs = require("fs").promises;
 const { getRuntimePath } = require("../utils/runtimePaths");
 const { objToString } = require("../utils/helpers");
-const { gameKey } = require("../server/wsServer");
+const { gameKey, automationSwitched } = require("../server/wsServer");
 const { createLogger } = require("../utils/logger");
 const { noteGameError } = require("../supportReport");
 
@@ -63,6 +63,7 @@ async function intercept(client, config, startupCheats, cheatConfig) {
         `${frame.functionName || "(anonymous)"} (${String(frame.url).split(/[\\/]/).pop()}:${frame.lineNumber + 1}:${frame.columnNumber + 1})`;
     Runtime.consoleAPICalled((entry) => {
         log.debug(entry.args.map((arg) => arg.value).join(" "));
+        if (entry.args[0]?.value === "[Automations] switched") void automationSwitched();
         if (entry.type === "error")
             noteGameError(
                 entry.args.map((arg) => arg.value ?? arg.description ?? arg.type).join(" "),

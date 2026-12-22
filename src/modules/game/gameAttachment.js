@@ -45,24 +45,8 @@ const DEFAULT_IDLEON_PATHS = [
     ),
     getRuntimePath("LegendsOfIdleon.exe"),
 ];
-// The browser's name for the console's board, from its file name; an unknown one shows its file name.
-const BROWSER_NAMES = {
-    chrome: "Chrome",
-    "google-chrome": "Chrome",
-    "google-chrome-stable": "Chrome",
-    msedge: "Edge",
-    "microsoft-edge": "Edge",
-    brave: "Brave",
-    chromium: "Chromium",
-    "chromium-browser": "Chromium",
-    opera: "Opera",
-};
-const browserName = (browserPath) => {
-    const name = path.basename(browserPath).replace(/\.exe$/i, "");
-    return BROWSER_NAMES[name.toLowerCase()] || name.charAt(0).toUpperCase() + name.slice(1);
-};
 // Only once the process runs ("spawn"): one that can't start fails its part, not the next one.
-const gameStarted = () => board.part(0, "done", { word: "Started", detail: "Legends of Idleon" });
+const gameStarted = () => board.part(0, "done", { word: "Started" });
 const DEFAULT_BROWSER_PATHS = {
     win32: [
         "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -367,7 +351,7 @@ async function attachToWeb() {
     log.info(`Launching browser: ${browserPath}`);
     // A browser that can't start fails the attach instead of crashing the injector (an "error" nobody listens to does).
     const browser = spawn(browserPath, args, { detached: true, stdio: "ignore" });
-    browser.on("spawn", () => board.part(0, "done", { word: "Opened", detail: browserName(browserPath) }));
+    browser.on("spawn", () => board.part(0, "done", { word: "Opened" }));
     const failed = new Promise((_, reject) =>
         browser.on("error", (error) =>
             reject(
@@ -484,9 +468,10 @@ async function attachToGame() {
         } catch (autoErr) {
             // The board says it; the reason goes in the log.
             log.info("Steam auto-launch failed:", autoErr.message);
-            log.info("Waiting for manual game launch");
-            board.part(0, "warn", { word: "Start it yourself", detail: "Steam didn't start it" });
+            log.warn("Steam didn't start the game. Start it yourself.");
+            board.part(0, "warn", { word: "Start it yourself" });
             await waitForCdpEndpoint(timeout);
+            gameStarted();
         }
     } else if (platform === "win32") {
         let exePath = findIdleonExe();
