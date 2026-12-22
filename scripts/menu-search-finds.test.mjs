@@ -68,7 +68,7 @@ test("odd input finds nothing or something, and never throws", () => {
     ])
         assert.ok(Array.isArray(searchMenu(entries, query)), query);
     for (const query of ["", "   ", "???"]) assert.deepEqual(searchMenu(entries, query), []);
-    assert.deepEqual(listed("constructor hasOwnProperty"), []);
+    assert.equal(listed("constructor")[0], "World 3 › Construction");
     assert.deepEqual(listed("x".repeat(5000)), []);
     assert.equal(listed("  STAMPS  ")[0], listed("stamps")[0]);
     assert.equal(listed("the stamps?")[0], listed("stamps")[0]);

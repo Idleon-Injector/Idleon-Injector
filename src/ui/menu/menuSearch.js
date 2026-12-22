@@ -32,6 +32,10 @@ const ACTIONS = new Set(
     ).split(" ")
 );
 
+// Maps: "constructor" typed is a word like any other.
+const SPELLED = new Map(Object.entries(SPELLINGS));
+const SHORT = new Map(Object.entries(SHORT_FORMS));
+
 /** Lower-case words of a text in one spelling, a setting key's glued words apart ("FeatherGen" -> feather, gen). */
 const wordsOf = (text) =>
     text
@@ -40,7 +44,7 @@ const wordsOf = (text) =>
         .replace(/['’]/g, "")
         .split(/[^a-z0-9%]+/)
         .filter(Boolean)
-        .map((word) => SPELLINGS[word] ?? word);
+        .map((word) => SPELLED.get(word) ?? word);
 
 /** The top bar's words for a page's row: lower case, runs of spaces and underscores as one space (pageSearch.js). */
 export const pageWords = (text) =>
@@ -202,7 +206,7 @@ export const primeSearch = (entries) => void indexOf(entries);
  * Every entry one typed word finds, with how well (0 to 1). A word nothing in the menu goes by is taken for a typo of one
  * something does; `loose` takes it for one either way.
  */
-const findWord = (index, typed, loose = false, meanings = SHORT_FORMS[typed] ?? []) => {
+const findWord = (index, typed, loose = false, meanings = SHORT.get(typed) ?? []) => {
     const hits = new Map();
     const take = (word, quality, least = 0) => {
         const list = index.found.get(word);
