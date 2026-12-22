@@ -714,9 +714,15 @@ and Wardrobe and the three Clickers stay sidebar entries.
   nothing moves: the amount and Remove, or the item list on an empty one. A padlock on the corner is the player's own
   lock; a faint one alone is a slot that isn't theirs yet. On a phone six fit a line, and adding opens over the page's
   top.
-- **Account's systems have drawings:** a head and shoulders for Player, a safe with its dial for the Upgrade Vault,
-  a card in front of another for Cards, a gift box for Bundles, a chest with its clasp for Storage, a board with
-  two ticks for the Task Board and a torn ticket for the Event Shop.
+- **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
+  beside the menu, as dark as the page needs and melting into it, so nothing has a box. One line lies over its sky: the
+  worlds as tabs, then who, Undo, Open all and Lock all. The game's dots are the places, yellow open and grey locked. The
+  hand gets a ring and a name; a press opens the only card, beside its dot, with the place's one switch. Where the way
+  there is locked too, the switch's room asks "Only this one" or "All up to here", and the dots it means get the ring.
+  Locking says first what it clears in the Death Note. A window too small for the map slides it under the line.
+- **Account's systems have drawings:** a head and shoulders for Player, a folded map for the Map, a safe with its
+  dial for the Upgrade Vault, a card in front of another for Cards, a gift box for Bundles, a chest with its clasp for
+  Storage, a board with two ticks for the Task Board and a torn ticket for the Event Shop.
 
 ### Settings, and how strong a cheat is (decided 2026-12-22)
 

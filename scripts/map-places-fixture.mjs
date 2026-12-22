@@ -1,4 +1,4 @@
-// Some of the game's maps and three characters' kills left on them, for map-places.test.mjs: the game's own lists
+// Some of the game's maps and three characters' kills left on them, for map-places.test.mjs and map-page.test.mjs: the game's own lists
 // (N.js 146) and a real account's numbers, trimmed.
 
 // Map number, name in the code, name shown, monster, its name, its kind, what each portal asks for, where the dot is,
@@ -209,9 +209,34 @@ export const KILLS = {
     },
 };
 
-export const DEATH_NOTE = [
+const DEATH_NOTE = [
     ["mushG", "mushR", "frogG", "beanG", "slimeG", "snakeG", "carrotO", "goblinG", "plank", "poopSmall", "ratB"],
     ["jarSand"],
     ["sheep"],
     ["w6a1", "w6a2", "w6a3", "w6a4", "w6a5", "w6b1"],
 ];
+
+export const map = (values = {}) => ({ h: { ...values } });
+/** One value per map number, `other` where the maps here have none. */
+export const byMap = (pick, other) =>
+    Array.from({ length: 327 }, (_, id) => pick(MAPS.find(([n]) => n === id)) ?? other);
+
+/** The maps in the fake game's lists, as the game holds them. */
+export const addMaps = (gga) => {
+    Object.assign(gga.CustomLists.h, {
+        MapName: byMap((row) => row?.[1], "Z"),
+        MapDispName: byMap((row) => row?.[2], "Z"),
+        MapAFKtarget: byMap((row) => row?.[3], "Nothing"),
+        // The game's lists hold strings.
+        MapDetails: byMap(
+            (row) => row && [row[6].map(String), ["0"], row[7].map(String)],
+            [["0"], ["0"], ["9999", "9999"]]
+        ),
+        SceneTransitions: byMap((row) => row?.[8].map((to, i) => [String(i), to]), [["Z", "Z"]]),
+        DeathNoteMobs: DEATH_NOTE,
+    });
+    gga.CustomMaps = map({ MapMulticharReq: map({ 255: 2, 311: 6 }) });
+    gga.MonsterDefinitionsGET = map(
+        Object.fromEntries(MAPS.map(([, , , monster, Name, AFKtype]) => [monster, map({ Name, AFKtype })]))
+    );
+};

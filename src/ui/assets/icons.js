@@ -371,6 +371,8 @@ const SYSTEM_ICONS = {
     Clickers: ["M9 8.5v11l2.8-2.6 2 4.4 2-.9-2-4.4h3.9z", "M9 3.5v2M4.5 8.5h2M5.8 4.8l1.4 1.4M12.2 4.8l-1.4 1.4"],
     // A character: a head and shoulders.
     Player: [[12, 8, 3.5], "M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"],
+    // A map with its two folds.
+    Map: ["M4 6.5l5.5-2 5 2 5.5-2v13l-5.5 2-5-2-5.5 2z", "M9.5 4.5v13M14.5 6.5v13"],
     // A safe with its dial, on two feet.
     "Upgrade Vault": [
         "M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v11.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5z",

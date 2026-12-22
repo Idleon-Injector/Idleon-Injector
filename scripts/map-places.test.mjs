@@ -3,30 +3,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
-import { DEATH_NOTE, KILLS, MAPS } from "./map-places-fixture.mjs";
+import { KILLS, addMaps, byMap, map } from "./map-places-fixture.mjs";
 import { createFakeGame } from "./page-shots/fake-game.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
-const map = (values = {}) => ({ h: { ...values } });
-const byMap = (pick, other) => Array.from({ length: 327 }, (_, id) => pick(MAPS.find(([n]) => n === id)) ?? other);
-
 const fixture = fakeGameData();
-Object.assign(fixture.gga.CustomLists.h, {
-    MapName: byMap((row) => row?.[1], "Z"),
-    MapDispName: byMap((row) => row?.[2], "Z"),
-    MapAFKtarget: byMap((row) => row?.[3], "Nothing"),
-    // The game's lists hold strings.
-    MapDetails: byMap(
-        (row) => row && [row[6].map(String), ["0"], row[7].map(String)],
-        [["0"], ["0"], ["9999", "9999"]]
-    ),
-    SceneTransitions: byMap((row) => row?.[8].map((to, i) => [String(i), to]), [["Z", "Z"]]),
-    DeathNoteMobs: DEATH_NOTE,
-});
-fixture.gga.CustomMaps = map({ MapMulticharReq: map({ 255: 2, 311: 6 }) });
-fixture.gga.MonsterDefinitionsGET = map(
-    Object.fromEntries(MAPS.map(([, , , monster, Name, AFKtype]) => [monster, map({ Name, AFKtype })]))
-);
+addMaps(fixture.gga);
 const game = await createFakeGame(fixture);
 const gga = game.gga;
 const { behavior, bEngine, firebase } = await importRepo("src/cheats/core/globals.js");
