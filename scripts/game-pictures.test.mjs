@@ -27,6 +27,45 @@ const files = {
     "assets/data/PetUpg11.png": picture("Upgrade11", 133, 96),
     "assets/data/ConsoleChip21.png": picture("Chip21", 42, 42),
     "assets/data/ConsoleJwl20.png": picture("Jewel20", 66, 66),
+    "assets/data/VaultUpg89.png": picture("VaultUpg89", 51, 56),
+    "assets/data/EventShopBuy72.png": picture("EventShopBuy72", 40, 40),
+    "assets/data/VoteBon34.png": picture("VoteBon34", 26, 26),
+    "assets/data/MeritBon27.png": picture("MeritBon27", 26, 26),
+    "assets/data/TaskAchA1.png": picture("TaskAchA1", 43, 43),
+    "assets/data/ClassIcons42.png": picture("ClassIcons42", 38, 36),
+    "assets/data/BubbaSmokedmeat4.png": picture("BubbaSmokedmeat4", 16, 60),
+    "assets/data/RooReset4.png": picture("RooReset4", 46, 40),
+    "assets/data/GrimoireUpg51.png": picture("GrimoireUpg51", 43, 43),
+    "assets/data/Bone0_x1.png": picture("Bone0_x1", 36, 36),
+    "assets/data/CompassUpg119.png": picture("CompassUpg119", 57, 57),
+    "assets/data/Dust4_x1.png": picture("Dust4_x1", 36, 36),
+    "assets/data/ArcaneUpg58.png": picture("ArcaneUpg58", 43, 43),
+    "assets/data/Tach5_x1.png": picture("Tach5_x1", 36, 36),
+    "assets/data/RAupg82.png": picture("RAupg82", 48, 48),
+    "assets/data/Atom16.png": picture("Atom16", 100, 81),
+    "assets/data/Prayer24.png": picture("Prayer24", 78, 78),
+    "assets/data/ConTowerB26.png": picture("Building26", 66, 66),
+    "assets/data/FarmCrop329.png": picture("Crop329", 20, 20),
+    "assets/data/FarmCropBean.png": picture("Bean", 20, 20),
+    "assets/data/RankUpg19.png": picture("Rank19", 47, 43),
+    "assets/data/FarmStickerB0.png": picture("Sticker0", 80, 80),
+    "assets/data/NjUpgI16.png": picture("Ninja16", 4, 2),
+    "assets/data/NjUpgI17.png": picture("Ninja17", 4, 2),
+    "assets/data/NjJupg43.png": picture("Jade43", 132, 78),
+    "assets/data/NjTrP22.png": picture("Charm22", 56, 56),
+    "assets/data/SumUpgIc81.png": picture("Summon81", 42, 42),
+    "assets/data/SummC8.png": picture("Stone8", 25, 26),
+    "assets/data/StatueG4.png": picture("Statue4Gold", 41, 50),
+    "assets/data/aUpgradesO12.png": picture("BubbleO12", 70, 70),
+    "assets/data/Liquid1_x1.png": picture("Liquid1", 36, 36),
+    "assets/data/aSiga23.png": picture("Sigil23", 36, 36),
+    "assets/data/UIboxUpg8.png": picture("Box8", 96, 80),
+    "assets/data/PachiShopICON39.png": picture("Arcade39", 62, 62),
+    "assets/data/PachiBall0.png": picture("Ball", 22, 22),
+    "assets/data/PachiShopBG.png": picture("ArcadeShop", 858, 470),
+    "assets/data/UImain_a.png": picture("BarA", 960, 66),
+    "assets/data/Island0_x1.png": picture("Garbage", 36, 36),
+    "assets/data/UImain_c.png": picture("BarC", 960, 66),
     "assets/data/DivGod0.png": picture("God0", 78, 78),
     "assets/data/GamingPlanta0.png": picture("Planta0", 40, 44),
     "assets/data/HoleUIbuildUpg3.png": picture("Schematic3", 60, 60),
@@ -42,6 +81,7 @@ const files = {
     "assets/graphics/1x/sprite-359-42.png": picture("Raft", 70, 64),
     "assets/graphics/1x/sprite-359-19.png": picture("Captains", 324, 385),
     "assets/graphics/1x/sprite-359-20.png": picture("Boats", 135, 120),
+    "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -71,7 +111,7 @@ const loadedFonts = {
     },
 };
 // A stand-in for the game's list of sprites, as its MbsSprite reads it: each sprite's animations at an address, by name.
-// Owl's sheet isn't loaded, Secret isn't one of the menu's, and Scenery3 is gone from this game.
+// Owl's sheet isn't loaded, Secret isn't one of the menu's, and Portal is gone from this game.
 const animation = (id, name, across, down) => ({
     getId: () => id,
     getName: () => name,
@@ -86,6 +126,7 @@ const sprites = {
         animation(19, "Captain", 12, 11),
         animation(20, "CaptBoat", 3, 3),
     ],
+    6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3)],
 };
 class MbsSprite {
     setAddress(address) {
@@ -107,8 +148,8 @@ globals.registerCommonVariables({
         get: () => ({
             // Fonts the game has loaded are in the map; get would load one.
             resources: { get: (id) => (id === 2 ? monsterSprite : fonts[id]), map: { h: loadedFonts } },
-            resourceNameLookup: { h: { Sprite_NPCs: 84, Sprite_Scenery2: 359 } },
-            resourceLookup: { h: { 84: 836, 359: 3586 } },
+            resourceNameLookup: { h: { Sprite_NPCs: 84, Sprite_Scenery2: 359, Sprite_Scenery3: 673 } },
+            resourceLookup: { h: { 84: 836, 359: 3586, 673: 6726 } },
             resourceListMbs: { readInt: (at) => at },
         }),
     },
@@ -143,6 +184,8 @@ globals.registerCommonVariables({
 
 // A canvas that writes down what's drawn where; its "PNG" is that list.
 let taint = false;
+// The pixels a picture with a painted-in tile has; what's put back is written down as how solid each one is.
+let tiled = null;
 globalThis.document = {
     createElement: () => {
         const drawn = [];
@@ -152,11 +195,13 @@ globalThis.document = {
             getContext: () => ({
                 drawImage: (image, sx, sy, width, height, x, y) =>
                     drawn.push(`${image.label}${sx || sy ? `[${sx},${sy}]` : ""}@${x},${y}`),
-                getImageData: (x, y, width, height) => ({
-                    data: Uint32Array.from({ length: width * height }, (_, i) =>
-                        i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
-                    ),
-                }),
+                getImageData: (x, y, width, height) =>
+                    tiled ?? {
+                        data: Uint32Array.from({ length: width * height }, (_, i) =>
+                            i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
+                        ),
+                    },
+                putImageData: (pixels, x, y) => drawn.push(`${pixels.data.filter((_, i) => i % 4 === 3)}@${x},${y}`),
             }),
             toDataURL(type) {
                 if (taint) throw new Error("SecurityError: tainted canvas");
@@ -236,6 +281,109 @@ test("World 4's pictures: a meal, a spice, an egg by its rarity, a breeding upgr
         });
     }
     assert.equal(getGamePictures("egg", ["0"]), null, "an empty egg slot");
+});
+
+test("the Account's and the Classes' pictures, each kind's own files", () => {
+    for (const [kind, name, label, width, height] of [
+        ["vault", "89", "VaultUpg89", 51, 56],
+        ["event-shop", "72", "EventShopBuy72", 40, 40],
+        ["ballot", "34", "VoteBon34", 26, 26],
+        ["meritocracy", "27", "MeritBon27", 26, 26],
+        ["task", "AchA1", "TaskAchA1", 43, 43],
+        ["class", "42", "ClassIcons42", 38, 36],
+        ["bubba", "Smokedmeat4", "BubbaSmokedmeat4", 16, 60],
+        ["poppy", "Reset4", "RooReset4", 46, 40],
+        ["grimoire", "51", "GrimoireUpg51", 43, 43],
+        ["bone", "0_x1", "Bone0_x1", 36, 36],
+        ["compass", "119", "CompassUpg119", 57, 57],
+        ["dust", "4_x1", "Dust4_x1", 36, 36],
+        ["tesseract", "58", "ArcaneUpg58", 43, 43],
+        ["tachyon", "5_x1", "Tach5_x1", 36, 36],
+        ["armory", "82", "RAupg82", 48, 48],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("World 3's and 6's pictures, each by the number its own screen draws it with", () => {
+    for (const [kind, name, label, width, height] of [
+        ["atom", "16", "Atom16", 100, 81],
+        ["prayer", "24", "Prayer24", 78, 78],
+        ["building", "26", "Building26", 66, 66],
+        ["crop", "329", "Crop329", 20, 20],
+        ["crop", "Bean", "Bean", 20, 20],
+        ["land-rank", "19", "Rank19", 47, 43],
+        ["sticker", "0", "Sticker0", 80, 80],
+        ["ninja-upgrade", "16", "Ninja16", 4, 2],
+        ["jade-upgrade", "43", "Jade43", 132, 78],
+        ["charm", "22", "Charm22", 56, 56],
+        ["summon-upgrade", "81", "Summon81", 42, 42],
+        ["essence", "8", "Stone8", 25, 26],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("a Royal Statue is its own frame of the statues' sheet", () => {
+    assert.deepEqual(getGamePictures("royal-statue", ["0", "4", "9", "10", "x"]), {
+        png: "data:image/png;260x170;Statues@0,0 Statues[130,170]@130,0",
+        pictures: [{ x: 0, width: 130, height: 170 }, { x: 130, width: 130, height: 170 }, null, null, null],
+    });
+});
+
+test("a Ninja Knowledge upgrade painted on the game's tile comes without the tile; the others stay as they are", () => {
+    // Two rows of four greys: the tile's edge and fill, then the picture, then a fill off by a few. The second row's
+    // picture has the first row's tile colour, and starts see-through.
+    const greys = [60, 120, 200, 63, 0, 30, 60, 27];
+    tiled = { data: Uint8ClampedArray.from(greys.flatMap((grey) => [grey, grey, grey, grey && 255])) };
+    try {
+        assert.equal(
+            getGamePictures("ninja-upgrade", ["16", "17"]).png,
+            "data:image/png;8x2;Ninja16@0,0 Ninja17@4,0 0,0,255,0,0,0,255,0@4,0"
+        );
+    } finally {
+        tiled = null;
+    }
+});
+
+test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", () => {
+    for (const [kind, name, label, width, height] of [
+        ["statue", "G4", "Statue4Gold", 41, 50],
+        ["bubble", "O12", "BubbleO12", 70, 70],
+        ["liquid", "1_x1", "Liquid1", 36, 36],
+        ["sigil", "23", "Sigil23", 36, 36],
+        ["post-box", "8", "Box8", 96, 80],
+        ["arcade", "39", "Arcade39", 62, 62],
+        ["island", "0_x1", "Garbage", 36, 36],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "99"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("arcade balls and main bars are a square of a bigger file; only the named ones", () => {
+    assert.deepEqual(getGamePictures("arcade-ball", ["normal", "gold", "toString", "3", "omega"]), {
+        png: "data:image/png;58x22;Ball@0,0 ArcadeShop[80,60]@22,0 ArcadeShop[12,58]@38,0",
+        pictures: [
+            { x: 0, width: 22, height: 22 },
+            { x: 22, width: 16, height: 16 },
+            null,
+            null,
+            { x: 38, width: 20, height: 20 },
+        ],
+    });
+    assert.deepEqual(getGamePictures("main-bar", ["a", "c", "z"]), {
+        png: "data:image/png;116x58;BarA[600,4]@0,0 BarC[600,4]@58,0",
+        pictures: [{ x: 0, width: 58, height: 58 }, { x: 58, width: 58, height: 58 }, null],
+    });
 });
 
 test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object and a boost", () => {
@@ -349,11 +497,11 @@ test("a town's picture is the first frame of its sheet, found by its name in the
 });
 
 test("a town picture that's gone, renamed, not loaded or not the menu's is null, and the others still come", () => {
-    // Owl: in the sprite, its sheet not loaded. Seal: no such animation. Whale: no such sprite. Secret: not on the list.
+    // Owl: in the sprite, its sheet not loaded. Seal: no such animation. green: no such sprite. Secret: not on the list.
     const { pictures } = getGamePictures("town", [
         "Owl",
         "Seal",
-        "Whale",
+        "green",
         "Secret",
         "Raft",
         "toString",
