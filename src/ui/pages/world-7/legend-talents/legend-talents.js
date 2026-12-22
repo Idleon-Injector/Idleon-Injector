@@ -14,6 +14,7 @@ import {
     cleanName,
     createStaticRowReconciler,
     toInt,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -168,11 +169,26 @@ const LegendTalentTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [rawTalents, rawOrder] = await Promise.all([readCList("LegendTalents"), readCList("Spelunky[26]")]);
+    const shown = new Set(
+        toIndexedArray(rawOrder ?? [])
+            .slice(0, SECTION_DEFS.length * SECTION_SIZE)
+            .map(Number)
+    );
+    return linesOf(
+        rawTalents,
+        (talent, i) => shown.has(i) && talent[0] !== "filler" && [cleanName(talent[0]), bonusText(talent[5])]
+    );
+};
+
 export default definePage({
     id: "w7.legendtalents",
     world: 7,
     system: "Legend Talents",
     description: "Legend Talent levels, in their five colour sections.",
     keywords: ["Legend Talent"],
+    lines,
     component: LegendTalentTab,
 });

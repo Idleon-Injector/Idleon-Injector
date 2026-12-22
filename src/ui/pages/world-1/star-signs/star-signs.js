@@ -582,11 +582,19 @@ const StarSignsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const quests = toIndexedArray((await readCList("StarQuests")) ?? []);
+    const labels = computeLabels(quests);
+    return quests.map((quest, i) => cleanDesc(quest[7]) && [labels[i], cleanDesc(quest[7])]);
+};
+
 export default definePage({
     id: "w1.starsigns",
     world: 1,
     system: "Star Signs",
     description: "Which players completed each star sign, and in what order.",
     keywords: ["Starsigns", "Constellations"],
+    lines,
     component: StarSignsTab,
 });

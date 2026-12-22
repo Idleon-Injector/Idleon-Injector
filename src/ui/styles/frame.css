@@ -13,7 +13,7 @@
 }
 
 @media (min-width: 1024px) {
-    /* The page column, in the same place on every view (PageFrame sets --page-inset, --frame-width and --bar-width). */
+    /* The page column, in the same place on every view (PageFrame sets --page-inset, --frame-width, --bar-width, --side-width and --search-width). */
     .viewport.pages-frame .menu-top,
     .viewport.pages-frame #tab-content > .tab-pane {
         padding-left: calc(var(--page-pad) + var(--page-inset, 0px));
@@ -21,7 +21,7 @@
     .viewport.pages-frame #tab-content > .tab-pane {
         padding-bottom: 0;
     }
-    /* As wide as a list page's column on every page, so the search never moves from page to page. */
+    /* As wide as a list page with its cheats on every page, so the search never moves from page to page. */
     .viewport.pages-frame .menu-top__row {
         max-width: var(--bar-width, var(--page-measure));
     }
@@ -30,11 +30,6 @@
     .viewport.pages-frame .menu-top {
         display: flex;
         flex-direction: column;
-        /* Its empty right side lies over the cheats, which start on this line. */
-        pointer-events: none;
-    }
-    .viewport.pages-frame .menu-top > * {
-        pointer-events: auto;
     }
     .viewport.pages-frame .syslist-bar:not([hidden]) {
         order: -1;
@@ -78,38 +73,27 @@
         margin-left: 10px;
     }
     .page-bar > .menu-bar {
-        flex: 1 1 0;
-        max-width: 440px;
+        flex: 0 1 var(--search-width);
     }
-    .page-bar[data-tight] .menu-bar__kbd,
-    .page-bar .has-more .menu-bar__kbd {
+    /* A title and buttons that would push the search stand closer and smaller. */
+    .page-bar[data-tight] .page-bar__lead {
+        padding-right: 12px;
+    }
+    .page-bar[data-tight] .account-tab-header__title {
+        font-size: 1.5rem;
+    }
+    .page-bar[data-tight="most"] .account-tab-header__icon {
         display: none;
     }
-    .page-bar[data-tight] .menu-search-input {
-        padding-right: 14px;
+    .page-bar[data-tight] .page-bar__tail .btn-quiet {
+        padding: 0 12px;
     }
-    /* "4 more · Show" stands in the field's end: it covers nothing and nothing moves. */
-    .page-bar .has-more .menu-search-input {
-        padding-right: 126px;
-    }
-    .page-bar .menu-search-more__where {
+    .page-bar[data-tight] .is-used .search-icon,
+    .page-bar[data-tight] .search-here__only {
         display: none;
     }
-    .page-bar .menu-search-more {
-        top: 50%;
-        right: 10px;
-        left: auto;
-        padding: 0;
-        border: 0;
-        background: none;
-        box-shadow: none;
-        transform: translateY(-50%);
-        animation: none;
-    }
-    .page-bar .menu-search-results:not(.menu-search-more) {
-        top: calc(100% + 8px);
-        left: auto;
-        width: max(100%, 440px);
+    .page-bar[data-tight] .menu-bar .is-used.has-page .menu-search-input {
+        padding: 0 148px 0 12px;
     }
 
     /* ---- What stands under the bar: the description, the cheats' line where they fold, the page's own picks (a
@@ -272,15 +256,20 @@
         margin-top: -12px;
     }
 }
-/* The search gives its room to the title on a smaller desktop window. */
-@media (min-width: 1024px) and (max-width: 1599px) {
-    .page-bar > .menu-bar {
-        max-width: 276px;
-    }
-    .page-bar .menu-bar__kbd {
+/* The field is short here on every page. */
+@media (min-width: 1024px) and (max-width: 1199px) {
+    .page-bar .is-used .search-icon,
+    .page-bar .search-here__only {
         display: none;
     }
-    .page-bar .menu-search-input {
-        padding-right: 14px;
+    .page-bar .menu-bar .is-used.has-page .menu-search-input {
+        padding: 0 126px 0 12px;
+    }
+    .page-bar .search-here {
+        gap: 7px;
+        padding: 0 2px;
+    }
+    .page-bar .search-close {
+        width: 28px;
     }
 }

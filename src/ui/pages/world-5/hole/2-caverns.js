@@ -549,6 +549,12 @@ const CavernsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const data = await readCaverns();
+    return CAVERNS.flatMap(({ id, rows }) => rows(data).map(({ name, bonus }) => [name, bonus, id]));
+};
+
 export default definePage({
     id: "w5.hole.caverns",
     world: 5,
@@ -570,5 +576,6 @@ export default definePage({
         "Limited",
         "Fomo",
     ],
+    lines,
     component: CavernsTab,
 });

@@ -314,6 +314,20 @@ function SpelunkingCavesTab() {
     });
 }
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [names, descriptions, rocks] = await Promise.all([
+        readCList("Spelunky[6]"),
+        readCList("Spelunky[14]"),
+        readCList("SpelunkRocks"),
+    ]);
+    const about = normalizeCaveText(descriptions);
+    return [
+        ...normalizeCaveText(names).map((name, i) => isMeaningfulCaveDefinition(name, about[i]) && [cleanName(name)]),
+        ...buildObjectCatalog(rocks, []).map(({ name }) => [name]),
+    ];
+};
+
 export default definePage({
     id: "w7.spelunking.caves",
     world: 7,
@@ -321,5 +335,6 @@ export default definePage({
     tab: "Caves",
     description: "Cave records and the destroyed objects you have discovered.",
     keywords: ["Spelunk", "Cave Records", "Destroyed Objects"],
+    lines,
     component: SpelunkingCavesTab,
 });

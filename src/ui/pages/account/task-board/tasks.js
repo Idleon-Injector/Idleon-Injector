@@ -8,6 +8,7 @@
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { WORLDS as MENU_WORLDS, definePage } from "../../../menu/menuModel.js";
+import { tabRequest } from "../../../menu/pageRegistry.js";
 import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
@@ -369,6 +370,17 @@ const TaskBoardTab = () => {
         panelClass: "character-picker__list",
     });
     pick.panel.tabIndex = -1;
+    // A task found by the menu's search: its world, with its tab, read again like a picked one once the page has read.
+    // The rows are built outside the derive, which would follow what they read.
+    van.derive(() => {
+        const asked = tabRequest.val;
+        if (asked?.page !== "account.taskboard" || !asked.pick) return;
+        world.val = asked.pick;
+        void Promise.resolve().then(() => {
+            show();
+            if (read.rawVal) void load();
+        });
+    });
     const worldPicker = div(
         {
             class: "character-picker",
@@ -426,6 +438,22 @@ const TaskBoardTab = () => {
     });
 };
 
+// Its lines, for the menu's search, each with the world it is shown in.
+const lines = async () => {
+    const [tasks, achievements, ordering, merits] = await Promise.all([
+        readCList("TaskDescriptions"),
+        readCList("RegAchieves"),
+        readCList("AchieveOrderingz"),
+        readCList("TaskShopDesc"),
+    ]);
+    const lines = (tab, world, entries) => entries.map(({ name }) => [name, "", tab, world]);
+    return WORLDS.flatMap(({ id }, w) => [
+        ...lines("tasks", id, buildTaskEntries(w, [], [], toIndexedArray(tasks ?? [])[w])),
+        ...lines("achievements", id, buildAchievementEntries(w, [], achievements, ordering)),
+        ...lines("merit-shop", id, buildMeritShopEntries(w, [], merits)),
+    ]);
+};
+
 export default definePage({
     id: "account.taskboard",
     world: "account",
@@ -433,5 +461,6 @@ export default definePage({
     description: "Each world's tasks, achievements and merit shop purchases.",
     keywords: ["Tasks", "Achievements", "Merits", "Merit Shop"],
     tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label })),
+    lines,
     component: TaskBoardTab,
 });

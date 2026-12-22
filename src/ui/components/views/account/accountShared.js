@@ -178,7 +178,9 @@ export const bonusText = (template = "") => {
         .replace(/_/g, " ")
         .trim()
         .split(/(?<=[.!?:])\s+/);
-    const raw = sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0];
+    const raw = (sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0])
+        // The Upgrade Vault's Drop Rate goes on "also known by the IdleOn community as DR".
+        .replace(/,? also known (?:by|as)\b.*$/i, "");
     // A multiplier ("}x_Sushi_Bucks") leads with the number's closing mark.
     const lead = /^(?:[+-]?\{%?\}?%?|\}x)/;
     const tail = /(?:\s+by)?\s*[+-]?\{%?\}?%?\s*$/i;
@@ -189,7 +191,7 @@ export const bonusText = (template = "") => {
         // A number in the middle goes with its "by" or "to" ("chance by +{% per rank": "chance per rank"), and a
         // multiplier's mark with it ("costs }x less": "costs less").
         .replace(/\s+(?:by|(?:up\s+)?to)\s+(?=[+-]?\{|\}x)/gi, " ")
-        .replace(/\}x\b/g, "")
+        .replace(/[}>]x\b/g, "")
         .replace(BONUS_NUMBER, "")
         // A second number's mark ("up to } monsters", "+$ Scurge EXP", "a unique ^x Fuel Cap bonus") goes the same way.
         .replace(/\+?[$^{}](?:x\b)?|\+?\||@/g, " ")
@@ -242,6 +244,19 @@ export const readLevelDefinitions = async ({
         )
         .filter(Boolean);
 };
+
+/**
+ * A game list as the menu search's lines (definePage's `lines`): `line(entry, index, raw)` gives its [name, bonus], or
+ * nothing.
+ */
+export const linesOf = (raw, line) =>
+    toIndexedArray(raw ?? [])
+        .map((entry, index) => line(toIndexedArray(entry ?? []), index, entry))
+        .filter((found) => found?.[0]);
+
+// ponytail: the game numbers a kind's items from 1 without saying how many; 400 is over twice the longest run (hats).
+/** The ids a kind of item can have ("EquipmentHats1", ...), for a read that skips those the game doesn't know. */
+export const itemKeys = (kind) => Array.from({ length: 400 }, (_, n) => `${kind}${n + 1}`);
 
 export const sortPrefixedNumericCodes = (a, b) => {
     const keyDelta = a.charCodeAt(0) - b.charCodeAt(0);

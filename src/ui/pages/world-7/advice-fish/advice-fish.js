@@ -29,6 +29,14 @@ const BigFishRow = ({ entry, levelState }) =>
         valueState: levelState,
     });
 
+// "Advice_on_Sleeping,Don't_do_it_while_awake._@_+{%_Spelunking_AFK_Gains": the bonus after the joke.
+const bigFishBonus = (line) =>
+    bonusText(
+        String(line ?? "")
+            .split("_@_")
+            .pop()
+    );
+
 const BigFishTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Big Fish" });
     const entriesState = van.state([]);
@@ -47,13 +55,8 @@ const BigFishTab = () => {
                     index,
                     path: `${BIG_FISH_LEVELS_PATH}[${index}]`,
                     rawName,
-                    // "Advice_on_Sleeping,Don't_do_it_while_awake._@_+{%_Spelunking_AFK_Gains": the bonus after the joke.
                     info: RowTitles({
-                        bonus: bonusText(
-                            String(definition[1] ?? "")
-                                .split("_@_")
-                                .pop()
-                        ),
+                        bonus: bigFishBonus(definition[1]),
                         name: cleanName(rawName, `Big Fish ${index}`),
                     }),
                     name: cleanName(rawName, `Big Fish ${index}`),
@@ -107,11 +110,19 @@ const BigFishTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    toIndexedArray((await readCList("Spelunky[18]")) ?? []).map((fish) => {
+        const [name, joke] = splitDefinition(fish);
+        return [cleanName(name), bigFishBonus(joke)];
+    });
+
 export default definePage({
     id: "w7.advicefish",
     world: 7,
     system: "Advice Fish",
     description: "Big Fish bonus levels.",
     keywords: ["Big Fish"],
+    lines,
     component: BigFishTab,
 });

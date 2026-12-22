@@ -36,6 +36,7 @@ import {
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
@@ -436,11 +437,16 @@ const StatuesTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(await readCList("StatueInfo"), ([name, bonus]) => [statueName(name), statueBonus(bonus)]);
+
 export default definePage({
     id: "w1.statues",
     world: 1,
     system: "Statues",
     description: "Statue levels, deposits, tiers and Statue Flair.",
     keywords: ["Statue Flair", "Tiers"],
+    lines,
     component: StatuesTab,
 });

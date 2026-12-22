@@ -17,7 +17,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga } from "../../../services/api.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
-import { MasterclassPage, UpgradesPart } from "../../../components/views/account/masterclassParts.js";
+import { MasterclassPage, UpgradesPart, readUpgrades } from "../../../components/views/account/masterclassParts.js";
 import { toNum, writeVerified } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
@@ -90,6 +90,9 @@ const TABS = [
     { id: "bones", label: "Bones", part: BonesTab, keywords: ["Bone currency", "Femur", "Ribcage", "Cranium"] },
 ];
 
+// Its lines, for the menu's search.
+const lines = async () => (await readUpgrades({ definitions: "GrimoireUpg" })).map(({ name, bonus }) => [name, bonus]);
+
 export default definePage({
     id: "classes.grimoire",
     world: "classes",
@@ -97,6 +100,7 @@ export default definePage({
     description: "The Death Bringer's Grimoire upgrades and bones.",
     keywords: ["Deathbringer", "Death Bringer", "Masterclass"],
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: () =>
         MasterclassPage({
             name: "Grimoire",

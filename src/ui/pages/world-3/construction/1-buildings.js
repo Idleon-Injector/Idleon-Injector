@@ -74,6 +74,7 @@ import {
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
@@ -1626,11 +1627,19 @@ const WorkbenchTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(
+        await readCList("TowerInfo"),
+        (building, i) => i < BUILDING_COUNT && [cleanName(building[0]), buildingBonus(i, building[1])]
+    );
+
 export default definePage({
     id: "w3.construction.buildings",
     world: 3,
     system: "Construction",
     description: "Building levels and the cog board.",
     keywords: ["Workbench", "Buildings", "Towers", "Shrines", "Cogs", "Flags", "Cog board"],
+    lines,
     component: WorkbenchTab,
 });

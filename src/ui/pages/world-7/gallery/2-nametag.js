@@ -1,6 +1,6 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga } from "../../../services/api.js";
+import { gga, readGgaEntries } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
@@ -11,6 +11,7 @@ import {
     createStaticRowReconciler,
     getOrCreateState,
     toInt,
+    itemKeys,
 } from "../../../components/views/account/accountShared.js";
 import { toIndexedArray } from "../../../utils/index.js";
 
@@ -104,6 +105,14 @@ const NametagTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const keys = [...itemKeys("EquipmentNametag"), "EquipmentNametag6b"];
+    return buildNametagCatalog(await readGgaEntries(ITEM_DEFS_PATH, keys, ["displayName", "desc_line1"])).map(
+        ({ name }) => [name]
+    );
+};
+
 export default definePage({
     id: "w7.gallery.nametag",
     world: 7,
@@ -111,5 +120,6 @@ export default definePage({
     tab: "Nametag",
     description: "How many of each nametag you have delivered.",
     keywords: ["Nametags"],
+    lines,
     component: NametagTab,
 });

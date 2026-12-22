@@ -110,6 +110,9 @@ function SpelunkingShopTab() {
     });
 }
 
+// Its lines, for the menu's search.
+const lines = async () => buildShopDefinitions(await readCList("SpelunkUpg")).map(({ name, bonus }) => [name, bonus]);
+
 export default definePage({
     id: "w7.spelunking.shop",
     world: 7,
@@ -117,5 +120,6 @@ export default definePage({
     tab: "Shop",
     description: "Spelunking shop upgrade levels.",
     keywords: ["Spelunk", "Spelunking Upgrades"],
+    lines,
     component: SpelunkingShopTab,
 });

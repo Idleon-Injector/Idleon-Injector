@@ -40,6 +40,7 @@ import {
     toNum,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 
@@ -214,6 +215,16 @@ const JadePart = () => {
 const CHARMS_PATH = "Ninja[107]";
 const CHARM_COUNT = 23;
 
+const readCharms = async () => {
+    const records = await Promise.all(
+        Array.from({ length: CHARM_COUNT }, (_, n) => gga(`CustomMaps.h.NjEQ.h.NjTrP${n}`))
+    );
+    return records.map((raw, n) => {
+        const record = toIndexedArray(raw ?? []);
+        return { n, name: cleanName(record[2], `Charm ${n + 1}`), bonus: bonusText(record[5]) };
+    });
+};
+
 const CharmsPart = ({ pending, reload }) => {
     const bulk = useWriteStatus();
     const getState = createIndexedStateGetter(0);
@@ -252,15 +263,8 @@ const CharmsPart = ({ pending, reload }) => {
         content: listNode,
         busy: () => bulk.status.val === "loading",
         load: async () => {
-            const [rawUnlocked, ...records] = await Promise.all([
-                gga(CHARMS_PATH),
-                ...Array.from({ length: CHARM_COUNT }, (_, n) => gga(`CustomMaps.h.NjEQ.h.NjTrP${n}`)),
-            ]);
+            const [rawUnlocked, next] = await Promise.all([gga(CHARMS_PATH), readCharms()]);
             const unlocked = toIndexedArray(rawUnlocked ?? []);
-            const next = records.map((raw, n) => {
-                const record = toIndexedArray(raw ?? []);
-                return { n, name: cleanName(record[2], `Charm ${n + 1}`), bonus: bonusText(record[5]) };
-            });
             reconcileRows(next.map((charm) => charm.name).join("|"), () =>
                 next.map((charm) => {
                     const row = CharmRow(charm);
@@ -365,6 +369,25 @@ const SneakingTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [knowledge, jade, shown, charms] = await Promise.all([
+        readCList("NinjaUpg"),
+        readCList("JadeUpg"),
+        readCList("NinjaInfo[24]"),
+        readCharms(),
+    ]);
+    const inShop = new Set(toIndexedArray(shown ?? []).map(Number));
+    return [
+        ...linesOf(
+            knowledge,
+            (upgrade) => !isPlaceholder(upgrade[4]) && [cleanName(upgrade[4]), bonusText(upgrade[6])]
+        ),
+        ...linesOf(jade, ([name], i) => inShop.has(i) && !isPlaceholder(name) && [cleanName(name)]),
+        ...charms.map(({ name, bonus }) => [name, bonus]),
+    ];
+};
+
 export default definePage({
     id: "w6.sneaking",
     world: 6,
@@ -372,5 +395,6 @@ export default definePage({
     description: "Ninja Knowledge, the Jade Emporium and charms.",
     // Each tab is found by its own name and words (tabs), and opens there.
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: SneakingTab,
 });

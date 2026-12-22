@@ -23,7 +23,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
-import { readGgaEntries } from "../../../services/api.js";
+import { readGgaEntries, readCList } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
@@ -43,6 +43,7 @@ import {
     runBulkSet,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
@@ -231,11 +232,16 @@ const ArcadeTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(await readCList("ArcadeShopInfo"), ([name]) => String(name).toUpperCase() !== "BLANK" && [bonusText(name)]);
+
 export default definePage({
     id: "w2.arcade",
     world: 2,
     system: "Arcade Shop",
     description: "Arcade balls and Arcade Shop upgrade levels.",
     keywords: ["Arcade", "Balls", "Cosmic", "Omega"],
+    lines,
     component: ArcadeTab,
 });

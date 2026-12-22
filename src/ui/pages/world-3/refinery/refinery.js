@@ -43,6 +43,8 @@ const saltValues = (raw, gameIndex) => {
     return { level: toNum(salt[1]), charge: toNum(salt[0]) };
 };
 
+const SALT_KEYS = Array.from({ length: REFINERY_COUNT }, (_, i) => `Refinery${i + 1}`);
+
 const SaltRow = ({ refIndex, name, states }) => {
     const gameIndex = refIndex + REFINERY_OFFSET;
     return ValueTableRow({
@@ -66,12 +68,11 @@ const RefineryTab = () => {
 
     const load = async () =>
         run(async () => {
-            const refineryKeys = Array.from({ length: REFINERY_COUNT }, (_, i) => `Refinery${i + 1}`);
             const refineries = await readLevelDefinitions({
                 levelsPath: "Refinery",
-                readDefinitions: () => readGgaEntries("ItemDefinitionsGET.h", refineryKeys, ["displayName"]),
+                readDefinitions: () => readGgaEntries("ItemDefinitionsGET.h", SALT_KEYS, ["displayName"]),
                 selectLevels: (_, levels) => levels.slice(REFINERY_OFFSET, REFINERY_OFFSET + REFINERY_COUNT),
-                selectDefinitions: (nameEntries) => refineryKeys.map((key) => nameEntries[key]),
+                selectDefinitions: (nameEntries) => SALT_KEYS.map((key) => nameEntries[key]),
                 mapEntry: ({ rawDefinition, rawLevel, index }) => ({
                     name: cleanName(rawDefinition?.displayName, `Salt ${index + 1}`),
                     charge: toNum(rawLevel?.[0]),
@@ -119,11 +120,18 @@ const RefineryTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    Object.values(await readGgaEntries("ItemDefinitionsGET.h", SALT_KEYS, ["displayName"])).map((salt) => [
+        cleanName(salt?.displayName),
+    ]);
+
 export default definePage({
     id: "w3.refinery",
     world: 3,
     system: "Refinery",
     description: "Refinery salt charge and levels.",
     keywords: ["Salts", "Polymer"],
+    lines,
     component: RefineryTab,
 });

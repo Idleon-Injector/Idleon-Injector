@@ -6,7 +6,10 @@ import { buildMenuTree, menuEntries } from "./menuModel.js";
 export const menuTree = van.state(null);
 /** Why the pages could not load, or "". */
 export const menuError = van.state("");
-/** The tab a search hit asked a page to open on ({ page, tab }), or null; a page's TabbedList with that page opens it. */
+/**
+ * The tab a search hit asked a page to open on ({ page, tab, pick }), or null; a page's TabbedList with that page opens
+ * it, and a page with a picker of its own (the Task Board's world) shows `pick`.
+ */
 export const tabRequest = van.state(null);
 /** Flat search entries for the menu search. */
 export const menuSearchEntries = van.derive(() => (menuTree.val ? menuEntries(menuTree.val) : []));

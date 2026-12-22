@@ -446,6 +446,19 @@ const StampsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const counts = toIndexedArray(await gga("StampLevel")).map((page) => toIndexedArray(page).length);
+    const ids = PAGE_LETTERS.flatMap((_, page) =>
+        Array.from({ length: counts[page] ?? 0 }, (_, i) => stampId(page, i))
+    );
+    const stamps = await readGgaEntries("ItemDefinitionsGET.h", ids, ["displayName", "desc_line1"]);
+    return ids.map((id) => [
+        cleanName(stamps[id]?.displayName),
+        stampBonus((stamps[id]?.desc_line1 || "").split(",")[11]),
+    ]);
+};
+
 export default definePage({
     id: "w1.stamps",
     world: 1,
@@ -453,5 +466,6 @@ export default definePage({
     description: "Stamp levels, exalted stamps and Exalted Stamp uses.",
     // The uses were a limited gem shop item, so search finds them by the shop's words too.
     keywords: ["Exalted", "Exalted Stamp uses", "Combat", "Skills", "Misc", "Limited", "Gem shop", "FOMO"],
+    lines,
     component: StampsTab,
 });

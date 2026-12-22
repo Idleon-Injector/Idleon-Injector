@@ -3,7 +3,8 @@
  *
  * - One bar over every view: the page's own picture, title and buttons stand on the search's row (`PageBar`), and its
  *   description becomes one quiet line under them. A narrower window keeps the search on its own and the page's top in
- *   the page. The page's cheats start on the bar's line (SystemCheats.js).
+ *   the page. The search ends where the page and its cheats beside it end, on every page at the same place; the cheats
+ *   start under it (SystemCheats.js).
  * - Behind it lies the page's light or its world's landscape (PageLight.js).
  * - One thing scrolls. The wheel moves it from anywhere, and so do Page Up, Page Down, Home and End outside a field. A
  *   page with a panel over its list (an automation's Settings) scrolls the two as one, the list's tabs and tools staying.
@@ -49,11 +50,21 @@ const pageLight = PageLight();
 /** What lies behind every page, the viewport's first child. */
 export const pageRoom = pageLight.element;
 
-/** The search's row: on a desktop window the open view's title leads it, then its buttons, then the search. */
-export const PageBar = (search, close) => {
+/**
+ * The search's row: on a desktop window the open view's title leads it, then its buttons, then the search, whose
+ * answers (`panel`) hang from the row.
+ */
+export const PageBar = ({ bar, panel }, close) => {
     const lead = div({ class: "page-bar__lead" });
     const tail = div({ class: "page-bar__tail" });
-    const row = div({ class: () => `menu-top__row${titleOnBar.val ? " page-bar" : ""}` }, lead, tail, search, close);
+    const row = div(
+        { class: () => `menu-top__row${titleOnBar.val ? " page-bar" : ""}` },
+        lead,
+        tail,
+        bar,
+        panel, // before Close, so Tab goes from the field to its answers
+        close
+    );
 
     // The header whose parts are on the bar. They are the page's own nodes, so what they show and do stays the page's.
     let docked = null;
@@ -82,27 +93,25 @@ export const PageBar = (search, close) => {
         titleOnBar.val = Boolean(header);
     };
 
-    // A long total ("5 of 8 slots building · ...") goes down to the description's line where it leaves the search too
-    // little room to type, and comes back up once there is room for both.
+    // The search keeps its place and width: a long total ("5 of 8 slots building · ...") that would push it goes down to
+    // the description's line, and comes back up once there is room for both.
     // Looked up each time: a page's total can be another node after a read.
-    const ROOM = 130;
+    let searchWidth = 0;
     const lowered = () => docked.header.querySelector(".account-tab-header__main > .amount-left");
     const raise = () => {
         const total = lowered();
         if (total) lead.querySelector(".account-tab-header__title").after(total);
     };
     const fit = () => {
-        const room = () => row.querySelector(".menu-search-input").offsetWidth;
-        // The key chip gives its room first.
         row.removeAttribute("data-tight");
         if (!docked) return;
-        if (room() > ROOM + (lowered()?.offsetWidth ?? 0) + 12) raise();
-        if (room() < ROOM) row.setAttribute("data-tight", "");
+        const pushed = () => bar.offsetWidth < searchWidth - 1;
+        const free = bar.offsetLeft - tail.offsetWidth - lead.offsetLeft - lead.offsetWidth;
+        if (lowered() && !pushed() && free >= lowered().offsetWidth + 16) raise();
         const total = lead.querySelector(".amount-left");
-        if (room() < ROOM && total) {
-            docked.header.querySelector(".account-tab-header__main").prepend(total);
-            row.removeAttribute("data-tight");
-        }
+        if (pushed() && total) docked.header.querySelector(".account-tab-header__main").prepend(total);
+        // A title and buttons too long even so stand smaller, then without the page's picture, which the sidebar has too.
+        for (const tight of ["", "most"]) if (pushed()) row.setAttribute("data-tight", tight);
     };
 
     // What the frame says about the page's nodes, taken off again once it no longer holds.
@@ -159,12 +168,30 @@ export const PageBar = (search, close) => {
         } else if (own) width = Math.min(room, TABLE * rem);
         // Raw settings keeps its editor beside its list, so it takes what the window has.
         if (view.id === VIEWS.RAW.id) width = Math.min(room - inset, own * rem);
-        // The search ends where a list page's list does, on every page.
-        const listEnd =
-            Math.min(TWO_COLUMNS.max * rem, listRoom) >= TWO_COLUMNS.min * rem
+        // Where a list page's list ends, and with the cheats beside it the bar: the same on every page.
+        const listsAreWide = listRoom >= TWO_COLUMNS.min * rem;
+        const listEnd = Math.min(
+            room,
+            listsAreWide
                 ? Math.min(TWO_COLUMNS.max * rem, listRoom)
-                : Math.max(LIST * rem, Math.min(TABLE * rem, listRoom - Math.max(0, beside(LIST * rem))));
-        viewport.style.setProperty("--bar-width", `${Math.min(room, listEnd)}px`);
+                : Math.max(LIST * rem, Math.min(TABLE * rem, listRoom - Math.max(0, beside(LIST * rem))))
+        );
+        const column = Math.min(room, listEnd + SIDE.gap + SIDE.max);
+        // A page that takes the whole room starts further left than a list page: its bar is that much longer.
+        const listInset = Math.max(0, beside((listsAreWide ? TWO_COLUMNS.max : LIST) * rem));
+        const barWidth = listInset + column - inset;
+        // Home's second list ends with the search over it.
+        if (view.id === VIEWS.HOME.id && window.innerWidth >= 1440) width = Math.max(width, barWidth);
+        // It starts before the list's end, so it is wide enough where no cheats stand beside the page.
+        const over = window.innerWidth >= 1780 ? 440 : window.innerWidth >= 1200 ? 276 : 226;
+        const side = column - listEnd + over;
+        // In the game Close stands at the end of it, so the search starts at the same place there; a small window's has
+        // no width to give.
+        searchWidth = side - (close && window.innerWidth >= 1200 ? close.offsetWidth + 10 : 0);
+        viewport.style.setProperty("--list-end", `${listEnd}px`);
+        viewport.style.setProperty("--bar-width", `${barWidth}px`);
+        viewport.style.setProperty("--side-width", `${side}px`);
+        viewport.style.setProperty("--search-width", `${searchWidth}px`);
         viewport.style.setProperty("--page-inset", `${inset}px`);
         viewport.style.setProperty("--frame-width", `${width}px`);
         page.style.setProperty("--page-measure", `${width / rem}rem`);
@@ -390,7 +417,7 @@ const scrollFromAnywhere = () => {
         (e) => {
             if (!desktop() || e.ctrlKey || e.shiftKey || !e.deltaY) return;
             const viewport = e.target.closest?.(".viewport");
-            if (!viewport || e.target.closest(".menu-search-results")) return;
+            if (!viewport || e.target.closest(".answers")) return;
             const by = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1);
             // A box under the pointer that can still move that way (the cheats' own rows) takes it.
             for (let node = e.target; node !== viewport; node = node.parentElement) {

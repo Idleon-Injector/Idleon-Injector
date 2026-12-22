@@ -145,20 +145,6 @@
     white-space: normal;
 }
 
-/* The command box's result line: the command, then what it did. */
-.menu-command-result {
-    gap: 3px;
-}
-
-.said--command {
-    font-size: 0.8rem;
-}
-
-.said--command .said__text {
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
 /* Value search: the hint line says why a scan didn't run, and a list says when it's partial. */
 .search-refusal {
     display: inline-flex;

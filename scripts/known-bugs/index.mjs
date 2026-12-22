@@ -96,6 +96,20 @@ export function requireFresh(file) {
     return require(file);
 }
 
+/** Lets the fake elements say what they stand in, for a test whose keys and clicks ask for it (MenuSearch.js). */
+export const holdsControls = () => {
+    Object.getPrototypeOf(globalThis.document.createElement("i")).closest = function (selector) {
+        const fits = (node) => node.parentNode?.querySelectorAll(selector).includes(node);
+        for (let at = this; at?.nodeType === 1; at = at.parentNode) if (fits(at)) return at;
+        return null;
+    };
+};
+
+/** Lets work that takes turns (the search, then its list, then the page) come to its end. */
+export const turns = async () => {
+    for (let i = 0; i < 12; i++) await new Promise((resolve) => setTimeout(resolve, 2));
+};
+
 /**
  * Wait until `check()` holds, failing with `what` (a string, or a function that says it) after `ms`. The fake API
  * answers and VanJS renders within a few turns of the event loop, so the check runs again after each turn first;
@@ -433,10 +447,17 @@ export async function loadUi(router) {
         focus() {
             globalThis.document.activeElement = this;
         }
+        blur() {
+            globalThis.document.activeElement = body;
+        }
         // The selectors the sidebar asks for (".drill-item", '[data-key="2"]', ".a:not(.b) .c.d"): classes, an
-        // attribute's value and :not(.class), with spaces between ancestors.
+        // attribute's value and :not(.class), with spaces between ancestors and commas between selectors.
         // ponytail: no tag names, child combinators or other pseudo-classes; add them when a test needs one.
         querySelectorAll(selector) {
+            if (selector.includes(",")) {
+                const found = new Set(selector.split(",").flatMap((one) => this.querySelectorAll(one)));
+                return this.querySelectorAll("").filter((el) => found.has(el));
+            }
             const parts = selector.trim().split(/\s+/);
             const fits = (el, part) => {
                 const classes = String(el.className ?? el.attributes?.class ?? "").split(/\s+/);
@@ -478,6 +499,8 @@ export async function loadUi(router) {
     globalThis.requestAnimationFrame ??= () => 0;
     // A window listens too (the pins read the config again when it comes back); the fake game may have made a bare one.
     (globalThis.window ??= {}).addEventListener ??= () => {};
+    // The part of the window a phone's keyboard leaves free (MenuSearch.js).
+    globalThis.window.visualViewport ??= { addEventListener() {}, offsetTop: 0, height: 0 };
     globalThis.ResizeObserver ??= class {
         observe() {}
         disconnect() {}

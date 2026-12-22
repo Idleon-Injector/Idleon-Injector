@@ -105,7 +105,7 @@
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
 }
 
-/* --- MENU SEARCH (above every view) --- */
+/* --- MENU SEARCH (above every view; its answers: answers.css) --- */
 .menu-top {
     position: relative;
     z-index: 1300;
@@ -117,22 +117,23 @@
     position: relative;
 }
 .menu-bar .search-icon {
-    left: 16px;
-    color: var(--c-text-faint);
+    left: 15px;
+    color: var(--c-text-muted);
 }
 .menu-bar .search-icon svg {
-    width: 17px;
-    height: 17px;
+    width: 19px;
+    height: 19px;
 }
 /* The search: the one filled field of a page, on its title's line. */
 .menu-bar .menu-search-input {
     height: 46px;
-    padding: 0 72px 0 44px;
+    padding: 0 76px 0 46px;
     border: 0;
     border-radius: 14px;
     background-color: rgba(255, 255, 255, 0.075);
     font-family: var(--font-display);
     font-size: 0.9375rem;
+    text-overflow: ellipsis;
     transition: background-color var(--dur-hover) var(--ease-soft);
 }
 .menu-bar .menu-search-input::placeholder {
@@ -158,6 +159,73 @@
     pointer-events: none;
 }
 
+/* While it is used, this page only and the way out stand in the field's end: it keeps its size, and nothing moves. */
+.search-tools {
+    position: absolute;
+    top: 0;
+    right: 6px;
+    bottom: 0;
+    display: none;
+    align-items: center;
+    gap: 2px;
+}
+.is-used .search-tools {
+    display: flex;
+}
+.is-used .menu-bar__kbd {
+    display: none;
+}
+.menu-bar .is-used .menu-search-input {
+    padding-right: 46px;
+}
+.menu-bar .is-used.has-page .menu-search-input {
+    padding-right: 188px;
+}
+.search-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--c-text-muted);
+    cursor: pointer;
+}
+.search-close svg {
+    width: 18px;
+    height: 18px;
+}
+.search-close:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--c-text-main);
+}
+.search-here {
+    display: none;
+    gap: 9px;
+    padding: 0 10px;
+    border-radius: 9px;
+    color: var(--c-text-body);
+    white-space: nowrap;
+}
+.has-page .search-here {
+    display: flex;
+}
+@media (max-width: 760px) {
+    .menu-bar__kbd,
+    .search-here__only {
+        display: none;
+    }
+    .menu-bar .menu-search-input {
+        padding-right: 16px;
+    }
+    .menu-bar .is-used.has-page .menu-search-input {
+        padding-right: 150px;
+    }
+}
+
 /* The top bar's search of the open page (menu/pageSearch.js): a row or section without a match steps out of the page. */
 [data-search-miss] {
     display: none !important;
@@ -166,181 +234,6 @@
 .page-search-none {
     margin: 0;
     padding: 28px 16px;
-    font-size: 0.9375rem;
-    color: var(--c-text-muted);
-}
-
-/*
- * The results drop over the page the way the character picker's names do, so nothing below moves: the panel's colour
- * with its hairline and the menu's shadow. Inside, quiet groups (Pages, Cheats, Settings, Commands) of rows like a
- * pick's options: a name, a small muted line under it, and the row hover's fill on the picked row; no box, no outline.
- */
-.menu-search-results {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    right: 0;
-    max-height: min(560px, 70vh);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 0 0 8px;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-group);
-    background: var(--c-panel);
-    box-shadow: var(--shadow-float);
-    animation: character-picker-in 180ms var(--ease-soft);
-    /* Over the narrow screen's World/system bar too, which would paint over the list. */
-    z-index: 2;
-}
-
-/*
- * "4 more in the menu · Show", the slim line under the box on a page with rows: the results' panel cut to its words. It
- * sits in the gap above the page and never over the rows.
- */
-.menu-search-more {
-    top: calc(100% + 3px);
-    right: auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 100%;
-    padding: 2px 4px 2px 14px;
-    font-family: var(--font-display);
-    font-size: 0.8125rem;
-    line-height: 1.3;
-    color: var(--c-text-muted);
-    white-space: nowrap;
-    animation-duration: 140ms;
-}
-.menu-search-more__dot {
-    opacity: 0.7;
-}
-.menu-search-more__show {
-    padding: 2px 8px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: var(--c-accent);
-    font: inherit;
-    font-weight: 550;
-    text-transform: none;
-    letter-spacing: 0;
-    cursor: pointer;
-    transition: background-color 150ms var(--ease-soft);
-}
-.menu-search-more__show:hover {
-    background: var(--c-here);
-}
-
-.menu-search-group + .menu-search-group {
-    margin-top: 8px;
-}
-
-.menu-search-group__head {
-    padding: 14px 18px 6px;
-    font-family: var(--font-display);
-    font-size: 0.8125rem;
-    color: var(--c-text-muted);
-}
-
-.menu-search-result {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    width: calc(100% - 16px);
-    min-height: 44px;
-    margin: 0 8px;
-    padding: 6px 10px;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--c-text-main);
-    font-family: var(--font-display);
-    text-align: left;
-    text-transform: none;
-    letter-spacing: 0;
-    cursor: pointer;
-    transition:
-        background-color 150ms var(--ease-soft),
-        color 150ms var(--ease-soft);
-}
-
-/* The picked row, by pointer or arrow keys: the fill the sidebar gives where you are. Focus stays in the field, so no
-   ring shows here. */
-.menu-search-result.is-hi {
-    background: var(--c-here);
-    color: var(--c-text-main);
-}
-
-/* A name runs to two lines before it is cut; the line under it stays one. */
-.menu-search-result__label {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    font-size: 0.9375rem;
-    font-weight: 550;
-    line-height: 1.3;
-    word-break: break-word;
-}
-
-.menu-search-result__where {
-    overflow: hidden;
-    font-size: 0.8125rem;
-    font-weight: 400;
-    line-height: 1.3;
-    color: var(--c-text-muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* A command typed or run (the command box's lines), in the code font. */
-.menu-search-result__label--command {
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .menu-search-results {
-        animation: none;
-    }
-}
-
-/* The command box: the same field holding a command to run, marked like the Cheats page's command prompt. */
-.menu-bar.is-command .search-icon,
-.menu-bar.is-command .menu-bar__kbd {
-    color: var(--c-accent);
-}
-.menu-bar.is-command .menu-search-input {
-    box-shadow: inset 0 0 0 1.5px var(--c-accent-40);
-    color: var(--c-accent-hover);
-    caret-color: var(--c-accent);
-}
-.menu-bar.is-armed .search-icon,
-.menu-bar.is-armed .menu-bar__kbd {
-    color: var(--c-danger);
-}
-.menu-bar.is-armed .menu-search-input {
-    box-shadow: inset 0 0 0 1.5px var(--c-danger);
-}
-
-.menu-command-hint {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    padding: 8px 14px;
-}
-
-.menu-command-hint__warning {
-    font-size: 0.8rem;
-    font-weight: 550;
-    color: var(--c-danger);
-}
-
-.menu-search-none {
-    padding: 12px 10px 10px;
-    font-family: var(--font-display);
     font-size: 0.9375rem;
     color: var(--c-text-muted);
 }
@@ -390,9 +283,9 @@
 
 /* ============ THE PAGE ============ */
 
-/* The search's row: the search, and in the game Close at its end (App.js). The row is as wide as the search was alone,
-   so the pair lines up with the page under it. */
+/* The search's row: the search, and in the game Close at its end (App.js). The answers hang from it. */
 .menu-top__row {
+    position: relative;
     display: flex;
     gap: 10px;
     align-items: center;
@@ -415,7 +308,7 @@
     width: 20px;
     height: 20px;
 }
-@media (max-width: 760px) {
+@media (max-width: 1199px) {
     .viewport .menu-close.btn-quiet {
         width: 46px;
         padding: 0;
@@ -431,32 +324,6 @@
     }
 }
 
-/*
- * On a narrow screen the World/system bar sits right under the box, so the "4 more in the menu · Show" line goes inside
- * the box's right end: it covers nothing and nothing moves.
- */
-@media (max-width: 760px) {
-    .menu-bar__kbd {
-        display: none;
-    }
-    .menu-bar .menu-search-input {
-        padding-right: 16px;
-    }
-    .menu-bar.has-more .menu-search-input {
-        padding-right: 184px;
-    }
-    .menu-search-more {
-        top: 50%;
-        right: 10px;
-        left: auto;
-        transform: translateY(-50%);
-        padding: 0;
-        border: 0;
-        background: none;
-        box-shadow: none;
-        animation: none;
-    }
-}
 /* ============ HOME: the save's problems, Pinned, On, Automations (views/Home.js) ============ */
 /* One under the other, scrolling together; they end where the page bar's search ends. */
 #home-tab {
@@ -518,6 +385,16 @@
     .home-list__rows,
     .home-autos {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+/* The second column stands under the search, edge to edge with it. */
+@media (min-width: 1440px) {
+    .home-lists {
+        max-width: none;
+    }
+    .home-list__rows,
+    .home-autos {
+        grid-template-columns: minmax(0, 1fr) var(--side-width);
     }
 }
 @media (min-width: 1600px) {

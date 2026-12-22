@@ -310,6 +310,7 @@ const CardsTab = () => {
             TabbedList({
                 name: "Card regions",
                 pick: "Region",
+                page: "account.cards",
                 busy: () => bulk.status.val === "loading",
                 setAll: { word: cardWord, placeholder: "Amount" },
                 tabs: [
@@ -352,11 +353,18 @@ const CardsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    (await buildCardData({}, await readCList("CardStuff"))).regions.flatMap(({ cards }) =>
+        cards.map(({ name }) => [name])
+    );
+
 export default definePage({
     id: "account.cards",
     world: "account",
     system: "Cards",
     description: "Card amounts and tiers, by card region.",
     keywords: ["Card Search", "Card tiers"],
+    lines,
     component: CardsTab,
 });

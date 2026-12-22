@@ -17,6 +17,7 @@ import {
     createStaticRowReconciler,
     getOrCreateState,
     toInt,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -118,11 +119,16 @@ const ZenithTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(await readCList("ZenithMarket"), (upgrade) => [normalCase(upgrade[0] ?? ""), bonusText(upgrade[6])]);
+
 export default definePage({
     id: "w7.zenithmarket",
     world: 7,
     system: "Zenith Market",
     description: "Zenith Market upgrade levels.",
     keywords: ["Zenith"],
+    lines,
     component: ZenithTab,
 });

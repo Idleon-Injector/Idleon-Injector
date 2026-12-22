@@ -5,8 +5,7 @@
  * The server lists that folder (GET /api/pages); the menu imports every module and builds itself from them.
  */
 
-import { OLD_NAMES, isPageCheat, pageRowOf } from "./pageCheats.js";
-import { cheatOf, familyOf } from "./cheatIndex.js";
+import { OLD_NAMES, isPageCheat, pageOfCheat, pageRowOf } from "./pageCheats.js";
 import { VALUE_COMMANDS, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
 import { CHEAT_NAMES } from "./cheatNames.js";
 import { PAGE_PARTS } from "./pageParts.js";
@@ -263,6 +262,10 @@ export const pageFolder = (page) => `${findWorld(page.world).folder}/${slugify(p
  * @param {string[]} [page.keywords] - extra search words, including the injector's old names
  * @param {{id: string, label: string, keywords?: string[]}[]} [page.tabs] - the page's own tabs (Gaming's Garden,
  *   Imports, ...): search finds each by its name and words and opens the page on it
+ * @param {() => Array|Promise<Array>} [page.lines] - the page's own lines as [name, bonus, tab] (a stamp, a vial), read
+ *   from the game: search finds each and opens the page on it (pageLines.js)
+ * @param {boolean} [page.linesChange] - they are the character's in play or grow as the player unlocks more, so they are
+ *   read again each time the search opens
  * @param {Function} page.component - VanJS component that renders the page
  */
 export const definePage = (page) => {
@@ -276,6 +279,8 @@ export const definePage = (page) => {
     if (typeof page.description !== "string" || !page.description.trim())
         throw new Error(`${where}: description is required`);
     if (typeof page.component !== "function") throw new Error(`${where}: component must be a function`);
+    if (page.lines !== undefined && typeof page.lines !== "function")
+        throw new Error(`${where}: lines must be a function`);
     if (page.tab !== undefined && (typeof page.tab !== "string" || !page.tab.trim()))
         throw new Error(`${where}: tab must be a non-empty string`);
     if (
@@ -523,12 +528,11 @@ const categoryName = (category) =>
  *
  * - A Cheat is a command that runs as it is ("godlike reach", "w1 stampcost"): picking it shows its row.
  * - A Command needs or takes words the player types (needsParam), or is a suggestion for a command the list
- *   hides ("drop Timecandy1": no bare "drop" row): picking it fills the search box to run from there.
- *   An item-style one is labelled by its name ("drop · 24 Hr Time Candy"), the command on its second line.
+ *   hides ("drop Timecandy1": no bare "drop" row). An item-style one is labelled by its name ("drop · 24 Hr Time Candy").
+ * - One a page runs itself (Storage's "bags on") has no row: its target is that page.
  * - A Setting opens where it is set (settingPlaces.js): at its cheat, on the page that keeps it, else in Raw settings.
  *   The Settings page's own stay out (settingsPageEntries). It goes by its name there ("Growth per mutation"), and is
- *   also found by its key; `note` says what it's about, whose setting it is and where, in words, never a config path
- *   (`noteHere` on the cheat's own page).
+ *   also found by its key; `note` says what it's about, whose setting it is and where, in words, never a config path.
  */
 export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
     const values = new Set(cheats.map((cheat) => cheat.value));
@@ -542,6 +546,16 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         const own = system.pages.filter((p) => p.system === systemName);
         const page = own.find((p) => p.tab === row.tab) ?? own[0];
         return { world, page, place: `${world.label} › ${pageTitle(page, system)}` };
+    };
+    // The page that runs `value` itself.
+    const pageRun = (value) => {
+        if (!isPageCheat(value)) return null;
+        for (const world of tree ?? [])
+            for (const { pages } of world.systems) {
+                const page = pages.find(({ system }) => system === pageOfCheat(value));
+                if (page) return { world: world.id, page: page.id };
+            }
+        return null;
     };
     // Equal matches list by command, in the game's order: "candy" gives every candy to drop, then to nomore.
     const groups = new Map();
@@ -596,8 +610,12 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 target: { world: onPage.world.id, page: onPage.page.id, cheat: value },
             };
         }
-        // A cheat a page runs itself (an automation, a bundle) has no row anywhere: it runs from the command box.
-        if (!cheat.needsParam && !hiddenBase && !(tree && isPageCheat(value))) {
+        // A cheat a page runs itself (an automation, Storage's bags) has no row anywhere: its page is the place.
+        const runBy = onPage
+            ? { world: onPage.world.id, page: onPage.page.id, cheat: pageRowOf(value).cheat }
+            : pageRun(value);
+        const target = runBy ?? { view: "CHEATS", cheat: value };
+        if (!cheat.needsParam && !hiddenBase && !runBy) {
             return {
                 kind: "Cheat",
                 group: groups.get(base),
@@ -605,7 +623,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 where: `Cheat · ${place}`,
                 command: value,
                 description: message,
-                target: { view: "CHEATS", cheat: value },
+                target,
             };
         }
         const named = hiddenBase && message !== "";
@@ -617,7 +635,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             where: named ? `Command · ${value}` : `Command · ${place}`,
             command: value,
             description: named ? "" : message,
-            target: { command: value, message, needsParam: cheat.needsParam === true },
+            target,
         };
     };
     // `name` is what the menu calls the cheat ("Never lose HP"), beside the command it runs.
@@ -675,39 +693,12 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             words: [path[path.length - 1], subject].filter(Boolean),
             where: `Setting · ${at.cheat || where}`,
             note: [about, whose, where].filter(Boolean).join(" · "),
-            noteHere: [about, whose, "Cheats"].filter(Boolean).join(" · "),
             command: "",
             description,
             target: { ...target, cheat: at.cheat ?? "", setting: key },
         });
     }
     return out;
-};
-
-/**
- * Whether running `text` from the command box needs a second Enter: the longest listed command it starts with
- * is dangerous ("wipe inv", "bulk MATERIAL 5"), or, for a command the list only has suggestions of
- * ("class foo"), every suggestion of it is.
- */
-export const isDangerousCommand = (text, cheats) => {
-    const words = text.trim().split(/\s+/);
-    for (let i = words.length; i > 0; i--) {
-        const row = cheatOf(cheats, words.slice(0, i).join(" "));
-        if (row) return row.dangerous === true;
-    }
-    const family = familyOf(cheats, words[0]);
-    return family.length > 0 && family.every((cheat) => cheat.dangerous === true);
-};
-
-/**
- * What the command box says under a command: amounts the item commands take (see their defineCheat rows).
- * ponytail: the three item-style commands by name; read it from the cheat rows if more need a hint.
- */
-export const commandHint = (command) => {
-    const base = command.split(" ")[0];
-    if (base === "drop" || base === "spawn") return "Amount optional";
-    if (base === "multiplestacks") return "Needs a stack count";
-    return "";
 };
 
 /** An Account Options slot's quiet note: what it does, an unchecked guess said as one, an unnamed slot as not mapped. */

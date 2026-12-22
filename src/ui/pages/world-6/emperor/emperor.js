@@ -9,6 +9,7 @@ import {
     cleanName,
     createStaticRowReconciler,
     writeVerified,
+    bonusText,
 } from "../../../components/views/account/accountShared.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
@@ -455,11 +456,19 @@ const EmperorTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    toIndexedArray(toIndexedArray(await readCList("EmperorBon"))[0])
+        .filter((reward) => !isPlaceholder(reward))
+        // The row's number stands before it ("1.3x Ninja Stealth", "+15% Equinox Bar Fill Rate").
+        .map((reward) => [bonusText(reward).replace(/ %$/, "")]);
+
 export default definePage({
     id: "w6.emperor",
     world: 6,
     system: "Emperor",
     description: "Showdowns won, entries and their rewards.",
     keywords: ["Emperor Fights", "Emperor Entries", "Emperor tries", "FOMO Tickets", "Limited", "Gem shop", "FOMO"],
+    lines,
     component: EmperorTab,
 });

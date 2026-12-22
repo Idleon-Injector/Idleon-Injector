@@ -31,7 +31,11 @@ import {
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
+
+// The game's list starts with a stand-in and has rows still to come (no max level).
+const isPrayer = (data) => data[0] !== "Some_Prayer_Name0" && Number(data[9]) > 0;
 
 const { div, span } = van.tags;
 
@@ -146,7 +150,7 @@ const PrayersTab = () => {
         const levels = toIndexedArray(rawLevels).map(Number);
         const definitions = toIndexedArray(rawDefinitions)
             .map((raw, id) => ({ id, data: toIndexedArray(raw) }))
-            .filter(({ data }) => data[0] !== "Some_Prayer_Name0" && Number(data[9]) > 0);
+            .filter(({ data }) => isPrayer(data));
         const active = toIndexedArray(rawActive).map(Number);
         const thresholds = toIndexedArray(rawThresholds).slice(0, 8).map(Number);
         const players = names.map((name) => {
@@ -503,11 +507,19 @@ const PrayersTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(
+        await readCList("PrayerInfo"),
+        (prayer) => isPrayer(prayer) && [cleanName(prayer[0]), bonusText(prayer[1])]
+    );
+
 export default definePage({
     id: "w3.prayers",
     world: 3,
     system: "Prayers",
     description: "Prayer levels and the prayers each character has equipped.",
     keywords: ["Curses"],
+    lines,
     component: PrayersTab,
 });

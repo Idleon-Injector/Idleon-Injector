@@ -58,19 +58,20 @@ export function toIndexedArray(raw) {
 
 /**
  * Bring an element the menu search landed on into view and flash it once (`.search-found`).
- * `find` returns the element or null; it is retried while the page is still rendering it (about 2 s at most).
+ * `find` returns the element or null; it is retried while the page is still rendering it (about 2 s at most). Whoever
+ * moved the focus on meanwhile keeps it.
  * @param {() => Element|null} find
  * @param {boolean} [focus] - also focus it (a button or field), or the first field inside it
  */
-export function revealFound(find, focus = false, tries = 40) {
+export function revealFound(find, focus = false, tries = 40, from = document.activeElement) {
     // Always wait a beat first: the page switch and the row's category render on VanJS's next update.
     setTimeout(() => {
         const el = find();
         if (!el || !el.offsetParent) {
-            if (tries > 0) revealFound(find, focus, tries - 1);
+            if (tries > 0) revealFound(find, focus, tries - 1, from);
             return;
         }
-        showFound(el, focus);
+        showFound(el, focus && document.activeElement === from);
     }, 50);
 }
 

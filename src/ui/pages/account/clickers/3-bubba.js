@@ -29,6 +29,7 @@ import {
     runBulkSet,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -464,6 +465,9 @@ const BubbaTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => linesOf(await readCList("BubbaUpg"), (upgrade) => [words(upgrade[0]), bubbaLine(upgrade[7])]);
+
 export default definePage({
     id: "account.bubba",
     world: "account",
@@ -471,5 +475,6 @@ export default definePage({
     tab: "Bubba",
     description: "Bubba's meat, upgrades, charisma, gifts, dice and smoked meat.",
     keywords: ["Bubba", "Clicker", "Charisma", "Gifts", "Dice", "Smoked Meat", "Spare Coins"],
+    lines,
     component: BubbaTab,
 });

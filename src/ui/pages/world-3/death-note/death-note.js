@@ -1065,11 +1065,16 @@ const DeathNoteTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    Object.values((await buildStaticMeta()).worlds).flatMap((mobs) => mobs.map(({ mobName }) => [mobName]));
+
 export default definePage({
     id: "w3.deathnote",
     world: 3,
     system: "Death Note",
     description: "Kills per map and miniboss for the Death Note.",
     keywords: ["Kills", "Minibosses", "Celestial Skulls", "Crystal Skulls"],
+    lines,
     component: DeathNoteTab,
 });

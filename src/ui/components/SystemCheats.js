@@ -170,18 +170,26 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
  * on a touch screen behind the row's "…". Shared with the Cheats area (views/Cheats.js), where a `dangerous` cheat's Run
  * asks "Click again" first, and with Home's lists: On leaves out the pin (`pin`), Pinned hears its press (`onPin`), and
  * both add their own classes (`rowClass`) and the picture of the cheat's page (`art`, "" for one without: its room
- * stays, so the names line up).
+ * stays, so the names line up). As an `answer` of the menu's search it has its control alone: its name is a button that
+ * leads to the cheat (the answer hears the press), the line under it says where it is (`where`) and gives way to what a
+ * press did, and a value the words named is `picked` already.
  */
 export const CheatRow = (
     cheat,
-    { openId, config, pin = true, onPin = null, rowClass = () => "", art = null, drill = false }
+    { openId, config, pin = true, onPin = null, rowClass = () => "", art = null, drill = false, answer = null }
 ) => {
     const { said, say, clear } = useSaid();
     const isOpen = () => openId.val === cheat.cheat;
     const titles = div({ class: "system-cheats__titles" }, RowTitles({ bonus: cheat.label, name: cheat.cheat }));
+    const leads = () =>
+        div(
+            { class: () => `system-cheats__titles${said.val ? " is-said" : ""}` },
+            button({ type: "button", class: "answer__place" }, RowTitles({ bonus: cheat.label, name: answer.where })),
+            line
+        );
     const kind = van.derive(() => kindOf(cheat.cheat));
     // A command that takes a value from a list (a chip, a pack) suggests them; one with a plain value has a field.
-    const fields = VALUE_COMMANDS[cheat.cheat] ? ValueFields(cheat.cheat, cheat.label) : null;
+    const fields = VALUE_COMMANDS[cheat.cheat] ? ValueFields(cheat.cheat, cheat.label, answer?.picked) : null;
     const field = cheat.hint ? ValueField(cheat) : null;
     const value = () => field?.value.trim() ?? "";
     // The field holds the value the cheat starts with ("multiply damage 3"), following it until the player types
@@ -256,46 +264,60 @@ export const CheatRow = (
             },
         });
 
+    // An answer's Enter: a key still held presses nothing, and in its field Enter does what its switch or Run would. On a
+    // cheat that is on it sets the new value.
+    const enter = (e) => {
+        if (e.key !== "Enter") return;
+        if (e.repeat) return e.preventDefault();
+        if (!e.target.matches("input[type=text]")) return;
+        if (kind.rawVal === "toggle" && value() && store.isCheatOn(cheat.cheat))
+            return run({ currentTarget: e.target });
+        e.currentTarget.querySelector('[role="switch"], .system-cheats__run')?.click();
+    };
+
     // Whether its strength can be set: a row with none has no arrow.
     const opens = hasStrength(cheat.cheat);
     const ready = van.derive(() => Boolean(config.val));
 
     const line = Said({ said, className: "system-cheats__said" });
     line.setAttribute("data-command", cheat.cheat); // it stands beside the command where there is room (system-cheats.css)
-    const buttons = RowMore({}, cheat.label);
+    const buttons = answer ? null : RowMore({}, cheat.label);
     const row = AccountRow({
         rowClass: () =>
             joinClasses(
-                "system-cheats__row has-more",
+                "system-cheats__row",
+                buttons && "has-more",
                 fields && "system-cheats__row--value",
                 field && "system-cheats__row--field",
                 art !== null && "has-art",
                 isOpen() && "is-open",
                 // Starts by itself but is off now: its Autostart stays in sight.
                 autostarts(cheat.cheat) && !store.isCheatOn(cheat.cheat) && "is-waiting",
-                buttons.open() && "is-more",
+                buttons?.open() && "is-more",
                 rowClass()
             ),
         rowProps: { "data-cheat": cheat.cheat },
-        info: [
-            opens
-                ? button(
-                      {
-                          type: "button",
-                          class: "row-opener",
-                          "aria-expanded": () => String(isOpen()),
-                          onclick: () => (openId.val = isOpen() ? null : cheat.cheat),
-                      },
-                      titles
-                  )
-                : titles,
-            line,
-            AutostartButton(cheat, { said, say, clear, asked: command, refuse }),
-        ],
+        info: answer
+            ? leads()
+            : [
+                  opens
+                      ? button(
+                            {
+                                type: "button",
+                                class: "row-opener",
+                                "aria-expanded": () => String(isOpen()),
+                                onclick: () => (openId.val = isOpen() ? null : cheat.cheat),
+                            },
+                            titles
+                        )
+                      : titles,
+                  line,
+                  AutostartButton(cheat, { said, say, clear, asked: command, refuse }),
+              ],
         // Rebuilt only when the kind is first known, so a switch keeps its state as cheats turn on and off.
         controls: () =>
             div(
-                { class: "system-cheats__controls" },
+                { class: "system-cheats__controls", onkeydown: answer && enter },
                 field,
                 fields?.element,
                 kind.val === "toggle"
@@ -315,8 +337,8 @@ export const CheatRow = (
     const [info, controls] = row.children;
     if (art !== null) row.insertBefore(span({ class: "row-art" }, hasPicture(art) ? PagePicture(art, 44) : null), info);
     if (pin) row.insertBefore(PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin), controls);
-    row.append(buttons.button);
-    if (opens && !drill)
+    if (buttons) row.append(buttons.button);
+    if (opens && !drill && !answer)
         row.append(
             div({ class: "row-detail", hidden: () => !isOpen() }, () =>
                 isOpen() && ready.val ? Strength({ command: cheat.cheat, config }) : div()
@@ -442,10 +464,15 @@ export const SystemCheats = (page, content) => {
             )
         );
     });
-    // Opened from its name, which is gone now: the keyboard goes on from Back.
+    // Opened from its name, which is gone now: the keyboard goes on from Back. Not after a press in the menu's search,
+    // where the browser would ring it, as the player just typed.
+    let byPress = false;
     van.derive(() => {
         if (!openId.val) return;
+        const quiet = byPress;
+        byPress = false;
         setTimeout(() => {
+            if (quiet) return;
             if ([document.body, null].includes(document.activeElement) || panel.contains(document.activeElement))
                 pane.querySelector(".strength-pane__back")?.focus({ preventScroll: true });
         });
@@ -504,6 +531,7 @@ export const SystemCheats = (page, content) => {
             const row = rows.querySelector(`[data-cheat="${CSS.escape(cheat)}"]`);
             // A setting the search found opens its cheat's strength and shows it there.
             if (setting) {
+                byPress = !focus && openId.rawVal !== cheat;
                 openId.val = cheat;
                 return revealFound(() => pane.querySelector(`[data-setting="${CSS.escape(setting)}"]`), focus);
             }
@@ -531,8 +559,8 @@ export const SystemCheats = (page, content) => {
     });
 
     // Beside the page when the room right of it holds the panel, else under its title. Measured, not a media query: the
-    // sidebar may be open or folded. PageFrame.js balances the page and this column in the window; the panel starts on
-    // the line of the bar that holds the page's title, and stands still while the list scrolls.
+    // sidebar may be open or folded. PageFrame.js balances the page and this column in the window; the panel starts
+    // under the search, and stands still while the list scrolls.
     // Placed again when the window or the page's width changes.
     const watcher = new ResizeObserver(() => place());
     // Open where the cheats fold, it stands in the page's place: the page behind it isn't seen, pressed or tabbed into.
@@ -548,14 +576,14 @@ export const SystemCheats = (page, content) => {
         if (!box || !header || !box.clientWidth) return false;
         watcher.observe(box);
         watcher.observe(header);
-        // The search ends at the same place on every page (PageFrame's bar); a narrower page's cheats start after it too.
-        const bar = box.closest(".pages-frame")?.style.getPropertyValue("--bar-width");
-        const taken = Math.max(header.offsetWidth, parseFloat(bar) || 0);
+        // The column stands at the same place on every page, a narrower page's too (PageFrame).
+        const listEnd = box.closest(".pages-frame")?.style.getPropertyValue("--list-end");
+        const taken = Math.max(header.offsetWidth, parseFloat(listEnd) || 0);
         const room = box.clientWidth - taken - SIDE.gap;
         side.val = room >= SIDE.min;
         if (side.val) {
             if (panel.parentElement !== box) box.append(panel);
-            const top = document.querySelector(".menu-top__row")?.getBoundingClientRect().top ?? 0;
+            const top = document.querySelector(".menu-top__row")?.getBoundingClientRect().bottom ?? 0;
             const left = box.getBoundingClientRect().left + taken + SIDE.gap;
             panel.style.setProperty("--cheats-left", `${left}px`);
             panel.style.setProperty("--cheats-top", `${top}px`);

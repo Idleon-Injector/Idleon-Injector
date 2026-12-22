@@ -1,10 +1,9 @@
-// The menu search on a page with rows: typing filters the rows and nothing covers them; a slim line says what more the
-// menu has, Show or Down opens the whole list ("On this page" first), Esc folds it back. Also the row filter's speed:
-// it reads the rows once, not on every key.
+// "This page only": the search filters the open page's rows, with nothing over them; without it, it looks everywhere and
+// leaves the page's rows alone. Also the row filter's speed: it reads the rows once, not on every key.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, turns } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -95,99 +94,56 @@ const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
 const { VIEWS } = await importRepo("src/ui/state/constants.js");
 store.app.activeTab = VIEWS.CHEATS.id;
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS + 20));
+holdsControls();
+const settle = turns;
+const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS)).then(turns);
 const find = (node, match) => (match(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, match)));
-const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
-const bar = MenuSearch();
-const field = find(bar, (node) => node.nodeName === "input")[0];
-field.blur = field.setSelectionRange = () => {};
+const { bar, open } = MenuSearch();
+const [field, box] = find(bar, (node) => node.nodeName === "input");
 const type = async (value, wait = pause) => {
     field.value = value;
     field.listeners.input({ target: field });
     await wait();
 };
-const key = async (name) => {
-    field.listeners.keydown({ key: name, preventDefault() {}, stopPropagation() {} });
+const onlyThisPage = async (checked) => {
+    box.listeners.change({ target: { checked } });
     await settle();
 };
-const options = () => find(bar, (node) => node.attributes?.role === "option").map(text);
-const groups = () =>
-    find(bar, (node) => node.attributes?.role === "group").map((group) => group.attributes["aria-label"]);
-const moreLine = () => find(bar, (node) => String(node.attributes?.class ?? "").includes("menu-search-more"))[0];
-const showButton = () => find(moreLine(), (node) => node.nodeName === "button")[0];
-const lineShown = () => !moreLine().attributes.hidden;
 const attr = (name) =>
     typeof field.attributes[name] === "function" ? field.attributes[name]() : field.attributes[name];
+const matching = () => searchHits.val && [...searchHits.val].map((hit) => hit.words.textContent);
 
-test("on a page with rows, typing only filters the rows; a slim line says what more the menu has", async () => {
+test("the search looks everywhere and leaves the page alone, until This page only is ticked", async () => {
     await settle();
-    assert.equal(attr("placeholder"), "Search Cheats and the menu");
+    assert.equal(attr("placeholder"), "Search everything");
     field.listeners.focus();
     await type("candy");
-    assert.deepEqual(
-        [...searchHits.val].map((hit) => hit.querySelector(".account-row__name").textContent),
-        ["Candy Jar", "Big Candy"],
-        "the rows follow the box"
-    );
-    assert.deepEqual(options(), [], "no list over the rows");
-    assert.equal(String(attr("aria-expanded")), "false");
-    assert.ok(lineShown(), "the line shows");
-    assert.match(text(moreLine()), /^\d+ more in the menu·Show$/);
+    assert.equal(matching(), null, "the page keeps all its rows");
+    assert.equal(open.val, true, "the answers are open");
 
-    field.listeners.blur();
-    await settle();
-    assert.ok(!lineShown(), "only while the box has focus");
-    field.listeners.focus();
-    await settle();
-    assert.ok(lineShown());
-});
-
-test("Down opens the whole list with this page first; Esc folds it back to the line, keeping the words", async () => {
-    await type("candy");
-    await key("ArrowDown");
-    assert.deepEqual(groups().slice(0, 2), ["On this page", "Cheats"], "this page first, then the rest of the menu");
-    assert.deepEqual(options().slice(0, 2), ["Candy JarCheats", "Big CandyCheats"], "the rows, with where they are");
-    assert.equal(String(attr("aria-expanded")), "true");
-    assert.ok(!lineShown(), "the line steps aside for the list");
-
-    await key("Escape");
-    assert.deepEqual(options(), [], "Esc folds the list");
-    assert.equal(field.value, "candy", "and keeps the words");
-    assert.ok(lineShown(), "the line is back");
-    await key("Escape");
-    assert.equal(attr("value") ?? field.value, "", "a second Esc empties the box");
-});
-
-test("Show opens the list too; with nothing more in the menu there is no line", async () => {
-    field.listeners.focus();
-    await type("candy");
-    showButton().listeners.mousedown({ preventDefault() {} });
-    await settle();
-    assert.equal(groups()[0], "On this page");
-    await key("Escape");
-
-    await type("golden egg");
-    assert.deepEqual([...searchHits.val].length, 1);
-    assert.ok(!lineShown(), "the menu has nothing more than the page");
-});
-
-test("the rows follow every key at once; the menu waits for a pause", async () => {
-    field.listeners.focus();
+    await onlyThisPage(true);
+    assert.equal(attr("placeholder"), "Search Cheats");
+    assert.deepEqual(matching(), ["Candy Jar", "Big Candy"], "the rows follow the same words");
+    assert.equal(open.val, false, "nothing lies over them");
     await type("cand", settle);
-    assert.equal(searchHits.val.size, 2, "the rows already filtered");
-    assert.ok(!lineShown(), "the menu hasn't searched yet");
-    await pause();
-    assert.ok(lineShown(), "after the pause it has");
+    assert.deepEqual(matching(), ["Candy Jar", "Big Candy"], "and every key at once");
+    assert.equal(open.val, false);
+
+    await onlyThisPage(false);
+    assert.equal(matching(), null, "unticked, the page shows all its rows again");
+    assert.equal(open.val, true, "and the answers are back");
 });
 
-test("a key typed before the pause doesn't search the menu for the words before it", async () => {
-    field.listeners.focus();
-    await type("", settle);
-    await type("cand", settle);
-    await key("y");
-    assert.ok(!lineShown(), "still waiting for the pause");
-    await type("", settle);
+test("another page starts the search fresh", async () => {
+    await onlyThisPage(true);
+    await type("candy", settle);
+    store.app.activeTab = VIEWS.ACCOUNT_OPTIONS.id;
+    await settle();
+    assert.equal(matching(), null);
+    assert.equal(attr("value"), "", "the words are gone");
+    assert.equal(attr("placeholder"), "Search everything", "and so is This page only");
+    store.app.activeTab = VIEWS.CHEATS.id;
+    await settle();
 });
 
 test("the row filter reads the rows once while the player types, not on every key", async () => {
@@ -198,6 +154,7 @@ test("the row filter reads the rows once while the player types, not on every ke
     await settle();
     reads.styles = reads.walks = 0;
     field.listeners.focus();
+    await onlyThisPage(true);
     assert.equal(reads.walks, rows.length, "the rows are read when the box gets focus, before the first key");
     for (const word of ["c", "ca", "can", "cand", "candy", "cand", "can"]) await type(word, settle);
     assert.equal(reads.walks, rows.length, "each row's words read once");
@@ -206,7 +163,6 @@ test("the row filter reads the rows once while the player types, not on every ke
 });
 
 test("a live value written in a row re-reads that row only; a row added re-reads the page", async () => {
-    field.listeners.focus();
     await type("candy", settle);
     reads.styles = reads.walks = 0;
     // The page writes a new value into Big Candy's row.
@@ -241,34 +197,6 @@ test("a live value written in a row re-reads that row only; a row added re-reads
     rows.pop();
     rows[1].words.textContent = "Big Candy";
     pageChanged([{ type: "childList", target: pane, addedNodes: [], removedNodes: [rows[0]] }]);
-    await type("", settle);
-});
-
-test("a row in another tab of the Cheats area opens that tab there, not a page", async () => {
-    let clicks = 0;
-    const tabButton = fakeNode({ textContent: "Multipliers", click: () => clicks++ });
-    const list = fakeNode({
-        querySelectorAll: (selector) => (selector.includes("[role=tab]") ? [tabButton] : [hiddenPane]),
-    });
-    const hiddenPane = fakeNode({
-        dataset: { tab: "Multipliers" },
-        classList: { contains: (name) => name === "account-page-pane--hidden" },
-        closest: (selector) => (selector === ".tabbed-list" ? list : null),
-    });
-    const hidden = row("Candy Multiplier");
-    hidden.closest = (selector) => (selector.includes(".account-page-pane") ? hiddenPane : null);
-    rows.push(hidden);
-    pageChanged([{ type: "childList", target: pane, addedNodes: [hidden], removedNodes: [] }]);
-    field.listeners.focus();
-    await type("candy multiplier");
-    await key("ArrowDown");
-    const at = options().indexOf("Candy MultiplierMultipliers");
-    assert.ok(at >= 0, `the row shows with its tab (${options()})`);
-    find(bar, (node) => node.attributes?.role === "option")[at].listeners.mousedown({ preventDefault() {} });
-    assert.equal(clicks, 1, "its tab opens");
-    assert.equal(store.app.activeTab, VIEWS.CHEATS.id, "the Cheats area stays open");
-    rows.pop();
-    pageChanged([{ type: "childList", target: pane, addedNodes: [], removedNodes: [hidden] }]);
     await type("", settle);
 });
 

@@ -41,6 +41,7 @@ import {
     toNum,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, p } = van.tags;
@@ -52,6 +53,8 @@ const fmtInt = (value) => String(toInt(value, { mode: "floor" }));
 const firstSentence = (raw) =>
     cleanName(String(raw ?? "").split(/(?<=[.!?])_/)[0])
         .replace(/\s*@.*$/, "")
+        // The game's mark before a number ("{5% Drop Rate").
+        .replace(/\{/g, "")
         .replace(/\.$/, "");
 
 const getVisibleCloudIndexes = (firstUpgLevel, dreamChallengeArr, weeklyBossMap) => {
@@ -400,6 +403,15 @@ const EquinoxTab = () => {
     });
 };
 
+// Its lines, for the menu's search: the upgrades the page shows, those unlocked.
+const lines = async () => {
+    const [upgrades, unlocked] = await Promise.all([readCList("DreamUpg"), readComputed("dream", "UpgUnlocked", [0])]);
+    return linesOf(
+        upgrades,
+        (upgrade, i) => i < toInt(unlocked, { mode: "floor" }) && [cleanName(upgrade[0]), firstSentence(upgrade[1])]
+    );
+};
+
 export default definePage({
     id: "w3.equinox",
     world: 3,
@@ -407,5 +419,7 @@ export default definePage({
     description: "Equinox bar, Pingy penguins, upgrade levels and cloud challenges.",
     // The penguins were a limited gem shop item, so search finds them by the shop's words too.
     keywords: ["Dream", "Clouds", "Pingy", "Pengy", "Penguin", "Penguins", "Limited", "Gem shop", "FOMO"],
+    lines,
+    linesChange: true,
     component: EquinoxTab,
 });

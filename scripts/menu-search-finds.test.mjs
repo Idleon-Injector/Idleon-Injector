@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
-import { finds, nameOf, placeOf, shown, wholeMenu } from "./menu-search-finds.mjs";
+import { finds, nameOf, placeOf, wholeMenu } from "./menu-search-finds.mjs";
 import { pagePartsSource, partsFile } from "./page-parts.mjs";
 
 const { searchMenu } = await importRepo("src/ui/menu/menuModel.js");
@@ -13,7 +13,7 @@ const { PLAYER_WORDS } = await importRepo("src/ui/menu/playerWords.js");
 const { findPart } = await importRepo("src/ui/menu/pageSearch.js");
 const { tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
 const entries = await wholeMenu();
-const listed = (query) => shown(searchMenu(entries, query)).map(nameOf);
+const listed = (query) => searchMenu(entries, query).map(nameOf);
 
 for (const part of ["asked", "typed", "fresh"])
     test(`${part}: 95 of 100 searches have the answer in the first five rows`, () => {

@@ -16,7 +16,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga } from "../../../services/api.js";
+import { gga, readGgaEntries } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -34,6 +34,7 @@ import {
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    itemKeys,
 } from "../../../components/views/account/accountShared.js";
 import { toIndexedArray } from "../../../utils/index.js";
 
@@ -324,11 +325,25 @@ const HatRackTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const hats = await readGgaEntries(ITEM_DEFS_PATH, itemKeys("EquipmentHats"), [
+        "displayName",
+        "UQ1txt",
+        "UQ2txt",
+        "Type",
+        "typeGen",
+        "ID",
+    ]);
+    return buildHatRackState([], hats).eligible.map((hat) => [hat.name, hat.bonus]);
+};
+
 export default definePage({
     id: "w3.hatrack",
     world: 3,
     system: "Hat Rack",
     description: "Premium hats on the Hat Rack.",
     keywords: ["Hats"],
+    lines,
     component: HatRackTab,
 });

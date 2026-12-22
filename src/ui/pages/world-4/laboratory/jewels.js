@@ -13,6 +13,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { readCList } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -29,6 +30,7 @@ import {
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -177,6 +179,9 @@ const JewelsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => linesOf(await readCList("JewelDesc"), (jewel) => [cleanName(jewel[11]), cleanName(jewel[4])]);
+
 export default definePage({
     id: "w4.lab.jewels",
     world: 4,
@@ -184,5 +189,6 @@ export default definePage({
     tab: "Jewels",
     description: "Which lab jewels are unlocked.",
     keywords: ["Lab"],
+    lines,
     component: JewelsTab,
 });

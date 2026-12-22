@@ -35,25 +35,45 @@ const sameRows = (a, b) =>
 // A tile (Storage's item slots) is searched like a row, by its `data-search`.
 const ANY = ".account-row, .item-slot";
 const ROW = ".account-row:not(.account-row--head), .item-slot";
+const normalize = (text) =>
+    text
+        .toLowerCase()
+        .replace(/[_\s]+/g, " ")
+        .trim();
 // A cheat's strength open beside the page isn't the page's: the search leaves it as it is.
 const BESIDE = ".strength-pane";
 const paneOf = (pageId) =>
     document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`);
 
+const textsIn = (box, text) =>
+    [...box.querySelectorAll("*")].filter((el) => !el.firstElementChild && normalize(el.textContent) === text);
+
+/** The rows of `pane` that say a line's name, the one that also gives its bonus first. */
+const rowsOfLine = (pane, name, { bonus, tab }) => {
+    const box = (tab && pane.querySelector(`.account-page-pane[data-tab="${tab}"]`)) || pane;
+    const rank = (row) => (textsIn(row, name).length ? 2 : 0) + (rowText(row).includes(normalize(bonus)) ? 1 : 0);
+    return [...box.querySelectorAll(ROW)]
+        .filter((row) => rowText(row).includes(name))
+        .map((row) => ({ row, rank: rank(row) }))
+        .sort((a, b) => b.rank - a.rank)
+        .map(({ row }) => row);
+};
+
 /**
- * What the menu's search found on a page (a row, a heading, a button) by its text there. Null until it is on screen:
- * the page may still load, and the tab it stands on is opened first.
+ * What the menu's search found on a page (a row, a heading, a button) by its text there; a `line` the game names
+ * (pageLines.js) also by its bonus and tab, since a name can stand on a page twice. Null until it is on screen: the
+ * page may still load, and the tab it stands on is opened first.
  */
-export const findPart = (pageId, part) => {
+export const findPart = (pageId, part, line = null) => {
     const pane = paneOf(pageId);
     // The player went somewhere else meanwhile.
     if (!pane?.offsetParent) return null;
-    const text = part.toLowerCase();
-    const found = [...pane.querySelectorAll("*")].filter(
-        (el) => !el.firstElementChild && el.textContent.trim().toLowerCase() === text
-    );
+    const text = normalize(part);
+    const [row] = line ? rowsOfLine(pane, text, line) : [];
+    const found = row ? [row] : textsIn(pane, text);
     const shown = found.find((el) => el.offsetParent);
-    if (shown) return shown.closest(`${ROW}, button`) ?? shown;
+    // A place on the Map is its card, which comes up as it is found.
+    if (shown) return shown.closest(`${ROW}, button, .map-card`) ?? shown;
     const hidden = found[0]?.closest(".account-page-pane--hidden");
     if (hidden) {
         // The page's own tabs and pickers (Caverns) follow a request; a list inside it has only its tab to click.
@@ -64,11 +84,6 @@ export const findPart = (pageId, part) => {
 };
 const MISS = "data-search-miss";
 const COUNT = "data-search-count";
-const normalize = (text) =>
-    text
-        .toLowerCase()
-        .replace(/[_\s]+/g, " ")
-        .trim();
 
 // What a row is found by: its name and bonus (`.account-row__info`, all of it, a name that opens the row included), or,
 // for a row that keeps its name elsewhere (a tile), its own words without its buttons. Pieces join with spaces ("#1"
@@ -151,7 +166,13 @@ const filterPane = (pane, query, read) => {
             tab.setAttribute(COUNT, String((panes[i] ?? []).filter((row) => hits.has(row)).length))
         )
     );
-    boxes.forEach(({ box, rows: inBox }) => anyHit(inBox) || box.append(noteFor(query)));
+    boxes.forEach(({ box, rows: inBox }) => {
+        if (anyHit(inBox)) return;
+        // A list without tabs (a page's Gem shop) steps aside while another list has what the player looks for.
+        const list = hits.size > 0 && box.closest(".tabbed-list.no-tabs");
+        if (list) list.setAttribute(MISS, "");
+        else box.append(noteFor(query));
+    });
     return hits;
 };
 

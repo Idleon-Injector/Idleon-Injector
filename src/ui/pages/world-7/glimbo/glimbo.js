@@ -100,11 +100,19 @@ const GlimboTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const ids = toIndexedArray((await readCList("Research[27]")) ?? []).map(String);
+    const items = await readGgaEntries("ItemDefinitionsGET.h", ids, ["displayName"]);
+    return ids.map((id) => [cleanName(items[id]?.displayName)]);
+};
+
 export default definePage({
     id: "w7.glimbo",
     world: 7,
     system: "Glimbo",
     description: "Glimbo trade levels.",
     keywords: ["Trades"],
+    lines,
     component: GlimboTab,
 });

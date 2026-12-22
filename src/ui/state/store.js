@@ -334,6 +334,9 @@ const monitors = createLiveMonitor({
     unsubscribe: sendMonitorUnsubscribe,
 });
 
+// How often a line the search found is looked for, 50 ms apart, while its page loads.
+const LINE_TRIES = 120;
+
 const store = {
     app: appState,
     data: dataState,
@@ -368,15 +371,24 @@ const store = {
     /**
      * Go somewhere in the menu: `{ view }` (a VIEWS key) or `{ world, page }` (page "" or null = the world's first page;
      * with `cheat`, its cheats panel shows that cheat's row, and with `setting` that setting in it; with `part`, the row,
-     * heading or button of that name is brought into view). `fill` puts a value in a value command's field.
+     * heading or button of that name is brought into view, a game line with its `bonus`, and with `pick` what the
+     * page's own picker shows). `fill` puts a value in a value command's field.
      * `{ view: "CHEATS", cheat, setting, focus }` shows that cheat's row, and with `setting` that setting in it;
      * `{ view: "CONFIG" or "RAW", setting }` shows that setting there; `focus` (picked by keyboard) also focuses the row or the setting's field. It never runs the cheat.
      */
     openMenu: (target) => {
-        appState.menuOpens++;
+        const opens = ++appState.menuOpens;
         // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
-        tabRequest.val = target.tab ? { page: target.page, tab: target.tab } : null;
-        if (target.part) revealFound(() => findPart(target.page, target.part), Boolean(target.focus));
+        const { page, tab, pick, part, bonus } = target;
+        tabRequest.val = tab ? { page, tab, pick } : null;
+        // A line the game names waits for its page to read the game, and is let go once another place opens.
+        const line = bonus === undefined ? null : { bonus, tab };
+        if (part)
+            revealFound(
+                () => (opens === appState.menuOpens ? findPart(page, part, line) : null),
+                Boolean(target.focus),
+                line ? LINE_TRIES : undefined
+            );
         // A cheat's row: its page's cheats panel (SystemCheats) or the Cheats page shows it, or its `setting`.
         if (target.cheat)
             appState.cheatFocus = {

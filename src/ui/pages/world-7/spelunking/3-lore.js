@@ -131,6 +131,12 @@ function SpelunkingLoreTab() {
     });
 }
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    buildLoreGroups(await readCList("SpelunkChapters"), []).flatMap(({ pages }) =>
+        pages.map(({ pageNumber, bonus }) => [`Page ${pageNumber}`, bonus])
+    );
+
 export default definePage({
     id: "w7.spelunking.lore",
     world: 7,
@@ -138,5 +144,6 @@ export default definePage({
     tab: "Lore",
     description: "Lore Journal chapter page levels.",
     keywords: ["Spelunk", "Lore Journal", "Chapters"],
+    lines,
     component: SpelunkingLoreTab,
 });

@@ -30,6 +30,7 @@ import {
     createStaticRowReconciler,
     toInt,
     toNum,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
@@ -171,6 +172,9 @@ const MealsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => linesOf(await readCList("MealINFO"), (meal) => [cleanName(meal[0]), bonusText(meal[3])]);
+
 export default definePage({
     id: "w4.cooking.meals",
     world: 4,
@@ -178,5 +182,6 @@ export default definePage({
     tab: "Meals",
     description: "Meal levels, amounts, ribbons and meal mastery.",
     keywords: ["Ribbons", "Meal Mastery"],
+    lines,
     component: MealsTab,
 });

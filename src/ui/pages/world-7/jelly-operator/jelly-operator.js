@@ -16,6 +16,7 @@ import {
     getOrCreateState,
     writeManyVerified,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { UpgradeDoublerButton, useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
@@ -249,6 +250,12 @@ const JellyTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => [
+    ...linesOf(await readCList("JellyUPG"), (upgrade) => [cleanName(upgrade[0]), bonusText(upgrade[5])]),
+    ...CELL_NAMES.map((name) => [name]),
+];
+
 export default definePage({
     id: "w7.jellyoperator",
     world: 7,
@@ -256,5 +263,6 @@ export default definePage({
     description: "Bloodcells, operations left, upgrade and cell levels, and which upgrades are doubled.",
     keywords: ["Jelly", "Bloodcells", "Upgrades", "Cells"],
     tabs: TABS,
+    lines,
     component: JellyTab,
 });

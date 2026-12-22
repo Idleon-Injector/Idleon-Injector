@@ -50,7 +50,7 @@ const CloseMenu = () =>
         ),
         "Close",
         "bottom",
-        () => window.matchMedia("(max-width: 760px)").matches
+        () => window.matchMedia("(max-width: 1199px)").matches
     );
 
 const viewFactories = {
@@ -128,7 +128,9 @@ export const App = () => {
     if (inOverlay) window.addEventListener("focus", () => setClosedInGame(false));
 
     const viewInstances = {};
-    const tabContent = div({ id: "tab-content" });
+    const search = MenuSearch();
+    // The page steps back while the search's answers hang over it.
+    const tabContent = div({ id: "tab-content", class: () => (search.open.val ? "is-behind" : "") });
 
     van.derive(() => {
         const activeId = store.app.activeTab;
@@ -146,7 +148,7 @@ export const App = () => {
             { class: "viewport" },
             pageRoom,
             // An area's views are its list in the sidebar, so the page area has no tab row.
-            div({ class: "menu-top" }, PageBar(MenuSearch(), inOverlay ? CloseMenu() : null), SystemBar()),
+            div({ class: "menu-top" }, PageBar(search, inOverlay ? CloseMenu() : null), SystemBar()),
             tabContent
         ),
         UpdateModal(),

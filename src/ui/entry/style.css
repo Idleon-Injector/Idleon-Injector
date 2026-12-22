@@ -38,6 +38,7 @@
 @import url("../styles/system-cheats.css");
 @import url("../styles/strength.css");
 /* Settings builds on the shared rows above. */
+@import url("../styles/answers.css");
 @import url("../styles/config.css");
 @import url("../styles/raw-settings.css");
 @import url("../styles/frame.css");

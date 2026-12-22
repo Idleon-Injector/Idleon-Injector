@@ -258,10 +258,14 @@ const TomeTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => buildTomeEntries([], await readCList("Tome"), []).map(({ name }) => [name]);
+
 export default definePage({
     id: "w4.tome",
     world: 4,
     system: "Tome",
     description: "Tome records, with the editable ones written to where the game keeps them.",
+    lines,
     component: TomeTab,
 });

@@ -141,6 +141,12 @@ const OreMunchersPage = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    toIndexedArray(await readComputed("oreMunch", "foods")).flatMap((foods) =>
+        foods.map(({ name, text }) => [name, text])
+    );
+
 export default definePage({
     id: "w1.oremunchers",
     world: 1,
@@ -148,5 +154,6 @@ export default definePage({
     description: "Each Ore Muncher's rank and food levels.",
     keywords: ["Muncher", "Feed", "Foods"],
     tabs: TABS,
+    lines,
     component: OreMunchersPage,
 });

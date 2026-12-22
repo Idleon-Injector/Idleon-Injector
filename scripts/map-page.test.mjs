@@ -24,7 +24,7 @@ const { behavior } = await importRepo("src/cheats/core/globals.js");
 behavior.getValueForScene = () => undefined;
 const page = (await importRepo("src/ui/pages/account/map/map.js")).default;
 const { openTab } = await importRepo("src/ui/menu/pageRegistry.js").then((m) => ({
-    openTab: (tab) => (m.tabRequest.val = { page: "account.map", tab }),
+    openTab: (tab, pick) => (m.tabRequest.val = { page: "account.map", tab, pick }),
 }));
 
 /** The account as it was, so no test leans on the one before it. */
@@ -102,6 +102,14 @@ test("a world shows its places on its map, each open or locked, for the characte
     assert.equal(dot(root, 1), undefined);
     openTab("2");
     await until(() => dot(root, 51), "World 2, from a search hit");
+    assert.equal(card(root), undefined);
+    openTab("1", "Jungle Perimeter");
+    await until(() => card(root), "a place's card, from a search hit in another world");
+    assert.equal(card(root).attributes["aria-label"], "Jungle Perimeter");
+    openTab("1", "Spore Meadows");
+    await until(() => card(root)?.attributes["aria-label"] === "Spore Meadows", "a place of the world shown already");
+    openTab("1", "Blunder Hills");
+    await until(() => card(root)?.attributes["aria-label"] === "Blunder Hills", "the town, the game's map 0");
 });
 
 test("a place with nothing locked before it opens and locks with its switch, and Undo takes it back", async () => {

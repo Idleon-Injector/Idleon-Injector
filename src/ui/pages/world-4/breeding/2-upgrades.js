@@ -31,6 +31,7 @@ import {
     runBulkSet,
     toInt,
     useWriteStatus,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -196,6 +197,13 @@ const UpgradesTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(
+        await readCList("PetUpgradeINFO"),
+        (upgrade, i) => String(upgrade[0] ?? "").trim() && [upgradeName(upgrade[0], i), upgradeBonus(upgrade[10], i)]
+    );
+
 export default definePage({
     id: "w4.breeding.upgrades",
     world: 4,
@@ -203,5 +211,6 @@ export default definePage({
     tab: "Upgrades",
     description: "Breeding upgrade levels and dead cells.",
     keywords: ["Mob Upgrades", "Dead cells"],
+    lines,
     component: UpgradesTab,
 });

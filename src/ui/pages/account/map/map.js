@@ -598,6 +598,12 @@ const MapTab = () => {
     });
 
     // Another world: its places and its picture, nothing of the last one's.
+    let asked = null; // the place a search hit is for, until its world is read
+    const pickAsked = () => {
+        const id = asked && ids.val.find((id) => places.get(id).val.name === asked);
+        asked = null;
+        if (id !== null && id !== undefined) pick(id);
+    };
     const openWorld = () => {
         close();
         dropUndo();
@@ -608,7 +614,10 @@ const MapTab = () => {
         load().then(() =>
             setTimeout(() => {
                 fit();
-                setTimeout(showTown);
+                setTimeout(() => {
+                    showTown();
+                    pickAsked();
+                });
             })
         );
         void showWorld();
@@ -617,10 +626,13 @@ const MapTab = () => {
         void world.val;
         queueMicrotask(openWorld);
     });
-    // A search hit on one of its worlds opens it.
+    // A search hit on one of its worlds opens it, one on a place shows its card.
     van.derive(() => {
-        const asked = tabRequest.val;
-        if (asked?.page === "account.map" && WORLDS.some(({ id }) => id === asked.tab)) world.val = asked.tab;
+        const { page, tab, pick: name = null } = tabRequest.val ?? {};
+        if (page !== "account.map" || !WORLDS.some(({ id }) => id === tab)) return;
+        asked = name;
+        if (tab === world.rawVal && ids.rawVal.length) queueMicrotask(pickAsked);
+        else world.val = tab;
     });
 
     return PersistentAccountListPage({
@@ -644,6 +656,7 @@ export default definePage({
     system: "Map",
     description: "Every place of a world, open or locked.",
     keywords: ["Portals", "World map", "Maps", "Unlock maps", "Unlock portals", "Teleport", "Travel", "Kills left"],
-    tabs: WORLDS.map((tab) => ({ ...tab, keywords: PLACE_NAMES[tab.id] })),
+    tabs: WORLDS,
+    lines: () => WORLDS.flatMap(({ id }) => PLACE_NAMES[id].map((name) => [name, "", id, name])),
     component: MapTab,
 });

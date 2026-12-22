@@ -19,6 +19,7 @@ import {
     runBulkSet,
     toInt,
     useWriteStatus,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -228,6 +229,9 @@ function SushiGeneralTab() {
     });
 }
 
+// Its lines, for the menu's search.
+const lines = async () => linesOf(await readCList("Research[30]"), (_, i, name) => [cleanName(name), `Tier ${i + 1}`]);
+
 export default definePage({
     id: "w7.sushistation.general",
     world: 7,
@@ -235,5 +239,6 @@ export default definePage({
     tab: "General",
     description: "Sushi resources, and each tier's unlock, XP and knowledge level.",
     keywords: ["Sushi", "Knowledge"],
+    lines,
     component: SushiGeneralTab,
 });

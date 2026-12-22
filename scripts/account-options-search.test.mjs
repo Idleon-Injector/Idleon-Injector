@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, turns, until } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -70,7 +70,7 @@ test("a search nothing matches shows nothing, and a slot's number finds it", () 
     assert.match(searchMenu(options, "#40")[0].description, /^Unchecked AI guess\. /, "a guess says so");
 });
 
-// The bar itself, in the fake DOM: groups, keys, and what a pick opens.
+// The bar itself, in the fake DOM: its lines, keys, and what a pick opens.
 const router = new TinyRouter();
 setupCheatRoutes(router, { callHelper: async () => ({ value: [] }), executeCheat: async () => ({ value: {} }) });
 const { store } = await loadUi(router);
@@ -80,16 +80,15 @@ store.app.config = { cheatConfig: {} };
 // The page's slot list, as the search's first use loads it (the fake server doesn't serve files).
 store.data.accountSchema = SCHEMA;
 const { MenuSearch, MENU_WAIT_MS } = await importRepo("src/ui/components/MenuSearch.js");
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+holdsControls();
+const settle = turns;
 // Typing, then the pause the menu's search waits for.
-const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS + 20));
+const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS)).then(turns);
 const find = (node, match) => (match(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, match)));
 const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
-const bar = MenuSearch();
+const { bar, panel, open } = MenuSearch();
 const field = find(bar, (node) => node.nodeName === "input")[0];
-let blurs = 0;
-field.focus = field.setSelectionRange = () => {};
-field.blur = () => blurs++;
+const value = () => field.attributes.value;
 const { pickedSlot } = await importRepo("src/ui/components/views/account/AccountOptionsTab.js");
 const key = async (name) => {
     field.listeners.keydown({ key: name, preventDefault() {}, stopPropagation() {} });
@@ -100,53 +99,46 @@ const type = async (value, wait = pause) => {
     field.listeners.input({ target: field });
     await wait();
 };
-const picked = () =>
-    find(bar, (node) => node.attributes?.role === "option" && node.attributes["aria-selected"] === "true").map(text)[0];
+const answers = () => panel.querySelectorAll(".answer");
+const picked = () => text(panel.querySelector(".is-picked"));
 
-test("the bar shows the slots in an Account Options group; the keys walk to them and Enter opens the page searched", async () => {
+test("the slots are lines of the one list; the keys walk to them and Enter opens the page searched", async () => {
     await type("quick tap");
-    const groups = find(bar, (node) => node.attributes?.role === "group").map(
-        (group) => group.attributes["aria-label"]
-    );
-    assert.deepEqual(groups, ["Account Options"]);
-    const rows = find(bar, (node) => node.attributes?.role === "option").map(text);
-    assert.equal(rows[0], `#1 Storage Chest - Quick Tap${SCHEMA[1].description}`, "its name, then what it does");
-    assert.match(rows[3], /^\d+ more in Account Options$/, "the rest is one line, with nothing under it");
+    await until(() => answers().length > 3, "the slots to show");
+    const lines = answers().map(text);
+    assert.equal(lines[0], "#1 Storage Chest - Quick TapAccount Options", "its name, then where it is");
+    assert.match(lines[3], /^\d+ more in Account OptionsOpens them there$/, "the rest is one line");
 
     await key("ArrowDown");
-    assert.equal(picked(), rows[1]);
+    assert.equal(picked(), lines[1]);
+    await key("ArrowUp");
+    await key("ArrowUp");
+    assert.equal(picked(), lines.at(-1), "the keys wrap");
     await key("ArrowDown");
-    await key("ArrowDown");
-    assert.equal(picked(), rows[3], "the keys reach the rest line");
-    await key("ArrowDown");
-    assert.equal(picked(), rows[0], "and wrap to the top");
 
-    blurs = 0;
     await key("Enter");
-    await settle();
     assert.equal(store.app.activeTab, "account-options-tab", "Account Options opens");
-    assert.equal(blurs, 0, "a pick from the keyboard keeps focus in the field");
     assert.equal(pickedSlot.val, 1, "the picked slot shows even with Hide AI guesses on");
-    assert.equal(field.attributes.value, "#1 Storage Chest - Quick Tap", "with the page searched for the slot");
-    assert.equal(find(bar, (node) => node.attributes?.role === "option").length, 0, "the results close");
+    assert.equal(value(), "#1 Storage Chest - Quick Tap", "with the page searched for the slot");
+    assert.equal(open.val, false, "the answers close");
 });
 
 test("picking a slot while Account Options is open searches it there, even with Enter before the pause", async () => {
-    // The fake DOM has no rows, so the bar shows the menu's list here. Enter comes before the menu's search waited.
+    await type("", settle);
+    find(bar, (node) => node.attributes?.type === "checkbox")[0].listeners.change({ target: { checked: false } });
     await type("talent points", settle);
     await key("Enter");
-    await settle();
     assert.equal(store.app.activeTab, "account-options-tab");
-    assert.match(field.attributes.value, /^#\d+ Talent Points/, "the first slot that matches, searched on the page");
+    assert.match(value(), /^#\d+ Talent Points/, "the first slot that matches, searched on the page");
 });
 
 test("slots that load after the typing show without another key", async () => {
+    find(bar, (node) => node.attributes?.type === "checkbox")[0].listeners.change({ target: { checked: false } });
     store.data.accountSchema = {};
-    await type("quick tap");
-    assert.equal(find(bar, (node) => node.attributes?.role === "option").length, 0, "no slots yet");
+    await type("#606");
+    await until(() => !answers().length, "the slots to go");
     store.data.accountSchema = SCHEMA;
-    await settle();
-    assert.ok(find(bar, (node) => node.attributes?.role === "option").length > 0, "the slots show once loaded");
+    await until(() => answers().length > 0, "the slots to show");
     await type("", settle);
 });
 

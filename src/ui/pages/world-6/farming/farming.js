@@ -42,6 +42,7 @@ import {
     toNum,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 
@@ -476,6 +477,31 @@ const FarmingTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [markets, exotic, ranks, rankBonuses, stickers] = await Promise.all([
+        readCList("MarketInfo"),
+        readCList("MarketExoticInfo"),
+        readCList("NinjaInfo[34]"),
+        readCList("NinjaInfo[35]"),
+        readCList("Research[23]"),
+    ]);
+    const bonuses = toIndexedArray(rankBonuses ?? []);
+    return [
+        ...CROP_NAMES.filter(Boolean).map((name) => [name]),
+        ...linesOf(
+            markets,
+            (upgrade, i) => i < MARKETS.length * MARKET_SIZE && [farmName(upgrade[0]), bonusText(upgrade[1])]
+        ),
+        ...linesOf(
+            exotic,
+            (upgrade) => upgrade[0] !== "NAME_MAGNI" && [farmName(upgrade[0] ?? ""), bonusText(upgrade[1])]
+        ),
+        ...linesOf(ranks, (_, i, name) => i < RANK_COUNT && [normalCase(name), bonusText(bonuses[i])]),
+        ...linesOf(stickers, (_, i, name) => name !== "Nonexistent_Sticker" && [normalCase(name)]),
+    ];
+};
+
 export default definePage({
     id: "w6.farming",
     world: 6,
@@ -483,5 +509,6 @@ export default definePage({
     description: "Plots, crops, the markets, Land Rank and stickers.",
     // Each tab is found by its own name and words (tabs), and opens there.
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: FarmingTab,
 });

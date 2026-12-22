@@ -13,8 +13,7 @@ import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { AUTOMATIONS } from "../menu/automations.js";
 import { PAGE_RUNS, pageRowOf } from "../menu/pageCheats.js";
-import { cheatOf, rowCommandsOf } from "../menu/cheatIndex.js";
-import { isDangerousCommand } from "../menu/menuModel.js";
+import { cheatOf, entriesOf, rowCommandsOf } from "../menu/cheatIndex.js";
 import { cheatName } from "../menu/cheatNames.js";
 import { startup } from "../menu/autostart.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
@@ -39,8 +38,8 @@ const rowOf = (command) => {
         cheat: command,
         label,
         ...(found?.needsParam && !VALUE_COMMANDS[command] && { hint: hint ?? "value" }),
-        // Asked of the command: the list has some only by their values ("class Archer").
-        ...(isDangerousCommand(command, store.data.cheats) && { dangerous: true }),
+        // The list has some only by their values ("class Archer").
+        ...((found ?? entriesOf(store.data.cheats, command)[0])?.dangerous && { dangerous: true }),
     };
 };
 

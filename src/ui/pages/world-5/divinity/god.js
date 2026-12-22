@@ -26,6 +26,7 @@ import {
     createIndexedStateGetter,
     createStaticRowReconciler,
     toInt,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -102,11 +103,16 @@ const DivinityTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(await readCList("GodsInfo"), (god, i) => i < GOD_COUNT && [cleanName(god[0]), bonusText(god[6])]);
+
 export default definePage({
     id: "w5.divinity",
     world: 5,
     system: "Divinity",
     description: "Gods unlocked, God Rank and each god's blessing level.",
     keywords: ["God", "Gods", "Blessing", "God Rank"],
+    lines,
     component: DivinityTab,
 });
