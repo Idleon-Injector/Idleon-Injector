@@ -25,6 +25,7 @@ function setup(target) {
     };
     const http = {
         get(url, onResponse) {
+            if (port.fails) return { on: (event, fn) => setImmediate(fn) };
             const res = new EventEmitter();
             setImmediate(() => {
                 onResponse(res);
@@ -38,6 +39,10 @@ function setup(target) {
         const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, unref() {}, kill() {} });
         child.stderr = new EventEmitter();
         port.child = child;
+        if (port.fails) {
+            setImmediate(() => child.emit("close"));
+            return child;
+        }
         port.pages = [...(port.pages ?? []), tab("game", target === "web" ? port.gameUrl : "file:///app.html")];
         setImmediate(() => {
             child.emit("spawn");
@@ -158,14 +163,30 @@ test("another program that takes the port after the game closed is left alone", 
 
 test("a browser that opened without a game to connect to counts as open until its window is gone", async () => {
     const { port, attachToTarget, gameIsOpen, closeGame } = setup("web");
+    port.pages = [tab("older", "https://example.com/")];
     port.gameUrl = "https://example.com/";
     port.timeout = 300;
     await assert.rejects(attachToTarget(), /Timeout waiting for Idleon page/);
     assert.equal(await gameIsOpen(), true);
-    assert.equal(await closeGame(400), false);
+    assert.equal(await closeGame(), false);
+    port.child.exitCode = 0; // it handed its window to a browser that was open already
+    assert.equal(await gameIsOpen(), true);
     assert.deepEqual(port.asked, [], "its tabs may be the player's: none is closed");
-    port.pages = [];
+    port.pages = [tab("older", "https://example.com/")];
+    assert.equal(await gameIsOpen(), false, "only the tab from before is left");
+    assert.equal(await closeGame(), true);
+});
+
+test("a Steam game that answers only after the start gave up is left to the player", async () => {
+    const { port, attachToTarget, gameIsOpen, closeGame } = setup("steam");
+    port.fails = true;
+    port.timeout = 300;
+    await assert.rejects(attachToTarget(), /Timeout/);
     assert.equal(await gameIsOpen(), false);
+    port.pages = [tab("late")];
+    assert.equal(await gameIsOpen(), true);
+    assert.equal(await closeGame(), false, "no second game starts beside it");
+    assert.deepEqual(port.asked, [], "it may be another program: it isn't closed");
 });
 
 test("a start that never got to a game closes nothing, whatever answers at the port", async () => {

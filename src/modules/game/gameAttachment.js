@@ -97,7 +97,8 @@ const DEFAULT_BROWSER_PATHS = {
 
 // The game this injector started or attached to; null until it starts one. Only this game is ever closed.
 // { process } the program it launched, if it did that itself. Steam: { browser } the id its browser gives itself, new at
-// each start, so another program that takes the port later isn't it. Web: { web, pageId } the game's tab, once found.
+// each start, so another program that takes the port later isn't it. Web: { web, older, pageId } the tabs from before it
+// and the game's own, once found.
 let game = null;
 
 /**
@@ -376,7 +377,7 @@ async function attachToWeb() {
     // A browser that can't start fails the attach instead of crashing the injector (an "error" nobody listens to does).
     const browser = spawn(browserPath, args, { detached: true, stdio: "ignore" });
     browser.on("spawn", () => {
-        game = { web: true, process: browser };
+        game = { web: true, process: browser, older };
         board.part(0, "done", { word: "Opened", detail: browserName(browserPath) });
     });
     const failed = new Promise((_, reject) =>
@@ -407,7 +408,7 @@ async function attachToWeb() {
 
     const target = await waitForIdleonTarget(idleonUrl, timeout, older);
     const hook = target.webSocketDebuggerUrl || target;
-    game = { web: true, process: browser, pageId: target.id };
+    game = { web: true, process: browser, older, pageId: target.id };
 
     log.info("Connected to Idleon web session");
     return hook;
@@ -490,7 +491,6 @@ async function attachToGame() {
         );
     }
 
-    // A game that answers only after the wait for it ran out is still the one started here.
     game = {};
     let url;
     if (isLinux()) {
@@ -556,21 +556,21 @@ const openPages = async () => (await answer(CDP.List({ port: getCdpPort() }))).f
 const steamGameAnswers = async () => {
     const { webSocketDebuggerUrl } = await answer(CDP.Version({ port: getCdpPort() }));
     const id = new URL(webSocketDebuggerUrl).pathname;
-    return id === (game.browser ??= id);
+    return id === game.browser;
 };
 const running = (child) => !!child && child.exitCode === null && child.signalCode === null;
 
 /**
  * Whether the game this injector started or attached to is still open. By its port, which works without a connection,
  * on Linux too (Proton's process ids aren't Linux's); a program the injector launched itself must have ended as well.
- * A browser whose game tab was never found counts as open while it runs with a window: the player closes that one.
+ * One it started but never connected to counts as open while anything new answers there: the player closes that one.
  */
 async function gameIsOpen() {
     if (!game) return false;
     try {
-        if (!game.web) return (await steamGameAnswers()) || running(game.process);
+        if (!game.web) return (await steamGameAnswers()) || !game.browser || running(game.process);
         const pages = await openPages();
-        return game.pageId ? pages.some((page) => page.id === game.pageId) : !!pages.length && running(game.process);
+        return pages.some((page) => (game.pageId ? page.id === game.pageId : !game.older.has(page.id)));
     } catch (error) {
         // Only a refused connection means closed; a game that is closing, or stuck, resets it or doesn't answer.
         if (error.code !== "ECONNREFUSED") return true;
@@ -586,6 +586,8 @@ async function gameIsOpen() {
  * @returns {Promise<boolean>} false when it is still open after `timeout` ms
  */
 async function closeGame(timeout = 10000) {
+    // Never connected to it: what answers at the port may be another program, so the player closes it.
+    if (!game?.browser && !game?.pageId) return !(await gameIsOpen());
     const end = Date.now() + timeout;
     let nextAsk = 0;
     while (await gameIsOpen()) {
@@ -609,7 +611,7 @@ async function closeGame(timeout = 10000) {
             (pages) => !pages.length,
             (error) => error.code !== "ECONNREFUSED" || running(game.process)
         );
-    for (const wait = Date.now() + 3000; game?.pageId && Date.now() < wait && (await browserEnding()); )
+    for (const wait = Date.now() + 3000; game.pageId && Date.now() < wait && (await browserEnding()); )
         await pause(250);
     return true;
 }
