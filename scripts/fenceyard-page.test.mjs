@@ -72,6 +72,26 @@ const openYard = async () => {
                     await until(option, `${label} in the list`);
                     click(option());
                 },
+                power: () => {
+                    const input = elements(at)
+                        .filter((node) => node.nodeName === "input")
+                        .at(-1);
+                    const row = byClass(at, "account-row").at(-1);
+                    // The page's own listeners stand on the box around the row, before the row's.
+                    const fire = (type, event) => {
+                        const e = { type, target: input, preventDefault() {}, stopPropagation() {}, ...event };
+                        for (const node of [row.parentNode, input, row]) node.listeners?.[type]?.(e);
+                    };
+                    return {
+                        type: (value) => {
+                            fire("focusin", {});
+                            input.value = value;
+                            fire("input", {});
+                        },
+                        enter: () => fire("keydown", { key: "Enter" }),
+                        leave: () => fire("focusout", { relatedTarget: null }),
+                    };
+                },
                 store: () => elements(at).find((node) => node.nodeName === "button" && /torage/.test(text(node))),
             };
         },
@@ -167,6 +187,49 @@ test("a gene picked while its mob is on its way to storage writes nothing into t
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.deepEqual([...gga.Pets[0]], ["none", 0, 0, 0]);
     assert.deepEqual([...gga.PetsStored[0]], ["mushG", 4, 12, 0]);
+});
+
+test("a gene picked behind a swap doesn't land on the mob that came in", async () => {
+    const slot = await (await openYard()).open(0);
+    await slot.pick(0, "Squirrel");
+    await slot.pick(1, "Shiny");
+    await until(() => /The yard changed/.test(slot.says()), "the gene to be refused");
+    assert.deepEqual([...gga.Pets[0]], ["Pet0", 4, 33, 0]);
+    assert.deepEqual([...gga.PetsStored[1]], ["mushG", 4, 12, 0]);
+});
+
+test("a gene and then a power on the same mob both save", async () => {
+    const slot = await (await openYard()).open(0);
+    const power = slot.power();
+    await slot.pick(1, "Shiny");
+    power.type("500");
+    power.enter();
+    await until(() => gga.Pets[0][2] === 500, "the power");
+    assert.deepEqual([...gga.Pets[0]].slice(0, 3), ["mushG", 5, 500]);
+});
+
+test("a power refused because another mob came isn't saved onto it as the player leaves the field", async () => {
+    const slot = await (await openYard()).open(0);
+    const power = slot.power();
+    gga.Pets[0] = ["beanG", 4, 77, 0];
+    power.type("500");
+    power.enter();
+    await until(() => /The yard changed/.test(slot.says()), "the reason");
+    power.leave();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual([...gga.Pets[0]], ["beanG", 4, 77, 0]);
+    power.enter();
+    await until(() => gga.Pets[0][2] === 500, "Enter once more, for the mob now shown");
+});
+
+test("a closed slot that was emptied takes no new mob", async () => {
+    gga.Pets[12] = ["mushG", 5, 1, 60];
+    const slot = await (await openYard()).open(12);
+    click(slot.store());
+    await until(() => gga.Pets[12][0] === "none", "the slot to empty");
+    await until(() => /EmptyThis slot isn't open in the game/.test(slot.says()), "the words");
+    assert.doesNotMatch(slot.says(), /still works/);
+    assert.equal(byClass(slot.at, "pick-in-place__option").length > 0 && /New, World/.test(slot.says()), false);
 });
 
 test("a full storage says so and takes nothing", async () => {

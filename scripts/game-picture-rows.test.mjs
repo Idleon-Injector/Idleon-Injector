@@ -213,6 +213,23 @@ test("Library: another class's talents bring their own pictures, and only the ne
     }
 });
 
+test("Mobs: a picture that failed to come shows after Refresh", async () => {
+    const missing = ["frogG"];
+    askGame({ missing });
+    const root = (await importRepo("src/ui/pages/world-4/breeding/3-pets.js")).default.component();
+    const boxOf = (name) =>
+        byClass(
+            byClass(root, "account-row").find((row) => text(row).includes(name)),
+            "monster-picture"
+        )[0];
+    await until(() => byClass(root, "account-row").length > 0, "the rows");
+    await until(() => boxOf("Frog") && boxOf("Frog").hidden === true, "Frog without a picture");
+    missing.length = 0;
+    art.delete("mob:frogG");
+    click(button(root, "Refresh"));
+    await until(() => boxOf("Frog").hidden === false, "Frog's picture");
+});
+
 test("Mobs: only the open world's mobs are asked, eight to a strip; another world's when its tab opens", async () => {
     const asked = askGame({});
     const root = (await importRepo("src/ui/pages/world-4/breeding/3-pets.js")).default.component();

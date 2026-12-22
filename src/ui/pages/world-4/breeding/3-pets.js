@@ -107,6 +107,8 @@ const PetsTab = () => {
                     }
                 }
             });
+            // The open world's rows show what came in, a picture that failed last time too; the tab may have changed.
+            if (pictures.val) void showPictures(WORLDS.findIndex((world) => `w${world}` === activeTab.val));
         });
 
     load();

@@ -91,6 +91,11 @@ const FenceyardTab = () => {
     const worlds = van.state([]);
     const names = new Map();
 
+    // Who stands in each slot: a new token once another mob does, so a change asked for one mob never lands on the next.
+    // The page's own change of a slot (`own`, as it is being written) keeps it: a gene and then a power both save.
+    const tenants = slots.map(() => ({}));
+    const own = new Map();
+
     const nameOf = (id) => names.get(id) ?? cleanName(id);
     const geneOf = (entry) => genes.val[toInt(entry[1])];
     const geneName = (entry) => geneOf(entry)?.name ?? "";
@@ -120,7 +125,10 @@ const FenceyardTab = () => {
         slots.forEach((slot, i) => {
             const next = yard[i]?.length ? yard[i] : EMPTY;
             // The same mob keeps its picture, and a field its draft.
-            if (JSON.stringify(next) !== JSON.stringify(slot.rawVal)) slot.val = next;
+            if (JSON.stringify(next) !== JSON.stringify(slot.rawVal)) {
+                if (own.get(i) !== JSON.stringify(next)) tenants[i] = {};
+                slot.val = next;
+            }
             powers[i].val = toNum(next[2], 0);
         });
         stored.val = listOf(storage);
@@ -164,13 +172,15 @@ const FenceyardTab = () => {
 
     const yardPath = (index) => `Pets[${index}]`;
     const storedPath = (at) => `PetsStored[${at}]`;
-    /** `held`: the slot had a mob when the player asked. A change that waited behind a move leaves the slot alone. */
-    const setSlot = (index, next, held = true) =>
+    /** `tenant`: who stood in the slot when the player asked. Behind a move, the change leaves the next one alone. */
+    const setSlot = (index, next, tenant) =>
         change(() => {
+            if (tenant !== tenants[index]) throw new Error(YARD_CHANGED);
             const seen = slots[index].rawVal;
-            if (isMob(seen) !== held) throw new Error(YARD_CHANGED);
-            return [[yardPath(index), seen, next(seen)]];
-        });
+            const entry = next(seen);
+            own.set(index, JSON.stringify(entry));
+            return [[yardPath(index), seen, entry]];
+        }).finally(() => own.delete(index));
     /**
      * The yard's slot and a storage slot trade places, as the game's own drag does. `there` is the mob the player
      * picked: a swap that waited its turn moves that one or, when its place holds another by then, nothing.
@@ -213,37 +223,46 @@ const FenceyardTab = () => {
     const MobRow = (index) => {
         const { autoSave, save } = useSlotSave();
         const slot = slots[index];
+        // Emptied while the game has it closed: nothing goes in where the game doesn't show it.
+        const gone = () => index >= openSlots.val && !filled(index);
         const small = (id) => () => GamePicture({ kind: "mob", name: id, shown: { val: true }, box: 40, size: 30 });
         const pick = PickInPlace({
             name: `Slot ${index + 1} mob`,
             look: "row",
             label: () => (filled(index) ? nameOf(slot.val[0]) : "Empty"),
             opener: RowTitles({
-                bonus: () => (filled(index) ? nameOf(slot.val[0]) : "Put a mob here"),
-                name: () => (filled(index) ? "Mob" : "From storage, or a new one"),
-                note: () => (index >= openSlots.val ? "This slot isn't open in the game. Its mob still works." : ""),
+                bonus: () => (filled(index) ? nameOf(slot.val[0]) : gone() ? "Empty" : "Put a mob here"),
+                name: () =>
+                    filled(index) ? "Mob" : gone() ? "This slot isn't open in the game" : "From storage, or a new one",
+                note: () =>
+                    filled(index) && index >= openSlots.val
+                        ? "This slot isn't open in the game. Its mob still works."
+                        : "",
             }),
-            options: () => [
-                ...stored.val.flatMap((entry, at) =>
-                    isMob(entry)
-                        ? {
-                              id: `stored:${at}`,
-                              label: nameOf(entry[0]),
-                              note: `${geneName(entry)} · Power ${largeFormatter(toNum(entry[2], 0))}`,
-                              art: small(entry[0]),
-                              group: filled(index) ? "Swap with one in storage" : "From storage",
-                          }
-                        : []
-                ),
-                ...worlds.val.flatMap((mobs, w) =>
-                    mobs.map((mob) => ({
-                        id: `mob:${mob.id}`,
-                        label: mob.name,
-                        art: small(mob.id),
-                        group: `${filled(index) ? "Change to" : "New"}, World ${w + 1}`,
-                    }))
-                ),
-            ],
+            options: () =>
+                gone()
+                    ? []
+                    : [
+                          ...stored.val.flatMap((entry, at) =>
+                              isMob(entry)
+                                  ? {
+                                        id: `stored:${at}`,
+                                        label: nameOf(entry[0]),
+                                        note: `${geneName(entry)} · Power ${largeFormatter(toNum(entry[2], 0))}`,
+                                        art: small(entry[0]),
+                                        group: filled(index) ? "Swap with one in storage" : "From storage",
+                                    }
+                                  : []
+                          ),
+                          ...worlds.val.flatMap((mobs, w) =>
+                              mobs.map((mob) => ({
+                                  id: `mob:${mob.id}`,
+                                  label: mob.name,
+                                  art: small(mob.id),
+                                  group: `${filled(index) ? "Change to" : "New"}, World ${w + 1}`,
+                              }))
+                          ),
+                      ],
             picked: () => `mob:${slot.val[0]}`,
             onPick: (id) => {
                 const [kind, what] = id.split(":");
@@ -251,11 +270,16 @@ const FenceyardTab = () => {
                     const mob = stored.rawVal[Number(what)];
                     return save(() => swap(index, () => Number(what), mob));
                 }
-                const held = filled(index);
+                const tenant = tenants[index];
                 return save(() =>
-                    setSlot(index, (entry) => (held ? [what, ...entry.slice(1)] : [what, BREEDER, 1, 0]), held)
+                    setSlot(
+                        index,
+                        (entry) => (isMob(entry) ? [what, ...entry.slice(1)] : [what, BREEDER, 1, 0]),
+                        tenant
+                    )
                 );
             },
+            disabled: gone,
             search: true,
             // Every mob in storage and in the four worlds.
             limit: 300,
@@ -296,13 +320,18 @@ const FenceyardTab = () => {
             picked: () => String(slot.val[1]),
             onPick: (id) => {
                 const gene = Number(id);
+                const tenant = tenants[index];
                 // Only a Shiny mob has a colour.
                 return save(() =>
-                    setSlot(index, (entry) => {
-                        const [mob, was, power] = entry;
-                        if (toInt(was) === gene) return entry;
-                        return [mob, gene, power, gene === SHINY ? shinyColour() : 0];
-                    })
+                    setSlot(
+                        index,
+                        (entry) => {
+                            const [mob, was, power] = entry;
+                            if (toInt(was) === gene) return entry;
+                            return [mob, gene, power, gene === SHINY ? shinyColour() : 0];
+                        },
+                        tenant
+                    )
                 );
             },
             search: true,
@@ -317,18 +346,31 @@ const FenceyardTab = () => {
         return row;
     };
 
-    const PowerRow = (index) =>
-        EditableNumberRow({
+    const PowerRow = (index) => {
+        // Who the power in the field is for. Typing, Enter and − / + are for the mob on the page; leaving the field only
+        // saves what was typed, so a power refused because another mob came never lands on that one.
+        let typedFor = null;
+        const row = EditableNumberRow({
             valueState: powers[index],
             normalize: (raw) => resolveNumberInput(raw, { formatted: true, min: 0, fallback: null, strict: true }),
             write: async (power) => {
-                await setSlot(index, ([mob, gene, , colour]) => [mob, gene, power, colour]);
+                const tenant = typedFor ?? tenants[index];
+                await setSlot(index, ([mob, gene, , colour]) => [mob, gene, power, colour], tenant);
                 return power;
             },
             renderInfo: () => RowTitles({ bonus: "Power", name: "For territories and fights" }),
             adjustInput: (raw, delta, now) => adjustFormattedIntInput(raw, delta, now ?? 0, { min: 0 }),
             inputProps: { formatter: largeFormatter, parser: largeParser },
         });
+        const node = div(row);
+        const meant = (e) =>
+            e.type === "input" ||
+            /^(Enter|ArrowUp|ArrowDown)$/.test(e.key ?? "") ||
+            Boolean(e.target.closest?.(".number-input-btn"));
+        for (const type of ["input", "keydown", "click"])
+            node.addEventListener(type, (e) => meant(e) && (typedFor = tenants[index]), true);
+        return node;
+    };
 
     const ToStorage = (index) => {
         const { autoSave, save } = useSlotSave();
