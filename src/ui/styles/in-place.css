@@ -357,10 +357,6 @@ button[data-again]::after {
     font-weight: 600;
 }
 
-.status-details__go {
-    margin-top: 10px;
-}
-
 .status-details__cheats {
     display: flex;
     flex-wrap: wrap;

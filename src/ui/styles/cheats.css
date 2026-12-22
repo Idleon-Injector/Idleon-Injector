@@ -62,6 +62,7 @@
 .cheats-rows .system-cheats__row .value-fields .value-fields__amount {
     flex: 1 1 7rem;
     width: 7rem;
+    min-width: 0;
 }
 
 /* Value Search's Load more (search/sections.js) */
