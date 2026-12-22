@@ -35,6 +35,8 @@ const sameRows = (a, b) =>
 // A tile (Storage's item slots) is searched like a row, by its `data-search`.
 const ANY = ".account-row, .item-slot";
 const ROW = ".account-row:not(.account-row--head), .item-slot";
+// A cheat's strength open beside the page isn't the page's: the search leaves it as it is.
+const BESIDE = ".strength-pane";
 const paneOf = (pageId) =>
     document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`);
 
@@ -110,7 +112,9 @@ const readPane = (pane) => {
     };
     // A row inside another (a mob's characters) goes with the row that holds it.
     const insideRow = (row) => row.parentElement?.closest(ANY) && pane.contains(row.parentElement.closest(ANY));
-    const rows = [...pane.querySelectorAll(ROW)].filter((row) => rendered(row) && !insideRow(row));
+    const rows = [...pane.querySelectorAll(ROW)].filter(
+        (row) => !row.closest(BESIDE) && rendered(row) && !insideRow(row)
+    );
     const words = new Map(rows.map((row) => [row, rowText(row)]));
     const rowsIn = (box) => rows.filter((row) => box.contains(row));
     const sections = [...pane.querySelectorAll(".account-section")]

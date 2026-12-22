@@ -24,6 +24,7 @@ import { cheatOf } from "../menu/cheatIndex.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
 import { ValueFields, notANumber, withArticle } from "./ValueFields.js";
 import { whenShown } from "../menu/menuModel.js";
+import { searchHits } from "../menu/pageSearch.js";
 import { revealFound } from "../utils/index.js";
 import { Icons } from "../assets/icons.js";
 import { AccountRow, RowTitles } from "./views/account/components/AccountRow.js";
@@ -437,6 +438,10 @@ export const SystemCheats = (page, content) => {
     const watcher = new ResizeObserver(() => place());
     // Open where the cheats fold, it stands in the page's place: the page behind it isn't seen, pressed or tabbed into.
     van.derive(() => content.toggleAttribute("data-behind-cheat", !side.val && Boolean(openId.val)));
+    // A search of the page shows the page.
+    van.derive(() => {
+        if (searchHits.val && openId.rawVal && !side.rawVal && store.app.menuPage === page.id) openId.val = null;
+    });
     const place = () => {
         const box = content.parentElement;
         const header = content.querySelector(".account-tab-header");

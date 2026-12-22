@@ -181,3 +181,22 @@ test("on a system's page the arrow opens it in the list's place, with the cheat'
     press(byClass(pane, "strength-pane__back"));
     await until(() => hidden() === true, "the list again");
 });
+
+test("where it stands in the page's place, a search of the page shows the page again", async (t) => {
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const page = { world: 5, system: "Gaming", id: "gaming-folded" };
+    const before = store.app.menuPage;
+    t.after(() => {
+        store.app.menuPage = before;
+        searchHits.val = null;
+    });
+    store.app.menuPage = page.id;
+    const panel = SystemCheats(page, globalThis.document.createElement("div"));
+    const row = () =>
+        elements(panel).find((n) => n.attributes["data-cheat"] === "w5 gaming" && byClass(n, "row-opener"));
+    await until(row, "the row with its arrow");
+    press(byClass(row(), "row-opener"));
+    await until(() => classes(panel).includes("is-deep"), "the values");
+    searchHits.val = new Set();
+    await until(() => !classes(panel).includes("is-deep"), "the page");
+});
