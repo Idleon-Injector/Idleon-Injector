@@ -619,7 +619,7 @@ function stylePrompt(p) {
         const n = cols() - 1;
         const rows = [];
         const hint = (text) => rows.push(`     ${paint("f", clip(text, n - 5))}`);
-        if (this.askValue && input.trim() === this.askValue) {
+        if (this.asking) {
             hint("Type a value after it, then press Enter.");
         } else if (input) {
             // Fits the scroll region, so Enquirer's moves up and down never reach past it.

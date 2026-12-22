@@ -65,37 +65,138 @@ function navigateHistory(direction) {
 }
 
 /**
+ * The commands that match the typed text, in the game's order. One that is typed in full comes first, whatever else
+ * matches it; a value typed behind a command that takes one never brings up another command.
+ */
+function matching(input, choices) {
+    if (!input) return [choices[0]];
+    const text = input.trim().toLowerCase();
+    let command = "";
+    for (const { value, needsParam } of choices)
+        if (needsParam && value.length >= command.length && text.startsWith(`${value.toLowerCase()} `))
+            command = `${value.toLowerCase()} `;
+    const words = text.split(" ");
+    const whole = [];
+    const others = [];
+    for (const choice of choices) {
+        const value = choice.value.toLowerCase();
+        if (value === text) whole.push(choice);
+        else if (value.startsWith(command) && !text.startsWith(`${value} `)) {
+            const message = choice.message.toLowerCase(); // the command and what it does
+            if (words.every((word) => message.includes(word))) others.push(choice);
+        }
+    }
+    return [...whole, ...others];
+}
+
+// The keys the cheat line knows besides text. Enquirer's own list has more, for other prompts (Ctrl+N adds a choice,
+// Ctrl+G starts over), and some of them lock the cheat line or change its list unseen.
+const KEYS = {
+    ctrl: {},
+    option: {},
+    shift: { up: "up", down: "down", tab: "prev" },
+    keys: {
+        return: "submit",
+        enter: "submit",
+        escape: "cancel",
+        up: "up",
+        down: "down",
+        tab: "next",
+        pageup: "pageUp",
+        pagedown: "pageDown",
+        home: "home",
+        end: "end",
+        left: "left",
+        right: "right",
+        backspace: "delete",
+        delete: "deleteForward",
+    },
+};
+
+// An emoji is one character to the player, and more than one to a string.
+const segmenter = new Intl.Segmenter();
+const characters = (text) => Array.from(segmenter.segment(text), ({ segment }) => segment);
+
+/**
  * Make an Enquirer autocomplete follow the typing: Enquirer puts the matches in a step after the key and compares
  * thousands of cheats with each other for it, so an Enter typed right behind the text ran a row of an older list.
  */
 function followTyping(prompt, stdin) {
     prompt.complete = function () {
-        this.state.choices = this.options.suggest(this.input, this.state._choices);
+        // While it asks for a cheat's value, that cheat is the whole list.
+        this.asking = this.input.trim() === this.asked?.value;
+        this.state.choices = this.asking ? [this.asked] : this.options.suggest(this.input, this.state._choices);
         this.state.limit = undefined;
         this.index = Math.min(Math.max(this.visible.length - 1, 0), this.index);
         return this.render();
     };
     // Enquirer's own puts an older list back when it is done drawing. The board brings its own (stylePrompt).
     prompt.render = Object.getPrototypeOf(Object.getPrototypeOf(prompt)).render;
+    const edit = (before, after) => {
+        prompt.input = before + after;
+        prompt.cursor = before.length;
+        return prompt.complete();
+    };
+    const before = () => prompt.input.slice(0, prompt.cursor);
+    const after = () => prompt.input.slice(prompt.cursor);
     prompt.append = function (char) {
         // Esc and a letter within half a second arrive as one key without a character: the letter counts.
         const { sequence } = this.state.keypress ?? {};
         const typed = char ?? (sequence?.length === 2 && sequence[0] === "\x1b" ? sequence[1] : undefined);
         // Another key without one (F5, Ctrl+G) types nothing.
         if (!typed || typed < " " || typed === "\x7f") return;
-        const { cursor, input } = this.state;
-        this.input = input.slice(0, cursor) + typed + input.slice(cursor);
-        this.moveCursor(typed.length);
+        return edit(before() + typed, after());
+    };
+    prompt.delete = () => edit(characters(before()).slice(0, -1).join(""), after());
+    prompt.deleteForward = () => edit(before(), characters(after()).slice(1).join(""));
+    prompt.left = function () {
+        this.cursor -= characters(before()).at(-1)?.length ?? 0;
+        return this.render();
+    };
+    prompt.right = function () {
+        this.cursor += characters(after())[0]?.length ?? 0;
+        return this.render();
+    };
+    prompt.home = function () {
+        this.index = 0;
         return this.complete();
+    };
+    // Enquirer's own marks a row below the list when it is short: Enter then ran the text as typed.
+    prompt.end = function () {
+        this.complete();
+        const { choices } = this.state;
+        const from = choices.length - this.visible.length;
+        this.state.choices = [...choices.slice(from), ...choices.slice(0, from)];
+        this.index = this.visible.length - 1;
+        return this.render();
     };
     // Keys that came in right behind the Enter are for the next line.
     const later = [];
     const keypress = prompt.keypress;
     prompt.keypress = function (char, key) {
+        // A raw console sends Ctrl+C as a key; it closes the injector whatever the line is doing, as it does during the
+        // start, once a save copy or setting on its way to disk is written.
+        if (key?.ctrl && key.name === "c") {
+            this.off("close", this.stop); // Node closed the keys on it already, and closing them twice throws
+            return exitAfterWrites(130);
+        }
         if (!this.answered) return keypress.call(this, char, key);
         later.push(key?.sequence ?? char);
     };
     prompt.once("submit", () => later.length && stdin.unshift(later.join("")));
+}
+
+/** Keys typed from now until the returned function runs go nowhere: they don't answer a question that isn't there yet. */
+function dropKeys(stdin) {
+    const drop = (data) => String(data).includes("\x03") && exitAfterWrites(130);
+    const raw = stdin.isRaw;
+    stdin.setRawMode?.(true); // or the console keeps them until the question opens
+    stdin.on("data", drop).resume();
+    return () => {
+        stdin.off("data", drop).pause();
+        stdin.read();
+        stdin.setRawMode?.(raw);
+    };
 }
 
 /**
@@ -111,7 +212,8 @@ async function handleUpdateCommand(client, options) {
 
     log.info("Checking for updates...");
     const updater = createUpdater();
-    const updateInfo = await updater.check();
+    const stdin = board.keys() ?? process.stdin;
+    const updateInfo = await updater.check().finally(dropKeys(stdin));
 
     if (updateInfo?.error) {
         reply("update", `Couldn't check for updates: ${updateInfo.error}`, false);
@@ -123,9 +225,6 @@ async function handleUpdateCommand(client, options) {
     }
 
     log.info(`Update available: v${updateInfo.latestVersion}`);
-    // Keys typed before the question shows don't answer it.
-    const stdin = board.keys();
-    stdin?.read();
     const { proceed } = await new Enquirer().prompt({
         type: "confirm",
         name: "proceed",
@@ -192,9 +291,8 @@ async function startCliInterface(context, client, options = {}) {
     let failedInARow = 0;
     async function promptUser() {
         try {
-            let valueChosen = false;
             const enquirer = new Enquirer();
-            const stdin = board.keys();
+            const stdin = board.keys() ?? process.stdin;
 
             historyIndex = -1;
 
@@ -206,37 +304,21 @@ async function startCliInterface(context, client, options = {}) {
                 initial: 0,
                 limit: 15,
                 choices: choices,
-                suggest: function (input, choices) {
-                    if (input.length === 0) return [choices[0]];
-                    const str = input.toLowerCase();
-                    const mustInclude = str.split(" ");
-                    return choices.filter((ch) => {
-                        const msg = (ch.message || "").toLowerCase();
-                        const val = (ch.value || "").toLowerCase();
-
-                        if (str.startsWith(val + " ")) return false;
-
-                        for (const word of mustInclude) {
-                            // Match if word is in either value or message
-                            if (!msg.includes(word) && !val.includes(word)) return false;
-                        }
-                        return true;
-                    });
-                },
+                suggest: matching,
+                actions: KEYS,
                 // Custom submit logic to handle confirmation for cheats that need parameters
-                onSubmit: async function (name, value, prompt) {
+                onSubmit: async function (name, value) {
                     // Nothing typed, so nothing runs.
                     if (!this.input) return new Promise(function () {});
-                    value = this.focused ? this.focused.value : this.input;
-                    const choiceNeedsParam = this.focused?.needsParam === true;
+                    const choice = this.focused;
+                    value = choice?.value ?? this.input;
 
-                    // If parameter input needed and not yet given, re-render with the chosen value requiring a second Enter press
-                    if (choiceNeedsParam && !valueChosen && this.focused) {
-                        prompt.input = value;
-                        prompt.state.cursor = value.length;
-                        prompt.askValue = value;
-                        prompt.render();
-                        valueChosen = true;
+                    // A cheat that takes a value asks for it once: it stands in the line, and a second Enter runs it.
+                    if (choice?.needsParam && choice !== this.asked) {
+                        this.asked = choice;
+                        this.input = value;
+                        this.cursor = value.length;
+                        this.complete();
                         return new Promise(function () {});
                     } else {
                         this.answered = true;
@@ -246,13 +328,10 @@ async function startCliInterface(context, client, options = {}) {
                 },
                 onRun: async function () {
                     setActivePrompt(this);
-                    followTyping(this, stdin ?? process.stdin);
+                    followTyping(this, stdin);
                     board.stylePrompt(this);
                     const prompt = this;
                     this.on("keypress", (char, key) => {
-                        // A raw console sends Ctrl+C as a key; it closes the injector, as it does during the start,
-                        // once a save copy or setting on its way to disk is written.
-                        if (key?.ctrl && key.name === "c") exitAfterWrites(130);
                         if (!key?.ctrl || (key.name !== "up" && key.name !== "down")) return;
                         const historyValue = navigateHistory(key.name);
                         if (historyValue === null) return;
