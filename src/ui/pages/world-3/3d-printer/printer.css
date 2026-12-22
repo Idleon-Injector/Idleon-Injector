@@ -80,6 +80,28 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--print-gap);
 }
+/* What prints stands out from the samples: they are a little darker, and a faint line runs down on both its sides. */
+.printer-slots--sample .item-slot:not(:hover):not(:focus-visible):not(.is-open) .game-picture {
+    opacity: 0.65;
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print {
+    position: relative;
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print::before,
+[data-fit]:not([data-fit="phone"]) .printer-slots--print::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 1px;
+    background: var(--c-border);
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print::before {
+    left: calc(var(--part-gap) / -2);
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print::after {
+    right: calc(var(--part-gap) / -2);
+}
 .printer-slots .item-slot:not(:hover):not(.is-open),
 .printer-slots .item-slot.is-closed:not(.is-open) {
     background: none;
