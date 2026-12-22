@@ -1,6 +1,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { joinClasses, lastRun, toNodes } from "./accountShared.js";
 import { announce, replay } from "../../inPlace.js";
+import { restHeads, standHeads } from "../../standingHeads.js";
 import { labelOf, withAction } from "../../../services/changeLog.js";
 import { searchHits } from "../../../menu/pageSearch.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
@@ -362,8 +363,12 @@ export const TabbedList = ({
         body.scrollTop = 0;
         // Where the list scrolls with a panel over it (PageFrame.js), its first row comes back under the tabs.
         const stack = body.closest("[data-stack]");
-        const past = stack ? stack.getBoundingClientRect().top - body.parentElement.getBoundingClientRect().top : 0;
-        if (past > 0) stack.scrollTop -= past;
+        if (stack) {
+            restHeads(stack);
+            const past = stack.getBoundingClientRect().top - body.parentElement.getBoundingClientRect().top;
+            if (past > 0) stack.scrollTop -= past;
+            standHeads(stack);
+        }
         replay(body, "switched");
     });
 

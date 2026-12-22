@@ -383,6 +383,9 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **Only the list scrolls,** inside its panel, with a slim bar inside the panel's edge. The title, the tabs and the
   tools stay where they are. Under 1024 px a window too short for the panel scrolls the page instead, so nothing is
   cut off.
+- **Rows melt away at the top** (Lumi's 3D Printer, everywhere since 2026-12-22): once a list scrolls, its rows fade out
+  over 16px under the tabs' line, or under the column names. What stands there has no ground, so the landscape stays
+  whole behind it, and it is there whole or not at all, never cut (`standingHeads.js`).
 - **Tools for the open tab** (Set all, Exalt all) stand over the list, after a small line saying what they act on: "All 30
   combat stamps". (The code calls this the tray.) While the top bar searches the page, the tools act only on the rows it
   shows, and the line says so: "3 matching combat stamps" (a page keeps each entry's row and asks `shownBySearch(row)`;

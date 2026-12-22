@@ -52,12 +52,9 @@
     color: var(--c-text-muted);
 }
 
-/* The head: quiet column names, held at the top of the list while it scrolls. */
+/* The head: quiet column names, which stay at the top of the list while it scrolls. */
 .viewport .tabbed-list .statue-head,
 .viewport .tabbed-list .statue-head:hover {
-    position: sticky;
-    top: 0;
-    z-index: 3;
     min-height: 40px;
 }
 

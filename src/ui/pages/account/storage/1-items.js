@@ -548,6 +548,7 @@ const createHolder = ({ kind, inTurn }) => {
         // On a phone, adding takes the top of the page's own area, so the phone's keyboard never covers it.
         const sheet = onPhone() && card.classList.contains("is-list");
         card.classList.toggle("is-sheet", sheet);
+        node.closest(".account-list--tabbed").toggleAttribute("data-sheet", sheet);
         // The list scrolls, or the whole page on a short phone.
         let scroller = node.parentElement;
         while (scroller.parentElement && !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
@@ -605,6 +606,7 @@ const createHolder = ({ kind, inTurn }) => {
         card.hidden = slot < 0;
         if (slot < 0) {
             delete node.dataset.card;
+            node.closest(".account-list--tabbed")?.removeAttribute("data-sheet");
             node.style.minHeight = "";
             return card.replaceChildren();
         }

@@ -188,7 +188,6 @@
         padding: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
-        scroll-padding-top: var(--stack-head, 0);
     }
     .viewport .account-list[data-stack] .tabbed-list {
         flex: none;
@@ -201,14 +200,6 @@
     }
     .viewport .account-list[data-stack] .tabbed-list:not(:last-child) > .tabbed-list__body {
         padding-bottom: 20px;
-    }
-    .viewport .account-list[data-stack] .tabbed-list > .tabbed-list__head {
-        position: sticky;
-        top: 0;
-        z-index: 4;
-    }
-    .viewport .account-list[data-stack] .account-row--head {
-        top: var(--head-height, 0);
     }
 
     /* ---- Two columns of rows on a wide window, read across, with a gutter between them. While the page searches, the

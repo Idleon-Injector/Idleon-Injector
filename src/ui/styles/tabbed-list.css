@@ -3,6 +3,7 @@
  * which scroll on their own. No box around it: a hairline under the head is its one line.
  */
 .tabbed-list {
+    position: relative;
     display: flex;
     flex: 0 1 auto;
     flex-direction: column;
@@ -339,6 +340,72 @@
     background: var(--c-text-faint) padding-box;
 }
 
+/*
+ * A list that scrolled: its rows melt away at the top instead of being cut, under the tabs' line or under what stands
+ * there (standingHeads.js), which has no ground of its own: the room it takes is a clear border, so rows end below it.
+ * The scrollbar doesn't fade. The three lengths are the box's own: inherited, each change would restyle every row.
+ */
+@property --stand {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@property --fade {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@property --stand-clear {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+.tabbed-list__body[data-scrolled],
+.account-list[data-scrolled] {
+    border-top: var(--stand) solid transparent;
+    scroll-padding-top: var(--stand-clear);
+    /* Every browser reads this name; Chromium 87 knows no other. */
+    -webkit-mask:
+        linear-gradient(#000, #000) 100% 0 / 10px 100% no-repeat,
+        linear-gradient(#000 var(--stand), transparent var(--stand), #000 calc(var(--stand) + var(--fade)));
+}
+.tabbed-list__body .account-row--head,
+[data-stack] .tabbed-list__head {
+    position: sticky;
+    top: var(--stops-at, 0);
+    z-index: 4;
+}
+/* What stands is placed on the list, and goes where the page takes it; over a stack of two it is placed on the page, which
+   those don't scroll. */
+[data-stack] .tabbed-list {
+    position: static;
+}
+.tabbed-list [data-gone] {
+    position: static;
+}
+.viewport .tabbed-list [data-stands] {
+    position: absolute;
+    top: var(--stands-top);
+    box-sizing: border-box;
+    width: var(--stands-width);
+    opacity: var(--stands-shows);
+}
+/* A finger moving up or down there scrolls the list (PageFrame.js), also from tabs that scroll sideways themselves. */
+.tabbed-list [data-stands],
+.tabbed-list [data-stands] * {
+    touch-action: pan-x pinch-zoom;
+}
+/* A sheet over the page that lies among the rows (Storage's Add item) isn't cut with them. */
+[data-sheet][data-scrolled],
+[data-sheet] .tabbed-list__body[data-scrolled] {
+    -webkit-mask: none;
+}
+/* A row holds what lies over it (a name only screen readers get): loose, it would stay behind when the rows scroll, and
+   the page around the list would scroll to it. */
+.tabbed-list__body .account-row:not(.account-row--head) {
+    position: relative;
+}
+
 /* A newly opened tab's rows rise into place. */
 .tabbed-list__body[data-switched] {
     animation: tabbed-list-in 240ms var(--ease-soft);
@@ -562,7 +629,7 @@
     }
 }
 
-/* A table's column names: one quiet line at the top of the list, with a ground only while rows run under it. */
+/* A table's column names: one quiet line at the top of the list, which stays there while it scrolls. */
 .account-row--head,
 .account-row--head:hover {
     min-height: 36px;
@@ -571,9 +638,6 @@
     border-radius: 0;
     background: transparent;
     color: var(--c-text-muted);
-}
-[data-scrolled] .account-row--head {
-    background: var(--c-void);
 }
 
 /*
@@ -641,12 +705,6 @@
 /* The column keeps its width, so a longer number scrolls inside it and the + stays in reach. */
 .viewport .value-cells .number-input-wrapper input {
     min-width: 0;
-}
-.value-head,
-.value-head:hover {
-    position: sticky;
-    top: 0;
-    z-index: 3;
 }
 .value-head__label {
     font-size: 0.8125rem;

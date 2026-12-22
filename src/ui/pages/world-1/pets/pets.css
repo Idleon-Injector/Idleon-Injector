@@ -54,12 +54,9 @@
     display: none;
 }
 
-/* The head: quiet column names, held at the top of the list while it scrolls; a note under each says how long it lasts. */
+/* The head: quiet column names, which stay at the top of the list while it scrolls; a note under each says how long it lasts. */
 .viewport .tabbed-list .pet-head,
 .viewport .tabbed-list .pet-head:hover {
-    position: sticky;
-    top: 0;
-    z-index: 3;
     min-height: 48px;
 }
 
