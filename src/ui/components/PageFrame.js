@@ -179,7 +179,7 @@ export const PageBar = ({ bar, panel }, close) => {
         // Home's second list ends with the search over it.
         if (view.id === VIEWS.HOME.id && window.innerWidth >= 1440) width = Math.max(width, barWidth);
         // It starts before the list's end, so it is wide enough where no cheats stand beside the page.
-        const over = window.innerWidth >= 1600 ? 440 : window.innerWidth >= 1200 ? 276 : 200;
+        const over = window.innerWidth >= 1700 ? 440 : window.innerWidth >= 1200 ? 276 : 226;
         searchWidth = barWidth - listEnd + over;
         viewport.style.setProperty("--list-end", `${listEnd}px`);
         viewport.style.setProperty("--bar-width", `${barWidth}px`);

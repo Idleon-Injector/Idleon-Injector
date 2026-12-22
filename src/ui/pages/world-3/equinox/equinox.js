@@ -53,6 +53,8 @@ const fmtInt = (value) => String(toInt(value, { mode: "floor" }));
 const firstSentence = (raw) =>
     cleanName(String(raw ?? "").split(/(?<=[.!?])_/)[0])
         .replace(/\s*@.*$/, "")
+        // The game's mark before a number ("{5% Drop Rate").
+        .replace(/\{/g, "")
         .replace(/\.$/, "");
 
 const getVisibleCloudIndexes = (firstUpgLevel, dreamChallengeArr, weeklyBossMap) => {

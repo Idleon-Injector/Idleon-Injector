@@ -258,6 +258,23 @@
         margin-top: -12px;
     }
 }
+/* The field is short here on every page. */
+@media (min-width: 1024px) and (max-width: 1199px) {
+    .page-bar .is-used .search-icon,
+    .page-bar .search-here__only {
+        display: none;
+    }
+    .page-bar .menu-bar .is-used.has-page .menu-search-input {
+        padding: 0 126px 0 12px;
+    }
+    .page-bar .search-here {
+        gap: 7px;
+        padding: 0 2px;
+    }
+    .page-bar .search-close {
+        width: 28px;
+    }
+}
 @media (min-width: 1201px) {
     .viewport #config-tab.drawer-open {
         position: fixed;

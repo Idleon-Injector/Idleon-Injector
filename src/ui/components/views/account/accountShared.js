@@ -191,7 +191,7 @@ export const bonusText = (template = "") => {
         // A number in the middle goes with its "by" or "to" ("chance by +{% per rank": "chance per rank"), and a
         // multiplier's mark with it ("costs }x less": "costs less").
         .replace(/\s+(?:by|(?:up\s+)?to)\s+(?=[+-]?\{|\}x)/gi, " ")
-        .replace(/\}x\b/g, "")
+        .replace(/[}>]x\b/g, "")
         .replace(BONUS_NUMBER, "")
         // A second number's mark ("up to } monsters", "+$ Scurge EXP", "a unique ^x Fuel Cap bonus") goes the same way.
         .replace(/\+?[$^{}](?:x\b)?|\+?\||@/g, " ")
