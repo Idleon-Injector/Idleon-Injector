@@ -1,4 +1,5 @@
 import van from "../vendor/van-1.6.0.js";
+import { aboutOf } from "../menu/automations.js";
 import { Icons } from "../assets/icons.js";
 import { pagePicture, picturesReady, wantPicture } from "../services/pagePictures.js";
 
@@ -14,4 +15,10 @@ export const PagePicture = (name, size, drawing = name) => {
         void picturesReady.val;
         return pagePicture(name, size) ?? Icons.System({ name: drawing }) ?? Icons.Waypoint();
     });
+};
+
+/** An automation's picture, as wide as a row's (Home, Automation › Overview). */
+export const AutomationPicture = (cheat) => {
+    const { place, size = 44, drawing } = aboutOf(cheat);
+    return span({ class: "row-art" }, PagePicture(place, size, drawing));
 };

@@ -62,6 +62,8 @@ function inWords(name) {
     );
 }
 
+const capital = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+
 /**
  * Notes something the running automation has done, for the last three it keeps. Call it only once the game has taken it.
  * What one go (a tick) does to the same thing is one line, with the level it ends at or the amounts added up.
@@ -71,14 +73,15 @@ function inWords(name) {
  * @param {object} [how]
  * @param {number} [how.to] - The level it is at now: "Bought Bettah Tools to 48".
  * @param {number} [how.count=1] - How many: "Bought 40 Peanut".
- * @param {string} [how.many] - What more than two different ones in one go are called together: "Bought 5 upgrades".
+ * @param {string} [how.many] - What more than two different ones in one go are called together: "Bought 5 upgrades". Each is
+ *   then a name of the game's, which starts with a capital in its line ("fishy|discount" too).
  */
 export function logDone(verb, thing, { to, count = 1, many } = {}) {
     if (!running) return; // a page's button that shares the code: not the automation's doing
     const key = `${verb} ${thing}`;
     const before = doing.get(key)?.count ?? 0;
     doing.delete(key); // the latest goes last
-    doing.set(key, { verb, thing: inWords(thing), to, count: before + count, many });
+    doing.set(key, { verb, thing: many ? capital(inWords(thing)) : inWords(thing), to, count: before + count, many });
 }
 
 const amount = (n) => Number(n).toLocaleString("en-US");

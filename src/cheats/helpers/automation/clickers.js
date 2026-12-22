@@ -232,8 +232,11 @@ const bought = Object.fromEntries(CLICKER_KEYS.map((key) => [key, 0])); // level
 
 const unlocked = (clicker, i, row) =>
     clicker.isUnlocked ? clicker.isUnlocked(i) : clicker.progress() >= clicker.unlockAt(i, row);
-// The game writes spaces as "_" and line breaks as "|".
-const label = (row) => String(row[0]).replace(/[_|]/g, " ");
+// The game writes spaces as "_" and line breaks as "|", and "fishy|discount" in lower case.
+const label = (row) =>
+    String(row[0])
+        .replace(/[_|]/g, " ")
+        .replace(/^./, (first) => first.toUpperCase());
 // What each Orion level adds to its line's "}" (Owlz rows 0-8), as the owl menu has it.
 const ORION_PER_LEVEL = [1, 0, 5, 10, 0, 5, 1, 20, 0];
 // The game's text with each placeholder replaced everywhere, as its StringTools.replace does, and spaces for "_".
