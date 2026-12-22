@@ -16,8 +16,9 @@
  *   extra(i)     more of an upgrade for the page (what unlocks it)
  */
 
+import { logDone } from "../../core/automations.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, comma, inMap, nextGoal, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 const NO_MAX = 999999;
 
@@ -54,6 +55,14 @@ export function masterclass(game) {
 
     const settings = () => new Map(cheatConfig.automation[key].map((entry) => [String(entry.id), entry]));
 
+    const buyOne = (i) => {
+        const before = level(i);
+        if (!buy(i)) return;
+        bought++;
+        // The Armory buys through the game's own event: only a level that went up is one.
+        if (level(i) > before) logDone("Bought", game.name(i), { to: level(i), many: "upgrades" });
+    };
+
     /** The switched-on upgrades of currency c that may buy a level now. */
     const upgradesFor = (c) => {
         const picks = settings();
@@ -61,12 +70,20 @@ export function masterclass(game) {
             const entry = picks.get(String(i));
             if (!entry?.on || currency(i) !== c || !open(i)) return [];
             if (level(i) >= max(i) || !belowStopAt(level(i), entry.stopAt)) return [];
-            return [{ id: i, cost: cost(i), save: Boolean(entry.save), buy: () => buy(i) && bought++ }];
+            return [{ id: i, cost: cost(i), save: Boolean(entry.save), buy: () => buyOne(i) }];
         });
+    };
+
+    /** Why nothing buys, or null. */
+    const waiting = (what = "upgrade") => {
+        if (!cheatConfig.automation[key].some((entry) => entry.on)) return `No ${what} is switched on`;
+        return inMap() ? paused() : "Waiting for a character to be in game";
     };
 
     return {
         upgradesFor,
+        waiting: () => waiting(),
+        picks: () => [countOn("upgrade", upgrades(), cheatConfig.automation[key])],
         start: () => {
             bought = 0;
         },
@@ -86,11 +103,9 @@ export function masterclass(game) {
         },
         /** How many are switched on, or why nothing buys; then what was bought since it started. */
         status: (what = ["upgrade", "upgrades"]) => {
-            const on = cheatConfig.automation[key].filter((entry) => entry.on).length;
-            if (!on) return `No ${what[0]} is switched on`;
-            if (!inMap()) return "Waiting for a character to be in game";
-            const reason = paused();
+            const reason = waiting(what[0]);
             if (reason) return reason;
+            const on = cheatConfig.automation[key].filter((entry) => entry.on).length;
             const buying = `Buying ${on === 1 ? `1 ${what[0]}` : `${on} ${what[1]}`}`;
             if (!bought) return buying;
             return `${buying}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;

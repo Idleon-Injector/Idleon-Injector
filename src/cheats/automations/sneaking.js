@@ -4,7 +4,13 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { runSneaking, sneakingStatus, startSneaking } from "../helpers/automation/sneaking.js";
+import {
+    runSneaking,
+    sneakingPicks,
+    sneakingStatus,
+    sneakingWaiting,
+    startSneaking,
+} from "../helpers/automation/sneaking.js";
 
 defineAutomation({
     id: "w6.automation.sneaking",
@@ -13,5 +19,7 @@ defineAutomation({
     interval: 1000,
     tick: runSneaking,
     status: sneakingStatus,
+    waiting: sneakingWaiting,
+    picks: sneakingPicks,
     start: startSneaking,
 });

@@ -4,7 +4,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { runPets, petsStatus } from "../helpers/automation/pets.js";
+import { runPets, petsPicks, petsStatus, petsWaiting } from "../helpers/automation/pets.js";
 
 defineAutomation({
     id: "w1.automation.pets",
@@ -13,4 +13,6 @@ defineAutomation({
     interval: 10000,
     tick: runPets,
     status: petsStatus,
+    waiting: petsWaiting,
+    picks: petsPicks,
 });

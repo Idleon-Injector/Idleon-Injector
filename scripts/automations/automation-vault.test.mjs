@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -138,6 +139,8 @@ test("buys the cheapest switched-on upgrade first, a level at a time, from the c
     assert.equal(gga.OptionsListAccount[331], 0.5, "an option already at .1 or more stays (Mining Payday's)");
     assert.equal(gga.QuestStatus.h.Scripticus8[2], 4, "Scripticus's vault quest counts the new total");
     assert.equal(vault().status, "Bought Upgrade 0 to 3, 0m ago (4 levels since it started).");
+    assert.deepEqual(didOf("account.automation.vault"), ["Bought Upgrade 0 to 3", "Bought Mining Payday to 1"]);
+    assert.deepEqual(standsOf("account.automation.vault").picks, [{ what: "upgrade", on: 3, total: 5 }]);
     await turnOff();
 });
 

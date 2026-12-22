@@ -4,7 +4,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { runVault, startVault, vaultStatus } from "../helpers/automation/vault.js";
+import { runVault, startVault, vaultPicks, vaultStatus, vaultWaiting } from "../helpers/automation/vault.js";
 
 defineAutomation({
     id: "account.automation.vault",
@@ -14,4 +14,6 @@ defineAutomation({
     tick: runVault,
     start: startVault,
     status: vaultStatus,
+    waiting: vaultWaiting,
+    picks: vaultPicks,
 });

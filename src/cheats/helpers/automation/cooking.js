@@ -15,9 +15,10 @@
  * .meals [{ id, on, stopAt }].
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, inMap, nextGoal } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, countOn, inMap, nextGoal } from "./engine.js";
 
 const cooking = (...args) => events(345)._customBlock_CookingR(...args);
 const spiceOf = (id) => cooking("CookingUpgSpiceCostType", Math.floor(id / 3), id % 3);
@@ -41,6 +42,8 @@ function buyKitchen(id) {
     gga.Cooking[k][6 + slot] = Math.round(gga.Cooking[k][6 + slot] + 1);
     if (gga.Cooking[k][6 + slot] >= 300) events(345)._customBlock_Reg_ach_add_status(226, 10);
     bought++;
+    const upgrade = ["Speed", "Fire", "Luck"][slot];
+    logDone("Raised", `Kitchen ${k + 1} ${upgrade}`, { to: gga.Cooking[k][6 + slot], many: "kitchen upgrades" });
 }
 
 // The meal menu click without its "j" menu art redraw; affordableMeals checked the quantity and the max.
@@ -59,6 +62,7 @@ function buyMeal(i) {
     if (i === Number(cList.RANDOlist[63][gga.Tasks[1][3][1]]))
         events(266)._customBlock_TaskProgress(3, 1, "total", level);
     bought++;
+    logDone("Raised", cList.MealINFO[i][0], { to: level, many: "meals" });
 }
 
 /** The switched-on kitchen upgrades spice `spice` may buy now: owned kitchens below their stop-at. */
@@ -111,7 +115,20 @@ export function runCooking() {
     }
 }
 
+export function cookingWaiting() {
+    if (![...cheatConfig.automation.kitchens, ...cheatConfig.automation.meals].some((entry) => entry.on))
+        return "No kitchen upgrade or meal is switched on";
+    return inMap() ? null : "Waiting for a character to be in game";
+}
+
+export const cookingPicks = () => [
+    countOn("kitchen upgrade", [...Array(3 * gga.Cooking.length).keys()], cheatConfig.automation.kitchens),
+    countOn("meal", [...cList.MealINFO.keys()], cheatConfig.automation.meals),
+];
+
 export function cookingStatus() {
+    const wait = cookingWaiting();
+    if (wait) return wait;
     const count = (list, one) => {
         const on = list.filter((entry) => entry.on).length;
         return on ? [`${on} ${one}${on === 1 ? "" : "s"}`] : [];
@@ -120,8 +137,6 @@ export function cookingStatus() {
         ...count(cheatConfig.automation.kitchens, "kitchen upgrade"),
         ...count(cheatConfig.automation.meals, "meal"),
     ].join(" and ");
-    if (!levelling) return "No kitchen upgrade or meal is switched on";
-    if (!inMap()) return "Waiting for a character to be in game";
     if (!bought) return `Levelling ${levelling}`;
     return `Levelling ${levelling}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;
 }

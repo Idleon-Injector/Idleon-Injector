@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { COG_MATRICES, cogMenu, setCogs } from "../fake-cog-board.mjs";
 import { importRepo, loadCommonJs, loadGame } from "../known-bugs/index.mjs";
+import { didOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -111,6 +112,7 @@ testOn("on: the board is arranged within a second, then only looked at", async (
     assert.equal(read().rates.build, "225", "the booster between the character and the cog");
     assert.equal(read().status, "Best layout found for build rate · cogs moved 0m ago");
     assert.equal(automation().status, read().status);
+    assert.deepEqual(didOf("w3.automation.cogs"), ["Moved cogs for build rate"]);
     assert.deepEqual(names(), cogs, "no cog lost or doubled");
     assert.equal(searched(), true);
     seconds(600);
@@ -214,10 +216,12 @@ testOn("another rate picked is arranged for at once", async () => {
 });
 
 testOn("a board that is at its best already says so, without cogs moved", async () => {
+    const did = didOf("w3.automation.cogs");
     await cheat("cogs build");
     await cheat(CHEAT, true);
     seconds(1);
     assert.equal(read().status, "Best layout found for build rate");
+    assert.deepEqual(didOf("w3.automation.cogs"), did);
 });
 
 testOn("a rate the config file can't mean counts as build", async () => {

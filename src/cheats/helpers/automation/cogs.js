@@ -9,6 +9,7 @@
  * Setting: cheatConfig.automation.cogsRate, "build", "flaggy" or "exp".
  */
 
+import { logDone } from "../../core/automations.js";
 import { events, gga } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
 import {
@@ -42,7 +43,7 @@ const unlocked = () => Number(gga.TowerInfo[0]) > 0;
 const loaded = () => inMap() && cogRates() !== null;
 
 /** Why no cog can be moved now, or null. */
-function blocker() {
+export function blocker() {
     if (!loaded()) return "Waiting for a character to be in game";
     if (!unlocked()) return "Cogs aren't unlocked yet";
     if (holdsCog()) return "Paused while you hold a cog";
@@ -79,17 +80,24 @@ export function runCogs() {
     // Noted before the search too: one that fails isn't tried again every second.
     seen = { ...now, failed: true };
     const { before, after } = arrangeCogs(rate, false);
-    if (after > before) arranged = Date.now();
+    if (after > before) {
+        arranged = Date.now();
+        logDone("Moved", `cogs for ${NAMES[rate]}`);
+    }
     seen = look(rate);
     ticks = CHECK - REST;
 }
+
+/** The last search failed for the picked rate: the reason it gives till the next one. */
+export const cogsFailed = () =>
+    seen?.failed && seen.rate === picked() ? "The search failed. It tries again when the cogs change" : null;
 
 export function cogsStatus() {
     const reason = blocker();
     if (reason) return reason;
     const rate = picked();
     if (seen?.rate !== rate) return "Checking the board";
-    if (seen.failed) return "The search failed. It tries again when the cogs change";
+    if (seen.failed) return cogsFailed();
     const best = `Best layout found for ${NAMES[rate]}`;
     if (!arranged) return best;
     const minutes = Math.floor((Date.now() - arranged) / 60000);

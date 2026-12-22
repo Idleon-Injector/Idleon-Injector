@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { loadGame } from "../known-bugs/index.mjs";
+import { didOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat } = await loadGame();
@@ -83,6 +84,7 @@ test("books under the cap rise to it, for the character in play and the others; 
     assert.equal(bob()[91], -1);
     assert.equal(bob()[1], 1, "another class's talent isn't Bob's book");
     assert.equal(bob()[SPECIAL], 5);
+    assert.deepEqual(didOf("w3.bookcap"), ["Raised 40 books to 150"]);
     await cheat(CHEAT, false);
 });
 

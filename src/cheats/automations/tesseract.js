@@ -13,5 +13,7 @@ defineAutomation({
     interval: 1000,
     tick: tesseract.run,
     status: () => tesseract.status(),
+    waiting: tesseract.waiting,
+    picks: tesseract.picks,
     start: tesseract.start,
 });

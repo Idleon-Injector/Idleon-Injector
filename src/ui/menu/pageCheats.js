@@ -187,8 +187,8 @@ export const PAGE_CHEATS = {
 
 /**
  * Cheats a page runs itself (its own switch, button or picker), so they leave the Cheats area with no panel row:
- * the automation pages, the Attire Rack and Wardrobe, Ballot & Meritocracy, Storage, the Pets companions and the Sushi
- * tools.
+ * the automation pages, the Attire Rack and Wardrobe, Ballot & Meritocracy, Storage, the Map, the Pets companions and the
+ * Sushi tools.
  */
 export const PAGE_RUNS = {
     automation: "Automation",
@@ -198,6 +198,7 @@ export const PAGE_RUNS = {
     "wide votebonus": "Ballot & Meritocracy",
     bags: "Storage",
     chests: "Storage",
+    map: "Map",
     "w1 companion": "Pets",
     "w1 follower": "Pets",
     "w7 sushitools": "Sushi Station",

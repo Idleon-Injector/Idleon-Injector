@@ -4,7 +4,13 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { runSummoning, startSummoning, summoningStatus } from "../helpers/automation/summoning.js";
+import {
+    runSummoning,
+    startSummoning,
+    summoningPicks,
+    summoningStatus,
+    summoningWaiting,
+} from "../helpers/automation/summoning.js";
 
 defineAutomation({
     id: "w6.automation.summoning",
@@ -13,5 +19,7 @@ defineAutomation({
     interval: 1000,
     tick: runSummoning,
     status: summoningStatus,
+    waiting: summoningWaiting,
+    picks: summoningPicks,
     start: startSummoning,
 });

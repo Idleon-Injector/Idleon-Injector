@@ -4,7 +4,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { cogsStatus, runCogs, startCogs } from "../helpers/automation/cogs.js";
+import { blocker, cogsFailed, cogsStatus, runCogs, startCogs } from "../helpers/automation/cogs.js";
 
 defineAutomation({
     id: "w3.automation.cogs",
@@ -14,4 +14,7 @@ defineAutomation({
     tick: runCogs,
     start: startCogs,
     status: cogsStatus,
+    waiting: blocker,
+    failed: cogsFailed,
+    picks: () => [],
 });

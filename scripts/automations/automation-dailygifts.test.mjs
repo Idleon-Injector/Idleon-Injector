@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -119,6 +120,8 @@ test("a day not yet claimed: today's box, the total, the plushies' gains and the
     assert.equal(game.hud._GenINFO[164], 0);
     // 10:00 UTC: the next day starts at 08:00 UTC, in 22 hours.
     assert.equal(status(), "Next gift in 22h 0m.");
+    assert.deepEqual(didOf("account.automation.dailygifts"), ["Claimed the daily gift"]);
+    assert.deepEqual(standsOf("account.automation.dailygifts").picks, [{ what: "switch", on: 1, total: 2 }]);
     // 59m30s left reads as the hour, not "60m".
     const now = gga.TimeAway.h.GlobalTime;
     gga.TimeAway.h.GlobalTime += 22 * 3600 - 3570;
@@ -200,6 +203,7 @@ test("open rolls each box's rewards the game's way: plushies, equipment, gems an
         "the recount after each box"
     );
     assert.equal(status(), "Next gift in 22h 0m. Opened 2 boxes 0m ago.");
+    assert.deepEqual(didOf("account.automation.dailygifts").slice(0, 2), ["Opened 2 boxes", "Claimed the daily gift"]);
     await turnOff();
 });
 
@@ -211,6 +215,7 @@ test("equipment waits in the gift list when the inventory is full", async () => 
     assert.deepEqual(gga.DailyGifts[4], ["EquipmentCape24"]);
     assert.deepEqual(gga.DailyGifts[3], []);
     assert.equal(status(), "Opened 1 box 0m ago.");
+    assert.equal(didOf("account.automation.dailygifts")[0], "Opened 1 box");
     await turnOff();
 });
 

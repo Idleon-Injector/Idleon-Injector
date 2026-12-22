@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat } = await loadGame();
@@ -123,6 +124,7 @@ test("buys what the ores pay for, cheapest first, as the menu does; skips the re
     assert.equal(gga.ChestQuantity[1], 5, "Iron untouched");
     assert.deepEqual(world.order.slice(-2), ["recount", "bonuses"], "one recount, then the bonuses, after the buys");
     assert.match(automation().status, /^Bought Two Fiddy Copper, 0m ago \(3 since it started\)\.$/);
+    assert.deepEqual(didOf("w1.automation.resfund"), ["Bought 3 upgrades"]);
     await turnOff();
 });
 
@@ -142,12 +144,14 @@ test("covers every live tab, never the stand-ins", async () => {
 });
 
 test("a tick with nothing to afford buys nothing and doesn't recount", async () => {
+    const did = didOf("w1.automation.resfund");
     setGame({ chest: [["Copper", 5]] });
     await turnOn();
     tick();
     tick();
     assert.equal(world.removed.length, 0);
     assert.equal(world.recounts, 0);
+    assert.deepEqual(didOf("w1.automation.resfund"), did);
     assert.equal(world.bonusCounts, 0);
     await turnOff();
 });

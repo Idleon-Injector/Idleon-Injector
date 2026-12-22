@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadCommonJs, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -180,6 +181,8 @@ test("the bubble with the lowest progress buys first, up to the target % or its 
     tick();
     assert.equal(buys.length, 51, "nothing buys past the goals");
     assert.equal(bubbles().status, "Raising 4 bubbles to 50%; 51 levels since it started");
+    assert.deepEqual(didOf("w2.automation.bubbles"), ["Raised 3 bubbles"]);
+    assert.deepEqual(standsOf("w2.automation.bubbles").picks, [{ what: "bubble", on: 4, total: 4 }]);
     await cheat("automation bubbles", false);
 });
 
@@ -418,6 +421,7 @@ test("the status says 1 level after a single level", async () => {
     await cheat("automation bubbles", true);
     tick();
     assert.equal(bubbles().status, "Raising 1 bubble to 90%; 1 level since it started");
+    assert.equal(didOf("w2.automation.bubbles")[0], "Raised Roid Ragin to 11");
     await cheat("automation bubbles", false);
 });
 
@@ -430,6 +434,7 @@ test("a free extra level can pass the stop-at, and the status counts levels", as
     assert.deepEqual(buys, ["0:0"]);
     assert.equal(levels()[0], 12);
     assert.equal(bubbles().status, "Raising 1 bubble to 90%; 2 levels since it started");
+    assert.equal(didOf("w2.automation.bubbles")[0], "Raised Roid Ragin to 12");
     await cheat("automation bubbles", false);
 });
 

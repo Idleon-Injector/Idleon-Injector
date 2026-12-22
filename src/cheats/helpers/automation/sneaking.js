@@ -11,9 +11,10 @@
  * the tutorial step Ninja[100][0] is below 0.08, the step that asks for the first Knowledge level.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, inMap, nextGoal } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, countOn, inMap, nextGoal } from "./engine.js";
 
 const ninja = (...args) => events(579)._customBlock_Ninja(...args);
 const notate = (...args) => events(124)._customBlock_NotateNumber(...args);
@@ -37,6 +38,7 @@ function buy(i) {
     if (i === 16) gga.Ninja[102][8] = ninja("NLbonuses", 16, 0); // Star Sweeping: refresh the daily revives
     if (i === 14 && gga.QuestComplete.h.Lafu_Shi3 === 0) gga.QuestStatus.h.Lafu_Shi3[1] = 1;
     bought++;
+    logDone("Bought", cList.NinjaUpg[i][4], { to: gga.Ninja[103][i], many: "upgrades" });
 }
 
 function buyable() {
@@ -93,10 +95,20 @@ export function runSneaking() {
         buyCheapestFirst(buyable, () => gga.Ninja[102][1], cheatConfig.automation.sneakingSaving);
 }
 
-export function sneakingStatus() {
+export function sneakingWaiting() {
     if (!cheatConfig.automation.sneaking.some((entry) => entry.on)) return "No Ninja Knowledge upgrade is switched on";
     if (!inMap()) return "Waiting for a character to be in game";
-    if (!knowledgeOpen()) return "Waiting for the sneaking tutorial to open Ninja Knowledge";
+    return knowledgeOpen() ? null : "Waiting for the sneaking tutorial to open Ninja Knowledge";
+}
+
+export const sneakingPicks = () => {
+    const ids = [...cList.NinjaUpg.keys()].filter((i) => i !== 9);
+    return [countOn("Ninja Knowledge upgrade", ids, cheatConfig.automation.sneaking)];
+};
+
+export function sneakingStatus() {
+    const wait = sneakingWaiting();
+    if (wait) return wait;
     const goal = nextGoal(buyable());
     const doing = goal
         ? `Saving for ${cList.NinjaUpg[goal.id][4].replace(/_/g, " ")} (${notate(goal.cost, "Big")} jade)`

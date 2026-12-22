@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadCommonJs, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval", "Date"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -138,6 +139,8 @@ test("each colour buys its switched-on upgrades cheapest first with its own esse
     assert.equal(gga.Summon[2][WHITE], 1000 - 7 - 15);
     assert.equal(gga.Summon[2][GREEN], 20 - 3 - 4 - 6);
     assert.equal(automation().status, "Buying 4 upgrades; 8 levels bought since it started");
+    assert.deepEqual(didOf("w6.automation.summoning"), ["Bought 4 upgrades"]);
+    assert.deepEqual(standsOf("w6.automation.summoning").picks, [{ what: "upgrade", on: 4, total: 82 }]);
 
     // Nothing qualifies any more until essence arrives; no level passes its stop-at or max.
     second();
