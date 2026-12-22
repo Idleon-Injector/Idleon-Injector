@@ -185,17 +185,27 @@ test("Lock all's question counts every kill the lock clears, also of places with
     assert.equal(asked, `${(cleared / 1e6).toFixed(1)}M`);
 });
 
-test("a second flip that waited for the first one's save never lands on another character", async () => {
+test("a second flip that waited for the first one's save never lands on another character", async (t) => {
     const root = await opened();
     await press(dot(root, 16));
     await flip(root, false);
     await until(() => said(root, 16) === "Jungle Perimeter, locked", "it to lock for the first character");
     const box = elements(card(root)).find((node) => node.attributes.role === "switch");
     const before = structuredClone(listOf(OTHER));
+    // The first save waits until the other character is picked.
+    const fetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = fetch));
+    let letGo;
+    const held = new Promise((resolve) => (letGo = resolve));
+    globalThis.fetch = async (url, options) => {
+        if (String(url).endsWith("/toggle")) await held;
+        return fetch(url, options);
+    };
     // On and off again before the first save is in, then another character, who has it open.
     const saving = box.listeners.change({ target: { checked: true } });
     void box.listeners.change({ target: { checked: false } });
     await pickWho(root, OTHER);
+    letGo();
     await saving;
     await until(() => said(root, 16) === "Jungle Perimeter, open", "the other character's place, still open");
     await new Promise((resolve) => setTimeout(resolve, 100));
