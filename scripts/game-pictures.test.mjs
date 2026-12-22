@@ -27,6 +27,16 @@ const files = {
     "assets/data/PetUpg11.png": picture("Upgrade11", 133, 96),
     "assets/data/ConsoleChip21.png": picture("Chip21", 42, 42),
     "assets/data/ConsoleJwl20.png": picture("Jewel20", 66, 66),
+    "assets/data/StatueG4.png": picture("Statue4Gold", 41, 50),
+    "assets/data/aUpgradesO12.png": picture("BubbleO12", 70, 70),
+    "assets/data/Liquid1_x1.png": picture("Liquid1", 36, 36),
+    "assets/data/aSiga23.png": picture("Sigil23", 36, 36),
+    "assets/data/UIboxUpg8.png": picture("Box8", 96, 80),
+    "assets/data/PachiShopICON39.png": picture("Arcade39", 62, 62),
+    "assets/data/PachiBall0.png": picture("Ball", 22, 22),
+    "assets/data/PachiShopBG.png": picture("ArcadeShop", 858, 470),
+    "assets/data/UImain.png": picture("Bar", 960, 66),
+    "assets/data/UImain_c.png": picture("BarC", 960, 66),
     "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
     "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
     "assets/data/6bg.png": picture("World1", 1200, 674),
@@ -222,6 +232,39 @@ test("World 4's pictures: a meal, a spice, an egg by its rarity, a breeding upgr
         });
     }
     assert.equal(getGamePictures("egg", ["0"]), null, "an empty egg slot");
+});
+
+test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", () => {
+    for (const [kind, name, label, width, height] of [
+        ["statue", "G4", "Statue4Gold", 41, 50],
+        ["bubble", "O12", "BubbleO12", 70, 70],
+        ["liquid", "1_x1", "Liquid1", 36, 36],
+        ["sigil", "23", "Sigil23", 36, 36],
+        ["post-box", "8", "Box8", 96, 80],
+        ["arcade", "39", "Arcade39", 62, 62],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "99"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("arcade balls and main bars are a square of a bigger file; only the named ones", () => {
+    assert.deepEqual(getGamePictures("arcade-ball", ["normal", "gold", "toString", "3", "omega"]), {
+        png: "data:image/png;58x22;Ball@0,0 ArcadeShop[80,60]@22,0 ArcadeShop[12,58]@38,0",
+        pictures: [
+            { x: 0, width: 22, height: 22 },
+            { x: 22, width: 16, height: 16 },
+            null,
+            null,
+            { x: 38, width: 20, height: 20 },
+        ],
+    });
+    assert.deepEqual(getGamePictures("main-bar", ["default", "c", "z"]), {
+        png: "data:image/png;116x58;Bar[600,4]@0,0 BarC[600,4]@58,0",
+        pictures: [{ x: 0, width: 58, height: 58 }, { x: 58, width: 58, height: 58 }, null],
+    });
 });
 
 test("mobs stand still in one strip, cut to the mob; none before the game has loaded its monsters", () => {
