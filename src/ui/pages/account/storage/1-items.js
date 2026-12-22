@@ -164,6 +164,7 @@ const createHolder = ({ kind, inTurn }) => {
                 "aria-expanded": () => String(open.val === slot),
                 // What the page search finds it by; an empty slot matches nothing.
                 "data-search": () => (item.val ? `${name()} ${item.val}` : ""),
+                onfocus: () => moveTab(slot),
                 onclick: async () => {
                     const again = open.val === slot && !loose.val;
                     if (await leave()) again ? close() : openAt(slot);
@@ -211,8 +212,9 @@ const createHolder = ({ kind, inTurn }) => {
 
     /**
      * Runs one command, then reads the slots again whether it worked or not, so they show what the game holds.
-     * `landed(now, before, failure)`: the game holds what was asked. Then a failed answer (none in time) isn't a
-     * failure, and without it a good one isn't a success. `show(now)` runs once it landed, before the slots change.
+     * `landed(now, before, failure)`: the game holds what was asked. Then no answer in time isn't a failure (the game
+     * saying no always is), and without it a good one isn't a success. `show(now)` runs once it landed, before the
+     * slots change.
      */
     const change = (command, landed, show) =>
         inTurn(async () => {
@@ -222,7 +224,7 @@ const createHolder = ({ kind, inTurn }) => {
             let done = false;
             try {
                 await read(before.owner, (now) => {
-                    done = landed(now, before, failure);
+                    done = !failure?.refused && landed(now, before, failure);
                     if (done) show(now);
                 });
             } catch {
@@ -277,8 +279,10 @@ const createHolder = ({ kind, inTurn }) => {
     const fill = (slot, entry, amount) =>
         change(
             command("fill", slot, [entry.item, amount]),
-            // Loot can go on top of it at once.
-            ({ slots }, before) => !before.slots[slot] && slots[slot]?.[0] === entry.item && slots[slot][1] >= amount,
+            // Loot can go on top of it at once. Without an answer only the exact amount says it's not just loot.
+            ({ slots }, before, failure) =>
+                slots[slot]?.[0] === entry.item &&
+                (failure ? !before.slots[slot] && slots[slot][1] === amount : slots[slot][1] >= amount),
             () => (loose.val = false)
         );
     const setAmount = (slot, item, owner, amount) =>
@@ -343,11 +347,11 @@ const createHolder = ({ kind, inTurn }) => {
         });
     };
 
-    /** An amount, whole and with its commas; 1.5k and 2b are typed as in every other field. */
+    /** An amount, whole and with its commas, + up to `most()`; 1.5k and 2b are typed as in every other field. */
     const AmountInput = ({ value, most, ...props }) => {
         const step = (delta) => () => {
             const raw = plain(getNumberInputLiveRaw(value) ?? value.val);
-            setNumberInputValue(value, String(adjustFormattedIntInput(raw, delta, 1, { min: 1, max: most })));
+            setNumberInputValue(value, String(adjustFormattedIntInput(raw, delta, 1, { min: 1, max: most() })));
         };
         return NumberInput({
             value,
@@ -365,9 +369,12 @@ const createHolder = ({ kind, inTurn }) => {
         const most = cap(type);
         const removing = useWriteStatus({ errorMs: 0 });
         const { amount } = tiles[slot];
+        // A stack can hold more than the limit read here (worked out with the talents of the character in play): it can
+        // go down from there, and nothing lowers it by itself.
+        const top = () => Math.max(most, amount.rawVal);
         const editor = useNumericEditor({
             valueState: amount,
-            normalize: (raw) => resolveNumberInput(plain(raw), { formatted: true, min: 1, max: most, strict: true }),
+            normalize: (raw) => resolveNumberInput(plain(raw), { formatted: true, min: 1, max: top(), strict: true }),
             write: (value) => setAmount(slot, item, owner, value),
             format: exact,
             whole: true,
@@ -378,7 +385,7 @@ const createHolder = ({ kind, inTurn }) => {
                 { class: "item-card__amount", ...editor.handlers },
                 AmountInput({
                     value: editor.inputValue,
-                    most,
+                    most: top,
                     "aria-label": `Amount of ${name}`,
                     onfocus: editor.focus,
                     onblur: editor.blur,
@@ -511,7 +518,7 @@ const createHolder = ({ kind, inTurn }) => {
                                       void add();
                                   },
                               },
-                              AmountInput({ value: amount, most: most() ?? Infinity, "aria-label": "Amount" })
+                              AmountInput({ value: amount, most: () => most() ?? Infinity, "aria-label": "Amount" })
                           ),
                 ActionButton({
                     label: "Add",
@@ -536,7 +543,7 @@ const createHolder = ({ kind, inTurn }) => {
     let typed = null;
     /**
      * Whether the card can close or move on. A typed amount saves first (its field is left), and one that couldn't be
-     * saved keeps the card open with its reason.
+     * saved keeps the card open with its reason. An Undo that couldn't be done holds nothing back.
      */
     const leave = async () => {
         const field = typed;
@@ -545,7 +552,7 @@ const createHolder = ({ kind, inTurn }) => {
         // The save starts in a later microtask.
         await new Promise((resolve) => setTimeout(resolve));
         await new Promise((resolve) => van.derive(() => field.status.val !== "loading" && resolve()));
-        return field.status.val !== "error";
+        return field.status.val !== "error" || field.undo.refused.val;
     };
     const card = div({ class: "item-card", hidden: true, role: "group", "aria-label": "Slot", tabindex: -1 });
     let side = null; // "up" or "down", kept while the card is open so a shorter view doesn't jump across its slot

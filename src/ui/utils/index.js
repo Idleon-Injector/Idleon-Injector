@@ -81,8 +81,9 @@ function showFound(el, focus) {
     el.classList.add("search-found");
     el.addEventListener("animationend", () => el.classList.remove("search-found"), { once: true });
     const fields = el.matches("button, input, select") ? [el] : el.querySelectorAll("input, select, textarea, button");
-    // Not a Reset that is out of reach until there is something to reset.
-    const field = focus && [...fields].find((node) => node.offsetParent && node.tabIndex !== -1);
+    // Not a Reset that is out of reach until there is something to reset. What was found itself always takes it: one of
+    // a grid's slots, of which Tab reaches only one.
+    const field = focus && [...fields].find((node) => node.offsetParent && (node === el || node.tabIndex !== -1));
     if (!field) return;
     field.focus();
     // The Enter that picked it may still be held: its repeats must not press the button it found.

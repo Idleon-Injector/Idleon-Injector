@@ -566,3 +566,47 @@ test("shown again, the page reads the slots as they are by then", async () => {
     }
     await until(() => chest.label(1) === "Copper Ore, 71, slot 1", "the new amount");
 });
+
+test("an amount's Undo the game refuses says why, and the card still closes", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    await typeAmount(chest, 40);
+    await until(() => chest.button("Undo"), "the amount's Undo");
+    gga.ChestQuantity[0] = 41;
+    await click(chest.button("Undo"));
+    await until(() => /41/.test(chest.words()), "why it couldn't be undone");
+    await pressBeside();
+    await until(() => hidden(chest.card()), "the card to close");
+    assert.equal(gga.ChestQuantity[0], 41);
+});
+
+test("a stack past the limit goes down when asked, and + leaves it as it is", async () => {
+    gga.ItemQuantity[0] = 150;
+    const { bags } = await open();
+    await click(bags.slot(1));
+    const field = byClass(bags.card(), "item-card__amount")[0];
+    const input = elements(field).find((node) => node.nodeName === "input");
+    const press = async (sign) => {
+        await click(elements(field).filter((node) => node.nodeName === "button")[sign === "+" ? 1 : 0]);
+        // The field saves on the same click once the button changed its amount.
+        field.listeners.click({ target: { closest: () => field, getAttribute: () => null } });
+        await settle();
+    };
+    await press("+");
+    assert.deepEqual([gga.ItemQuantity[0], input.value], [150, "150"]);
+    await typeAmount(bags, 160);
+    assert.match(bags.words(), /max 150/);
+    await typeAmount(bags, 120);
+    await until(() => gga.ItemQuantity[0] === 120, "the smaller amount");
+});
+
+test("the same item landing in the slot first isn't the one added", async () => {
+    const { chest } = await open();
+    await click(chest.slot(3));
+    await click(await optionOf(chest, "Copper"));
+    typeOnly(chest, 5);
+    [gga.ChestOrder[2], gga.ChestQuantity[2]] = ["Copper", 8];
+    await click(chest.button("Add"));
+    assert.match(chest.words(), /Copper Ore.*That slot isn't empty any more\./s);
+    assert.equal(gga.ChestQuantity[2], 8);
+});
