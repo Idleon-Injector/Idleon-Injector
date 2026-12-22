@@ -506,9 +506,12 @@ monsters not loaded yet at character select, an unreadable canvas) a pet shows i
 picture, its shop banner, comes the same way from the images the game loads at start (`getBundlePicture`); a pack the
 game's files have no picture for isn't sold yet, which the Bundles page reads instead of a list kept by hand. Small
 pictures (cards and their tier frames, items' own icons, talents, the Royal Armory's resources, the Death Note's skulls
-from the letters of the game's font) come several to a strip (`getGamePictures`): the menu names a known kind and plain
+and the world map's dots from the letters of the game's fonts) come several to a strip (`getGamePictures`): the menu names a known kind and plain
 names (for an item, an id the game's item list has), the game draws only files and letters it has, never a path the menu
-gives. Any monster's picture comes the way a pet's does, by its key (`getMonsterPicture`: the Death Note's mobs).
+gives. The menu pages' own pictures (3.1) are fixed lists of names there: single files, things standing in a town (the
+first frame of a sprite's sheet, found by the animation's name, so the town needn't be loaded), and the worlds'
+backgrounds and maps, which come one at a time as the game's own file. The game hands them over uncut; cutting, edges and
+darkening are the menu's work. Any monster's picture comes the way a pet's does, by its key (`getMonsterPicture`: the Death Note's mobs).
 
 Why: the art belongs to the game. Taking it from the game on the player's PC means the injector ships none of it.
 
@@ -517,7 +520,8 @@ Alternative: a picture set kept in the repo or downloaded from a wiki, which wou
 Trade-off: no pictures without a running game, and none at character select, since loading the monster sprite there
 stalls the game for about a second. The server asks the game for one picture a frame, so a long list fills in over a
 second or two instead of stalling the game (all 177 at once does, for about 0.2 s). Small pictures go 40 to a strip
-(about 7 ms in the game; 40 one by one take 40 ms), so all 290 cards are in within a second.
+(about 7 ms in the game; 40 one by one take 40 ms), so all 290 cards are in within a second. A background drawn into a
+PNG would hold the game up for 30 to 60 ms, so it's the one picture that isn't drawn.
 
 Source: [game side](../src/cheats/helpers/petPictures.js), [packs](../src/cheats/helpers/bundles.js),
 [small pictures](../src/cheats/helpers/gamePictures.js),

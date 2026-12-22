@@ -75,6 +75,21 @@ test("assumptions: the bags the game gives are read from Steam's code and the we
         assert.deepEqual(checkAssumptions(game, { assumptions, ...none, src: (file) => files[file] }), []);
 });
 
+test("assumptions: a page's picture whose file or town name the game renamed is named", () => {
+    const pictures = ASSUMPTIONS.filter((a) => /PAGE_FILES|TOWN/.test(a.where));
+    assert.equal(pictures.length, 2);
+    const src = () =>
+        'const PAGE_FILES = ("Pigbank " + "DG_Gift0").split(" ");\nconst BACKGROUNDS = ["6bg"];\nconst TOWN = {\n A: "Doggy Weekly1",\n B: "bs",\n};';
+    const files = "y5:assets%2Fdata%2FPigbank.pngR1y6:assets%2Fdata%\n2FDG_Gift0.pngR1y3:assets%2Fdata%2F6bg.png";
+    const code = 'if("Doggy"==a)b="Weekly"+c;d("bs")';
+    const check = (game) => checkAssumptions(game, { assumptions: pictures, pins: {}, rows: new Map(), src });
+    assert.deepEqual(check(files + code), []);
+    const renamed = check((files + code).replace("6bg", "66bg").replace('"bs"', '"bsNew"'));
+    assert.equal(renamed.length, 2);
+    assert.match(renamed[0], /the game has \[Pigbank, DG_Gift0\]/);
+    assert.match(renamed[1], /the game has \[Doggy, Weekly1\]/);
+});
+
 test("assumptions: a list row read by place is flagged when a row put in before it moves it", () => {
     const pin = '["r1","x","y"]';
     assert.equal(rowPin(GAME, "Research[1]"), pin);

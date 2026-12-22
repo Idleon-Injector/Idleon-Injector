@@ -70,6 +70,12 @@ const accountSlots = (game) =>
 const bagIds = (game, pattern) =>
     [...new Set([...game.replace(/\n/g, "").matchAll(pattern)].map((m) => m[1]))].sort((a, b) => a - b);
 
+// The names in one of gamePictures.js's lists, kept there as strings of names with spaces between.
+const pictureNames = (src, list) => {
+    const text = src("src/cheats/helpers/gamePictures.js").match(new RegExp(`const ${list} =([^;]*);`))[1];
+    return [...text.matchAll(/"([^"]*)"/g)].flatMap((m) => m[1].split(" ")).filter(Boolean);
+};
+const pageFiles = (src) => [...pictureNames(src, "PAGE_FILES"), ...pictureNames(src, "BACKGROUNDS")];
 export const ASSUMPTIONS = [
     {
         where: "src/cheats/core/saveCopy.js (SAVE_KEYS)",
@@ -369,6 +375,41 @@ export const ASSUMPTIONS = [
         what: "the font the Death Note writes its skulls in, letters 0 to 7",
         actual: (game) => game.match(/_DummyText2="7"\)\),\w\.setFont\(\w\.getFont\((\d+)\)\)/)?.[1] ?? null,
         expected: (src) => src("src/cheats/helpers/gamePictures.js").match(/\bSKULL_FONT = (\d+)/)[1],
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (DOT_FONT, DOTS)",
+        what: "the font the world map writes its place dots in, and their letters",
+        actual: (game, src) => {
+            const [, font, code] =
+                game
+                    .replace(/\n/g, "")
+                    .match(/getFont\((\d+)\)\);for\(b=0;50>b;\)e=b\+\+,this\._DummyRepeatIndex=(.{4500})/) ?? [];
+            return [font, ...pictureNames(src, "DOTS").filter((letter) => code?.includes(`drawString("${letter}"`))];
+        },
+        expected: (src) => [
+            src("src/cheats/helpers/gamePictures.js").match(/\bDOT_FONT = (\d+)/)[1],
+            ...pictureNames(src, "DOTS"),
+        ],
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (PAGE_FILES, BACKGROUNDS)",
+        what: "the files of the menu pages' pictures and the worlds' backgrounds, in the game's list of its files",
+        actual: (game, src) => {
+            const listed = game.replace(/\n/g, "");
+            return pageFiles(src).filter((name) => listed.includes(`assets%2Fdata%2F${name}.png`));
+        },
+        expected: (src) => pageFiles(src),
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (TOWN)",
+        what: "the names of the menu pages' town pictures, as the game's code writes them (Weekly1 as Weekly and a number)",
+        actual: (game, src) => {
+            const code = game.replace(/\n/g, "");
+            return pictureNames(src, "TOWN").filter((name) =>
+                [name, name.replace(/\d+$/, "")].some((n) => code.includes(`"${n}"`))
+            );
+        },
+        expected: (src) => pictureNames(src, "TOWN"),
     },
     {
         where: "src/ui/pages/world-1/ore-munchers/ore-munchers.js (MUNCHERS)",

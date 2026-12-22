@@ -402,6 +402,10 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
         get("/api/game/pictures?kind=item&names=EquipmentHats38,EquipmentNametagReplica10"),
         get("/api/game/pictures?kind=talent&names=10,639"),
         get("/api/game/pictures?kind=royal&names=0,30"),
+        get("/api/game/pictures?kind=page&names=ClassIcons49,DG_Gift0"),
+        get("/api/game/pictures?kind=town&names=Postboy_Pablob"),
+        get("/api/game/pictures?kind=background&names=6bg"),
+        get("/api/game/pictures?kind=dot&names=here,townopen"),
         get("/api/game/pictures?kind=card&names=Closed"),
         get("/api/game/pictures?kind=card&names=Old"),
         get(`/api/game/pictures?kind=card&names=A0,${forty}`), // 41 names
@@ -418,7 +422,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     // Everything else answers null (200, so the browser logs no error) and the page shows the rows without pictures.
     assert.deepEqual(
         answers.slice(1).map((answer) => [answer.statusCode, answer.body]),
-        Array(16).fill([200, null])
+        Array(20).fill([200, null])
     );
     assert.deepEqual(calls, [
         ["getGamePictures", "card", ["A0", "ZZ9"]],
@@ -427,6 +431,10 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
         ["getGamePictures", "item", ["EquipmentHats38", "EquipmentNametagReplica10"]],
         ["getGamePictures", "talent", ["10", "639"]],
         ["getGamePictures", "royal", ["0", "30"]],
+        ["getGamePictures", "page", ["ClassIcons49", "DG_Gift0"]],
+        ["getGamePictures", "town", ["Postboy_Pablob"]],
+        ["getGamePictures", "background", ["6bg"]],
+        ["getGamePictures", "dot", ["here", "townopen"]],
         ["getGamePictures", "card", ["Closed"]],
         ["getGamePictures", "card", ["Old"]],
     ]);

@@ -13,8 +13,30 @@ const FILES = { card: "Cards", "card-frame": "CardsBorder", item: "", talent: "U
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).
 const SKULL_FONT = 474;
+// The world map's place dots are letters too, of font 106 (checked 2026-12-22): you are here, open, and not open yet, and
+// a town's two.
+const DOT_FONT = 106;
+const DOTS = { here: "'", open: "[", locked: "]", townhere: "\u00a5", townopen: "\u20b9" };
+// The menu pages' own pictures, by name. PAGE_FILES are a file each in assets/data; the ones in TOWN stand in the game's
+// towns, each the first frame of one animation of one of the game's sprites. The cards, items and other kinds above
+// cover the rest of the pages (Cards: card A0, Stamps: item StampA1). Checked 2026-12-22 (web, game 146).
+const PAGE_FILES = (
+    "ClassIcons2 ClassIcons14 ClassIcons16 ClassIcons29 ClassIcons40 ClassIcons48 ClassIcons49 ClassIcons50 " +
+    "ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
+    "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
+    "VaultBut DG_Gift0 UImapsel UImapselB"
+).split(" ");
+const TOWN = {
+    Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
+    Scenery2: "Doggy Skull Raft Weekly1 AC Mirror RiftRock Tome Computer Slab bs Owl Kangaroo Seal",
+    Scenery3: "OreMunchA Hatrack Hatrack2 LilC JellyCube butler Whale CoralBoi ButtonG Ballot2",
+    NPCs: "Telescope Postboy_Pablob Zenelith Musselini Glimbo Grasslands_Gary",
+    Portal: "green",
+};
+// The big pictures: the worlds' backgrounds the menu shows and the worlds' maps, World 1 to 7.
+const BACKGROUNDS = "6bg 14bg 16bg 8bg 24bg 29bg 32bg UImap1 UImap2 UImap3 UImap4 UImap5 UImap6 UImap7".split(" ");
 // Up to 32: the longest item id is 25 (EquipmentNametagReplica10, game of 2026-12-21).
-const NAME = /^[A-Za-z0-9]{1,32}$/;
+const NAME = /^\w{1,32}$/;
 // About 5 ms for 40 cards in one strip (40 PNGs one by one: 40 ms), under a frame (checked 2026-12-21, character select).
 const MOST_PICTURES = 40;
 
@@ -27,11 +49,52 @@ const filePicture = (path) => {
     return image ? { source: sourceOf(image), x: 0, y: 0, width: image.width, height: image.height } : null;
 };
 
-/** A Death Note skull, "0" to "7": its letter's place on the font's sheet. */
-const skullPicture = (name) => {
-    if (!/^[0-7]$/.test(name)) return null;
-    const font = gameContext["com.stencyl.Data"].get().resources.get(SKULL_FONT)?.font;
-    const glyph = font?._glyphs.h[name.charCodeAt(0)];
+/**
+ * Something that stands in a town, from anywhere: the sprite's list of animations says which sheet of frames has that
+ * name, and the sheets are loaded pictures like any other, so the town and its sprite needn't be loaded.
+ */
+const townPicture = (name) => {
+    const spriteName = Object.keys(TOWN).find((key) => TOWN[key].split(" ").includes(name));
+    if (!spriteName) return null;
+    const data = gameContext["com.stencyl.Data"].get();
+    const id = data.resourceNameLookup.h[`Sprite_${spriteName}`];
+    if (id === undefined) return null;
+    const MbsSprite = gameContext["com.stencyl.io.mbs.actortype.MbsSprite"];
+    const sprite = new MbsSprite(data.resourceListMbs);
+    sprite.setAddress(data.resourceListMbs.readInt(data.resourceLookup.h[id] + 4));
+    const animations = sprite.getAnimations();
+    for (let i = 0; i < animations.length(); i++) {
+        const animation = animations.getNextObject();
+        if (animation.getName() !== name) continue;
+        const sheet = filePicture(`assets/graphics/1x/sprite-${id}-${animation.getId()}.png`);
+        if (!sheet) return null;
+        return { ...sheet, width: sheet.width / animation.getAcross(), height: sheet.height / animation.getDown() };
+    }
+    return null;
+};
+
+/**
+ * A world's background or map as the game's own file (20 to 210 KB). Drawing it like the others would hold the game up
+ * for 30 to 60 ms, and make a PNG of 0.7 to 1.3 MB of a background.
+ */
+const backgroundFile = (name) => {
+    if (!BACKGROUNDS.includes(name)) return null;
+    const path = `assets/data/${name}.png`;
+    const picture = filePicture(path);
+    const file = picture && gameContext["lime.utils.Assets"].getLibrary("default").getBytes(path);
+    if (!file) return null;
+    let text = "";
+    for (let at = 0; at < file.b.length; at += 8192) text += String.fromCharCode(...file.b.subarray(at, at + 8192));
+    return {
+        png: `data:image/png;base64,${btoa(text)}`,
+        pictures: [{ x: 0, width: picture.width, height: picture.height }],
+    };
+};
+
+/** A letter of one of the game's fonts: its place on the font's sheet. */
+const letterPicture = (resource, letter) => {
+    const font = resource?.font;
+    const glyph = font?._glyphs.h[letter.charCodeAt(0)];
     const place = glyph && font._tileset.__data[glyph.tileID];
     return place
         ? {
@@ -44,26 +107,44 @@ const skullPicture = (name) => {
         : null;
 };
 
+/** A Death Note skull, "0" to "7". */
+const skullPicture = (name) =>
+    /^[0-7]$/.test(name) ? letterPicture(gameContext["com.stencyl.Data"].get().resources.get(SKULL_FONT), name) : null;
+
+/** One of the world map's place dots. The game has their font loaded from the start; asking for it here never loads it. */
+const dotPicture = (name) =>
+    Object.prototype.hasOwnProperty.call(DOTS, name)
+        ? letterPicture(gameContext["com.stencyl.Data"].get().resources.map.h[DOT_FONT], DOTS[name])
+        : null;
+
 /**
  * Pictures of one kind side by side in one PNG, read from the game's loaded pictures (checked 2026-12-21 at character
  * select), as a data URL with each name's place in it (null for a name the game has no picture of). Only a known kind,
  * and names its own files or font have: never a free path.
  * Null when the kind is unknown, no name has a picture, or the browser won't read the images back.
  *
- * An item is only an id the game's item list has, so the kind is no way to any other file in assets/data.
+ * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
+ * above, so those kinds are no way to any other file.
  *
- * @param {string} kind - a key of FILES, or "skull"
- * @param {string[]} names - at most MOST_PICTURES
+ * @param {string} kind - a key of FILES, "skull", "dot", "page", "town" or "background"
+ * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function getGamePictures(kind, names) {
-    const known = kind === "skull" || Object.prototype.hasOwnProperty.call(FILES, kind);
+    const known =
+        ["skull", "dot", "page", "town", "background"].includes(kind) ||
+        Object.prototype.hasOwnProperty.call(FILES, kind);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
     try {
+        if (kind === "background") return names.length === 1 ? backgroundFile(names[0]) : null;
         const images = names.map((name) => {
             if (typeof name !== "string" || !NAME.test(name)) return null;
             if (kind === "item" && !Object.prototype.hasOwnProperty.call(itemDefs, name)) return null;
-            return kind === "skull" ? skullPicture(name) : filePicture(`assets/data/${FILES[kind]}${name}.png`);
+            if (kind === "skull") return skullPicture(name);
+            if (kind === "dot") return dotPicture(name);
+            if (kind === "town") return townPicture(name);
+            if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
+            return filePicture(`assets/data/${FILES[kind]}${name}.png`);
         });
         if (!images.some(Boolean)) return null;
         const strip = document.createElement("canvas");
