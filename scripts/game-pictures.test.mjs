@@ -35,7 +35,8 @@ const files = {
     "assets/data/PachiShopICON39.png": picture("Arcade39", 62, 62),
     "assets/data/PachiBall0.png": picture("Ball", 22, 22),
     "assets/data/PachiShopBG.png": picture("ArcadeShop", 858, 470),
-    "assets/data/UImain.png": picture("Bar", 960, 66),
+    "assets/data/UImain_a.png": picture("BarA", 960, 66),
+    "assets/data/Island0_x1.png": picture("Garbage", 36, 36),
     "assets/data/UImain_c.png": picture("BarC", 960, 66),
     "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
     "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
@@ -242,6 +243,7 @@ test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a bo
         ["sigil", "23", "Sigil23", 36, 36],
         ["post-box", "8", "Box8", 96, 80],
         ["arcade", "39", "Arcade39", 62, 62],
+        ["island", "0_x1", "Garbage", 36, 36],
     ]) {
         assert.deepEqual(getGamePictures(kind, [name, "99"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
@@ -261,8 +263,8 @@ test("arcade balls and main bars are a square of a bigger file; only the named o
             { x: 38, width: 20, height: 20 },
         ],
     });
-    assert.deepEqual(getGamePictures("main-bar", ["default", "c", "z"]), {
-        png: "data:image/png;116x58;Bar[600,4]@0,0 BarC[600,4]@58,0",
+    assert.deepEqual(getGamePictures("main-bar", ["a", "c", "z"]), {
+        png: "data:image/png;116x58;BarA[600,4]@0,0 BarC[600,4]@58,0",
         pictures: [{ x: 0, width: 58, height: 58 }, { x: 58, width: 58, height: 58 }, null],
     });
 });

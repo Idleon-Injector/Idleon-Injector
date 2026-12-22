@@ -77,6 +77,7 @@ const PICTURE_KINDS = [
     "sigil",
     "post-box",
     "arcade",
+    "island",
     "arcade-ball",
     "main-bar",
 ];
