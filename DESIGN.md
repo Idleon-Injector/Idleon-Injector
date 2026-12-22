@@ -246,8 +246,8 @@ game's.
 - **The search finds single lines too** (a stamp, a vial, a vault upgrade) by name and by what they give, "Drop Rate %"
   with "Vials · Shipinabottle" under it. A page gives its own lines (`lines` in `definePage`), read from the game once
   after the start; the answer opens the page on the line's tab and shows the line.
-- **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the pig), as a system's pages do
-  (`groups` in `menuModel.js`). Search and page titles know each by its own name.
+- **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the Sword Stamp), as a system's
+  pages do (`groups` in `menuModel.js`); Resource Fund has the pig. Search and page titles know each by its own name.
 - **Where you are in the sidebar** is a faint fill and white words.
 - **Home is what the player keeps close and what runs** (Lumi, 2026-12-22), top to bottom, in the pages' frame; its
   parts scroll together. No sentence that sums it up, no world buttons: the sidebar has them.

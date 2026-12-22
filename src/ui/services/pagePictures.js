@@ -12,6 +12,7 @@ const SAME = {
     Clickers: "Orion",
     Masterclasses: "Classes",
     "Critter Traps": "Traps",
+    "Stamps & Bribes": "Stamps",
 };
 
 // The Emperor's close-up: his helmet and his arm, without the shield (cut along its own rim).
@@ -68,7 +69,6 @@ const COINS = {
 const LIGHTS = {
     Home: "#58c79c",
     Cheats: "#e29e50",
-    "Resource Fund": "#cab95d",
     Greenstack: "#51d683",
 };
 
@@ -90,8 +90,8 @@ const PICTURES = {
     "World 7": { town: "w7", light: "#4a86f0", oval: [8, 13] },
     Account: { page: "ClassIcons1", light: "#65bfc2" },
     Classes: { page: "ClassSwap", light: "#51bdd6" },
-    "Stamps & Bribes": { page: "Pigbank", light: "#bd746a", half: true },
     Stamps: { item: "StampA1", light: "#b9906e", half: true },
+    "Resource Fund": { page: "Pigbank", light: "#bd746a", half: true },
     Anvil: { town: "Anvil", light: "#d68f51" },
     Forge: { town: "Furnace", light: "#cdb75a" },
     Statues: { town: "StatueMan", light: "#b99d6e" },
