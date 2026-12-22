@@ -185,7 +185,9 @@ test("a stamp the game has no picture of, or a blank one, shows no box; Refresh 
     assert.ok(!shows(rowNamed(root, "Mana Stamp")), "no empty box while the answer is on its way");
     answer();
     await until(() => shows(rowNamed(root, "Mana Stamp")), "the picture");
-    assert.deepEqual([asked.length, again], [before, [["item", "StampA3"]]]);
+    // The menu asks for its own pictures again too, on a timer.
+    const stamps = again.filter(([, name]) => name.startsWith("Stamp"));
+    assert.deepEqual([asked.length, stamps], [before, [["item", "StampA3"]]]);
 });
 
 test("Library: another class's talents bring their own pictures, and only the new ones are asked", async () => {
