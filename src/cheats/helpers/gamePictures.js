@@ -89,8 +89,9 @@ const FILES = {
     hole: "Hole",
     // World 7: cave "Door3", "Rocka0" (an object: "_" for the first cave, then a, b, c, and its number) and "ShopUpg3"
     // (SpelunkUpg[3]), legend talent n (Spelunky[26][n]), reef coral "z1", "A1" to "D1", Minehead upgrade n, observation
-    // n (Occurrences[n]). sushi: "12" (a tier), "Upg3", "Button7" (salt); jelly: "Upg3", "Unit0" (a cell); menagerie:
-    // "IconY3" (a mission), "IconO3" (an unlock), "IconP3" (a boost), "Jelly1".
+    // n (Occurrences[n]). sushi: "12" (a tier), "Upg3", "Button7" (salt), and what no file has
+    // (sushiPicture); jelly: "Upg3", "Unit0" (a cell); menagerie: "IconY3" (a mission), "IconO3" (an unlock), "IconP3"
+    // (a boost), "Jelly1".
     cave: "Cave",
     "legend-talent": "LegendTalentIcon",
     reef: "Reef",
@@ -132,6 +133,9 @@ const SKULL_FONT = 474;
 // a town's two.
 const DOT_FONT = 106;
 const DOTS = { here: "'", open: "[", locked: "]", townhere: "\u00a5", townopen: "\u20b9" };
+// The signs the Sushi Station's screen writes as letters: beside its Bucks and its Fuel, and on a perfect sushi, each
+// [font, letter] (checked 2026-12-22, game 146).
+const SUSHI_SIGNS = { Bucks: [472, "\u7b52"], Fuel: [223, "\u501f"], Perfect: [650, "\u8077"] };
 // The menu pages' own pictures, by name. PAGE_FILES are a file each in assets/data; the ones in TOWN stand in the game's
 // towns, each the first frame of one animation of one of the game's sprites. The cards, items and other kinds above
 // cover the rest of the pages (Cards: card A0, Stamps: item StampA1). Checked 2026-12-22 (web, game 146).
@@ -213,6 +217,18 @@ const captainPicture = (rarity) =>
 
 /** A boat by the frame the game shows for its levels (_customBlock_Sailing "BoatFrame"). */
 const boatPicture = (frame) => (/^\d$/.test(frame) ? spritePicture("Scenery2", "CaptBoat", Number(frame)) : null);
+
+/**
+ * What the Sushi Station shows from elsewhere: a fire by its colour (Sushi[3][column], "Fire0" to "Fire4": the game shows
+ * one of the ten frames from 10 * colour), or one of its signs.
+ */
+const sushiPicture = (name) => {
+    const [, colour] = name.match(/^Fire([0-4])$/) ?? [];
+    if (colour) return spritePicture("Scenery3", "Charfire", 10 * Number(colour) + 3);
+    if (!Object.prototype.hasOwnProperty.call(SUSHI_SIGNS, name)) return null;
+    const [font, letter] = SUSHI_SIGNS[name];
+    return letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
+};
 
 /** A file of one of FILES' kinds, without the words some have on them. */
 const kindPicture = (kind, name) => {
@@ -345,6 +361,7 @@ export function getGamePictures(kind, names) {
             if (kind === "boat") return boatPicture(name);
             if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
             if (kind in PARTS) return partPicture(kind, name);
+            if (kind === "sushi") return kindPicture(kind, name) ?? sushiPicture(name);
             return kindPicture(kind, name);
         });
         if (!images.some(Boolean)) return null;
