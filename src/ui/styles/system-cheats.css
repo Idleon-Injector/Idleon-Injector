@@ -441,6 +441,7 @@
     .system-cheats .system-cheats__row--value .system-cheats__controls {
         order: 5;
         flex: 1 1 100%;
+        min-width: 0;
         margin: 8px 0 2px;
     }
     .system-cheats .system-cheats__row--field .system-cheats__value {
