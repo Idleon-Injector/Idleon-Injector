@@ -36,7 +36,8 @@ globalThis.window = { addEventListener() {}, removeEventListener() {}, innerHeig
 const { VIEWS } = await importRepo("src/ui/state/constants.js");
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { useCheatsConfig } = await importRepo("src/ui/components/SystemCheats.js");
-const { AUTOMATIONS, HomeAutomations } = await importRepo("src/ui/components/HomeAutomations.js");
+const { AUTOMATIONS } = await importRepo("src/ui/menu/automations.js");
+const { HomeAutomations } = await importRepo("src/ui/components/HomeAutomations.js");
 
 const find = (node, test) => (test(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, test)));
 const classOf = (node) => node.className ?? node.attributes?.class ?? "";

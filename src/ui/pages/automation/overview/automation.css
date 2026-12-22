@@ -18,6 +18,17 @@
     color: var(--c-danger);
 }
 
+/* On the Overview each has its picture, as on Home. */
+.viewport .automation-row.has-art {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.viewport .automation-row.has-art > .account-row__info {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
 /* An item's own lines under its name (its bonus, why it waits): small and muted, gone when there are none. */
 .automation-pick__detail {
     display: flex;

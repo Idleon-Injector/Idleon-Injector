@@ -55,8 +55,9 @@ const FISH = {
         pen.restore();
     },
 };
-// The Upgrade Vault's two lower coins, cut straight in the game by the word painted over them: round again.
+// The Upgrade Vault's three coins, without the word painted under them. It cut the two lower ones straight: round again.
 const COINS = {
+    box: [0, 0, 57, 29],
     keep: (x, y) => {
         const half = { 25: 13, 26: 11.5, 27: 9.5, 28: 6.5 }[y];
         return half === undefined || Math.min(Math.abs(x - 13.5), Math.abs(x - 42.5)) <= half;
