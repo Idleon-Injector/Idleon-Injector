@@ -35,8 +35,8 @@ const TABS = [
     { id: "meritocracy", label: "Meritocracy" },
 ];
 const COLUMNS = automationColumns({ stopAt: null });
-// "ballot4" has the Ballot's picture 4.
-const pictureOf = (list, id) => id.slice(list.kind.length);
+// "ballot4" has the Ballot's picture 4. The game has none for Meritocracy's first bonus: its row never gets a box.
+const pictureOf = (list, id) => (id === "meritocracy0" ? "" : id.slice(list.kind.length));
 
 const BallotMeritocracyPage = () => {
     // The cheat's switch, as its own row on top of each tab (like Shops' on each world). The cheat isn't an automation,
@@ -98,7 +98,7 @@ const BallotMeritocracyPage = () => {
                         return PickRow({
                             picks,
                             id,
-                            picture: list.pictures.of(pictureOf(list, id)),
+                            picture: pictureOf(list, id) && list.pictures.of(pictureOf(list, id)),
                             name: () => text.val,
                             label: bonuses.find((bonus) => bonus.id === id).text,
                             verb: "Give",
