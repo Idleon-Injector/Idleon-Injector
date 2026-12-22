@@ -36,8 +36,8 @@ const fileOf = ({ startup, automation, pins }) =>
 
 /** Starts the injector in `dir`, as a player's next start does. */
 function start(dir) {
-    const file = join(dir, "config.custom.js");
-    requireFresh(file); // the last start's copy of the file is out of the cache
+    // Loading writes into what these files gave, so a restart in this process reads both again.
+    for (const file of ["config.js", "config.custom.js"]) requireFresh(join(dir, file));
     const logger = captureLogger();
     const manager = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": logger });
     manager.loadConfiguration();
@@ -106,6 +106,27 @@ test("a config that was moved is never moved again: what the player switches on 
     assert.deepEqual(next.fish, FISH);
     await save(next);
     assert.deepEqual(start(dir).tar, TAR);
+});
+
+test("the old command typed into a moved config's start list is Poppy: her picks stay", async (t) => {
+    const dir = install(t, { startup: [POPPY], automation: { poppy: FISH, poppyTarpit: TAR } });
+    await save(start(dir), { startupCheats: [TAR_PIT] }); // Raw settings saves the list as typed
+    const next = start(dir);
+    assert.deepEqual([next.startup, next.fish, next.tar], [[POPPY], FISH, TAR]);
+    await save(next);
+    assert.deepEqual(start(dir).fish, FISH);
+});
+
+test("a moved config that only has a saving % for the Tar Pit counts as moved too", (t) => {
+    const { startup, fish } = start(
+        install(t, { startup: [TAR_PIT], automation: { poppy: FISH, poppyTarpitSaving: 35 } })
+    );
+    assert.deepEqual([startup, fish], [[POPPY], FISH]);
+});
+
+test("back on 3.0 with only the Tar Pit at start: Poppy's upgrades are switched off, as in any 3.0 config", (t) => {
+    const dir = install(t, { startup: [TAR_PIT], automation: { poppy: FISH, poppyTarpit: TAR, tarpitSaving: 35 } });
+    assert.deepEqual(start(dir).fish, off(FISH));
 });
 
 test("a new player's picks stay, with no old config to move", async (t) => {

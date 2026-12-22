@@ -166,7 +166,8 @@ const tarPitAsPoppy = (list) => [
  * The Tar Pit was an automation of its own in 3.0; now "automation poppy" buys its upgrades too. A file from then moves
  * over as it is read, and any save writes it moved: "tarpit" becomes "poppyTarpit", so a file is only ever moved once.
  * Nothing may be bought that wasn't before, so with only one of the two in the startup cheats, the other's upgrades are
- * switched off (their stop-at and "Save for it" stay). Run on the file's own settings, before the defaults go under.
+ * switched off (their stop-at and "Save for it" stay). In a file that was already moved, "automation tarpit" was typed
+ * in later and only means Poppy: the picks stay. Run on the file's own settings, before the defaults go under.
  */
 function moveTarPitToPoppy(file) {
     const automation = file.cheatConfig?.automation;
@@ -179,8 +180,10 @@ function moveTarPitToPoppy(file) {
     };
     if (automation && typeof automation === "object") {
         migrateAutomationShape(automation);
+        const has = (...keys) => keys.some((key) => automation[key] !== undefined);
+        const moved = has("poppyTarpit", "poppyTarpitSaving") && !has("tarpit", "tarpitSaving");
         if (poppyRan && !tarPitRan) switchOff("tarpit");
-        if (tarPitRan && !poppyRan) switchOff("poppy");
+        if (tarPitRan && !poppyRan && !moved) switchOff("poppy");
         // An older version that ran on a moved file wrote "tarpit" again: what it wrote is the newer one.
         for (const [from, to] of [
             ["tarpit", "poppyTarpit"],
