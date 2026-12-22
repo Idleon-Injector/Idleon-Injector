@@ -45,7 +45,7 @@ export function getAutoCompleteSuggestions() {
         pendingProviders.delete(name);
     };
 
-    // Add "cheats" as the first choice (default when Enter pressed with empty input)
+    // "cheats" is the first choice
     if (cheats.cheats) {
         choices.push({
             value: "cheats",
