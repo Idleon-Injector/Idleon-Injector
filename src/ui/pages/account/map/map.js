@@ -294,6 +294,8 @@ const MapTab = () => {
                 if (dot?.matches(":focus-visible")) near.val = Number(dot.getAttribute("data-place"));
             },
             onfocusout: () => (near.val = null),
+            // Its foot runs off the window a little (SEA); a focus down there must not scroll it into view.
+            onscroll: () => (frame.scrollTop = 0),
         },
         pan
     );
@@ -474,7 +476,7 @@ const MapTab = () => {
         const under = line.getBoundingClientRect().bottom;
         const high = (top) => window.innerHeight - top;
         // The whole map starts behind the line, over its sky; one that slides starts under it.
-        const behind = under - 40;
+        const behind = under - 26;
         const whole = Math.min(width / WIDE, high(behind) / (HIGH - SEA));
         const slides = whole < 0.9;
         const top = slides ? under + 8 : behind;
