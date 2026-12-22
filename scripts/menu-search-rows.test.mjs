@@ -47,7 +47,7 @@ const pane = fakeNode({
     contains: (node) => rows.includes(node),
     querySelector: (selector) => (selector.startsWith(".account-row") ? rows[0] : null),
     querySelectorAll: (selector) =>
-        selector === ".account-row:not(.account-row--head)"
+        selector === ".account-row:not(.account-row--head), .item-slot"
             ? rows
             : selector.startsWith("[data-search")
               ? [...rows, pane].filter((node) => selector.slice(1, -1) in node.attributes)
@@ -58,11 +58,11 @@ const row = (name) => {
     const node = fakeNode({
         nodeType: 1,
         parentElement: pane,
-        matches: (selector) => selector === ".account-row",
+        matches: (selector) => selector === ".account-row, .item-slot",
         querySelector: (selector) =>
             selector === ".account-row__name" || selector === ".account-row__info" ? words : null,
     });
-    words.closest = (selector) => (selector === ".account-row" ? node : null);
+    words.closest = (selector) => (selector === ".account-row, .item-slot" ? node : null);
     words.parentElement = node;
     return Object.assign(node, { words });
 };

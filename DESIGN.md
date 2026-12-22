@@ -726,6 +726,12 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **Storage's bags and chests are switches** with their slots under the name, and a note after them where a bag is every
   character's or can't be switched off ("+4 slots · Bought in the gem shop. The game adds it back."). Use all reaches
   past the rows (every bag on every character), so the quiet words beside it say so; it waits while the search hides rows.
+- **What a character holds is shown as the game's own slots** (`ItemSlot.js`, `item-slots.css`; Lumi picked it for
+  Storage's Items, 2026-12-21): square tiles in the game's order, the item's picture with its amount over the corner,
+  its name in the tile where there's no picture. A press opens a small card beside the slot, over its neighbours, so
+  nothing moves: the amount and Remove, or the item list on an empty one. A padlock on the corner is the player's own
+  lock; a faint one alone is a slot that isn't theirs yet. On a phone six fit a line, and adding opens over the page's
+  top.
 - **Account's systems have drawings:** a head and shoulders for Player, a safe with its dial for the Upgrade Vault,
   a card in front of another for Cards, a gift box for Bundles, a chest with its clasp for Storage, a board with
   two ticks for the Task Board and a torn ticket for the Event Shop.

@@ -1,0 +1,397 @@
+// The Items page (Account > Storage) on the fake game, whose real commands make every change: what a slot shows, and
+// what its card does to it.
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+import { fakeGameData } from "./page-shots/fake-game-data.mjs";
+
+const map = (stats = {}) => ({ h: { ...stats } });
+const fixture = fakeGameData();
+const DEFINITIONS = {
+    Copper: ["Copper_Ore", "bOre"],
+    OakTree: ["Oak_Logs", "bLog"],
+    EquipmentRings13: ["Silver_Stopwatch", "aRing"],
+    EquipmentNametag10: ["Cake_Nametag", "aNametag"],
+    EquipmentNametagReplica10: ["Cake_Nametag", "aNametag"],
+    Brimstone1: ["Brimstone_Sword", "aWeapon"],
+};
+fixture.gga.ItemDefinitionsGET = map({
+    ...fixture.gga.ItemDefinitionsGET.h,
+    ...Object.fromEntries(
+        Object.entries(DEFINITIONS).map(([item, [displayName, typeGen]]) => [item, map({ displayName, typeGen })])
+    ),
+});
+fixture.gga.CustomLists.h.ItemToCraftNAME = [["EquipmentRings13", "Brimstone1"]];
+fixture.gga.CustomLists.h.ItemToCraftEXP = [["5"]];
+fixture.computed._customBlock_MaxCapacity = { bOre: 100, bLog: 5000 };
+
+const { router, game } = await createFakeApi(fixture);
+await loadUi(router);
+const { gga } = game;
+const [ME, OTHER] = gga.GetPlayersUsernames;
+
+// What the page asks a browser for beyond the fake document: nothing is laid out, and no key is pressed page-wide.
+const Element = globalThis.document.createElement("div").constructor;
+Object.defineProperty(Element.prototype, "dataset", {
+    get() {
+        return (this.data ??= {});
+    },
+});
+const { get: classListOf } = Object.getOwnPropertyDescriptor(Element.prototype, "classList");
+Object.defineProperty(Element.prototype, "classList", {
+    get() {
+        const list = classListOf.call(this);
+        return { ...list, toggle: (name, on) => (on ? list.add(name) : list.remove(name)) };
+    },
+});
+Object.assign(Element.prototype, { getClientRects: () => [1], closest: () => null });
+globalThis.window.matchMedia ??= () => ({ matches: false, addListener() {} });
+globalThis.getComputedStyle ??= () => ({ gridTemplateColumns: "1px 1px 1px 1px" });
+
+const { gameContext } = await importRepo("src/cheats/core/globals.js");
+gameContext["haxe.ds.StringMap"] = function StringMap() {
+    this.h = {};
+};
+const page = (await importRepo("src/ui/pages/account/storage/1-items.js")).default;
+
+const RING = { STR: 12, Upgrade_Slots_Left: 1, UQ1txt: "+%_COINS", UQ1val: 4 };
+const CHEST = [["Copper", 7], ["EquipmentRings13", 1, RING], null, ["OakTree", 12500], null]; // prettier-ignore
+const holder = (length, open, items) => {
+    const at = (i) => (i < open ? items[i] : null);
+    return {
+        order: Array.from({ length }, (_, i) => (i >= open ? "LockedInvSpace" : (at(i)?.[0] ?? "Blank"))),
+        quantity: Array.from({ length }, (_, i) => at(i)?.[1] ?? 0),
+        maps: Array.from({ length }, (_, i) => map(at(i)?.[2])),
+    };
+};
+const seed = () => {
+    const chest = holder(24, 8, CHEST);
+    Object.assign(gga, {
+        ChestOrder: chest.order,
+        ChestQuantity: chest.quantity,
+        ChestMap: chest.maps,
+        ChestSlotsOwned: 8,
+    });
+    const mine = holder(112, 6, [["Copper", 5], ["OakTree", 9]]); // prettier-ignore
+    Object.assign(gga, { InventoryOrder: mine.order, ItemQuantity: mine.quantity, ItemMap: mine.maps });
+    gga.InventorySlotsOwned = 6;
+    gga.LockedSlots = Array.from({ length: 112 }, (_, i) => Number(i === 1));
+    gga.UserInfo[0] = ME;
+    const theirs = holder(112, 6, [["EquipmentRings13", 1, RING]]);
+    Object.assign(gga.PlayerDATABASE.h[OTHER].h, {
+        InventoryOrder: theirs.order,
+        ItemQuantity: theirs.quantity,
+        ItemMap: theirs.maps,
+        LockedSlots: Array(112).fill(0),
+    });
+};
+
+const elements = (node, out = []) => {
+    if (node?.nodeType === 1) out.push(node);
+    for (const child of node?.childNodes ?? []) elements(child, out);
+    return out;
+};
+const hidden = (node) => {
+    for (let at = node; at; at = at.parentNode) if (at.hidden ?? at.attributes?.hidden) return true;
+    return false;
+};
+const text = (node) => {
+    if (typeof node !== "object") return String(node);
+    if (node.nodeType === 3) return node.data;
+    return hidden(node) ? "" : (node.childNodes ?? []).map(text).filter(Boolean).join(" ");
+};
+const classes = (node) => String(node.attributes.class ?? node.className ?? "").split(" ");
+const byClass = (root, name) => elements(root).filter((node) => classes(node).includes(name));
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+const click = (node) =>
+    Promise.resolve(node.listeners.click({ preventDefault() {}, currentTarget: node, target: node })).then(settle);
+
+const open = async () => {
+    const root = page.component();
+    await until(() => byClass(root, "item-slot").length === 24 + 112, "the slots to load");
+    const holders = byClass(root, "item-holder");
+    const at = (index) => ({
+        slot: (n) => byClass(holders[index], "item-slot")[n - 1],
+        label: (n) => byClass(holders[index], "item-slot")[n - 1].attributes["aria-label"],
+        card: () => byClass(holders[index], "item-card")[0],
+        words: () => text(byClass(holders[index], "item-card")[0]),
+        button: (words) =>
+            elements(byClass(holders[index], "item-card")[0]).find(
+                (node) => node.nodeName === "button" && !hidden(node) && text(node).startsWith(words)
+            ),
+    });
+    return { root, chest: at(0), bags: at(1) };
+};
+// The option for an item in the open slot's list, once its name is typed.
+const optionOf = async (part, item) => {
+    const search = byClass(part.card(), "pick-in-place__search")[0];
+    search.listeners.input({ target: { value: DEFINITIONS[item][0].replaceAll("_", " ") } });
+    const found = () =>
+        byClass(part.card(), "pick-in-place__option").find((node) => node.attributes["data-id"] === item);
+    await until(found, `${item} in the item list`);
+    return found();
+};
+const addTo = async (part, slot, item, amount) => {
+    await click(part.slot(slot));
+    await click(await optionOf(part, item));
+    if (amount !== undefined) {
+        const input = elements(byClass(part.card(), "item-card__add")[0]).find((node) => node.nodeName === "input");
+        input.value = String(amount);
+        input.listeners.input?.({ target: input });
+        input.listeners.change?.({ target: input });
+    }
+    await click(part.button("Add"));
+};
+const typeAmount = async (part, amount) => {
+    const field = byClass(part.card(), "item-card__amount")[0];
+    const input = elements(field).find((node) => node.nodeName === "input");
+    input.listeners.focus?.({ target: input });
+    input.value = String(amount);
+    input.listeners.input?.({ target: input });
+    const enter = { key: "Enter", target: input, preventDefault() {}, stopPropagation() {} };
+    input.listeners.keydown?.(enter);
+    field.listeners.keydown?.(enter);
+    await settle();
+};
+const chestIs = (slot) => [gga.ChestOrder[slot - 1], gga.ChestQuantity[slot - 1], gga.ChestMap[slot - 1].h];
+
+seed();
+afterEach(seed);
+
+test("the slots show each item with its amount, the player's own locks, and what isn't theirs yet", async () => {
+    const { root, chest, bags } = await open();
+    assert.equal(chest.label(1), "Copper Ore, 7, slot 1");
+    assert.equal(chest.label(3), "Empty, slot 3");
+    assert.equal(chest.label(9), "Empty, slot 9, Not yours yet");
+    assert.equal(text(chest.slot(4)).includes("12.5K"), true);
+    assert.equal(bags.label(2), "Oak Logs, 9, slot 2, Locked in the game");
+    assert.match(text(root), /The chest · 3 of 8 slots used/);
+});
+
+test("without pictures a slot shows its item's name, not an empty box", async () => {
+    const { chest } = await open();
+    await until(() => text(chest.slot(1)).includes("Copper Ore"), "the name in the slot");
+});
+
+test("Remove takes the item with its stats, and Undo brings back every one of them", async () => {
+    const { chest } = await open();
+    await click(chest.slot(2));
+    assert.match(chest.words(), /Silver Stopwatch.*Slot 2.*One per slot.*Remove/s);
+    await click(chest.button("Remove"));
+    assert.deepEqual(chestIs(2), ["Blank", 0, {}]);
+    assert.equal(chest.label(2), "Empty, slot 2");
+    assert.match(chest.words(), /Removed.*Undo/s);
+    await click(chest.button("Undo"));
+    assert.deepEqual(chestIs(2), ["EquipmentRings13", 1, RING]);
+    assert.match(chest.words(), /Silver Stopwatch.*Slot 2.*Remove/s);
+});
+
+test("a card closed after Remove still offers its Undo when the slot is opened again", async () => {
+    const { chest } = await open();
+    await click(chest.slot(2));
+    await click(chest.button("Remove"));
+    await click(chest.slot(1));
+    assert.match(chest.words(), /Copper Ore/);
+    await click(chest.slot(2));
+    assert.match(chest.words(), /Add to slot 2.*Silver Stopwatch removed.*Undo/s);
+    await click(chest.button("Undo"));
+    assert.deepEqual(chestIs(2), ["EquipmentRings13", 1, RING]);
+});
+
+test("Undo with its slot taken meanwhile puts the item in the first free one, and shows it there", async () => {
+    const { chest } = await open();
+    await click(chest.slot(2));
+    await click(chest.button("Remove"));
+    gga.ChestOrder[1] = "OakTree";
+    gga.ChestQuantity[1] = 3;
+    await click(chest.button("Undo"));
+    assert.deepEqual(chestIs(3), ["EquipmentRings13", 1, RING]);
+    assert.deepEqual(chestIs(2).slice(0, 2), ["OakTree", 3]);
+    assert.match(chest.words(), /Silver Stopwatch.*Back in slot 3\. Slot 2 was taken\./s);
+});
+
+test("another item in the slot since the page read it: Remove changes nothing, says so and shows it", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    gga.ChestOrder[0] = "EquipmentRings13";
+    gga.ChestQuantity[0] = 1;
+    gga.ChestMap[0] = map({ STR: 3 });
+    await click(chest.button("Remove"));
+    assert.deepEqual(chestIs(1), ["EquipmentRings13", 1, { STR: 3 }]);
+    assert.match(chest.words(), /Silver Stopwatch.*It changed in the game\. Look again\./s);
+    // The next one, on what it shows now, works.
+    await click(chest.button("Remove"));
+    assert.deepEqual(chestIs(1), ["Blank", 0, {}]);
+});
+
+test("the same item with other stats is another item to Remove", async () => {
+    const { chest } = await open();
+    await click(chest.slot(2));
+    gga.ChestMap[1] = map({ ...RING, STR: 13 });
+    await click(chest.button("Remove"));
+    assert.deepEqual(chestIs(2), ["EquipmentRings13", 1, { ...RING, STR: 13 }]);
+    assert.match(chest.words(), /It changed in the game\. Look again\./);
+});
+
+test("an amount saves on Enter with its Undo, and only from 1 to what the slot holds", async () => {
+    const { bags } = await open();
+    await click(bags.slot(1));
+    await typeAmount(bags, 40);
+    await until(() => gga.ItemQuantity[0] === 40, "the amount to save");
+    await until(() => bags.label(1) === "Copper Ore, 40, slot 1", "the slot to show it");
+    for (const wrong of ["0", "-3", "abc", "101", "NaN", "Infinity"]) {
+        await typeAmount(bags, wrong);
+        assert.equal(gga.ItemQuantity[0], 40, `${wrong} was saved`);
+    }
+    await typeAmount(bags, 100);
+    await until(() => gga.ItemQuantity[0] === 100, "the most a slot holds to save");
+});
+
+test("an amount typed for an item that moved meanwhile isn't given to the one there now", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    gga.ChestOrder[0] = "OakTree";
+    gga.ChestQuantity[0] = 2;
+    await typeAmount(chest, 50);
+    await until(() => chest.words().includes("It changed in the game. Look again."), "the reason");
+    assert.deepEqual(chestIs(1).slice(0, 2), ["OakTree", 2]);
+    assert.match(chest.words(), /Oak Logs/);
+});
+
+test("an amount isn't saved on a slot the player locked in the game meanwhile", async () => {
+    const { bags } = await open();
+    await click(bags.slot(1));
+    gga.LockedSlots[0] = 1;
+    await typeAmount(bags, 50);
+    await until(() => bags.label(1).includes("Locked in the game"), "the lock to show");
+    assert.equal(gga.ItemQuantity[0], 5);
+    assert.match(bags.words(), /Locked in the game\. Unlock it there first\./);
+});
+
+test("an item goes in the chosen slot with its amount and stats of its own, none of the old one's", async () => {
+    const { chest } = await open();
+    await click(chest.slot(2));
+    await click(chest.button("Remove"));
+    await click(chest.slot(1));
+    await addTo(chest, 2, "EquipmentRings13");
+    assert.equal(gga.ChestOrder[1], "EquipmentRings13");
+    assert.equal(gga.ChestQuantity[1], 1);
+    assert.equal(gga.ChestMap[1].h.UQ1val, undefined);
+    assert.equal(gga.ChestMap[1].h.Upgrade_Slots_Left, undefined);
+    await click(chest.slot(1));
+    await addTo(chest, 5, "Copper", 250);
+    assert.deepEqual(chestIs(5).slice(0, 2), ["Copper", 250]);
+    assert.match(chest.words(), /Copper Ore.*Slot 5.*Remove/s);
+});
+
+test("adding refuses no amount and too much, and nothing lands", async () => {
+    const { bags } = await open();
+    await addTo(bags, 3, "Copper", "x");
+    assert.match(bags.words(), /Type an amount, 1 or more\./);
+    await click(bags.slot(3)); // closes it
+    await addTo(bags, 3, "Copper", 101);
+    assert.match(bags.words(), /A slot holds 100 at most\./);
+    assert.equal(gga.InventoryOrder[2], "Blank");
+});
+
+test("a slot filled by loot while its card was open isn't overwritten", async () => {
+    const { bags } = await open();
+    await click(bags.slot(3));
+    gga.InventoryOrder[2] = "OakTree";
+    gga.ItemQuantity[2] = 8;
+    await click(await optionOf(bags, "Copper"));
+    await click(bags.button("Add"));
+    assert.equal(gga.InventoryOrder[2], "OakTree");
+    assert.match(bags.words(), /Oak Logs.*That slot isn't empty any more\./s);
+});
+
+test("the item list marks what isn't out and tells two items of one name apart", async () => {
+    const { chest } = await open();
+    await click(chest.slot(3));
+    const notOut = await optionOf(chest, "Brimstone1");
+    assert.match(text(notOut), /Not out yet/);
+    assert.equal(notOut.attributes.disabled ?? notOut.disabled, true);
+    assert.match(text(await optionOf(chest, "EquipmentNametagReplica10")), /EquipmentNametagReplica10/);
+    assert.equal(text(await optionOf(chest, "Copper")), "Copper Ore");
+});
+
+test("a slot the player locked and one that isn't theirs only say so", async () => {
+    const { bags } = await open();
+    await click(bags.slot(2));
+    assert.match(bags.words(), /Oak Logs.*Locked in the game\. Unlock it there first\./s);
+    assert.equal(bags.button("Remove"), undefined);
+    await click(bags.slot(50));
+    assert.match(bags.words(), /Slot 50.*Not yours yet\./s);
+    assert.equal(bags.button("Add"), undefined);
+});
+
+test("another character's inventory: Remove and Undo on the saved lists, never on the one in play", async () => {
+    const { root, bags } = await open();
+    const theirs = () => gga.PlayerDATABASE.h[OTHER].h;
+    const mine = JSON.stringify([gga.InventoryOrder, gga.ItemQuantity, gga.ItemMap]);
+    const opener = byClass(root, "character-picker__opener")[0];
+    await click(opener);
+    await click(
+        byClass(root, "pick-in-place__option").find((node) =>
+            byClass(node, "pick-in-place__option-label").some((label) => text(label) === OTHER)
+        )
+    );
+    await until(() => bags.label(1).startsWith("Silver Stopwatch"), "the other character's slots");
+    await click(bags.slot(1));
+    await click(bags.button("Remove"));
+    assert.deepEqual([theirs().InventoryOrder[0], theirs().ItemQuantity[0], theirs().ItemMap[0].h], ["Blank", 0, {}]);
+    await click(bags.button("Undo"));
+    assert.deepEqual(
+        [theirs().InventoryOrder[0], theirs().ItemQuantity[0], theirs().ItemMap[0].h],
+        ["EquipmentRings13", 1, RING]
+    );
+    assert.equal(JSON.stringify([gga.InventoryOrder, gga.ItemQuantity, gga.ItemMap]), mine);
+});
+
+test("Remove pressed twice at once takes one item, the one it was pressed on", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    const button = chest.button("Remove");
+    await Promise.all([click(button), click(button)]);
+    assert.deepEqual(chestIs(1), ["Blank", 0, {}]);
+    assert.deepEqual(chestIs(2), ["EquipmentRings13", 1, RING]);
+    assert.match(chest.words(), /Removed.*Undo/s);
+});
+
+test("a Remove whose answer is lost but that landed isn't called a failure", async (t) => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    const realFetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = realFetch));
+    globalThis.fetch = async (url, options) => {
+        const answer = await realFetch(url, options);
+        if (String(url).includes("/toggle")) throw new Error("network");
+        return answer;
+    };
+    await click(chest.button("Remove"));
+    assert.match(chest.words(), /Copper Ore.*Removed.*Undo/s);
+    assert.deepEqual(chestIs(1), ["Blank", 0, {}]);
+});
+
+test("a change that can't be read back says so on the card", async (t) => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    const realFetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = realFetch));
+    globalThis.fetch = async (url, options) => {
+        if (!String(url).includes("/toggle")) throw new Error("network");
+        return realFetch(url, options);
+    };
+    await click(chest.button("Remove"));
+    assert.match(chest.words(), /Couldn't read it back\. Refresh\./);
+});
+
+test("a full holder has no room for Add item", async () => {
+    for (let i = 0; i < 8; i++)
+        if (gga.ChestOrder[i] === "Blank") [gga.ChestOrder[i], gga.ChestQuantity[i]] = ["OakTree", 1];
+    const { root } = await open();
+    // The list opens on the tab used last, so the chest's own is taken by its place.
+    const add = elements(byClass(root, "tabbed-list__tab-tools")[0]).find((node) => node.nodeName === "button");
+    await until(() => add.attributes["aria-disabled"] === "true", "Add item to switch off");
+});

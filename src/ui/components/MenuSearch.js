@@ -164,6 +164,7 @@ export const MenuSearch = () => {
         const rows = [...hits].map((row) => {
             const name = (
                 row.querySelector(".account-row__name") ??
+                row.querySelector(".item-slot__name") ??
                 row.querySelector(".account-row__info") ??
                 row
             ).textContent

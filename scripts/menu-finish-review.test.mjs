@@ -178,7 +178,8 @@ test("the page search skips a row whose box the page hides", () => {
     const sword = row("Sword", pane);
     pane.append = (node) => notes.push(node);
     pane.querySelector = () => egg;
-    pane.querySelectorAll = (selector) => (selector === ".account-row:not(.account-row--head)" ? [egg, sword] : []);
+    pane.querySelectorAll = (selector) =>
+        selector === ".account-row:not(.account-row--head), .item-slot" ? [egg, sword] : [];
     globalThis.document.querySelector = () => pane;
     globalThis.document.createTreeWalker = (info) => {
         let done = false;
