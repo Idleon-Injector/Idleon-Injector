@@ -88,9 +88,12 @@
     .page-bar[data-tight] .menu-search-input {
         padding-right: 14px;
     }
-    /* "4 more in the menu · Show" stands in the field's end: it covers nothing and nothing moves. */
+    /* "4 more · Show" stands in the field's end: it covers nothing and nothing moves. */
     .page-bar .has-more .menu-search-input {
-        padding-right: 196px;
+        padding-right: 126px;
+    }
+    .page-bar .menu-search-more__where {
+        display: none;
     }
     .page-bar .menu-search-more {
         top: 50%;
@@ -179,7 +182,7 @@
     .viewport .tabbed-list__tools {
         flex-direction: row;
         flex-wrap: wrap;
-        align-items: center;
+        align-items: flex-start;
     }
     .viewport .tabbed-list__tools-label {
         flex: none;
