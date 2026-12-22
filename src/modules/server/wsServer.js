@@ -177,8 +177,9 @@ async function cheatStatesMessage(asked = fetchCheatStates()) {
 }
 
 /**
- * The console window lists what is on (cli/board.js): the automations by the name the menu shows (`label`, from
- * defineAutomation), and every other cheat by its command. It keeps its lists when the game didn't tell.
+ * The console window lists what is on (cli/board.js): every automation by the name the menu shows (`label`, from
+ * defineAutomation; one without it by its command), and the other cheats by their command. It keeps its lists when the
+ * game didn't tell.
  * @param {Promise<Object|null>} asked - The cheat states
  */
 async function showOnBoard(asked) {
@@ -187,12 +188,12 @@ async function showOnBoard(asked) {
         gameBridge?.callHelper("getAutomations").catch(() => null),
     ]);
     if (!states || !automations?.value) return;
-    const running = automations.value.filter(({ label, on }) => label && on);
+    const running = automations.value.filter(({ on }) => on);
     const commands = new Set(running.map(({ cheat }) => cheat));
     const byName = (names) => names.sort((a, b) => a.localeCompare(b));
     board.setOn({
         cheats: byName(cheatsOn(states).filter((cheat) => !commands.has(cheat))),
-        automations: byName(running.map(({ label }) => label)),
+        automations: byName(running.map(({ label, cheat }) => label ?? cheat)),
     });
 }
 

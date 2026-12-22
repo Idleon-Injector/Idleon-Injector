@@ -44,7 +44,8 @@ The window the injector starts in, in the same black and greys as the menu (`src
 - **All black** `#0b0b0c`, with one grey block `#111113` along the top, edge to edge. No other colour field, no light, no
   dots, no capitals, no times.
 - **Three groups in the block:** the injector with its version over Steam (or Browser), Game, Cheats and Menu; "Cheats on"
-  with the count and the commands; "Automations" with the count and the names the menu shows. Both lists follow every
+  with the count and the commands; "Automations" with the count and the names the menu shows (one the menu has no name for, by its command). An
+  automation never stands among the cheats. Both lists follow every
   change, wherever it was made. What doesn't fit is counted in the last place: "9 more".
 - **One word per part.** Waiting is dim, Starting, Connecting, Loading and Opening are muted, and Started, Connected,
   Loaded and the address are white and bold. A menu turned off says Off, in the muted grey.

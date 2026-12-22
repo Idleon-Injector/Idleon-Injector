@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { loadCommonJs } from "./known-bugs/index.mjs";
+import { importRepo, loadCommonJs, loadGame } from "./known-bugs/index.mjs";
 
 const { version: VERSION } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -634,8 +634,55 @@ test("every cheat change reaches the console's lists, with no menu open and none
     assert.deepEqual(shown, [], "no game yet");
     ws.connectGame(runtime, "window.x");
     await ws.broadcastCheatStates();
-    assert.deepEqual(shown, [{ cheats: ["wide buff", "wide buff a", "wide mtx"], automations: ["Pets"] }]);
+    assert.deepEqual(shown, [
+        { cheats: ["wide buff", "wide buff a", "wide mtx"], automations: ["Pets", "wide autoboss"] },
+    ]);
     failing = true;
     await ws.broadcastCheatStates();
     assert.equal(shown.length, 1, "a game that doesn't answer leaves the lists as they are");
+});
+
+test("every automation the injector has, typed in the console, stands under Automations and never among the cheats", async () => {
+    const game = await loadGame();
+    const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+    let opened = null; // one that only starts in some places (Sushi Auto Play, at its board): on, as if it were there
+    const runtime = {
+        evaluate: async ({ expression }) => {
+            if (/^getAutomations\(/.test(expression)) {
+                const value = getAutomations().map((one) => (one.cheat === opened ? { ...one, on: true } : one));
+                return { result: { type: "object", value } };
+            }
+            const answer = await game.runtime.evaluate({ expression });
+            if (opened && /^cheatStateList/.test(expression)) {
+                const words = opened.split(" ");
+                const name = words.pop();
+                words.reduce((states, word) => (states[word] ??= {}), answer.result.value)[name] = true;
+            }
+            return answer;
+        },
+    };
+    let shown;
+    const ws = loadCommonJs("src/modules/server/wsServer.js", {
+        "../cli/board": { on: () => true, setOn: (now) => (shown = now) },
+        "../utils/logger": { createLogger: () => ({ debug() {}, info() {}, warn() {}, error() {} }) },
+    });
+    ws.connectGame(runtime, "context");
+    await game.cheat("godlike reach", true);
+
+    const all = getAutomations();
+    assert.ok(all.length >= 29, "the injector's real list");
+    assert.ok(
+        all.some(({ label }) => !label),
+        "with automations that have no name in it"
+    );
+    for (const { cheat, label } of all) {
+        const { ok } = await game.cheat(cheat, true);
+        if (!ok) opened = cheat;
+        await ws.broadcastCheatStates();
+        assert.deepEqual(shown, { cheats: ["godlike reach"], automations: [label ?? cheat] }, cheat);
+        opened = null;
+        if (ok) await game.cheat(cheat, false);
+    }
+    await ws.broadcastCheatStates();
+    assert.deepEqual(shown, { cheats: ["godlike reach"], automations: [] });
 });
