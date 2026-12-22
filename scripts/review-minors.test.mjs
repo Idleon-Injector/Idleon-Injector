@@ -256,7 +256,7 @@ test("reduced motion stills the world tabs' panes too, after the rule that anima
     const css = readFileSync(new URL("../src/ui/styles/_world-tabs.css", import.meta.url), "utf8");
     const animated = css.indexOf("animation: pageIn");
     const still = css.search(
-        /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.world-sub-pane\.active\s*\{\s*animation: none/
+        /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.world-sub-pane\.active,[^{}]*\{\s*animation: none/
     );
     assert.ok(animated >= 0 && still > animated, "the reduced-motion rule comes after the animation, in the same file");
 });

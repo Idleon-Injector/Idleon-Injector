@@ -132,6 +132,11 @@
     opacity: 1;
 }
 /* An entry that opens a list shows a soft chevron when it is pointed at or focused. */
+.menu-nav-note {
+    margin-left: auto;
+    color: var(--c-text-muted);
+    font-size: 0.75rem;
+}
 .menu-nav-more {
     display: flex;
     margin-left: auto;
@@ -369,6 +374,7 @@
 }
 .sidebar-collapsed .brand-text,
 .sidebar-collapsed .tab-label,
+.sidebar-collapsed .menu-nav-note,
 .sidebar-collapsed .menu-nav-more,
 .sidebar-collapsed #system-status-text {
     display: none;

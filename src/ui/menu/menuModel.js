@@ -364,12 +364,18 @@ export const buildMenuTree = (pages) => {
                 .flatMap((name) => {
                     const [group, names] = groups.find(([, list]) => list.includes(name)) ?? [];
                     if (!group) return { name, pages: pagesOf(name) };
-                    return names[0] === name ? { name: group, pages: names.flatMap(pagesOf) } : [];
+                    return names[0] === name ? { name: group, group, pages: names.flatMap(pagesOf) } : [];
                 })
                 .filter((system) => system.pages.length > 0),
         };
     });
 };
+
+// A group in the list ("Stamps & Bribes") only orders the menu: search knows the systems in it by their own names.
+const searchSystems = (world) =>
+    world.systems.flatMap((system) =>
+        system.group ? system.pages.map((page) => ({ name: page.system, pages: [page] })) : system
+    );
 
 /** Everything search can reach, as flat entries. */
 export const searchEntries = (tree) => {
@@ -377,7 +383,7 @@ export const searchEntries = (tree) => {
     for (const world of tree) {
         const target = { world: world.id, page: null };
         out.push({ label: world.label, where: world.name, words: [world.code, world.name], target });
-        for (const system of world.systems) {
+        for (const system of searchSystems(world)) {
             const first = { world: world.id, page: system.pages[0].id };
             // Several pages: the words they all go by are the system's ("Sushi").
             const [{ keywords }, ...rest] = system.pages;
@@ -431,7 +437,7 @@ export const searchEntries = (tree) => {
  */
 const partEntries = (tree) =>
     tree.flatMap((world) =>
-        world.systems.flatMap((system) =>
+        searchSystems(world).flatMap((system) =>
             system.pages.flatMap((page) =>
                 (PAGE_PARTS[page.id] ?? []).map(([label, about]) => ({
                     label,

@@ -28,16 +28,16 @@ const find = (node, test) => (test(node) ? [node] : (node.childNodes ?? []).flat
 const classOf = (node) => String(node.attributes?.class ?? node.className ?? "");
 const event = { preventDefault() {}, stopPropagation() {} };
 
-test("Discord opens through the injector beside GitHub, and each link says only its own failure", async (t) => {
+test("Discord opens through the injector over GitHub, and each link says only its own failure", async (t) => {
     t.mock.method(console, "error", () => {}); // the failed request logs
     const sidebar = Sidebar();
-    const link = (name) => find(sidebar, (node) => classOf(node).includes(`system-${name}-link`))[0];
+    const links = find(sidebar, (node) => classOf(node).includes("foot-link"));
+    const link = (name) => links[name === "discord" ? 0 : 1];
     const label = (name) => link(name).attributes["aria-label"];
-    const foot = find(sidebar, (node) => classOf(node).includes("sidebar-foot"))[0];
     assert.deepEqual(
-        foot.children.slice(0, 2).map((node) => node.attributes.href),
-        ["https://github.com/Idleon-Injector/Idleon-Injector", "https://discord.gg/ySH2Rfk7SN"],
-        "Discord sits right of GitHub"
+        links.map((node) => node.attributes.href),
+        ["https://discord.gg/ySH2Rfk7SN", "https://github.com/Idleon-Injector/Idleon-Injector"],
+        "Discord stands over GitHub"
     );
     assert.equal(label("discord"), "Discord");
 
@@ -47,7 +47,7 @@ test("Discord opens through the injector beside GitHub, and each link says only 
     assert.equal(opened.at(-1), "https://discord.gg/ySH2Rfk7SN");
     assert.match(label("discord"), /^Couldn't open Discord: /);
     assert.match(classOf(link("discord")), /is-failed/);
-    assert.equal(label("github"), "Official GitHub Repository", "GitHub doesn't take Discord's failure");
+    assert.equal(label("github"), "GitHub", "GitHub doesn't take Discord's failure");
 
     await link("github").listeners.click(event);
     await settle();
@@ -61,22 +61,13 @@ test("Discord opens through the injector beside GitHub, and each link says only 
     assert.doesNotMatch(classOf(link("discord")), /is-failed/);
 });
 
-test("Keys is its key rows alone, and Support is the last line's one word, before the chevron (#411)", () => {
-    const foot = find(Sidebar(), (node) => classOf(node).includes("sidebar-foot"))[0];
-    const keys = find(foot, (node) => classOf(node).includes("system-keys-button"))[0];
-    assert.equal(keys.childNodes.length, 1);
-    assert.equal(keys.childNodes[0].nodeName, "svg");
-    assert.equal(keys.attributes["aria-label"], "Keys: keyboard shortcuts");
-    const names = foot.children.map(
-        (node) => classOf(node).match(/system-(?!shortcuts)\w+-(?:link|button)|sidebar-toggle/)?.[0]
-    );
-    assert.deepEqual(names, [
-        "system-github-link",
-        "system-discord-link",
-        "system-keys-button",
-        "system-support-button",
-        "sidebar-toggle",
-    ]);
-    const word = find(foot.children[3], (node) => classOf(node).includes("system-support-button__word"))[0];
-    assert.equal(word.childNodes[0].data ?? word.childNodes[0], "Support");
+test("Discord and GitHub stand by name at the bottom, with the fold button after them; Support is an entry of the list", () => {
+    const text = (node) => node.data ?? (typeof node === "string" ? node : (node.childNodes ?? []).map(text).join(""));
+    const sidebar = Sidebar();
+    const foot = find(sidebar, (node) => classOf(node).includes("sidebar-foot"))[0];
+    assert.deepEqual(foot.children.map(text), ["Discord", "GitHub", ""]);
+    assert.match(classOf(foot.children[2]), /sidebar-toggle/);
+    assert.equal(foot.children[2].attributes["aria-label"], "Collapse sidebar");
+    const entries = find(sidebar, (node) => classOf(node).includes("menu-nav-btn")).map(text);
+    assert.equal(entries.indexOf("Support"), entries.indexOf("History") + 1, "right under History");
 });

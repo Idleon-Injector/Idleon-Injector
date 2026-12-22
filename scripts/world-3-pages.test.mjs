@@ -241,6 +241,7 @@ const askGame = ({ pictures }) => {
     const realCreate = globalThis.document.createElement;
     const realImage = globalThis.Image;
     game.page.getGamePictures = (kind, names) => {
+        if (kind !== "item") return realHelper(kind, names); // the page's own picture, beside its title
         asked.push([kind, ...names]);
         if (!pictures) return realHelper(kind, names);
         const png = `data:image/png;base64,${Buffer.from(names.join(",")).toString("base64")}`;

@@ -496,19 +496,16 @@ test("the check runs by itself until a character is in play, then stops", async 
     assert.equal(asked, 2, "no more checks once one ran in play");
 });
 
-test("the sidebar's Support carries a still dot, said to screen readers, while the save is broken", async () => {
+test("the sidebar's Support says to check the save while it is broken", async () => {
     globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
     globalThis.document.addEventListener ??= () => {};
     const { Sidebar } = await importRepo("src/ui/components/Sidebar.js");
     const sidebar = Sidebar();
-    const dot = () => byClass(sidebar, "support-broken-dot")[0];
-    const support = byClass(sidebar, "system-support-button")[0];
+    const support = byClass(sidebar, "menu-nav-btn").find((entry) => text(entry).startsWith("Support"));
     store.app.saveBroken = false;
-    await until(() => classOf(dot()).includes("is-hidden"));
-    assert.equal(text(support), "Support");
+    await until(() => text(support) === "Support", "the entry alone");
     store.app.saveBroken = true;
-    await until(() => !classOf(dot()).includes("is-hidden"), "the dot");
-    assert.equal(text(support), "Support: your save has problems");
+    await until(() => text(support) === "Supportcheck your save", "its note");
     store.app.saveBroken = false;
 });
 

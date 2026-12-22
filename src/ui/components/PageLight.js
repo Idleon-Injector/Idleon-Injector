@@ -4,7 +4,7 @@ import { lightOf } from "../services/pagePictures.js";
 
 const { div, canvas } = van.tags;
 
-const wideWindow = window.matchMedia("(min-width: 1921px)");
+const WIDE = "(min-width: 1921px)";
 
 /**
  * What lies behind the top of every page: the world's own landscape on World 1 to 7, a weak light in the page's colour
@@ -32,7 +32,7 @@ export const PageLight = () => {
     let shown = "";
     const show = async ({ world, light: colour, listTop }) => {
         fade(listTop);
-        const wide = wideWindow.matches;
+        const wide = window.matchMedia(WIDE).matches;
         const place = hasLandscape(world) ? `${world}:${wide}` : "";
         light.style.setProperty("--light", colour || lightOf(`World ${world}`) || lightOf("Home"));
         if (place && place === shown) return;

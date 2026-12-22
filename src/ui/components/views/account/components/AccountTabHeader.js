@@ -85,7 +85,7 @@ export const AccountTabHeader = ({
     return div(
         { class: "account-header account-tab-header", "data-light": name ? lightOf(name) : "" },
         buildingSystem
-            ? span({ class: "account-tab-header__icon", "aria-hidden": "true" }, PagePicture(name, 52))
+            ? span({ class: "account-tab-header__icon", "aria-hidden": "true" }, PagePicture(name, 52, buildingSystem))
             : null,
         div(
             { class: "account-tab-header__main" },

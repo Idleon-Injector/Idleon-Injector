@@ -13,8 +13,9 @@ const { nav, div, button, span, a, p, ul, li } = van.tags;
 
 const areaActive = (area) => (area.tabs || [area]).some((tab) => store.app.activeTab === VIEWS[tab.view].id);
 
-// One entry: the place's picture, then its name; the rail shows only the picture, the name is its hover label.
-const MenuBtn = ({ label, active, onclick, key = null, drill = false }) =>
+// One entry: the place's picture, then its name; the rail shows only the picture, the name is its hover label. `note`: a
+// quiet word at the entry's end, "" for none.
+const MenuBtn = ({ label, active, onclick, key = null, drill = false, note = null }) =>
     withTooltip(
         button(
             {
@@ -33,9 +34,10 @@ const MenuBtn = ({ label, active, onclick, key = null, drill = false }) =>
             },
             span({ class: "menu-nav-code", "aria-hidden": "true" }, PagePicture(label, 28)),
             span({ class: "tab-label" }, label),
+            note && span({ class: "menu-nav-note" }, note),
             drill ? span({ class: "menu-nav-more", "aria-hidden": "true" }, Icons.Chevron({ dir: "right" })) : null
         ),
-        label,
+        () => (note?.() ? `${label}: ${note()}` : label),
         "right",
         isRail
     );
@@ -85,6 +87,8 @@ const TopList = () =>
                 key: area.id,
                 drill,
                 active: () => areaActive(area),
+                // Support is where a broken save is explained and repaired (#477).
+                note: area.view === "SUPPORT" ? () => (store.app.saveBroken ? "check your save" : "") : null,
                 onclick: () => (drill ? drillInto(area.id, target) : store.openMenu(target)),
             });
         })

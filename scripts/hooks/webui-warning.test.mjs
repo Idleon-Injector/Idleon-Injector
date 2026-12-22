@@ -59,7 +59,7 @@ test("the WebUI shows failed game hooks in the status line until they install", 
 
     for (let i = 0; !store.app.hookFailures.length && i < 200; i++) await wait(10);
     await wait(20);
-    assert.equal(text(label), "HOOK FAILED");
+    assert.equal(text(label), "Hook failed");
     assert.equal(label.attributes.class, "is-warn", "the line turns warm");
     assert.equal(label.attributes.role, "status", "screen readers hear it");
 
@@ -77,7 +77,7 @@ test("the WebUI shows failed game hooks in the status line until they install", 
     game.cheat("upstones rng");
     await wsServer.broadcastCheatStates();
     await wait(50);
-    assert.equal(text(label), "HOOK FAILED");
+    assert.equal(text(label), "Hook failed");
 
     // Once the hook installs, the line goes back to normal and the details close.
     game.context["scripts.ActorEvents_579"]._customBlock_Holes = holes;
@@ -85,7 +85,7 @@ test("the WebUI shows failed game hooks in the status line until they install", 
     await wsServer.broadcastCheatStates();
     for (let i = 0; store.app.hookFailures.length && i < 200; i++) await wait(10);
     await wait(20);
-    assert.notEqual(text(label), "HOOK FAILED");
+    assert.notEqual(text(label), "Hook failed");
     assert.notEqual(label.attributes.class, "is-warn");
     assert.equal(toggle.attributes["aria-expanded"], "false");
 });

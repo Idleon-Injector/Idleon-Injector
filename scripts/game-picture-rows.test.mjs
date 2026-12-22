@@ -43,6 +43,7 @@ const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => 
     const asked = [];
     const strips = new Map();
     game.page.getGamePictures = (kind, names) => {
+        if (kind === "page" || kind === "town") return null; // the pages' own pictures, beside their titles
         asked.push([kind, ...names]);
         if (!pictures) return null;
         const png = `data:image/png;base64,${Buffer.from(`${kind}:${names.join(",")}`).toString("base64")}`;
@@ -121,7 +122,8 @@ for (const [file, tab, kind] of TABS) {
         const seen = askGame({ pictures: false });
         const root = await open(file, tab);
         assert.equal(rowsOf(root).filter(shows).length, 0);
-        assert.equal(seen.filter(([k]) => k === kind).length, 1);
+        // Stamps' own picture, beside its title, is a stamp too, asked on its own.
+        assert.equal(seen.filter(([k, ...names]) => k === kind && names.length > 1).length, 1);
         assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));
         assert.equal(byClass(root, "account-row--picture").length, 0, "the save mark stays where it was");
     });

@@ -53,7 +53,7 @@
     --c-text-main: #f2f2f4;
     --c-text-body: #cbcbd1; /* row names */
     --c-text-muted: #9a9aa3;
-    --c-text-faint: #85858e; /* indices, a field's cap */
+    --c-text-faint: #888891; /* indices, a field's cap */
     --c-nav-text: #b4b4bc; /* the sidebar's words at rest */
     --c-text-dim: var(--c-text-muted);
     --c-text-disabled: rgba(242, 242, 244, 0.4); /* disabled: exempt from AA */
