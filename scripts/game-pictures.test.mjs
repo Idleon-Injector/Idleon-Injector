@@ -49,6 +49,9 @@ const files = {
     "assets/data/FarmCropBean.png": picture("Bean", 20, 20),
     "assets/data/RankUpg19.png": picture("Rank19", 47, 43),
     "assets/data/FarmStickerB0.png": picture("Sticker0", 80, 80),
+    "assets/data/FarmPlant42.png": picture("Plant42", 86, 78),
+    "assets/data/FarmStickerM6.png": picture("Megacrop6", 40, 40),
+    "assets/data/RankStar6.png": picture("Star6", 86, 22),
     "assets/data/NjUpgI16.png": picture("Ninja16", 4, 2),
     "assets/data/NjUpgI17.png": picture("Ninja17", 4, 2),
     "assets/data/NjJupg43.png": picture("Jade43", 132, 78),
@@ -317,6 +320,8 @@ test("World 3's and 6's pictures, each by the number its own screen draws it wit
         ["crop", "Bean", "Bean", 20, 20],
         ["land-rank", "19", "Rank19", 47, 43],
         ["sticker", "0", "Sticker0", 80, 80],
+        ["farm-plant", "42", "Plant42", 86, 78],
+        ["megacrop", "6", "Megacrop6", 40, 40],
         ["ninja-upgrade", "16", "Ninja16", 4, 2],
         ["jade-upgrade", "43", "Jade43", 132, 78],
         ["charm", "22", "Charm22", 56, 56],
@@ -350,6 +355,33 @@ test("a Ninja Knowledge upgrade painted on the game's tile comes without the til
     } finally {
         tiled = null;
     }
+});
+
+test("a plot's rank star comes without the bar it stands on, and keeps what it closes in", () => {
+    // The bar fills the star's square in a shade per row, but for the star in columns 2 to 14; at 10,10 the star closes in
+    // a pixel of the bar's colour, and at 18,5 there's one a little off it.
+    const pixels = Array.from({ length: 22 * 22 }, (_, i) => {
+        const [column, row] = [i % 22, Math.floor(i / 22)];
+        const star = column >= 2 && column <= 14 && !(column === 10 && row === 10);
+        if (star) return [240, 230, 120, 255];
+        const off = column === 18 && row === 5 ? 10 : 0;
+        return [80 + row + off, 160, 60 + off, 255];
+    });
+    const data = Uint8ClampedArray.from(pixels.flat());
+    tiled = { data };
+    try {
+        assert.deepEqual(getGamePictures("rank-star", ["6", "7", "x"]).pictures, [
+            { x: 0, width: 22, height: 22 },
+            null,
+            null,
+        ]);
+    } finally {
+        tiled = null;
+    }
+    const seen = pixels.map((_, i) => data[i * 4 + 3] > 0);
+    for (let row = 0; row < 22; row++)
+        for (let column = 0; column < 22; column++)
+            assert.equal(seen[row * 22 + column], column <= 14, `${column},${row}`);
 });
 
 test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", () => {
