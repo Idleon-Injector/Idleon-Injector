@@ -3,6 +3,11 @@
     --page-measure: 76rem;
 }
 
+.map-page .account-page-shell__body,
+.map-body {
+    width: 100%;
+}
+
 /* The map fills the window beside the menu, behind the page's line (map.js measures where). */
 .map-frame {
     position: fixed;
@@ -19,9 +24,15 @@
 .map-page [hidden] {
     display: none;
 }
+/* A window too small for the whole map moves it under the hand (map.js sets data-slides). */
+.map-frame[data-slides] .map-pan {
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
 .map-stage {
     position: relative;
-    flex: none;
     margin: 0 auto;
     user-select: none;
 }
@@ -89,15 +100,16 @@
 .map-page .account-page-toolbar {
     position: relative;
     z-index: 3;
-    padding-bottom: 0;
     pointer-events: none;
 }
 .map-line {
     position: relative;
     display: flex;
     flex: 1 1 100%;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 4px 20px;
     min-width: 0;
 }
 .map-line .tabbed-list__tabs,
@@ -106,7 +118,10 @@
 }
 .map-line .tabbed-list__tabs {
     display: flex;
+    max-width: calc(100% + 12px);
     margin-left: -12px;
+    overflow-x: auto;
+    scrollbar-width: none;
 }
 .map-tools {
     display: flex;
@@ -127,6 +142,7 @@
     padding: 0 12px;
     background-color: transparent;
     color: var(--c-text-body);
+    font-size: 1rem;
 }
 .map-tools .btn-sm:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--c-btn-hover);
@@ -141,7 +157,7 @@
 }
 /* Room for "Click again", so nothing beside it moves. */
 .map-tools .map-lock {
-    min-width: 104px;
+    min-width: 112px;
 }
 .map-undo.is-away {
     visibility: hidden;
@@ -250,16 +266,83 @@
     color: var(--c-danger-soft-text);
 }
 /* What locking costs speaks up when the hand is on the switch. */
-.map-card.can-lock .map-card__head:hover + .map-card__line,
-.map-card.can-lock .map-card__head:focus-within + .map-card__line {
+.map-card.can-lock .map-card__head:hover + .map-card__line:not(.is-trouble),
+.map-card.can-lock .map-card__head:focus-within + .map-card__line:not(.is-trouble) {
     color: var(--c-warning);
 }
 
+@media (hover: none) {
+    .map-pan {
+        scrollbar-width: none;
+    }
+    .map-pan::-webkit-scrollbar {
+        display: none;
+    }
+}
+@media (min-width: 1024px) {
+    .map-line {
+        padding-top: 20px;
+    }
+}
 @media (max-width: 760px) {
-    .map-frame {
-        position: relative;
-        bottom: auto;
-        left: calc(-1 * var(--page-pad, 0px));
+    .map-line .tabbed-list__tabs {
+        max-width: calc(100% + var(--row-pad) * 2);
+        margin: 0 calc(-1 * var(--row-pad));
+    }
+    .map-tools {
+        flex: 1 1 100%;
+        gap: 0;
+    }
+    .map-tools .btn-sm {
+        flex: none;
+        padding: 0 6px;
+        font-size: 0.875rem;
+    }
+    .map-tools .map-lock {
+        min-width: 90px;
+    }
+    .map-tools .map-lock[data-again]::after {
+        padding: 0 6px;
+    }
+    .map-tools .character-picker {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin-right: auto;
+    }
+    .map-tools .character-picker__label {
+        display: none;
+    }
+    .map-tools .character-picker .pick-in-place {
+        right: auto;
+        left: 0;
+        width: calc(100vw - 100px);
+    }
+    /* The line is full here, so Undo stands on the title's. */
+    .map-undo {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 10px);
+    }
+    .map-card {
+        right: 12px;
+        left: 12px;
+        width: auto;
+        padding: 14px 16px;
+    }
+    .map-card__name {
+        font-size: 1rem;
+    }
+    .map-card__head {
+        gap: 10px;
+    }
+    .map-card__do {
+        width: 104px;
+    }
+    .map-card__do .state-switch {
+        gap: 8px;
+    }
+    .map-card__ask button {
+        font-size: 0.8125rem;
     }
 }
 @media (prefers-reduced-motion: reduce) {

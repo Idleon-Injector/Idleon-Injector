@@ -167,10 +167,7 @@ let marks = null;
  */
 export const mapMarks = async () => {
     if (marks) return marks;
-    await Promise.all([
-        loadArt("dot", ["open", "locked", "townopen"]),
-        loadArt("page", ["UImapsel", "UImapselB"]),
-    ]);
+    await Promise.all([loadArt("dot", ["open", "locked", "townopen"]), loadArt("page", ["UImapsel", "UImapselB"])]);
     const keys = ["dot:open", "dot:locked", "dot:townopen", "page:UImapsel", "page:UImapselB"];
     if (!keys.every((key) => art.get(key))) return null;
     marks = {

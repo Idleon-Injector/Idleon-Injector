@@ -21,7 +21,7 @@ import { createCharacterSelector } from "../../../components/views/account/compo
 import { MonsterPicture } from "../../../components/views/account/components/MonsterPicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { Said, useSaid } from "../../../components/inPlace.js";
+import { Said, disarm, useSaid } from "../../../components/inPlace.js";
 import { showTooltip } from "../../../components/Tooltip.js";
 
 const { button, canvas, div, img, span } = van.tags;
@@ -113,7 +113,9 @@ const MapTab = () => {
             const before = info.val?.undo?.id;
             let failure = null;
             await executeCheatAction(command).catch((caught) => (failure = caught));
-            await read().catch((caught) => (failure ??= new Error(`Couldn't read it back. ${sentence(caught.message)}`)));
+            await read().catch(
+                (caught) => (failure ??= new Error(`Couldn't read it back. ${sentence(caught.message)}`))
+            );
             const now = info.val?.undo?.id;
             if (now && now !== before) offerUndo(now);
             // No answer in time, but the game did it.
@@ -127,7 +129,8 @@ const MapTab = () => {
         dropUndo();
         if (id) await change(`map undo ${id}`).catch((caught) => say("failed", reasonOf(caught)));
     };
-    const reasonOf = (caught) => sentence(saveFailureReason(caught).replace(/^Failed to execute cheat '[^']*':\s*/, ""));
+    const reasonOf = (caught) =>
+        sentence(saveFailureReason(caught).replace(/^Failed to execute cheat '[^']*':\s*/, ""));
     /** The same for one place, its failure said in its card. */
     const changePlace = async (word, id) => {
         trouble.val = null;
@@ -179,15 +182,15 @@ const MapTab = () => {
         const inWorld = (n) => way.filter((id) => worldOf(id) === n).length;
         if (worlds.join() === world.val)
             return `${count(way.length, "place")} on the way ${way.length === 1 ? "is" : "are"} locked`;
-        if (worlds.length > 2) return `${count(way.length, "place")} in World ${worlds[0]} to ${worlds[worlds.length - 1]}`;
+        if (worlds.length > 2)
+            return `${count(way.length, "place")} in World ${worlds[0]} to ${worlds[worlds.length - 1]}`;
         return worlds.map((n) => `${count(inWorld(n), "place")} in World ${n}`).join(", ");
     };
 
     // ---- The map ----
     const scale = van.state(2);
     const px = (n) => `${n * scale.val}px`;
-    const styleOf = ({ x, y, width, height }) =>
-        `left:${px(x)};top:${px(y)};width:${px(width)};height:${px(height)}`;
+    const styleOf = ({ x, y, width, height }) => `left:${px(x)};top:${px(y)};width:${px(width)};height:${px(height)}`;
     // The world's picture and the game's dots, or false when the game gave none: then the dots are drawn plain.
     const marks = van.state(null);
     const painted = van.state(""); // the world whose picture is on the canvas
@@ -223,7 +226,10 @@ const MapTab = () => {
                 // A click lands on the frame; this is the keyboard's.
                 onclick: () => pick(id, true),
             },
-            () => (marks.val ? img({ src: marks.val[kind][open() ? "open" : "locked"], alt: "", draggable: "false" }) : span())
+            () =>
+                marks.val
+                    ? img({ src: marks.val[kind][open() ? "open" : "locked"], alt: "", draggable: "false" })
+                    : span()
         );
     };
     const dots = div({ class: "map-dots", hidden: () => settled.val !== world.val });
@@ -255,10 +261,7 @@ const MapTab = () => {
         const place = near.val !== null && near.val !== picked.val && places.get(near.val)?.val;
         if (!place) return span({ hidden: true });
         const { x, y } = middleOf(place);
-        return span(
-            { class: "map-name", "aria-hidden": "true", style: `left:${px(x)};top:${px(y - 13)}` },
-            place.name
-        );
+        return span({ class: "map-name", "aria-hidden": "true", style: `left:${px(x)};top:${px(y - 13)}` }, place.name);
     };
     const stage = div(
         { class: "map-stage", style: () => `width:${px(WIDE)};height:${px(HIGH)}` },
@@ -434,17 +437,24 @@ const MapTab = () => {
         const place = places.get(picked.val).val;
         const { x, y } = middleOf(place);
         const wide = frame.clientWidth;
-        const high = Math.min(frame.clientHeight, window.innerHeight - frame.getBoundingClientRect().top);
-        if (frame.hasAttribute("data-slides")) {
-            pan.scrollTo({ left: x * s - wide / 2, behavior: "smooth" });
-            card.style.left = card.style.right = "12px";
-            card.style.top = `${y * s > high / 2 ? 12 : high - card.offsetHeight - 12}px`;
+        const slides = frame.hasAttribute("data-slides");
+        const high = frame.clientHeight;
+        // Under what the line says, when it says something.
+        const says = Math.max(
+            ...[...line.querySelectorAll(".map-notice, .map-said")].map((el) => el.getBoundingClientRect().bottom)
+        );
+        const first = says ? says - frame.getBoundingClientRect().top + 8 : slides ? 12 : 48;
+        if (slides) {
+            const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            pan.scrollTo({ left: x * s - wide / 2, behavior: calm ? "auto" : "smooth" });
+            card.style.left = "";
+            card.style.top = `${y * s > high / 2 ? first : high - card.offsetHeight - 12}px`;
             return;
         }
         const at = { x: stage.offsetLeft + x * s, y: stage.offsetTop + y * s };
         const gap = 17 * s;
         const { offsetWidth: width, offsetHeight: height } = card;
-        const top = Math.max(72, Math.min(high - height - 24, at.y - height / 2));
+        const top = Math.max(first, Math.min(high - height - 24, at.y - height / 2));
         const right = at.x + gap;
         const left = at.x - gap - width;
         // On the right, unless that hides more of the way still to open than the left would.
@@ -461,33 +471,40 @@ const MapTab = () => {
         card.style.top = `${Math.round(top)}px`;
     };
 
-    // As big as the window lets it, beside the menu and down to its foot. A size that is a whole number of screen pixels
-    // to one of the map's is taken where it costs little, or is large already.
+    // As big as the window lets it, beside the menu and down to its foot; in one too small for that it fills the height
+    // and slides. A size that is a whole number of screen pixels to one of the map's is taken where it costs little, or
+    // is large already.
     const SEA = 16; // so much of the map's foot is only fading sea and may run off the window
     const fit = () => {
         const view = frame.closest(".viewport");
         if (!view || !body.offsetWidth) return;
-        const { left, right } = view.getBoundingClientRect();
-        const slides = right - left < 700;
+        const { left, width } = view.getBoundingClientRect();
         const density = window.devicePixelRatio || 1;
-        frame.toggleAttribute("data-slides", slides);
-        // It starts behind the tabs' line, over the map's sky; where the map slides, under it.
-        const top = slides ? 0 : line.getBoundingClientRect().top;
-        const wide = right - left;
-        const high = window.innerHeight - top;
-        let next = slides ? Math.max(1.3, Math.floor(1.5 * density) / density) : Math.min(wide / WIDE, high / (HIGH - SEA));
-        const whole = Math.floor(next * density) / density;
-        if (whole >= next * 0.88 || whole >= 2) next = whole;
+        const under = line.getBoundingClientRect().bottom;
+        const high = (top) => window.innerHeight - top;
+        // The whole map starts behind the line, over its sky; one that slides starts under it.
+        const behind = under - 40;
+        const whole = Math.min(width / WIDE, high(behind) / (HIGH - SEA));
+        const slides = whole < 0.9;
+        const top = slides ? under + 8 : behind;
+        let next = slides ? Math.max(1.2, Math.min(2, high(top) / HIGH)) : whole;
+        const even = Math.floor(next * density) / density;
+        if (even >= next * 0.88 || even >= 2) next = even;
         if (next !== scale.val) scale.val = next;
+        frame.toggleAttribute("data-slides", slides);
         frame.style.setProperty("--map-left", `${left}px`);
         frame.style.setProperty("--map-top", `${top}px`);
-        frame.style.setProperty("--map-width", `${wide}px`);
-        stage.style.marginTop = slides ? "0" : `${Math.max(0, Math.min(56, (high - HIGH * next) / 2))}px`;
-        if (slides && !card) pan.scrollLeft = middleOf(townOf() ?? { at: { x: WIDE / 2, y: 0 } }).x * next - wide / 2;
+        frame.style.setProperty("--map-width", `${width}px`);
+        const spare = high(top) - HIGH * next;
+        stage.style.marginTop = slides ? "" : `${Math.max(0, Math.min(56, spare / 2))}px`;
         paint();
         setTimeout(put);
     };
-    const townOf = () => places.get((Number(world.val) - 1) * TOWN)?.val;
+    /** Where the map slides, a world opens on its town. */
+    const showTown = () => {
+        const town = places.get((Number(world.val) - 1) * TOWN)?.val;
+        if (town) pan.scrollLeft = middleOf(town).x * scale.val - frame.clientWidth / 2;
+    };
 
     // ---- The line over the map ----
     const selector = createCharacterSelector({
@@ -498,6 +515,7 @@ const MapTab = () => {
         onChange: ({ target }) => {
             dropUndo();
             unsay();
+            disarm(lockAll);
             who.val = target.value;
             const id = picked.val;
             if (id === null) return;
@@ -507,7 +525,8 @@ const MapTab = () => {
     // Reruns and forms are about the character in play.
     const inPlayShown = () => Boolean(info.val) && [EVERYONE, info.val.inPlay].includes(who.val);
     const inRerun = () => inPlayShown() && info.val.rerun;
-    const shownPlaces = () => ids.val.map((id) => places.get(id).val).filter((place) => !place.always && !place.follows);
+    const shownPlaces = () =>
+        ids.val.map((id) => places.get(id).val).filter((place) => !place.always && !place.follows);
     const clearsAll = () => sum(shownPlaces(), (place) => sum(mine(place), (one) => one.clears));
     const lockAll = ActionButton({
         label: "Lock all",
@@ -520,7 +539,6 @@ const MapTab = () => {
                 clears ? `. ${count(clears, "Death Note kill")} go too` : ""
             }`;
         },
-        confirmTargets: () => [world.val, who.val],
         onClick: () => changeWorld("lock"),
     });
     // What it asks opens under it, over the sky: above it stands the search.
@@ -574,9 +592,15 @@ const MapTab = () => {
         close();
         dropUndo();
         unsay();
+        disarm(lockAll);
         near.val = null;
         showPlaces([]);
-        load().then(() => setTimeout(fit));
+        load().then(() =>
+            setTimeout(() => {
+                fit();
+                setTimeout(showTown);
+            })
+        );
         void showWorld();
     };
     van.derive(() => {
