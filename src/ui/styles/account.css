@@ -196,7 +196,9 @@
 .game-picture:not([hidden]) ~ .account-row__name-group,
 .game-picture:not([hidden]) ~ .account-row__name,
 .value-row .monster-picture:not([hidden]),
-.value-row .monster-picture:not([hidden]) ~ .account-row__name {
+.value-row .monster-picture:not([hidden]) ~ .account-row__name,
+.account-row__info > .monster-picture:not([hidden]),
+.account-row__info > .monster-picture:not([hidden]) ~ .account-row__name {
     align-self: center;
 }
 
