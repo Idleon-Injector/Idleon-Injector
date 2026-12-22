@@ -26,7 +26,7 @@ const elements = (node, out = []) => {
 };
 const byClass = (node, name) => elements(node).find((n) => String(n.attributes.class).split(" ").includes(name));
 
-await saveConfigPart(() => ({ cheatConfig: { wide: { wardrobe: { goldenfood: { SchiKrom1: 3 } } } } }));
+await saveConfigPart(() => ({ cheatConfig: { wide: { wardrobe: { goldenfood: { Lumi_Main: 3 } } } } }));
 store.app.activeTab = VIEWS.CONFIG.id;
 const page = Config();
 const row = (key) => elements(page).find((n) => n.attributes["data-config-key"] === key);
