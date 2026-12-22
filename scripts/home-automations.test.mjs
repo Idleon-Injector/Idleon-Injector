@@ -108,6 +108,7 @@ test("waiting is grey, only one that fails now is red", async () => {
 const box = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 });
 const openCard = async (cheat) => {
     home.getBoundingClientRect = box;
+    home.parentElement = { getBoundingClientRect: box };
     const node = entryOf(cheat);
     node.getBoundingClientRect = box;
     const append = home.append;

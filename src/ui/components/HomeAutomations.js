@@ -314,10 +314,13 @@ export const HomeAutomations = ({ config, load }) => {
         const from = all.getBoundingClientRect();
         const { offsetWidth: width, offsetHeight: height } = card;
         const [gap, edge] = [8, 12];
+        const highest = Math.max(edge, all.parentElement.getBoundingClientRect().top); // the page's top stands over it
         const under = at.bottom + gap;
         const over = at.top - gap - height;
         const lowest = window.innerHeight - edge - height;
-        const top = under <= lowest ? under : over >= edge ? over : Math.max(edge, lowest);
+        const fits = under <= lowest || over >= highest;
+        const top = under <= lowest ? under : fits ? over : Math.max(highest, lowest);
+        card.classList.toggle("is-over", !fits);
         const left = Math.max(edge, Math.min(at.left, window.innerWidth - edge - width, from.right - width));
         card.style.top = `${top - from.top}px`;
         card.style.left = `${left - from.left}px`;

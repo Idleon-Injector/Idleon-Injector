@@ -713,6 +713,10 @@
     background: var(--c-panel);
     box-shadow: var(--shadow-float);
 }
+/* No room beside its entry: it covers it. */
+.home-card.is-over {
+    z-index: 32;
+}
 .home-card__head {
     display: flex;
     align-items: center;
