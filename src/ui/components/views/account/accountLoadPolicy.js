@@ -18,8 +18,9 @@ import { rowSaving } from "./autoSave.js";
  *
  * Loads run one after another, so the newest one answers last and its values stay. `busy()` (reactive) says a page
  * write is running, such as a bulk action: a reload waits for it, and for any row's save loop (`rowSaving`).
+ * `rereads`: read again each time the page is shown, for what the game or another page changes all the time.
  *
- * @param {{ label?: string, fallbackMessage?: string, busy?: () => boolean }} [opts]
+ * @param {{ label?: string, fallbackMessage?: string, busy?: () => boolean, rereads?: boolean }} [opts]
  * @returns {{
  *   loading: import('../../../vendor/van-1.6.0.js').State<boolean>,
  *   error: import('../../../vendor/van-1.6.0.js').State<string|null>,
@@ -28,7 +29,12 @@ import { rowSaving } from "./autoSave.js";
  *   pending: import('../../../vendor/van-1.6.0.js').State<boolean>,
  * }}
  */
-export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy = () => false } = {}) => {
+export const useAccountLoad = ({
+    label = "Account page",
+    fallbackMessage,
+    busy = () => false,
+    rereads = false,
+} = {}) => {
     const loading = van.state(true);
     const error = van.state(null);
     // A page mounts while it is open, so this is the page it loads for.
@@ -127,7 +133,7 @@ export const useAccountLoad = ({ label = "Account page", fallbackMessage, busy =
     van.derive(() => {
         const here = currentPlace();
         const now = here.view === place.view && here.page === place.page;
-        if (now && !shown && configSaveCount() !== readAt) pending.val = true;
+        if (now && !shown && (rereads || configSaveCount() !== readAt)) pending.val = true;
         shown = now;
     });
 

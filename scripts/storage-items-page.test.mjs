@@ -27,7 +27,7 @@ fixture.gga.CustomLists.h.ItemToCraftEXP = [["5"]];
 fixture.computed._customBlock_MaxCapacity = { bOre: 100, bLog: 5000 };
 
 const { router, game } = await createFakeApi(fixture);
-await loadUi(router);
+const { store } = await loadUi(router);
 const { gga } = game;
 const [ME, OTHER] = gga.GetPlayersUsernames;
 
@@ -45,7 +45,30 @@ Object.defineProperty(Element.prototype, "classList", {
         return { ...list, toggle: (name, on) => (on ? list.add(name) : list.remove(name)) };
     },
 });
-Object.assign(Element.prototype, { getClientRects: () => [1], closest: () => null });
+Object.assign(Element.prototype, {
+    getClientRects: () => [1],
+    closest: () => null,
+    // Leaving a field says so to everything around it, as a browser does.
+    blur() {
+        if (globalThis.document.activeElement !== this) return;
+        globalThis.document.activeElement = null;
+        this.listeners.blur?.({ target: this });
+        for (let at = this; at; at = at.parentNode)
+            at.listeners?.focusout?.({ target: this, currentTarget: at, relatedTarget: null });
+    },
+});
+// The page's keys and presses anywhere on the document (Escape, a press beside the card).
+const onDocument = { keydown: [], pointerdown: [] };
+globalThis.document.addEventListener = (type, listener) => onDocument[type]?.push(listener);
+const escape = async () => {
+    onDocument.keydown.forEach((listener) => listener({ key: "Escape", preventDefault() {}, stopPropagation() {} }));
+    await settle();
+};
+const pressBeside = async () => {
+    onDocument.pointerdown.forEach((listener) => listener({ target: globalThis.document.body }));
+    await settle();
+};
+globalThis.requestAnimationFrame = (frame) => setTimeout(frame);
 globalThis.window.matchMedia ??= () => ({ matches: false, addListener() {} });
 globalThis.getComputedStyle ??= () => ({ gridTemplateColumns: "1px 1px 1px 1px" });
 
@@ -54,6 +77,7 @@ gameContext["haxe.ds.StringMap"] = function StringMap() {
     this.h = {};
 };
 const page = (await importRepo("src/ui/pages/account/storage/1-items.js")).default;
+const { executeCheatAction } = await importRepo("src/ui/services/api.js");
 
 const RING = { STR: 12, Upgrade_Slots_Left: 1, UQ1txt: "+%_COINS", UQ1val: 4 };
 const CHEST = [["Copper", 7], ["EquipmentRings13", 1, RING], null, ["OakTree", 12500], null]; // prettier-ignore
@@ -143,12 +167,18 @@ const addTo = async (part, slot, item, amount) => {
     }
     await click(part.button("Add"));
 };
-const typeAmount = async (part, amount) => {
-    const field = byClass(part.card(), "item-card__amount")[0];
+/** Types an amount in the card's field and stays in it. */
+const typeOnly = (part, amount) => {
+    const field = byClass(part.card(), "item-card__amount").pop();
     const input = elements(field).find((node) => node.nodeName === "input");
+    input.focus();
     input.listeners.focus?.({ target: input });
     input.value = String(amount);
     input.listeners.input?.({ target: input });
+    return { field, input };
+};
+const typeAmount = async (part, amount) => {
+    const { field, input } = typeOnly(part, amount);
     const enter = { key: "Enter", target: input, preventDefault() {}, stopPropagation() {} };
     input.listeners.keydown?.(enter);
     field.listeners.keydown?.(enter);
@@ -394,4 +424,145 @@ test("a full holder has no room for Add item", async () => {
     // The list opens on the tab used last, so the chest's own is taken by its place.
     const add = elements(byClass(root, "tabbed-list__tab-tools")[0]).find((node) => node.nodeName === "button");
     await until(() => add.attributes["aria-disabled"] === "true", "Add item to switch off");
+});
+
+test("Escape in the amount field closes the card and saves nothing", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    typeOnly(chest, 55);
+    await escape();
+    assert.equal(hidden(chest.card()), true);
+    assert.deepEqual(chestIs(1), ["Copper", 7, {}]);
+});
+
+test("a press beside the card saves the typed amount, then closes it", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    typeOnly(chest, 55);
+    await pressBeside();
+    await until(() => hidden(chest.card()), "the card to close");
+    assert.equal(gga.ChestQuantity[0], 55);
+});
+
+for (const where of ["beside the card", "on another slot"])
+    test(`a press ${where} keeps the card when the typed amount couldn't be saved, with the reason`, async () => {
+        const { chest } = await open();
+        await click(chest.slot(1));
+        typeOnly(chest, 55);
+        gga.ChestOrder[0] = "OakTree";
+        await (where === "beside the card" ? pressBeside() : click(chest.slot(4)));
+        await until(() => /Oak Logs.*It changed in the game\. Look again\./s.test(chest.words()), "the reason");
+        await settle();
+        assert.equal(hidden(chest.card()), false);
+        assert.equal(gga.ChestQuantity[0], 7);
+        await pressBeside();
+        await until(() => hidden(chest.card()), "a card with nothing typed to close");
+    });
+
+test("an amount past what fits keeps its reason after a press beside the card", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    typeOnly(chest, 3e9);
+    await pressBeside();
+    assert.match(chest.words(), /Copper Ore.*max 2\.?0*B/s);
+    await click(chest.slot(4));
+    assert.match(chest.words(), /Copper Ore.*max/s, "another slot doesn't take its place either");
+    await escape();
+    assert.equal(hidden(chest.card()), true);
+    assert.equal(gga.ChestQuantity[0], 7);
+});
+
+test("Remove with an amount still typed takes the item and says nothing else", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    typeOnly(chest, 55);
+    await click(chest.button("Remove"));
+    globalThis.document.activeElement?.blur();
+    await settle();
+    assert.deepEqual(chestIs(1), ["Blank", 0, {}]);
+    assert.match(chest.words(), /Copper Ore.*Slot 1.*Removed.*Undo/s);
+    await click(chest.button("Undo"));
+    assert.deepEqual(chestIs(1), ["Copper", 7, {}]);
+});
+
+test("every removed item keeps its own Undo, whatever is removed after it", async () => {
+    const { chest, bags } = await open();
+    await click(chest.slot(2));
+    await click(chest.button("Remove"));
+    await click(chest.slot(1));
+    await click(chest.button("Remove"));
+    await click(bags.slot(1));
+    await click(bags.button("Remove"));
+    await click(chest.slot(2));
+    assert.match(chest.words(), /Silver Stopwatch removed.*Undo/s);
+    await click(chest.button("Undo"));
+    assert.deepEqual(chestIs(2), ["EquipmentRings13", 1, RING]);
+    assert.deepEqual([gga.ChestOrder[0], gga.InventoryOrder[0]], ["Blank", "Blank"], "nothing else came back");
+});
+
+test("an Undo for what the game no longer has says so and offers nothing more", async () => {
+    const { chest } = await open();
+    await click(chest.slot(4));
+    await click(chest.button("Remove"));
+    // Put back elsewhere (the typed command), then moved out of the chest by the player.
+    await executeCheatAction("chests undo");
+    assert.equal(gga.ChestOrder[3], "OakTree");
+    gga.ChestOrder[3] = "Blank";
+    await click(chest.button("Undo"));
+    assert.match(chest.words(), /Add to slot 4.*Nothing to put back\./s);
+    assert.equal(Boolean(chest.button("Undo")), false);
+});
+
+test("an amount to add takes 1.5k as 1,500, and Enter twice adds once", async () => {
+    const { chest } = await open();
+    await click(chest.slot(3));
+    await click(await optionOf(chest, "Copper"));
+    const { field, input } = typeOnly(chest, "1.5k");
+    const enter = { key: "Enter", target: { tagName: "INPUT" }, preventDefault() {} };
+    field.listeners.keydown(enter);
+    field.listeners.keydown(enter);
+    assert.equal(input.value, "1.5k");
+    await until(() => /Copper Ore.*Slot 3/s.test(chest.words()), "the item in its slot");
+    await settle();
+    assert.deepEqual(chestIs(3), ["Copper", 1500, {}]);
+    assert.doesNotMatch(chest.words(), /changed|didn't/);
+});
+
+test("a search moves Tab to a slot it shows, and the card stays when its own change moves the slot out", async (t) => {
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    t.after(() => (searchHits.val = null));
+    const { chest } = await open();
+    const stops = () => Array.from({ length: 24 }, (_, i) => i + 1).filter((n) => chest.slot(n).tabIndex === 0);
+    searchHits.val = new Set([chest.slot(2)]);
+    await until(() => stops().join() === "2", "Tab to reach slot 2");
+    await click(chest.slot(2));
+    await click(chest.button("Remove"));
+    searchHits.val = new Set();
+    await settle();
+    await settle();
+    assert.match(chest.words(), /Removed.*Undo/s);
+    // Typing in the search box closes it.
+    const box = globalThis.document.createElement("input");
+    box.tagName = "INPUT";
+    box.focus();
+    searchHits.val = new Set([chest.slot(1)]);
+    await until(() => hidden(chest.card()), "the card to close");
+    globalThis.document.activeElement = null;
+});
+
+test("shown again, the page reads the slots as they are by then", async () => {
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
+    const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
+    store.app.activeTab = VIEWS.PAGES.id;
+    startChangeLog(store.app, globalThis.document.createElement("div"));
+    const { chest } = await open();
+    let seen = "";
+    van.derive(() => (seen = store.app.activeTab));
+    for (const view of [VIEWS.HISTORY.id, VIEWS.PAGES.id]) {
+        gga.ChestQuantity[0] = 71;
+        store.app.activeTab = view;
+        await until(() => seen === view, `the menu to show ${view}`);
+    }
+    await until(() => chest.label(1) === "Copper Ore, 71, slot 1", "the new amount");
 });

@@ -130,7 +130,7 @@ const createHolder = ({ kind, inTurn }) => {
     const moveTab = (slot) => {
         if (tiles[tabSlot]) tiles[tabSlot].node.tabIndex = -1;
         tabSlot = slot;
-        tiles[slot].node.tabIndex = 0;
+        if (tiles[slot]) tiles[slot].node.tabIndex = 0;
     };
     grid.addEventListener("keydown", (e) => {
         const from = tiles.findIndex((tile) => tile.node === e.target);
@@ -164,7 +164,10 @@ const createHolder = ({ kind, inTurn }) => {
                 "aria-expanded": () => String(open.val === slot),
                 // What the page search finds it by; an empty slot matches nothing.
                 "data-search": () => (item.val ? `${name()} ${item.val}` : ""),
-                onclick: () => (open.val === slot && !loose.val ? close() : openAt(slot)),
+                onclick: async () => {
+                    const again = open.val === slot && !loose.val;
+                    if (await leave()) again ? close() : openAt(slot);
+                },
             },
         });
         withTooltip(
@@ -188,7 +191,7 @@ const createHolder = ({ kind, inTurn }) => {
         first?.(next);
         info.val = next;
         while (tiles.length > next.slots.length) tiles.pop().node.remove();
-        if (tabSlot >= next.slots.length) tabSlot = 0;
+        if (tabSlot >= next.slots.length) moveTab(0);
         const added = [];
         while (tiles.length < next.slots.length) {
             tiles.push(Tile(tiles.length));
@@ -208,8 +211,8 @@ const createHolder = ({ kind, inTurn }) => {
 
     /**
      * Runs one command, then reads the slots again whether it worked or not, so they show what the game holds.
-     * `landed(now, before)`: the game holds what was asked. Then a failed answer (none in time) isn't a failure, and
-     * without it a good one isn't a success. `show(now)` runs once it landed, before the slots change.
+     * `landed(now, before, failure)`: the game holds what was asked. Then a failed answer (none in time) isn't a
+     * failure, and without it a good one isn't a success. `show(now)` runs once it landed, before the slots change.
      */
     const change = (command, landed, show) =>
         inTurn(async () => {
@@ -219,7 +222,7 @@ const createHolder = ({ kind, inTurn }) => {
             let done = false;
             try {
                 await read(before.owner, (now) => {
-                    done = landed(now, before);
+                    done = landed(now, before, failure);
                     if (done) show(now);
                 });
             } catch {
@@ -231,24 +234,33 @@ const createHolder = ({ kind, inTurn }) => {
     const command = (what, slot, rest) =>
         [kind, what, slot + 1, ...rest, kind === "bags" ? info.val.owner : ""].filter(Boolean).join(" ");
 
+    // What the game can put back in this holder: the one that was in a slot last, or one by its id.
+    const undoFor = (slot, { undo } = info.val) => undo.filter((was) => was.slot === slot).pop();
+    const undoOf = (id, { undo } = info.val) => undo.find((was) => was.id === id);
+
     const remove = (slot) => {
         const { item, mark } = tiles[slot];
         const was = item.val;
         return change(
             command("remove", slot, [`${was}#${mark}`]),
-            ({ undo }, before) =>
-                undo !== null && undo.id !== before.undo?.id && undo.slot === slot && undo.item === was,
+            (now, before) => {
+                const undo = undoFor(slot, now);
+                return Boolean(undo) && undo.item === was && !before.undo.some(({ id }) => id === undo.id);
+            },
             // The player can have opened another slot meanwhile: this one offers the Undo when it's opened again.
-            ({ undo }) => open.val === slot && (removed.val = { ...undo, mark })
+            (now) => open.val === slot && (removed.val = { ...undoFor(slot, now), mark })
         );
     };
-    const putBack = (slot, was) =>
-        change(
-            `${kind} undo`,
-            ({ undo }) => undo?.id !== was.id,
+    /** Puts back that item only, by its id: the game can have another one to put back by now. */
+    const putBack = async (slot, was) => {
+        const isBack = (entry) => entry?.[0] === was.item && (was.mark === undefined || entry[2] === was.mark);
+        const held = ({ slots }) => slots.filter(isBack).length;
+        await change(
+            `${kind} undo ${was.id}`,
+            // Without an answer it's back only when it's in a slot again: the game forgets it when it reloads.
+            (now, before, failure) => !undoOf(was.id, now) && (!failure || held(now) > held(before)),
             (now) => {
                 removed.val = null;
-                const isBack = (entry) => entry?.[0] === was.item && (was.mark === undefined || entry[2] === was.mark);
                 if (open.val !== slot || isBack(now.slots[slot])) return;
                 // Something else landed in its slot, so the game gave it the first free one.
                 const at = now.slots.findIndex((entry, i) => isBack(entry) && tiles[i].item.val !== was.item);
@@ -256,7 +268,12 @@ const createHolder = ({ kind, inTurn }) => {
                 openAt(at);
                 said.val = { text: `Back in slot ${at + 1}. Slot ${slot + 1} was taken.` };
             }
-        );
+        ).catch((error) => {
+            // No Undo is left to press again, so the card shows the slot as it is.
+            if (!undoOf(was.id)) removed.val = null;
+            throw error;
+        });
+    };
     const fill = (slot, entry, amount) =>
         change(
             command("fill", slot, [entry.item, amount]),
@@ -326,6 +343,22 @@ const createHolder = ({ kind, inTurn }) => {
         });
     };
 
+    /** An amount, whole and with its commas; 1.5k and 2b are typed as in every other field. */
+    const AmountInput = ({ value, most, ...props }) => {
+        const step = (delta) => () => {
+            const raw = plain(getNumberInputLiveRaw(value) ?? value.val);
+            setNumberInputValue(value, String(adjustFormattedIntInput(raw, delta, 1, { min: 1, max: most })));
+        };
+        return NumberInput({
+            value,
+            formatter: (shown) => (Number.isFinite(Number(plain(shown))) ? exact(plain(shown)) : String(shown)),
+            parser: (raw) => parseNumber(plain(raw)),
+            onDecrement: step(-1),
+            onIncrement: step(1),
+            ...props,
+        });
+    };
+
     const ItemView = (slot, item) => {
         const { name, type } = itemOf(item);
         const { owner } = info.val;
@@ -339,24 +372,16 @@ const createHolder = ({ kind, inTurn }) => {
             format: exact,
             whole: true,
         });
-        const step = (delta) => () => {
-            const raw = plain(getNumberInputLiveRaw(editor.inputValue) ?? editor.inputValue.val);
-            const next = adjustFormattedIntInput(raw, delta, amount.val, { min: 1, max: most });
-            setNumberInputValue(editor.inputValue, String(next));
-        };
-        keepOpen = () => editor.status.val === "error" || editor.isBusy?.();
+        typed = editor;
         const field = () =>
             div(
                 { class: "item-card__amount", ...editor.handlers },
-                NumberInput({
+                AmountInput({
                     value: editor.inputValue,
-                    formatter: (value) => (Number.isFinite(Number(plain(value))) ? exact(plain(value)) : String(value)),
-                    parser: (raw) => parseNumber(plain(raw)),
+                    most,
                     "aria-label": `Amount of ${name}`,
                     onfocus: editor.focus,
                     onblur: editor.blur,
-                    onDecrement: step(-1),
-                    onIncrement: step(1),
                 })
             );
         return div(
@@ -375,6 +400,8 @@ const createHolder = ({ kind, inTurn }) => {
                     status: removing.status,
                     onClick: (e) => {
                         e.preventDefault();
+                        // An amount typed and not saved goes with the item, instead of saving on the empty slot.
+                        editor.cancel();
                         return act(removing, slot, () => remove(slot), `${name} removed.`);
                     },
                 })
@@ -412,6 +439,7 @@ const createHolder = ({ kind, inTurn }) => {
         const most = () => (picked.val ? cap(picked.val.type) : null);
         const refuse = (text) => (said.val = { text, failed: true });
         const add = () => {
+            if (adding.status.val === "loading") return;
             const entry = picked.val;
             const typed = plain(getNumberInputLiveRaw(amount) ?? amount.val);
             const n = most() === 1 ? 1 : resolveNumberInput(typed, { formatted: true });
@@ -456,13 +484,13 @@ const createHolder = ({ kind, inTurn }) => {
             panelClass: "item-card__list",
         });
         // What Remove took out of this slot before, if the card was closed on it.
-        const before = info.val.undo?.slot === slot ? info.val.undo : null;
+        const before = undoFor(slot);
         const view = div(
             { class: "item-card__view" },
             div({ class: "item-card__title" }, `Add to slot ${slot + 1}`),
             before
                 ? div(
-                      { class: "item-card__row", hidden: () => info.val.undo?.id !== before.id },
+                      { class: "item-card__row", hidden: () => !undoOf(before.id) },
                       Quiet(`${itemOf(before.item).name} removed`),
                       UndoButton(slot, before)
                   )
@@ -483,13 +511,7 @@ const createHolder = ({ kind, inTurn }) => {
                                       void add();
                                   },
                               },
-                              NumberInput({
-                                  value: amount,
-                                  "aria-label": "Amount",
-                                  onDecrement: () => (amount.val = String(Math.max(1, (Number(amount.val) || 1) - 1))),
-                                  onIncrement: () =>
-                                      (amount.val = String(Math.min(most(), (Number(amount.val) || 0) + 1))),
-                              })
+                              AmountInput({ value: amount, most: most() ?? Infinity, "aria-label": "Amount" })
                           ),
                 ActionButton({
                     label: "Add",
@@ -510,16 +532,32 @@ const createHolder = ({ kind, inTurn }) => {
         return view;
     };
 
-    // Whether a press outside leaves the card: a typed amount that couldn't be saved stays with its reason.
-    let keepOpen = () => false;
+    // The open item's amount field (useNumericEditor), when it has one.
+    let typed = null;
+    /**
+     * Whether the card can close or move on. A typed amount saves first (its field is left), and one that couldn't be
+     * saved keeps the card open with its reason.
+     */
+    const leave = async () => {
+        const field = typed;
+        if (!field) return true;
+        if (card.contains(document.activeElement)) document.activeElement.blur();
+        // The save starts in a later microtask.
+        await new Promise((resolve) => setTimeout(resolve));
+        await new Promise((resolve) => van.derive(() => field.status.val !== "loading" && resolve()));
+        return field.status.val !== "error";
+    };
     const card = div({ class: "item-card", hidden: true, role: "group", "aria-label": "Slot", tabindex: -1 });
     let side = null; // "up" or "down", kept while the card is open so a shorter view doesn't jump across its slot
     const place = () => {
-        if (open.val < 0 || !card.isConnected) return;
+        if (open.val < 0 || !card.offsetHeight) return;
         // On a phone, adding takes the top of the page's own area, so the phone's keyboard never covers it.
         const sheet = onPhone() && card.classList.contains("is-list");
         card.classList.toggle("is-sheet", sheet);
-        const scroller = node.closest(".tabbed-list__body");
+        // The list scrolls, or the whole page on a short phone.
+        let scroller = node.parentElement;
+        while (scroller.parentElement && !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
+            scroller = scroller.parentElement;
         if (sheet) {
             const page = node.closest(".account-list--tabbed").getBoundingClientRect();
             const under = node.closest(".tab-pane, #pages-tab")?.getBoundingClientRect().top ?? 0;
@@ -532,7 +570,7 @@ const createHolder = ({ kind, inTurn }) => {
         const view = scroller.getBoundingClientRect();
         const box =
             loose.val || !tile?.offsetWidth
-                ? { left: wrap.left, top: view.top, bottom: view.top }
+                ? { left: wrap.left, top: Math.max(view.top, wrap.top), bottom: Math.max(view.top, wrap.top) }
                 : tile.getBoundingClientRect();
         const below = view.bottom - box.bottom - 16;
         const above = box.top - view.top - 16;
@@ -540,7 +578,8 @@ const createHolder = ({ kind, inTurn }) => {
         const options = card.querySelector(".pick-in-place__options");
         const rest = card.offsetHeight - (options?.offsetHeight ?? 0);
         const wants = options?.offsetWidth ? rest + 260 : card.offsetHeight;
-        side ??= loose.val || below >= wants || below >= above ? "down" : "up";
+        if (loose.val || !tile?.offsetWidth) side = "down";
+        side ??= below >= wants || below >= above ? "down" : "up";
         const room = side === "up" ? above : below;
         card.style.setProperty("--list-room", `${Math.round(Math.max(124, Math.min(260, room - rest)))}px`);
         const left = Math.max(0, Math.min(box.left - wrap.left, wrap.width - card.offsetWidth));
@@ -566,7 +605,7 @@ const createHolder = ({ kind, inTurn }) => {
         // Another slot, or closed: the side is picked again.
         if (key.split("|")[0] !== shown.split("|")[0]) side = null;
         shown = key;
-        keepOpen = () => false;
+        typed = null;
         // A button that goes with the view it was in leaves the focus on the card, for a keyboard player's next Tab.
         const focused = card.contains(document.activeElement);
         card.hidden = slot < 0;
@@ -595,8 +634,19 @@ const createHolder = ({ kind, inTurn }) => {
     new ResizeObserver(place).observe(card);
     new ResizeObserver(() => (picture.val = onPhone() ? PHONE_PICTURE : PICTURE)).observe(grid);
     van.derive(() => {
-        searchHits.val;
-        if (open.rawVal >= 0) requestAnimationFrame(() => close());
+        const hits = searchHits.val;
+        requestAnimationFrame(() => {
+            // Tab needs a slot the search shows.
+            if (hits && tiles.length && !hits.has(tiles[tabSlot].node)) {
+                const first = tiles.findIndex((tile) => hits.has(tile.node));
+                if (first >= 0) moveTab(first);
+            }
+            if (open.rawVal < 0) return;
+            // A change made in the card can move its slot in or out of the search too: then the card stays.
+            const { activeElement } = document;
+            if (activeElement?.tagName === "INPUT" && !card.contains(activeElement)) close();
+            else place();
+        });
     });
     // Escape closes the card wherever the focus is; from the card or its slots it goes back to the slot.
     document.addEventListener(
@@ -605,6 +655,8 @@ const createHolder = ({ kind, inTurn }) => {
             if (e.key !== "Escape" || open.val < 0 || !card.getClientRects().length) return;
             e.preventDefault();
             e.stopPropagation();
+            // The typed amount isn't wanted: put back first, or leaving its field would save it.
+            typed?.cancel();
             close(card.contains(document.activeElement) || grid.contains(document.activeElement));
         },
         true
@@ -613,8 +665,7 @@ const createHolder = ({ kind, inTurn }) => {
     document.addEventListener("pointerdown", (e) => {
         if (open.val < 0 || card.contains(e.target) || grid.contains(e.target)) return;
         const slot = open.val;
-        if (card.contains(document.activeElement)) document.activeElement.blur();
-        setTimeout(() => open.val === slot && !keepOpen() && close());
+        void leave().then((left) => left && open.val === slot && close());
     });
 
     const node = div({ class: "item-holder" }, grid, card);
@@ -623,7 +674,7 @@ const createHolder = ({ kind, inTurn }) => {
         node,
         info,
         read,
-        openAt,
+        openAt: async (slot, how) => (await leave()) && openAt(slot, how),
         used: () => mine().filter((tile) => tile.item.val).length,
         firstFree: () => mine().findIndex((tile) => !tile.item.val && tile.state.val === "open"),
         matching: () => tiles.filter((tile) => shownBySearch(tile.node)).length,
@@ -634,7 +685,7 @@ const ItemsPage = () => {
     // Every read and every change takes its turn, so an answer can't come after a newer one, and each change starts
     // from what the one before it left in the game.
     const inTurn = oneAtATime();
-    const { loading, error, run } = useAccountLoad({ label: "Items", busy: inTurn.busy });
+    const { loading, error, run } = useAccountLoad({ label: "Items", busy: inTurn.busy, rereads: true });
     const openTab = van.state("chests");
     // Whose inventory shows, empty before the first read (the one in play). The picker names this one, so it only
     // moves to a picked character once that character's slots are read.
