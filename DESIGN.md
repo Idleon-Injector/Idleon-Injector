@@ -724,7 +724,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
   top.
 - **The 3D Printer shows every character at once, as the game's printer does** (Lumi picked the layout "All
   characters"): a line each, five samples, the two prints, five samples. The same slots without their tiles: the pictures
-  stand on the page with the amount under each, the prints larger and brighter, an empty place is a dot. A press opens
+  stand on the page with the amount under each, the prints larger and brighter, the samples a
+  little darker with a faint line on both sides of the prints (her pick, 2026-12-22), an empty place is a dot. A press opens
   that slot's row under its character (item, amount, Print, and Stop or Clear); Print fills the first empty print, as in
   the game. On a phone a character's line folds to five, two and five.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
