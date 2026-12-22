@@ -64,13 +64,16 @@ function navigateHistory(direction) {
     return commandHistory[historyIndex] || "";
 }
 
+/** Several spaces count as one: the game splits a command at each of them. */
+const tidy = (input) => input.trim().replace(/\s+/g, " ");
+
 /**
  * The commands that match the typed text, in the game's order. One that is typed in full comes first, whatever else
  * matches it; a value typed behind a command that takes one never brings up another command.
  */
 function matching(input, choices) {
     if (!input) return [choices[0]];
-    const text = input.trim().toLowerCase();
+    const text = tidy(input).toLowerCase();
     let command = "";
     for (const { value, needsParam } of choices)
         if (needsParam && value.length >= command.length && text.startsWith(`${value.toLowerCase()} `))
@@ -90,7 +93,7 @@ function matching(input, choices) {
 }
 
 // The keys the cheat line knows besides text. Enquirer's own list has more, for other prompts (Ctrl+N adds a choice,
-// Ctrl+G starts over), and some of them lock the cheat line or change its list unseen.
+// Ctrl+G starts over, Page Down makes the list longer than the window), and some of them lock the cheat line.
 const KEYS = {
     ctrl: {},
     option: {},
@@ -102,8 +105,6 @@ const KEYS = {
         up: "up",
         down: "down",
         tab: "next",
-        pageup: "pageUp",
-        pagedown: "pageDown",
         home: "home",
         end: "end",
         left: "left",
@@ -127,7 +128,8 @@ function followTyping(prompt, stdin) {
         this.asking = this.input.trim() === this.asked?.value;
         this.state.choices = this.asking ? [this.asked] : this.options.suggest(this.input, this.state._choices);
         this.state.limit = undefined;
-        this.index = Math.min(Math.max(this.visible.length - 1, 0), this.index);
+        // An arrow pressed while nothing matched left NaN.
+        this.index = Math.min(Math.max(this.visible.length - 1, 0), this.index || 0);
         return this.render();
     };
     // Enquirer's own puts an older list back when it is done drawing. The board brings its own (stylePrompt).
@@ -311,7 +313,7 @@ async function startCliInterface(context, client, options = {}) {
                     // Nothing typed, so nothing runs.
                     if (!this.input) return new Promise(function () {});
                     const choice = this.focused;
-                    value = choice?.value ?? this.input;
+                    value = choice?.value ?? tidy(this.input);
 
                     // A cheat that takes a value asks for it once: it stands in the line, and a second Enter runs it.
                     if (choice?.needsParam && choice !== this.asked) {

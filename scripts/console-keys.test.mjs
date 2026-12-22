@@ -370,6 +370,8 @@ const LOOKALIKES = [
 for (const [what, keys, expected] of [
     ["an exact command that an earlier one matches too", "unlock portals\r", "unlock portals"],
     ["one with a space behind it", "unlock portals \r", "unlock portals"],
+    ["one with two spaces in it", "unlock  portals\r", "unlock portals"],
+    ["a value with two spaces before it", "drop Copper  1 \r", "drop Copper 1"],
     ["one in other letters", "UNLOCK Portals\r", "unlock portals"],
     ["a command with a value that matches another one", "drop Copper 1\r", "drop Copper 1"],
     ["a value picked from the command's own list", "bags on 1\r", "bags on InvBag1"],
@@ -466,6 +468,29 @@ test("End marks the last match and Home the first, in a long list and a short on
     assert.equal(picked(), "reach 39");
     await press(line, "9\x1b[F");
     assert.equal(picked(), "reach 39");
+});
+
+for (const [name, key] of [
+    ["down", "\x1b[B"],
+    ["up", "\x1b[A"],
+    ["Tab", "\t"],
+    ["End", "\x1b[F"],
+])
+    test(`${name} while nothing matches leaves the next text's first match picked`, async (t) => {
+        const line = await cheatLine(t);
+        await press(line, `zzz${key}`);
+        await press(line, `${"\x7f".repeat(3)}candy`);
+        assert.equal(line.prompt().focused?.value, "wide candy");
+        await press(line, `${"\x7f".repeat(5)}zzz${key}`);
+        line.type(`${"\x7f".repeat(3)}drop\r 5\r`);
+        await until(() => line.ran.length, "it runs");
+        assert.deepEqual(line.ran, ["drop 5"]);
+    });
+
+test("Page Up and Page Down leave the list as it is, so the cheat line stays in the window", async (t) => {
+    const line = await cheatLine(t, { choices: MANY, rows: 20 });
+    const { text } = (await press(line, "reach")).screen;
+    for (const key of ["\x1b[6~", "\x1b[5~"]) assert.equal((await press(line, key.repeat(14))).screen.text, text);
 });
 
 test("an emoji goes with one Backspace, and the arrows step over it whole", async (t) => {
