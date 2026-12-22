@@ -71,6 +71,56 @@ const buildTabNav = ({
     return { nav, buttons };
 };
 
+/**
+ * A row of tabs that slides where it is wider than its page (a phone, tabbed-list.css): a fade at each edge that cuts
+ * tabs off, and the open tab brought to the middle, at once when the list first shows. Returns `reveal(glide)`, for when
+ * another tab opens.
+ */
+const slideTabs = (nav, openTab) => {
+    const markCuts = () => {
+        const slides = nav.scrollWidth > nav.clientWidth + 2;
+        nav.classList.toggle("is-cut-start", slides && nav.scrollLeft > 2);
+        nav.classList.toggle("is-cut-end", slides && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+    };
+    const reveal = (glide) => {
+        const tab = openTab();
+        if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first size brings it in
+        const left = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+        const glides = glide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        nav.scrollTo({ left: Math.max(0, left), behavior: glides ? "smooth" : "auto" });
+    };
+    nav.addEventListener("scroll", markCuts, { passive: true });
+    // The row and each tab: a label can change its width (a count while searching).
+    let laidOut = false;
+    const resized = new ResizeObserver(() => {
+        markCuts();
+        if (laidOut || !nav.offsetWidth) return;
+        laidOut = true;
+        reveal(false);
+    });
+    [nav, ...nav.childNodes].forEach((node) => resized.observe(node));
+    return reveal;
+};
+
+/** A page's tabs where they don't stand on a list (the Map's worlds): TabbedList's row, sliding and all. */
+export const SlidingTabs = ({ tabs, activeId, label }) => {
+    const { nav, buttons } = buildTabNav({
+        tabs,
+        activeId,
+        label,
+        navClass: "tabbed-list__tabs",
+        buttonClass: "tabbed-list__tab",
+    });
+    const reveal = slideTabs(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
+    let first = true;
+    van.derive(() => {
+        void activeId.val;
+        if (first) return (first = false);
+        requestAnimationFrame(() => reveal(true));
+    });
+    return nav;
+};
+
 // The tab each tabbed list was left on, by its name: a page opened again comes back on that tab.
 const pickedTabs = new Map();
 let listCount = 0;
@@ -275,30 +325,7 @@ export const TabbedList = ({
         );
     }
 
-    // A row of tabs that slides (a phone, tabbed-list.css): a fade at each edge that cuts tabs off, and the open tab
-    // brought to the middle, at once when the list first shows and gliding when another one opens.
-    const markCuts = () => {
-        const slides = nav.scrollWidth > nav.clientWidth + 2;
-        nav.classList.toggle("is-cut-start", slides && nav.scrollLeft > 2);
-        nav.classList.toggle("is-cut-end", slides && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
-    };
-    const reveal = (glide) => {
-        const tab = buttons[tabs.findIndex((t) => t.id === activeId.val)];
-        if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first size brings it in
-        const left = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
-        const glides = glide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        nav.scrollTo({ left: Math.max(0, left), behavior: glides ? "smooth" : "auto" });
-    };
-    nav.addEventListener("scroll", markCuts, { passive: true });
-    // The row and each tab: a label can change its width (a count while searching).
-    let laidOut = false;
-    const resized = new ResizeObserver(() => {
-        markCuts();
-        if (laidOut || !nav.offsetWidth) return;
-        laidOut = true;
-        reveal(false);
-    });
-    [nav, ...buttons].forEach((node) => resized.observe(node));
+    const reveal = slideTabs(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
 
     // A tab's lines, for its Set all: the rows in its pane.
     const linesOf = (id) => setAllLines(body.childNodes[tabs.findIndex((tab) => tab.id === id)]);

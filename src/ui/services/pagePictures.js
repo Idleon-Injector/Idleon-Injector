@@ -149,6 +149,8 @@ const PICTURES = {
     "The Button": { town: "ButtonG", light: "#b4d651" },
     "Sushi Station": { page: "Sushi29", light: "#d69b51" },
     Player: { page: "ClassIcons2", light: "#519dd6" },
+    // The whole portal with its arms, where World 1 is only its oval.
+    Map: { town: "green", light: "#74c95a", whole: true },
     "Upgrade Vault": { page: "VaultBut", light: "#d69951", ...COINS },
     Cards: { card: "A0", light: "#62d155", box: [1, 1, 27, 35] },
     Bundles: { item: "Quest91", light: "#d69d51" },
@@ -315,7 +317,7 @@ const cutPortal = () => {
     largestPart(pixels);
     for (let at = 3; at < pixels.data.length; at += 4) pixels.data[at] = pixels.data[at] > 127 ? 255 : 0;
     pen.putImageData(pixels, 0, 0);
-    stencil = trimmed(canvas).canvas;
+    stencil = trimmed(canvas)?.canvas ?? null; // null for a blank picture
     return stencil;
 };
 

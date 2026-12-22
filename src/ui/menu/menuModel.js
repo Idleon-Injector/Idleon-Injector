@@ -30,6 +30,7 @@ export const WORLDS = [
         folder: "account",
         systems: [
             "Player",
+            "Map",
             "Upgrade Vault",
             "Cards",
             "Bundles",

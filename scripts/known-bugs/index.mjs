@@ -387,6 +387,9 @@ export async function loadUi(router) {
         getAttribute(name) {
             return this.attributes[name] ?? null;
         }
+        hasAttribute(name) {
+            return name in this.attributes;
+        }
         removeAttribute(name) {
             delete this.attributes[name];
         }

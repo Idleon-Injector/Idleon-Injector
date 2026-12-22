@@ -93,12 +93,17 @@ function placeOpen(places, place, name) {
 }
 const stays = ({ id, door, ways }) => (door && !(id in FOLLOWS)) || ways.some(({ need }) => !need);
 
-/** The kills Death Note loses when this portal is locked: it reads a monster's from portal 0 of the first map it's on. */
-function clearedBy(name, { map, portal, need }) {
+/** The monster whose Death Note kills this portal counts, or null: portal 0 of the first map the monster is on. */
+function notedBy({ map, portal }) {
     const monster = cList.MapAFKtarget[map];
-    const left = leftAt(name, { map, portal });
-    if (portal !== 0 || left >= 1 || cList.MapAFKtarget.indexOf(monster) !== map) return 0;
-    return cList.DeathNoteMobs.some((mobs) => mobs.includes(monster)) ? need - Math.ceil(left) : 0;
+    const counts = portal === 0 && cList.MapAFKtarget.indexOf(monster) === map;
+    return counts && cList.DeathNoteMobs.some((mobs) => mobs.includes(monster)) ? monster : null;
+}
+
+/** The kills Death Note loses when this portal is locked. */
+function clearedBy(name, portal) {
+    const left = leftAt(name, portal);
+    return left < 1 && notedBy(portal) ? portal.need - Math.ceil(left) : 0;
 }
 
 // On a mine or fishing map a portal's number is the skill level it asks for: Lv0's place of the skill.
@@ -158,7 +163,8 @@ function checkWorld(world) {
  * `at`: where its dot is on the game's map, or null when it has none. `always`: nothing locks it. `follows`: the place
  * it opens and locks with, or null. `portal`: false for a place on the map no portal leads to (a colosseum, a boss's
  * room), which nothing here opens. `skill`: its portal asks for this skill's level, not kills, or null. `many`: how many
- * characters have to have it open before the game lets any of them in, and have, or null. For each character: `open`;
+ * characters have to have it open before the game lets any of them in, and have, or null. `clearsOf`: the names of the
+ * monsters whose Death Note kills a lock clears (they're on the maps before it). For each character: `open`;
  * `left`, what its nearest portal still asks for; `clears`, the Death Note kills a lock takes; `way`, the locked places
  * before it on the shortest way from the first town; `returns`, the game opens it again after a lock (see comesBack).
  * `rerun` and `form` are about the character in play (see inRerun and ownPortals). `undo`: what undoPlaces puts back.
@@ -204,6 +210,10 @@ export function mapPlaces(world) {
             follows: FOLLOWS[id] ?? null,
             skill: (entrances[0] && skillOf(entrances[0])?.[0]) ?? null,
             many: (entrances[0] && manyOf(entrances[0])) ?? null,
+            clearsOf: place.ways
+                .map(notedBy)
+                .filter(Boolean)
+                .map((monster) => plain(gga.MonsterDefinitionsGET.h[monster].h.Name)),
             characters: Object.fromEntries(names.map((name) => [name, forEach(name)])),
         };
     });

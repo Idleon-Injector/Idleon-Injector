@@ -76,6 +76,9 @@ const pictureNames = (src, list) => {
     return [...text.matchAll(/"([^"]*)"/g)].flatMap((m) => m[1].split(" ")).filter(Boolean);
 };
 const pageFiles = (src) => [...pictureNames(src, "PAGE_FILES"), ...pictureNames(src, "BACKGROUNDS")];
+const placeNames = (src) =>
+    [...src("src/ui/components/views/account/placeNames.js").matchAll(/"([^"]{2,})"/g)].map((m) => m[1]);
+
 export const ASSUMPTIONS = [
     {
         where: "src/cheats/core/saveCopy.js (SAVE_KEYS)",
@@ -141,6 +144,15 @@ export const ASSUMPTIONS = [
             const text = src("src/cheats/helpers/mapPlaces.js").match(/TOWN_OPENS = \{([^}]*)\}/)[1];
             return sorted([...text.matchAll(/(\d+): /g)].map((m) => m[1]));
         },
+    },
+    {
+        where: "src/ui/components/views/account/placeNames.js (PLACE_NAMES)",
+        what: "places the menu's search knows by name (cList.MapDispName)",
+        actual: (game, src) => {
+            const names = new Set(readList(game, "MapDispName").map((name) => String(name).replace(/_/g, " ")));
+            return placeNames(src).filter((name) => names.has(name));
+        },
+        expected: (src) => placeNames(src),
     },
     {
         where: "src/ui/pages/world-7/menagerie/menagerie.js",

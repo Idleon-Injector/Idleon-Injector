@@ -130,9 +130,9 @@ export async function createFakeGame(fixture = fakeGameData()) {
                 state.cheatState.w1.companion = Boolean(fixture.cheatStates?.w1?.companion);
                 return runCheat(action, {});
             }
-            // A gift code runs the real command: its rewards are writes to the fake game's lists. So do the bags and
-            // chests Storage switches.
-            if (/^(giftcode|bags|chests) /.test(action)) return runCheat(action, {});
+            // A gift code runs the real command: its rewards are writes to the fake game's lists. So do the bags,
+            // chests and places the pages switch.
+            if (/^(giftcode|bags|chests|map) /.test(action)) return runCheat(action, {});
             // Un-buy a pack as the game does: its received mark goes (the game also tidies the slots it gave).
             if (action.startsWith("unbuy ")) {
                 const code = action.slice("unbuy ".length);
