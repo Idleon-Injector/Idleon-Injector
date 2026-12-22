@@ -60,7 +60,8 @@ export function keychainRoll(item, primaryStat) {
 
 /**
  * The plan for one loadout on the character in play: `writes` ({ path, value } in the order the page saves them),
- * the preview's `sections`, and `notes` on the picks that aren't available. `parts` says which parts it changes (see
+ * the preview's `sections` (each item's name, and in `pictures` what its picture goes by: an item id, a prayer or chip
+ * number, a card's; "" for none), and `notes` on the picks that aren't available. `parts` says which parts it changes (see
  * WARDROBE_PARTS; one left out or false is kept as worn, and its section says so with `kept`).
  */
 export function planWardrobe(
@@ -132,6 +133,7 @@ export function planWardrobe(
             return;
         }
         const rows = [];
+        const pictures = items.map(() => "");
         items.forEach((id, slot) => {
             if (group === 0 && [8, 10, 12, 14].includes(slot) && id !== "Keep")
                 throw new Error("Protected cosmetic slot in loadout.");
@@ -222,6 +224,7 @@ export function planWardrobe(
                         ? "No eligible tool at your current skill level"
                         : "Empty"
                     : clean(definition(id).displayName);
+            if (id !== "Blank") pictures[slot] = id;
             // An item already in its slot stays as it is, rolls and all: only a different one is rebuilt. A masterclass
             // item is rebuilt too, to the best roll the account drops; it is written only if its roll is below that.
             if (a.EquipmentOrder[group][slot] === id && !(group === 0 && specialRolls[id])) {
@@ -242,7 +245,7 @@ export function planWardrobe(
             put(`EquipmentQuantity[${group}][${slot}]`, quantity);
             rows.push(row);
         });
-        sections.push({ title: names[group], part: groupParts[group], items: rows });
+        sections.push({ title: names[group], part: groupParts[group], items: rows, pictures });
     });
     const gear = planPerfectEquipment(generated, definitions, lists, craftingBonus, 0, specialRolls, world);
     for (const { group, slot, stats } of gear.equipment) {
@@ -297,6 +300,7 @@ export function planWardrobe(
             title: withCheat ? "Prayers · prayer cheat on" : "Prayers",
             part: "prayers",
             items: activePrayers.map((id) => (id < 0 ? "Empty" : clean(lists.PrayerInfo[id][0]))),
+            pictures: activePrayers.map((id) => (id < 0 ? "" : String(id))),
         });
     }
     const chipThresholds = [5, 10, 15, 25, 35, 50, 75];
@@ -345,12 +349,13 @@ export function planWardrobe(
                   title: "Lab chips",
                   part: "chips",
                   items: chips.map((id) => (id === -1 ? "Empty" : clean(lists.ChipDesc[id][0]))),
+                  pictures: chips.map((id) => (id === -1 ? "" : String(id))),
               }
             : { title: "Lab chips", part: "chips", kept: true, items: [] }
     );
     if (!changing("cards")) sections.push({ title: "Cards", part: "cards", kept: true, items: [] });
     else {
-        const knownCards = new Set(lists.CardStuff.flat().map((row) => row[0]));
+        const knownCards = new Map(lists.CardStuff.flat().map((row) => [row[0], row[1]]));
         const cards = a.Cards[2].slice(),
             retained = [];
         const cardSlots = Math.min(8, 4 + Number(a.GemItemsPurchased[63]));
@@ -401,11 +406,13 @@ export function planWardrobe(
             part: "cards",
             set: preset.cardSetName || (preset.cardSet === -1 ? "None" : "Saved set"),
             items: cards.slice(0, 8).map((id) => (id === "B" ? "Empty" : clean(a.MonsterDefinitionsGET.h[id].h.Name))),
+            pictures: cards.slice(0, 8).map((id) => (id === "B" ? "" : String(knownCards.get(id) ?? ""))),
         });
     }
     if (!changing("obols"))
         sections.push({ title: "Personal & family obols · unlocked slots", part: "obols", kept: true, items: [] });
     else {
+        const obols = preset.obolSlots ? preset.obolSlots.flat() : Object.values(preset.obols);
         for (let group = 0; group < 2; group++) {
             if (preset.obolSlots && preset.obolSlots[group].length !== a.ObolEquippedOrder[group].length)
                 throw new Error("Saved obol layout does not match this character.");
@@ -439,9 +446,10 @@ export function planWardrobe(
                       )
                   )
                 : Object.keys(preset.obols).map((shape) => shape + " obol"),
-            items: (preset.obolSlots ? preset.obolSlots.flat() : Object.values(preset.obols)).map((id) =>
+            items: obols.map((id) =>
                 id === "Keep" ? "Keep" : id === "Blank" ? "Empty" : clean(definition(id).displayName)
             ),
+            pictures: obols.map((id) => (id === "Keep" || id === "Blank" ? "" : id)),
         });
     }
     // Only what differs from the game is written: a loadout that matches what's worn writes nothing.
