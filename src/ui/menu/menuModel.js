@@ -263,7 +263,9 @@ export const pageFolder = (page) => `${findWorld(page.world).folder}/${slugify(p
  * @param {{id: string, label: string, keywords?: string[]}[]} [page.tabs] - the page's own tabs (Gaming's Garden,
  *   Imports, ...): search finds each by its name and words and opens the page on it
  * @param {() => Array|Promise<Array>} [page.lines] - the page's own lines as [name, bonus, tab] (a stamp, a vial), read
- *   from the game: search finds each and opens the page on it (services/pageLines.js)
+ *   from the game: search finds each and opens the page on it (pageLines.js)
+ * @param {boolean} [page.linesChange] - they are the character's in play or grow as the player unlocks more, so they are
+ *   read again each time the search opens
  * @param {Function} page.component - VanJS component that renders the page
  */
 export const definePage = (page) => {

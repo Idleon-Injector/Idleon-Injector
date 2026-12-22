@@ -262,6 +262,7 @@ export const MenuSearch = () => {
     const close = () => {
         open.val = false;
         onlyPage.val = false;
+        unopened.val = false;
         query.val = "";
         if (isIn(document.activeElement)) document.activeElement.blur();
     };
@@ -308,7 +309,8 @@ export const MenuSearch = () => {
     });
 
     /* ---- The list ---- */
-    // Drawn by hand after each change, outside any binding, so a cheat's own states never redraw it.
+    // Drawn by hand after each change, so a cheat's own states never redraw it. Each line is a binding of its own, so
+    // what it listens to goes with it.
     let answers = [];
     let rows = [];
     let shown = FIRST;
@@ -345,16 +347,18 @@ export const MenuSearch = () => {
             (answer.row ? Cheat : Place)(answer)
         );
 
+    const unopened = van.state(false);
     const AskDiscord = (kind) =>
         a(
             {
                 class: kind,
                 href: ASK_LUMBOT_URL,
                 target: "_blank",
-                onclick: (e) => {
+                onclick: async (e) => {
                     if (!IS_ELECTRON) return;
                     e.preventDefault();
-                    store.openExternalUrl(ASK_LUMBOT_URL);
+                    unopened.val = false;
+                    unopened.val = Boolean(await store.openExternalUrl(ASK_LUMBOT_URL));
                 },
             },
             "Ask on Discord"
@@ -399,13 +403,17 @@ export const MenuSearch = () => {
         AskDiscord("answers__help"),
         OpenSupport("answers__help")
     );
-    const panel = div({ class: "answers", hidden: () => !open.val }, scroller, foot);
+    const failed = p({ class: "answers__failed", role: "alert" }, () =>
+        unopened.val ? "Couldn't open Discord. Try again." : ""
+    );
+    const panel = div({ class: "answers", hidden: () => !open.val }, scroller, foot, failed);
 
     /** Puts the answers' lines in the list; the ones that stand there stay. */
     const fill = () => {
-        const added = answers.slice(rows.length, shown).map((answer, i) => Answer(answer, rows.length + i));
-        rows.push(...added);
-        grid.append(...added);
+        for (const answer of answers.slice(rows.length, shown)) {
+            const i = rows.length;
+            van.add(grid, () => (rows[i] = Answer(answer, i)));
+        }
         more.hidden = answers.length <= shown;
     };
     const draw = (typed = words.rawVal.trim(), found = answersFor(typed)) => {
@@ -461,7 +469,7 @@ export const MenuSearch = () => {
     };
     /** The answers for what is typed now, not for the words before the pause. */
     const catchUp = () => {
-        if (words.rawVal === query.rawVal) return;
+        if (words.rawVal === query.rawVal && drawnFor === query.rawVal.trim()) return;
         clearTimeout(pause);
         words.val = query.rawVal;
         if (canSearch(query.rawVal.trim())) draw();
@@ -505,11 +513,6 @@ export const MenuSearch = () => {
             if (!onlyPage.rawVal) show();
         },
         onkeydown,
-    });
-    // In a cheat's field Enter does what its switch or Run would.
-    grid.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || e.repeat || !e.target.matches("input[type=text]")) return;
-        e.target.closest(".answer").querySelector('[role="switch"], .system-cheats__run')?.click();
     });
 
     const wrapper = div(

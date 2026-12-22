@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { beforeEach, test } from "node:test";
-import { holdsControls, importRepo, loadUi, turns } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, turns, until } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -180,6 +180,47 @@ test("an item's name is picked already: only the amount is asked for", async () 
     assert.ok(line("Stop Copper Ore dropping"), "what nomore does, in words");
 });
 
+test("Enter in the field of a cheat that is on sets the new value; without one it turns the cheat off", async () => {
+    await type("drop rate");
+    const row = answers()[0];
+    const field = row.querySelector(".system-cheats__value");
+    field.matches = (selector) => selector === "input[type=text]";
+    let clicks = 0;
+    switchOf(row).click = () => clicks++;
+    const enter = (more) =>
+        row.querySelector(".system-cheats__controls").listeners.keydown({
+            key: "Enter",
+            target: field,
+            currentTarget: row.querySelector(".system-cheats__controls"),
+            preventDefault() {},
+            ...more,
+        });
+    field.value = "5";
+    enter();
+    assert.equal(clicks, 1, "off: its switch turns it on with the value");
+    store.data.activeCheatStates = { multiply: { drop: true } };
+    await settle();
+    enter({ repeat: true });
+    await enter();
+    assert.deepEqual(ran, ["multiply drop 5"]);
+    assert.equal(clicks, 1);
+    assert.equal(answers()[0], row, "the line stays as it is");
+    field.value = "";
+    enter();
+    assert.equal(clicks, 2);
+    store.data.activeCheatStates = {};
+    await settle();
+});
+
+test("a key still held doesn't press the Run it moved to", async () => {
+    await type("copper ore");
+    const controls = line("Stop Copper Ore dropping").querySelector(".system-cheats__controls");
+    let stopped = 0;
+    const held = { key: "Enter", repeat: true, target: controls.querySelector("button"), currentTarget: controls };
+    controls.listeners.keydown({ ...held, preventDefault: () => stopped++ });
+    assert.equal(stopped, 1);
+});
+
 test("a dangerous cheat's Run is not pressed by one Enter", async () => {
     await type("wipe inv");
     await key("Enter");
@@ -223,6 +264,20 @@ test("Enter before the pause answers the words typed now", async () => {
     assert.equal(store.app.menuPage, "w1.statues");
 });
 
+test("Enter between the pause and the list answers the words typed too", async () => {
+    await type("drop rate");
+    field.value = "statues";
+    field.listeners.input({ target: field });
+    // The pause starts with VanJS's next update. Once it is over its timer runs first, the list's after this one.
+    const tick = () => new Promise((resolve) => setTimeout(resolve));
+    await tick();
+    const over = performance.now() + MENU_WAIT_MS + 5;
+    while (performance.now() < over);
+    await tick();
+    await key("Enter");
+    assert.equal(store.app.menuPage, "w1.statues");
+});
+
 test("nothing found says so, with the ways to ask", async () => {
     await type("zzqx");
     assert.match(text(panel), /Nothing found for "zzqx"\..*Ask on Discord.*Open Support/);
@@ -237,4 +292,36 @@ test("a press or focus outside the search closes it; one inside doesn't", () => 
     assert.ok(open.val);
     at("pointerdown", globalThis.document.body);
     assert.equal(open.val, false);
+});
+
+test("what a search found takes the focus, unless the player moved it on while the page loaded", async () => {
+    const { revealFound } = await importRepo("src/ui/utils/index.js");
+    let focused = 0;
+    let there = false;
+    const found = {
+        offsetParent: {},
+        classList: { add() {}, remove() {} },
+        scrollIntoView() {},
+        addEventListener() {},
+        matches: () => true,
+        focus: () => focused++,
+    };
+    const look = async () => {
+        there = false;
+        let seen = false;
+        revealFound(() => there && (seen = true) && found, true);
+        return async () => {
+            there = true;
+            await until(() => seen, "it to be found");
+            await settle();
+        };
+    };
+    await (
+        await look()
+    )();
+    assert.equal(focused, 1);
+    const appears = await look();
+    globalThis.document.activeElement = field;
+    await appears();
+    assert.equal(focused, 1);
 });

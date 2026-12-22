@@ -377,14 +377,18 @@ const store = {
      * `{ view: "CONFIG" or "RAW", setting }` shows that setting there; `focus` (picked by keyboard) also focuses the row or the setting's field. It never runs the cheat.
      */
     openMenu: (target) => {
-        appState.menuOpens++;
+        const opens = ++appState.menuOpens;
         // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
         const { page, tab, pick, part, bonus } = target;
         tabRequest.val = tab ? { page, tab, pick } : null;
-        // A line the game names waits for its page to read the game.
-        if (part && bonus !== undefined)
-            revealFound(() => findPart(page, part, { bonus, tab }), Boolean(target.focus), LINE_TRIES);
-        else if (part) revealFound(() => findPart(page, part), Boolean(target.focus));
+        // A line the game names waits for its page to read the game, and is let go once another place opens.
+        const line = bonus === undefined ? null : { bonus, tab };
+        if (part)
+            revealFound(
+                () => (opens === appState.menuOpens ? findPart(page, part, line) : null),
+                Boolean(target.focus),
+                line ? LINE_TRIES : undefined
+            );
         // A cheat's row: its page's cheats panel (SystemCheats) or the Cheats page shows it, or its `setting`.
         if (target.cheat)
             appState.cheatFocus = {

@@ -235,6 +235,16 @@
 .answers__foot[hidden] {
     display: none;
 }
+.answers__failed {
+    flex: none;
+    margin: 0;
+    padding: 0 22px 14px;
+    font-size: 0.8125rem;
+    color: var(--c-danger);
+}
+.answers__failed:empty {
+    display: none;
+}
 
 @media (hover: none) {
     .answer__go {

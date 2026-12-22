@@ -1,8 +1,8 @@
 /**
  * The single lines inside the pages (a stamp, a vial, a vault upgrade), for the menu's search. The game names them, so
  * each page with `lines` (definePage) reads its own from the game: once while the menu is open, page by page in the
- * browser's idle moments. A page that can't be read yet (no character in play) is asked again the next time the search
- * opens.
+ * browser's idle moments. A page that can't be read yet (no character in play), or whose lines change (`linesChange`),
+ * is asked again the next time the search opens.
  */
 
 import van from "../vendor/van-1.6.0.js";
@@ -12,7 +12,7 @@ import { menuSearchEntries, menuTree } from "./pageRegistry.js";
 
 /** The lines read so far, as search entries. */
 const lineEntries = van.state([]);
-const read = new Set();
+const read = new Map(); // each page's, by its id
 let reading = false;
 
 /** Everything the menu's search finds that isn't a cheat or an account option: the pages and what stands on them. */
@@ -44,20 +44,21 @@ export const linesToEntries = (lines, { world, system, page }) => {
 export const readLines = async () => {
     if (reading || !menuTree.rawVal) return;
     reading = true;
-    const found = [];
+    let isNew = false;
     for (const world of menuTree.rawVal)
         for (const system of world.systems)
             for (const page of system.pages) {
-                if (!page.lines || read.has(page.id)) continue;
+                if (!page.lines || (read.has(page.id) && !page.linesChange)) continue;
                 await new Promise(idle);
                 try {
                     const entries = linesToEntries(await page.lines(), { world, system, page });
-                    if (entries.length) read.add(page.id);
-                    found.push(...entries);
+                    if (!entries.length || JSON.stringify(entries) === JSON.stringify(read.get(page.id))) continue;
+                    read.set(page.id, entries);
+                    isNew = true;
                 } catch (error) {
                     console.warn(`The search can't find the lines of ${page.id} yet: ${error.message}`);
                 }
             }
     reading = false;
-    if (found.length) lineEntries.val = [...lineEntries.rawVal, ...found];
+    if (isNew) lineEntries.val = [...read.values()].flat();
 };

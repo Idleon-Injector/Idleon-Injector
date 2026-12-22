@@ -370,13 +370,16 @@ const TaskBoardTab = () => {
         panelClass: "character-picker__list",
     });
     pick.panel.tabIndex = -1;
-    // A task found by the menu's search: its world, with its tab. The rows are built outside the derive, which would
-    // follow what they read.
+    // A task found by the menu's search: its world, with its tab, read again like a picked one once the page has read.
+    // The rows are built outside the derive, which would follow what they read.
     van.derive(() => {
         const asked = tabRequest.val;
         if (asked?.page !== "account.taskboard" || !asked.pick) return;
         world.val = asked.pick;
-        void Promise.resolve().then(show);
+        void Promise.resolve().then(() => {
+            show();
+            if (read.rawVal) void load();
+        });
     });
     const worldPicker = div(
         {

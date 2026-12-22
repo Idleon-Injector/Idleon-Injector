@@ -62,8 +62,8 @@ export const PageBar = ({ bar, panel }, close) => {
         lead,
         tail,
         bar,
-        close,
-        panel
+        panel, // before Close, so Tab goes from the field to its answers
+        close
     );
 
     // The header whose parts are on the bar. They are the page's own nodes, so what they show and do stays the page's.

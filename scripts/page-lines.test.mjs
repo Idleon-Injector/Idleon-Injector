@@ -108,6 +108,29 @@ test("the lines are read once, a page the game couldn't answer again, and stand 
     console.warn = warn;
 });
 
+test("lines that change are read again each time, in place of the ones before", async () => {
+    let talents = ["Fist of Rage"];
+    const page = {
+        id: "w3.library",
+        world: 3,
+        system: "Library",
+        description: "x",
+        lines: () => talents.map((name) => [name]),
+        linesChange: true,
+    };
+    menuTree.val = buildMenuTree([page]);
+    const found = () =>
+        placeEntries.val.filter(({ target }) => target.page === "w3.library" && target.part).map(({ label }) => label);
+    await readLines();
+    assert.deepEqual(found(), ["Fist of Rage"]);
+    const before = placeEntries.val;
+    await readLines();
+    assert.equal(placeEntries.val, before, "the same lines leave the list as it is");
+    talents = ["Mana Overdrive", "Power Overwhelming"];
+    await readLines();
+    assert.deepEqual(found(), talents);
+});
+
 test("with every line in it, the search still finds what players look for", async () => {
     const tree = buildMenuTree(pages);
     const menu = await wholeMenu();

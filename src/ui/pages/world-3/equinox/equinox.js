@@ -420,5 +420,6 @@ export default definePage({
     // The penguins were a limited gem shop item, so search finds them by the shop's words too.
     keywords: ["Dream", "Clouds", "Pingy", "Pengy", "Penguin", "Penguins", "Limited", "Gem shop", "FOMO"],
     lines,
+    linesChange: true,
     component: EquinoxTab,
 });

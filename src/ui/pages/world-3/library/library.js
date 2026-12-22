@@ -385,5 +385,6 @@ export default definePage({
     description: "Talent max levels for the character you are playing.",
     keywords: ["Talents"],
     lines,
+    linesChange: true,
     component: LibraryTab,
 });

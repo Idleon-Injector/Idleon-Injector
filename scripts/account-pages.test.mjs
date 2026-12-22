@@ -1312,3 +1312,16 @@ test("task board: picking a world shows that world's tasks, achievements and mer
     assert.equal(gga.Tasks[1][2][0], next, "the third world's task saved");
     gga.Tasks[1][2][0] = before;
 });
+
+test("task board: a task found by the search shows what the game holds, not what was read before", async () => {
+    const root = await openPage("src/ui/pages/account/task-board/tasks.js");
+    const { tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
+    const before = gga.Tasks[1][0][0];
+    const saved = before === 3 ? 1 : 3;
+    gga.Tasks[1][0][0] = saved;
+    tabRequest.val = { page: "account.taskboard", tab: "tasks", pick: "0" };
+    const field = () => elements(byClass(root, "account-row")[0]).find((node) => node.nodeName === "input");
+    await until(() => Number(field().attributes.value) === saved, "the row to show what the game holds");
+    tabRequest.val = null;
+    gga.Tasks[1][0][0] = before;
+});

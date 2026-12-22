@@ -264,6 +264,17 @@ export const CheatRow = (
             },
         });
 
+    // An answer's Enter: a key still held presses nothing, and in its field Enter does what its switch or Run would. On a
+    // cheat that is on it sets the new value.
+    const enter = (e) => {
+        if (e.key !== "Enter") return;
+        if (e.repeat) return e.preventDefault();
+        if (!e.target.matches("input[type=text]")) return;
+        if (kind.rawVal === "toggle" && value() && store.isCheatOn(cheat.cheat))
+            return run({ currentTarget: e.target });
+        e.currentTarget.querySelector('[role="switch"], .system-cheats__run')?.click();
+    };
+
     // Whether its strength can be set: a row with none has no arrow.
     const opens = hasStrength(cheat.cheat);
     const ready = van.derive(() => Boolean(config.val));
@@ -306,7 +317,7 @@ export const CheatRow = (
         // Rebuilt only when the kind is first known, so a switch keeps its state as cheats turn on and off.
         controls: () =>
             div(
-                { class: "system-cheats__controls" },
+                { class: "system-cheats__controls", onkeydown: answer && enter },
                 field,
                 fields?.element,
                 kind.val === "toggle"
