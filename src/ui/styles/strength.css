@@ -46,7 +46,7 @@
     width: auto;
     background: none;
 }
-.strength__row .number-input-wrapper.number-input-wrapper::after {
+.account-row.strength__row .number-input-wrapper.number-input-wrapper::after {
     content: none;
 }
 .strength__row .number-input-wrapper > .number-input-btn {
@@ -70,6 +70,7 @@
     color: var(--c-accent);
 }
 .strength__row .number-input-wrapper:focus-within input {
+    border-radius: 0;
     box-shadow: inset 0 -1.5px 0 var(--c-accent);
 }
 
@@ -126,13 +127,6 @@
 }
 .strength__row .strength__reset.is-off {
     display: none;
-}
-/* A changed value shows its way back at rest, too. */
-@media (hover: hover) {
-    .strength__row.is-changed:not(:hover):not(:focus-within) .number-input-wrapper ~ .strength__reset.account-btn {
-        opacity: 1;
-        color: var(--c-text-muted);
-    }
 }
 /* A save that worked is said by the value itself; screen readers hear it. Only a failure takes room, before the value. */
 .strength__row:not(.account-row--error) .save-state {
@@ -219,7 +213,8 @@
     min-height: 30px;
     padding: 0 var(--row-pad) 14px 0;
 }
-.strength-pane__head .state-switch:not(.is-failed) .state-switch__words {
+.strength-pane__head .state-switch:not(.is-failed) .state-switch__words,
+.strength__row .state-switch:not(.is-failed) .state-switch__words {
     display: none;
 }
 /* "‹ Gaming boosts": the way back, by the cheat's name. */
@@ -270,8 +265,37 @@
     flex-direction: column;
     max-width: none;
     margin: 0;
-    padding: 14px var(--page-pad) 0;
-    background: var(--c-void);
+    padding: 14px 0 0;
+    background: none;
+    visibility: visible;
+}
+[data-behind-cheat] {
+    visibility: hidden;
+}
+
+/* A touch screen has no pointing at: a tap on the value brings up what changes it. */
+@media (hover: none) {
+    .strength__row:not(:focus-within) .number-input-btn,
+    .strength__row:not(:focus-within) .strength__free,
+    .strength__row:not(:focus-within) .strength__reset,
+    .strength__row.can-free .number-input-btn {
+        display: none;
+    }
+    .account-row.strength__row {
+        min-height: 52px;
+    }
+}
+@media (max-width: 600px) {
+    .account-row.strength__row.strength__row--value,
+    .account-row.strength__row.strength__row--switch {
+        flex-wrap: nowrap;
+    }
+    .account-row.strength__row.strength__row--value > .account-row__info {
+        flex: 1 1 0;
+    }
+    .account-row.strength__row--value .number-input-wrapper.number-input-wrapper:not(.settings-row__text) {
+        width: auto;
+    }
 }
 
 /* Little room: − and + take theirs from the name's end, only while they are wanted. */

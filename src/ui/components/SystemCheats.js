@@ -435,6 +435,8 @@ export const SystemCheats = (page, content) => {
     // the line of the bar that holds the page's title, and stands still while the list scrolls.
     // Placed again when the window or the page's width changes.
     const watcher = new ResizeObserver(() => place());
+    // Open where the cheats fold, it stands in the page's place: the page behind it isn't seen, pressed or tabbed into.
+    van.derive(() => content.toggleAttribute("data-behind-cheat", !side.val && Boolean(openId.val)));
     const place = () => {
         const box = content.parentElement;
         const header = content.querySelector(".account-tab-header");

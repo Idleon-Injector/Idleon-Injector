@@ -105,6 +105,7 @@ export const Strength = ({ command, config }) => {
         const row = EditableNumberRow({
             valueState,
             inputMode: "float",
+            more: false,
             adjustInput: (raw, delta) => stepRaw(meaning, readRaw(meaning, String(raw)) ?? valueState.val, delta),
             normalize: (raw) => {
                 const typed = readRaw(meaning, String(raw));

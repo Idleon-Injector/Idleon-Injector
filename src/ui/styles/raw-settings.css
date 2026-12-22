@@ -10,10 +10,10 @@
     flex-direction: row;
     gap: 48px;
 }
-.raw > .raw-list.raw-list {
+.tabbed-list.no-tabs.raw > .raw-list.raw-list {
     flex: 1 1 0;
     min-width: 0;
-    padding: 4px 0 64px;
+    padding: 14px 0 64px;
 }
 /* 450 rows: only those near the window are laid out. */
 .raw-group {
@@ -89,18 +89,11 @@
 .raw-row.is-changed .raw-row__value {
     color: var(--c-accent);
 }
-/* "=>" stays two characters: the code font would draw it as one arrow. */
-.raw-row__value,
-.raw-editor__code,
-.raw-editor__default code {
-    font-variant-ligatures: none;
-}
-
 .raw-editor {
     flex: 0 0 27rem;
     box-sizing: border-box;
     min-width: 0;
-    padding: 12px 4px 40px;
+    padding: 22px 4px 40px;
     overflow-y: auto;
 }
 .raw-editor__none {
@@ -198,6 +191,13 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--c-text-body);
+}
+
+/* "=>" stays two characters: the code font would draw it as one arrow. */
+.raw-row__value,
+.raw-editor__code,
+.raw-editor__default code {
+    font-variant-ligatures: none;
 }
 
 @media (max-width: 1500px) {

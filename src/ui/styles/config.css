@@ -18,8 +18,8 @@
 .settings-list > .tabbed-list {
     min-height: 0;
 }
-.settings-page > .tabbed-list__body.tabbed-list__body {
-    padding: 22px 0 72px;
+.settings-page.tabbed-list.no-tabs > .tabbed-list__body.tabbed-list__body {
+    padding: 42px 0 72px;
 }
 /* A read that failed: over the settings as last read, or in their place. */
 .settings-failed {
@@ -138,7 +138,7 @@
     height: 40px;
     background: var(--c-panel-dim);
 }
-.settings-row .number-input-wrapper.number-input-wrapper::after {
+.account-row.settings-row .number-input-wrapper.number-input-wrapper::after {
     content: none;
 }
 .settings-row .number-input-wrapper.settings-row__text {
@@ -235,7 +235,7 @@
 
 /* A phone: the group's name over its rows; a pick or a text goes under its name. */
 @media (max-width: 760px) {
-    .settings-page > .tabbed-list__body.tabbed-list__body {
+    .settings-page.tabbed-list.no-tabs > .tabbed-list__body.tabbed-list__body {
         padding-top: 0;
     }
     .settings-group {
@@ -255,17 +255,20 @@
         flex-wrap: nowrap;
     }
     .settings-row.settings-row--words,
+    .settings-row.settings-row--number,
     .settings-row.settings-row--text {
         flex-wrap: wrap;
     }
     .account-row.settings-row > .account-row__info {
         flex: 1 1 0;
     }
-    .settings-row--words > .account-row__info,
-    .settings-row--text > .account-row__info {
+    .account-row.settings-row--words > .account-row__info,
+    .account-row.settings-row--number > .account-row__info,
+    .account-row.settings-row--text > .account-row__info {
         flex-basis: 100%;
     }
     .settings-row--words > .account-row__controls,
+    .settings-row--number > .account-row__controls.account-row__controls,
     .settings-row--text > .account-row__controls.account-row__controls {
         flex: 1 1 100%;
         width: 100%;
@@ -277,22 +280,36 @@
         max-width: none;
         order: 0;
     }
-    .settings-row--words .step-picker.step-picker.step-picker {
+    .settings-row--words .step-picker.step-picker.step-picker,
+    .account-row.settings-row--number .number-input-wrapper.number-input-wrapper:not(.settings-row__text) {
         flex: 1 1 auto;
+        width: auto;
     }
     .settings-row--words .step-picker .step-picker__step.step-picker__step.step-picker__step {
         flex: 1 1 auto;
         min-width: 0;
-        padding: 0 6px;
+        padding: 0 3px;
+        font-size: 0.875rem;
     }
-    .settings-row--text .settings-row__reset.is-off {
+    .settings-row .settings-row__reset.is-off {
         display: none;
     }
-    /* On the name's line, or in room of its own under the note, so the row never grows. */
-    .settings-row--words .settings-row__restart,
-    .settings-row--text .settings-row__restart {
+    /* On the name's line, or in the room under a switch's note, so the row never grows. */
+    .settings-row .settings-row__restart {
         position: absolute;
         top: 12px;
         right: var(--row-pad);
+    }
+    .settings-row--switch .settings-row__restart {
+        top: auto;
+        bottom: -10px;
+    }
+    /* The value says it was saved; a screen reader hears it. */
+    .settings-row .save-state--success {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 }

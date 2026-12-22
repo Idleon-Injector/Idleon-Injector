@@ -79,7 +79,7 @@ export const STRENGTH_WORDS = {
         [
             "Snail",
             [
-                [`${G}SnailStuff`, "Snail upgrades", "Always work, and never reset it."],
+                [`${G}SnailStuff`, "Snail upgrades", "Always work, never reset."],
                 [`${G}SnailMail`, "Snail Mail"],
             ],
         ],
@@ -107,7 +107,7 @@ export const STRENGTH_WORDS = {
     "w1 stampcost": [["", [["cheatConfig.w1.stampcost", "Upgrade prices"]]]],
 
     // Cheats area
-    unban: [["", [["cheatConfig.unban", "No bans", "Can't stop every kind."]]]],
+    unban: [["", [["cheatConfig.unban", "Ban protection", "Can't stop every kind."]]]],
     ingameui: [["", [["cheatConfig.ingameUI", "Menu in the game"]]]],
     steamachieve: [["", [["cheatConfig.steamachieve", "Steam achievements"]]]],
     chng: [["", [["cheatConfig.chng_enabled", "Allow this command", "Can break your save."]]]],
