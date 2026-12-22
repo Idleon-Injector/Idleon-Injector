@@ -2,8 +2,8 @@
  * Automation › Clickers: one page for the three clickers, a tab each on one list (TabbedList). What the open
  * clicker holds sits beside the title, and its Enable all and Disable all in the list's tray.
  *
- * Orion and Poppy use useClickerAutomation: which Orion upgrades "automation orion" buys with feathers, and which
- * Poppy and Tar Pit upgrades "automation poppy" and "automation tarpit" buy.
+ * Orion and Poppy use useClickerAutomation: which Orion upgrades "automation orion" buys with feathers, and which of
+ * Poppy's and the Tar Pit's upgrades "automation poppy" buys with fish and tartar fish.
  *
  * Bubba: which Bubba upgrades the Bubba automation buys with meat, by the shared rule ("Save for it", saving %), each
  * up to its stop-at.

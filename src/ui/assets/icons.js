@@ -270,10 +270,6 @@ const SYSTEM_ICONS = {
         "M12 6.5C10 5 7 4.6 3.5 5v13.5c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5z",
         "M12 6.5V20",
     ],
-    "Stamps & Bribes": [
-        "M7 17.5v2.5h3v-1.6h4V20h3v-3c1.3-.8 2.2-1.8 2.7-3H21.5v-3.5h-1.7c-.4-1-1.1-1.9-2-2.6V5.5c-1.5 0-2.7.5-3.5 1.4a11 11 0 0 0-2.3-.2c-4.7 0-8 2.3-8 5.8 0 2.1 1.1 3.8 3 5z",
-        "M10 9.8h3.5",
-    ],
     Home: ["M4 10.5 12 4l8 6.5", "M6 9v10.5h4.5V15h3v4.5H18V9"],
     // The settings: two sliders, each at its own place.
     Settings: ["M4.5 8h2.3M12 8h7.5M4.5 16h7.9M17.6 16h1.9", [9.4, 8, 2.6], [15, 16, 2.6]],
@@ -666,3 +662,5 @@ const SYSTEM_ICONS = {
 };
 // Automation › Critter Traps shows its system's drawing.
 SYSTEM_ICONS["Critter Traps"] = SYSTEM_ICONS.Traps;
+// The sidebar's entry for Stamps, Bribes and Resource Fund has the stamp.
+SYSTEM_ICONS["Stamps & Bribes"] = SYSTEM_ICONS.Stamps;

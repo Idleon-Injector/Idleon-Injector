@@ -22,7 +22,9 @@ import { getMonsterStill } from "./petPictures.js";
 // atom n (Atoms[n]), prayer n (PrayerInfo[n]), building n (TowerInfo[n]), crop n (FarmCrop[n], Bean the magic bean), Land
 // Rank upgrade n (FarmRank[2][n]), sticker n (Research[9][n]), Ninja Knowledge upgrade n (NinjaUpg[n]), Jade Emporium
 // upgrade by the number in its own row (JadeUpg[n][3]), charm n (NjTrP<n>), summoning upgrade n (SummonUPG[n]) and the
-// stone of an essence colour (Summon[2][n], from 1).
+// stone of an essence colour (Summon[2][n], from 1). The farm's field: farm-plant is a bed with what grows on it, 0 empty,
+// else 6 * seed + 1 + its stage from 0 to 5 (FarmPlot[plot][0] and [1]); megacrop the one big crop a plant can grow, by its
+// seed (Research[10][plot]). Seen in the running game 2026-12-22.
 // World 1's and 2's, the same way: statue by its tier's letter and its place from 1 (none, G gold, O onyx, Z zenith:
 // StatueG4 is StatueLevels[3] in gold), bubble by its cauldron's letter (O, G, P, Y) and number, liquid n_x1 (from 1,
 // CauldronInfo[6][n - 1]), sigil n (CauldronP2W[4][2n]), post office box n (PostOffUpgradeInfo[n]), arcade upgrade n
@@ -60,6 +62,8 @@ const FILES = {
     crop: "FarmCrop",
     "land-rank": "RankUpg",
     sticker: "FarmStickerB",
+    "farm-plant": "FarmPlant",
+    megacrop: "FarmStickerM",
     "ninja-upgrade": "NjUpgI",
     "jade-upgrade": "NjJupg",
     charm: "NjTrP",
@@ -85,8 +89,9 @@ const FILES = {
     hole: "Hole",
     // World 7: cave "Door3", "Rocka0" (an object: "_" for the first cave, then a, b, c, and its number) and "ShopUpg3"
     // (SpelunkUpg[3]), legend talent n (Spelunky[26][n]), reef coral "z1", "A1" to "D1", Minehead upgrade n, observation
-    // n (Occurrences[n]). sushi: "12" (a tier), "Upg3", "Button7" (salt); jelly: "Upg3", "Unit0" (a cell); menagerie:
-    // "IconY3" (a mission), "IconO3" (an unlock), "IconP3" (a boost), "Jelly1".
+    // n (Occurrences[n]). sushi: "12" (a tier), "Upg3", "Button7" (salt), and what no file has
+    // (sushiPicture); jelly: "Upg3", "Unit0" (a cell); menagerie: "IconY3" (a mission), "IconO3" (an unlock), "IconP3"
+    // (a boost), "Jelly1".
     cave: "Cave",
     "legend-talent": "LegendTalentIcon",
     reef: "Reef",
@@ -105,9 +110,13 @@ const BALLS = new Map([
     ["cosmic", ["PachiShopBG", 13, 23, 18]],
     ["omega", ["PachiShopBG", 12, 58, 20]],
 ]);
+// rank-star: the star of a plot's rank, its tier 0 to 6, at the left end of the bar its rank is written on. The strip takes
+// the bar off (clearBar).
+const STAR_SIZE = 22;
 const PARTS = {
     "arcade-ball": (name) => BALLS.get(name),
     "main-bar": (letter) => [`UImain_${letter}`, 600, 4, 58],
+    "rank-star": (tier) => (/^[0-6]$/.test(tier) ? [`RankStar${tier}`, 0, 0, STAR_SIZE] : null),
 };
 // The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
 const FIRST_TILED_UPGRADE = 17;
@@ -124,6 +133,9 @@ const SKULL_FONT = 474;
 // a town's two.
 const DOT_FONT = 106;
 const DOTS = { here: "'", open: "[", locked: "]", townhere: "\u00a5", townopen: "\u20b9" };
+// The signs the Sushi Station's screen writes as letters: beside its Bucks and its Fuel, and on a perfect sushi, each
+// [font, letter] (checked 2026-12-22, game 146).
+const SUSHI_SIGNS = { Bucks: [472, "\u7b52"], Fuel: [223, "\u501f"], Perfect: [650, "\u8077"] };
 // The menu pages' own pictures, by name. PAGE_FILES are a file each in assets/data; the ones in TOWN stand in the game's
 // towns, each the first frame of one animation of one of the game's sprites. The cards, items and other kinds above
 // cover the rest of the pages (Cards: card A0, Stamps: item StampA1). Checked 2026-12-22 (web, game 146).
@@ -206,6 +218,18 @@ const captainPicture = (rarity) =>
 /** A boat by the frame the game shows for its levels (_customBlock_Sailing "BoatFrame"). */
 const boatPicture = (frame) => (/^\d$/.test(frame) ? spritePicture("Scenery2", "CaptBoat", Number(frame)) : null);
 
+/**
+ * What the Sushi Station shows from elsewhere: a fire by its colour (Sushi[3][column], "Fire0" to "Fire4": the game shows
+ * one of the ten frames from 10 * colour), or one of its signs.
+ */
+const sushiPicture = (name) => {
+    const [, colour] = name.match(/^Fire([0-4])$/) ?? [];
+    if (colour) return spritePicture("Scenery3", "Charfire", 10 * Number(colour) + 3);
+    if (!Object.prototype.hasOwnProperty.call(SUSHI_SIGNS, name)) return null;
+    const [font, letter] = SUSHI_SIGNS[name];
+    return letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
+};
+
 /** A file of one of FILES' kinds, without the words some have on them. */
 const kindPicture = (kind, name) => {
     const file = `${FILES[kind]}${name}`;
@@ -278,6 +302,32 @@ const clearTile = (pen, { x, width, height }) => {
 };
 
 /**
+ * Takes the rank's bar off a star in the strip: from the right edge inwards, whatever has about its row's colour there and
+ * touches bar already taken off. The star's own greens are close to the bar's, so what it holds in stays.
+ */
+const clearBar = (pen, { x, width, height }) => {
+    const pixels = pen.getImageData(x, 0, width, height);
+    const { data } = pixels;
+    const at = (column, row) => (row * width + column) * 4;
+    const isBar = (column, row) => {
+        const [here, edge] = [at(column, row), at(width - 1, row)];
+        return [0, 1, 2].reduce((sum, c) => sum + Math.abs(data[here + c] - data[edge + c]), 0) < 48;
+    };
+    const bar = new Set();
+    const next = Array.from({ length: height }, (_, row) => [width - 1, row]);
+    while (next.length) {
+        const [column, row] = next.pop();
+        // The star's left half never touches the bar.
+        if (column < 8 || column >= width || row < 0 || row >= height) continue;
+        if (bar.has(at(column, row)) || !isBar(column, row)) continue;
+        bar.add(at(column, row));
+        next.push([column - 1, row], [column + 1, row], [column, row - 1], [column, row + 1]);
+    }
+    bar.forEach((pixel) => (data[pixel + 3] = 0));
+    pen.putImageData(pixels, x, 0);
+};
+
+/**
  * Pictures of one kind side by side in one PNG, read from the game's loaded pictures (checked 2026-12-21 at character
  * select), as a data URL with each name's place in it (null for a name the game has no picture of). Only a known kind,
  * and names its own files or font have: never a free path.
@@ -311,6 +361,7 @@ export function getGamePictures(kind, names) {
             if (kind === "boat") return boatPicture(name);
             if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
             if (kind in PARTS) return partPicture(kind, name);
+            if (kind === "sushi") return kindPicture(kind, name) ?? sushiPicture(name);
             return kindPicture(kind, name);
         });
         if (!images.some(Boolean)) return null;
@@ -328,6 +379,7 @@ export function getGamePictures(kind, names) {
         });
         if (kind === "ninja-upgrade")
             pictures.forEach((place, i) => place && Number(names[i]) >= FIRST_TILED_UPGRADE && clearTile(pen, place));
+        if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
         return { png: strip.toDataURL("image/png"), pictures };
     } catch {
         // A disposed or tainted image (Steam's file:// page, if it ever taints one), or a font not loaded the way it

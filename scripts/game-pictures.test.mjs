@@ -49,6 +49,9 @@ const files = {
     "assets/data/FarmCropBean.png": picture("Bean", 20, 20),
     "assets/data/RankUpg19.png": picture("Rank19", 47, 43),
     "assets/data/FarmStickerB0.png": picture("Sticker0", 80, 80),
+    "assets/data/FarmPlant42.png": picture("Plant42", 86, 78),
+    "assets/data/FarmStickerM6.png": picture("Megacrop6", 40, 40),
+    "assets/data/RankStar6.png": picture("Star6", 86, 22),
     "assets/data/NjUpgI16.png": picture("Ninja16", 4, 2),
     "assets/data/NjUpgI17.png": picture("Ninja17", 4, 2),
     "assets/data/NjJupg43.png": picture("Jade43", 132, 78),
@@ -82,6 +85,8 @@ const files = {
     "assets/graphics/1x/sprite-359-19.png": picture("Captains", 324, 385),
     "assets/graphics/1x/sprite-359-20.png": picture("Boats", 135, 120),
     "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
+    "assets/graphics/1x/sprite-673-49.png": picture("Fires", 376, 329),
+    "assets/data/Sushi12.png": picture("Sushi12", 40, 40),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -98,6 +103,21 @@ const fonts = {
         },
     },
 };
+// The fonts of the Sushi Station's signs, each a letter of its own; the Bucks one also has the letter of the Fuel sign.
+for (const [id, letters] of [
+    [472, [0x7b52, 0x501f]],
+    [223, [0x501f]],
+    [650, [0x8077]],
+])
+    fonts[id] = {
+        font: {
+            _glyphs: { h: Object.fromEntries(letters.map((letter, i) => [letter, { tileID: i }])) },
+            _tileset: {
+                __bitmapData: { image: { buffer: { __srcImage: { label: `font${id}` } } } },
+                __data: letters.map((_, i) => ({ x: 10 * i, y: 2, width: 24 - i, height: 22 })),
+            },
+        },
+    };
 // Font 106, loaded: its letters "[" (an open place) and U+20B9 (an open town).
 const loadedFonts = {
     106: {
@@ -126,7 +146,7 @@ const sprites = {
         animation(19, "Captain", 12, 11),
         animation(20, "CaptBoat", 3, 3),
     ],
-    6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3)],
+    6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3), animation(49, "Charfire", 8, 7)],
 };
 class MbsSprite {
     setAddress(address) {
@@ -317,6 +337,8 @@ test("World 3's and 6's pictures, each by the number its own screen draws it wit
         ["crop", "Bean", "Bean", 20, 20],
         ["land-rank", "19", "Rank19", 47, 43],
         ["sticker", "0", "Sticker0", 80, 80],
+        ["farm-plant", "42", "Plant42", 86, 78],
+        ["megacrop", "6", "Megacrop6", 40, 40],
         ["ninja-upgrade", "16", "Ninja16", 4, 2],
         ["jade-upgrade", "43", "Jade43", 132, 78],
         ["charm", "22", "Charm22", 56, 56],
@@ -350,6 +372,33 @@ test("a Ninja Knowledge upgrade painted on the game's tile comes without the til
     } finally {
         tiled = null;
     }
+});
+
+test("a plot's rank star comes without the bar it stands on, and keeps what it closes in", () => {
+    // The bar fills the star's square in a shade per row, but for the star in columns 2 to 14; at 10,10 the star closes in
+    // a pixel of the bar's colour, and at 18,5 there's one a little off it.
+    const pixels = Array.from({ length: 22 * 22 }, (_, i) => {
+        const [column, row] = [i % 22, Math.floor(i / 22)];
+        const star = column >= 2 && column <= 14 && !(column === 10 && row === 10);
+        if (star) return [240, 230, 120, 255];
+        const off = column === 18 && row === 5 ? 10 : 0;
+        return [80 + row + off, 160, 60 + off, 255];
+    });
+    const data = Uint8ClampedArray.from(pixels.flat());
+    tiled = { data };
+    try {
+        assert.deepEqual(getGamePictures("rank-star", ["6", "7", "x"]).pictures, [
+            { x: 0, width: 22, height: 22 },
+            null,
+            null,
+        ]);
+    } finally {
+        tiled = null;
+    }
+    const seen = pixels.map((_, i) => data[i * 4 + 3] > 0);
+    for (let row = 0; row < 22; row++)
+        for (let column = 0; column < 22; column++)
+            assert.equal(seen[row * 22 + column], column <= 14, `${column},${row}`);
 });
 
 test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", () => {
@@ -404,6 +453,33 @@ test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object a
 test("a villager comes without its name, and a Menagerie unlock without its page's", () => {
     assert.deepEqual(getGamePictures("hole", ["UIvillager0"]).pictures, [{ x: 0, width: 56, height: 64 }]);
     assert.deepEqual(getGamePictures("menagerie", ["IconO0"]).pictures, [{ x: 0, width: 44, height: 46 }]);
+});
+
+test("the Sushi Station's fires by their colour and its signs, beside its own files", () => {
+    assert.deepEqual(
+        getGamePictures("sushi", ["12", "Fire0", "Fire4", "Fire5", "Bucks", "Fuel", "Perfect", "toString"]),
+        {
+            // Frame 3 stands on the sheet's first line, frame 43 on its sixth.
+            png: "data:image/png;206x47;Sushi12@0,0 Fires[141,0]@40,0 Fires[141,235]@87,0 font472[0,2]@134,0 font223[0,2]@158,0 font650[0,2]@182,0",
+            pictures: [
+                { x: 0, width: 40, height: 40 },
+                { x: 40, width: 47, height: 47 },
+                { x: 87, width: 47, height: 47 },
+                null, // no such colour
+                { x: 134, width: 24, height: 22 },
+                { x: 158, width: 24, height: 22 },
+                { x: 182, width: 24, height: 22 },
+                null,
+            ],
+        }
+    );
+    const font = fonts[223];
+    delete fonts[223];
+    try {
+        assert.equal(getGamePictures("sushi", ["Fuel"]), null, "a font the game doesn't have");
+    } finally {
+        fonts[223] = font;
+    }
 });
 
 test("a captain by rarity and a boat by the frame its levels give it; no frame past the sheet", () => {

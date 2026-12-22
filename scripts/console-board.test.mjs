@@ -631,7 +631,7 @@ test("every automation the injector has, typed in the console, stands where the 
     await game.cheat("godlike reach", true);
 
     const all = getAutomations();
-    assert.ok(all.length >= 29, "the injector's real list");
+    assert.ok(all.length >= 28, "the injector's real list");
     assert.deepEqual(
         all
             .filter(({ cheat }) => !AUTOMATIONS[cheat])
