@@ -642,17 +642,18 @@ for (const [kind, character] of PLACES) {
         const map = stats[4];
         removeSlotItem(kind, 4, seen(kind, 4, character), character);
         assert.deepEqual([order[4], quantity[4], stats[4].h], ["Blank", 0, {}]);
-        const { id, ...undo } = storageSlots(kind, character).undo;
+        const { id, ...undo } = storageSlots(kind, character).undo.pop();
         assert.deepEqual([undo, id > 0], [{ slot: 4, item: "EquipmentRings13", amount: 1 }, true]);
         const elsewhere = kind === "chests" ? ["bags"] : character ? ["bags", "Me"] : ["chests"];
-        assert.equal(storageSlots(...elsewhere).undo, null, "it's not another place's to put back");
+        const offers = (...place) => storageSlots(...place).undo.some((entry) => entry.id === id);
+        assert.equal(offers(...elsewhere), false, "it's not another place's to put back");
         assert.deepEqual([order[5], quantity[5]], ["Copper", 60], "the slot beside it stays");
-        const { name, slot } = undoRemove();
+        const { name, slot } = undoRemove(id);
         assert.deepEqual([name, slot], ["Silver Stopwatch", 4]);
         assert.equal(stats[4], map, "the game's own map, so every stat is there");
         assert.equal(everything(), before, "and nothing else changed");
-        assert.equal(storageSlots(kind, character).undo, null);
-        assert.throws(() => undoRemove(), { message: "Nothing to put back." });
+        assert.equal(offers(kind, character), false);
+        assert.throws(() => undoRemove(id), { message: "Nothing to put back." });
         assert.equal(everything(), before, "a second undo makes no copy");
     });
 
@@ -750,6 +751,24 @@ test("undo: the item waits while there's no room, and never goes in a locked slo
     gga.InventoryOrder[3] = "Blank";
     assert.equal(undoRemove().slot, 3);
     assert.deepEqual(gga.ItemMap[3].h, GEAR);
+});
+
+test("undo: by its id, each removed item comes back, not the one removed last", (t) => {
+    gearAt4(t);
+    const before = everything();
+    removeSlotItem("chests", 4, "EquipmentRings13");
+    removeSlotItem("chests", 5, "Copper");
+    removeSlotItem("bags", 4, "EquipmentRings13");
+    const [ring, copper] = storageSlots("chests").undo.slice(-2);
+    assert.deepEqual([ring.item, copper.item, copper.id > ring.id], ["EquipmentRings13", "Copper", true]);
+    assert.equal(undoRemove(ring.id).slot, 4);
+    assert.deepEqual([gga.ChestOrder[4], gga.ChestMap[4].h, gga.ChestOrder[5]], ["EquipmentRings13", GEAR, "Blank"]);
+    // The same through the page's command; one that's back already is refused, and nothing else comes back for it.
+    assert.equal(runCheat(`chests undo ${ring.id}`, {}).message, "Nothing to put back.");
+    assert.equal(gga.InventoryOrder[4], "Blank");
+    assert.equal(runCheat(`chests undo ${copper.id}`, {}).message, "Copper Ore is back in slot 6 of the chest.");
+    undoRemove();
+    assert.equal(everything(), before);
 });
 
 test("undo: goes back to the character it came from, whoever is in play by then", (t) => {

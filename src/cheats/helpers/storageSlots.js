@@ -535,9 +535,10 @@ function statsMark(map) {
     return mark.toString(36);
 }
 
-// What removeSlotItem took out last: the item, its amount and its own stats map, as the game had them. Gone with the
-// game's page, and once it's back. `id` tells it from the one before.
-let removed = null;
+// What removeSlotItem took out, the newest last: each item with its amount and its own stats map, as the game had them.
+// Gone with the game's page, and each once it's back. An `id` is never used twice, not even after a reload.
+const removed = [];
+let lastId = 0;
 
 const INVENTORY_SLOTS = 112;
 const CHEST_PAGE = 24;
@@ -550,7 +551,8 @@ const CHEST_PAGE = 24;
  * items wait there (see takeSlots). `locked`: the slots the player locked in the game. `limits`: the most one slot
  * holds, by item type (null: the game's own number is broken). `paths`: where the game keeps the slots' items, amounts
  * and locks. `owner` is whose inventory this is: the one asked for, or the one in play when it's gone. `undo`: what
- * undoRemove would put back here ({ id, slot, item, amount }), or null, so a page whose answer got lost knows what was done.
+ * undoRemove can put back here ([{ id, slot, item, amount }], the newest last), so a page whose answer got lost knows
+ * what was done.
  *
  * @param {"bags" | "chests"} kind
  * @param {string} [asked]
@@ -590,10 +592,9 @@ export function storageSlots(kind, asked) {
                       quantity: `${root}ItemQuantity`,
                       locks: from.locks.length ? `${root}LockedSlots` : null,
                   },
-        undo:
-            removed && removed.kind === kind && (kind === "chests" || removed.owner === owner)
-                ? { id: removed.id, slot: removed.slot, item: removed.item, amount: Number(removed.amount) || 0 }
-                : null,
+        undo: removed
+            .filter((was) => was.kind === kind && (kind === "chests" || was.owner === owner))
+            .map(({ id, slot, item, amount }) => ({ id, slot, item, amount: Number(amount) || 0 })),
     };
 }
 
@@ -627,27 +628,30 @@ export function removeSlotItem(kind, slot, seen, character) {
     if (mark !== undefined && statsMark(at.map[slot]) !== mark) throw new Error(MOVED);
     const empty = () => new gameContext["haxe.ds.StringMap"]();
     const [amount, stats] = [at.quantity[slot], at.map[slot] ?? empty()];
-    removed = { id: Date.now(), kind, owner: at.owner, slot, item, amount, stats };
+    lastId = Math.max(Date.now(), lastId + 1);
+    removed.push({ id: lastId, kind, owner: at.owner, slot, item, amount, stats });
     setSlot(at, slot, "Blank", 0, empty());
     return { name: described(item).name, where: at.where };
 }
 
 /**
- * Put back what removeSlotItem took out last, exactly as it was: in its own slot, or in the first empty one when
- * something else is there by now (loot takes the first empty slot). Once: a second time there's nothing to put back.
+ * Put back what removeSlotItem took out, exactly as it was: in its own slot, or in the first empty one when something
+ * else is there by now (loot takes the first empty slot). Each only once.
  *
+ * @param {number} [id] - which one (storageSlots' `undo`): the one taken out last when not given
  * @returns {{ name: string, where: string, slot: number }}
  */
-export function undoRemove() {
-    if (!removed) throw new Error("Nothing to put back.");
-    const { kind, owner, item, amount, stats } = removed;
+export function undoRemove(id = removed[removed.length - 1]?.id) {
+    const was = removed.find((entry) => entry.id === id);
+    if (!was) throw new Error("Nothing to put back.");
+    const { kind, owner, item, amount, stats } = was;
     const at = holder(kind, owner);
-    const free = [removed.slot, ...at.order.keys()].find(
+    const free = [was.slot, ...at.order.keys()].find(
         (slot) => slot < at.size && slot < at.order.length && !isItem(at.order[slot]) && !isLocked(at, slot)
     );
     if (free === undefined) throw new Error(`No room in ${at.where}. Empty a slot, then try again.`);
     setSlot(at, free, item, amount, stats);
-    removed = null;
+    removed.splice(removed.indexOf(was), 1);
     return { name: described(item).name, where: at.where, slot: free };
 }
 
