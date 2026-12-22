@@ -186,7 +186,6 @@ export const RawSettings = () => {
                 draft.val = e.target.value;
                 drafts.set(key, draft.val);
                 say("");
-                grow();
             },
             onkeydown: (e) => {
                 if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
@@ -196,7 +195,11 @@ export const RawSettings = () => {
         });
         // As tall as its code, and only ever taller while it is typed in, so Save stays where it is.
         const grow = () => (field.style.minHeight = `${field.scrollHeight}px`);
-        requestAnimationFrame(grow);
+        van.derive(() => {
+            void draft.val;
+            requestAnimationFrame(grow);
+        });
+        void document.fonts?.ready.then(grow);
         return div(
             { class: "raw-editor__in" },
             button(

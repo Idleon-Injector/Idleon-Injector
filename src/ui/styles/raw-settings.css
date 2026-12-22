@@ -165,7 +165,7 @@
     color: var(--c-text-disabled);
 }
 .raw-editor__reset.is-off {
-    visibility: hidden;
+    display: none;
 }
 .raw-editor__said {
     margin-left: 6px;

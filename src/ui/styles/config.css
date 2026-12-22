@@ -68,6 +68,7 @@
 
 /* A row: the name and its line take the room, what it holds ends the line. */
 .account-row.settings-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px 20px;
@@ -106,6 +107,13 @@
 }
 .settings-row__restart:empty {
     display: none;
+}
+@media (min-width: 761px) {
+    .settings-row--long .settings-row__restart {
+        position: absolute;
+        bottom: 3px;
+        left: var(--row-pad);
+    }
 }
 /* Reset keeps its room on a setting at its default. */
 .settings-row .settings-row__reset.is-off {
@@ -251,7 +259,6 @@
         margin-top: 3px;
     }
     .account-row.settings-row {
-        position: relative;
         flex-wrap: nowrap;
     }
     .settings-row.settings-row--words,
@@ -291,18 +298,26 @@
         padding: 0 3px;
         font-size: 0.875rem;
     }
-    .settings-row .settings-row__reset.is-off {
-        display: none;
-    }
-    /* On the name's line, or in the room under a switch's note, so the row never grows. */
+    /* Beside a pick's name, or in the room under the row, so the row never grows. */
     .settings-row .settings-row__restart {
         position: absolute;
         top: 12px;
         right: var(--row-pad);
     }
-    .settings-row--switch .settings-row__restart {
+    .settings-row:not(.settings-row--words) .settings-row__restart {
         top: auto;
         bottom: -10px;
+    }
+    /* The field shows it is in use; what is said under it stands clear of the row's own ground. */
+    .account-row.settings-row--long,
+    .account-row.settings-row--long:hover,
+    .account-row.settings-row--long:focus-within {
+        background: none;
+    }
+    .settings-row .settings-row__reset {
+        position: absolute;
+        top: 6px;
+        right: 4px;
     }
     /* The value says it was saved; a screen reader hears it. */
     .settings-row .save-state--success {

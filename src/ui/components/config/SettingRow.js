@@ -165,6 +165,9 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
                 joinClasses(
                     "account-row account-row--value settings-row",
                     `settings-row--${kind}`,
+                    // What it holds takes most of the line, so what it says goes under the name.
+                    (kind === "text" || (kind === "words" && Object.keys(WORDS[name]).length > 2)) &&
+                        "settings-row--long",
                     saveStateClass(status.val, undo)
                 ),
             "data-config-key": key,

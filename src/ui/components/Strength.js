@@ -94,7 +94,7 @@ export const Strength = ({ command, config }) => {
             button(
                 {
                     type: "button",
-                    class: () => `account-btn btn-sm ${className}${shown() ? "" : " is-off"}`,
+                    class: () => `account-btn btn-quiet btn-sm ${className}${shown() ? "" : " is-off"}`,
                     tabindex: () => (shown() ? "0" : "-1"),
                     "aria-hidden": () => String(!shown()),
                     "aria-label": label,
