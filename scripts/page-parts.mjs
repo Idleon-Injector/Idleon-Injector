@@ -29,7 +29,8 @@ const walk = (node, visit) => {
 // What makes an object with a name a field, switch or button of the page: something it writes, does or is limited to.
 const FIELD_SIGNS = ["path", "writePath", "tooltip", "onClick", "index", "key", "min", "max"];
 // Buttons that only say what to do, not with what.
-const BARE = /^(all|buy|cancel|delete|done|lock|own|remove|reset|undo|unlock|use)( all| it| them| on| off)?$|^not available$/i;
+const BARE =
+    /^(all|buy|cancel|delete|done|lock|own|remove|reset|undo|unlock|use)( all| it| them| on| off)?$|^not available$/i;
 
 /** The parts one page file declares, each `[name, what it says about it]`, by name. */
 const partsOf = (code) => {
