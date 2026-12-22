@@ -1,0 +1,292 @@
+/*
+ * How strong a cheat is (Strength.js): small groups of rows, each a name and its value in words at the line's end. The
+ * value never moves: what changes it (−, +, Free) comes up on its left while the row is pointed at or in use. Beside a
+ * page it takes the cheats' column (SystemCheats.js), in a list it opens under the cheat's row.
+ */
+.strength__group + .strength__group {
+    margin-top: 14px;
+}
+.strength__title {
+    margin: 0;
+    padding: 12px var(--row-pad) 4px;
+    font: 550 0.9375rem/1.3 var(--font-display);
+    letter-spacing: -0.005em;
+    color: var(--c-text-muted);
+}
+.account-row.strength__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 46px;
+    padding: 4px var(--row-pad);
+    border-radius: 12px;
+}
+.strength__row > .account-row__info {
+    flex: 1 1 0;
+}
+.strength__row .account-row__name {
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--c-text-main);
+}
+.strength__row .account-row__note {
+    margin: 0;
+    padding-bottom: 3px;
+    font-size: 0.875rem;
+}
+.strength__row > .account-row__controls {
+    gap: 2px;
+}
+
+/* The value: words on the row, not a field. Being changed, a line under it. */
+.strength__row .account-row__controls > .number-input-wrapper.number-input-wrapper {
+    order: 4;
+    width: auto;
+    background: none;
+}
+.strength__row .number-input-wrapper.number-input-wrapper::after {
+    content: none;
+}
+.strength__row .number-input-wrapper > .number-input-btn {
+    width: 36px;
+    height: 36px;
+    margin: 0;
+}
+.strength__row .number-input-wrapper input {
+    order: 1;
+    flex: none;
+    width: 7.25rem;
+    font-size: 1rem;
+    letter-spacing: -0.01em;
+    text-align: right;
+}
+.strength__row.is-normal .number-input-wrapper input {
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
+.strength__row.is-changed .number-input-wrapper input {
+    color: var(--c-accent);
+}
+.strength__row .number-input-wrapper:focus-within input {
+    box-shadow: inset 0 -1.5px 0 var(--c-accent);
+}
+
+/* A value that is code: its word, which opens the code. */
+.strength__word {
+    min-width: 5.25rem;
+    height: 36px;
+    margin-right: 2px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    font: 550 1rem var(--font-display);
+    letter-spacing: -0.01em;
+    text-align: right;
+    color: var(--c-text-main);
+    transition: background-color 150ms var(--ease-soft);
+}
+.strength__word.is-normal {
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
+.strength__word:hover {
+    background: var(--c-btn-hover);
+    color: var(--c-text-main);
+}
+.strength__word:focus-visible,
+.strength__more:focus-visible,
+.strength-pane__back:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+
+/* Free, then Reset at the far end: Reset coming up moves neither. */
+.strength__row .account-row__controls > .account-btn {
+    height: 36px;
+    padding: 0 11px;
+    background-color: transparent;
+    font-size: 0.9375rem;
+    color: var(--c-text-body);
+}
+.strength__row .account-row__controls > .account-btn:hover {
+    background-color: var(--c-btn-hover);
+    color: var(--c-text-main);
+}
+.strength__row .strength__free {
+    order: 3;
+}
+.strength__row .strength__free.is-off {
+    visibility: hidden;
+}
+.strength__row .strength__reset {
+    order: 2;
+}
+.strength__row .strength__reset.is-off {
+    display: none;
+}
+/* A changed value shows its way back at rest, too. */
+@media (hover: hover) {
+    .strength__row.is-changed:not(:hover):not(:focus-within) .number-input-wrapper ~ .strength__reset.account-btn {
+        opacity: 1;
+        color: var(--c-text-muted);
+    }
+}
+/* A save that worked is said by the value itself; screen readers hear it. Only a failure takes room, before the value. */
+.strength__row:not(.account-row--error) .save-state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.strength__row .save-state__undo {
+    display: none;
+}
+
+/* The way on to a setting that is only code. */
+.strength__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 var(--row-pad);
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    font: 550 1rem var(--font-display);
+    color: var(--c-text-muted);
+    transition: color 150ms var(--ease-soft);
+}
+.strength__more:hover {
+    color: var(--c-text-main);
+}
+.strength__more svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* In a list (the Cheats page, Home) it opens under the cheat's row. */
+.system-cheats__row > .row-detail {
+    order: 5;
+    flex: 1 0 100%;
+    margin: 8px calc(0px - var(--row-pad)) 2px;
+}
+
+/* ---- Beside a page: in the cheats' place, on to the window's edge ---- */
+/* The arrow leads into the cheat, so it points there. */
+.system-cheats:not(.cheats-rows) .system-cheats__row .row-opener::after {
+    transform: rotate(-45deg);
+}
+.system-cheats.is-deep > .tabbed-list,
+.strength-pane[hidden] {
+    display: none;
+}
+.system-cheats.is-side.is-deep {
+    bottom: 0;
+    width: var(--deep-width);
+    max-height: none;
+}
+.strength-pane,
+.strength-pane__in {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+.strength-pane__in {
+    animation: strength-in 0.22s var(--ease-slide);
+}
+@keyframes strength-in {
+    from {
+        opacity: 0;
+        transform: translateX(14px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .strength-pane__in {
+        animation: none;
+    }
+}
+.strength-pane__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 30px;
+    padding: 0 var(--row-pad) 14px 0;
+}
+.strength-pane__head .state-switch:not(.is-failed) .state-switch__words {
+    display: none;
+}
+/* "‹ Gaming boosts": the way back, by the cheat's name. */
+.strength-pane__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: -7px 0 -7px 4px;
+    padding: 7px 12px 7px 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    font: 620 var(--size-heading) / 1.25 var(--font-display);
+    letter-spacing: -0.02em;
+    text-align: left;
+    color: var(--c-text-main);
+}
+.strength-pane__back svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    color: var(--c-text-muted);
+    transition:
+        transform 150ms var(--ease-soft),
+        color 150ms var(--ease-soft);
+}
+.strength-pane__back:hover svg {
+    color: var(--c-text-main);
+    transform: translateX(-2px);
+}
+.strength-pane__body {
+    min-height: 0;
+    padding-bottom: 64px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Where the cheats fold under the title it takes the page's place under the bar; the page stays where it is. */
+.system-cheats.is-folded.is-deep {
+    position: absolute;
+    z-index: 40;
+    top: 6px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    margin: 0;
+    padding: 14px var(--page-pad) 0;
+    background: var(--c-void);
+}
+
+/* Little room: − and + take theirs from the name's end, only while they are wanted. */
+.system-cheats.is-narrow .strength__row--value .account-row__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.system-cheats.is-narrow .strength__row .number-input-wrapper input {
+    width: 5.9rem;
+}
+@media (hover: hover) {
+    .system-cheats.is-narrow .strength__row:not(:hover):not(:focus-within) .number-input-btn,
+    .system-cheats.is-narrow .strength__row:not(:hover):not(:focus-within) .strength__free,
+    .system-cheats.is-narrow .strength__row.can-free .number-input-btn {
+        display: none;
+    }
+}

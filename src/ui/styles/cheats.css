@@ -30,7 +30,7 @@
 }
 
 /* Fields on the row's own line, as wide as each other down the list: the value, then the amount, then the switch or Run
-   in one slot. Where the line has no room for them (a phone, the Config drawer beside the list) they go under the name
+   in one slot. Where the line has no room for them (a phone) they go under the name
    and fill the line. */
 .cheats-rows .system-cheats__run,
 .cheats-rows .system-cheats__row--field .state-switch {

@@ -1,237 +1,193 @@
 /**
- * Settings: every cheat's settings and the injector's own, in the Cheats page's pieces. The settings are grouped as the
- * menu groups its pages (General, World 1 to 7, Automation), then Startup and Injector, as the tabs of one list
- * (`TabbedList`); inside a tab, a system's settings sit under its name, as their descriptions name it ("Owl",
- * "Mainframe"). Each row is a `SettingRow`: its plain name, its key small under it, and its value, saved on its own
- * to config.custom.js and the running game. The top bar searches every tab.
- *
- * The same view is the Config drawer beside the Cheats page. A cheat's "Settings in Config" (or a setting found by the
- * menu's search) opens it on that cheat's settings only, until "Show all".
+ * Settings: only what is about the injector itself, on one page: each group's name on the left, its settings on the
+ * right, the few nobody touches behind More. How strong a cheat is gets set at the cheat (Strength.js); every setting
+ * there is, as the config file has it, is in Advanced › Raw settings.
  */
 import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
-import { fetchConfig, inConfigTurn } from "../../services/api.js";
-import { configDescriptions } from "../../config/configDescriptions.js";
+import { fetchAppInfo, fetchConfig, inConfigTurn } from "../../services/api.js";
+import { INJECTOR_NAMES } from "../../menu/settingPlaces.js";
+import { isSearching } from "../../menu/pageSearch.js";
+import { strengthRow } from "../../config/strengthWords.js";
+import { revealFound } from "../../utils/index.js";
 import { Icons } from "../../assets/icons.js";
 import { Loader } from "../Loader.js";
 import { EmptyState } from "../EmptyState.js";
-import { injectorLabel, settingLabel } from "../../menu/menuModel.js";
 import { SettingRow } from "../config/SettingRow.js";
 import { StartupCheats } from "../config/StartupCheats.js";
-import { TabbedList, toolsPerTab } from "./account/tabShared.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
-import { AccountSection } from "./account/components/AccountSection.js";
 
-const { button, div, p, span } = van.tags;
+const { button, div, h3, p, section, span } = van.tags;
 
-const WORLDS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: `w${n}`, label: `World ${n}` }));
-export const TABS = [
-    { id: "general", label: "General" },
-    ...WORLDS,
-    { id: "automation", label: "Automation" },
-    { id: "startup", label: "Startup" },
-    { id: "injector", label: "Injector" },
-];
-export const tabOf = (top) => (TABS.some((tab) => tab.id === top) ? top : "general");
-// General's groups whose descriptions don't name them.
-const GROUP_NAMES = { wide: "Account-wide", godlike: "Godlike", unlock: "Unlocks" };
-const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+const Group = (title, note, ...rows) =>
+    section(
+        { class: "account-section settings-group" },
+        div(
+            { class: "settings-group__head" },
+            h3({ class: "account-section__title" }, title),
+            note ? p({ class: "settings-group__note" }, note) : null
+        ),
+        div({ class: "settings-group__rows" }, ...rows)
+    );
 
-const isMap = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 /**
- * Every setting's path under `node` (["w1", "owl", "FeatherGen"]), in the config's order. A map a page fills (its
- * default is {}, like the Wardrobe's golden food per character) belongs to that page and is left out.
+ * The config, read again each time the view `id` shows (another page, or the game, may have changed a setting).
+ * `failed` holds while the newest read didn't work.
  */
-const leaves = (node, defaults, path = []) =>
-    Object.entries(node ?? {}).flatMap(([key, value]) => {
-        if (!isMap(value)) return [[...path, key]];
-        const fallback = defaults?.[key];
-        if (isMap(fallback) && !Object.keys(fallback).length) return [];
-        return leaves(value, fallback, [...path, key]);
+export const useShownConfig = (id, alsoRead = () => {}) => {
+    const config = van.state(null);
+    const failed = van.state(false);
+    const load = () => {
+        alsoRead();
+        return inConfigTurn(fetchConfig).then(
+            (read) => {
+                config.val = read;
+                failed.val = false;
+            },
+            () => (failed.val = true)
+        );
+    };
+    van.derive(() => {
+        // The injector gone or back: what the view shows may no longer be so.
+        void store.app.heartbeat;
+        if (store.app.activeTab === id) void load();
     });
-
-/** The heading a cheat setting sits under: the system its description names ("Owl: ..."), or its group's name. */
-export const headingOf = (path, description) => {
-    const named = description.match(/^([A-Za-z][^:]{0,29}):\s/)?.[1];
-    if (named) return named;
-    if (GROUP_NAMES[path[0]]) return GROUP_NAMES[path[0]];
-    return path.length > 2 ? capital(path[1]) : "";
+    return { config, failed, load };
 };
 
-/**
- * A tab's rows under their headings, in the order they first come; a heading that repeats the tab's name is left out.
- * Each group is `{ node, entries }`.
- */
-const sections = (tabLabel, entries) => {
-    const groups = new Map();
-    for (const entry of entries) {
-        const title = entry.heading === tabLabel ? "" : entry.heading;
-        if (!groups.has(title)) groups.set(title, []);
-        groups.get(title).push(entry);
-    }
-    return [...groups].map(([title, inGroup]) => {
-        const rows = inGroup.map((entry) => entry.row);
-        const node = title ? AccountSection({ title, rootClass: "settings-section", body: rows }) : div(...rows);
-        return { node, entries: inGroup };
-    });
+/** The view's list once the config is read, built once so nothing the player types is dropped; until then its state. */
+export const WithConfig = ({ config, failed, load }, build) => {
+    const ready = van.derive(() => Boolean(config.val));
+    let built = null;
+    const again = () => button({ type: "button", class: "btn-quiet btn-sm", onclick: load }, "Try again");
+    return div(
+        { class: "settings-list" },
+        div(
+            { class: "settings-failed", role: "status", hidden: () => !ready.val || !failed.val },
+            span("Couldn't read the settings. These may be old."),
+            again()
+        ),
+        () => {
+            if (ready.val) return (built ??= build());
+            if (failed.val)
+                return div(
+                    { class: "settings-unread" },
+                    EmptyState({ failed: true, title: "Couldn't read the settings" }),
+                    again()
+                );
+            return div({ class: "account-loader" }, Loader({ text: "Reading the settings" }));
+        }
+    );
 };
 
 export const Config = () => {
-    const config = van.state(store.app.config);
-    const readFailed = van.state("");
-    if (!store.app.config) store.loadConfig();
-    van.derive(() => {
-        if (!config.rawVal && store.app.config) config.val = store.app.config;
-    });
-    // Read again each time the page or the drawer shows: another page, or the game, may have changed a setting.
-    van.derive(() => {
-        if (store.app.activeTab !== VIEWS.CONFIG.id && !store.app.configDrawerOpen) return;
-        inConfigTurn(fetchConfig).then(
-            (read) => {
-                config.val = read;
-                readFailed.val = "";
-            },
-            // Before the first read the page says it in place of the list (store.loadConfig's error).
-            (error) => (readFailed.val = config.rawVal ? error.message : "")
-        );
-    });
+    // What the injector started with, and this PC's address on the home network.
+    const app = van.state(null);
+    const read = useShownConfig(VIEWS.CONFIG.id, () =>
+        fetchAppInfo().then(
+            (info) => (app.val = info),
+            () => {} // no address and no "Restart to use this" then; the settings' own read says what failed
+        )
+    );
+    const { config } = read;
+    const startedWith = van.derive(() => app.val?.startedWith ?? null);
 
-    const activeId = van.state(TABS[0].id);
-    const forced = () => store.app.configForcedPath;
-
-    const buildList = () => {
-        const first = config.rawVal;
-        const byTab = new Map(TABS.map((tab) => [tab.id, []]));
-        for (const path of leaves(first.cheatConfig, first.defaultConfig?.cheatConfig)) {
-            const key = `cheatConfig.${path.join(".")}`;
-            const description = configDescriptions[key] ?? "";
-            byTab.get(tabOf(path[0])).push({
-                key,
-                heading: headingOf(path, description),
-                row: SettingRow({
-                    part: "cheatConfig",
-                    path,
-                    label: settingLabel(key, description) || path[path.length - 1],
-                    // The label is cut short; a warning in the description stays ("too high may break cloud saves").
-                    warning: description.match(/\(Warning: ([^)]+)\)/)?.[1].replace(/^./, (c) => c.toUpperCase()) ?? "",
-                    config,
-                }),
-            });
-        }
-        // Pins are set on Home and on cheat rows; their raw list isn't a setting (Lumi, 2026-12-01).
-        const injectorPaths = leaves(first.injectorConfig, first.defaultConfig?.injectorConfig).filter(
-            (path) => path.join(".") !== "pinnedCheats"
-        );
-        const injector = injectorPaths.map((path) => {
-            const key = `injectorConfig.${path.join(".")}`;
-            return SettingRow({
-                part: "injectorConfig",
-                path,
-                label: injectorLabel(path[path.length - 1], configDescriptions[key] ?? ""),
-                config,
-            });
+    const Switch = (name, note) =>
+        SettingRow({ part: "cheatConfig", name, label: strengthRow(`cheatConfig.${name}`).name, note, config });
+    const Own = (name, { note = "", placeholder = "" } = {}) =>
+        SettingRow({
+            part: "injectorConfig",
+            name,
+            label: INJECTOR_NAMES[name],
+            note,
+            placeholder,
+            config,
+            startedWith,
         });
-        const startup = StartupCheats(config);
-
-        const groups = new Map(TABS.map((tab) => [tab.id, sections(tab.label, byTab.get(tab.id))]));
-        const content = {
-            ...Object.fromEntries(
-                TABS.map((tab) => [
-                    tab.id,
-                    div({ class: "settings-rows" }, ...groups.get(tab.id).map((group) => group.node)),
-                ])
-            ),
-            startup: startup.content,
-            injector: div(
-                { class: "settings-rows" },
-                // Read once, at start: the warning holds only that.
-                p({ class: "account-row__warning settings-warning" }, "Restart the injector to use these."),
-                ...injector
-            ),
-        };
-        const list = TabbedList({
-            name: "Settings",
-            page: "settings",
-            wrap: true,
-            activeId,
-            tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: content[tab.id] })),
-            tools: toolsPerTab({ startup: startup.tools }),
-            toolsOn: (id) => id === "startup",
-            toolsLabel: (id) => (id.val === "startup" ? startup.label() : ""),
-        });
-
-        // A cheat's settings only, while one is asked for: its tab opens, and every other row and heading steps aside.
-        van.derive(() => {
-            const path = forced();
-            const prefix = path?.length ? `cheatConfig.${path.join(".")}` : null;
-            if (prefix) activeId.val = tabOf(path[0]);
-            const shows = (key) => !prefix || key === prefix || key.startsWith(`${prefix}.`);
-            for (const group of [...groups.values()].flat()) {
-                for (const { row, key } of group.entries) row.hidden = !shows(key);
-                group.node.hidden = !group.entries.some(({ key }) => shows(key));
-            }
-        });
-        return list;
+    const phoneNote = () => {
+        const port = config.val?.injectorConfig?.webPort ?? 8080;
+        const how = app.val?.address
+            ? `Open ${app.val.address}:${port} on the phone.`
+            : `Open your PC's address on the phone, with :${port} at the end.`;
+        return `${how} Anyone on your Wi-Fi can do the same, and control your PC.`;
     };
 
-    // Built once, when the config is first read: each row then follows the config as it is read again, so nothing
-    // the player is typing is dropped.
-    const ready = van.derive(() => Boolean(config.val));
-    let built = null;
-    const list = div({ class: "settings-list" }, () => {
-        if (ready.val) return (built ??= buildList());
-        if (store.app.configError)
-            return EmptyState({ failed: true, title: "Couldn't read the settings", subtitle: store.app.configError });
-        return div({ class: "account-loader" }, Loader({ text: "Reading the settings" }));
-    });
-
-    const close = () => {
-        store.closeConfigDrawer();
-        store.clearForcedConfigPath();
+    const build = () => {
+        const startup = StartupCheats(config);
+        const more = van.state(false);
+        const moreShown = () => more.val || isSearching();
+        const behindMore = div(
+            { class: "settings-more__groups", hidden: () => !moreShown() },
+            Group(
+                "In the browser",
+                "",
+                Own("webUrl"),
+                Own("browserPath", { placeholder: "Found by itself" }),
+                Own("browserUserDataDir", { placeholder: "The injector's own" })
+            ),
+            Group("This menu", "", Own("webPort", { note: "Change it if another program uses it." }), Own("logLevel"))
+        );
+        const page = div(
+            { class: "tabbed-list no-tabs settings-page" },
+            div(
+                { class: "tabbed-list__body" },
+                Group(
+                    "The game",
+                    "",
+                    Own("target"),
+                    Switch("ingameUI", "A tab at the edge of the game opens this menu."),
+                    Switch("unban", "It can't stop every kind of ban."),
+                    Switch("steamachieve", "Off: nothing new unlocks on Steam.")
+                ),
+                Group("Phone", "", Own("webUiOnNetwork", { note: phoneNote })),
+                Group(
+                    "Starts by itself",
+                    "These turn on each time the game starts.",
+                    startup.content,
+                    div({ class: "settings-add" }, ...startup.tools(), startup.failed)
+                ),
+                div(
+                    { class: "settings-more" },
+                    button(
+                        {
+                            type: "button",
+                            class: "settings-more__toggle",
+                            "aria-expanded": () => String(moreShown()),
+                            onclick: () => (more.val = !more.val),
+                        },
+                        Icons.Chevron(),
+                        "More"
+                    ),
+                    button(
+                        { type: "button", onclick: () => store.openMenu({ view: "RAW" }) },
+                        "Raw settings",
+                        Icons.Arrow()
+                    )
+                ),
+                behindMore
+            )
+        );
+        // A setting the menu search found: shown in its row, More opened for it.
+        let shown = 0;
+        van.derive(() => {
+            const { key, focus, n } = store.app.settingFocus;
+            if (n === shown) return;
+            shown = n;
+            const row = page.querySelector(`[data-config-key="${CSS.escape(key)}"]`);
+            if (!row) return;
+            if (behindMore.contains(row)) more.val = true;
+            revealFound(() => row, focus);
+        });
+        return page;
     };
 
     return div(
-        { id: "config-tab", class: "tab-pane", "data-page": "settings" },
+        { id: VIEWS.CONFIG.id, class: "tab-pane", "data-page": "settings" },
         div(
             { class: "settings-view" },
-            div(
-                { class: "account-page-top" },
-                AccountTabHeader({
-                    title: "Settings",
-                    description:
-                        "Cheat and injector settings. A change saves to your config file and the running game.",
-                    actions: button(
-                        {
-                            type: "button",
-                            class: "btn-quiet btn-icon settings-close",
-                            hidden: () => !store.app.configDrawerOpen,
-                            "aria-label": "Close settings",
-                            onclick: close,
-                        },
-                        Icons.Close()
-                    ),
-                }),
-                div(
-                    {
-                        class: "account-page-toolbar settings-toolbar",
-                        hidden: () => !forced()?.length && !readFailed.val,
-                    },
-                    p({ class: "account-row__warning", hidden: () => !readFailed.val }, () =>
-                        readFailed.val ? `Couldn't read the latest settings: ${readFailed.val}` : ""
-                    ),
-                    div(
-                        { class: "settings-only", hidden: () => !forced()?.length },
-                        span("Settings of"),
-                        span({ class: "settings-only__command" }, () => forced()?.join(" ") ?? ""),
-                        button(
-                            { type: "button", class: "btn-quiet btn-sm", onclick: () => store.clearForcedConfigPath() },
-                            "Show all"
-                        )
-                    )
-                )
-            ),
-            list
+            div({ class: "account-page-top" }, AccountTabHeader({ title: "Settings" })),
+            WithConfig(read, build)
         )
     );
 };

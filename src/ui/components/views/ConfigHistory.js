@@ -14,13 +14,13 @@ import { fetchConfigHistory, undoConfigChange } from "../../services/api.js";
 import { configDescriptions } from "../../config/configDescriptions.js";
 import { CHEAT_NAMES } from "../../menu/cheatNames.js";
 import { PAGE_RUNS, pageRowOf } from "../../menu/pageCheats.js";
-import { injectorLabel, settingLabel } from "../../menu/menuModel.js";
+import { headingOf, injectorLabel, settingLabel } from "../../menu/menuModel.js";
+import { automationPageOf, placeOfSetting } from "../../menu/settingPlaces.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { AccountRow } from "./account/components/AccountRow.js";
 import { ListPanel } from "./account/tabShared.js";
 import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
-import { TABS, headingOf, tabOf } from "./Config.js";
 import { SHOWN, isPlain } from "./History.js";
 import { copyName as when, hhmm } from "./copyShared.js";
 
@@ -29,37 +29,8 @@ const { div, span, button, time, details, summary } = van.tags;
 const BEFORE_3 = "before-3.0";
 const WASH_MS = 800;
 
-// The Automation section's page for each automation setting (its key without Saving, Target and the like), and what
-// its list holds when the page names it.
-const AUTOMATION_PAGES = {
-    pets: "Pets",
-    dailygifts: "Daily Gifts",
-    refinery: "Refinery",
-    gaming: "Gaming",
-    shops: "Shops",
-    gemshop: "Gem shop",
-    orion: "Clickers",
-    poppy: "Clickers",
-    tarpit: "Clickers",
-    bubba: "Clickers",
-    bubbles: "Alchemy",
-    construction: "Construction",
-    kitchen: "Cooking",
-    kitchens: "Cooking",
-    meals: "Cooking",
-    sneaking: "Sneaking",
-    summoning: "Summoning",
-    fountain: "Fountain",
-    grimoire: "Masterclasses",
-    compass: "Masterclasses",
-    tesseract: "Masterclasses",
-    armory: "Masterclasses",
-    statues: "Masterclasses",
-    vault: "Upgrade Vault",
-    traps: "Critter Traps",
-};
+// What an automation's list holds, when its page names it.
 const NOUNS = { fountain: "upgrades", vault: "upgrades", bubbles: "bubbles", meals: "meals", traps: "traps" };
-const automationKey = (key) => key.replace(/(Saving|Target|LinearLevel|AutoHarvest|AutoDig|MinReady)$/, "");
 // A startup cheat a page runs itself, by the page's own word for it.
 const PAGE_CHEAT_NAMES = { "w1 companion": "Pets+" };
 const COMPANIONS = "cheatConfig.w1.companion.companions";
@@ -76,18 +47,17 @@ const cheatLabel = (command) =>
     pageRowOf(command)?.label ??
     (PAGE_RUNS[command] ? `${PAGE_RUNS[command]} cheat` : command);
 
-/** Where a setting is in the menu, as a line starts with it: "Startup", "Fountain", "Pets", "Stamps", "World 3". */
+/** Where a setting is in the menu, as a line starts with it: "Startup", "Settings", "Fountain", "Pets", "Stamps". */
 const placeOf = (keys) => {
     if (keys[0] === "startupCheats") return "Startup";
-    if (keys[0] === "injectorConfig") return keys[1] === "pinnedCheats" ? "Home" : "Injector";
+    if (keys[1] === "pinnedCheats") return "Home";
+    const key = keys.join(".");
+    if (keys[0] === "injectorConfig" || placeOfSetting(key)?.settings) return "Settings";
     const path = keys.slice(1);
-    if (path[0] === "automation") {
-        const key = automationKey(path[1]);
-        return AUTOMATION_PAGES[key] ?? capital(key);
-    }
+    if (path[0] === "automation") return automationPageOf(path[1])?.[1] ?? capital(path[1]);
     if (path[0] === "w1" && path[1] === "companion") return "Pets";
-    const area = TABS.find((tab) => tab.id === tabOf(path[0])).label;
-    return headingOf(path, configDescriptions[`cheatConfig.${path.join(".")}`] ?? "") || area;
+    const world = path[0].match(/^w(\d)$/)?.[1];
+    return headingOf(path, configDescriptions[key] ?? "") || (world ? `World ${world}` : "General");
 };
 
 /** A setting's plain name, as the Settings page names it, cut before its details ("Fountain upgrades to buy"). */
@@ -171,7 +141,7 @@ export const whatChanged = ({ path, before, after }) => {
         ].filter(Boolean);
         return parts.length ? parts.join(", ") : "pet tiers changed";
     }
-    const many = (path[1] === "automation" && NOUNS[automationKey(path[2])]) || "items";
+    const many = (path[1] === "automation" && NOUNS[path[2]]) || "items";
     const one = many.replace(/s$/, "");
     if (isSwitchList(before, after)) {
         const [was, is] = [

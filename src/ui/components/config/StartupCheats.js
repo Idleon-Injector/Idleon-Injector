@@ -1,7 +1,7 @@
 /**
- * Settings › Startup: the cheats that run by themselves each time the injector attaches to the game. A row is the
+ * Settings, "Starts by itself": the cheats that turn on each time the injector attaches to the game. A row is the
  * cheat's name with its command small under it, a field for its value when it takes one (saved on Enter or on leaving
- * the field) and Remove; Add cheat in the tray picks one in place, found by its name or its command. Each change saves
+ * the field) and Remove; Add a cheat under them picks one in place, found by its name or its command. Each change saves
  * the list to config.custom.js (`saveConfigPart`), and the rows show the list as it reads back.
  */
 import van from "../../vendor/van-1.6.0.js";
@@ -22,7 +22,7 @@ const parse = (action) => startupEntry(action, store.data.cheats);
 
 /**
  * @param {{val: object}} config the config as last read; a save puts the one read after it here
- * @returns {{ content: HTMLElement, tools: (ask: Function) => *, label: () => string }}
+ * @returns {{ content: HTMLElement, tools: () => *, failed: HTMLElement }}
  */
 export const StartupCheats = (config) => {
     if (store.data.cheats.length === 0) store.loadCheats();
@@ -170,7 +170,7 @@ export const StartupCheats = (config) => {
     });
     const content = div(
         { class: "settings-startup" },
-        p({ class: "settings-empty", hidden: () => list().length > 0 }, "No startup cheats yet."),
+        p({ class: "settings-empty", hidden: () => list().length > 0 }, "Nothing yet."),
         rowsNode
     );
 
@@ -183,8 +183,8 @@ export const StartupCheats = (config) => {
 
     const tools = () => {
         const pick = PickInPlace({
-            name: "Add cheat",
-            opener: "Add cheat",
+            name: "Add a cheat",
+            opener: "Add a cheat",
             search: true,
             options: () =>
                 store.data.cheats
@@ -193,11 +193,11 @@ export const StartupCheats = (config) => {
             onPick: async (command) => {
                 try {
                     await save((file) => ({ startupCheats: [...(file.startupCheats ?? []), command] }));
-                } catch (error) {
-                    failed.val = error.message;
+                } catch {
+                    failed.val = true;
                     return;
                 }
-                failed.val = "";
+                failed.val = false;
                 // A cheat that takes a value: its new field, ready to type in.
                 requestAnimationFrame(() => rowsNode.querySelector(".settings-row:last-child input")?.focus());
             },
@@ -206,11 +206,9 @@ export const StartupCheats = (config) => {
         opener = pick.opener;
         return [pick.opener, pick.panel];
     };
-    const failed = van.state("");
-    const label = () => {
-        if (failed.val) return `Couldn't add it: ${failed.val}`;
-        const n = list().length;
-        return n ? `${n} startup cheat${n === 1 ? "" : "s"}` : "Runs each time the injector attaches";
-    };
-    return { content, tools, label };
+    const failed = van.state(false);
+    const failedLine = p({ class: "settings-add__failed", role: "status" }, () =>
+        failed.val ? "Couldn't add it. Try again." : ""
+    );
+    return { content, tools, failed: failedLine };
 };
