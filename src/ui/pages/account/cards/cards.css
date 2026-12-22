@@ -36,6 +36,9 @@
         flex: 1 1 auto;
         min-width: 6rem;
     }
+    .viewport .card-row .account-row__controls .number-input-wrapper input {
+        min-width: 0;
+    }
 }
 
 @media (max-width: 760px) {

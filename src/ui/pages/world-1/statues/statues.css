@@ -37,6 +37,9 @@
     width: 100%;
     min-width: 0;
 }
+.viewport .statue-cells .number-input-wrapper input {
+    min-width: 0;
+}
 
 .statue-head .statue-cells > .statue-head__label:not(.column--field) {
     padding-left: 12px;

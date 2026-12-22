@@ -52,7 +52,13 @@ const SaltRow = ({ refIndex, name, states }) => {
         info: span({ class: "account-row__name" }, name),
         fields: [
             { key: "level", label: "Level", valueState: states.level, paths: [`Refinery[${gameIndex}][1]`] },
-            { key: "charge", label: "Charge", valueState: states.charge, paths: [`Refinery[${gameIndex}][0]`] },
+            {
+                key: "charge",
+                label: "Charge",
+                valueState: states.charge,
+                formatted: true,
+                paths: [`Refinery[${gameIndex}][0]`],
+            },
         ],
         read: async () => saltValues(await gga("Refinery"), gameIndex),
         // Set all sets each salt's level; its charge stays its own.

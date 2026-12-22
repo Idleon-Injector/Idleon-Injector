@@ -638,6 +638,10 @@
     min-width: 0;
     max-width: none;
 }
+/* The column keeps its width, so a longer number scrolls inside it and the + stays in reach. */
+.viewport .value-cells .number-input-wrapper input {
+    min-width: 0;
+}
 .value-head,
 .value-head:hover {
     position: sticky;

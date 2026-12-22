@@ -215,6 +215,26 @@ test("card search: a card's tier pick sets its amount to the tier's least", asyn
     assert.equal(text(byClass(row, "account-row__note")[0]), "Next tier at 126");
 });
 
+test("card search: a big amount is shown short, typed short, and moved by its last digit", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 99999;
+    const root = await openPage(CARDS);
+    const row = byClass(root, "account-row")[0];
+    const step = (way) => elements(row).find((node) => node.attributes?.["aria-label"] === way);
+    assert.equal(field(row).value, "99999", "every card counts");
+
+    await saveRow(row, "5M");
+    assert.deepEqual([words(row), cards.mob0, field(row).value], ["saved", 5e6, "5M"]);
+    await press(step("Raise"));
+    assert.equal(field(row).value, "5.01M");
+    await saveRow(row, field(row).value);
+    await until(() => cards.mob0 === 5.01e6, "the raised amount to save");
+
+    await saveRow(row, "41");
+    await press(step("Lower"));
+    assert.equal(field(row).value, "40");
+});
+
 test("card search: a refused All to says why on the tray's line, and the next press clears it", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 0;
