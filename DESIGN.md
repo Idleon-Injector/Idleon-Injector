@@ -503,7 +503,7 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   the list is long. Up, Down, Enter and Escape work in it. A 3D Printer slot's item is picked this way, under its row,
   and saves at once.
 - **One character picker** (`createCharacterSelector`, built on it) sits on the line under the title wherever a page
-  shows one character's things: Prayers, 3D Printer, Traps. Never tabs per character. Its list opens over the page
+  shows one character's things: Prayers, Traps. Never tabs per character. Its list opens over the page
   (nothing below moves), across the page's width in columns (4 on desktop, 2 on a phone), each name with its class
   under it (Lumi's pick of two concepts, 2026-11-22).
 - **A cog opens its editor in place, under the board** (Lumi's pick, #251), the way a row's pick opens under its
@@ -714,6 +714,11 @@ and Wardrobe and the three Clickers stay sidebar entries.
   nothing moves: the amount and Remove, or the item list on an empty one. A padlock on the corner is the player's own
   lock; a faint one alone is a slot that isn't theirs yet. On a phone six fit a line, and adding opens over the page's
   top.
+- **The 3D Printer shows every character at once, as the game's printer does** (Lumi picked the layout "All
+  characters"): a line each, five samples, the two prints, five samples. The same slots without their tiles: the pictures
+  stand on the page with the amount under each, the prints larger and brighter, an empty place is a dot. A press opens
+  that slot's row under its character (item, amount, Print, and Stop or Clear); Print fills the first empty print, as in
+  the game. On a phone a character's line folds to five, two and five.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
   beside the menu, as dark as the page needs and melting into it, so nothing has a box. One line lies over its sky: the
   worlds as tabs, then who, Undo, Open all and Lock all. The game's dots are the places, yellow open and grey locked. The

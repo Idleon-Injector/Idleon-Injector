@@ -135,7 +135,7 @@
     opacity: 0.18;
 }
 
-/* ---- The open slot's row, under its character. Its buttons show without pointing: opening it was asking for them. ---- */
+/* ---- The open slot's row, under its character. ---- */
 .printer-open {
     padding: 8px 0 12px;
     animation: printer-open 180ms var(--ease-soft);
@@ -156,16 +156,18 @@
 .printer-row .row-opener {
     gap: 12px;
 }
-.printer-row__controls {
+/* The name's column ends well before the amount, so the arrow at its end is clear of the save mark's words. */
+.printer-row .account-row__info {
+    max-width: 22rem;
+}
+.printer-row__controls,
+.printer-row__buttons {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 .printer-row__controls .number-input-wrapper {
     width: var(--field-columns-width, 9.5rem);
-}
-.viewport .printer-row .printer-row__controls .number-input-wrapper ~ .account-btn {
-    opacity: 1;
 }
 .printer-row__button {
     min-width: 4.5rem;
@@ -293,6 +295,10 @@ html:not([data-keyboard]) .viewport .printer-items .pick-in-place__search:focus 
 [data-fit="phone"] .printer-row .save-state,
 [data-fit="fold"] .printer-row .save-state {
     position: absolute;
-    top: 10px;
-    right: 24px;
+    top: 34px;
+    right: 40px;
+}
+[data-fit="phone"] .printer-row .account-row__info,
+[data-fit="fold"] .printer-row .account-row__info {
+    max-width: none;
 }

@@ -469,28 +469,32 @@ const PrinterTab = () => {
                 div(
                     { class: "printer-row__controls", hidden: () => isLocked(state) },
                     amount,
-                    state.kind === "sample"
-                        ? ActionButton({
-                              label: "Print",
-                              className: "printer-row__button",
-                              disabled: () => uneditable() || isBlank(),
-                              onClick: (e) => {
-                                  e.preventDefault();
-                                  // A double click is one press: the second would fill the other print too.
-                                  return e.detail > 1 ? undefined : printSample(state);
-                              },
-                          })
-                        : null,
-                    ActionButton({
-                        label: state.kind === "print" ? "Stop" : "Clear",
-                        variant: "danger",
-                        className: "printer-row__button",
-                        disabled: () => uneditable() || (isBlank() && !Number(state.saved.val.qty)),
-                        onClick: (e) => {
-                            e.preventDefault();
-                            return clearSlot(state);
-                        },
-                    })
+                    // Not beside the field, where a list's buttons wait for the pointer: opening the row asked for them.
+                    div(
+                        { class: "printer-row__buttons" },
+                        state.kind === "sample"
+                            ? ActionButton({
+                                  label: "Print",
+                                  className: "printer-row__button",
+                                  disabled: () => uneditable() || isBlank(),
+                                  onClick: (e) => {
+                                      e.preventDefault();
+                                      // A double click is one press: the second would fill the other print too.
+                                      return e.detail > 1 ? undefined : printSample(state);
+                                  },
+                              })
+                            : null,
+                        ActionButton({
+                            label: state.kind === "print" ? "Stop" : "Clear",
+                            variant: "danger",
+                            className: "printer-row__button",
+                            disabled: () => uneditable() || (isBlank() && !Number(state.saved.val.qty)),
+                            onClick: (e) => {
+                                e.preventDefault();
+                                return clearSlot(state);
+                            },
+                        })
+                    )
                 ),
             ],
         });
