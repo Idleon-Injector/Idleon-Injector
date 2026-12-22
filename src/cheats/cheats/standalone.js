@@ -12,7 +12,7 @@ import { defineCheat } from "../core/registration.js";
 import { cheatState, cheatConfig } from "../core/state.js";
 import { firebase, itemDefs, monsterDefs, events, gga, cList } from "../core/globals.js";
 import { deepCopy } from "../utils/deepCopy.js";
-import { dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
+import { dropAmount, dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
 import { bundleSlots, freeInventorySlots, outfitBundles, unbuyBundle } from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
@@ -26,7 +26,7 @@ defineCheat({
     needsParam: true,
     fn: (params) => {
         const item = params[0];
-        const amount = params[1] || 1;
+        const amount = dropAmount(params[1], item);
         // Bits only live in the menu (the gaming currency, Gaming[0]): a dropped one breaks the inventory (#411).
         if (item === "Bits") throw new Error("Bits can't be dropped. They only exist in the menu.");
         dropOnChar(item, amount);

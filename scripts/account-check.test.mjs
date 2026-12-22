@@ -106,6 +106,83 @@ test("the check offers a fix for single values only, guarded by the broken value
     gga.CauldronInfo[4][3] = 3;
 });
 
+test("a broken item amount is found in any shape, and fixed to 1 while its slot holds an item", async () => {
+    const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
+    const names = [
+        "ItemQuantity",
+        "InventoryOrder",
+        "ChestQuantity",
+        "ChestOrder",
+        "EquipmentQuantity",
+        "EquipmentOrder",
+    ];
+    const saved = Object.fromEntries(names.map((name) => [name, gga[name]]));
+    const broken = [
+        [NaN, "is NaN"],
+        [Infinity, "is Infinity"],
+        ["NaN", "is not a number"],
+        ["", "is not a number"],
+        ["1,000", "is not a number"],
+        [-5, "is below 0"],
+        ["-5", "is below 0"],
+        [null, "is empty"],
+        [undefined, "is empty"],
+        [0.4, "has a fraction"],
+    ];
+    const amounts = () => checkSave().problems.filter((p) => /^(ItemQ|ChestQ|EquipmentQ)/.test(p.path));
+    try {
+        gga.InventoryOrder = ["Copper", "Copper", "Blank", "LockedInvSpace"];
+        gga.ChestOrder = ["Copper", "Blank"];
+        gga.EquipmentOrder = [["EquipmentPants18", "Blank"], ["Blank"], ["FoodHealth1"]];
+        const healthy = () => {
+            gga.ItemQuantity = [5, "7", 0, 0];
+            gga.ChestQuantity = [2e9, 0];
+            gga.EquipmentQuantity = [[1, 0], [0], [100]];
+        };
+        healthy();
+        assert.deepEqual(amounts(), [], "a healthy bag, chest and gear, an amount saved as text among them");
+        for (const [value, what] of broken) {
+            for (const [list, index, held] of [
+                [() => gga.ItemQuantity, 0, true],
+                [() => gga.ItemQuantity, 2, false],
+                [() => gga.ItemQuantity, 3, false],
+                [() => gga.ChestQuantity, 0, true],
+                [() => gga.ChestQuantity, 1, false],
+                [() => gga.EquipmentQuantity[0], 0, true],
+                [() => gga.EquipmentQuantity[0], 1, false],
+            ]) {
+                healthy();
+                list()[index] = value;
+                const found = amounts();
+                const label = `${JSON.stringify(value) ?? value} in ${found[0]?.path}`;
+                assert.deepEqual(
+                    [found.length, found[0]?.what, found[0]?.fix?.[0].value],
+                    [1, what, held ? 1 : 0],
+                    label
+                );
+                // The check's answer comes through JSON, where NaN is null: the guard holds all the same.
+                assert.equal(writePaths(JSON.parse(JSON.stringify(found[0].fix))).ok, true, label);
+                assert.equal(list()[index], held ? 1 : 0, label);
+                assert.deepEqual(amounts(), [], label);
+            }
+        }
+        // The game's own definition of a locked slot, which is no item to name.
+        globals.itemDefs.LockedInvSpace = { h: { displayName: "ERROR" } };
+        gga.ItemQuantity = [NaN, "NaN", -1, null];
+        const page = await opened();
+        const lines = [0, 1, 2, 3].map((i) => said(page)[rows(page).indexOf(rowOf(page, `ItemQuantity[${i}]`))][0]);
+        assert.match(lines[0], /^Inventory slot 1.*: the amount is broken$/);
+        assert.match(lines[1], /^Inventory slot 2.*: the amount is broken$/);
+        assert.deepEqual(lines.slice(2), [
+            "Inventory slot 3: the amount is below 0",
+            "Inventory slot 4: the amount is missing",
+        ]);
+    } finally {
+        Object.assign(gga, saved);
+        delete globals.itemDefs.LockedInvSpace;
+    }
+});
+
 test("the shadowban: the flag with the reasons that still hold, nothing while unban keeps it off", () => {
     const { cheatConfig } = state;
     const level = gga.Lv0[0];
@@ -447,4 +524,20 @@ test("list nans finds Infinity too, and drop refuses Bits", async (t) => {
         ok: false,
         message: "Bits can't be dropped. They only exist in the menu.",
     });
+});
+
+test("drop and bulk refuse an amount the game can't use, and read 1,000 as 1000", async (t) => {
+    t.mock.method(console, "error", () => {}); // the refused drops log
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const { dropAmount } = await importRepo("src/cheats/helpers/dropOnChar.js");
+    const refused = { ok: false, message: "Give a whole number, 1 or more, e.g. drop Copper 100" };
+    for (const amount of ["abc", "NaN", "Infinity", "0", "-5", "1.5", "1,00", "1,0000", ",100", "10x"]) {
+        assert.deepEqual(runCheat(`drop Copper ${amount}`, {}), refused, amount);
+        assert.deepEqual(runCheat(`bulk Potion ${amount}`, {}), refused, amount);
+    }
+    const read = [undefined, "", "5", "1,000", "12,345,678", "1e6"].map((amount) => dropAmount(amount));
+    assert.deepEqual(read, [1, 1, 5, 1000, 12345678, 1e6]);
+    // A recipe's number is its place in the tab: the first is 0.
+    assert.equal(dropAmount("0", "SmithingRecipes7"), 0);
+    assert.throws(() => dropAmount("-1", "SmithingRecipes7"), /0 or more/);
 });
