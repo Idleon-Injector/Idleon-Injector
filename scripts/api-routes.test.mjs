@@ -456,6 +456,28 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     assert.equal(overlap, false);
 });
 
+test("the menu may ask for each kind of world 5's and 7's pictures", async () => {
+    const router = new TinyRouter();
+    const asked = [];
+    setupGameRoutes(router, {
+        callHelper: async (helper, [kind]) => {
+            asked.push(kind);
+            return { value: null };
+        },
+    });
+    const kinds = ["god", "artifact", "treasure", "import", "plant", "hole", "captain", "boat", "cave"].concat([
+        "legend-talent",
+        "reef",
+        "minehead",
+        "observation",
+        "sushi",
+        "jelly",
+        "menagerie",
+    ]);
+    await Promise.all(kinds.map((kind) => request(router, "GET", `/api/game/pictures?kind=${kind}&names=3`)));
+    assert.deepEqual(asked, kinds);
+});
+
 test("write-many hands the game the character a write is for, and answers its refusal with 409", async () => {
     const router = new TinyRouter();
     const calls = [];
