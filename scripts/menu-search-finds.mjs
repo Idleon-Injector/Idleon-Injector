@@ -61,15 +61,9 @@ export const nameOf = (entry) => {
     return entry.where ? `${entry.where} › ${entry.label}` : entry.label;
 };
 
-/** The results in the order the list shows them: the best eight, in groups (MenuSearch.js inGroups). */
-export const shown = (hits) => {
-    const groups = [...new Set(hits.map((hit) => hit.kind ?? "Page"))];
-    return groups.flatMap((group) => hits.filter((hit) => (hit.kind ?? "Page") === group));
-};
-
 /** Where the answer to `ask` stands in the list, from 0; -1 when it isn't in it. */
 export const placeOf = (searchMenu, entries, { type, want }) =>
-    shown(searchMenu(entries, type).slice(0, 8)).findIndex((hit) => want.includes(nameOf(hit)));
+    searchMenu(entries, type).findIndex((hit) => want.includes(nameOf(hit)));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const say = console.log;
@@ -87,14 +81,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         if (process.argv.includes(part))
             finds[part].forEach((ask, i) => {
                 if (at[i] === 0) return;
-                const got = shown(searchMenu(entries, ask.type).slice(0, 8)).map(nameOf);
+                const got = searchMenu(entries, ask.type).map(nameOf);
                 say(
                     `  ${at[i] < 0 ? "missed" : `#${at[i] + 1}`} "${ask.type}" -> ${ask.want[0]} | ${got.slice(0, 5).join(" ; ")}`
                 );
             });
     }
     for (const type of finds.nothing) {
-        const got = shown(searchMenu(entries, type)).map(nameOf);
+        const got = searchMenu(entries, type).map(nameOf);
         if (got.length) say(`"${type}" isn't in the injector but shows ${got.slice(0, 5).join(" ; ")}`);
     }
     say(`${entries.length} entries`);

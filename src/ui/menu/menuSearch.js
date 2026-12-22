@@ -15,8 +15,10 @@ import { BESIDE_OTHERS, PLAYER_WORDS, SHORT_FORMS, SPELLINGS } from "./playerWor
 const MAX_RESULTS = 8;
 // Account Options' slots shown at most, then one line for the rest, so 700 slots never push pages and cheats out.
 const MAX_OPTIONS = 3;
-// What stands on one page, at most.
+// What stands on one page, before everything else that was found.
 const MAX_PARTS = 2;
+// Entries taken apart in one go: well under a frame on a slow PC.
+const SLICE = 60;
 
 // Dropped from a search that says anything else.
 const FILLER = new Set(
@@ -137,8 +139,8 @@ const rankOf = (entry) => {
     return entry.target.tab ? 18 : 24;
 };
 
-/** Everything the search needs to know about a list of entries, worked out once. */
-const buildIndex = (entries) => {
+/** Everything the search needs to know about a list of entries, worked out once, a slice at each step. */
+function* buildIndex(entries) {
     const found = new Map(); // word -> [entry, weight, entry, weight, ...]
     const glued = new Set();
     // Words of a page or cheat's own name or words: a typed word among them is no typo.
@@ -156,7 +158,8 @@ const buildIndex = (entries) => {
     for (const entry of entries)
         if (!entry.kind && entry.target.page && !entry.target.tab && !entry.target.part)
             pageWordsOf.set(entry.target.page, wordsOf(alsoOf(entry).join(" ")));
-    entries.forEach((entry, at) => {
+    for (const [at, entry] of entries.entries()) {
+        if (at % SLICE === 0) yield;
         const put = (word, weight) => {
             if (!found.has(word)) found.set(word, []);
             found.get(word).push(at, weight);
@@ -188,7 +191,7 @@ const buildIndex = (entries) => {
                 if (!isValue && words.length > 1 && words.length < 4) put(words.join(""), weight * 0.97);
             }
         names.push(own);
-        if (isValue) return;
+        if (isValue) continue;
         if (entry.kind && entry.kind !== "Option")
             for (const word of [entry.command, ...(entry.words ?? [])]
                 .join(" ")
@@ -199,19 +202,36 @@ const buildIndex = (entries) => {
         for (const word of wordsIn(entry.description ?? "")) put(word, ABOUT);
         if (entry.target.tab || entry.target.part)
             for (const word of pageWordsOf.get(entry.target.page) ?? []) put(word, PLACE);
-    });
+    }
     const options = entries.flatMap((entry, at) => (entry.kind === "Option" ? [at] : []));
     return { found, glued, known, names, options, vocabulary: [...found.keys()] };
-};
+}
 
 const indexes = new WeakMap();
 const indexOf = (entries) => {
-    if (!indexes.has(entries)) indexes.set(entries, buildIndex(entries));
+    if (!indexes.has(entries)) {
+        const steps = buildIndex(entries);
+        let step = steps.next();
+        while (!step.done) step = steps.next();
+        indexes.set(entries, step.value);
+    }
     return indexes.get(entries);
 };
 
-/** Reads `entries` ahead (the box got focus), so the first key doesn't wait for it. */
-export const primeSearch = (entries) => void indexOf(entries);
+/**
+ * Reads `entries` ahead between other work, so no key waits for it; resolves once a search in them is quick. Stops
+ * when `wanted` says they are no longer needed.
+ */
+export const primeSearch = async (entries, wanted = () => true) => {
+    if (indexes.has(entries)) return;
+    const steps = buildIndex(entries);
+    for (let step = steps.next(); wanted(); ) {
+        const until = performance.now() + 4;
+        while (!step.done && performance.now() < until) step = steps.next();
+        if (step.done) return void indexes.set(entries, step.value);
+        await new Promise((next) => setTimeout(next));
+    }
+};
 
 /**
  * Every entry one typed word finds, with how well (0 to 1). A word nothing in the menu goes by is taken for a typo of one
@@ -284,12 +304,12 @@ const matchedWord = (entry, own, typed) => {
 };
 
 /**
- * Search the menu: every entry that has all the typed words, best first, at most MAX_RESULTS, each with its `score` and
+ * Search the menu: every entry that has all the typed words, best first, `most` at most, each with its `score` and
  * the word it `matched` by when that isn't in its name. A page, tab or cheat of that name comes first, then the ones
  * known by it, then the ones it only describes. Nothing found is an empty list, never the nearest unrelated rows.
  * `only` keeps the entries it says yes to; what counts as a typo is still judged by the whole menu's words.
  */
-export const searchMenu = (entries, query, only = null) => {
+export const searchMenu = (entries, query, only = null, most = MAX_RESULTS) => {
     const all = wordsOf(query);
     if (!all.length) return [];
     const index = indexOf(entries);
@@ -364,13 +384,16 @@ export const searchMenu = (entries, query, only = null) => {
         (a.entry.group ?? 0) - (b.entry.group ?? 0) ||
         Boolean(a.entry.target?.tab) - Boolean(b.entry.target?.tab);
     hits.sort(byRank);
-    // "killroy" finds its page, not a list of everything on it.
+    // "killroy" finds its page, not a list of everything on it: the rest of that comes last, when there is room.
     const parts = new Map();
-    const ranked = hits.filter(({ entry }) => {
-        if (!entry.target.part || entry.kind) return true;
-        parts.set(entry.target.page, (parts.get(entry.target.page) ?? 0) + 1);
-        return parts.get(entry.target.page) <= MAX_PARTS;
+    const crowd = [];
+    const ranked = hits.filter((hit) => {
+        const { target, kind } = hit.entry;
+        if (!target.part || kind) return true;
+        parts.set(target.page, (parts.get(target.page) ?? 0) + 1);
+        return parts.get(target.page) <= MAX_PARTS || void crowd.push({ ...hit, score: hit.score - 2 * WHOLE });
     });
+    if (most > MAX_RESULTS) ranked.push(...crowd);
     const result = ({ at, entry, score }) => ({
         ...entry,
         matched: entry.kind === "Option" ? null : matchedWord(entry, index.names[at], needed),
@@ -382,7 +405,7 @@ export const searchMenu = (entries, query, only = null) => {
     const options = ranked
         .filter(({ entry }) => entry.kind === "Option")
         .slice(0, Math.min(MAX_OPTIONS, Math.max(best, MAX_RESULTS - 1 - others.length, 1)));
-    if (!options.length) return ranked.slice(0, MAX_RESULTS).map(result);
+    if (!options.length) return ranked.slice(0, most).map(result);
     // The best few slots, then "12 more in Account Options", which opens the page searched for the same words.
     const rest = optionCount - options.filter(({ entry }) => onOptionsPage(entry)).length;
     if (rest)
@@ -399,5 +422,5 @@ export const searchMenu = (entries, query, only = null) => {
                 target: { view: "ACCOUNT_OPTIONS", query: query.trim() },
             },
         });
-    return [...others.slice(0, MAX_RESULTS - options.length), ...options].sort(byRank).map(result);
+    return [...others.slice(0, most - options.length), ...options].sort(byRank).map(result);
 };

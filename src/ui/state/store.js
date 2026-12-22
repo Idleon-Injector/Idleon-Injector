@@ -407,6 +407,9 @@ const monitors = createLiveMonitor({
     unsubscribe: sendMonitorUnsubscribe,
 });
 
+// How often a line the search found is looked for, 50 ms apart, while its page loads.
+const LINE_TRIES = 120;
+
 const store = {
     app: appState,
     data: dataState,
@@ -448,15 +451,20 @@ const store = {
     /**
      * Go somewhere in the menu: `{ view }` (a VIEWS key) or `{ world, page }` (page "" or null = the world's first page;
      * with `cheat`, its cheats panel shows that cheat's row, and with `setting` that setting in it; with `part`, the row,
-     * heading or button of that name is brought into view). `fill` puts a value in a value command's field.
+     * heading or button of that name is brought into view, a game line with its `bonus`, and with `pick` what the
+     * page's own picker shows). `fill` puts a value in a value command's field.
      * `{ view: "CHEATS", cheat, setting, focus }` shows that cheat's row, and with `setting` opens its settings drawer;
      * `focus` (picked by keyboard) also focuses the row or the setting's field. It never runs the cheat.
      */
     openMenu: (target) => {
         appState.menuOpens++;
         // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
-        tabRequest.val = target.tab ? { page: target.page, tab: target.tab } : null;
-        if (target.part) revealFound(() => findPart(target.page, target.part), Boolean(target.focus));
+        const { page, tab, pick, part, bonus } = target;
+        tabRequest.val = tab ? { page, tab, pick } : null;
+        // A line the game names waits for its page to read the game.
+        if (part && bonus !== undefined)
+            revealFound(() => findPart(page, part, { bonus, tab }), Boolean(target.focus), LINE_TRIES);
+        else if (part) revealFound(() => findPart(page, part), Boolean(target.focus));
         if (target.view) {
             appState.activeTab = VIEWS[target.view].id;
             // Settings still showing one cheat's rows only would hide what was picked.

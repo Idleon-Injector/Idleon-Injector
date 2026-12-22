@@ -365,7 +365,8 @@ export const pagePicture = (name, size) => {
 /** Ticks as places' pictures come in. */
 export const picturesReady = van.state(0);
 
-const idle = (fn) =>
+/** Runs `fn` while the menu has nothing else to do. */
+export const idle = (fn) =>
     window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 1000 }) : setTimeout(fn, 50);
 
 /** Asks the game for places' pictures, a kind at a time, and cuts each one while the menu has nothing else to do. */

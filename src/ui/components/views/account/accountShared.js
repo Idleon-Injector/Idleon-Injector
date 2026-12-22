@@ -178,7 +178,9 @@ export const bonusText = (template = "") => {
         .replace(/_/g, " ")
         .trim()
         .split(/(?<=[.!?:])\s+/);
-    const raw = sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0];
+    const raw = (sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0])
+        // The Upgrade Vault's Drop Rate goes on "also known by the IdleOn community as DR".
+        .replace(/,? also known (?:by|as)\b.*$/i, "");
     // A multiplier ("}x_Sushi_Bucks") leads with the number's closing mark.
     const lead = /^(?:[+-]?\{%?\}?%?|\}x)/;
     const tail = /(?:\s+by)?\s*[+-]?\{%?\}?%?\s*$/i;
