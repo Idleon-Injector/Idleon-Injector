@@ -20,15 +20,18 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readGgaEntries } from "../../../services/api.js";
+import { artReady } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
 import {
     MasterclassPage,
     UpgradesPart,
     plural,
+    readCompassPictures,
     readUpgrades,
 } from "../../../components/views/account/masterclassParts.js";
 import {
@@ -57,11 +60,13 @@ const PATHS = [
 
 const pathTab = (path, p) => ({
     ...path,
-    part: ({ pending, reload, bulk }) =>
+    part: ({ pending, reload, bulk, pictures }) =>
         UpgradesPart({
             levelsPath: "Compass[0]",
             definitions: "CompassUpg",
             only: (def) => Number(def[10]) === p,
+            pictures: pictures({ kind: "compass" }),
+            pictureNames: readCompassPictures,
             words: path.words ?? [`${path.label} upgrade`, `${path.label} upgrades`],
             pending,
             reload,
@@ -70,24 +75,27 @@ const pathTab = (path, p) => ({
 });
 
 const DUST = [
-    { key: "stardust", name: "Stardust", index: 357 },
-    { key: "moondust", name: "Moondust", index: 358 },
-    { key: "solardust", name: "Solardust", index: 359 },
-    { key: "cooldust", name: "Cooldust", index: 360 },
-    { key: "novadust", name: "Novadust", index: 361 },
-    { key: "total", name: "Dust collected", index: 362 },
+    { key: "stardust", name: "Stardust", index: 357, picture: "0_x1" },
+    { key: "moondust", name: "Moondust", index: 358, picture: "1_x1" },
+    { key: "solardust", name: "Solardust", index: 359, picture: "2_x1" },
+    { key: "cooldust", name: "Cooldust", index: 360, picture: "3_x1" },
+    { key: "novadust", name: "Novadust", index: 361, picture: "4_x1" },
+    { key: "total", name: "Dust collected", index: 362, picture: "" },
 ];
 
-const DustTab = () => {
-    const list = NumberList();
+const DustTab = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "dust" });
+    const list = NumberList({ pictures });
     return {
         content: list.node,
         load: async () => {
             const values = await Promise.all(DUST.map((dust) => gga(`OptionsListAccount[${dust.index}]`)));
+            await pictures.load(DUST.map((dust) => dust.picture));
             list.show(
                 DUST.map((dust, i) => ({
                     key: dust.key,
                     name: dust.name,
+                    picture: dust.picture,
                     path: `OptionsListAccount[${dust.index}]`,
                     value: toNum(values[i], 0),
                 }))
@@ -131,7 +139,14 @@ const readMedallions = async () => {
 // One switch per medallion (Owned or not), under its world. Every change starts from the list the game holds then and
 // is refused if the game added one since (a medallion picked up meanwhile), so nothing it added is written over.
 // Unlock all and a world's Unlock world add on one press; Lock all asks in the tray. All act on what the search shows.
-const MedallionsTab = ({ pending, bulk }) => {
+const MedallionsTab = ({ pending, bulk, pictures: picturesOf }) => {
+    // Its monster on each line, alive while the line is pointed at (as on the Death Note).
+    const pictures = picturesOf({ kind: "mob" });
+    const pictureOf = new Map();
+    van.derive(() => {
+        void artReady.val;
+        pictureOf.forEach((picture) => picture.retry());
+    });
     const owned = van.state([]);
     const medallions = van.state([]);
     const rowOf = new Map();
@@ -170,8 +185,11 @@ const MedallionsTab = ({ pending, bulk }) => {
         });
 
     const MedalRow = (medal) => {
+        const picture = pictures.shown.val ? MobPicture(medal.id) : null;
+        if (picture) pictureOf.set(medal.id, picture);
         const row = AccountToggleRow({
-            info: span({ class: "account-row__name" }, medal.name),
+            info: [picture?.box, span({ class: "account-row__name" }, medal.name)],
+            rowProps: picture ? { onmouseenter: picture.play, onmouseleave: picture.stop } : {},
             // Only an owned one says so; the switch already shows the rest aren't.
             words: ["Owned", ""],
             name: medal.name,
@@ -213,9 +231,13 @@ const MedallionsTab = ({ pending, bulk }) => {
         busy: () => bulk.status.val === "loading" || inTurn.busy(),
         load: async () => {
             const next = await readMedallions();
+            await pictures.load(next.map((medal) => medal.id));
             groups.forEach((group) => {
                 const own = next.filter((medal) => medal.world === group.world);
-                group.reconcile(own.map((medal) => `${medal.id}:${medal.name}`).join("|"), () => own.map(MedalRow));
+                group.reconcile(
+                    `${pictures.shown.val}|${own.map((medal) => `${medal.id}:${medal.name}`).join("|")}`,
+                    () => own.map(MedalRow)
+                );
                 group.ids.val = own.map((medal) => medal.id);
             });
             medallions.val = next;

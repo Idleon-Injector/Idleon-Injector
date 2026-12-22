@@ -41,13 +41,47 @@ export const pictureRow = (shown) => (shown.val ? "account-row--picture" : "");
  *
  * @param {{ kind: string, box?: number, size?: number, most?: number }} opts as GamePicture takes them
  */
-export const rowPictures = ({ kind, box = 48, size = 40, most }) => {
+export const rowPictures = (opts, shown = van.state(false)) => ({
+    shown,
+    load: (names) => loadPictures(opts.kind, names, shown),
+    of: (name) => GamePicture({ box: 48, size: 40, ...opts, name, shown }),
+    rowClass: () => pictureRow(shown),
+});
+
+/**
+ * The pictures of a page that reads every tab at once: `tabPictures(activeId)` gives a maker, and
+ * `maker(tabId, opts)` one tab's rowPictures. Its `load` asks for the open tab's pictures; a tab still closed asks for
+ * its first one only and for the rest once it opens. The tabs share `shown`, so a closed tab's rows have their boxes
+ * before it opens and nothing moves then. Only a tab's first `load` waits for its pictures: once its rows stand, a
+ * reload (after a save, say) is done without them.
+ *
+ * @param {{ val: string }} activeId the page's open tab
+ */
+export const tabPictures = (activeId) => {
     const shown = van.state(false);
-    return {
-        shown,
-        load: (names) => loadPictures(kind, names, shown),
-        of: (name) => GamePicture({ kind, name, shown, box, size, most }),
-        rowClass: () => pictureRow(shown),
+    const tabs = [];
+    const ask = async (tab) => {
+        const names = activeId.val === tab.id ? tab.names : tab.names.slice(0, 1);
+        await loadArt(tab.kind, names.slice(0, STRIP));
+        if (names.some((name) => art.get(`${tab.kind}:${name}`))) shown.val = true;
+        void loadArt(tab.kind, names.slice(STRIP));
+    };
+    van.derive(() => {
+        const open = activeId.val;
+        for (const tab of tabs) if (tab.id === open) void ask(tab);
+    });
+    return (id, opts) => {
+        const tab = { id, kind: opts.kind, names: [], waited: false };
+        tabs.push(tab);
+        return {
+            ...rowPictures(opts, shown),
+            load: async (names) => {
+                tab.names = names.filter(Boolean);
+                const asked = ask(tab);
+                if (!tab.waited) await asked;
+                tab.waited = true;
+            },
+        };
     };
 };
 

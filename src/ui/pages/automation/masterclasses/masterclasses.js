@@ -34,6 +34,8 @@ import {
 } from "../../../components/views/account/automation.js";
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
+import { readCompassPictures } from "../../../components/views/account/masterclassParts.js";
 
 const { div, span } = van.tags;
 
@@ -62,6 +64,7 @@ const TABS = [
         unit: (name) => name,
         title: capital,
         hidden: "Not shown in the Compass yet",
+        pictureNames: readCompassPictures,
     },
     {
         id: "tesseract",
@@ -91,6 +94,7 @@ const STATUE_COLUMNS = automationColumns({ values: ["Level", "Odds"], stopAt: "S
 
 const MasterclassesPage = () => {
     const activeTab = van.state(TABS[0].id);
+    const picturesOf = tabPictures(activeTab);
     // Each tab shows its own automation's switch, made once the first read found it.
     const switchNodes = TABS.map(() => div());
     const tab = useAutomationTab({
@@ -100,11 +104,12 @@ const MasterclassesPage = () => {
         shownIn: switchNodes,
         read: async (saved) => {
             const reads = await Promise.all(TABS.map(({ id }) => readComputed("automation", id)));
+            await Promise.all(parts.map((part, i) => part.loadPictures(reads[i])));
             parts.forEach((part, i) => part.show(saved, reads[i]));
         },
     });
     const parts = TABS.map((spec, i) =>
-        MasterclassPart({ spec, tab, entry: tab.entries[i], switchNode: switchNodes[i] })
+        MasterclassPart({ spec, tab, entry: tab.entries[i], switchNode: switchNodes[i], picturesOf })
     );
     const busy = () => tab.loading.val || parts.some((part) => part.bulk.busy());
     const open = () => parts[TABS.findIndex(({ id }) => id === activeTab.val)];
@@ -136,7 +141,9 @@ const MasterclassesPage = () => {
  * One masterclass's tab: its automation's switch, a line per currency it buys with, the saving %, then its upgrades
  * (and on the Royal Armory, its statues). `show(saved, data)` takes a read of the game.
  */
-const MasterclassPart = ({ spec, tab, entry, switchNode }) => {
+const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf }) => {
+    const pictures = picturesOf(spec.id, { kind: spec.id });
+    let pictureOf = String;
     const upgrades = new Map(); // id -> state of the upgrade as the game last read it
     const names = new Map(); // id -> the upgrade's name, for the "Saving for" lines
     const ids = van.state([]);
@@ -150,7 +157,10 @@ const MasterclassPart = ({ spec, tab, entry, switchNode }) => {
     // the page reads the game again, so the currency lines follow.
     const picks = createAutomationPicks(spec.id, { cheat: spec.cheat, entry, afterSave: tab.afterSave });
     const saving = createAutomationSetting(`${spec.id}Saving`, { afterSave: tab.afterSave });
-    const statues = spec.id === "armory" ? StatuesPart({ tab, entry }) : null;
+    const statues =
+        spec.id === "armory"
+            ? StatuesPart({ tab, entry, pictures: picturesOf(spec.id, { kind: "royal-statue" }) })
+            : null;
 
     const onWith = (name) =>
         ids.val.some((id) => upgrades.get(Number(id))?.val.currency === name && picks.get(id).on.val);
@@ -160,6 +170,7 @@ const MasterclassPart = ({ spec, tab, entry, switchNode }) => {
         return PickRow({
             picks,
             id: String(id),
+            picture: pictures.of(pictureOf(id)),
             name: names.get(id),
             save: true,
             stopAtTitle: "Stop at level",
@@ -247,6 +258,13 @@ const MasterclassPart = ({ spec, tab, entry, switchNode }) => {
             COLUMNS.head("Upgrade"),
             listNode,
         ],
+        loadPictures: async (data) => {
+            if (spec.pictureNames) pictureOf = await spec.pictureNames();
+            await Promise.all([
+                pictures.load(data.upgrades.map(({ id }) => pictureOf(id))),
+                statues?.pictures.load(data.statues.map(({ id }) => String(id))),
+            ]);
+        },
         show: (saved, data) => {
             picks.sync(saved[spec.id]);
             saving.sync(saved[`${spec.id}Saving`]);
@@ -268,7 +286,7 @@ const MasterclassPart = ({ spec, tab, entry, switchNode }) => {
 };
 
 /** The Royal Statues, rolled with parchments: a row per statue, with its level, odds and stop-at. */
-const StatuesPart = ({ tab, entry }) => {
+const StatuesPart = ({ tab, entry, pictures }) => {
     const statues = new Map(); // id -> state of the statue as the game last read it
     const ids = van.state([]);
     const parchments = van.state(0);
@@ -286,6 +304,7 @@ const StatuesPart = ({ tab, entry }) => {
         return PickRow({
             picks,
             id: String(id),
+            picture: pictures.of(String(id)),
             name,
             stopAtTitle: "Stop at level",
             detail: () => (statue.val.level === 0 ? "Locked" : ""),
@@ -303,6 +322,7 @@ const StatuesPart = ({ tab, entry }) => {
     return {
         picks,
         ids,
+        pictures,
         stats: () => (ids.val.some((id) => picks.get(id).on.val) ? [[heldText(parchments.val), "parchments"]] : []),
         // Its own grid: statues have no "Save for it".
         node: div(

@@ -13,6 +13,7 @@ import { writeVerified } from "../../../components/views/account/accountShared.j
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { ClickerRow } from "../../../components/views/account/ClickerRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 
@@ -35,19 +36,19 @@ const POPPY_FIELDS = [
     { index: 280, label: "Lifetime Bluefin Caught", live: true, formatted: true },
     // The game draws the shiny fish and names none: the colours are Lumi's, read off Poppy's shiny fish row in the game
     // (#159), in slot order. Each keeps its counter's number under its name, so "Shiny Fish Counter 3" still finds it.
-    { index: 281, label: "Yellow Shiny Fish", description: "Shiny Fish Counter 1", formatted: true },
-    { index: 282, label: "Red Shiny Fish", description: "Shiny Fish Counter 2", formatted: true },
-    { index: 283, label: "Green Shiny Fish", description: "Shiny Fish Counter 3", formatted: true },
-    { index: 284, label: "Purple Shiny Fish", description: "Shiny Fish Counter 4", formatted: true },
-    { index: 285, label: "Silver Shiny Fish", description: "Shiny Fish Counter 5", formatted: true },
-    { index: 286, label: "Blue Shiny Fish", description: "Shiny Fish Counter 6", formatted: true },
+    { index: 281, label: "Yellow Shiny Fish", description: "Shiny Fish Counter 1", formatted: true, picture: "FishS0" },
+    { index: 282, label: "Red Shiny Fish", description: "Shiny Fish Counter 2", formatted: true, picture: "FishS1" },
+    { index: 283, label: "Green Shiny Fish", description: "Shiny Fish Counter 3", formatted: true, picture: "FishS2" },
+    { index: 284, label: "Purple Shiny Fish", description: "Shiny Fish Counter 4", formatted: true, picture: "FishS3" },
+    { index: 285, label: "Silver Shiny Fish", description: "Shiny Fish Counter 5", formatted: true, picture: "FishS4" },
+    { index: 286, label: "Blue Shiny Fish", description: "Shiny Fish Counter 6", formatted: true, picture: "FishS5" },
     { index: 289, label: "Shiny Progress Bar", float: true },
     { index: 290, label: "Reset Points", formatted: true },
-    { index: 291, label: "Spiral Upgrade 1" },
-    { index: 292, label: "Spiral Upgrade 2" },
-    { index: 293, label: "Spiral Upgrade 3" },
-    { index: 294, label: "Spiral Upgrade 4" },
-    { index: 295, label: "Spiral Upgrade 5" },
+    { index: 291, label: "Spiral Upgrade 1", picture: "Reset0" },
+    { index: 292, label: "Spiral Upgrade 2", picture: "Reset1" },
+    { index: 293, label: "Spiral Upgrade 3", picture: "Reset2" },
+    { index: 294, label: "Spiral Upgrade 4", picture: "Reset3" },
+    { index: 295, label: "Spiral Upgrade 5", picture: "Reset4" },
 ];
 
 const TAR_PIT_FIELDS = [
@@ -64,9 +65,11 @@ const TAR_PIT_FIELDS = [
 
 const ALL_FIELDS = [...POPPY_FIELDS, ...TAR_PIT_FIELDS];
 
-const PoppyRow = ({ field, fieldState, onWrite }) =>
+const PoppyRow = ({ field, fieldState, onWrite, pictures }) =>
     ClickerRow({
         field,
+        picture: field.picture ? pictures.of(field.picture) : null,
+        rowClass: field.picture ? pictures.rowClass : "",
         fieldState,
         onWrite,
         controlsClass: "account-row__controls--xl",
@@ -75,11 +78,13 @@ const PoppyRow = ({ field, fieldState, onWrite }) =>
 const PoppyTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Poppy" });
 
+    const pictures = rowPictures({ kind: "poppy" });
     const fieldStates = new Map(ALL_FIELDS.map((f) => [f.index, van.state(undefined)]));
     const load = async () =>
         run(async () => {
             const keys = ALL_FIELDS.map((f) => String(f.index));
             const results = await readGgaEntries("OptionsListAccount", keys);
+            await pictures.load(POPPY_FIELDS.flatMap((f) => f.picture ?? []));
             for (const f of ALL_FIELDS) {
                 fieldStates.get(f.index).val = results[String(f.index)] ?? 0;
             }
@@ -93,7 +98,7 @@ const PoppyTab = () => {
     const rows = (fields) =>
         div(
             { class: "account-page-pane" },
-            ...fields.map((f) => PoppyRow({ field: f, fieldState: fieldStates.get(f.index), onWrite }))
+            ...fields.map((f) => PoppyRow({ field: f, fieldState: fieldStates.get(f.index), onWrite, pictures }))
         );
 
     load();

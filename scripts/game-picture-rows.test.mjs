@@ -1,10 +1,13 @@
-// The game's pictures on Stamps, Library, Royal Armory and World 4 (GamePicture), on the fake game with stand-in pictures: no
-// game picture is ever in the repo or its tests.
+// The game's pictures on the pages' rows (GamePicture), on the fake game with stand-in pictures: no game picture is ever
+// in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
+// An automation page keeps a timer; it must not keep this file running.
+const setIntervalReal = globalThis.setInterval;
+globalThis.setInterval = (...args) => setIntervalReal(...args).unref();
 const { router, game } = await createFakeApi();
 await loadUi(router);
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
@@ -25,7 +28,12 @@ const button = (root, label) =>
     elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
 const click = (node) => node.listeners.click({ preventDefault() {}, stopPropagation() {}, clientX: 0, clientY: 0 });
 
-const rowsOf = (root) => byClass(root, "account-row").filter((row) => byClass(row, "game-picture").length);
+const allRowsOf = (root) => byClass(root, "account-row").filter((row) => byClass(row, "game-picture").length);
+// The open tab's: a closed tab's may wait for their pictures until it opens.
+const rowsOf = (root) => {
+    const closed = new Set(byClass(root, "account-page-pane--hidden").flatMap((pane) => byClass(pane, "account-row")));
+    return allRowsOf(root).filter((row) => !closed.has(row));
+};
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
@@ -115,6 +123,23 @@ const TABS = [
     [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
+    ["src/ui/pages/account/upgrade-vault/upgrade-vault.js", undefined, "vault"],
+    ["src/ui/pages/account/event-shop/event-shop.js", undefined, "event-shop"],
+    ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
+    ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
+    ["src/ui/pages/account/player/1-levels.js", undefined, "class"],
+    ["src/ui/pages/account/player/2-attire-rack.js", "Outfit bonuses", "item"],
+    ["src/ui/pages/account/task-board/tasks.js", "Achievements", "task"],
+    ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Ballot", "ballot"],
+    ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Meritocracy", "meritocracy"],
+    ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
+    ["src/ui/pages/automation/masterclasses/masterclasses.js", "Compass", "compass"],
+    ["src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades", "grimoire"],
+    ["src/ui/pages/classes/compass/compass.js", "Elemental", "compass"],
+    ["src/ui/pages/classes/compass/compass.js", "Nomadic", "compass"],
+    ["src/ui/pages/classes/tesseract/tesseract.js", "Upgrades", "tesseract"],
+    [ARMORY, "Upgrades", "armory"],
+    [ARMORY, "Royal Statues", "royal-statue"],
 ];
 
 for (const [file, tab, kind] of TABS) {
@@ -125,7 +150,9 @@ for (const [file, tab, kind] of TABS) {
         const root = await open(file, tab);
         assert.equal(rowsOf(root).filter(shows).length, 0);
         // Stamps' own picture, beside its title, is a stamp too, asked on its own.
-        assert.equal(seen.filter(([k, ...names]) => k === kind && names.length > 1).length, 1);
+        const strips = () => seen.filter(([k, ...names]) => k === kind && names.length > 1).length;
+        await until(() => strips() > 0, "the strip");
+        assert.equal(strips(), 1);
         assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));
         assert.equal(byClass(root, "account-row--picture").length, 0, "the save mark stays where it was");
     });
@@ -140,7 +167,7 @@ for (const [file, tab, kind] of TABS) {
         assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
         await until(() => rows.every((row) => drawn(row).startsWith(`painted:${kind}:`)), "every picture");
         assert.ok(asked.every((batch) => batch.length - 1 <= 40));
-        const names = asked.flatMap(([, ...batch]) => batch);
+        const names = asked.flatMap(([of, ...batch]) => batch.map((name) => `${of}:${name}`));
         assert.equal(new Set(names).size, names.length, "each picture asked once");
     });
 }
@@ -171,8 +198,9 @@ test("a stamp the game has no picture of, or a blank one, shows no box; Refresh 
     // Another screen scale, so the stamps painted by the tests above are painted again.
     globalThis.window.devicePixelRatio = 2;
     const root = await open(STAMPS);
-    await until(() => rowsOf(root).every((row) => !shows(row) || drawn(row).startsWith("painted:")), "every picture");
-    const without = rowsOf(root).filter((row) => !shows(row));
+    const every = () => allRowsOf(root).every((row) => !shows(row) || drawn(row).startsWith("painted:"));
+    await until(every, "every picture");
+    const without = allRowsOf(root).filter((row) => !shows(row));
     assert.deepEqual(
         without.map((row) => text(byClass(row, "account-row__name")[0])),
         ["Mana Stamp", "Tomahawk Stamp"]
@@ -261,4 +289,99 @@ test("Tables: a kitchen shows the meal it cooks, and one that cooks none keeps t
     } finally {
         was.forEach((kitchen, i) => kitchens[i].splice(0, kitchen.length, ...kitchen));
     }
+});
+
+const openTab = async (file, tab, ready = "painted:") => {
+    const root = await open(file, tab);
+    await until(() => rowsOf(root).some((row) => drawn(row).startsWith(ready)), `the ${tab} tab's pictures`);
+    return root;
+};
+
+test("a closed tab asks for its first picture only, and for the rest once it opens; its rows have their room", async () => {
+    const asked = askGame({});
+    const root = await open("src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades");
+    const bones = () => asked.filter(([kind]) => kind === "bone").map(([, ...names]) => names);
+    await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:")), "the upgrades");
+    assert.deepEqual(bones(), [["0_x1"]]);
+    const closed = allRowsOf(root).filter((row) => !rowsOf(root).includes(row));
+    assert.equal(closed.length, 6);
+    assert.ok(closed.every(shows), "nothing moves when the tab opens");
+    click(button(root, "Bones"));
+    await until(() => bones().length > 1, "the bones");
+    assert.deepEqual(bones()[1], ["1_x1", "2_x1", "3_x1"]);
+});
+
+test("a line the game draws nothing for keeps the room: the total, AFK Bones", async () => {
+    askGame({});
+    const root = await openTab("src/ui/pages/classes/grimoire/1-grimoire.js", "Bones");
+    await until(() => drawn(rowNamed(root, "Bovinae")) === "painted:bone:3_x1", "Bovinae");
+    for (const name of ["Bones collected", "AFK Bones"]) {
+        assert.ok(shows(rowNamed(root, name)), name);
+        assert.ok(drawn(rowNamed(root, name)).startsWith("data:image/gif"), name);
+    }
+});
+
+test("Compass: an upgrade shows its own picture, and one past the 106th the picture its kind shares", async () => {
+    askGame({});
+    const first = await openTab("src/ui/pages/classes/compass/compass.js", "Elemental");
+    await until(() => drawn(rowNamed(first, "Pathfinder")).startsWith("painted:"), "Pathfinder");
+    assert.equal(drawn(rowNamed(first, "Pathfinder")), "painted:compass:0");
+    const root = await openTab("src/ui/pages/classes/compass/compass.js", "Survival");
+    const row = () => rowNamed(root, "De Dust I");
+    await until(() => row() && drawn(row()).startsWith("painted:"), "De Dust I");
+    assert.equal(drawn(row()), "painted:compass:106");
+});
+
+test("Compass: each medallion shows its monster, asked once its tab opens", async () => {
+    const asked = askGame({});
+    const root = (await importRepo("src/ui/pages/classes/compass/compass.js")).default.component();
+    const mobs = () => asked.filter(([kind]) => kind === "mob").flatMap(([, ...names]) => names);
+    await until(() => byClass(root, "monster-picture").length > 0, "the medallions");
+    assert.equal(mobs().length, 1);
+    click(button(root, "Medallions"));
+    const ids = game.gga.CustomLists.h.RANDOlist[112];
+    await until(() => mobs().length === ids.length, "every monster");
+    const painted = () =>
+        byClass(root, "monster-picture__art").filter((art) => String(value(art.attributes.src ?? art.src)).length);
+    await until(() => painted().length === ids.length, "their stills");
+});
+
+test("Bubba: a die shows the side it is on, a gift slot the gift in it, and None none", async () => {
+    const save = game.gga.Bubba;
+    const [gift, die, blank] = [save[0][2], save[4][0], save[4][1]];
+    try {
+        [save[0][2], save[4][0], save[4][1]] = [3, 7, 0];
+        askGame({});
+        const dice = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Dice");
+        await until(() => drawn(rowNamed(dice, "Die 1")) === "painted:bubba:Dice7", "the die");
+        assert.ok(shows(rowNamed(dice, "Die 2")) && drawn(rowNamed(dice, "Die 2")).startsWith("data:image/gif"));
+        const gifts = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Gifts");
+        await until(() => drawn(rowNamed(gifts, "Gift slot 1")) === "painted:bubba:Gift2", "the gift");
+        const meat = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Meat");
+        await until(() => drawn(rowNamed(meat, "Smoked Meat 5")) === "painted:bubba:Smokedmeat4", "the meat");
+        assert.equal(rowNamed(meat, "Pennies"), undefined, "a coin has no picture and no box");
+    } finally {
+        [save[0][2], save[4][0], save[4][1]] = [gift, die, blank];
+    }
+});
+
+test("Poppy: the shiny fish and the Spiral upgrades have theirs, the rest stay as they were", async () => {
+    const asked = askGame({});
+    const root = await open("src/ui/pages/account/clickers/2-poppy.js", "Poppy");
+    await until(() => drawn(rowNamed(root, "Spiral Upgrade 5")) === "painted:poppy:Reset4", "the last one");
+    assert.equal(drawn(rowNamed(root, "Yellow Shiny Fish")), "painted:poppy:FishS0");
+    assert.equal(rowNamed(root, "Tasty Fishbait"), undefined);
+    assert.equal(asked.filter(([kind]) => kind === "poppy").length, 1);
+});
+
+test("Levels: the class beside the main level, the skill's icon beside its own", async () => {
+    askGame({});
+    const root = await open("src/ui/pages/account/player/1-levels.js");
+    await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:")), "every picture");
+    assert.equal(drawn(rowNamed(root, "Main level")), `painted:class:${game.gga.CharacterClass}`);
+    assert.equal(
+        drawn(rowNamed(root, "Mining level")),
+        `painted:class:${42 + game.gga.CustomLists.h.SkillNames.indexOf("Mining")}`
+    );
+    assert.equal(rowNamed(root, "Money"), undefined);
 });

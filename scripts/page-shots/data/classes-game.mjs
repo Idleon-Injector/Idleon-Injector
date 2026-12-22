@@ -4113,3 +4113,9 @@ export const MEDALLION_MONSTERS = [
     ["ChestB6", "Silver_Chest(W6)"],
     ["ChestC6", "Golden_Chest(W6)"],
 ];
+
+/** Which shared picture each Compass upgrade from the 106th on has (CustomMaps.CompassIconz). */
+export const COMPASS_PICTURES = [
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 4, 3, 3, 3, 4, 4, 3, 3, 4, 3, 3, 4, 3, 4, 4, 3, 4, 1, 1, 0, 5, 1, 0, 1, 1,
+    0, 5, 4, 0, 1, 0, 6, 6, 6, 7, 9, 7, 9, 9, 10, 10, 10, 8, 8, 8, 10, 8, 8, 10, 10, 11, 12, 13,
+];

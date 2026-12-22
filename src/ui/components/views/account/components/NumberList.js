@@ -19,13 +19,21 @@ const { div, span } = van.tags;
  * A table row has `fields` instead of `path`/`value` (`{ key, label, path, value, formatted, quiet }`): its section
  * starts with a column head, named by the row's `head` ("String", "Upgrade"). Its `setAll` is the key of the column
  * the list's Set all sets (ValueTableRow's).
+ *
+ * With `pictures` (rowPictures, loaded by the page before `show`), a row's `picture` is the name of its picture; ""
+ * keeps the room, for a row without one between rows that have theirs.
  */
-export const NumberList = () => {
+export const NumberList = ({ pictures = null } = {}) => {
     const node = div();
     const reconcile = createStaticRowReconciler(node);
     const states = new Map();
     const state = (key) => getOrCreateState(states, key);
     const title = (entry) => (entry.bonus ? RowTitles({ bonus: entry.bonus, name: entry.name }) : null);
+    const pictured = (entry) =>
+        pictures && {
+            leading: pictures.of(entry.picture),
+            rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
+        };
 
     const tableRow = (entry) =>
         ValueTableRow({
@@ -49,7 +57,7 @@ export const NumberList = () => {
         });
     const numberRow = (entry) =>
         SimpleNumberRow({
-            entry: { ...entry, cap: entry.max ?? null, info: title(entry) },
+            entry: { ...entry, cap: entry.max ?? null, info: title(entry), ...pictured(entry) },
             valueState: state(entry.key),
         });
     const rowsOf = (entries) => [

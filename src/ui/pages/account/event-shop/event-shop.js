@@ -14,6 +14,7 @@ import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
@@ -95,6 +96,7 @@ const EventShopTab = () => {
     const bulk = useWriteStatus();
     const rows = new Map();
     const listNode = div();
+    const pictures = rowPictures({ kind: "event-shop" });
     const reconcileRows = createStaticRowReconciler(listNode);
 
     const applySnapshot = ({ catalog, ownership }) => {
@@ -110,13 +112,18 @@ const EventShopTab = () => {
             catalog.map(({ index }) => {
                 const row = rows.get(index);
                 row.node = AccountRow({
-                    rowClass: "eventshop-row",
-                    info: RowTitles({
-                        bonus: () => row.entry.val.effect,
-                        name: () => `${row.entry.val.name} · ${row.entry.val.cost.toLocaleString("en-US")} points`,
-                        note: ROW_NOTES[index],
-                        warning: BUY_WARNINGS[index] ? () => (row.owned.val ? null : BUY_WARNINGS[index]) : undefined,
-                    }),
+                    rowClass: () => `eventshop-row ${pictures.rowClass()}`,
+                    info: [
+                        pictures.of(String(index)),
+                        RowTitles({
+                            bonus: () => row.entry.val.effect,
+                            name: () => `${row.entry.val.name} · ${row.entry.val.cost.toLocaleString("en-US")} points`,
+                            note: ROW_NOTES[index],
+                            warning: BUY_WARNINGS[index]
+                                ? () => (row.owned.val ? null : BUY_WARNINGS[index])
+                                : undefined,
+                        }),
+                    ],
                     controls: StateSwitch({
                         checked: () => row.owned.val,
                         // The word shows only when on: "Not owned" would repeat down the list.
@@ -138,7 +145,11 @@ const EventShopTab = () => {
         busy.val = true;
         ready.val = false;
         try {
-            await runLoad(async () => applySnapshot(await readSnapshot()));
+            await runLoad(async () => {
+                const snapshot = await readSnapshot();
+                await pictures.load(snapshot.catalog.map(({ index }) => String(index)));
+                applySnapshot(snapshot);
+            });
         } finally {
             busy.val = false;
         }

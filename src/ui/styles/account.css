@@ -196,7 +196,9 @@
 .game-picture:not([hidden]) ~ .account-row__name-group,
 .game-picture:not([hidden]) ~ .account-row__name,
 .value-row .monster-picture:not([hidden]),
-.value-row .monster-picture:not([hidden]) ~ .account-row__name {
+.value-row .monster-picture:not([hidden]) ~ .account-row__name,
+.account-row__info > .monster-picture:not([hidden]),
+.account-row__info > .monster-picture:not([hidden]) ~ .account-row__name {
     align-self: center;
 }
 
@@ -208,5 +210,12 @@
 @media (max-width: 600px) {
     .account-row--value.account-row--picture .save-state {
         right: 12px;
+    }
+}
+
+/* The state word on a row's second line starts under the name, past the picture. */
+@media (hover: none), (max-width: 600px) {
+    .has-more.account-row--picture > .account-row__badge {
+        padding-left: 60px;
     }
 }

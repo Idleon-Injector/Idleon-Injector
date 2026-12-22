@@ -26,6 +26,7 @@ import {
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
@@ -116,10 +117,21 @@ const buildAchievementEntries = (worldIndex, rawValues, rawAchievements, rawOrde
                 name: cleanName(rawName, `Achievement ${globalIndex + 1}`),
                 path: `AchieveReg[${globalIndex}]`,
                 value: toInt(values[globalIndex], { fallback: 0 }),
+                // The game's file: a letter for the world, then its place in it (TaskAchA1).
+                picture: {
+                    kind: "task",
+                    name: `Ach${"ABCDEFG"[worldIndex]}${globalIndex - worldIndex * ACHIEVEMENTS_PER_WORLD + 1}`,
+                },
             };
         })
         .filter(Boolean);
 };
+// A merit's picture, named by the game's list: one of the Task Board's own (TaskSa1), or an item's.
+const meritPicture = (file) =>
+    file.startsWith("Task")
+        ? { kind: "task", name: file.slice("Task".length) }
+        : { kind: "item", name: file === "Blank" ? "" : file };
+
 const getShopDefinitionsForWorld = (rawDefinitions, worldIndex) => {
     const definitionWorlds = toIndexedArray(rawDefinitions ?? []);
     const worldDefinitions = toIndexedArray(definitionWorlds[worldIndex] ?? []);
@@ -167,6 +179,7 @@ const buildMeritShopEntries = (worldIndex, rawPurchases, rawDefinitions) => {
                 path: level.path,
                 value: level.value,
                 maxPurchases: toInt(definition[5], { min: 0 }),
+                picture: meritPicture(String(definition[10] ?? "Blank")),
             };
         })
         .filter(Boolean);
@@ -191,14 +204,14 @@ const TaskRow = ({ entry, valueState, progressState, targetsState }) =>
     });
 
 // An achievement: its progress, or "Complete" (the game's -1), which Done gives it at once.
-const AchievementRow = ({ entry, valueState }) =>
+const AchievementRow = ({ entry, valueState, picture }) =>
     ClampedLevelRow({
         valueState,
         writePath: entry.path,
         max: Infinity,
         min: COMPLETE,
         unset: COMPLETE,
-        renderInfo: () => RowTitles({ name: entry.name }),
+        ...picture,
         renderBadge: (value) => (Number(value) === COMPLETE ? "Complete" : ""),
         renderExtraActions: ({ applyValue }) =>
             ActionButton({
@@ -211,13 +224,13 @@ const AchievementRow = ({ entry, valueState }) =>
             }),
     });
 
-const MeritShopRow = ({ entry, valueState }) =>
+const MeritShopRow = ({ entry, valueState, picture }) =>
     ClampedLevelRow({
         valueState,
         writePath: entry.path,
         max: entry.maxPurchases,
         integerMode: "round",
-        renderInfo: () => RowTitles({ name: entry.name }),
+        ...picture,
         maxAction: true,
     });
 
@@ -236,12 +249,37 @@ const TaskBoardTab = () => {
         })
     );
     const read = van.state(null);
+    const activeId = van.state(TABS[0].id);
+    const picturesOf = tabPictures(activeId);
+    const pictures = {
+        achievements: { task: picturesOf("achievements", { kind: "task" }) },
+        "merit-shop": {
+            task: picturesOf("merit-shop", { kind: "task" }),
+            item: picturesOf("merit-shop", { kind: "item" }),
+        },
+    };
+    const loadPictures = (parts) =>
+        Promise.all(
+            Object.entries(pictures).flatMap(([tabId, kinds]) =>
+                Object.entries(kinds).map(([kind, own]) =>
+                    own.load(
+                        parts[tabId]
+                            .map(({ entry }) => entry.picture)
+                            .filter((picture) => picture.kind === kind)
+                            .map((picture) => picture.name)
+                    )
+                )
+            )
+        );
+    // What a row with a picture says of itself: the picture before its name.
+    const pictured = (tabId, { name, picture }) => {
+        const own = picture && pictures[tabId][picture.kind];
+        return own && { renderInfo: () => [own.of(picture.name), RowTitles({ name })], rowClass: own.rowClass };
+    };
 
-    const show = () => {
-        const data = read.val;
-        if (!data) return;
+    const partsOf = (data) => {
         const w = Number(world.val);
-        const parts = {
+        return {
             tasks: buildTaskEntries(w, data.progress[w], data.completions[w], data.taskDescriptions[w]).map(
                 (entry) => ({
                     entry,
@@ -268,6 +306,11 @@ const TaskBoardTab = () => {
                 Row: MeritShopRow,
             })),
         };
+    };
+
+    const show = () => {
+        if (!read.val) return;
+        const parts = partsOf(read.val);
         for (const tab of TABS) {
             const list = lists.get(tab.id);
             const items = parts[tab.id];
@@ -277,18 +320,22 @@ const TaskBoardTab = () => {
                 getOrCreateState(progress, item.key).val = item.entry.progress ?? 0;
                 getOrCreateState(targets, item.key).val = item.entry.stageTargets ?? [];
             }
-            list.reconcile(JSON.stringify([w, items.map((item) => [item.key, item.entry.name, item.max])]), () => {
-                list.entries = items.map((item) => ({
-                    ...item,
-                    row: item.Row({
-                        entry: item.entry,
-                        valueState: getOrCreateState(states, item.key),
-                        progressState: getOrCreateState(progress, item.key),
-                        targetsState: getOrCreateState(targets, item.key),
-                    }),
-                }));
-                return list.entries.map(({ row }) => row);
-            });
+            list.reconcile(
+                JSON.stringify([world.val, items.map((item) => [item.key, item.entry.name, item.max])]),
+                () => {
+                    list.entries = items.map((item) => ({
+                        ...item,
+                        row: item.Row({
+                            entry: item.entry,
+                            picture: pictured(tab.id, item.entry),
+                            valueState: getOrCreateState(states, item.key),
+                            progressState: getOrCreateState(progress, item.key),
+                            targetsState: getOrCreateState(targets, item.key),
+                        }),
+                    }));
+                    return list.entries.map(({ row }) => row);
+                }
+            );
         }
     };
 
@@ -313,7 +360,7 @@ const TaskBoardTab = () => {
                 readCList("RegAchieves"),
                 readCList("AchieveOrderingz"),
             ]);
-            read.val = {
+            const data = {
                 progress: toIndexedArray(progress ?? []),
                 completions: toIndexedArray(completions ?? []),
                 purchases,
@@ -323,6 +370,8 @@ const TaskBoardTab = () => {
                 achievements,
                 ordering,
             };
+            await loadPictures(partsOf(data));
+            read.val = data;
             show();
         });
 
@@ -414,6 +463,7 @@ const TaskBoardTab = () => {
             TabbedList({
                 name: "Task Board",
                 page: "account.taskboard",
+                activeId,
                 busy: () => bulk.status.val === "loading",
                 // A question asked for one world asks again once another is picked.
                 setAll: { word: (n, tabId) => word(tabId, n), placeholder: "Progress", askedFor: () => world.val },
