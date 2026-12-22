@@ -89,17 +89,20 @@ const problemWords = (problem) => {
     const { what } = problem;
     const slot = Boolean(SLOT_WORDS[kind]);
     let line = `${text} ${what}`;
-    if (/^is (NaN|-?Infinity)$/.test(what)) {
+    if (/^is (NaN|-?Infinity|not a number)$/.test(what)) {
         if (slot) line = `${text}: the amount${many ? "s are" : " is"} broken`;
         else if (LEVELS.has(kind)) line = `${text}: the level${many ? "s are" : " is"} broken`;
         else if (kind) line = `${text} is broken`;
         else line = many ? `${text}: ${problem.count} values are broken` : `${text}: a value is broken`;
     } else if (what === "has a fraction") line = `${text}: the amount${many ? "s have fractions" : " has a fraction"}`;
     else if (kind === "vial" && /^is \d/.test(what)) line = `${text} ${many ? "are" : "is"} level ${what.slice(3)}`;
+    else if (what === "is below 0") line = `${text}: the amount${many ? "s are" : " is"} below 0`;
     else if (what === "is empty")
-        line = kind
-            ? `${text} ${many ? "are" : "is"} empty`
-            : `${text}: ${many ? `${problem.count} parts are` : "a part is"} empty`;
+        line = slot
+            ? `${text}: the amount${many ? "s are" : " is"} missing`
+            : kind
+              ? `${text} ${many ? "are" : "is"} empty`
+              : `${text}: ${many ? `${problem.count} parts are` : "a part is"} empty`;
     else if (/^has \d+ rows$/.test(what)) line = `${text}: ${what.split(" ")[1]} saved`;
     else if (what === "is a list") line = `${text}: saved the wrong way`;
     const limit = /^A filled one/.test(problem.limit) ? "" : (HINTS[problem.limit] ?? problem.limit);
