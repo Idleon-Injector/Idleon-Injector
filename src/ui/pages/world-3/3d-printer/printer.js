@@ -2,6 +2,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { captureGesture } from "../../../services/changeLog.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { parseNumber } from "../../../utils/numberFormat.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -17,13 +18,13 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { getNumberInputLiveRaw, NumberInput, setNumberInputValue } from "../../../components/NumberInput.js";
 import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
 import { clickAgain } from "../../../components/inPlace.js";
+import { hideTooltip, withTooltip } from "../../../components/Tooltip.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
+import { ItemPicture, ItemSlot, ListPicture } from "../../../components/views/account/components/ItemSlot.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 
 const { div, span } = van.tags;
@@ -33,10 +34,38 @@ const slotLocation = (character, kind, slot) =>
         ? { array: "PrinterXtra", index: 10 * character + 2 * (slot - 5) }
         : { array: "Printer", index: (kind === "print" ? 15 : 5) + 14 * character + 2 * slot };
 
+const isItem = (id) => Boolean(id) && id !== "Blank";
+const slotName = ({ kind, slot }) => `${kind === "print" ? "Print" : "Sample"} ${slot + 1}`;
+
+// A character's slots as the game's printer screen lays them out, each part under its name.
+const PARTS = [
+    { key: "first", label: "Samples", kind: "sample", slots: [0, 1, 2, 3, 4] },
+    { key: "prints", label: "Printing", kind: "print", slots: [0, 1] },
+    { key: "last", label: "Samples", kind: "sample", slots: [5, 6, 7, 8, 9] },
+];
+const IN_ORDER = PARTS.flatMap(({ kind, slots }) => slots.map((slot) => ({ kind, slot })));
+
+// How the list lies at its own width (printer.css, data-fit), and how big its slots' pictures are drawn there
+// (GamePicture), dials set by eye.
+const FITS = [
+    { fit: "wide", from: 900, sample: { box: 52, size: 36, most: 46 }, print: { box: 60, size: 46, most: 58 } },
+    { fit: "line", from: 720, sample: { box: 44, size: 31, most: 40 }, print: { box: 52, size: 40, most: 50 } },
+    { fit: "fold", from: 540, sample: { box: 44, size: 31, most: 40 }, print: { box: 52, size: 40, most: 50 } },
+    { fit: "phone", from: 0, sample: { box: 52, size: 34, most: 44 }, print: { box: 60, size: 46, most: 58 } },
+];
+
+// The box that scrolls the list: its own, or the page's on a small window.
+const scrollerOf = (node) => {
+    for (let at = node.parentElement; at; at = at.parentElement)
+        if (at.scrollHeight > at.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
+    return null;
+};
+
 /**
- * Edit stored 3D Printer samples and active prints. The character is picked on the line under the title; its prints
- * and samples are one list. A slot's item is its title (pressing it opens the items in place, with a search), the
- * amount sits in the number column, and Stop or Clear at the end saves at once, with Undo in the row.
+ * Every character's 3D Printer at once, each on a line as the game's printer screen shows it: five samples, what's
+ * printing, five samples. A slot shows what the game holds; pressing it opens its row under the character. The row's
+ * item is its title (pressing it opens the items in place, with a search), the amount sits in the number column, Print
+ * puts a sample into the first empty print, and Stop or Clear at the end saves at once, with Undo in the row.
  */
 const PrinterTab = () => {
     // Slot writes queued or running, and a Refresh. An Undo's reload waits for them, so it can't put an older value back.
@@ -57,23 +86,12 @@ const PrinterTab = () => {
         }).finally(() => busy.val--);
     };
     const snapshot = van.state(null);
-    const selected = van.state(-1);
     const rows = new Map();
-    const panels = new Map();
-    const panelsNode = div();
+    const fit = van.state(FITS[0]);
+    // The slot whose row is open ("3:sample:1"), "" for none.
+    const open = van.state("");
+    const people = div({ class: "printer-people" });
     const isBusy = () => loading.val || busy.val > 0;
-    const characterSelector = createCharacterSelector({
-        id: "printer-character",
-        disabled: () => isBusy() || !snapshot.val,
-        selected,
-        getValue: (_name, index) => index,
-        onChange: (event) => {
-            if (isBusy()) return;
-            selected.val = Number(event.target.value);
-            showCharacter();
-        },
-        info: null,
-    });
     let accountIdentity = "";
     let cachedCatalogue = null;
 
@@ -149,19 +167,13 @@ const PrinterTab = () => {
             .map((entry) => ({ ...entry, twin: nameCount.get(entry.name) > 1 }))
             .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
         if (!catalogue.length) throw new Error("Printer item catalogue is unavailable.");
-        const namesById = new Map(catalogue.map((entry) => [entry.id, entry.name]));
-        cachedCatalogue = {
-            catalogue,
-            ids: new Set(catalogue.map(({ id }) => id)),
-            namesById,
-        };
+        cachedCatalogue = { catalogue, ids: new Map(catalogue.map((entry) => [entry.id, entry])) };
         return cachedCatalogue;
     };
 
     const readSnapshot = async () => {
-        const [rawNames, current, unlocked, gems, printer, extra, catalogueResult] = await Promise.all([
+        const [rawNames, unlocked, gems, printer, extra, catalogueResult] = await Promise.all([
             gga("GetPlayersUsernames"),
-            gga("UserInfo[0]"),
             gga("TowerInfo[0]"),
             gga("GemItemsPurchased"),
             gga("Printer"),
@@ -183,17 +195,13 @@ const PrinterTab = () => {
             throw new Error("Printer data is unavailable or invalid. Refresh to try again.");
         }
 
-        const { catalogue, ids, namesById } = catalogueResult;
         return {
             names,
-            current,
             unlocked: Math.min(Number(unlocked), names.length),
             gems: toIndexedArray(gems),
             Printer: toIndexedArray(printer),
             PrinterXtra: toIndexedArray(extra),
-            catalogue,
-            ids,
-            namesById,
+            ...catalogueResult,
         };
     };
 
@@ -217,51 +225,46 @@ const PrinterTab = () => {
     const syncSnapshot = (next, resetDrafts = false) => {
         snapshot.val = next;
         for (let character = 0; character < next.names.length; character++) {
-            for (const kind of ["print", "sample"]) {
-                for (let slot = 0; slot < (kind === "print" ? 2 : 10); slot++) {
-                    const key = `${character}:${kind}:${slot}`;
-                    const location = slotLocation(character, kind, slot);
-                    const values = next[location.array];
-                    const present = values[location.index] !== undefined && values[location.index + 1] !== undefined;
-                    if (!rows.has(key)) {
-                        rows.set(key, {
-                            character,
-                            kind,
-                            slot,
-                            location,
-                            baseline: { item: "Blank", qty: 0 },
-                            saved: van.state({ item: "Blank", qty: 0 }),
-                            item: van.state("Blank"),
-                            quantity: van.state("0"),
-                            dirty: van.state(0),
-                            edits: 0,
-                        });
-                        const created = rows.get(key);
-                        // The item and quantity save together on Enter or on leaving the row.
-                        created.write = useAutoSave({
-                            // The drafts as they were at the commit, so a later one can't save in its place.
-                            capture: () => draftsOf(created),
-                            prepare: (drafts) => prepareSlot(created, drafts),
-                            revert: () => {
-                                // An Escape takes back the edits made so far, apart from a value typed back by hand.
-                                created.escapedAt = created.edits;
-                                updateRow(created, created.baseline.item, created.baseline.qty, true);
-                                created.syncOptions?.();
-                            },
-                        });
-                    }
-                    const state = rows.get(key);
-                    updateRow(
-                        state,
-                        present ? values[location.index] : "Blank",
-                        present ? values[location.index + 1] : 0,
-                        resetDrafts
-                    );
-                    if (state.syncOptions) state.syncOptions();
+            for (const { kind, slot } of IN_ORDER) {
+                const key = `${character}:${kind}:${slot}`;
+                const location = slotLocation(character, kind, slot);
+                const values = next[location.array];
+                const present = values[location.index] !== undefined && values[location.index + 1] !== undefined;
+                if (!rows.has(key)) {
+                    const created = {
+                        key,
+                        character,
+                        kind,
+                        slot,
+                        location,
+                        baseline: { item: "Blank", qty: 0 },
+                        saved: van.state({ item: "Blank", qty: 0 }),
+                        item: van.state("Blank"),
+                        quantity: van.state("0"),
+                        dirty: van.state(0),
+                        edits: 0,
+                    };
+                    rows.set(key, created);
+                    // The item and quantity save together on Enter or on leaving the row.
+                    created.write = useAutoSave({
+                        // The drafts as they were at the commit, so a later one can't save in its place.
+                        capture: () => draftsOf(created),
+                        prepare: (drafts) => prepareSlot(created, drafts),
+                        revert: () => {
+                            // An Escape takes back the edits made so far, apart from a value typed back by hand.
+                            created.escapedAt = created.edits;
+                            updateRow(created, created.baseline.item, created.baseline.qty, true);
+                        },
+                    });
                 }
+                updateRow(
+                    rows.get(key),
+                    present ? values[location.index] : "Blank",
+                    present ? values[location.index + 1] : 0,
+                    resetDrafts
+                );
             }
         }
-        showCharacter();
     };
 
     const readFresh = async () => {
@@ -318,17 +321,14 @@ const PrinterTab = () => {
     };
 
     // `inAction`: runs the write under the History action of the row that asked for it. `committed`: the drafts the
-    // save was asked with.
-    const writeSlot = async (state, item, qty, clear, inAction, committed = null) => {
+    // save was asked with. `from`: the slot whose item may be kept though the game's list lacks it (a sample's, printed).
+    const writeSlot = async (state, item, qty, clear, inAction, committed = null, from = state) => {
         // The drafts this save was asked with: its own read of the game keeps what is typed after them.
         state.saving = committed;
         try {
             const next = await readFresh();
-            const cap = Math.round(
-                (state.kind === "print" ? 1 : 4) + Number(next.gems[state.kind === "print" ? 111 : 112] ?? 0)
-            );
             if (state.character >= next.unlocked) throw new Error("This character's Printer is locked.");
-            if (!clear && (state.slot >= cap || !isAllowedItem(item, state, next))) {
+            if (!clear && (state.slot >= capOf(state.kind) || !isAllowedItem(item, from, next))) {
                 throw new Error("This slot or item is no longer available. Refresh and check the draft.");
             }
             const { array, index } = state.location;
@@ -348,7 +348,6 @@ const PrinterTab = () => {
                 state.baseline = { item, qty };
                 state.dirty.val++;
             } else updateRow(state, item, qty, true);
-            state.syncOptions();
         } catch (caughtError) {
             error.val = caughtError.message;
             throw caughtError;
@@ -357,91 +356,136 @@ const PrinterTab = () => {
         }
     };
 
-    const renderSlot = (state, name) => {
-        const slotName = `${state.kind === "print" ? "Print" : "Sample"} ${state.slot + 1}`;
-        const lockedCharacter = () => state.character >= (snapshot.val?.unlocked ?? 0);
-        const lockedSlot = () => {
-            const kindCap = Math.round(
-                (state.kind === "print" ? 1 : 4) + Number(snapshot.val?.gems?.[state.kind === "print" ? 111 : 112] ?? 0)
-            );
-            return state.slot >= kindCap;
-        };
-        const locked = () => lockedCharacter() || lockedSlot();
+    // The gem shop raises how many slots of a kind a character has, the printer's level how many characters have one.
+    const capOf = (kind) =>
+        Math.round((kind === "print" ? 1 : 4) + Number(snapshot.val?.gems[kind === "print" ? 111 : 112] ?? 0));
+    const hasPrinter = (character) => character < (snapshot.val?.unlocked ?? 0);
+    const isLocked = ({ character, kind, slot }) => !hasPrinter(character) || slot >= capOf(kind);
+    const labelOf = (id) => {
+        const entry = snapshot.val?.ids.get(id);
+        return entry ? (entry.twin ? `${entry.name} (${id})` : entry.name) : String(id);
+    };
+
+    // As in the game, a sample goes into the character's first empty print with its own amount. Both are read again
+    // first, so it is the sample and the empty print the game has now.
+    const printSample = (state) => {
+        if (cannotWrite() || state.printing) return;
+        state.printing = true;
+        return state.write
+            .run(() =>
+                inTurn(async (inAction) => {
+                    // Its amount was typed and couldn't be saved: printing the old one would be a surprise.
+                    if (isDirty(state)) throw new Error("save the amount first");
+                    await readFresh();
+                    const { item, qty } = state.saved.val;
+                    if (!isItem(item)) throw new Error("nothing to print");
+                    const print = [0, 1]
+                        .map((slot) => rows.get(`${state.character}:print:${slot}`))
+                        .find((slot) => !isLocked(slot) && !isItem(slot.saved.val.item));
+                    if (!print) throw new Error("stop a print first");
+                    return writeSlot(print, item, qty, false, inAction, null, state);
+                })
+            )
+            .finally(() => (state.printing = false));
+    };
+
+    // ── The open slot's row ──────────────────────────────────────────────────
+
+    const SlotRow = (state, name) => {
+        const called = `${name} ${slotName(state)}`;
         // Fields and buttons stay enabled while a save runs (the save checks again), so they keep focus.
-        const uneditable = () => loading.val || Boolean(error.val) || !snapshot.val || lockedCharacter();
-        const itemName = () => {
-            const id = state.item.val;
-            if (!id || id === "Blank") return "Empty";
-            const entry = snapshot.val?.catalogue?.find((item) => item.id === id);
-            return entry ? (entry.twin ? `${entry.name} (${id})` : entry.name) : String(id);
+        const uneditable = () => loading.val || Boolean(error.val) || !snapshot.val || isLocked(state);
+        const itemName = () => (isItem(state.item.val) ? labelOf(state.item.val) : "Empty");
+        const isBlank = () => !isItem(state.saved.val.item);
+        const step = (delta) => () => {
+            if (uneditable()) return;
+            const raw = getNumberInputLiveRaw(state.quantity) ?? state.quantity.val;
+            state.quantity.val = String(adjustFormattedIntInput(raw, delta, 0, { min: 0 }));
+            state.edits++;
+            state.dirty.val++;
         };
+        const amount = NumberInput({
+            value: state.quantity,
+            mode: "int",
+            formatter: largeFormatter,
+            parser: largeParser,
+            "aria-label": `${called} quantity`,
+            disabled: uneditable,
+            oninput: () => {
+                state.edits++;
+                state.dirty.val++;
+            },
+            onDecrement: step(-1),
+            onIncrement: step(1),
+        });
         // The item is the row's title; pressing it opens the items in place under the row, with a search.
         const pick = PickInPlace({
-            name: `${name} ${slotName} item`,
+            name: `${called} item`,
             look: "row",
             label: itemName,
-            opener: RowTitles({ bonus: itemName, name: slotName }),
+            opener: [
+                () =>
+                    isItem(state.item.val)
+                        ? ItemPicture(state.item.val, { box: 44, size: 34, most: 42 })
+                        : span({ hidden: true }),
+                RowTitles({ bonus: itemName, name: slotName(state) }),
+            ],
             options: () =>
-                (snapshot.val?.catalogue ?? []).map(({ id, name: label, twin }) => ({
+                (snapshot.val?.catalogue ?? []).map(({ id }) => ({
                     id,
-                    label: twin ? `${label} (${id})` : label,
+                    label: labelOf(id),
+                    art: () => ListPicture(id),
                 })),
             picked: () => state.item.val,
             onPick: (id) => {
                 state.item.val = id;
                 state.edits++;
                 state.dirty.val++;
+                // An empty slot has no amount yet: that is typed next, and saves both.
+                if (isBlank() && !parseNumber(draftsOf(state).rawQty)) {
+                    requestAnimationFrame(() => {
+                        const field = amount.querySelector("input");
+                        field.focus();
+                        field.select();
+                    });
+                    return;
+                }
                 // A pick is a change made: it saves at once, with the amount the field shows.
                 void state.write.save();
             },
             search: true,
-            disabled: () => uneditable() || lockedSlot(),
-            panelClass: "row-detail",
+            limit: Infinity, // every item can be looked through, not only searched
+            disabled: uneditable,
+            panelClass: "row-detail pick-in-place--columns printer-items",
         });
-        // The picks follow the game's catalogue by themselves; nothing to rebuild.
-        state.syncOptions = () => {};
         const row = AccountRow({
             rowClass: () => `printer-row ${saveStateClass(state.write.status.val, state.write.undo)}`,
-            rowProps: state.write.handlers,
+            rowProps: { ...state.write.handlers, "data-search": name },
             info: pick.opener,
             controls: [
                 SaveState(state.write),
                 // A slot the game hasn't unlocked says so where its controls would be.
-                span({ class: "printer-row__locked", hidden: () => !locked() }, "Locked"),
+                span({ class: "printer-row__locked", hidden: () => !isLocked(state) }, "Locked"),
                 div(
-                    { class: "printer-row__controls", hidden: locked },
-                    NumberInput({
-                        value: state.quantity,
-                        mode: "int",
-                        formatter: largeFormatter,
-                        parser: largeParser,
-                        "aria-label": `${name} ${slotName} quantity`,
-                        disabled: () => uneditable() || lockedSlot(),
-                        oninput: () => {
-                            state.edits++;
-                            state.dirty.val++;
-                        },
-                        onDecrement: () => {
-                            if (uneditable() || lockedSlot()) return;
-                            const raw = getNumberInputLiveRaw(state.quantity) ?? state.quantity.val;
-                            state.quantity.val = String(adjustFormattedIntInput(raw, -1, 0, { min: 0 }));
-                            state.edits++;
-                            state.dirty.val++;
-                        },
-                        onIncrement: () => {
-                            if (uneditable() || lockedSlot()) return;
-                            const raw = getNumberInputLiveRaw(state.quantity) ?? state.quantity.val;
-                            state.quantity.val = String(adjustFormattedIntInput(raw, 1, 0, { min: 0 }));
-                            state.edits++;
-                            state.dirty.val++;
-                        },
-                    }),
+                    { class: "printer-row__controls", hidden: () => isLocked(state) },
+                    amount,
+                    state.kind === "sample"
+                        ? ActionButton({
+                              label: "Print",
+                              className: "printer-row__button",
+                              disabled: () => uneditable() || isBlank(),
+                              onClick: (e) => {
+                                  e.preventDefault();
+                                  // A double click is one press: the second would fill the other print too.
+                                  return e.detail > 1 ? undefined : printSample(state);
+                              },
+                          })
+                        : null,
                     ActionButton({
                         label: state.kind === "print" ? "Stop" : "Clear",
                         variant: "danger",
-                        className: "printer-row__clear",
-                        disabled: () =>
-                            uneditable() || (state.saved.val.item === "Blank" && !Number(state.saved.val.qty)),
+                        className: "printer-row__button",
+                        disabled: () => uneditable() || (isBlank() && !Number(state.saved.val.qty)),
                         onClick: (e) => {
                             e.preventDefault();
                             return clearSlot(state);
@@ -451,38 +495,148 @@ const PrinterTab = () => {
             ],
         });
         row.append(pick.panel);
-        return div({ "data-printer-slot": `${state.kind}-${state.slot + 1}` }, row);
+        return row;
     };
 
-    const showCharacter = () => {
-        const next = snapshot.val;
-        if (!next || selected.val < 0 || panels.has(selected.val)) return;
-        const character = selected.val;
-        const name = next.names[character];
-        const panel = div(
+    // ── The characters and their slots ───────────────────────────────────────
+
+    // Tab reaches one slot, the last one used, and then its open row; the arrow keys move through the others.
+    let tabSlot = null;
+    const moveTab = (node) => {
+        if (tabSlot) tabSlot.tabIndex = -1;
+        tabSlot = node;
+        node.tabIndex = 0;
+    };
+    const onSlotKey = (e) => {
+        const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -IN_ORDER.length, ArrowDown: IN_ORDER.length }[e.key];
+        if (!by) return;
+        e.preventDefault();
+        const slots = [...rows.values()].map(({ node }) => node);
+        // Past the ones that don't show: a character with no printer, one the search leaves out.
+        let at = slots.indexOf(e.currentTarget) + by;
+        while (slots[at] && !slots[at].offsetParent) at += by;
+        slots[at]?.focus();
+    };
+
+    const press = (state, name, holder, e) => {
+        const { key, node } = state;
+        const opening = open.val !== key;
+        // An empty slot has one thing to do first: pick its item.
+        const picks = opening && !isItem(state.saved.val.item) && !isLocked(state);
+        const before = node.getBoundingClientRect().top;
+        hideTooltip(node);
+        if (opening && !state.row) {
+            state.row = div({ class: "printer-open", hidden: () => open.val !== key }, SlotRow(state, name));
+            holder.append(state.row);
+        }
+        open.val = opening ? key : "";
+        // The row has opened by then.
+        setTimeout(() => {
+            // One that closed further up doesn't move this slot out from under the pointer.
+            const scroller = scrollerOf(node);
+            if (scroller) scroller.scrollTop += node.getBoundingClientRect().top - before;
+            if (!opening) return;
+            const opener = state.row.querySelector(".row-opener");
+            if (picks) {
+                if (opener.getAttribute("aria-expanded") === "false") opener.click();
+            } else if (e.detail === 0) opener.focus({ preventScroll: true });
+            requestAnimationFrame(() => state.row.scrollIntoView({ block: "nearest" }));
+        });
+    };
+
+    const Slot = (state, name, holder) => {
+        const held = () => (isItem(state.saved.val.item) ? state.saved.val.item : "");
+        const says = () => (held() ? labelOf(held()) : isLocked(state) ? "Locked" : "Empty");
+        const amount = () => `${largeFormatter(state.saved.val.qty)}${state.kind === "print" ? "/hr" : ""}`;
+        // Why its last save failed, once its row is closed.
+        const failure = () => (state.write.status.val === "error" ? state.write.reason.val : "");
+        state.node = ItemSlot({
+            item: held,
+            name: says,
+            amount,
+            picture: () => fit.val[state.kind],
+            state: () => (isLocked(state) ? "closed" : "open"),
+            selected: () => open.val === state.key,
+            props: {
+                tabIndex: -1,
+                "data-failed": () => String(Boolean(failure())),
+                // What the page's search finds it by.
+                "data-search": () => `${name} ${slotName(state)} ${says()} ${held()}`,
+                "aria-expanded": () => String(open.val === state.key),
+                "aria-label": () =>
+                    [
+                        name,
+                        slotName(state),
+                        says(),
+                        held() && amount(),
+                        held() && isLocked(state) && "Locked",
+                        failure(),
+                    ]
+                        .filter(Boolean)
+                        .join(", "),
+                onclick: (e) => press(state, name, holder, e),
+                onfocus: (e) => moveTab(e.currentTarget),
+                onkeydown: onSlotKey,
+            },
+        });
+        withTooltip(
+            state.node,
+            () => [says(), held() && isLocked(state) && "Locked", failure()].filter(Boolean).join(" · "),
+            "top",
+            () => says() !== "Empty" && open.val !== state.key
+        );
+        return state.node;
+    };
+
+    const Person = (name, character) => {
+        const holder = div({
+            class: "printer-person__open",
+            // Escape closes the row and goes back to its slot; in a field it takes back what was typed (useAutoSave).
+            onkeydown: (e) => {
+                if (e.key !== "Escape" || e.target.tagName === "INPUT") return;
+                const { node } = rows.get(open.val);
+                open.val = "";
+                node.focus({ preventScroll: true });
+            },
+        });
+        const slots = PARTS.map(({ key, kind, slots: places }) =>
+            div(
+                { class: `printer-slots printer-slots--${kind}`, "data-part": key },
+                ...places.map((slot) => Slot(rows.get(`${character}:${kind}:${slot}`), name, holder))
+            )
+        );
+        // Without a printer there is nothing to show but that, unless something is stored all the same.
+        const none = () =>
+            !hasPrinter(character) &&
+            IN_ORDER.every(({ kind, slot }) => !isItem(rows.get(`${character}:${kind}:${slot}`).saved.val.item));
+        return div(
             {
-                class: () => `printer-character${selected.val === character ? "" : " hidden"}`,
+                class: () => `account-section printer-person${none() ? " is-without" : ""}`,
+                role: "group",
+                "aria-label": name,
                 "data-printer-character": name,
             },
-            ListPanel({
-                className: "field-columns",
-                body: [
-                    AccountSection({
-                        title: "Prints",
-                        body: [0, 1].map((slot) => renderSlot(rows.get(`${character}:print:${slot}`), name)),
-                    }),
-                    AccountSection({
-                        title: "Samples",
-                        body: Array.from({ length: 10 }, (_, slot) =>
-                            renderSlot(rows.get(`${character}:sample:${slot}`), name)
-                        ),
-                    }),
-                ],
-            })
+            div(
+                { class: "printer-person__line" },
+                div({ class: "printer-person__name", title: name }, name),
+                ...slots,
+                span({ class: "printer-person__none", hidden: () => !none() }, "No printer yet")
+            ),
+            holder
         );
-        panels.set(character, panel);
-        panelsNode.append(panel);
     };
+
+    const showPeople = (names) => {
+        open.val = "";
+        people.replaceChildren(...names.map(Person));
+        moveTab(rows.get("0:sample:0").node);
+    };
+    const ColumnNames = () =>
+        div(
+            { class: "account-row account-row--head printer-person__line" },
+            span(),
+            ...PARTS.map(({ label }) => span({ class: "value-head__label" }, label))
+        );
 
     // A Refresh discards the drafts (it asked first); the reload after an undo elsewhere keeps them.
     let discardDrafts = false;
@@ -501,18 +655,12 @@ const PrinterTab = () => {
             await runLoad(async () => {
                 const next = await readSnapshot();
                 const identity = JSON.stringify(next.names);
-                if (identity !== accountIdentity) {
-                    rows.clear();
-                    panels.clear();
-                    panelsNode.replaceChildren();
-                }
-                if (identity !== accountIdentity || selected.val < 0) {
-                    const currentIdx = next.names.indexOf(next.current);
-                    selected.val = currentIdx >= 0 ? currentIdx : 0;
-                }
+                const others = identity !== accountIdentity;
+                if (others) rows.clear();
                 accountIdentity = identity;
-                characterSelector.setCharacters(next.names);
                 syncSnapshot(next, discardDrafts);
+                if (others) showPeople(next.names);
+                void loadArt("item", [...rows.values()].map((state) => state.saved.val.item).filter(isItem));
             });
         } finally {
             busy.val--;
@@ -521,17 +669,20 @@ const PrinterTab = () => {
     };
 
     load();
+    const list = ListPanel({ className: "printer-list field-columns", body: [ColumnNames(), people] });
+    new ResizeObserver(([{ contentRect }]) => {
+        if (contentRect.width) fit.val = FITS.find(({ from }) => contentRect.width >= from);
+    }).observe(list);
     return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+        rootClass: "tab-container scroll-container printer-page",
         title: "3D Printer",
-        description: "Each character's prints and stored samples, with their items and amounts.",
+        description: "What every character prints, and their samples. Press a slot to change it.",
         actions: RefreshButton({ onRefresh: load, disabled: isBusy }),
-        toolbar: characterSelector.node,
         state: { loading, error },
         loadingText: "Reading the 3D printer",
         errorTitle: "Couldn't read the 3D printer",
         initialWrapperClass: "account-list",
-        body: div({ class: "account-list account-list--tabbed" }, panelsNode),
+        body: div({ class: "account-list account-list--tabbed", "data-fit": () => fit.val.fit }, list),
     });
 };
 

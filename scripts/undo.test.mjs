@@ -495,7 +495,13 @@ test("the research grid's Undo goes when another tile is picked", async () => {
 
 // A 3D Printer slot: its title opens the items in place, and an item there is picked by its name (it saves at once).
 const PRINTER = "src/ui/pages/world-3/3d-printer/printer.js";
-const printerRows = (root) => byClass(root, "printer-row");
+/** The first character's first slot, a print, pressed so its row is open; the row. */
+const openPrint = (root) => {
+    const [slot] = byClass(root, "printer-slots--print").flatMap((part) => byClass(part, "item-slot"));
+    slot.listeners.click({ currentTarget: slot, detail: 1, preventDefault() {} });
+    return byClass(root, "printer-row")[0];
+};
+const printerRead = (root) => byClass(root, "item-slot").length > 0;
 const itemName = (id) => String(gga.ItemDefinitionsGET.h[id]?.h?.displayName ?? "").replace(/_/g, " ");
 const itemIds = (row) =>
     byClass(row, "pick-in-place__option").map((node) =>
@@ -515,8 +521,8 @@ const printSlot = (row) => {
 
 test("Printer's reload after an undo elsewhere keeps an unsaved draft", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const root = await openPage(PRINTER, (node) => printerRows(node).length > 0);
-    const [row] = printerRows(root);
+    const root = await openPage(PRINTER, printerRead);
+    const row = openPrint(root);
     const field = elements(row).find((node) => node.nodeName === "input");
     field.value = "777";
     field.listeners.input({ target: field });
@@ -823,8 +829,8 @@ test("Undo all isn't offered beside a switch, − / +, a step picker or a dropdo
 
 test("Printer saves a picked item over the one an undo put back", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const root = await openPage(PRINTER, (node) => printerRows(node).length > 0);
-    const [row] = printerRows(root);
+    const root = await openPage(PRINTER, printerRead);
+    const row = openPrint(root);
     const index = printSlot(row);
     const was = gga.Printer[index];
     const [undone] = itemIds(row).filter((id) => id && id !== was);
@@ -842,8 +848,8 @@ test("Printer saves a picked item over the one an undo put back", async () => {
 test("Printer saves the exact quantity a rounded draft stood for, even after a save in between", async () => {
     const { largeFormatter } = await importRepo("src/ui/components/views/account/accountShared.js");
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const root = await openPage(PRINTER, (node) => printerRows(node).length > 0);
-    const [row] = printerRows(root);
+    const root = await openPage(PRINTER, printerRead);
+    const row = openPrint(root);
     const index = printSlot(row);
     const field = elements(row).find((node) => node.nodeName === "input");
     const before = { item: gga.Printer[index], qty: gga.Printer[index + 1] };

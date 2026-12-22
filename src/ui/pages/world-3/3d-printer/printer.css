@@ -1,7 +1,161 @@
 /*
- * 3D Printer: a slot's item is its title, its amount in the number column, Stop or Clear at the end. The two buttons
- * keep one width, so the amounts of prints and samples end in one column.
+ * 3D Printer: every character on a line, as the game's printer screen shows them: five samples, what's printing, five
+ * samples (ItemSlot). The pictures stand on the page itself, each with its amount under it, and an empty place is a dot;
+ * a slot has a ground only while it's pointed at or open. How the line lies goes by the list's own width (data-fit, printer.js).
  */
+.printer-page {
+    --page-measure: 60rem;
+}
+.printer-list {
+    --sample: 52px;
+    --print: 60px;
+    --slot-gap: 6px;
+    --print-gap: 16px;
+    --part-gap: 28px;
+}
+.printer-person__line,
+.viewport .printer-person__line.account-row--head {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr) calc(5 * var(--sample) + 4 * var(--slot-gap)) calc(2 * var(--print) + var(--print-gap))
+        calc(5 * var(--sample) + 4 * var(--slot-gap));
+    align-items: end;
+    gap: 0 var(--part-gap);
+    padding: 0 var(--row-pad);
+}
+.viewport .printer-person__line.account-row--head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    align-items: center;
+    text-align: center;
+}
+.tabbed-list__body .printer-person,
+.tabbed-list__body .printer-person + .printer-person {
+    margin: 0;
+    padding: 4px 0;
+}
+.printer-person__name {
+    align-self: end;
+    /* Level with the pictures beside it, not with the amounts under them. */
+    height: var(--print);
+    margin-bottom: 20px;
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: var(--print);
+    letter-spacing: -0.012em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--c-text-main);
+}
+.printer-person__none {
+    grid-column: 2 / -1;
+    font-size: var(--size-small);
+    line-height: 36px;
+    color: var(--c-text-muted);
+}
+.printer-person.is-without .printer-slots {
+    display: none;
+}
+.printer-person.is-without .printer-person__name {
+    height: 36px;
+    margin: 0;
+    line-height: 36px;
+    color: var(--c-text-muted);
+}
+
+/* ---- The slots ---- */
+.printer-slots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--slot-gap);
+    padding-bottom: 20px;
+}
+.printer-slots--print {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--print-gap);
+}
+.printer-slots .item-slot:not(:hover):not(.is-open),
+.printer-slots .item-slot.is-closed:not(.is-open) {
+    background: none;
+}
+.printer-slots .item-slot:not(.is-filled):not(.is-closed)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+    border-radius: 50%;
+    background: var(--c-border-strong);
+    transition: opacity var(--dur-hover) var(--ease-soft);
+}
+.printer-slots .item-slot:hover::before,
+.printer-slots .item-slot:focus-visible::before,
+.printer-slots .item-slot.is-open::before {
+    opacity: 0;
+}
+.printer-slots .item-slot__amount {
+    top: 100%;
+    right: -4px;
+    bottom: auto;
+    left: -4px;
+    padding-top: 3px;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    line-height: 17px;
+    text-align: center;
+    text-shadow: none;
+    white-space: nowrap;
+    color: var(--c-text-muted);
+}
+/* Without its picture an item's name stands on its amount, a little wider than its place. */
+.printer-slots .item-slot__name {
+    top: auto;
+    bottom: 3px;
+    margin: 0 -3px;
+    font-weight: 450;
+}
+/* What's printing leads its line. */
+.printer-slots--print .item-slot__amount {
+    font-weight: 550;
+    color: var(--c-text-main);
+}
+.printer-slots .item-slot.is-closed .item-slot__amount {
+    color: var(--c-text-muted);
+}
+.printer-slots .item-slot[data-failed="true"] .item-slot__amount {
+    color: var(--c-danger-soft-text);
+}
+/* While the page's search runs, a place it leaves out stays, dimmed, so the others keep theirs. */
+.printer-slots .item-slot[data-search-miss] {
+    display: block !important;
+    opacity: 0.18;
+}
+
+/* ---- The open slot's row, under its character. Its buttons show without pointing: opening it was asking for them. ---- */
+.printer-open {
+    padding: 8px 0 12px;
+    animation: printer-open 180ms var(--ease-soft);
+}
+@keyframes printer-open {
+    from {
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .printer-open {
+        animation: none;
+    }
+}
+.viewport .printer-row {
+    background: var(--c-white-05);
+}
+.printer-row .row-opener {
+    gap: 12px;
+}
 .printer-row__controls {
     display: flex;
     align-items: center;
@@ -10,39 +164,135 @@
 .printer-row__controls .number-input-wrapper {
     width: var(--field-columns-width, 9.5rem);
 }
-.printer-row__clear {
+.viewport .printer-row .printer-row__controls .number-input-wrapper ~ .account-btn {
+    opacity: 1;
+}
+.printer-row__button {
     min-width: 4.5rem;
     justify-content: center;
 }
-/* "Locked" stands where the amount would, its button's room kept after it, so the slot's title and its arrow stay in
-   the same place as in every other row. */
-.viewport .printer-row__locked {
-    box-sizing: border-box;
-    width: calc(var(--field-columns-width, 9.5rem) + 10px + 4.5rem);
-    padding-right: calc(10px + 4.5rem);
-    text-align: center;
-    font-size: 0.8125rem;
+.printer-row__locked {
+    padding-right: 10px;
+    font-size: var(--size-small);
     color: var(--c-text-muted);
 }
 
-/* On a phone the amount and the button go on the line under the slot's title; the save mark sits at its end. */
-@media (max-width: 760px) {
-    .viewport .tabbed-list .printer-row {
-        position: relative;
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 8px;
-    }
-    .viewport .printer-row .account-row__controls,
-    .printer-row__controls {
-        grid-column: 1 / -1;
-        width: 100%;
-    }
-    .printer-row__controls .number-input-wrapper {
-        flex: 1 1 auto;
-    }
-    .viewport .printer-row .save-state {
-        position: absolute;
-        top: 10px;
-        right: 14px;
-    }
+/* The items to pick from in columns (pick-in-place--columns), each with its picture: the picked one is filled instead of
+   keeping room for a dot. */
+.printer-items .pick-in-place__options {
+    /* Half of the next row shows, so it's seen to scroll. */
+    max-height: 17rem;
+    overflow-y: auto;
+}
+.viewport .printer-items .pick-in-place__option {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 10px 0 6px;
+    line-height: 1.2;
+    white-space: normal;
+}
+.viewport .printer-items .pick-in-place__option .game-picture {
+    margin: 0;
+}
+.viewport .printer-items .pick-in-place__option.is-picked {
+    background: var(--c-panel-dim);
+}
+.viewport .printer-items .pick-in-place__option.is-picked::before {
+    display: none;
+}
+/* The caret shows where the typing goes; the ring is for the keyboard only. */
+html:not([data-keyboard]) .viewport .printer-items .pick-in-place__search:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+/* ---- Narrower lists: smaller slots, then the name over its line, then a phone's three lines ---- */
+[data-fit="line"] .printer-list,
+[data-fit="fold"] .printer-list {
+    --sample: 44px;
+    --print: 52px;
+    --slot-gap: 4px;
+    --print-gap: 14px;
+    --part-gap: 18px;
+}
+[data-fit="fold"] .printer-person__line,
+.viewport [data-fit="fold"] .printer-person__line.account-row--head {
+    grid-template-columns: minmax(0, 1fr) calc(2 * var(--print) + var(--print-gap)) minmax(0, 1fr);
+    column-gap: 14px;
+}
+[data-fit="line"] .printer-slots .item-slot__amount,
+[data-fit="fold"] .printer-slots .item-slot__amount {
+    font-size: 0.75rem;
+}
+[data-fit="fold"] .printer-person__line.account-row--head > :first-child {
+    display: none;
+}
+[data-fit="fold"] .printer-person__name,
+[data-fit="phone"] .printer-person__name {
+    grid-column: 1 / -1;
+    height: auto;
+    margin: 0;
+    line-height: 30px;
+}
+[data-fit="fold"] .printer-person__none,
+[data-fit="phone"] .printer-person__none {
+    grid-column: 1 / -1;
+    line-height: 20px;
+}
+.viewport [data-fit="fold"] .printer-person,
+.viewport [data-fit="phone"] .printer-person {
+    padding-bottom: 14px;
+}
+
+[data-fit="phone"] .printer-person__line {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    row-gap: 6px;
+}
+[data-fit="phone"] .printer-items .pick-in-place__options {
+    max-height: 12.5rem;
+}
+[data-fit="phone"] .printer-slots--print {
+    justify-content: center;
+    grid-template-columns: repeat(2, var(--print));
+    gap: 20px;
+}
+/* The names of the parts are only for the menu's search, which leads to them, and for screen readers. */
+.viewport [data-fit="phone"] .printer-person__line.account-row--head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+/* The amount and the buttons on the line under the item; the save mark at its end. */
+.viewport [data-fit="phone"] .printer-row,
+.viewport [data-fit="fold"] .printer-row {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+}
+[data-fit="phone"] .printer-row .account-row__controls,
+[data-fit="phone"] .printer-row__controls,
+[data-fit="fold"] .printer-row .account-row__controls,
+[data-fit="fold"] .printer-row__controls {
+    grid-column: 1 / -1;
+    width: 100%;
+}
+[data-fit="phone"] .printer-row__controls .number-input-wrapper,
+[data-fit="fold"] .printer-row__controls .number-input-wrapper {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+}
+[data-fit="phone"] .printer-row .save-state,
+[data-fit="fold"] .printer-row .save-state {
+    position: absolute;
+    top: 10px;
+    right: 24px;
 }

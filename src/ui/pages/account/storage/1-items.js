@@ -33,7 +33,7 @@ import { SaveState, saveFailureReason, saveStateClass } from "../../../component
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
-import { ItemPicture, ItemSlot } from "../../../components/views/account/components/ItemSlot.js";
+import { ItemPicture, ItemSlot, ListPicture } from "../../../components/views/account/components/ItemSlot.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
@@ -61,19 +61,6 @@ const onPhone = () => window.matchMedia("(max-width: 600px)").matches;
 const PICTURE = { box: 44, size: 36, most: 42 };
 const PHONE_PICTURE = { box: 34, size: 28, most: 34 };
 const canHover = () => window.matchMedia("(hover: hover)").matches;
-
-// The pictures the item list asks for while it draws, fetched together once it's drawn.
-let wanted = new Set();
-const LIST_PICTURE = { box: 28, size: 24 };
-const listPicture = (item) => {
-    wanted.add(item);
-    if (wanted.size === 1)
-        queueMicrotask(() => {
-            void loadArt("item", [...wanted]);
-            wanted = new Set();
-        });
-    return ItemPicture(item, LIST_PICTURE);
-};
 
 // Every item that can be added, read once for both holders; `failed`: that read's reason, until the next try.
 const addable = van.state([]);
@@ -463,7 +450,7 @@ const createHolder = ({ kind, inTurn }) => {
             search: true,
             opener: () =>
                 picked.val
-                    ? span({ class: "item-card__picked" }, listPicture(picked.val.item), span(picked.val.name))
+                    ? span({ class: "item-card__picked" }, ListPicture(picked.val.item), span(picked.val.name))
                     : "",
             label: () => picked.val?.name ?? "none",
             // A name two items share gets its ID beside it.
@@ -473,7 +460,7 @@ const createHolder = ({ kind, inTurn }) => {
                     label: entry.name,
                     note: entry.out ? (entry.twin ? entry.item : undefined) : "Not out yet",
                     disabled: !entry.out,
-                    art: () => listPicture(entry.item),
+                    art: () => ListPicture(entry.item),
                 })),
             picked: () => picked.val?.item ?? "",
             onPick: (item) => {

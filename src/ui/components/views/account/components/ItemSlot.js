@@ -1,6 +1,6 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
-import { art, artReady } from "../../../../services/gamePictures.js";
+import { art, artReady, loadArt } from "../../../../services/gamePictures.js";
 import { joinClasses } from "../accountShared.js";
 import { GamePicture } from "./GamePicture.js";
 
@@ -12,6 +12,19 @@ const SHOWN = { val: true };
 /** An item's own picture in its box, with nothing kept for it when the game hands none over. */
 export const ItemPicture = (item, { box, size, most = box }) =>
     GamePicture({ kind: "item", name: item, shown: SHOWN, box, size, most });
+
+// The pictures an item list asks for while it draws, fetched together once it's drawn.
+let wanted = new Set();
+/** An item's picture in a list of items to pick from, asked for by itself: only the items the list shows ask for theirs. */
+export const ListPicture = (item) => {
+    wanted.add(item);
+    if (wanted.size === 1)
+        queueMicrotask(() => {
+            void loadArt("item", [...wanted]);
+            wanted = new Set();
+        });
+    return ItemPicture(item, { box: 28, size: 24 });
+};
 
 /**
  * One of the game's item slots as a button: the item's picture with its amount over the corner, as the game draws it.
