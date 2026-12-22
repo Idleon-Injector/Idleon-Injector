@@ -51,6 +51,58 @@ export const rowPictures = ({ kind, box = 48, size = 40, most }) => {
     };
 };
 
+/**
+ * A tabbed page's pictures, of any kinds: only the open tab's are asked for, and the next tab's once it opens, in boxes
+ * that are there already (one `shown` for the whole page).
+ *
+ *     const openTab = van.state("boats"); // also the TabbedList's activeId
+ *     const pictures = tabPictures(openTab);
+ *     // in a tab's load, before its rows are made; returns at once for a tab that isn't open:
+ *     await pictures.load("islands", { treasure: islands.map((island) => island.mark) });
+ *     // in its rows, as rowPictures':
+ *     info: [pictures.of("treasure", island.mark), name], rowClass: pictures.rowClass
+ *
+ * @param {{ val: string }} openTab the open tab's id
+ */
+export const tabPictures = (openTab) => {
+    const shown = van.state(false);
+    const asks = new Map();
+    const ask = async (tab) => {
+        const wanted = Object.entries(asks.get(tab) ?? {});
+        await Promise.all(wanted.map(([kind, names]) => loadArt(kind, names.slice(0, STRIP))));
+        if (wanted.some(([kind, names]) => names.some((name) => art.get(`${kind}:${name}`)))) shown.val = true;
+        if (shown.val) for (const [kind, names] of wanted) void loadArt(kind, names.slice(STRIP));
+    };
+    van.derive(() => void ask(openTab.val));
+    const load = async (tab, names) => {
+        asks.set(tab, names);
+        if (openTab.val === tab) await ask(tab);
+    };
+    const of = (kind, name, { box = 48, size = 40, most } = {}) => GamePicture({ kind, name, shown, box, size, most });
+    const rowClass = () => pictureRow(shown);
+    return {
+        shown,
+        load,
+        of,
+        rowClass,
+        /** A NumberList's rows for a tab, each with a `picture: [kind, name]` led by it, once they may show. */
+        lead: async (tab, rows) => {
+            const names = {};
+            for (const { picture } of rows) if (picture) (names[picture[0]] ??= []).push(picture[1]);
+            await load(tab, names);
+            return rows.map((row) =>
+                row.picture
+                    ? {
+                          ...row,
+                          leading: () => of(...row.picture),
+                          rowClass: () => `account-row--wide-controls ${rowClass()}`,
+                      }
+                    : row
+            );
+        },
+    };
+};
+
 const painted = new Map();
 /**
  * A picture as { url, width, height }: cut to the part it fills (alpha above 8), then drawn at an even size (the area
@@ -107,18 +159,21 @@ const paint = (kind, name, size, most) => {
  * @param {number} opts.box the box's side in px, the same on every row so the names line up
  * @param {number} opts.size how big it looks: drawn with the area of a square this wide. A dial set by eye
  * @param {number} [opts.most] its longest side in px
+ * @param {boolean} [opts.keepsRoom] a name with no picture keeps the box's room, so the names stay in line
  */
-export const GamePicture = ({ kind, name, shown, box, size, most = box }) => {
+export const GamePicture = ({ kind, name, shown, box, size, most = box, keepsRoom = false }) => {
     const picture = () => {
-        void artReady.val;
         const now = resolveValue(name);
-        return now === "" ? undefined : paint(kind, now, size, most);
+        if (now === "") return undefined;
+        // Only while it's missing: with it in, the pictures still to come (the Slab has 1983) leave this row alone.
+        if (!art.get(`${kind}:${now}`)) void artReady.val;
+        return paint(kind, now, size, most);
     };
     return span(
         {
             class: "game-picture",
             "aria-hidden": "true",
-            hidden: () => !shown.val || picture() === null,
+            hidden: () => !shown.val || (!keepsRoom && picture() === null),
             style: () => {
                 const now = picture();
                 return `--picture-box: ${box}px; --picture-w: ${now?.width ?? 0}px; --picture-h: ${now?.height ?? 0}px`;

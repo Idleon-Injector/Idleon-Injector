@@ -1,14 +1,85 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { cleanName, createStaticRowReconciler, oneAtATime, useWriteStatus, writeVerified } from "./accountShared.js";
 import { AccountRow } from "./components/AccountRow.js";
 import { ActionButton } from "./components/ActionButton.js";
+import { GamePicture, loadPictures } from "./components/GamePicture.js";
 import { StateSwitch } from "./components/StateSwitch.js";
 import { EmptyState } from "../../EmptyState.js";
 
 const { div, input, label: labelTag, span } = van.tags;
+
+// A row's picture: the item's own icon, in the box of the other lists.
+const PICTURE = { box: 48, size: 40 };
+// Rows ahead of and behind the ones on screen that get their pictures too, so scrolling finds them there.
+const NEAR = 20;
+// How long the list scrolls before the pictures around the rows on screen are asked for.
+const ASK_EVERY_MS = 80;
+
+/**
+ * The pictures of a long list of items: only for the rows on screen and the ones close by, so 1983 items never ask the
+ * game for more than the player looks at. Every row keeps its picture's room from the start, so nothing moves.
+ *
+ * @param {() => boolean} filtered whether the list hides rows, so the ones close by aren't the next ones on screen
+ */
+const picturesOnScreen = (filtered) => {
+    const shown = van.state(false);
+    const onScreen = new Set();
+    const itemOf = new WeakMap();
+    // The rooms still without their picture, by item.
+    const rooms = new Map();
+    let items = [];
+    let timer = null;
+
+    // The game has no icon for 22 of its items (Bone0, Dust0): their room stays, so scrolling to one moves no name.
+    const pictureOf = (itemId) => GamePicture({ kind: "item", name: itemId, shown, keepsRoom: true, ...PICTURE });
+    const askAround = () => {
+        timer = null;
+        const near = filtered() ? 0 : NEAR;
+        const places = [...onScreen].map((row) => items.indexOf(itemOf.get(row)));
+        const wanted = new Set(places.flatMap((at) => items.slice(Math.max(0, at - near), at + near + 1)));
+        const names = [...wanted].filter((itemId) => rooms.has(itemId));
+        void loadArt("item", names);
+        for (const itemId of names) {
+            rooms.get(itemId).replaceWith(pictureOf(itemId));
+            rooms.delete(itemId);
+        }
+    };
+    const askSoon = () => {
+        if (shown.val && onScreen.size) timer ??= setTimeout(askAround, ASK_EVERY_MS);
+    };
+    const watch = new IntersectionObserver((rows) => {
+        for (const { target, isIntersecting } of rows) onScreen[isIntersecting ? "add" : "delete"](target);
+        askSoon();
+    });
+
+    return {
+        /** Called before the rows are made, with their items in order: the first ones' pictures are in when they show. */
+        load: async (itemIds) => {
+            items = itemIds;
+            await loadPictures("item", itemIds.slice(0, NEAR), shown);
+            askSoon();
+        },
+        of: (itemId) => {
+            if (art.get(`item:${itemId}`)) return pictureOf(itemId);
+            const room = span({
+                class: "game-picture",
+                "aria-hidden": "true",
+                hidden: () => !shown.val,
+                style: `--picture-box: ${PICTURE.box}px`,
+            });
+            rooms.set(itemId, room);
+            return room;
+        },
+        watch: (row, itemId) => {
+            itemOf.set(row, itemId);
+            watch.observe(row);
+        },
+    };
+};
 
 /**
  * One of the Slab page's tabs (the Slab's registrations, the Greenstacks): every item of the game's catalogue in its
@@ -29,6 +100,7 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
     const missingOnly = van.state(false);
     const rowStates = new Map();
     const listNode = div();
+    const pictures = picturesOnScreen(() => isSearching() || missingOnly.val);
     const reconcileRows = createStaticRowReconciler(listNode);
 
     // The game's words for an item's state, and for the tools.
@@ -93,7 +165,7 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
         const row = AccountRow({
             rowClass: "item-registration-row",
             status: state.write.status,
-            info: span({ class: "account-row__name" }, () => state.name.val),
+            info: [pictures.of(itemId), span({ class: "account-row__name" }, () => state.name.val)],
             controls: [
                 // Saving and saved, for screen readers; the switch says why a save failed.
                 span({ class: "account-write-feedback", role: "status", "aria-live": "polite" }, () => {
@@ -111,7 +183,9 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
         });
         state.row = row;
         // A row saving stays put while Missing only would hide it, so its ✓ and Undo can show.
-        return div({ hidden: () => !isShown(itemId) && !state.write.status.val }, row);
+        const node = div({ hidden: () => !isShown(itemId) && !state.write.status.val }, row);
+        pictures.watch(node, itemId);
+        return node;
     };
 
     const load = async () => {
@@ -133,7 +207,7 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
             else rowStates.get(itemId).name.val = name;
         }
         entries.val = itemIds;
-        await readHistory();
+        await Promise.all([readHistory(), pictures.load(itemIds)]);
         reconcileRows(itemIds.join("|"), () =>
             itemIds.map((itemId) => {
                 const state = rowStates.get(itemId);

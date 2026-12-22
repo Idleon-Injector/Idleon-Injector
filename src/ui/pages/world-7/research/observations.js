@@ -9,7 +9,8 @@
  *   gga.Research[2][n] - observation n unlocked (1) or not (0)
  *   gga.Research[3][n] - its Insight EXP
  *   gga.Research[4][n] - its Insight Lv
- *   cList.Occurrences  - the observations, the name first (a placeholder "Name7" for one the game hasn't named)
+ *   cList.Occurrences  - the observations, the name first (a placeholder "Name7" for one the game hasn't named);
+ *                        observation n's picture is the game's ResObj<n>
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -18,6 +19,7 @@ import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
@@ -68,10 +70,10 @@ const UnlockSwitch = ({ index, tile }) => {
     });
 };
 
-const ObservationRow = ({ index, tile }) =>
+const ObservationRow = ({ index, tile, pictures }) =>
     ValueTableRow({
         name: tile.name.val,
-        info: span({ class: "account-row__name" }, () => tile.name.val),
+        info: [pictures.of(String(index)), span({ class: "account-row__name" }, () => tile.name.val)],
         // Only the values the player changed are written: the others hold the page's last read.
         fields: FIELDS.map((field) => ({ ...field, valueState: tile[field.key], paths: [`${field.path}[${index}]`] })),
         read: async () => {
@@ -88,6 +90,7 @@ const ObservationRow = ({ index, tile }) =>
 
 const ObservationsTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Observations" });
+    const pictures = rowPictures({ kind: "observation", box: 48, size: 38 });
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
     const named = van.state(0);
@@ -125,9 +128,10 @@ const ObservationsTab = () => {
             const shown = observationStates
                 .map((tile, index) => ({ tile, index }))
                 .filter(({ tile }) => tile.hasName.val);
+            await pictures.load(shown.map(({ index }) => String(index)));
             named.val = shown.length;
             reconcileRows(shown.map(({ tile, index }) => `${index}:${tile.name.val}`).join("|"), () =>
-                shown.map(ObservationRow)
+                shown.map((row) => ObservationRow({ ...row, pictures }))
             );
         });
 

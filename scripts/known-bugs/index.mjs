@@ -505,6 +505,11 @@ export async function loadUi(router) {
         observe() {}
         disconnect() {}
     };
+    // Nothing here scrolls, so nothing comes on screen (a test that scrolls the Slab sets its own).
+    globalThis.IntersectionObserver ??= class {
+        observe() {}
+        disconnect() {}
+    };
     // Every browser has it too; no page here is opened in the top bar's sense, so the page search never watches one.
     globalThis.MutationObserver ??= class {
         observe() {}

@@ -25,6 +25,7 @@ export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClas
             });
         },
         renderInfo: () => [
+            field.leading?.(),
             // A description sits under the name, as SimpleNumberRow's sub-label.
             field.description
                 ? div(
@@ -35,7 +36,8 @@ export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClas
                 : span({ class: "account-row__name" }, field.label),
             field.warn ? span({ class: warnBadgeClass }, Icons.Warning(), ` ${field.warn}`) : null,
         ],
-        rowClass: () => joinClasses(field.warn ? "has-warning" : "", rowClass),
+        rowClass: () =>
+            joinClasses(field.warn ? "has-warning" : "", typeof rowClass === "function" ? rowClass() : rowClass),
         controlsClass,
         inputMode: isFloat ? "float" : "int",
         inputProps: isFormatted ? { formatter: largeFormatter, parser: largeParser } : {},

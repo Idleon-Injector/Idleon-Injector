@@ -1,7 +1,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { gga, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { useWriteStatus, writeVerified } from "./accountShared.js";
+import { joinClasses, useWriteStatus, writeVerified } from "./accountShared.js";
 import { ActionButton } from "./components/ActionButton.js";
 
 const { span } = van.tags;
@@ -72,9 +72,9 @@ export const useUpgradeDoublers = ({ path, ownedMethod, eligiblePath }, loading)
     return { selected, eligible, capacity, lastIndex, status, writeError, disabled, load, toggle };
 };
 
-/** A ClampedLevelRow's Max and 2×, beside its field. */
-export const doublerRow = (entry, doublers) => ({
-    rowClass: "doubler-row",
+/** A ClampedLevelRow's Max and 2×, beside its field; `rowClass` is a list's pictures' (rowPictures). */
+export const doublerRow = (entry, doublers, rowClass) => ({
+    rowClass: () => joinClasses("doubler-row", rowClass()),
     maxAction: entry.maxLevel === null ? null : true,
     renderExtraActions: () => UpgradeDoublerButton({ doublers, index: entry.index, name: entry.name }),
 });

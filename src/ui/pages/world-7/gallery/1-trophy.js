@@ -18,6 +18,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -61,9 +62,9 @@ const buildTrophyCatalog = (rawItemDefs) =>
         .sort((a, b) => a.value - b.value);
 
 // One trophy: its name, and an In gallery switch. A slot value the game doesn't know says so before its switch.
-const TrophyRow = ({ trophy, isOn, onFlip }) =>
+const TrophyRow = ({ trophy, isOn, onFlip, pictures }) =>
     AccountRow({
-        info: span({ class: "account-row__name" }, trophy.name),
+        info: [trophy.known ? pictures.of(trophy.key) : null, span({ class: "account-row__name" }, trophy.name)],
         badge: trophy.known ? null : "Not a known trophy",
         controls: StateSwitch({
             checked: isOn,
@@ -81,6 +82,7 @@ const TrophyTab = () => {
     const slots = van.state([]);
     const trophies = van.state([]);
     const bulk = useWriteStatus();
+    const pictures = rowPictures({ kind: "item", box: 48, size: 40 });
     const listNode = div();
     const rowOf = new Map();
     let catalog = [];
@@ -111,6 +113,7 @@ const TrophyTab = () => {
                     trophy.key,
                     TrophyRow({
                         trophy,
+                        pictures,
                         isOn: () => inGallery(trophy),
                         onFlip: (on) => (on ? addTrophies([trophy]) : clearTrophy(trophy)),
                     })
@@ -125,6 +128,7 @@ const TrophyTab = () => {
     const load = () =>
         run(async () => {
             catalog = buildTrophyCatalog(await gga(ITEM_DEFS_PATH));
+            await pictures.load(catalog.map((trophy) => trophy.key));
             applySlots(await gga(TROPHY_SLOTS_PATH));
         });
 

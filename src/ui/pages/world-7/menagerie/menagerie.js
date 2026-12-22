@@ -10,6 +10,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import {
     bonusText,
@@ -26,6 +27,12 @@ import {
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
 
 const { div, span } = van.tags;
+
+// The game's own pictures ("Mena" files): mission n is IconY<n>, unlock n IconO<n>, boost n IconP<n>, and the side
+// jellies Jelly1 to Jelly6 in the order of their sections here. A cave's deposits have the cave's way in (cave "Door<c>").
+const CAVES = 14;
+const JELLIES = Array.from({ length: 6 }, (_, i) => `Jelly${i + 1}`);
+const CAVE_DOORS = Array.from({ length: CAVES }, (_, i) => `Door${i}`);
 const PANES = [
     { id: "overview", label: "Overview", keywords: ["Lumi balance", "Shell EXP", "Shell rank"] },
     { id: "unlocks", label: "Unlocks", keywords: ["Menagerie Unlocks"] },
@@ -68,6 +75,9 @@ const MenagerieTab = () => {
     // the game again after), and only a load of the page itself, or a failed one, holds them.
     const disabled = () => loading.val && !saving.val;
     const unlockCount = van.state(0);
+    const openTab = van.state(PANES[0].id);
+    const pictures = tabPictures(openTab);
+    const icon = (name) => ["menagerie", name, { size: 38 }];
 
     const load = async () =>
         run(async () => {
@@ -135,40 +145,52 @@ const MenagerieTab = () => {
                     : "Unavailable";
             }
 
+            const icons = (letter, list) => ({ menagerie: list.map((_, i) => `Icon${letter}${i}`) });
+            await Promise.all([
+                pictures.load("unlocks", icons("O", unlocks)),
+                pictures.load("upgrades", icons("P", upgrades)),
+                pictures.load("missions", icons("Y", missions)),
+                pictures.load("jellies", { menagerie: JELLIES, cave: CAVE_DOORS }),
+            ]);
             reconcilers.overview("overview", () => [
-                numberRow("Lumi balance", "Menagerie[0][0]", false, null, true),
-                numberRow("Unspent Shell EXP", "Menagerie[0][1]", false, null, true),
-                numberRow("Shell rank", "Menagerie[0][2]", true, null, true),
+                numberRow("Lumi balance", "Menagerie[0][0]", { integer: false, formatted: true }),
+                numberRow("Unspent Shell EXP", "Menagerie[0][1]", { integer: false, formatted: true }),
+                numberRow("Shell rank", "Menagerie[0][2]", { formatted: true }),
             ]);
             reconcilers.unlocks(JSON.stringify(unlocks), () =>
-                unlocks.map((text, i) => toggleRow(unlockText(text), `Menagerie[2][${i}]`))
+                unlocks.map((text, i) => toggleRow(unlockText(text), `Menagerie[2][${i}]`, icon(`IconO${i}`)))
             );
             reconcilers.upgrades(JSON.stringify(upgrades), () =>
-                upgrades.map((text, i) => numberRow(bonusText(description(text)), `Menagerie[3][${i}]`, true))
+                upgrades.map((text, i) =>
+                    numberRow(bonusText(description(text)), `Menagerie[3][${i}]`, { picture: icon(`IconP${i}`) })
+                )
             );
             reconcilers.missions(JSON.stringify(missions), () => missions.map((text, i) => missionRow(text, i)));
             reconcilers.jellies(JSON.stringify(caves), () => [
                 AccountSection({
                     title: "Purple / Pink Jellyfish",
                     body: [
-                        numberRow("Shell purchase count", "Menagerie[0][3]"),
-                        numberRow("Lumi bonus level", "Menagerie[0][4]"),
+                        numberRow("Shell purchase count", "Menagerie[0][3]", { picture: icon("Jelly1") }),
+                        numberRow("Lumi bonus level", "Menagerie[0][4]", { picture: icon("Jelly1") }),
                     ],
                 }),
                 AccountSection({
                     title: "Blue Jellyfish",
-                    body: numberRow("Deposited ladles", "Menagerie[0][5]", false),
+                    body: numberRow("Deposited ladles", "Menagerie[0][5]", {
+                        integer: false,
+                        picture: icon("Jelly2"),
+                    }),
                 }),
                 AccountSection({
                     title: "Red Jellyfish",
                     note: "A reading uses up all rest days; deposits stay",
                     body: [
-                        numberRow("Accumulated rest days", "Menagerie[0][6]"),
-                        ...Array.from({ length: 14 }, (_, i) =>
+                        numberRow("Accumulated rest days", "Menagerie[0][6]", { picture: icon("Jelly3") }),
+                        ...Array.from({ length: CAVES }, (_, i) =>
                             numberRow(
                                 `${/^Name\d*$/i.test(String(caves[i])) ? `Cave ${i + 1}` : cleanName(caves[i], `Cave ${i + 1}`)} deposited materials`,
                                 `Menagerie[4][${i}]`,
-                                false
+                                { integer: false, picture: ["cave", CAVE_DOORS[i]] }
                             )
                         ),
                     ],
@@ -176,21 +198,32 @@ const MenagerieTab = () => {
                 AccountSection({
                     title: "Silver Jellyfish",
                     body: [
-                        numberRow("Miscellaneous Obol multiplier level", "Menagerie[0][9]", true, "Normal cap: 100"),
-                        numberRow("Obol auto-trash rate level", "Menagerie[0][10]", true, "Normal cap: 190"),
+                        numberRow("Miscellaneous Obol multiplier level", "Menagerie[0][9]", {
+                            note: "Normal cap: 100",
+                            picture: icon("Jelly4"),
+                        }),
+                        numberRow("Obol auto-trash rate level", "Menagerie[0][10]", {
+                            note: "Normal cap: 190",
+                            picture: icon("Jelly4"),
+                        }),
                     ],
                 }),
                 AccountSection({
                     title: "Yellow Jellyfish",
                     body: [
-                        ...YELLOW_NAMES.map((name, i) => numberRow(name, `Menagerie[0][${11 + i}]`)),
-                        numberRow("Accumulated build progress", "Menagerie[0][15]", false),
+                        ...YELLOW_NAMES.map((name, i) =>
+                            numberRow(name, `Menagerie[0][${11 + i}]`, { picture: icon("Jelly5") })
+                        ),
+                        numberRow("Accumulated build progress", "Menagerie[0][15]", {
+                            integer: false,
+                            picture: icon("Jelly5"),
+                        }),
                     ],
                 }),
                 AccountSection({
                     title: "Green Jellyfish",
                     note: "Collect the nametag in the game at 12",
-                    body: numberRow("Spelunking progress", "Spelunk[17][28]"),
+                    body: numberRow("Spelunking progress", "Spelunk[17][28]", { picture: icon("Jelly6") }),
                 }),
             ]);
         });
@@ -206,13 +239,16 @@ const MenagerieTab = () => {
             }
         });
 
-    const numberRow = (name, path, integer = true, note = null, formatted = false) =>
+    const numberRow = (name, path, { integer = true, note = null, formatted = false, picture = null } = {}) =>
         EditableNumberRow({
             valueState: state(path),
             normalize: (raw) => numericInput(raw, integer),
             write: (next) => save(() => writeVerified(path, next)),
-            renderInfo: () =>
+            renderInfo: () => [
+                picture && pictures.of(...picture),
                 note ? RowTitles({ bonus: name, name: note }) : span({ class: "account-row__name" }, name),
+            ],
+            rowClass: () => (picture ? pictures.rowClass() : ""),
             adjustInput: (raw, delta, current) => {
                 const value = numericInput(raw, integer) ?? current;
                 return Math.max(0, value + delta * (formatted ? formattedStep(value) : 1));
@@ -231,11 +267,11 @@ const MenagerieTab = () => {
         });
 
     // Saves on flip, then reads the game again; a failed save says why on the switch.
-    const toggleRow = (name, path) => {
+    const toggleRow = (name, path, picture) => {
         const { status, run: write } = useWriteStatus();
         return AccountRow({
             status,
-            info: span({ class: "account-row__name" }, name),
+            info: [pictures.of(...picture), span({ class: "account-row__name" }, name)],
             controls: StateSwitch({
                 checked: () => state(path).val >= 1,
                 words: ["Unlocked", ""],
@@ -257,7 +293,8 @@ const MenagerieTab = () => {
             normalize: (raw) => numericInput(raw, true),
             write: (next) => save(() => writeVerified(`Menagerie[1][${index}]`, next)),
             // The mission, then how far it is: a count toward its goal, not a cap, so "of", never a slash.
-            renderInfo: () =>
+            renderInfo: () => [
+                pictures.of(...icon(`IconY${index}`)),
                 RowTitles({
                     bonus: span(() =>
                         description(text).replace(
@@ -270,6 +307,8 @@ const MenagerieTab = () => {
                             `${formatNumber(missionProgress.get(index).val)} of ${formatNumber(missionTargets.get(index).val)}${index === 20 || index === 24 ? " (log10)" : ""}`
                     ),
                 }),
+            ],
+            rowClass: pictures.rowClass,
             adjustInput: (raw, delta, current) => Math.max(0, (numericInput(raw, true) ?? current) + delta),
             controlsClass: "account-row__controls--xl",
             inputProps: { "aria-label": `Mission ${index + 1} completions` },
@@ -349,6 +388,7 @@ const MenagerieTab = () => {
             TabbedList({
                 name: "Menagerie",
                 page: "w7.menagerie",
+                activeId: openTab,
                 wrap: true,
                 tabs: PANES.map(({ id, label }) => ({ id, label, content: lists[id] })),
                 tools: toolsPerTab({ unlocks: unlockTools }),

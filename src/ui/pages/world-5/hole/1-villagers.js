@@ -16,6 +16,8 @@
  *   Holes[22][n]                - measurement n's level; cList.HolesInfo[54][n] what it boosts ("访" stands for "&")
  *   Holes[26][c]                - the Librarian's study level for cavern c
  *
+ * Pictures (the game's "Hole" files): UIvillager<v>, UIbuildUpg<n> for schematic n, POI<c> for cavern c's way in.
+ *
  * Schematics have a switch each; Unlock all runs on one press and Lock all asks in the tray, on the Engineer's tab.
  */
 
@@ -30,6 +32,7 @@ import { RowTitles } from "../../../components/views/account/components/AccountR
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
@@ -55,6 +58,10 @@ const MAJIKS = ["Hole Majik", "Village Majik", "Idleon Majik"];
 const caverns = (data) =>
     data.caverns.map((raw, c) => ({ c, name: normalCase(raw) })).filter(({ name }) => name && name !== "Bruh");
 
+// The Jars' way in is drawn in more than one part; the first is the whole of it.
+const cavernPicture = (c) => ["hole", c === 10 ? "POI10_0" : `POI${c}`];
+const schematicPicture = (schematic) => `UIbuildUpg${schematic.index}`;
+
 const TABS = [
     {
         id: "villagers",
@@ -66,6 +73,7 @@ const TABS = [
                 .filter(({ name }) => name && !name.includes("?"))
                 .map(({ v, name }) => ({
                     key: `villager-${v}`,
+                    picture: ["hole", `UIvillager${v}`],
                     head: "Villager",
                     name,
                     // Set all sets each villager's level; its EXP and opals stay its own.
@@ -89,6 +97,7 @@ const TABS = [
         rows: (data) =>
             caverns(data).map(({ c, name }) => ({
                 key: `opals-${c}`,
+                picture: cavernPicture(c),
                 name,
                 path: `Holes[7][${c}]`,
                 value: toNum(data.holes[7]?.[c], 0),
@@ -141,6 +150,7 @@ const TABS = [
         rows: (data) =>
             caverns(data).map(({ c, name }) => ({
                 key: `study-${c}`,
+                picture: cavernPicture(c),
                 name,
                 path: `Holes[26][${c}]`,
                 value: toNum(data.holes[26]?.[c], 0),
@@ -197,6 +207,8 @@ const VillagersTab = () => {
         label: "Villagers",
         busy: () => bulk.status.val === "loading" || inTurn.busy(),
     });
+    const openTab = van.state(TABS[0].id);
+    const pictures = tabPictures(openTab);
     const lists = new Map(TABS.filter((tab) => tab.rows).map((tab) => [tab.id, NumberList()]));
     const readPending = () => loading.val || pending.val || Boolean(error.val);
 
@@ -209,7 +221,10 @@ const VillagersTab = () => {
     const unlocked = (schematic) => getUnlocked(schematic.index).val > 0;
     const SchematicRow = (schematic) =>
         AccountToggleRow({
-            info: RowTitles({ bonus: schematic.bonus, name: schematic.name }),
+            info: [
+                pictures.of("hole", schematicPicture(schematic)),
+                RowTitles({ bonus: schematic.bonus, name: schematic.name }),
+            ],
             words: ["Unlocked", ""],
             name: schematic.name,
             checked: () => unlocked(schematic),
@@ -220,8 +235,9 @@ const VillagersTab = () => {
                     getUnlocked(schematic.index).val = value;
                 }),
         });
-    const showSchematics = (data) => {
+    const showSchematics = async (data) => {
         const next = schematicsOf(data);
+        await pictures.load("engineer", { hole: next.map(schematicPicture) });
         reconcileSchematics(next.map((schematic) => `${schematic.index}:${schematic.name}`).join("|"), () =>
             next.map((schematic) => {
                 const row = SchematicRow(schematic);
@@ -236,8 +252,12 @@ const VillagersTab = () => {
     const load = () =>
         run(async () => {
             const data = await readVillage();
-            for (const tab of TABS) if (tab.rows) lists.get(tab.id).show(tab.rows(data));
-            showSchematics(data);
+            await Promise.all([
+                ...TABS.filter((tab) => tab.rows).map(async (tab) =>
+                    lists.get(tab.id).show(await pictures.lead(tab.id, tab.rows(data)))
+                ),
+                showSchematics(data),
+            ]);
         });
 
     const shown = () => schematics.val.filter((schematic) => shownBySearch(rowOf.get(schematic.index)));
@@ -308,6 +328,7 @@ const VillagersTab = () => {
             TabbedList({
                 name: "Villagers",
                 page: "w5.hole.villagers",
+                activeId: openTab,
                 // Six tabs: on a phone they take two rows instead of running off the side.
                 wrap: true,
                 busy: () => bulk.status.val === "loading",

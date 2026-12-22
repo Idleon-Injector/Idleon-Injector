@@ -2,7 +2,7 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { gga } from "../../../../services/api.js";
 import { ValueTableHead, ValueTableRow } from "../EditableFieldsRow.js";
 import { SimpleNumberRow } from "../SimpleNumberRow.js";
-import { createStaticRowReconciler, getOrCreateState, toInt, toNum } from "../accountShared.js";
+import { createStaticRowReconciler, getOrCreateState, toInt, toNodes, toNum } from "../accountShared.js";
 import { RowTitles } from "./AccountRow.js";
 import { AccountSection } from "./AccountSection.js";
 
@@ -15,7 +15,8 @@ const { div, span } = van.tags;
  *
  * A row is `{ key, name, path, value }`, with `bonus` (its main line, the name under it), `max` (a real cap: the field
  * reads "2 / 15"), `min`, `float`, `formatted` (false for small whole numbers), `badge` (a state word before the
- * field) and `section` (rows of one section sit under its quiet heading, in the order the sections first come).
+ * field), `leading` (a function that makes the picture before its words) and `section` (rows of one section sit under
+ * its quiet heading, in the order the sections first come).
  * A table row has `fields` instead of `path`/`value` (`{ key, label, path, value, formatted, quiet }`): its section
  * starts with a column head, named by the row's `head` ("String", "Upgrade"). Its `setAll` is the key of the column
  * the list's Set all sets (ValueTableRow's).
@@ -25,12 +26,16 @@ export const NumberList = () => {
     const reconcile = createStaticRowReconciler(node);
     const states = new Map();
     const state = (key) => getOrCreateState(states, key);
-    const title = (entry) => (entry.bonus ? RowTitles({ bonus: entry.bonus, name: entry.name }) : null);
+    const title = (entry) =>
+        entry.bonus
+            ? RowTitles({ bonus: entry.bonus, name: entry.name })
+            : span({ class: "account-row__name" }, entry.name);
+    const info = (entry) => [...toNodes(entry.leading?.()), title(entry)];
 
     const tableRow = (entry) =>
         ValueTableRow({
             name: entry.name,
-            info: title(entry) ?? span({ class: "account-row__name" }, entry.name),
+            info: info(entry),
             fields: entry.fields.map((field) => ({
                 ...field,
                 valueState: state(`${entry.key}:${field.key}`),
@@ -49,7 +54,7 @@ export const NumberList = () => {
         });
     const numberRow = (entry) =>
         SimpleNumberRow({
-            entry: { ...entry, cap: entry.max ?? null, info: title(entry) },
+            entry: { ...entry, cap: entry.max ?? null, info: entry.bonus ? info(entry) : null },
             valueState: state(entry.key),
         });
     const rowsOf = (entries) => [

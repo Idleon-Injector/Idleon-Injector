@@ -9,6 +9,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
@@ -39,9 +40,10 @@ const STATES = [
 const RESOURCE_FIELDS = [
     { id: "fuel", index: 0, label: "Fuel", mode: "currency" },
     { id: "money", index: 3, label: "Money", mode: "currency" },
-    { id: "salt", index: 5, label: "Salt Shaker", mode: "int" },
-    { id: "pepper", index: 6, label: "Pepper Shaker", mode: "int" },
-    { id: "saffron", index: 7, label: "Saffron Shaker", mode: "int" },
+    // The shakers are three of the station's buttons, in this order.
+    { id: "salt", index: 5, label: "Salt Shaker", mode: "int", picture: "Button7" },
+    { id: "pepper", index: 6, label: "Pepper Shaker", mode: "int", picture: "Button8" },
+    { id: "saffron", index: 7, label: "Saffron Shaker", mode: "int", picture: "Button9" },
 ];
 
 // A sushi's line: its state, its Knowledge XP and its level, each in its column.
@@ -58,7 +60,7 @@ const readKnowledge = (field, raw) =>
           ? Number(raw ?? 0)
           : toInt(raw, { min: 0 });
 
-const ResourceRow = ({ field, valueState }) => {
+const ResourceRow = ({ field, valueState, pictures }) => {
     const isCurrency = field.mode === "currency";
 
     return SimpleNumberRow({
@@ -69,16 +71,19 @@ const ResourceRow = ({ field, valueState }) => {
             showIndex: false,
             formatted: isCurrency,
             float: isCurrency,
+            // Fuel and Money have none: the room keeps the names in line.
+            leading: () => pictures.of(field.picture ?? ""),
+            rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
         },
         valueState,
     });
 };
 
 // Only what the player changed is written: the others hold the page's last read, which the game may have moved past.
-const KnowledgeRow = ({ entry, fieldStates }) =>
+const KnowledgeRow = ({ entry, fieldStates, pictures }) =>
     ValueTableRow({
         name: entry.name,
-        info: RowTitles({ bonus: entry.name, name: `Tier ${entry.index + 1}` }),
+        info: [pictures.of(String(entry.index)), RowTitles({ bonus: entry.name, name: `Tier ${entry.index + 1}` })],
         fields: KNOWLEDGE_FIELDS.map((field) => ({
             ...field,
             valueState: getOrCreateState(fieldStates[field.key], entry.index),
@@ -93,6 +98,7 @@ const KnowledgeRow = ({ entry, fieldStates }) =>
 function SushiGeneralTab() {
     const { loading, error, run } = useAccountLoad({ label: "Sushi General" });
     const resourceStates = new Map(RESOURCE_FIELDS.map((field) => [field.id, van.state(0)]));
+    const pictures = rowPictures({ kind: "sushi", box: 48, size: 38 });
     const sushiEntries = van.state([]);
     const fieldStates = {
         perfect: new Map(),
@@ -121,7 +127,7 @@ function SushiGeneralTab() {
     const reconcileRows = () => {
         reconcileKnowledgeRows(sushiEntries.val.map((entry) => entry.rawId).join("|"), () =>
             sushiEntries.val.map((entry) => {
-                const row = KnowledgeRow({ entry, fieldStates });
+                const row = KnowledgeRow({ entry, fieldStates, pictures });
                 rowOf.set(entry.index, row);
                 return row;
             })
@@ -131,6 +137,10 @@ function SushiGeneralTab() {
     const load = async () =>
         run(async () => {
             sushiEntries.val = buildSushiEntries(await readCList("Research[30]"));
+            await pictures.load([
+                ...RESOURCE_FIELDS.map((field) => field.picture).filter(Boolean),
+                ...sushiEntries.val.map((entry) => String(entry.index)),
+            ]);
             reconcileRows();
 
             const [rawResources, rawPerfect, rawXp, rawLevels] = await Promise.all([
@@ -209,7 +219,7 @@ function SushiGeneralTab() {
                         body: div(
                             { class: "field-columns" },
                             ...RESOURCE_FIELDS.map((field) =>
-                                ResourceRow({ field, valueState: resourceStates.get(field.id) })
+                                ResourceRow({ field, valueState: resourceStates.get(field.id), pictures })
                             )
                         ),
                     }),

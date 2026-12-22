@@ -200,15 +200,15 @@ test("Garden: a plant's Log Book count saves its letter and keeps a plant found 
     const row = rowNamed(root, "Evergreen");
     assert.equal(
         text(byClass(row, "account-row__sub-label")[0]),
-        "Plant 7",
+        "Plant 8",
         "the wiki's name, the Log Book's number under it"
     );
-    assert.ok(rowNamed(root, "Plant 10"), "the plant the wiki names none of keeps its number");
+    assert.ok(rowNamed(root, "Plant 1"), "the plant the wiki names none of keeps its number");
     gga.Gaming[11] = "ajjhhe";
     typeAndEnter(row, byTag(row, "input")[0], 4);
     await settled(row);
     assert.equal(stateOf(row), "success");
-    assert.equal(gga.Gaming[11], "ajjhhed");
+    assert.equal(gga.Gaming[11], "ajjhhe_d");
 });
 
 test("Rat King: a crown's switch keeps a crown reclaimed in game since; Clear all asks first", async (t) => {
@@ -220,9 +220,9 @@ test("Rat King: a crown's switch keeps a crown reclaimed in game since; Clear al
     click(byClass(plant, "row-opener")[0]);
     gga.Research[11] = [...gga.Research[11], "9i"];
     flip(rowNamed(plant, "Base form"), true);
-    await until(() => gga.Research[11].includes("4_"), "plant 5's base crown");
+    await until(() => gga.Research[11].includes("5_"), "plant 6's base crown");
     assert.ok(gga.Research[11].includes("9i"), "the crown reclaimed in game stays");
-    assert.ok(gga.Research[11].indexOf("4_") < gga.Research[11].indexOf("9i"), "kept in the game's order");
+    assert.ok(gga.Research[11].indexOf("5_") < gga.Research[11].indexOf("9i"), "kept in the game's order");
     click(buttonNamed(root, "Clear all"));
     await until(() => /^Clear \d+ reclaimed crowns\?$/.test(trayLine(root)), "the question");
     yes(root);
@@ -242,7 +242,7 @@ test("Rat King: Reclaim all reclaims only the plants the search shows", async (t
     await until(() => trayLine(root) === "0 of 10 crowns reclaimed", "the count of the shown plant");
     click(buttonNamed(root, "Reclaim all"));
     await until(() => gga.Research[11].length > 0, "the crowns to save");
-    assert.deepEqual([...gga.Research[11]], ["1_", "1a", "1b", "1c", "1d", "1e", "1f", "1g", "1h", "1i"]);
+    assert.deepEqual([...gga.Research[11]], ["2_", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "2i"]);
 });
 
 test("Rat King: Clear all clears the crowns its question counted, not one reclaimed while it was open", async (t) => {
@@ -276,19 +276,19 @@ test("Garden: two plants' Log Book counts saved together both land (one string)"
     t.after(() => (gga.Gaming[11] = before));
     gga.Gaming[11] = "ajjhhe";
     const { root } = await openPane(GAMING, "Garden");
-    const seven = rowNamed(root, "Evergreen");
-    const eight = rowNamed(root, "Chemical");
+    const evergreen = rowNamed(root, "Evergreen");
+    const chemical = rowNamed(root, "Chemical");
     const release = holdWrites();
     try {
-        typeAndEnter(seven, byTag(seven, "input")[0], 4);
-        typeAndEnter(eight, byTag(eight, "input")[0], 3);
+        typeAndEnter(evergreen, byTag(evergreen, "input")[0], 4);
+        typeAndEnter(chemical, byTag(chemical, "input")[0], 3);
         await new Promise((resolve) => setTimeout(resolve, 50));
     } finally {
         release();
     }
-    await settled(seven);
-    await settled(eight);
-    assert.equal(gga.Gaming[11], "ajjhhedc");
+    await settled(evergreen);
+    await settled(chemical);
+    assert.equal(gga.Gaming[11], "ajjhhe_dc");
 });
 
 test("Superbits: a flip keeps a superbit unlocked in game since; Lock all asks, then locks every board", async (t) => {
@@ -638,11 +638,11 @@ test("Captains: two quick Removes of your last two captains keep one", async (t)
     );
     const { pane } = await openPane(SAILING, "Captains");
     await until(() => rowNamed(pane, "Captain 8") && !rowNamed(pane, "Captain 1"), "the two captains");
-    const eight = askRemove(pane, "Captain 8");
+    const chemical = askRemove(pane, "Captain 8");
     const nine = askRemove(pane, "Captain 9");
     const held = holdWrites();
     try {
-        click(buttonNamed(eight, "Remove it"));
+        click(buttonNamed(chemical, "Remove it"));
         click(buttonNamed(nine, "Remove it"));
         await new Promise((resolve) => setTimeout(resolve, 50));
     } finally {

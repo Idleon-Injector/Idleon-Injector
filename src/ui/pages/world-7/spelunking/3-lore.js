@@ -5,6 +5,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
@@ -16,11 +17,16 @@ const { div } = van.tags;
 const LORE_LEVELS_PATH = "Spelunk[8]";
 const LORE_PAGES_PER_CHAPTER = 4;
 
-const LorePageRow = ({ entry }) =>
+// A chapter is about one of the caves' bosses: the game draws it over the chapter's pages (CaveBoss<chapter>).
+const LorePageRow = ({ entry, pictures }) =>
     SimpleNumberRow({
         entry: {
             name: `Page ${entry.pageNumber}`,
-            info: RowTitles({ bonus: entry.bonus, name: `Page ${entry.pageNumber}` }),
+            info: [
+                pictures.of(`Boss${entry.chapterNumber - 1}`),
+                RowTitles({ bonus: entry.bonus, name: `Page ${entry.pageNumber}` }),
+            ],
+            rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
             path: `${LORE_LEVELS_PATH}[${entry.levelIndex}]`,
             formatted: false,
         },
@@ -79,6 +85,7 @@ const syncLoreLevels = (groups, rawLevels) => {
 function SpelunkingLoreTab() {
     const { loading, error, run } = useAccountLoad({ label: "Spelunking Lore" });
     const loreGroups = van.state([]);
+    const pictures = rowPictures({ kind: "cave", box: 48, size: 40 });
 
     const load = async () =>
         run(async () => {
@@ -89,7 +96,9 @@ function SpelunkingLoreTab() {
             const existing = loreGroups.val;
 
             if (existing.length === 0) {
-                loreGroups.val = buildLoreGroups(rawDefinitions, rawLevels);
+                const groups = buildLoreGroups(rawDefinitions, rawLevels);
+                await pictures.load(groups.map((group) => `Boss${group.chapterIndex}`));
+                loreGroups.val = groups;
                 return;
             }
 
@@ -105,7 +114,7 @@ function SpelunkingLoreTab() {
             ...groups.map((group) =>
                 AccountSection({
                     title: `Chapter ${group.chapterNumber}`,
-                    body: group.pages.map((page) => LorePageRow({ entry: page })),
+                    body: group.pages.map((page) => LorePageRow({ entry: page, pictures })),
                 })
             )
         );

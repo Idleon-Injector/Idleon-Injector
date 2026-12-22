@@ -6,6 +6,7 @@
  *
  * Data sources:
  *   gga.Boats[b][3], [5]          - boat b's Loot Value and Speed levels
+ *                                   _customBlock_Sailing "BoatFrame" - which of its looks it has at those levels
  *   gga.GemItemsPurchased[8]      - Davey Jones Training buys (gem shop, up to 8): each is +50% boat speed, loot value,
  *                                   artifact find chance and captain EXP, and 4 minutes off the shortest trip
  *                                   (_customBlock_Sailing "DaveyJonesBonus" and "Minimumtraveltime")
@@ -18,13 +19,14 @@
  *   gga.Sailing[3][n]             - artifact n's tier: 0 not found, 1 found, then Ancient up to Verisimilitude (7);
  *                                   cList.ArtifactInfo[n] [0] its name, [4] its bonus
  *   gga.Sailing[1][n]             - how many of treasure n you have: 0 is Gold Bars, then two per island in the map's
- *                                   order (the game's item list has only placeholder names for them)
+ *                                   order (the game's item list has only placeholder names for them). An island's own
+ *                                   mark in the game is its first one
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga, readCList } from "../../../services/api.js";
+import { gga, readCList, readComputedMany } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
@@ -35,6 +37,7 @@ import { AccountRow, RowTitles } from "../../../components/views/account/compone
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import { TabbedList, toolsPerTab, loadParts } from "../../../components/views/account/tabShared.js";
@@ -78,8 +81,13 @@ const BOAT_FIELDS = [
 // The boat columns Set all can set, picked in the tray.
 const BOAT_COLUMNS = BOAT_FIELDS.map((field) => ({ value: field.key, label: field.label }));
 
-const BoatsPart = () => {
+// Every look a boat, and a captain by rarity, can have: one that changes has its next one here.
+const BOAT_LOOKS = Array.from({ length: 8 }, (_, frame) => String(frame));
+const CAPTAIN_LOOKS = Array.from({ length: 7 }, (_, rarity) => String(rarity));
+
+const BoatsPart = ({ pictures }) => {
     const states = new Map();
+    const looks = createIndexedStateGetter("");
     const stateOf = (index) => {
         if (!states.has(index))
             states.set(index, Object.fromEntries(BOAT_FIELDS.map((field) => [field.key, van.state(0)])));
@@ -95,7 +103,7 @@ const BoatsPart = () => {
         const at = (field) => `Boats[${index}][${field.index}]`;
         return ValueTableRow({
             name,
-            info: span({ class: "account-row__name" }, name),
+            info: [pictures.of("boat", () => looks(index).val), span({ class: "account-row__name" }, name)],
             fields: BOAT_FIELDS.map((field) => ({
                 ...field,
                 valueState: stateOf(index)[field.key],
@@ -133,6 +141,14 @@ const BoatsPart = () => {
         load: async () => {
             const [rawBoats, davey] = await Promise.all([gga("Boats"), gga(DAVEY_JONES_PATH)]);
             const boats = toIndexedArray(rawBoats ?? []).map((raw) => toIndexedArray(raw ?? []));
+            // Only for the pictures: the page opens without them.
+            const frames = await readComputedMany(
+                "sailing",
+                "BoatFrame",
+                boats.map((_, index) => [index, 0])
+            ).catch(() => []);
+            if (frames.length) await pictures.load("boats", { boat: BOAT_LOOKS });
+            boats.forEach((_, index) => (looks(index).val = frames[index]?.ok ? String(frames[index].value) : ""));
             reconcileRows(String(boats.length), () => boats.map((_, index) => BoatRow(index)));
             boats.forEach((boat, index) =>
                 BOAT_FIELDS.forEach((field) => (stateOf(index)[field.key].val = toInt(boat[field.index], { min: 0 })))
@@ -166,7 +182,7 @@ const KIND_PICKS = [
     { slot: 2, label: "Second bonus" },
 ];
 
-const CaptainsPart = ({ pending, reload }) => {
+const CaptainsPart = ({ pending, reload, pictures }) => {
     const kinds = van.state([]);
     const states = new Map();
     const stateOf = (slot) => {
@@ -334,15 +350,18 @@ const CaptainsPart = ({ pending, reload }) => {
         const at = (field) => `Captains[${slot}][${field.index}]`;
         const row = ValueTableRow({
             name,
-            info: button(
-                {
-                    type: "button",
-                    class: "row-opener",
-                    "aria-expanded": () => String(isOpen()),
-                    onclick: () => (openSlot.val = isOpen() ? -1 : slot),
-                },
-                RowTitles({ bonus: () => titleOf(state), name })
-            ),
+            info: [
+                pictures.of("captain", () => String(state.rarity.val), { most: 44 }),
+                button(
+                    {
+                        type: "button",
+                        class: "row-opener",
+                        "aria-expanded": () => String(isOpen()),
+                        onclick: () => (openSlot.val = isOpen() ? -1 : slot),
+                    },
+                    RowTitles({ bonus: () => titleOf(state), name })
+                ),
+            ],
             fields: CAPTAIN_FIELDS.map((field) => ({
                 ...field,
                 valueState: state[field.key],
@@ -388,7 +407,11 @@ const CaptainsPart = ({ pending, reload }) => {
         // A reload waits for the removals queued or running (#470).
         busy: removeTurn.busy,
         load: async () => {
-            const [rawCaptains, rawKinds] = await Promise.all([gga("Captains"), readCList("CaptainBonuses")]);
+            const [rawCaptains, rawKinds] = await Promise.all([
+                gga("Captains"),
+                readCList("CaptainBonuses"),
+                pictures.load("captains", { captain: CAPTAIN_LOOKS }),
+            ]);
             kinds.val = toIndexedArray(rawKinds ?? []).map((raw, index) => {
                 const label = bonusText(toIndexedArray(raw ?? [])[3]) || `Bonus ${index + 1}`;
                 // The picker's word: the kind without its "%" and its trailing "Rate"/"Chance".
@@ -448,7 +471,7 @@ const ISLAND_NAMES = [
     "The Maw",
 ];
 
-const IslandsPart = ({ pending, reload }) => {
+const IslandsPart = ({ pending, reload, pictures }) => {
     const bulk = useWriteStatus();
     const getState = createIndexedStateGetter(0);
     const islands = van.state([]);
@@ -458,7 +481,7 @@ const IslandsPart = ({ pending, reload }) => {
 
     const IslandRow = (island) =>
         AccountToggleRow({
-            info: span({ class: "account-row__name" }, island.name),
+            info: [pictures.of("treasure", island.mark), span({ class: "account-row__name" }, island.name)],
             words: ["Unlocked", ""],
             name: island.name,
             checked: () => getState(island.index).val === UNLOCKED,
@@ -496,7 +519,9 @@ const IslandsPart = ({ pending, reload }) => {
             const next = toIndexedArray(rawInfo ?? []).map((_, index) => ({
                 index,
                 name: ISLAND_NAMES[index] ?? `Island ${index + 1}`,
+                mark: String(1 + 2 * index),
             }));
+            await pictures.load("islands", { treasure: next.map((island) => island.mark) });
             reconcileRows(next.map((island) => island.name).join("|"), () =>
                 next.map((island) => {
                     const row = IslandRow(island);
@@ -558,7 +583,7 @@ const ARTIFACTS_PATH = "Sailing[3]";
 const TIERS = ["", "Found", "Ancient", "Eldritch", "Sovereign", "Omnipotent", "Transcendent", "Verisimilitude"];
 const MAX_TIER = TIERS.length - 1;
 
-const ArtifactsPart = ({ pending, reload }) => {
+const ArtifactsPart = ({ pending, reload, pictures }) => {
     const bulk = useWriteStatus();
     const getTierState = createIndexedStateGetter(0);
     const artifacts = van.state([]);
@@ -573,7 +598,11 @@ const ArtifactsPart = ({ pending, reload }) => {
             max: MAX_TIER,
             integerMode: "trunc",
             name: artifact.name,
-            renderInfo: () => RowTitles({ bonus: artifact.bonus, name: artifact.name }),
+            renderInfo: () => [
+                pictures.of("artifact", String(artifact.index)),
+                RowTitles({ bonus: artifact.bonus, name: artifact.name }),
+            ],
+            rowClass: pictures.rowClass,
             renderBadge: (tier) => TIERS[tier] ?? "",
         });
 
@@ -600,6 +629,7 @@ const ArtifactsPart = ({ pending, reload }) => {
                 const info = toIndexedArray(raw ?? []);
                 return { index, name: cleanName(info[0], `Artifact ${index + 1}`), bonus: bonusText(info[4]) };
             });
+            await pictures.load("artifacts", { artifact: next.map((artifact) => String(artifact.index)) });
             reconcileRows(next.map((artifact) => artifact.name).join("|"), () =>
                 next.map((artifact) => {
                     const row = ArtifactRow(artifact);
@@ -658,7 +688,7 @@ const ArtifactsPart = ({ pending, reload }) => {
 
 const TREASURES_PATH = "Sailing[1]";
 
-const LootPilePart = () => {
+const LootPilePart = ({ pictures }) => {
     const getAmountState = createIndexedStateGetter(0);
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
@@ -678,10 +708,17 @@ const LootPilePart = () => {
                         ? "Gold Bars"
                         : `${ISLAND_NAMES[Math.floor((index - 1) / 2)] ?? `Island ${Math.floor((index - 1) / 2) + 1}`} treasure ${((index - 1) % 2) + 1}`,
             }));
+            await pictures.load("lootpile", { treasure: treasures.map((treasure) => String(treasure.index)) });
             reconcileRows(treasures.map((treasure) => treasure.name).join("|"), () =>
                 treasures.map((treasure) =>
                     SimpleNumberRow({
-                        entry: { name: treasure.name, path: `${TREASURES_PATH}[${treasure.index}]`, float: true },
+                        entry: {
+                            name: treasure.name,
+                            path: `${TREASURES_PATH}[${treasure.index}]`,
+                            float: true,
+                            leading: () => pictures.of("treasure", String(treasure.index)),
+                            rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
+                        },
                         valueState: getAmountState(treasure.index),
                     })
                 )
@@ -731,6 +768,8 @@ const TABS = [
 
 const SailingTab = () => {
     const parts = new Map();
+    const openTab = van.state(TABS[0].id);
+    const pictures = tabPictures(openTab);
     const { loading, error, run } = useAccountLoad({
         label: "Sailing",
         busy: () => [...parts.values()].some((part) => part.busy?.()),
@@ -738,7 +777,7 @@ const SailingTab = () => {
     // After a read that failed, what the tabs show may be old: their tools wait for one that works.
     const pending = () => loading.val || Boolean(error.val);
     const load = () => run(() => loadParts(parts));
-    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload: load }));
+    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload: load, pictures }));
     const partOf = (id) => parts.get(id);
 
     load();
@@ -760,6 +799,7 @@ const SailingTab = () => {
             TabbedList({
                 name: "Sailing",
                 page: "w5.sailing",
+                activeId: openTab,
                 // Five tabs: on a phone they take two rows instead of running off the side.
                 wrap: true,
                 busy: () => [...parts.values()].some((part) => part.busy?.()),
