@@ -77,10 +77,40 @@ function sgr(style = "") {
 /** `text` in a style ("x,b", "m"…), or plain without the board. */
 const paint = (style, text) => (mode === "tty" ? sgr(style) + text + sgr() : text);
 
+// Chinese, Japanese, Korean and emoji take two columns, all else one: what the old Windows console gives each (checked
+// 2026-12-22). Windows Terminal puts an accent or a joined emoji in fewer, so there a row is never wider than counted.
+const TWO =
+    /[\p{Emoji_Presentation}\u1100-\u115f\u2e80-\ua4cf\ua960-\ua97f\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u;
+const size = (char) => (TWO.test(char) ? 2 : 1);
+/** The columns `text` takes. */
+const columnsOf = (text) => [...text].reduce((n, char) => n + size(char), 0);
+/** The start of `text` that fits `room` columns. */
+function beginning(text, room) {
+    let end = 0;
+    for (const char of text) {
+        if ((room -= size(char)) < 0) break;
+        end += char.length;
+    }
+    return text.slice(0, end);
+}
+/**
+ * A painted row, no wider than the window: the board counts one screen row for each of its rows, and one that wraps
+ * would leave old text behind.
+ */
+function fitRow(row) {
+    let room = cols() - 1;
+    // eslint-disable-next-line no-control-regex
+    return row.replace(/\x1b\[[\d;]*m|./gsu, (part) => (part[0] === "\x1b" || (room -= size(part)) >= 0 ? part : ""));
+}
+
 // A row is cells, so every column is exact; it is written as runs of one style.
 const cells = (n, bg = "") => Array.from({ length: n }, () => ({ c: " ", st: "", bg }));
 function put(row, col, text, st = "") {
-    [...text].forEach((c, i) => row[col + i] && Object.assign(row[col + i], { c, st }));
+    for (const c of text) {
+        if (row[col]) Object.assign(row[col], { c, st });
+        if (size(c) === 2 && row[col + 1]) Object.assign(row[col + 1], { c: "", st });
+        col += size(c);
+    }
 }
 function serialize(row) {
     let out = "";
@@ -96,12 +126,12 @@ function serialize(row) {
 const LABELS = () => [web ? "Browser" : "Steam", "Game", "Cheats", "Menu"];
 const WORKING = () => [web ? "Opening" : "Starting", "Connecting", "Loading", "Opening"];
 
-const longest = (names) => Math.max(...names.map((name) => name.length));
+const longest = (names) => Math.max(...names.map(columnsOf));
 
-/** `text` in at most `width` columns, cut after a whole word. */
-function clip(text, width) {
-    if (text.length <= width) return text;
-    const cut = text.slice(0, Math.max(0, width - 1));
+/** `text` in at most `room` columns, cut after a whole word. */
+function clip(text, room) {
+    if (columnsOf(text) <= room) return text;
+    const cut = beginning(text, room - 1);
     const end = text[cut.length] === " " ? cut.length : cut.lastIndexOf(" ");
     return `${(end > 0 ? cut.slice(0, end) : cut).replace(/[\s,.:;]+$/, "")}…`;
 }
@@ -219,7 +249,8 @@ const move = (rows) => (rows ? `\x1b[${Math.abs(rows)}${rows < 0 ? "A" : "B"}` :
  */
 function liveOut(above, next) {
     const from = live;
-    const rows = [...above, ...next.rows];
+    next = { ...next, rows: next.rows.map(fitRow) };
+    const rows = [...above.map(fitRow), ...next.rows];
     const last = Math.max(rows.length, from.rows.length) - 1;
     const at = above.length + next.at;
     let out = `${move(-from.at)}\r`;
@@ -236,15 +267,20 @@ function liveOut(above, next) {
     return at === from.at && next.col === from.col ? "" : `${move(at - from.at)}\x1b[${next.col}G`;
 }
 
-// Words onto lines of `width`; a word longer than a line (a file path) is cut where the line ends.
-function wrap(text, width) {
+// Words onto lines of `room` columns; a word longer than a line (a file path) is cut where the line ends.
+function wrap(text, room) {
     const lines = [""];
     for (const word of text.split(" ")) {
         const last = lines.at(-1);
-        if (last && last.length + 1 + word.length > width) lines.push(word);
+        if (last && columnsOf(last) + 1 + columnsOf(word) > room) lines.push(word);
         else lines[lines.length - 1] = last ? `${last} ${word}` : word;
     }
-    return lines.flatMap((line) => line.match(new RegExp(`.{1,${width}}`, "g")) || [""]);
+    return lines.flatMap((line) => {
+        const parts = [];
+        for (let rest = line; rest || !parts.length; rest = rest.slice(parts.at(-1).length))
+            parts.push(beginning(rest, room));
+        return parts;
+    });
 }
 /** Rows of `text`, wrapped to the window as it is now, under each other after `lead`. */
 const hanging = (lead, indent, style, text) =>
@@ -261,7 +297,7 @@ const pinnedRows = () =>
 function pinnedOut() {
     const rows = pinnedRows();
     const first = screenRows() - rows.length + 1;
-    return rows.length ? `\x1b7${rows.map((l, i) => `\x1b[${first + i};1H\x1b[2K${l}`).join("")}\x1b8` : "";
+    return rows.length ? `\x1b7${rows.map((l, i) => `\x1b[${first + i};1H\x1b[2K${fitRow(l)}`).join("")}\x1b8` : "";
 }
 
 /** Draw everything again: at the start and after a resize (the block may fold or unfold, and the region moves). */
@@ -281,7 +317,7 @@ function redraw() {
         `\x1b[r${sgr()}\x1b[2J`,
         blockOut(),
         `\x1b[${top};${rows}r\x1b[${top};1H`,
-        ...lines.map((line) => `${line}\r\n`),
+        ...lines.map((line) => `${fitRow(line)}\r\n`),
         pinnedOut(),
         liveOut([], next),
     ];
@@ -436,21 +472,22 @@ function log(level, message) {
 /** A cheat's answer, on its own line under the cheat line: the command, then what it did (red when it failed). */
 function result(command, text, ok = true) {
     const lines = String(text).split("\n");
-    const width = Math.max(16, command.length + 2);
+    const name = command + " ".repeat(Math.max(2, 16 - columnsOf(command)));
+    const indent = 5 + columnsOf(name);
     if (mode !== "tty") {
-        print(`   › ${command.padEnd(width)}${lines[0]}`);
-        return lines.slice(1).forEach((more) => print(" ".repeat(5 + width) + more));
+        print(`   › ${name}${lines[0]}`);
+        return lines.slice(1).forEach((more) => print(" ".repeat(indent) + more));
     }
     const rows = () => {
-        const name = `   ${paint("f", "›")} `;
+        const lead = `   ${paint("f", "›")} `;
         const style = ok ? "m" : "e";
         // Beside the command, or under it when that leaves too little room.
-        if (cols() - 6 - width >= 24)
+        if (cols() - 1 - indent >= 24)
             return lines.flatMap((line, i) =>
-                hanging(i ? " ".repeat(5 + width) : name + paint("body", command.padEnd(width)), 5 + width, style, line)
+                hanging(i ? " ".repeat(indent) : lead + paint("body", name), indent, style, line)
             );
         const answer = lines.flatMap((line) => hanging("     ", 5, style, line));
-        return [name + paint("body", clip(command, cols() - 6)), ...answer];
+        return [lead + paint("body", clip(command, cols() - 6)), ...answer];
     };
     // It takes the place of the command, which stood there while it ran.
     print(rows, live.running ? BLANK : null);
@@ -580,8 +617,9 @@ function stylePrompt(p) {
         const input = this.input || "";
         const n = cols() - 1;
         const rows = [];
+        const hint = (text) => rows.push(`     ${paint("f", clip(text, n - 5))}`);
         if (this.askValue && input.trim() === this.askValue) {
-            rows.push(`     ${paint("f", "Type a value after it, then press Enter.")}`);
+            hint("Type a value after it, then press Enter.");
         } else if (input) {
             // Fits the scroll region, so Enquirer's moves up and down never reach past it.
             const room = screenRows() - blockHeight - 1;
@@ -594,32 +632,35 @@ function stylePrompt(p) {
             }
             const shown = this.visible;
             const named = shown.map((choice) => clip(`${choice.value}${choice.needsParam ? " …" : ""}`, n - 8));
-            const width = Math.max(20, ...named.map((name) => name.length + 3));
-            const left = n - 7 - width;
+            const column = Math.max(20, longest(named) + 3);
+            const left = n - 7 - column;
             shown.forEach((choice, i) => {
                 const picked = i === this.index;
                 const about = left >= 10 ? clip(choice.displayMessage || "", left) : "";
                 const row = cells(n);
-                const end = Math.min(n - 1, Math.max(80, 7 + width + about.length));
+                const end = Math.min(n - 1, Math.max(80, 7 + column + columnsOf(about)));
                 if (picked) for (let c = 2; c < end; c++) row[c].bg = "h";
                 put(row, 5, named[i], picked ? "x,b" : "body");
-                put(row, 5 + width, about, "m");
+                put(row, 5 + column, about, "m");
                 while (row.at(-1).c === " " && !row.at(-1).bg) row.pop();
                 rows.push(serialize(row));
             });
             const more = this.choices.length - shown.length;
-            if (!shown.length) rows.push(`     ${paint("f", "Press Enter to run it as typed.")}`);
-            else if (more > 0) rows.push(`     ${paint("f", `${more} more. Keep typing to narrow it down.`)}`);
+            if (!shown.length) hint("Press Enter to run it as typed.");
+            else if (more > 0) hint(`${more} more. Keep typing to narrow it down.`);
         }
         // A long command stays on one row: the part around the cursor shows.
-        const from = Math.max(0, this.state.cursor - (n - 5));
-        const view = input.slice(from, from + n - 5);
+        const { cursor } = this.state;
+        const before = [...input.slice(0, cursor)];
+        let from = cursor;
+        for (let room = n - 5; before.length && (room -= size(before.at(-1))) >= 0; ) from -= before.pop().length;
+        const view = beginning(input.slice(from), n - 5);
         const line = `   ${paint("a", "›")} ${input ? paint("x", view) : paint("f", "Type a cheat")}`;
         const lead = history.length ? [""] : [];
         return {
             rows: [...lead, line, ...(rows.length ? ["", ...rows] : [])],
             at: lead.length,
-            col: 6 + this.state.cursor - from,
+            col: 6 + columnsOf(input.slice(from, cursor)),
             cursor: true,
         };
     };
@@ -636,7 +677,8 @@ function styleQuestion(p, { yes, no }) {
     if (mode !== "tty") return;
     const frame = function () {
         const keys = `   ${paint("x,b", "Y")}  ${paint("x", yes)}        ${paint("m", `N  ${no}`)}`;
-        const rows = [...(history.length ? [""] : []), `   ${paint("x,b", this.options.message)}`, "", keys];
+        const question = hanging("   ", 3, "x,b", this.options.message);
+        const rows = [...(history.length ? [""] : []), ...question, "", keys];
         return { ...BLANK, rows, at: rows.length - 1 };
     };
     drawBy(p, frame, () => BLANK);
