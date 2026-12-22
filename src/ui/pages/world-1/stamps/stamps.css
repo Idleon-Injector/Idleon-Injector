@@ -5,6 +5,10 @@
     min-height: 0;
     margin-bottom: 12px;
 }
+/* Right under the page's description, so close to it. */
+.viewport .stamps-gem-shop .account-section__header {
+    padding-top: 4px;
+}
 /* On a narrow window with the sidebar open, the controls go under the picture and the name, as a table's row does
    (tabbed-list.css), so the name keeps its line. */
 @media (min-width: 761px) and (max-width: 980px) {

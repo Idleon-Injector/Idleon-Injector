@@ -79,8 +79,9 @@
 }
 /* Small grey words stand on hills here, so they are a shade lighter: 4.5:1 on the brightest of them. */
 .viewport.has-land {
-    --c-text-muted: #b8b8c1;
-    --c-text-faint: #9c9ca6;
+    --c-text-muted: #c2c2cb;
+    --c-text-faint: #b4b4be;
+    --c-nav-text: #c8c8d0;
 }
 /* The search and the page's buttons stand where the picture is brightest: dark ground behind them. */
 .viewport.has-land .page-bar .menu-search-input,
@@ -135,7 +136,7 @@
     transition: background-color var(--dur-hover) var(--ease-soft);
 }
 .menu-bar .menu-search-input::placeholder {
-    color: var(--c-text-muted);
+    color: var(--c-nav-text);
     opacity: 1;
 }
 .menu-bar .menu-search-input:hover {

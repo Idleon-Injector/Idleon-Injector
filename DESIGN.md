@@ -372,8 +372,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   every row keeps the values in one column. On a phone a field shares its line with the switch and grows into what's
   left.
 - **A value you can change reads as a number** (Lumi, 2026-11-27): medium weight, same-width lining digits, in the
-  middle of its field. The field has a faint ground at rest; − and + come up in it when the row is touched, and the number
-  doesn't move. A capped value ("40 / 600")
+  middle of its field. At rest a faint broken line under it says "you can type here"; the field's ground with − and +
+  replaces the line when the row is touched, and the number doesn't move. A capped value ("40 / 600")
   centres with its cap as one unit (`NumberInput` sets `--chars`, the shown text's length). A number you can't change
   has no ground.
 - **A cheat's fixed sign** ("÷ 4" on a cheat's setting) is part of its value: the value's size, muted, right against

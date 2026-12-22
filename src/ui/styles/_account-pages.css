@@ -81,7 +81,7 @@
     margin: -6px 0 -6px -8px;
     padding-inline: 8px;
     gap: 4px;
-    color: var(--c-text-muted);
+    color: var(--c-nav-text);
 }
 .automation-link__arrow {
     width: 15px;

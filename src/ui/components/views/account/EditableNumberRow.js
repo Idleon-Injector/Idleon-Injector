@@ -166,7 +166,7 @@ export const EditableNumberRow = ({
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     saveStateClass(status.val, undo),
                     oneLine.val && "account-row--one-line",
-                    more.open() && "is-more"
+                    more.open() ? "has-more is-more" : "has-more"
                 ),
             ...handlers,
         },

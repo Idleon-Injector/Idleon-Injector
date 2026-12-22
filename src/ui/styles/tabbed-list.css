@@ -437,70 +437,93 @@
 /* On a touch screen they wait behind the row's own button (RowMore), − and + too, so the name keeps its room: it gives
    the field its − and + and opens the rest on a second line. A state word stands on a line of its own. */
 @media (hover: none) {
-    .account-row--value {
+    .has-more {
         display: flex;
         flex-wrap: wrap;
         gap: 0 8px;
     }
-    .account-row--value > .account-row__info {
+    .has-more > .account-row__info {
         flex: 1 1 0;
     }
-    .account-row--value > .account-row__controls:not(.account-row__controls--locked) {
+    .has-more > .account-row__controls:not(.account-row__controls--locked) {
         display: contents;
     }
-    .account-row--value > .account-row__controls > .number-input-wrapper.number-input-wrapper {
+    .has-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         flex: none;
         width: 5.5rem;
         min-height: 44px;
     }
-    .account-row--value > .account-row__controls > .number-input-wrapper--capped.number-input-wrapper {
+    .has-more > .account-row__controls > .number-input-wrapper--capped.number-input-wrapper {
         width: auto;
         min-width: 5.5rem;
         padding: 0 10px;
     }
-    .account-row--value:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn {
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn {
         display: none;
     }
-    .account-row--value.is-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
+    .has-more.is-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         width: 9.5rem;
         padding: 0;
     }
-    .account-row--value > .row-more.btn-quiet {
+    .has-more > .row-more.btn-quiet {
         display: inline-flex;
         order: 2;
         height: 44px;
         margin-right: -6px;
         color: var(--c-text-muted);
     }
-    .account-row--value > .account-row__controls--locked + .row-more.btn-quiet {
+    .has-more > .account-row__controls--locked + .row-more.btn-quiet {
         display: none;
     }
-    .account-row--value.is-more {
+    .has-more.is-more {
         background: var(--c-white-05);
     }
-    .account-row--value.is-more > .row-more.btn-quiet {
+    .has-more.is-more > .row-more.btn-quiet {
         color: var(--c-text-main);
     }
-    .account-row--value > .account-row__badge:not(.dn-skull-slot) {
+    .has-more > .account-row__badge:not(.dn-skull-slot) {
         order: 3;
         flex: 0 0 100%;
         justify-self: auto;
     }
-    .account-row--value:not(.is-more) .number-input-wrapper ~ *,
-    .account-row--value:not(.is-more) .number-input-wrapper ~ .row-toggle > * {
+    .has-more:not(.is-more) .number-input-wrapper ~ *,
+    .has-more:not(.is-more) .number-input-wrapper ~ .row-toggle > * {
         display: none;
     }
     /* The second line starts here. */
-    .account-row--value.is-more::after {
+    .has-more.is-more::after {
         content: "";
         order: 3;
         flex: 0 0 100%;
         height: 6px;
     }
-    .account-row--value.is-more .number-input-wrapper ~ *,
-    .account-row--value.is-more .number-input-wrapper ~ .row-toggle > * {
+    .has-more.is-more .number-input-wrapper ~ *,
+    .has-more.is-more .number-input-wrapper ~ .row-toggle > * {
         order: 4;
         min-height: 44px;
+    }
+}
+
+/* On a phone a row without that button (a setting, an account option) shows its field whole, under the name where the
+   name needs the line. */
+@media (max-width: 600px) {
+    .account-row--value:not(.has-more) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .account-row--value:not(.has-more) > .account-row__info {
+        flex: 1 1 10rem;
+    }
+    .account-row--value:not(.has-more) > .account-row__controls {
+        width: auto;
+    }
+    .account-row--value:not(.has-more) .capped-value {
+        width: auto;
+    }
+    .account-row--value:not(.has-more) .number-input-wrapper:not(.settings-row__text) {
+        flex: none;
+        width: 9.5rem;
     }
 }
 

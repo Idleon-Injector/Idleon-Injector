@@ -52,7 +52,7 @@
 }
 .cheats-rows .system-cheats__row--field .system-cheats__controls,
 .cheats-rows .system-cheats__value,
-.cheats-rows .system-cheats__row .value-fields__choice {
+.cheats-rows .system-cheats__row .value-fields .value-fields__choice {
     flex: 1 1 7rem;
     min-width: 0;
 }
