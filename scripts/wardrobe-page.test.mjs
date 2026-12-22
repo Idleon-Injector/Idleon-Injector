@@ -219,6 +219,12 @@ const open = async () => {
     pages.push(root);
     return root;
 };
+const askedPictures = [];
+const { getGamePictures } = game.page;
+game.page.getGamePictures = (kind, names) => {
+    askedPictures.push([kind, ...names]);
+    return getGamePictures(kind, names);
+};
 const page = await open();
 
 test("the page shows who is in play, the loadouts for a mage, and what the first one would change", () => {
@@ -1256,4 +1262,14 @@ test("a part switch that worked clears an old failure from the tray's line", asy
     cards().listeners.change({ target: { checked: true } });
     await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
     await settle();
+});
+
+test("each slot asks for the picture of what the loadout puts there, of its own kind; without pictures no box shows", () => {
+    const of = (wanted) => askedPictures.filter(([kind]) => kind === wanted).flatMap(([, ...names]) => names);
+    assert.ok(of("item").some((name) => name.startsWith("Equipment")));
+    assert.ok(of("item").some((name) => name.startsWith("Food")));
+    assert.ok(!of("item").includes("") && !of("item").includes("Blank"), "an empty slot asks for nothing");
+    const boxes = byClass(page, "game-picture");
+    assert.ok(boxes.length > 0);
+    assert.ok(boxes.every((box) => box.hidden || box.attributes.hidden));
 });

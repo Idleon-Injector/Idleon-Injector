@@ -115,7 +115,8 @@ export const turns = async () => {
  * answers and VanJS renders within a few turns of the event loop, so the check runs again after each turn first;
  * what waits for a page's timer is then checked every 10 ms, as before. It fails only when a check that started after
  * `ms` doesn't hold: a render queued before the check (thousands of rows, on a busy machine) can run past `ms` and
- * make it hold.
+ * make it hold. Its timer keeps the file running (containUi's don't): a page that opens outside a test may take longer
+ * than those turns.
  */
 export async function until(check, what, ms = 10000) {
     const end = performance.now() + ms;
@@ -123,7 +124,7 @@ export async function until(check, what, ms = 10000) {
         const late = performance.now() > end;
         if (await check()) return;
         if (late) assert.fail(`timed out waiting for ${typeof what === "function" ? what() : what}`);
-        await new Promise((resolve) => (turn < 20 ? setImmediate(resolve) : setTimeout(resolve, 10)));
+        await new Promise((resolve) => (turn < 20 ? setImmediate(resolve) : setTimeout(resolve, 10).ref?.()));
     }
 }
 

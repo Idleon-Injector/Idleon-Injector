@@ -7,6 +7,7 @@ import {
     ARCANE_UPG,
     ARMORY_ORDER,
     ARMORY_UPG,
+    COMPASS_PICTURES,
     COMPASS_UPG,
     GRIMOIRE_UPG,
     MEDALLION_MONSTERS,
@@ -112,6 +113,11 @@ const data = (grimoire, arcane, compass, armory, statues) => ({
         392: 640,
         393: 9,
         394: 1010849,
+    },
+    CustomMaps: {
+        h: {
+            CompassIconz: { h: Object.fromEntries(COMPASS_PICTURES.map((picture, i) => [106 + i, String(picture)])) },
+        },
     },
     CustomLists: {
         h: {

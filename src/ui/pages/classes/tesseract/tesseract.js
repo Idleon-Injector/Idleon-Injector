@@ -42,10 +42,11 @@ const { div, span } = van.tags;
 
 // ---- Upgrades ----------------------------------------------------------------------------------------------------
 
-const UpgradesTab = ({ pending, reload, bulk }) =>
+const UpgradesTab = ({ pending, reload, bulk, pictures }) =>
     UpgradesPart({
         levelsPath: "Arcane",
         definitions: "ArcaneUpg",
+        pictures: pictures({ kind: "tesseract" }),
         words: ["upgrade", "upgrades"],
         pending,
         reload,
@@ -63,17 +64,21 @@ const TACHYONS = [
     ["Gold Tachyons", "Aurion"],
 ];
 
-const TachyonsTab = () => {
-    const list = NumberList();
+const TachyonsTab = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "tachyon" });
+    const list = NumberList({ pictures });
+    const pictureOf = (i) => (TACHYONS[i] ? `${i}_x1` : "");
     const paths = [...TACHYONS.map((_, i) => `OptionsListAccount[${388 + i}]`), "OptionsListAccount[394]"];
     return {
         content: list.node,
         load: async () => {
             const values = await Promise.all(paths.map((path) => gga(path)));
+            await pictures.load(paths.map((_, i) => pictureOf(i)));
             list.show(
                 paths.map((path, i) => ({
                     key: path,
                     ...(TACHYONS[i] ? { bonus: TACHYONS[i][0], name: TACHYONS[i][1] } : { name: "Tachyons collected" }),
+                    picture: pictureOf(i),
                     path,
                     value: toNum(values[i], 0),
                 }))

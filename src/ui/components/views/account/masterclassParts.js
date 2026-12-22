@@ -13,6 +13,7 @@ import { useAccountLoad } from "./accountLoadPolicy.js";
 import { RefreshButton } from "./components/AccountPageChrome.js";
 import { RowTitles } from "./components/AccountRow.js";
 import { ActionButton } from "./components/ActionButton.js";
+import { tabPictures } from "./components/GamePicture.js";
 import { PersistentAccountListPage } from "./components/PersistentAccountListPage.js";
 import { TabbedList, loadParts, toolsPerTab } from "./tabShared.js";
 import {
@@ -76,6 +77,14 @@ export const readUpgrades = async ({ definitions, maxAt = 4, orderPath = null, o
         });
 };
 
+// The Compass's own pictures; the ones after them are shared by upgrades of a kind.
+const COMPASS_PICTURES = 106;
+/** Reads which picture Compass upgrade n has, as the game picks it (CustomMaps.CompassIconz, else n's own). */
+export const readCompassPictures = async () => {
+    const shared = (await gga("CustomMaps.h.CompassIconz.h").catch(() => null)) ?? {};
+    return (n) => (n in shared ? String(COMPASS_PICTURES + Number(shared[n])) : n < COMPASS_PICTURES ? String(n) : "");
+};
+
 /**
  * One masterclass upgrade list, a tab's worth: the upgrades of `definitions` (a game list) whose levels live at
  * `levelsPath`, in the game's order (or `orderPath`'s), the game's placeholders left out. A level saves on Enter or on
@@ -89,6 +98,9 @@ export const readUpgrades = async ({ definitions, maxAt = 4, orderPath = null, o
  * @param {number} [opts.maxAt]
  * @param {string} [opts.orderPath] a game list of indexes, the order the game shows them in (the Royal Armory's)
  * @param {(def: Array) => boolean} [opts.only] the upgrades of this tab (a Compass path)
+ * @param {object} [opts.pictures] the tab's pictures, one an upgrade (tabPictures)
+ * @param {() => Promise<(n: number) => string>} [opts.pictureNames] reads which picture upgrade n has, where it isn't n's
+ *   own (the Compass)
  * @param {[string, string]} opts.words what the tray's line counts ("upgrade", "upgrades")
  * @param {(upgrade: object) => *} [opts.afterSave] after a level saved, or a refused save that changed it (a cache the
  *   game rebuilds from it)
@@ -104,6 +116,8 @@ export const UpgradesPart = ({
     maxAt = 4,
     orderPath = null,
     only = () => true,
+    pictures = null,
+    pictureNames = async () => String,
     words,
     afterSave = null,
     afterBulk = null,
@@ -138,13 +152,14 @@ export const UpgradesPart = ({
     const owed = new Map();
     const owing = van.state(0);
 
-    const UpgradeRow = (upgrade) => {
+    const UpgradeRow = (upgrade, picture) => {
         const row = ClampedLevelRow({
             valueState: getLevel(upgrade.n),
             max: upgrade.max ?? Infinity,
             integerMode: "trunc",
             name: upgrade.name,
-            renderInfo: () => RowTitles({ bonus: upgrade.bonus, name: upgrade.name }),
+            renderInfo: () => [pictures?.of(picture), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })],
+            rowClass: () => pictures?.rowClass() ?? "",
             writePath: afterSave ? null : pathOf(upgrade),
             write: afterSave
                 ? (level) =>
@@ -218,13 +233,15 @@ export const UpgradesPart = ({
         // A reload waits for the saves queued or running (#470).
         busy: () => bulk.status.val === "loading" || saves.busy(),
         load: async () => {
-            const [rawLevels, next] = await Promise.all([
+            const [rawLevels, next, pictureOf] = await Promise.all([
                 gga(levelsPath),
                 readUpgrades({ definitions, maxAt, orderPath, only }),
+                pictureNames(),
             ]);
+            await pictures?.load(next.map((upgrade) => pictureOf(upgrade.n)));
             const levels = toIndexedArray(rawLevels ?? []);
             reconcileRows(next.map((upgrade) => `${upgrade.n}:${upgrade.raw}:${upgrade.max}`).join("|"), () =>
-                next.map(UpgradeRow)
+                next.map((upgrade) => UpgradeRow(upgrade, pictureOf(upgrade.n)))
             );
             // The level the game holds, above the max too (the game counts it all): Max all lowers it.
             next.forEach((upgrade) => (getLevel(upgrade.n).val = toInt(levels[upgrade.n], { min: 0 })));
@@ -273,17 +290,27 @@ export const UpgradesPart = ({
 
 /**
  * A masterclass page: one sidebar entry, the game's screens as `tabs` ({ id, label, part }), each part built with
- * `{ pending, reload, bulk }`. One read of the game fills every tab. A tab with a line without a max has Set all in
+ * `{ pending, reload, bulk, pictures }` (`pictures(opts)`: the tab's rowPictures, asked for while it's open). One read of the game fills every tab. A tab with a line without a max has Set all in
  * its tray; it shares `bulk` with the tabs' own tools, so one bulk write runs at a time. `automation` links the page's
  * automation beside the title ({ page, tab }).
  */
 export const MasterclassPage = ({ name, page, description, tabs, wrap = false, automation = null }) => {
     const parts = new Map();
     const activeId = van.state(tabs[0].id);
+    const picturesOf = tabPictures(activeId);
     const bulk = useWriteStatus();
     const busy = () => bulk.status.val === "loading" || [...parts.values()].some((part) => part.busy?.());
     const own = useAccountLoad({ label: name, busy });
-    for (const tab of tabs) parts.set(tab.id, tab.part({ pending: () => pending(), reload: () => load(), bulk }));
+    for (const tab of tabs)
+        parts.set(
+            tab.id,
+            tab.part({
+                pending: () => pending(),
+                reload: () => load(),
+                bulk,
+                pictures: (opts) => picturesOf(tab.id, opts),
+            })
+        );
     const { loading, error } = own;
     // After a read that failed, what the tabs show may be old: their tools wait for one that works.
     const pending = () => loading.val || Boolean(error.val);

@@ -2,14 +2,29 @@ import van from "../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../assets/icons.js";
 import { formattedStep } from "../../../utils/numberFormat.js";
 import { EditableNumberRow } from "./EditableNumberRow.js";
-import { joinClasses, largeFormatter, largeParser, resolveNumberInput, writeVerified } from "./accountShared.js";
+import {
+    joinClasses,
+    largeFormatter,
+    largeParser,
+    resolveNumberInput,
+    resolveValue,
+    writeVerified,
+} from "./accountShared.js";
 
 const { div, span } = van.tags;
 
 /**
  * Shared EditableNumberRow adapter for clicker-style OptionsListAccount fields.
  */
-export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClass = "", controlsClass }) => {
+export const ClickerRow = ({
+    field,
+    fieldState,
+    onWrite,
+    warnBadgeClass,
+    picture = null,
+    rowClass = "",
+    controlsClass,
+}) => {
     const isFormatted = field.formatted || field.float;
     const isFloat = field.float;
     // A typed value below 0 is refused with the reason; −/+ stop at 0.
@@ -25,6 +40,7 @@ export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClas
             });
         },
         renderInfo: () => [
+            picture,
             // A description sits under the name, as SimpleNumberRow's sub-label.
             field.description
                 ? div(
@@ -35,7 +51,7 @@ export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClas
                 : span({ class: "account-row__name" }, field.label),
             field.warn ? span({ class: warnBadgeClass }, Icons.Warning(), ` ${field.warn}`) : null,
         ],
-        rowClass: () => joinClasses(field.warn ? "has-warning" : "", rowClass),
+        rowClass: () => joinClasses(field.warn ? "has-warning" : "", resolveValue(rowClass)),
         controlsClass,
         inputMode: isFloat ? "float" : "int",
         inputProps: isFormatted ? { formatter: largeFormatter, parser: largeParser } : {},

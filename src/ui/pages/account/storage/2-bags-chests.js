@@ -15,6 +15,7 @@ import { AccountRow, RowTitles } from "../../../components/views/account/compone
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
@@ -50,34 +51,41 @@ const StorageTab = () => {
     // item -> { entry, failed, node }: a row keeps its node through a read. `failed` is why its last flip did, kept here
     // so it's still said when another character's rows replace these.
     const rows = new Map();
+    const activeId = van.state(TABS[0].id);
+    const picturesOf = tabPictures(activeId);
     // False once a change got no answer and the read after it failed too: the rows may be wrong until a read works.
     let known = true;
     const parts = Object.fromEntries(
         TABS.map(({ id }) => {
             const node = div({ class: "account-item-stack storage-list" });
             const bulk = useWriteStatus();
-            return [id, { node, reconcile: createStaticRowReconciler(node), status: van.state(null), bulk }];
+            const pictures = picturesOf(id, { kind: "item", size: 38 });
+            return [id, { node, reconcile: createStaticRowReconciler(node), status: van.state(null), bulk, pictures }];
         })
     );
 
     const StorageRow = (tabId, { item, name }) => {
         const { entry, failed } = rows.get(item);
         const owner = character.val;
+        const { pictures } = parts[tabId];
         return AccountRow({
-            rowClass: "storage-row",
+            rowClass: () => `storage-row ${pictures.rowClass()}`,
             // The game's code stays off the page; the search finds a row by it ("InvBag5").
             rowProps: { "data-change-label": name, "data-code": item, "data-search": item },
-            info: RowTitles({
-                name,
-                // Its slots, and why a used bag can't be switched off, else that its switch is everyone's.
-                note: () =>
-                    [
-                        `+${count(entry.val.slots, "slot")}`,
-                        entry.val.stays ?? (entry.val.shared ? "Shared by every character." : null),
-                    ]
-                        .filter(Boolean)
-                        .join(" · "),
-            }),
+            info: [
+                pictures.of(item),
+                RowTitles({
+                    name,
+                    // Its slots, and why a used bag can't be switched off, else that its switch is everyone's.
+                    note: () =>
+                        [
+                            `+${count(entry.val.slots, "slot")}`,
+                            entry.val.stays ?? (entry.val.shared ? "Shared by every character." : null),
+                        ]
+                            .filter(Boolean)
+                            .join(" · "),
+                }),
+            ],
             controls: StateSwitch({
                 checked: () => entry.val.used,
                 // The word shows only when on: "Not used" would repeat down the list.
@@ -95,6 +103,7 @@ const StorageTab = () => {
     // one asked for is gone.
     const read = async (asked = character.val) => {
         const status = await readComputed("storage", "status", [asked]);
+        await Promise.all(TABS.map(({ id }) => parts[id].pictures.load(status[id].items.map(({ item }) => item))));
         known = true;
         character.val = status.character;
         selector.setCharacters(status.characters);
@@ -237,6 +246,7 @@ const StorageTab = () => {
             TabbedList({
                 name: "Bags & Chests",
                 page: "account.storage",
+                activeId,
                 tabs: TABS.map(({ id, label }) => ({ id, label, content: parts[id].node })),
                 tools: toolsPerTab({
                     // Other characters may miss bags this one uses, so Use all stays.

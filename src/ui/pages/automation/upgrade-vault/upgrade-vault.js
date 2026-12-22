@@ -22,6 +22,7 @@ import {
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 
 const { div } = van.tags;
 
@@ -39,6 +40,7 @@ const VaultAutomationTab = () => {
     const upgrades = new Map(); // id -> state of the game's row
     const listNode = div();
     const reconcile = createStaticRowReconciler(listNode);
+    const pictures = rowPictures({ kind: "vault" });
 
     const UpgradeRow = (id, name) => {
         const upgrade = getOrCreateState(upgrades, id, null);
@@ -46,6 +48,7 @@ const VaultAutomationTab = () => {
         return PickRow({
             picks,
             id,
+            picture: pictures.of(id),
             name,
             stopAtTitle: "Stop at level",
             // Empty is the upgrade's max, as the last read has it.
@@ -73,6 +76,7 @@ const VaultAutomationTab = () => {
         switchColumn: COLUMNS.on,
         read: async (automation) => {
             const data = await readComputed("automation", "vault");
+            await pictures.load(data.upgrades.map(({ id }) => String(id)));
             picks.sync(automation.vault);
             stats.val = { coins: data.coins, total: data.total };
             for (const upgrade of data.upgrades) getOrCreateState(upgrades, String(upgrade.id), null).val = upgrade;

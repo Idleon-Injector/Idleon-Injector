@@ -23,6 +23,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -41,12 +42,13 @@ import {
 const { div } = van.tags;
 
 // The real max follows every load; the row itself stays, so its save and undo feedback stays with it.
-const VaultRow = ({ upgrade, realMaxState, levelState }) =>
+const VaultRow = ({ upgrade, realMaxState, levelState, pictures }) =>
     ClampedLevelRow({
         valueState: levelState,
         writePath: `UpgVault[${upgrade.index}]`,
         max: () => realMaxState.val,
-        renderInfo: () => RowTitles({ bonus: upgrade.bonus, name: upgrade.name }),
+        renderInfo: () => [pictures.of(String(upgrade.index)), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })],
+        rowClass: pictures.rowClass,
         maxAction: true,
     });
 
@@ -59,6 +61,7 @@ const UpgradeVaultTab = () => {
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
     const rowOf = new Map();
+    const pictures = rowPictures({ kind: "vault" });
 
     const load = async () =>
         run(async () => {
@@ -83,6 +86,7 @@ const UpgradeVaultTab = () => {
                 return Math.max(0, toNum(item.value));
             });
 
+            await pictures.load(upgradeRows.map((upgrade) => String(upgrade.index)));
             upgradeRows.forEach((upgrade, i) => {
                 upgrade.realMax = realMaxes[i];
                 getLevelState(upgrade.index).val = upgrade.level;
@@ -95,6 +99,7 @@ const UpgradeVaultTab = () => {
                         upgrade,
                         realMaxState: getRealMaxState(upgrade.index),
                         levelState: getLevelState(upgrade.index),
+                        pictures,
                     });
                     rowOf.set(upgrade.index, row);
                     return row;

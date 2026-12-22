@@ -33,6 +33,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 
 const { div, span, input } = van.tags;
@@ -243,10 +244,31 @@ const WardrobePage = () => {
         if (!ids.includes(selected.val)) selected.val = ids[0] ?? "";
     };
 
-    const planFor = () =>
-        readComputed("wardrobe", "preview", [
+    // What the loadout puts in a slot, on the slot's line. A slot it leaves as it is keeps the room.
+    const items = rowPictures({ kind: "item", size: 38 });
+    const pictures = {
+        ...Object.fromEntries(["gear", "tools", "food", "obols"].map((part) => [part, items])),
+        prayers: rowPictures({ kind: "prayer" }),
+        chips: rowPictures({ kind: "chip", size: 36 }),
+        cards: rowPictures({ kind: "card" }),
+    };
+    const loadPictures = (plan) =>
+        Promise.all(
+            [...new Set(Object.values(pictures))].map((own) =>
+                own.load(
+                    plan.sections
+                        .filter((section) => pictures[section.part] === own)
+                        .flatMap((section) => (section.pictures ?? []).filter(Boolean))
+                )
+            )
+        );
+    const planFor = async () => {
+        const plan = await readComputed("wardrobe", "preview", [
             { loadout: savedLoadout() ?? selected.val, goldenFood, parts: parts.val },
         ]);
+        await loadPictures(plan);
+        return plan;
+    };
 
     // A newer pick replaces the preview of an older one still on its way.
     let previewRun = 0;
@@ -571,10 +593,10 @@ const WardrobePage = () => {
     );
 
     // A slot and what the loadout puts there; one it leaves as it is is muted. A food stack's size follows its name.
-    const slotRow = (label, item, quantity) =>
+    const slotRow = (label, item, quantity, picture) =>
         AccountRow({
             rowClass: "wardrobe-slot",
-            info: span({ class: "account-row__name" }, label),
+            info: [picture, span({ class: "account-row__name" }, label)],
             controls: span(
                 { class: KEPT.test(item) ? "wardrobe-slot__item wardrobe-slot__item--kept" : "wardrobe-slot__item" },
                 KEPT.test(item) ? "Kept" : item,
@@ -653,7 +675,8 @@ const WardrobePage = () => {
                       slotRow(
                           section.labels?.[slot] ?? SLOT_NAMES[section.title]?.[slot] ?? `Slot ${slot + 1}`,
                           item,
-                          section.quantities?.[slot]
+                          section.quantities?.[slot],
+                          pictures[section.part]?.of(section.pictures?.[slot] ?? "")
                       )
                   ),
         });

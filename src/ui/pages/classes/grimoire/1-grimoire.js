@@ -27,10 +27,11 @@ const forgetTotal = () => deleteGga("DNSM.h.GrimoireTotLV");
 
 // ---- Upgrades ----------------------------------------------------------------------------------------------------
 
-const UpgradesTab = ({ pending, reload, bulk }) =>
+const UpgradesTab = ({ pending, reload, bulk, pictures }) =>
     UpgradesPart({
         levelsPath: "Grimoire",
         definitions: "GrimoireUpg",
+        pictures: pictures({ kind: "grimoire" }),
         words: ["upgrade", "upgrades"],
         afterSave: forgetTotal,
         afterBulk: forgetTotal,
@@ -42,19 +43,21 @@ const UpgradesTab = ({ pending, reload, bulk }) =>
 // ---- Bones -------------------------------------------------------------------------------------------------------
 
 const BONES = [
-    { key: "femur", name: "Femur", index: 330 },
-    { key: "ribcage", name: "Ribcage", index: 331 },
-    { key: "cranium", name: "Cranium", index: 332 },
-    { key: "bovinae", name: "Bovinae", index: 333 },
-    { key: "total", name: "Bones collected", index: 329 },
+    { key: "femur", name: "Femur", index: 330, picture: "0_x1" },
+    { key: "ribcage", name: "Ribcage", index: 331, picture: "1_x1" },
+    { key: "cranium", name: "Cranium", index: 332, picture: "2_x1" },
+    { key: "bovinae", name: "Bovinae", index: 333, picture: "3_x1" },
+    { key: "total", name: "Bones collected", index: 329, picture: "" },
 ];
 const AFK_BONES = "OptionsListAccount[367]";
 
-const BonesTab = () => {
-    const list = NumberList();
+const BonesTab = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "bone" });
+    const list = NumberList({ pictures });
     const afk = van.state(0);
     const afkRow = AccountToggleRow({
-        info: span({ class: "account-row__name" }, "AFK Bones"),
+        info: [pictures.of(""), span({ class: "account-row__name" }, "AFK Bones")],
+        rowClass: pictures.rowClass,
         words: ["Unlocked", ""],
         name: "AFK Bones",
         checked: () => afk.val === 1,
@@ -70,10 +73,12 @@ const BonesTab = () => {
                 Promise.all(BONES.map((bone) => gga(`OptionsListAccount[${bone.index}]`))),
                 gga(AFK_BONES),
             ]);
+            await pictures.load(BONES.map((bone) => bone.picture));
             list.show(
                 BONES.map((bone, i) => ({
                     key: bone.key,
                     name: bone.name,
+                    picture: bone.picture,
                     path: `OptionsListAccount[${bone.index}]`,
                     value: toNum(values[i], 0),
                 }))
