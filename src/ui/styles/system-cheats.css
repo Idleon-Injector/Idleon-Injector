@@ -1,5 +1,5 @@
 /*
- * A system's own cheats (#23; SystemCheats.js), beside the page in the room on the right, from the bar's line down;
+ * A system's own cheats (#23; SystemCheats.js), beside the page in the room on the right, under the search;
  * folded (the overlay, a phone) it is one line under the title that opens the same rows in place. Their rows, here, on the
  * Cheats page and on Home: what the cheat does, the command it runs small under it, and its switch or Run at the end.
  */
@@ -24,12 +24,12 @@
 /* Beside the page: placed by SystemCheats.js in the room right of the page; only its rows scroll. */
 .system-cheats.is-side {
     position: fixed;
-    top: calc(var(--cheats-top, 0px) + 15px);
+    top: calc(var(--cheats-top, 0px) + 5px);
     left: var(--cheats-left, 0);
     display: flex;
     flex-direction: column;
     width: var(--cheats-width, 20rem);
-    max-height: calc(100vh - var(--cheats-top, 0px) - 15px);
+    max-height: calc(100vh - var(--cheats-top, 0px) - 5px);
 }
 .system-cheats.is-side .account-section {
     display: flex;

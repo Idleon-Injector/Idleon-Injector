@@ -1,0 +1,262 @@
+/*
+ * The search's answers (MenuSearch.js): one floating list under the field, as wide as it is, each line a page's
+ * picture, a name, where it is, and a cheat's own control. The page behind steps back.
+ */
+
+/* ---- The page steps back, in its place ---- */
+#tab-content {
+    transition: opacity 0.14s var(--ease-soft);
+}
+#tab-content.is-behind {
+    opacity: 0.22;
+    pointer-events: none;
+}
+
+/* ---- The list ---- */
+.answers {
+    position: absolute;
+    top: calc(var(--panel-top, 100%) + 8px);
+    left: var(--panel-left, 0);
+    /* Over the narrow screen's World/system bar too, which would paint over the list. */
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    width: var(--panel-width, 100%);
+    max-height: calc(var(--room, 60vh) - 32px);
+    border: 1px solid var(--c-border);
+    border-radius: 16px;
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
+    font-family: var(--font-display);
+    overflow: hidden;
+}
+.answers[hidden] {
+    display: none;
+}
+.answers__scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    padding: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.answers__often {
+    margin: 0;
+    padding: 8px 14px 6px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--c-text-muted);
+}
+
+/* ---- One answer ---- */
+.answer {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    min-height: 62px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    cursor: pointer;
+}
+.answer.is-picked {
+    background: rgba(255, 255, 255, 0.07);
+}
+/* What the game has no picture of keeps its line drawing in the same room. */
+.answer > .page-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--c-text-faint);
+}
+.answer > .page-picture > svg {
+    width: 22px;
+    height: 22px;
+}
+.answer > [role="gridcell"] {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+.answer .answer__place {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    letter-spacing: 0;
+    text-align: left;
+    text-transform: none;
+    color: inherit;
+    cursor: pointer;
+}
+.answer .account-row__titles > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.answer .account-row__bonus + .account-row__name {
+    margin-top: 1px;
+}
+/* Quiet until touched: the arrow shows on the picked line, and stays faint where there is no pointer. */
+.answer__go {
+    display: flex;
+    flex: none;
+    color: var(--c-text-body);
+    opacity: 0;
+}
+.answer__go svg {
+    width: 18px;
+    height: 18px;
+}
+.is-picked .answer__go {
+    opacity: 1;
+}
+
+/* A cheat is its page's own row; what a press did stands in the small line's place, so nothing under it moves. */
+.answer .account-row.system-cheats__row {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    background: none;
+}
+.answer .system-cheats__titles {
+    position: relative;
+}
+.answer .system-cheats__titles.is-said .account-row__name {
+    visibility: hidden;
+}
+.answer .system-cheats__said {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    margin: 0;
+}
+.answer .system-cheats__said .said__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.answer .account-row.system-cheats__row > .account-row__controls {
+    flex: none;
+}
+.answer .system-cheats__controls,
+.answer .value-fields {
+    flex: none;
+    gap: 10px;
+}
+.answer .system-cheats__value,
+.answer .value-fields .value-fields__amount {
+    width: 5.5rem;
+}
+
+.answers__more,
+.answers__help {
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    font: 500 0.8125rem var(--font-display);
+    letter-spacing: 0;
+    text-decoration: none;
+    text-transform: none;
+    color: var(--c-text-body);
+    cursor: pointer;
+}
+.answers__more {
+    margin: 2px 0 0 58px;
+    padding: 9px 14px;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.answers__help {
+    margin-left: 4px;
+    padding: 7px 10px;
+}
+.answers__more:hover,
+.answers__help:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--c-text-main);
+}
+
+/* ---- Nothing found, and the way on ---- */
+.answers__nothing {
+    padding: 14px 8px 16px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--c-text-muted);
+}
+.answers__nothing p {
+    margin: 0;
+}
+.answers__nothing .answers__nothing-title {
+    margin-bottom: 4px;
+    font-size: 1.1875rem;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+    color: var(--c-text-main);
+    overflow-wrap: anywhere;
+}
+.answers__nothing-do {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 20px;
+}
+.answers__nothing-do > .btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    height: 42px;
+    padding: 0 16px;
+    font-size: 0.9375rem;
+    text-decoration: none;
+}
+
+/* ---- Help, one quiet line ---- */
+.answers__foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    height: 50px;
+    padding: 0 14px 0 22px;
+    border-top: 1px solid var(--c-hairline);
+    font-size: 0.8125rem;
+    color: var(--c-text-muted);
+    white-space: nowrap;
+}
+.answers__foot[hidden] {
+    display: none;
+}
+
+@media (hover: none) {
+    .answer__go {
+        opacity: 0.45;
+    }
+}
+@media (max-width: 760px) {
+    .answers {
+        max-height: calc(var(--room, 60vh) - 20px);
+    }
+    .answers__scroll {
+        padding: 6px;
+    }
+    .answer {
+        gap: 12px;
+        padding: 8px 10px;
+    }
+    .answer .system-cheats__value,
+    .answer .value-fields .value-fields__amount {
+        width: 4.25rem;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #tab-content {
+        transition: none;
+    }
+}

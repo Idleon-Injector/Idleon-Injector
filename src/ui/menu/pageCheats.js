@@ -224,6 +224,12 @@ export const isPageCheat = (value) => pageCommandOf(value) !== "";
 /** The panel row `value` belongs to ({ key, cheat, label, tab? }), or null. */
 export const pageRowOf = (value) => rowsByCommand.get(pageCommandOf(value)) ?? null;
 
+/** The system whose page has `value` or runs it ("w1 stamp cost" -> "Stamps"), or "". */
+export const pageOfCheat = (value) => {
+    const command = pageCommandOf(value);
+    return rowsByCommand.get(command)?.key.split(":")[1] ?? PAGE_RUNS[command] ?? "";
+};
+
 /** A page's panel rows: all its system's rows, on every tab. */
 export const cheatsOfPage = (page) => PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
 

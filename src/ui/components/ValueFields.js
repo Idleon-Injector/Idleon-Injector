@@ -23,19 +23,20 @@ export const notANumber = (text) => {
 /**
  * @param {string} command - A key of VALUE_COMMANDS ("spawn")
  * @param {string} label - What the row is called, for screen readers
- * @returns {{ element: Element, read: () => ({ action: string } | { refuse: string, field: Element }) }}
+ * @param {string} [picked] - The value when it is already known (the menu search found it): only the amount is asked for
+ * @returns {{ element: Element | null, read: () => ({ action: string } | { refuse: string, field: Element }) }}
  */
-export const ValueFields = (command, label) => {
+export const ValueFields = (command, label, picked = "") => {
     const spec = VALUE_COMMANDS[command];
-    const values = van.derive(() => valuesOf(command, entriesOf(store.data.cheats, command)));
+    const listed = () => valuesOf(command, entriesOf(store.data.cheats, command));
     const listId = `values-${command.replace(/\W+/g, "-")}`;
     // What the fields hold. The fields stay put and show these, so typing keeps focus.
-    const text = van.state("");
+    const text = van.state(picked);
     const count = van.state("");
 
     const choices = datalist({ id: listId });
     // The cheat list may load after the row.
-    van.derive(() => choices.replaceChildren(...values.val.map((value) => option({ value: value.name }))));
+    if (!picked) van.derive(() => choices.replaceChildren(...listed().map((value) => option({ value: value.name }))));
     const choice = input({
         type: "text",
         class: "value-fields__choice",
@@ -63,11 +64,11 @@ export const ValueFields = (command, label) => {
     const read = () => {
         const name = text.val.trim();
         if (!name) return { refuse: `Needs ${withArticle(spec.noun)}`, field: choice };
+        const values = listed();
         // A name two values share ("Premium Stone") needs its code, which the list shows after it.
         const shared =
-            values.val.filter((value) => value.name.toLowerCase() === `${name} (${value.code})`.toLowerCase()).length >
-            1;
-        const code = codeOf(name, values.val) ?? (spec.anyText && !shared ? name : null);
+            values.filter((value) => value.name.toLowerCase() === `${name} (${value.code})`.toLowerCase()).length > 1;
+        const code = codeOf(name, values) ?? (spec.anyText && !shared ? name : null);
         if (!code)
             return {
                 refuse: shared
@@ -82,9 +83,8 @@ export const ValueFields = (command, label) => {
     };
     const element = span(
         { class: amount ? "value-fields" : "value-fields value-fields--single" },
-        choice,
-        choices,
+        ...(picked ? [] : [choice, choices]),
         amount
     );
-    return { element, read };
+    return { element: picked && !amount ? null : element, read };
 };

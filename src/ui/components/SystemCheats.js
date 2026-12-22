@@ -192,24 +192,35 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
  * a `dangerous` cheat's Run asks "Click again" first, and with Home's lists: Active leaves out the pin (`pin`) and adds
  * its Autostart (`extra`, given the row's own `said`, `say` and `clear`, so its failure is said on its row, and the
  * field's `value`, null without a plain field) and fills the field with the value the cheat starts with (`fill`),
- * Pinned hears its pin's press (`onPin`), and both add their own classes (`rowClass`).
+ * Pinned hears its pin's press (`onPin`), and both add their own classes (`rowClass`). As an `answer` of the menu's search
+ * its name is a button that leads to the cheat (the answer hears the press), the line under it says where it is
+ * (`where`) and gives way to what a press did, and a value the words named is `picked` already.
  */
 export const CheatRow = (
     cheat,
-    { openId, config, pin = true, onPin = null, extra = null, rowClass = () => "", fill = null }
+    { openId, config, pin = true, onPin = null, extra = null, rowClass = () => "", fill = null, answer = null }
 ) => {
     const { said, say, clear } = useSaid();
     const isOpen = () => openId.val === cheat.cheat;
     // Made again when the row learns it has settings (it then opens them), so the words never move between parents.
     const titles = () =>
-        div(
-            { class: "system-cheats__titles" },
-            RowTitles({ bonus: cheat.label, name: cheat.cheat }),
-            Said({ said, className: "system-cheats__said" })
-        );
+        answer
+            ? div(
+                  { class: () => `system-cheats__titles${said.val ? " is-said" : ""}` },
+                  button(
+                      { type: "button", class: "answer__place" },
+                      RowTitles({ bonus: cheat.label, name: answer.where })
+                  ),
+                  Said({ said, className: "system-cheats__said" })
+              )
+            : div(
+                  { class: "system-cheats__titles" },
+                  RowTitles({ bonus: cheat.label, name: cheat.cheat }),
+                  Said({ said, className: "system-cheats__said" })
+              );
     const kind = van.derive(() => kindOf(cheat.cheat));
     // A command that takes a value from a list (a chip, a pack) suggests them; one with a plain value has a field.
-    const fields = VALUE_COMMANDS[cheat.cheat] ? ValueFields(cheat.cheat, cheat.label) : null;
+    const fields = VALUE_COMMANDS[cheat.cheat] ? ValueFields(cheat.cheat, cheat.label, answer?.picked) : null;
     const field = cheat.hint ? ValueField(cheat) : null;
     const value = () => field?.value.trim() ?? "";
     // Home's rows fill the field with the value the cheat starts with ("multiply damage 3"), following it until the
@@ -511,8 +522,8 @@ export const SystemCheats = (page, content) => {
     });
 
     // Beside the page when the room right of it holds the panel, else under its title. Measured, not a media query: the
-    // sidebar may be open or folded. PageFrame.js balances the page and this column in the window; the panel starts on
-    // the line of the bar that holds the page's title, and stands still while the list scrolls.
+    // sidebar may be open or folded. PageFrame.js balances the page and this column in the window; the panel starts
+    // under the search, and stands still while the list scrolls.
     // Placed again when the window or the page's width changes.
     const watcher = new ResizeObserver(() => place());
     const place = () => {
@@ -521,14 +532,14 @@ export const SystemCheats = (page, content) => {
         if (!pane || !header || !pane.clientWidth) return false;
         watcher.observe(pane);
         watcher.observe(header);
-        // The search ends at the same place on every page (PageFrame's bar); a narrower page's cheats start after it too.
-        const bar = pane.closest(".pages-frame")?.style.getPropertyValue("--bar-width");
-        const taken = Math.max(header.offsetWidth, parseFloat(bar) || 0);
+        // The column stands at the same place on every page, a narrower page's too (PageFrame).
+        const listEnd = pane.closest(".pages-frame")?.style.getPropertyValue("--list-end");
+        const taken = Math.max(header.offsetWidth, parseFloat(listEnd) || 0);
         const room = pane.clientWidth - taken - SIDE.gap;
         side.val = room >= SIDE.min;
         if (side.val) {
             if (panel.parentElement !== pane) pane.append(panel);
-            const top = document.querySelector(".menu-top__row")?.getBoundingClientRect().top ?? 0;
+            const top = document.querySelector(".menu-top__row")?.getBoundingClientRect().bottom ?? 0;
             const left = pane.getBoundingClientRect().left + taken + SIDE.gap;
             panel.style.setProperty("--cheats-left", `${left}px`);
             panel.style.setProperty("--cheats-top", `${top}px`);
