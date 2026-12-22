@@ -13,9 +13,10 @@
  * buy per day (or week); none means the game's limit.
  */
 
+import { logDone } from "../../core/automations.js";
 import { bEngine, cList, events, firebase, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { buyCheapestFirst, inMap } from "./engine.js";
+import { buyCheapestFirst, countOn, inMap } from "./engine.js";
 import { chestRoom, giveToChest } from "./shops.js";
 
 const random = (list) => list[Math.floor(Math.random() * list.length)];
@@ -202,11 +203,21 @@ export function runGemShop() {
     if (inGame() && !resetDue()) buyCheapestFirst(gemShopItems, () => gga.GemsOwned);
 }
 
-export function gemShopStatus() {
-    const on = cheatConfig.automation.gemshop.filter((entry) => entry.on).length;
-    if (!on) return "No gem shop item is switched on";
+export function gemShopWaiting() {
+    if (!cheatConfig.automation.gemshop.some((entry) => entry.on)) return "No gem shop item is switched on";
     if (bEngine.scene.name === "GemShop") return "Waiting for the gem shop to close";
-    if (!inGame()) return "Waiting for a character to be in game";
+    return inGame() ? null : "Waiting for a character to be in game";
+}
+
+export const gemShopPicks = () => {
+    const ids = ROWS.filter(readRow).map(([id]) => id);
+    return [countOn("item", ids, cheatConfig.automation.gemshop)];
+};
+
+export function gemShopStatus() {
+    const wait = gemShopWaiting();
+    if (wait) return wait;
+    const on = cheatConfig.automation.gemshop.filter((entry) => entry.on).length;
     const items = on === 1 ? "1 item" : `${on} items`;
     return bought ? `Buying ${items}; ${bought} bought today` : `Buying ${items}`;
 }
@@ -243,6 +254,7 @@ function gemShopItems() {
                     gga.GemItemsPurchased[counter] = Number(gga.GemItemsPurchased[counter]) + 1;
                     if (qty > 0 || SPECIAL[id]?.save) gga.gemshopCloudsave = 1;
                     bought++;
+                    logDone("Bought", row.name, { many: "items" });
                     firebase.analyticsEvent("GemsSpent_" + icon);
                 },
             },

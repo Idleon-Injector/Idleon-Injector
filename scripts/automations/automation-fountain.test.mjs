@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -245,6 +246,8 @@ test("it buys switched-on upgrades cheapest first with their own coin, as the bu
     assert.equal(gga.Holes[31][0][9], 10, "switched off: untouched");
     assert.equal(recounts.length, 5, "each buy recounts the cached bonuses, as the button does");
     assert.equal(fountain().status, "Buying 2 upgrades; 5 levels bought since it started");
+    assert.deepEqual(didOf("w5.automation.fountain"), ["Bought Penny Lane to 3", "Bought Currency Booster I to 2"]);
+    assert.deepEqual(standsOf("w5.automation.fountain").picks, [{ what: "upgrade", on: 2, total: 60 }]);
 
     mock.timers.tick(1000);
     assert.equal(gga.Holes[31][0][2], 3, "nothing more is affordable");

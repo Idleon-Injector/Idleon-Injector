@@ -9,9 +9,10 @@
  * and the gamingAutoHarvest and gamingAutoDig switches.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, inMap, nextGoal, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 export const gaming = (name, index = 0) => events(579)._customBlock_GamingStatType(name, index, 0);
 const cleanName = (name) => String(name).replace(/_/g, " ");
@@ -67,6 +68,7 @@ function buy(upgrade) {
     gga.Gaming[0] = Number(gga.Gaming[0]) - upgrade.cost();
     upgrade.setLevel(Math.round(Number(upgrade.level()) + 1));
     bought++;
+    logDone("Bought", upgrade.name(), { to: Number(upgrade.level()), many: "upgrades" });
 }
 
 function buyable() {
@@ -100,6 +102,7 @@ export function trigger(station, text, method) {
 /**
  * Harvests the plant in plot i. The game notes a plant's species in the Log Book only on a mouse release, so this notes
  * it first, with the release's own call ("a123", reading the species from _DN1 and one past its evolution from _DN2).
+ * @returns {boolean} whether the plot is empty now
  */
 export function harvestPlot(station, i) {
     const plot = gga.GamingSprout[i];
@@ -107,6 +110,7 @@ export function harvestPlot(station, i) {
     station._DN2 = Math.max(1, Number(plot[3]) + 1);
     trigger(station, "a123", "_customEvent_GardenETC");
     trigger(station, `z${i}`, "_customEvent_GardenETC");
+    return !(Number(gga.GamingSprout[i][1]) > 0);
 }
 
 /**
@@ -117,11 +121,13 @@ export function harvestPlot(station, i) {
 function harvest(station) {
     const plots = gga.GamingSprout.slice(0, gaming("SproutCapacity"));
     if (!plots.every((plot) => Number(plot[1]) > 0)) return;
+    let any = false;
     plots.forEach((plot, i) => {
         if (Number(gga.OptionsListAccount[583 + Math.max(0, Number(plot[1]) - 2)]) !== 0) return;
-        harvestPlot(station, i);
+        any = harvestPlot(station, i) || any;
         harvested++;
     });
+    if (any) logDone("Harvested", "the garden");
 }
 
 /**
@@ -132,6 +138,8 @@ function dig(station) {
     if (!unlocked(1) || Number(gga.GamingSprout[26][1]) < 3600 || station._GenINFO[43][1] !== 0) return;
     trigger(station, "j1", "_customEvent_W5stuffzz");
     digs++;
+    // The game locks the shovel as it takes the dig.
+    if (station._GenINFO[43][1] !== 0) logDone("Dug", "with the shovel");
 }
 
 /** Bits and every upgrade, for Automation › Gaming. */
@@ -162,17 +170,43 @@ export function runGaming() {
     if (cheatConfig.automation.gamingAutoDig) dig(station);
 }
 
+const NONE_ON = "No upgrade is switched on";
+const OPEN_GAMING = "open Gaming to harvest and dig";
+const buying = () => cheatConfig.automation.gaming.some((entry) => entry.on);
+
+/** Only when nothing is left to do: with an upgrade on it buys, with Gaming open it harvests and digs. */
+export function gamingWaiting() {
+    if (!inMap()) return "Waiting for a character to be in game";
+    const { gamingAutoHarvest, gamingAutoDig } = cheatConfig.automation;
+    if (buying()) return null;
+    if (!gamingAutoHarvest && !gamingAutoDig) return NONE_ON;
+    return openStation() ? null : `${NONE_ON}; ${OPEN_GAMING}`;
+}
+
+export const gamingPicks = () => [
+    countOn(
+        "upgrade",
+        UPGRADES.map(({ id }) => id),
+        cheatConfig.automation.gaming
+    ),
+    {
+        what: "switch",
+        on: [cheatConfig.automation.gamingAutoHarvest, cheatConfig.automation.gamingAutoDig].filter(Boolean).length,
+        total: 2,
+    },
+];
+
 export function gamingStatus() {
     if (!inMap()) return "Waiting for a character to be in game";
     const goal = nextGoal(buyable());
     const parts = [
-        !cheatConfig.automation.gaming.some((entry) => entry.on)
-            ? "No upgrade is switched on"
+        !buying()
+            ? NONE_ON
             : goal
               ? `Saving for ${UPGRADES.find(({ id }) => id === goal.id).name()} (${notate(goal.cost)} bits)`
               : "Buying cheapest first",
     ];
-    if (!openStation()) parts.push("open Gaming to harvest and dig");
+    if (!openStation()) parts.push(OPEN_GAMING);
     if (bought) parts.push(bought === 1 ? "1 level bought" : `${bought} levels bought`);
     if (harvested) parts.push(`${harvested} harvested`);
     if (digs) parts.push(digs === 1 ? "1 dig" : `${digs} digs`);

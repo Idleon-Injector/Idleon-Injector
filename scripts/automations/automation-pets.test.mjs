@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -217,6 +218,8 @@ test("the pulled pet shows by name for an hour, then the next pull's time", asyn
     answer();
     tick();
     assert.equal(status(), "Pulled Baby Boa 0m ago.");
+    assert.equal(didOf("w1.automation.pets")[0], "Pulled the free pet");
+    assert.deepEqual(standsOf("w1.automation.pets").picks, [{ what: "switch", on: 1, total: 1 }]);
     assert.equal(gga.DNSM.h.CompanionBon.h[47], 5);
     later(25 * MINUTE);
     assert.equal(status(), "Pulled Baby Boa 25m ago.");

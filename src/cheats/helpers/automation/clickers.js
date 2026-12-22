@@ -6,9 +6,10 @@
  * cheatConfig.automation[`${key}Saving`], how much of what it saves for the other upgrades may cost, in %.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, comma, inMap, nextGoal, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 const ola = () => gga.OptionsListAccount;
 const summoning = (...args) => events(579)._customBlock_Summoning(...args);
@@ -74,6 +75,7 @@ function landShinyCatch() {
     const o = ola();
     for (const [tier, amount] of fish) o[281 + tier] += amount;
     summoning("RooShinyMulti", -99, 0);
+    logDone("Played", "the shiny catch");
 }
 
 /**
@@ -259,6 +261,12 @@ const rooBonus = (row, level) => {
 function buyable(key) {
     const clicker = CLICKERS[key];
     const settings = new Map(cheatConfig.automation[key].map((entry) => [String(entry.id), entry]));
+    // The game can refuse a buy: only a level that went up is one.
+    const buy = (i, name) => {
+        const before = clicker.level(i);
+        clicker.buy(i);
+        if (clicker.level(i) > before) logDone("Bought", name, { to: clicker.level(i), many: "upgrades" });
+    };
     const items = clicker.rows().flatMap((row, i) => {
         const entry = settings.get(String(i));
         if (!entry?.on || !unlocked(clicker, i, row) || !belowStopAt(clicker.level(i), entry.stopAt)) return [];
@@ -266,7 +274,7 @@ function buyable(key) {
         // One the game refuses for now is left out, unless it is saved for: then what was saved must stay unspent.
         const waits = clicker.canBuy?.(i) === false;
         if (waits && !save) return [];
-        return [{ id: i, name: label(row), cost: clicker.cost(i), save, waits, buy: () => clicker.buy(i) }];
+        return [{ id: i, name: label(row), cost: clicker.cost(i), save, waits, buy: () => buy(i, label(row)) }];
     });
     return clicker.choose ? clicker.choose(items, settings) : items;
 }
@@ -309,11 +317,22 @@ export const runClicker = (key) => () => {
     );
 };
 
-export const clickerStatus = (key) => () => {
-    const anyOn = cheatConfig.automation[key].some((entry) => entry.on);
+const anyOnIn = (key) => cheatConfig.automation[key].some((entry) => entry.on);
+
+export const clickerWaiting = (key) => () => {
     // Poppy and the Tar Pit still land their catches with no upgrade switched on.
-    if (!anyOn && !CLICKERS[key].before) return "No upgrade is switched on";
-    if (!inMap()) return "Waiting for a character to be in game";
+    if (!anyOnIn(key) && !CLICKERS[key].before) return "No upgrade is switched on";
+    return inMap() ? null : "Waiting for a character to be in game";
+};
+
+export const clickerPicks = (key) => () => [
+    countOn("upgrade", [...CLICKERS[key].rows().keys()], cheatConfig.automation[key]),
+];
+
+export const clickerStatus = (key) => () => {
+    const wait = clickerWaiting(key)();
+    if (wait) return wait;
+    const anyOn = anyOnIn(key);
     const goal = anyOn && nextGoal(buyable(key));
     let doing = goal ? `Saving for ${goal.name} (${notate(goal.cost)})` : "Buying cheapest first";
     doing = CLICKERS[key].held?.() || doing;

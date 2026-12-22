@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadCommonJs, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -108,6 +109,8 @@ test("a full bar is claimed as the button does: rank up, salts to storage, task 
     assert.deepEqual(redraws, ["z"], "the owned-items count is redone, as after the click");
     assert.equal(status(), "Ranked up Redox Salts to 2, 0m ago.");
     assert.equal(automation().status, "Ranked up Redox Salts to 2, 0m ago.");
+    assert.deepEqual(didOf("w3.automation.refinery"), ["Ranked up Redox Salts to 2"]);
+    assert.deepEqual(standsOf("w3.automation.refinery").picks, [{ what: "salt", on: 9, total: 9 }]);
 
     // A second claim adds to the salt's own slot, and the task at step 13 counts one more.
     gga.Tasks[5][2] = 13;
@@ -249,6 +252,11 @@ test("several full bars in one tick are claimed in tab order, once each", async 
     );
     assert.deepEqual(stored(), ["Refinery1 50", "Refinery2 200", "Refinery3 800"]);
     assert.equal(status(), "Ranked up Spontaneity Salts to 4, 0m ago.");
+    assert.deepEqual(didOf("w3.automation.refinery"), [
+        "Ranked up 3 salts",
+        "Ranked up Explosive Salts to 2",
+        "Ranked up Redox Salts to 2",
+    ]);
     second();
     assert.deepEqual(stored(), ["Refinery1 50", "Refinery2 200", "Refinery3 800"], "nothing is claimed twice");
     assert.deepEqual(redraws, ["z"]);

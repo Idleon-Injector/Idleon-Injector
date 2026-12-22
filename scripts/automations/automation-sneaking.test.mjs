@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -125,6 +126,8 @@ test("it buys the cheapest switched-on upgrade first, re-pricing after each leve
     assert.equal(jade(), 160, "each level paid at the game's price, never below zero");
     assert.equal(gga.DNSM.h.CalcTalentMAP.h[430], 3, "talent 430 counts every level");
     assert.equal(sneaking().status, "Buying cheapest first; 3 levels bought since it started");
+    assert.deepEqual(didOf("w6.automation.sneaking"), ["Bought Upgrade 14 to 2", "Bought Upgrade 13 to 2"]);
+    assert.deepEqual(standsOf("w6.automation.sneaking").picks, [{ what: "Ninja Knowledge upgrade", on: 2, total: 31 }]);
     tick();
     assert.equal(jade(), 160, "nothing affordable: nothing bought");
     await turnOff();

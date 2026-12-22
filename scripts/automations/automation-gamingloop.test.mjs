@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 mock.method(Math, "random", () => 0.5); // no "look away" pauses
@@ -128,6 +129,32 @@ test("each plant it harvests is noted in the Log Book first, as the game's mouse
     ticks(6);
     assert.deepEqual(pressed.slice(0, 4), ["z0", "z1", "z2", "z3"]);
     assert.deepEqual(noted, [[0, 1], [2, 3], [0, 1], [0, 1]]); // prettier-ignore
+    await turnOff();
+});
+
+test("it notes one harvest for all its plants, and an import only once the game took the press", async () => {
+    setGame({ plants: 4, squirrel: 7200 });
+    station._customEvent_W5stuffzz = () => {}; // the game takes no press
+    const did = didOf("w5.automation.gamingloop");
+    await turnOn();
+    ticks(3);
+    station._GenINFO[43] = [0, 0, 0];
+    await turnOff();
+    assert.deepEqual(didOf("w5.automation.gamingloop"), ["Harvested 2 plants", ...did].slice(0, 3));
+
+    setGame({ squirrel: 7200 });
+    // As the game's: an import it has pressed is locked for a few seconds.
+    station._customEvent_W5stuffzz = function () {
+        this._GenINFO[43][Number(this._TRIGGEREDtext[1])] = 1;
+    };
+    await turnOn();
+    ticks(10);
+    assert.deepEqual(didOf("w5.automation.gamingloop").slice(0, 2), [
+        "Watered with the sprinkler",
+        "Collected acorns with the squirrel",
+    ]);
+    station._GenINFO[36] = 0;
+    assert.equal(standsOf("w5.automation.gamingloop").waiting, "Waiting while a tab is open");
     await turnOff();
 });
 

@@ -14,6 +14,7 @@
  * coin.
  */
 
+import { logDone } from "../../core/automations.js";
 import { behavior, cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { inMap } from "./engine.js";
@@ -90,10 +91,14 @@ function buy(id) {
 /**
  * A click on stack s: each coin pays its value, more per coin the taller the stack and again if the stack is royal,
  * and may turn up a lucky coin of its type; then the stack and its crown are gone.
+ * @returns {boolean} whether it was claimed: a click in the cavern can be refused
  */
 function claim(s) {
     claimed++;
-    if (inFountain()) return cavern(`e${s}`);
+    if (inFountain()) {
+        cavern(`e${s}`);
+        return gga.Holes[29][s].length === 0;
+    }
     const stack = gga.Holes[29][s].map(Number);
     const tall = 1 + (stack.length * holes("B_UPG", 95, 10)) / 100;
     const royal = Number(gga.Holes[34][s]) >= 1;
@@ -107,6 +112,7 @@ function claim(s) {
     }
     gga.Holes[34][s] = 0;
     gga.Holes[29][s] = [];
+    return true;
 }
 
 /** The stacks the Fountain has, and how many coins fill one. */
@@ -249,19 +255,23 @@ export function runFountain() {
     if (!inMap() || paused()) return;
     const { spaces, size } = stacks();
     const left = new Set();
+    let taken = 0;
     for (let s = 0; s < spaces; s++) {
         if (gga.Holes[29][s].length < size) continue;
         const below = gga.Holes[29][s].filter((coin) => holes2("Fount_CurrencyTotValue", Number(coin), 0) < 0);
         if (below.length) below.forEach((coin) => left.add(COINS[coin]));
-        else claim(s);
+        else if (claim(s)) taken++;
     }
+    if (taken) logDone("Claimed", taken === 1 ? "1 full stack" : `${taken} full stacks`);
     losing = [...left];
     fountain.run();
 }
 
+// With no upgrade switched on it still claims.
+export const fountainWaiting = () => (inMap() ? paused() : "Waiting for a character to be in game");
+
 export function fountainStatus() {
-    if (!inMap()) return "Waiting for a character to be in game";
-    const reason = paused();
+    const reason = fountainWaiting();
     if (reason) return reason;
     const on = cheatConfig.automation.fountain.filter((entry) => entry.on).length;
     const buying = on ? `Buying ${on === 1 ? "1 upgrade" : `${on} upgrades`}` : "No upgrade is switched on";

@@ -4,7 +4,13 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { refineryStatus, runRefinery, startRefinery } from "../helpers/automation/refinery.js";
+import {
+    refineryPicks,
+    refineryStatus,
+    refineryWaiting,
+    runRefinery,
+    startRefinery,
+} from "../helpers/automation/refinery.js";
 
 defineAutomation({
     id: "w3.automation.refinery",
@@ -14,4 +20,6 @@ defineAutomation({
     tick: runRefinery,
     start: startRefinery,
     status: refineryStatus,
+    waiting: refineryWaiting,
+    picks: refineryPicks,
 });

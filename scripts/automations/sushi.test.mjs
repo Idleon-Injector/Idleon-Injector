@@ -5,6 +5,7 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { mock, test } from "node:test";
 import { importRepo, loadGame, loadUi } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../../src/modules/server/tinyRouter");
@@ -95,6 +96,7 @@ test("Auto Play buys, merges and waits for East Wind on the same steps, then idl
     assert.equal(status.message, "Finished: 2/2 tier 3+ sushi.");
     assert.deepEqual([status.enabled, status.busy, status.merges, status.cycles], [true, false, 6, 3]);
     assert.deepEqual(board.slice(0, 6), [2, 2, -1, -1, -1, -1], "sorted at the end");
+    assert.deepEqual(didOf("w7.sushi"), ["Finished 2 tier 3 sushi", "Merged sushi 2 times", "Bought 1 tier 1 sushi"]);
     assert.deepEqual(log, [
         "50:A",
         "150:A",
@@ -170,6 +172,11 @@ test("a sushi picked up mid-run stops it with the reason, and it stays on until 
     let status = await run("w7 sushitools status");
     assert.deepEqual(after.log, ["50:A"]);
     assert.equal(status.message, "Stopped: A sushi is being dragged; purchasing stopped.");
+    assert.deepEqual(standsOf("w7.sushi"), {
+        waiting: null,
+        failed: "Stopped: A sushi is being dragged; purchasing stopped.",
+        picks: [],
+    });
     assert.deepEqual([status.enabled, status.busy], [true, false]);
     assert.deepEqual(await run("w7 sushitools"), OFF);
 

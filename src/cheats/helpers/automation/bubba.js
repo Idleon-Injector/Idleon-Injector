@@ -7,9 +7,10 @@
  * cheatConfig.automation.bubbaSaving, how much of what it saves for the other upgrades may cost, in %.
  */
 
+import { logDone } from "../../core/automations.js";
 import { behavior, cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, comma, inMap, nextGoal, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 let bought = 0; // levels bought since the automation turned on
 
@@ -49,7 +50,9 @@ const buy = (i) => {
     // Meat income reads a cached level total that only refreshes while the menu is open.
     bubbastuff("TotalQTYofLVs", 0, 99);
     // The event can refuse (the meat moved since the price was read): only a level that went up counts.
-    if (gga.Bubba[1][i] > before) bought++;
+    if (!(gga.Bubba[1][i] > before)) return;
+    bought++;
+    logDone("Bought", label(i), { to: gga.Bubba[1][i], many: "upgrades" });
 };
 
 /** Why buying has to wait right now, or null. */
@@ -118,10 +121,16 @@ export function runBubba() {
     buyCheapestFirst(buyable, () => gga.Bubba[0][0], cheatConfig.automation.bubbaSaving);
 }
 
-export function bubbaStatus() {
+export function bubbaWaiting() {
     if (!cheatConfig.automation.bubba.some((entry) => entry.on)) return "No upgrade is switched on";
     if (!inMap()) return "Waiting for a character to be in game";
-    const wait = waiting();
+    return waiting();
+}
+
+export const bubbaPicks = () => [countOn("upgrade", [...cList.BubbaUpg.keys()], cheatConfig.automation.bubba)];
+
+export function bubbaStatus() {
+    const wait = bubbaWaiting();
     if (wait) return wait;
     const goal = nextGoal(buyable());
     const doing = goal ? `Saving for ${label(goal.id)}` : "Buying cheapest first";

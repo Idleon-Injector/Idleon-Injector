@@ -55,9 +55,11 @@
  * without the upgrade.
  */
 
+import { logDone } from "../../core/automations.js";
 import { events, gga } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
 import { inMap } from "./engine.js";
+import { ESSENCES } from "./summoning.js";
 
 export const TICK = 150; // ms
 
@@ -99,6 +101,7 @@ let started = 0; // battles started since autoplay turned on
 let won = 0;
 let lost = 0;
 let lastState = null;
+let fight = null; // the fight going on, for the log: { mode, name }
 let note = null; // why it is waiting, for the status line
 let armed = false; // Start may be pressed: set on opening the battle (from the opponent screen, or the Gambit cavern's), cleared by a press or a loss
 let lastMenu = null; // MenuType2 last tick, to see the battle screen open
@@ -140,6 +143,17 @@ function rules(G) {
         return { mode, modifier: challenge, name: `Gambit ${GAMBITS[challenge] ?? challenge}` };
     }
     return { mode, modifier: null, name: null };
+}
+
+/** The fight as the player counts it: "White 6", "Endless wave 214", "Gambit King"; else the opponent's own name. */
+function fightNow(G) {
+    const mode = Number(G[146]);
+    if (mode === ENDLESS) return { mode, name: `Endless wave ${Number(G[174]) + 1}` };
+    if (mode === GAMBIT) return { mode, name: rules(G).name };
+    // _GenINFO[143][colour] is how many of the colour's opponents are beaten; the next one is fought.
+    const colour = ESSENCES[mode];
+    if (colour) return { mode, name: `${colour[0].toUpperCase()}${colour.slice(1)} ${Number(G[143][mode]) + 1}` };
+    return { mode, name: String(gga.CustomLists.h.SummonEnemies[4][Number(G[132])]) };
 }
 
 const alive = (units) => (units || []).filter((unit) => Number(unit[1]) > 0);
@@ -274,10 +288,16 @@ const goesOn = (s) => Number(s._GenINFO[146]) === ENDLESS && cheatConfig.automat
 function battle(s) {
     if (s._UIinventory14On[63] !== 1) return;
     const state = Number(s._GenINFO[114]);
+    if (state === 0) fight = fightNow(s._GenINFO);
     if (state !== lastState) {
-        if (state === 2 && lastState === 0) won++;
+        if (state === 2 && lastState === 0) {
+            won++;
+            logDone("Won", fight.name);
+        }
         if (state === 1 && lastState === 0) {
             lost++;
+            // A Gambit's base can't be beaten: every one ends this way.
+            logDone(fight.mode === GAMBIT ? "Played" : "Lost", fight.name);
             armed = goesOn(s);
         }
         lastState = state;
@@ -344,11 +364,16 @@ export function runSummoningAutoplay() {
     else if (closedFor > REOPEN_AFTER && gga.MenuType === 0 && gga.MenuType2 === 0) gga.MenuType2 = OPPONENTS;
 }
 
-export function summoningAutoplayStatus() {
+export function summoningAutoplayWaiting() {
     if (!inMap() || !onBattleMap() || ![OPPONENTS, BATTLE].includes(gga.MenuType2))
         return "Waiting for the summoning battle screen to be open";
     if (note) return note;
-    if (gga.MenuType2 === OPPONENTS && !again) return "Pick an opponent to play";
+    return gga.MenuType2 === OPPONENTS && !again ? "Pick an opponent to play" : null;
+}
+
+export function summoningAutoplayStatus() {
+    const wait = summoningAutoplayWaiting();
+    if (wait) return wait;
     const G = screen()._GenINFO;
     const { name } = rules(G);
     if (gga.MenuType2 === BATTLE && Number(G[114]) === 0 && bleeding)

@@ -5,7 +5,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { armoryStatus, runArmory, startArmory } from "../helpers/automation/armory.js";
+import { armoryPicks, armoryStatus, armoryWaiting, runArmory, startArmory } from "../helpers/automation/armory.js";
 
 defineAutomation({
     id: "classes.automation.armory",
@@ -14,5 +14,7 @@ defineAutomation({
     interval: 1000,
     tick: runArmory,
     status: armoryStatus,
+    waiting: armoryWaiting,
+    picks: armoryPicks,
     start: startArmory,
 });

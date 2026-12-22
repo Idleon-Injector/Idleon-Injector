@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { loadGame } from "../known-bugs/index.mjs";
+import { didOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 0 });
 const { gga, context, cheat } = await loadGame();
@@ -40,6 +41,7 @@ test("a boss seen alive and then dead reloads its map 5 seconds later, and again
     gga.BossHP = 0;
     seconds(6);
     assert.deepEqual(reloads.slice(1), ["18000 66 out 0.4 0, in 0.5 0"]);
+    assert.deepEqual(didOf("wide.autoboss"), ["Reloaded the boss map", "Reloaded the boss map"]);
     seconds(10);
     assert.equal(reloads.length, 2, "a dead boss reloads once");
 
@@ -63,6 +65,7 @@ test("turning it off, leaving the map, or a map without a boss cancels the reloa
     await cheat("wide autoboss", false);
     seconds(10);
     assert.equal(reloads.length, start, "turned off");
+    assert.deepEqual(didOf("wide.autoboss"), ["Reloaded the boss map", "Reloaded the boss map"]);
 
     await cheat("wide autoboss", true);
     await killBoss();

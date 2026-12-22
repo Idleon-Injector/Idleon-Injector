@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -138,6 +139,8 @@ test("it buys switched-on upgrades cheapest first, each up to its stop-at and ma
     assert.equal(game.totals, 6, "the cached level total is refreshed after every buy");
     assert.equal(ui._TRIGGEREDtext, "Z1");
     assert.equal(bubba().status, "Buying cheapest first; 6 levels bought since it started");
+    assert.equal(didOf("w7.automation.bubba")[0], "Bought 3 upgrades");
+    assert.deepEqual(standsOf("w7.automation.bubba").picks, [{ what: "upgrade", on: 4, total: 5 }]);
 
     // A max level stops it even with meat to spare.
     gga.Bubba[0][0] = 1e6;
@@ -222,11 +225,13 @@ test("a buy Bubba's event refuses isn't counted as bought", async () => {
     gga.Bubba[0][0] = 15;
     // The event takes nothing and levels nothing (as when the meat moved since the price was read).
     ui.buy = () => {};
+    const did = didOf("w7.automation.bubba");
     setBubba([{ id: "0", on: true }]);
     await cheat("automation bubba", true);
     mock.timers.tick(1000);
     assert.deepEqual(levels(), [0, 0, 0, 0, 0]);
     assert.equal(bubba().status, "Buying cheapest first");
+    assert.deepEqual(didOf("w7.automation.bubba"), did, "nor noted");
     await cheat("automation bubba", false);
 });
 

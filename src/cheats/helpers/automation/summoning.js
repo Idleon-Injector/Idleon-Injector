@@ -9,9 +9,10 @@
  * and cheatConfig.automation.summoningSaving, the saving % of each colour in ESSENCES order.
  */
 
+import { logDone } from "../../core/automations.js";
 import { behavior, cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, inMap, moneyToBuy, nextGoal } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, countOn, inMap, moneyToBuy, nextGoal } from "./engine.js";
 
 /** Essence colours in Summon[2] order. */
 export const ESSENCES = ["white", "green", "yellow", "blue", "purple", "red", "cyan", "teal"];
@@ -91,6 +92,8 @@ function buy(i) {
     gga.DNSM.h.CalcTalentMAP.h[595] = total;
     info[170] = Math.floor(total / 100);
     bought++;
+    // A free Familiar gives its level back, so it says the level the board shows now.
+    logDone("Bought", cList.SummonUPG[i][3], { to: level(i), many: "upgrades" });
 }
 
 /** The switched-on upgrades of one colour that may buy now: unlocked, below their max and stop-at. */
@@ -166,12 +169,17 @@ export function runSummoning() {
     });
 }
 
+export function summoningWaiting() {
+    if (!cheatConfig.automation.summoning.some((entry) => entry.on)) return "No summoning upgrade is switched on";
+    return inMap() ? waiting() : "Waiting for a character to be in game";
+}
+
+export const summoningPicks = () => [countOn("upgrade", [...cList.SummonUPG.keys()], cheatConfig.automation.summoning)];
+
 export function summoningStatus() {
+    const wait = summoningWaiting();
+    if (wait) return wait;
     const on = cheatConfig.automation.summoning.filter((entry) => entry.on).length;
-    if (!on) return "No summoning upgrade is switched on";
-    if (!inMap()) return "Waiting for a character to be in game";
-    const paused = waiting();
-    if (paused) return paused;
     const upgrades = on === 1 ? "1 upgrade" : `${on} upgrades`;
     if (!bought) return `Buying ${upgrades}`;
     return `Buying ${upgrades}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;

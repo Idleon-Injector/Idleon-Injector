@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -106,10 +107,16 @@ test("the Compass waits while its menu is open and says so; nothing else does", 
     mock.timers.tick(1000);
     assert.equal(gga.Compass[0][0], 0);
     assert.equal(automation("automation compass").status, "Paused while the Compass is open");
+    assert.deepEqual(standsOf("classes.automation.compass"), {
+        waiting: "Paused while the Compass is open",
+        failed: null,
+        picks: [{ what: "upgrade", on: 1, total: 5 }],
+    });
     gga.MenuType2 = 0;
     mock.timers.tick(1000);
     assert.equal(gga.Compass[0][0], 1);
     assert.equal(automation("automation compass").status, "Buying 1 upgrade; 1 level bought since it started");
+    assert.equal(didOf("classes.automation.compass")[0], "Bought Pathfinder to 1");
     await cheat("automation compass", false);
 });
 
@@ -147,6 +154,11 @@ test("the Tesseract buys with each tachyon on its own, Silver like any other, an
     });
     // Purple 25: row 0 at 10, then 20 is more than the 15 left. Silver 25: row 1 at 10, then 20 > 15.
     assert.deepEqual(gga.Arcane, [1, 1, 0, 0], "row 2 is locked and Boundless Energy is a placeholder");
+    assert.deepEqual(didOf("classes.automation.tesseract"), [
+        "Bought Silver Thing to 1",
+        "Bought Arcanist Damage to 1",
+    ]);
+    assert.deepEqual(standsOf("classes.automation.tesseract").picks, [{ what: "upgrade", on: 3, total: 3 }]);
     assert.equal(gga.OptionsListAccount[PURPLE], 15);
     assert.equal(gga.OptionsListAccount[SILVER], 15);
     assert.equal(gga.OptionsListAccount[480], 2);
@@ -208,7 +220,7 @@ function setArmory({ parchments = 0, unlocked = 2, random = [] } = {}) {
         Research: Object.assign([], {
             43: SHELF,
             // Statue lines: two statues, then one still to come.
-            40: ["Power_Statue千+{%_Power", "Speed_Statue千+{%_Speed", "4"],
+            40: ["+{%_Power千Power_Statue", "+{%_Speed千Speed_Statue", "4"],
         }),
     });
     gga.RoyalG = [[2, 1, 0], Array(10).fill(100), [0, 0, 0]];
@@ -274,6 +286,11 @@ test("the Armory checks the shelf itself, then buys through the game's own buy e
     assert.equal(gga.RoyalG[2][2], 1, "id 2 reached its max of 1");
     assert.equal(gga.RoyalG[2][0], 3, "id 0 reached its max of 3");
     assert.equal(gga.RoyalG[2][1], 0, "position 2 is locked");
+    assert.deepEqual(didOf("classes.automation.armory"), ["Bought Zero to 3", "Bought Two to 1"]);
+    assert.deepEqual(standsOf("classes.automation.armory").picks, [
+        { what: "upgrade", on: 3, total: 3 },
+        { what: "statue", on: 0, total: 2 },
+    ]);
     assert.equal(gga.RoyalG[1][5], 15);
     assert.equal(gga.RoyalG[1][6], 40);
     const guardian = gga.PixelHelperActor[27].behaviors.getBehavior("ActorEvents_741");
@@ -343,6 +360,7 @@ test("a statue at its stop-at rolls no more, and the status counts rolls", async
     assert.deepEqual(gga.RoyalG[0], [2, 2, 0], "statue 1 rolled once and levelled; statue 0 was already at 2");
     assert.equal(gga.ChestQuantity[0], 9);
     assert.equal(automation("automation armory").status, "Rolling 2 statues; 1 roll, 1 level since it started");
+    assert.equal(didOf("classes.automation.armory")[0], "Raised Speed Statue to 2");
     await cheat("automation armory", false);
     mock.restoreAll();
 });

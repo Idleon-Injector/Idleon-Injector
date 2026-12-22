@@ -4,7 +4,13 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { gemShopStatus, runGemShop, startGemShop } from "../helpers/automation/gemshop.js";
+import {
+    gemShopPicks,
+    gemShopStatus,
+    gemShopWaiting,
+    runGemShop,
+    startGemShop,
+} from "../helpers/automation/gemshop.js";
 
 defineAutomation({
     id: "account.automation.gemshop",
@@ -13,5 +19,7 @@ defineAutomation({
     interval: 10000,
     tick: runGemShop,
     status: gemShopStatus,
+    waiting: gemShopWaiting,
+    picks: gemShopPicks,
     start: startGemShop,
 });

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -180,6 +181,8 @@ test("a finished build is completed at once and paid with its salt, one level pe
     assert.equal(gga.ItemQuantity[0], 0, "the inventory's 5 go first");
     assert.equal(salt("Refinery1"), 955, "then 45 from the chest");
     assert.equal(automation().status, "Building; 1 level paid since it started");
+    assert.deepEqual(didOf("w3.automation.construction"), ["Built Building 4 to 2"]);
+    assert.deepEqual(standsOf("w3.automation.construction").picks, [{ what: "building", on: 1, total: 27 }]);
     // Back into a free slot for its next level; nothing is paid twice.
     assert.deepEqual(slots().slice(0, 3), [4, -1, -1]);
     tick();
@@ -196,6 +199,7 @@ test("a completed build waits for its salt: inventory, refinery storage and ches
     await cheat(CHEAT, true);
     tick();
     assert.equal(level(0), 1, "short by one");
+    assert.deepEqual(didOf("w3.automation.construction"), ["Built Building 4 to 2"]);
     assert.deepEqual(world.removed, []);
     assert.equal(world.refreshes, 0, "the owned-items map isn't rebuilt while the salt isn't there");
     assert.deepEqual(slots(), Array(8).fill(-1), "a building waiting for salt isn't queued again");

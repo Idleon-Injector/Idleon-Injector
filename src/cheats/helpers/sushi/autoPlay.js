@@ -6,7 +6,7 @@
 
 import { gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { switchAutomation } from "../../core/automations.js";
+import { logDone, switchAutomation } from "../../core/automations.js";
 import { sushiTools } from "./station.js";
 import { readSushiSettings } from "./settings.js";
 
@@ -26,6 +26,20 @@ let merges = 0;
 let cycles = 0;
 /** The board being played as start() found it, and the step the next tick takes. */
 let session = null;
+/** Why it stopped before its goal, till it's turned off: `failed` for an error, else it only ran out of fuel. */
+let stopped = null;
+/** Sushi bought and merges made since the log last said so: they take a tick each, so a round is one line. */
+let bought = 0;
+let merged = 0;
+
+function noteRound() {
+    if (bought) logDone("Bought", `${bought} tier ${session.options.tier} sushi`);
+    if (merged) logDone("Merged", merged === 1 ? "sushi once" : `sushi ${merged} times`);
+    bought = merged = 0;
+}
+
+export const sushiWaiting = () => (stopped && !stopped.failed ? stopped.text : null);
+export const sushiFailed = () => (stopped?.failed ? stopped.text : null);
 
 function call(action, expected) {
     if (
@@ -49,6 +63,7 @@ function settle(next) {
 }
 
 function end(text) {
+    noteRound();
     message = text;
     busy = false;
     session = null;
@@ -66,15 +81,17 @@ function refill(state) {
     const options = session.options;
     if (state.capped < options.targetCount && state.working.some((index) => state.board[index] < 0)) {
         message = `Buying tier ${options.tier} sushi. Capped: ${state.capped}/${options.targetCount}.`;
-        const bought = call("buy", { board: state.board, plates: state.plates, purchaseTier: options.tier });
-        if (bought.bought) {
+        const purchase = call("buy", { board: state.board, plates: state.plates, purchaseTier: options.tier });
+        if (purchase.bought) {
+            bought++;
             // Read back the native purchase on the next tick.
             session.step = "bought";
             return;
         }
         // Out of fuel: merge what is on the board, then stop with the reason (play() ends once no merge is left).
-        session.outOfFuel = bought.reason;
+        session.outOfFuel = purchase.reason;
     }
+    noteRound();
     cycles++;
     play(state);
 }
@@ -83,11 +100,16 @@ function play(state) {
     const options = session.options;
     if (state.capped >= options.targetCount) {
         call("sort", state.board);
-        return end(`Finished: ${state.capped}/${options.targetCount} tier ${state.targetTier + 1}+ sushi.`);
+        end(`Finished: ${state.capped}/${options.targetCount} tier ${state.targetTier + 1}+ sushi.`);
+        return logDone("Finished", `${state.capped} tier ${state.targetTier + 1} sushi`);
     }
     const plan = call("plan", { board: state.board });
     if (!plan) {
-        if (session.outOfFuel) return end(`Stopped: ${session.outOfFuel} Nothing on the board is left to merge.`);
+        if (session.outOfFuel) {
+            stopped = { text: `Stopped: ${session.outOfFuel} Nothing on the board is left to merge.` };
+            return end(stopped.text);
+        }
+        noteRound();
         if (!state.working.some((index) => state.board[index] < 0))
             throw new Error("Working slots are full and no legal merge remains.");
         return refill(state);
@@ -96,6 +118,7 @@ function play(state) {
     message = `Merging tier ${plan.tier + 1} with ${plan.tail.length} planned Wind upgrades.`;
     call("merge", plan);
     merges++;
+    merged++;
     message = `Waiting for East Wind after merge ${merges}…`;
     settle(play);
 }
@@ -113,7 +136,8 @@ export function tick() {
         if (!state.pending) return session.next(state);
         if (Date.now() >= session.deadline) throw new Error("East Wind did not settle within 60 seconds.");
     } catch (error) {
-        end("Stopped: " + error.message);
+        stopped = { text: "Stopped: " + error.message, failed: true };
+        end(stopped.text);
     }
 }
 
@@ -148,6 +172,8 @@ export function start() {
         ui: actor.behaviors.getBehavior("ActorEvents_741"),
     };
     settle(begin);
+    stopped = null;
+    bought = merged = 0;
     busy = true;
     enabled = true;
     merges = 0;
@@ -157,6 +183,8 @@ export function start() {
 }
 
 export function stop() {
+    if (session) noteRound();
+    stopped = null;
     enabled = false;
     busy = false;
     session = null;

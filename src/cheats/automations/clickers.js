@@ -5,7 +5,14 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { clickerStatus, runClicker, startClicker, stopClicker } from "../helpers/automation/clickers.js";
+import {
+    clickerPicks,
+    clickerStatus,
+    clickerWaiting,
+    runClicker,
+    startClicker,
+    stopClicker,
+} from "../helpers/automation/clickers.js";
 
 for (const [key, id, label] of [
     ["orion", "w1.automation.orion", "Orion"],
@@ -19,6 +26,8 @@ for (const [key, id, label] of [
         interval: 1000,
         tick: runClicker(key),
         status: clickerStatus(key),
+        waiting: clickerWaiting(key),
+        picks: clickerPicks(key),
         start: startClicker(key),
         stop: stopClicker(key),
     });

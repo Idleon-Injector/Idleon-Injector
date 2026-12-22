@@ -15,6 +15,7 @@
  * Settings: cheatConfig.automation.gamingLoopDelayMin and gamingLoopDelayMax, in ms.
  */
 
+import { logDone } from "../../core/automations.js";
 import { gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { inMap } from "./engine.js";
@@ -43,9 +44,11 @@ function covered(station) {
 }
 
 // The squirrel's click also opens its acorn shop; the loop's press closes it again, so an open panel is the player's.
-function pressImport(station, i) {
+// The game locks the import as it takes the press.
+function pressImport(station, i, verb, thing) {
     trigger(station, `j${i}`, "_customEvent_W5stuffzz");
     station._GenINFO[51] = 0;
+    if (!free(station, i)) logDone(verb, thing);
 }
 
 const HARVEST_CLICKS = 3; // Harvest All is clicked this many times in a row, a pause between each
@@ -72,7 +75,7 @@ const STEPS = [
     {
         name: "shovel",
         ready: (station) => unlocked(1) && free(station, 1) && saved(1) >= 3600,
-        press: (station) => pressImport(station, 1),
+        press: (station) => pressImport(station, 1, "Dug", "with the shovel"),
     },
     {
         name: "squirrel",
@@ -80,18 +83,19 @@ const STEPS = [
             unlocked(2) &&
             free(station, 2) &&
             Math.pow((saved(2) * (1 + gaming("ImportItemBonus", 2) / 100)) / 3600, 0.85) >= 1,
-        press: (station) => pressImport(station, 2),
+        press: (station) => pressImport(station, 2, "Collected", "acorns with the squirrel"),
     },
     {
         name: "sprinkler",
         // Pressed every time round, charge or not (the player's choice): each press also adds a second to the garden's
         // growth bank, and the Chemical plants' harvests refill its charge.
         ready: (station) => unlocked(0) && free(station, 0),
-        press: (station) => pressImport(station, 0),
+        press: (station) => pressImport(station, 0, "Watered", "with the sprinkler"),
     },
 ];
 
 let harvesting = []; // plots Harvest All still has to pick, one a tick
+let picked = 0; // plants picked since it last said so
 let harvestClicksLeft = 0; // Harvest All clicks still to come in this round
 let step = 0; // the next button in the loop
 let wait = 0; // ms left of the pause after the last press
@@ -106,7 +110,14 @@ function pause() {
     return Math.round(base + (Math.random() < 0.04 ? 500 + Math.random() * 1000 : 0));
 }
 
+// The plants of one Harvest All are picked over many ticks: one line for them all.
+export function noteHarvest() {
+    if (picked) logDone("Harvested", picked === 1 ? "1 plant" : `${picked} plants`);
+    picked = 0;
+}
+
 export const startGamingLoop = () => {
+    picked = 0;
     step = wait = presses = harvestClicksLeft = 0;
     harvesting = [];
     last = null;
@@ -116,6 +127,7 @@ export function runGamingLoop() {
     if (!inMap()) return;
     const station = openGarden();
     if (!station || covered(station)) {
+        noteHarvest();
         harvesting = [];
         harvestClicksLeft = 0;
         return;
@@ -124,8 +136,12 @@ export function runGamingLoop() {
         // As the game's own Harvest All: a plot still holding a plant whose type isn't locked on the Mutation tab.
         const i = harvesting.shift();
         const type = Number(gga.GamingSprout[i][1]);
-        if (type > 0 && Number(gga.OptionsListAccount[583 + Math.max(0, type - 2)]) === 0) harvestPlot(station, i);
-        if (!harvesting.length) wait = pause();
+        if (type > 0 && Number(gga.OptionsListAccount[583 + Math.max(0, type - 2)]) === 0)
+            picked += harvestPlot(station, i);
+        if (!harvesting.length) {
+            noteHarvest();
+            wait = pause();
+        }
         return;
     }
     if (wait > 0) return void (wait -= TICK);
@@ -151,17 +167,17 @@ export function runGamingLoop() {
     }
 }
 
-export function gamingLoopStatus() {
+export function gamingLoopWaiting() {
     if (!inMap()) return "Waiting for a character to be in game";
     const station = openGarden();
-    const cover = station && covered(station);
-    const parts = [
-        !station
-            ? "Open the Gaming garden to start the loop"
-            : cover
-              ? `Waiting while ${cover} is open`
-              : `Next: ${STEPS[step].name}`,
-    ];
+    if (!station) return "Open the Gaming garden to start the loop";
+    const cover = covered(station);
+    return cover ? `Waiting while ${cover} is open` : null;
+}
+
+export function gamingLoopStatus() {
+    if (!inMap()) return "Waiting for a character to be in game";
+    const parts = [gamingLoopWaiting() ?? `Next: ${STEPS[step].name}`];
     if (last) parts.push(`last pressed ${last}`);
     if (presses) parts.push(presses === 1 ? "1 press" : `${presses} presses`);
     return parts.join("; ");

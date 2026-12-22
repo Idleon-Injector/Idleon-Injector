@@ -12,10 +12,11 @@
  * { id: "wish" }) are ignored.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, firebase, gga, monsterDefs } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { getOwnedCompanions, showsCheatPets } from "../companionTiers.js";
-import { inMap } from "./engine.js";
+import { countOn, inMap } from "./engine.js";
 
 const PET_ROOM = 41;
 const HOUR = 3600e3;
@@ -60,6 +61,7 @@ function notePulled() {
     const entry = list[list.length - 1];
     last = { id: Number(String(entry).split(",")[0]), time: pending.time };
     pending = null;
+    logDone("Pulled", "the free pet");
     // Away from a map (character select) the tables wait for the next map, which fills them from the list.
     if (inMap()) addBonus(entry);
 }
@@ -79,13 +81,21 @@ export function runPets() {
         send(setting("daily").box === "legacy" ? 0 : 4);
 }
 
-export function petsStatus() {
-    if (last && now() - last.time < HOUR)
-        return `Pulled ${petName(last.id)} ${Math.floor((now() - last.time) / 60e3)}m ago.`;
+export function petsWaiting() {
     if (!switchedOn("daily")) return "Free pet switched off.";
     if (showsCheatPets()) return "Off while the game shows the cheat's pets.";
     const left = firebase.getFreeCompanionRemainingTime(now());
     if (left < 0) return "Waiting for a character to be in game";
-    if (left > 0) return `Next free pull in ${duration(left)}.`;
-    return room() ? "Free pull ready." : "Pet storage is full.";
+    return left > 0 || room() ? null : "Pet storage is full.";
+}
+
+export const petsPicks = () => [countOn("switch", ["daily"], cheatConfig.automation.pets)];
+
+export function petsStatus() {
+    if (last && now() - last.time < HOUR)
+        return `Pulled ${petName(last.id)} ${Math.floor((now() - last.time) / 60e3)}m ago.`;
+    const wait = petsWaiting();
+    if (wait) return wait;
+    const left = firebase.getFreeCompanionRemainingTime(now());
+    return left > 0 ? `Next free pull in ${duration(left)}.` : "Free pull ready.";
 }

@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval", "Date"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -191,6 +192,11 @@ test("Orion buys switched-on upgrades cheapest first each second, never past the
     assert.deepEqual(levels("a", 4), [3, 0, 3, 0]);
     assert.equal(gga.OptionsListAccount[253], 20);
     assert.equal(entry("orion").status, "Buying cheapest first; 6 levels bought since it started");
+    assert.deepEqual(didOf("w1.automation.orion"), [
+        "Bought Feather Multiplier to 3",
+        "Bought Feather Generation to 3",
+    ]);
+    assert.deepEqual(standsOf("w1.automation.orion").picks, [{ what: "upgrade", on: 2, total: 9 }]);
 
     gga.OptionsListAccount[253] = 1000;
     mock.timers.tick(1000);
@@ -304,6 +310,10 @@ test("Poppy and the Tar Pit buy with her menu closed too", async () => {
     assert.deepEqual(levels("b", 1), [2]);
     assert.deepEqual(levels("h", 5), [0, 1, 0, 0, 0]);
     assert.equal(entry("poppy").status, "Buying cheapest first; 2 levels bought since it started");
+    assert.deepEqual(didOf("w2.automation.poppy"), ["Bought Poppy 0 to 2"]);
+    assert.deepEqual(standsOf("w2.automation.poppy").picks, [{ what: "upgrade", on: 1, total: 12 }]);
+    assert.deepEqual(didOf("w2.automation.tarpit"), ["Bought Tar 1 to 1"]);
+    assert.deepEqual(standsOf("w2.automation.tarpit").picks, [{ what: "upgrade", on: 2, total: 8 }]);
     await cheat("automation poppy", false);
     await cheat("automation tarpit", false);
 });
@@ -358,6 +368,7 @@ test("Poppy plays her shiny catch with her menu closed, at the menu's pace", asy
     assert.deepEqual([o[283], o[281]], [12, 15], "the ×3 multiplies the 4 before it and the 5 after it");
     assert.equal(shinyTotals, 1, "the shiny total is added up again");
     assert.match(entry("poppy").status, /; 1 shiny catch since it started$/);
+    assert.deepEqual(didOf("w2.automation.poppy"), ["Played the shiny catch", "Bought Poppy 0 to 2"]);
 
     // Open, the player has the bar; a catch the game runs (_GenINFO[22]) is left alone too.
     events.length = 0;

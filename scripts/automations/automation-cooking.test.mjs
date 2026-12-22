@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -96,6 +97,11 @@ test("a spice levels its switched-on upgrades cheapest first, up to the stop-at,
     ]);
     assert.equal(gga.Meals[3][2], 15);
     assert.equal(cooking().status, "Levelling 2 kitchen upgrades; 4 levels bought since it started");
+    assert.deepEqual(didOf("w4.automation.cooking"), ["Raised Kitchen 1 Luck to 3", "Raised Kitchen 2 Speed to 1"]);
+    assert.deepEqual(standsOf("w4.automation.cooking").picks, [
+        { what: "kitchen upgrade", on: 2, total: 9 },
+        { what: "meal", on: 0, total: 4 },
+    ]);
 
     setGame();
     gga.Meals[3][2] = 100;
@@ -265,6 +271,11 @@ test("meals level with their own quantity up to the stop-at and the max; undisco
     // Meal 0 levels 1 -> 4 for 10 + 15 + 20; meal 1 has none of itself and meal 2 isn't discovered.
     assert.deepEqual(gga.Meals[0], [4, 1, 0, 1]);
     assert.deepEqual(gga.Meals[2], [955, 0, 1000, 0]);
+    assert.deepEqual(didOf("w4.automation.cooking"), [
+        "Raised Meal 0 to 4",
+        "Raised Kitchen 1 Speed to 300",
+        "Raised Kitchen 1 Speed to 2",
+    ]);
     // Every level-up rebuilds the meal bonus cache.
     assert.deepEqual(
         calls.filter(([kind]) => kind === "talent"),

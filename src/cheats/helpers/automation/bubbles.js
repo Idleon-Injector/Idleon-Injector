@@ -10,9 +10,10 @@
  * cheatConfig.automation.bubblesLinearLevel, the page-wide level for bubbles without a max (null: none).
  */
 
+import { logDone } from "../../core/automations.js";
 import { behavior, cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { buyCheapestFirst, inMap } from "./engine.js";
+import { buyCheapestFirst, countOn, inMap } from "./engine.js";
 
 const stats = (...args) => events(189)._customBlock_CauldronStats(...args);
 
@@ -257,7 +258,9 @@ function buyable(menu, settings, target, linear) {
                         // The event wants the particle flag the open panel computes; the checks above stand in for it.
                         menu._ParticleAfford = 1;
                         buyWithoutPopup(menu);
-                        bought += gga.CauldronInfo[cauldron][bubble] - before;
+                        const now = Number(gga.CauldronInfo[cauldron][bubble]);
+                        bought += now - before;
+                        if (now > before) logDone("Raised", data.name, { to: now, many: "bubbles" });
                     },
                 },
             ];
@@ -282,12 +285,19 @@ export function runBubbles() {
     );
 }
 
+export const bubblesWaiting = () =>
+    cheatConfig.automation.bubbles.some((entry) => entry.on) ? waiting() : "No bubble is switched on";
+
+export const bubblesPicks = () => {
+    const ids = [0, 1, 2, 3].flatMap((cauldron) => bubbleRows(cauldron).map((bubble) => `${cauldron}:${bubble}`));
+    return [countOn("bubble", ids, cheatConfig.automation.bubbles)];
+};
+
 export function bubblesStatus() {
+    const wait = bubblesWaiting();
+    if (wait) return wait;
     const { bubbles: items, bubblesTarget: target, bubblesLinearLevel: linear } = cheatConfig.automation;
     const on = items.filter((entry) => entry.on).length;
-    if (!on) return "No bubble is switched on";
-    const wait = waiting();
-    if (wait) return wait;
     const level = linearOf(linear);
     const goals = `${targetOf(target)}%${level === null ? "" : ` or level ${level}`}`;
     const raising = `Raising ${on === 1 ? "1 bubble" : `${on} bubbles`} to ${goals}`;

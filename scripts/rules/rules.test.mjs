@@ -104,11 +104,20 @@ test("a mod's own timer loop is refused; defineAutomation runs it", () => {
     assert.deepEqual(
         rulesOf(
             "src/cheats/automations/fixture.js",
-            'defineAutomation({ id: "w1.fixture", cheat: "fixture", interval: 100, tick, status: () => "on" });'
+            'defineAutomation({ id: "w1.fixture", cheat: "fixture", interval: 100, tick, status, waiting, picks });'
         ),
         []
     );
     assert.deepEqual(rulesOf("src/cheats/core/automations.js", "setInterval(tick, 100);"), []);
+});
+
+test("an automation that doesn't say why it waits or what is switched on in it is refused", () => {
+    const [found] = check(
+        "src/cheats/automations/fixture.js",
+        'defineAutomation({ id: "w1.fixture", cheat: "fixture", interval: 100, tick, status, picks: () => [] });'
+    );
+    assert.match(found.message, / declares an automation without waiting\. .*note what it does with logDone/);
+    assert.deepEqual(rulesOf(HOOK, 'defineAutomation({ id: "a" });'), ["automation-parts"]);
 });
 
 test("pages save through writeVerified", () => {
