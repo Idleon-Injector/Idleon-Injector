@@ -375,6 +375,24 @@ export const ASSUMPTIONS = [
         expected: 16,
     },
     {
+        where: "src/ui/components/views/account/farmBeds.js (PLOT_COUNT, growthOf, MOST_TIMES), FarmField.js (UPGRADE_COUNT)",
+        what: "a farm's plots and Land Rank upgrades, how long a seed grows (seed 6's its own), and what an overgrown plant counts at most",
+        actual: (game) => {
+            const farm = functionSource(game, "_customBlock_FarmingStuffs") ?? "";
+            const number = (pattern) => Number(farm.match(pattern)?.[1]);
+            return [
+                number(/"PlotOwned"==\w+\)return Math\.round\(Math\.min\((\d+),/),
+                // The points spent: a loop over the plots' ranks, then one over the upgrades' levels.
+                number(/"LankRankPTSleft"==[^]*?=0;(\d+)>/),
+                number(/"LankRankPTSleft"==[^]*?=0;\d+>[^]*?=0;(\d+)>/),
+                number(/"GrowthReq"==\w+\)return 6==[^?]*\?(\d+)\*/),
+                number(/"GrowthReq"==[^:]*:(\d+)\*Math\.pow\(1\.5,/),
+                number(/"OGmulti"==\w+\)return Math\.min\((\w+),Math\.max\(1,Math\.pow\(2,/),
+            ];
+        },
+        expected: [36, 36, 20, 25200, 14400, 1e9],
+    },
+    {
         where: "src/ui/pages/world-4/breeding/4-fenceyard.js (storageSize, YARD_SLOTS)",
         what: "mob storage: slots a row and more a row for each GemItemsPurchased[124]; Fenceyard slots: the first ones and more for each GemItemsPurchased[125]",
         actual: (game) => [

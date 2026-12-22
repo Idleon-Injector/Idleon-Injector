@@ -416,7 +416,11 @@ const writeManyLogged = async (writes, change, character) => {
     if (change) {
         // A `together` write is logged as one, so its Undo puts all of it back or none.
         const logged = await change;
-        logged?.entries.forEach((entry, i) => writes[i].together && (entry.together = true));
+        logged?.entries.forEach((entry, i) => {
+            if (writes[i].together) entry.together = true;
+            // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
+            if (writes[i].runs) entry.runs = true;
+        });
         await finishChange(
             logged,
             writes.map((entry) => entry.value),

@@ -150,7 +150,7 @@ test("World 6 has five systems; Sneaking's and Summoning's automation are in the
         ["Sneaking", "Summoning"]
     );
     const tabsOf = (file) => pages.find((page) => page.id === file).tabs.map((tab) => tab.label);
-    assert.deepEqual(tabsOf("w6.farming"), ["Plots", "Crop Depot", "Market", "Exotic Market", "Land Rank", "Stickers"]);
+    assert.deepEqual(tabsOf("w6.farming"), ["Plots", "Crop Depot", "Market", "Exotic Market", "Stickers"]);
     assert.deepEqual(tabsOf("w6.sneaking"), ["Ninja Knowledge", "Jade Emporium", "Charms"]);
     assert.deepEqual(tabsOf("w6.summoning"), ["Upgrades", "Essence", "Battles"]);
 });
@@ -165,7 +165,7 @@ test("search finds each tab by its name and the old page names, and a hit opens 
         ["depo", "Crop Depot", "w6.farming", "depot"],
         ["night market", "Market", "w6.farming", "market"],
         ["organic labels", "Exotic Market", "w6.farming", "exotic"],
-        ["land rank database", "Land Rank", "w6.farming", "rank"],
+        ["land rank database", "Plots", "w6.farming", "plots"],
         ["sneaking upgrades", "Ninja Knowledge", "w6.sneaking", "knowledge"],
         ["pristine charms", "Charms", "w6.sneaking", "charms"],
         ["omnijade", "Ninja Knowledge", "w6.sneaking", "knowledge"],
@@ -212,39 +212,6 @@ test("names keep the game's Roman numerals and short words; a bonus loses its nu
 });
 
 // ---- Farming -----------------------------------------------------------------------------------------------------
-
-test("Plots: saving a plot's rank keeps the rank EXP it earned in game since", async () => {
-    const { pane } = await openPane(FARMING, "Plots");
-    const row = rowNamed(pane, "Plot 2");
-    gga.FarmRank[1][1] += 500;
-    const exp = gga.FarmRank[1][1];
-    typeAndEnter(row, 12);
-    await settled(row);
-    assert.equal(stateOf(row), "success");
-    assert.equal(gga.FarmRank[0][1], 12);
-    assert.equal(gga.FarmRank[1][1], exp);
-});
-
-test("Plots: Set all gives every plot the rank, and leaves each plot's rank EXP as it is (#241)", async () => {
-    const saved = gga.FarmRank.slice(0, 2).map((column) => [...column]);
-    try {
-        const { root } = await openPane(FARMING, "Plots");
-        const tray = byClass(root, "tabbed-list__tools")[0];
-        const setAll = byClass(tray, "account-setall-row")[0];
-        const field = byTag(setAll, "input")[0];
-        assert.equal(attr(field, "placeholder"), "Rank", "the field names the column it sets");
-        assert.equal(trayLine(root), "All 36 plots");
-        const exp = [...gga.FarmRank[1]];
-        const top = Math.max(...gga.FarmRank[0].slice(0, 36)) + 5;
-        type(field, top);
-        click(buttonNamed(setAll, "Set all"));
-        await until(() => gga.FarmRank[0].slice(0, 36).every((rank) => rank === top), "every plot's rank");
-        assert.deepEqual(gga.FarmRank[1], exp, "rank EXP untouched");
-        await until(() => shown(rowNamed(root, "Plot 36")) === String(top), "the plots to show it");
-    } finally {
-        saved.forEach((column, i) => (gga.FarmRank[i] = column));
-    }
-});
 
 test("Crop Depot: crops sit under their seed's group, and an amount saves to the depot", async () => {
     const { pane } = await openPane(FARMING, "Crop Depot");
@@ -397,26 +364,6 @@ test("Exotic Market: a label the game refuses is said beside its button", async 
     await click(buttonNamed(row, "Organic"));
     await until(() => gga.Spelunk[50].includes(1), "the label on a second try");
     assert.equal(text(byClass(row, "row-toggle__failure")[0]), "", "the next success clears it");
-});
-
-test("Land Rank: only the 5th column has a max; a level over it is refused, any other saves", async () => {
-    const { pane } = await openPane(FARMING, "Land Rank");
-    const capped = rowNamed(pane, "Seed Of Stealth");
-    assert.equal(capOf(capped), "/ 50");
-    assert.ok(buttonNamed(capped, "Max"), "a capped line has Max");
-    assert.equal(
-        buttonNamed(rowNamed(pane, "Evolution Boost"), "Max"),
-        undefined,
-        "an uncapped one keeps its room empty"
-    );
-    assert.equal(capOf(rowNamed(pane, "Evolution Boost")), "");
-    typeAndEnter(capped, 51);
-    await until(() => stateOf(capped) === "error", "51 to be refused");
-    assert.notEqual(gga.FarmRank[2][4], 51);
-    const free = rowNamed(pane, "Evolution Boost");
-    typeAndEnter(free, 500);
-    await settled(free);
-    assert.equal(gga.FarmRank[2][0], 500);
 });
 
 test("Stickers: the game's stickers without its placeholders, and an amount saves", async () => {

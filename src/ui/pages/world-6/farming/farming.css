@@ -1,4 +1,509 @@
-/* Farming: its Plots tab is a table (a plot's Rank and Rank EXP), so the page takes the wider measure. */
+/*
+ * Farming. The Plots tab is the game's field on the page itself: plants on their beds, a rank under each, Land Rank's
+ * icons beside them, no boxes. Its sizes go by the list's own width (FarmField.js sets --columns, --pitch and --s, how many
+ * times the game's own size a plant is).
+ */
 .farming-tab {
     --page-measure: 60rem;
+}
+.farming-tab [data-open-tab="plots"] > .tabbed-list {
+    max-width: 1270px;
+}
+
+/* ---- The field ---- */
+.field {
+    /* A plant's height, its line over it and its rank under it. */
+    --step: calc(78px * var(--s) + 61px);
+    position: relative;
+    display: grid;
+    gap: 32px;
+    justify-content: start;
+    /* As wide as the list, never the other way round: its own width would hold a list that goes by its rows open. */
+    box-sizing: border-box;
+    width: 0;
+    min-width: calc(100% - 2 * var(--row-pad));
+    margin: 0 var(--row-pad);
+}
+.field--beside {
+    grid-template-columns: auto auto;
+    gap: 34px;
+}
+.field__plots {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), var(--pitch));
+    grid-auto-rows: var(--step);
+}
+.viewport .game-tile {
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+/* The game's order: plot 1 at the bottom left. */
+.field--game .plot {
+    order: var(--desk);
+}
+.plot__plant {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    width: calc(86px * var(--s));
+    height: calc(78px * var(--s));
+    margin-left: calc(-43px * var(--s));
+    pointer-events: none;
+}
+.plot__soil {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.plot__crop {
+    position: absolute;
+    top: calc(var(--y) * var(--s) * 1px);
+    left: calc(var(--x) * var(--s) * 1px);
+    width: calc(20px * var(--s));
+    height: calc(20px * var(--s));
+    transform-origin: 50% 20%;
+}
+.plot__mega {
+    position: absolute;
+    top: calc(2px * var(--s));
+    left: calc(7px * var(--s));
+    width: calc(72px * var(--s));
+    height: calc(72px * var(--s));
+}
+/* What hangs on a plant sways while it's pointed at. */
+@keyframes crop-sway {
+    25% {
+        transform: rotate(14deg);
+    }
+    75% {
+        transform: rotate(-14deg);
+    }
+}
+.plot:hover .plot__crop {
+    animation: crop-sway 1.8s calc(var(--n) * -0.35s) ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .plot:hover .plot__crop {
+        animation: none;
+    }
+}
+.plot__times {
+    position: absolute;
+    z-index: 1;
+    right: 0;
+    bottom: calc(32px + 71px * var(--s));
+    left: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--c-text-muted);
+    /* A megacrop reaches up to it. */
+    text-shadow:
+        1px 1px var(--c-void),
+        -1px 1px var(--c-void),
+        1px -1px var(--c-void),
+        -1px -1px var(--c-void),
+        0 0 4px var(--c-void);
+    transition: color var(--dur-hover) var(--ease-soft);
+}
+.plot__rank,
+.land-up__level {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 26px;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-main);
+}
+.plot__rank[hidden] {
+    display: none;
+}
+.plot__rank.is-none {
+    color: var(--c-text-muted);
+}
+.plot__star {
+    width: 22px;
+    height: 22px;
+}
+/* A plot that isn't the player's yet. */
+.plot__dot {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
+    border-radius: 50%;
+    background: var(--c-border-strong);
+}
+.plot__words,
+.land-up__words {
+    position: absolute;
+    right: 4px;
+    bottom: 12px;
+    left: 4px;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    text-align: center;
+    color: var(--c-text-body);
+}
+/* Over the rank's line. */
+.plot__words {
+    bottom: 34px;
+}
+
+/* ---- Land Rank ---- */
+.field__title {
+    margin: 0;
+    font-size: var(--size-heading);
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 24px;
+    color: var(--c-text-main);
+}
+.field--beside .field__ranks {
+    position: relative;
+}
+/* An icon's place is its own height, so what it says stands over it, not over the line above. */
+.viewport .field--beside .land-up {
+    align-self: end;
+    height: 88px;
+}
+/* In the sky over its first line, as high as the plants beside it start. */
+.field--beside .field__title {
+    position: absolute;
+    top: 16px;
+    left: 6px;
+}
+.field__upgrades {
+    display: grid;
+    grid-template-columns: repeat(5, 54px);
+    grid-auto-rows: var(--step);
+}
+.field:not(.field--beside) .field__plots {
+    margin: 0 calc(8.4px * var(--s));
+}
+.field:not(.field--beside) .field__upgrades {
+    grid-template-columns: repeat(5, minmax(0, 72px));
+    grid-auto-rows: 104px;
+}
+.field--game:not(.field--beside) .field__upgrades {
+    grid-template-columns: repeat(10, minmax(0, 62px));
+}
+.land-up__art {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    width: 59px;
+    height: 54px;
+    margin-left: -29.5px;
+    pointer-events: none;
+    transition: transform var(--dur-hover) var(--ease-soft);
+}
+.land-up:hover .land-up__art {
+    transform: translateY(-3px);
+}
+@media (prefers-reduced-motion: reduce) {
+    .land-up:hover .land-up__art {
+        transform: none;
+    }
+}
+.land-up__words {
+    right: 0;
+    bottom: 34px;
+    left: 0;
+    font-size: 0.625rem;
+    line-height: 1.2;
+}
+
+/* ---- Pointed at, open, not saved, left out by the search ---- */
+.plot:hover .plot__times,
+.plot.is-open .plot__times {
+    color: var(--c-text-main);
+}
+/* The open one is where the player is: its outline and its number are lavender, as an open slot's ring is. */
+.game-tile.is-open,
+.game-tile:focus-visible {
+    z-index: 2;
+}
+.game-tile.is-open .plot__plant,
+.game-tile.is-open .land-up__art,
+.viewport .game-tile:focus-visible .plot__plant,
+.viewport .game-tile:focus-visible .land-up__art {
+    filter: drop-shadow(1.5px 0 0 var(--c-accent)) drop-shadow(-1.5px 0 0 var(--c-accent))
+        drop-shadow(0 1.5px 0 var(--c-accent)) drop-shadow(0 -1.5px 0 var(--c-accent));
+}
+.game-tile.is-open .plot__rank,
+.game-tile.is-open .plot__words,
+.game-tile.is-open .land-up__words,
+.game-tile.is-open .land-up__level {
+    color: var(--c-accent);
+}
+.game-tile[data-failed="true"] .plot__rank,
+.game-tile[data-failed="true"] .land-up__level {
+    color: var(--c-danger-soft-text);
+}
+.game-tile[data-search-miss] {
+    display: block !important;
+    opacity: 0.18;
+}
+
+/* ---- The card: the ground is Storage's (.item-card) ---- */
+.viewport .field-card {
+    z-index: 6;
+    width: 20.5rem;
+    max-width: 100%;
+    padding: 12px;
+    text-align: left;
+}
+/* A save's words lie over their row's name on the card's own ground. */
+.viewport .field-card .save-state {
+    --save-state-bg: var(--c-panel);
+}
+/* A failure's words stay in the card: from its edge up to the row's first control, in as many lines as the row has. */
+.viewport .field-card .save-state--said .save-state__label {
+    max-width: calc(var(--card) - 44px);
+    padding: 2px 6px 2px 0;
+}
+.viewport .field-card .account-row__controls {
+    position: relative;
+}
+.viewport .field-card .account-row .save-state {
+    position: static;
+}
+.viewport .field-card .account-row .save-state--said .save-state__label {
+    max-width: calc(var(--card) - 30px - 100%);
+    padding: 0 4px 0 0;
+    font-size: 0.75rem;
+    line-height: 1.1;
+    -webkit-line-clamp: 3;
+}
+@media (hover: none), (max-width: 600px) {
+    /* The mark stands over the row's "...", with the field between it and its words. */
+    .viewport .field-card .account-row .save-state {
+        position: absolute;
+    }
+    .viewport .field-card .account-row .save-state--said .save-state__label {
+        right: calc(100% + 108px);
+        max-width: calc(var(--card) - 158px);
+    }
+}
+.viewport .field-card .state-switch.is-failed .state-switch__words {
+    display: -webkit-box;
+    max-width: calc(var(--card) - 78px);
+    padding-left: 6px;
+    overflow: hidden;
+    background: var(--c-panel);
+    font-size: 0.75rem;
+    line-height: 1.15;
+    text-align: right;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.field-card__view {
+    position: relative;
+}
+.viewport .field-card .field-card__crop {
+    display: flex;
+    width: 100%;
+    margin: 0;
+    padding: 2px 4px;
+}
+.viewport .field-card .field-card__crop::after {
+    margin-left: auto;
+}
+.viewport .field-card .field-card__crop:disabled::after {
+    display: none;
+}
+/* The crops lie over the rest of the card, so nothing in it or around it moves. */
+.viewport .field-card .field-card__crops {
+    position: absolute;
+    z-index: 3;
+    top: 56px;
+    right: -6px;
+    bottom: 0;
+    left: -6px;
+    margin: 0;
+    padding: 0 6px;
+    border-radius: 0;
+    background: var(--c-panel);
+}
+.field-card__crops .pick-in-place__list {
+    flex: 1 1 0;
+    min-height: 0;
+}
+.viewport .field-card .field-card__crops .pick-in-place__options {
+    position: relative;
+    height: 100%;
+    max-height: none;
+}
+.viewport .field-card__crops .pick-in-place__search {
+    box-sizing: border-box;
+    flex: none;
+    width: 100%;
+    height: 36px;
+}
+.viewport .field-card__crops .pick-in-place__option {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    min-height: 38px;
+    padding-left: 22px;
+}
+
+/* A plant's six pictures from seed to ripe, side by side on one bed; the one it stands at is lit. */
+.viewport .field-card .growth {
+    display: flex;
+    gap: 0;
+    height: 80px;
+    margin: 10px 0 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+}
+.viewport .field-card .growth .step-picker__step {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 80px;
+    padding: 0;
+    overflow: visible;
+    border-radius: 6px;
+    background: none;
+    box-shadow: none;
+}
+.growth__art {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    width: 86px;
+    height: 78px;
+    margin-left: -43px;
+    -webkit-clip-path: inset(0 17px);
+    clip-path: inset(0 17px);
+    pointer-events: none;
+    opacity: 0.35;
+    transition: opacity var(--dur-hover) var(--ease-soft);
+}
+.growth__words {
+    position: absolute;
+    right: 0;
+    bottom: 8px;
+    left: 0;
+    font-size: 0.8125rem;
+    text-align: center;
+}
+.growth .step-picker__step:hover:not(:disabled) .growth__art {
+    opacity: 0.7;
+}
+.growth .step-picker__step.is-picked .growth__art {
+    opacity: 1;
+}
+.growth .step-picker__step:disabled .growth__art {
+    opacity: 0.16;
+}
+.viewport .field-card .growth .step-picker__step::after {
+    content: "";
+    position: absolute;
+    bottom: -6px;
+    left: 50%;
+    width: 16px;
+    height: 2px;
+    margin-left: -8px;
+    border-radius: 1px;
+    visibility: visible;
+    background: none;
+}
+.viewport .field-card .growth .step-picker__step.is-picked::after {
+    background: var(--c-accent);
+}
+.field-card__state {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 36px;
+    margin: 8px 0 4px;
+    padding: 0 4px;
+}
+.field-card__grown {
+    font-size: var(--size-small);
+    color: var(--c-text-muted);
+}
+.field-card__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 4px;
+}
+.viewport .field-card .field-card__rows .account-row {
+    min-height: 42px;
+    margin: 0;
+    padding: 0 4px;
+    background: none;
+}
+.viewport .field-card .field-card__rows .account-row__info {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    min-width: 0;
+    margin-right: auto;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.field-card__rows .account-row__name {
+    flex: none;
+}
+.field-card__when {
+    font-size: var(--size-small);
+    color: var(--c-text-muted);
+}
+.viewport .field-card .field-card__rows .account-row__controls {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+@media (hover: none) {
+    .viewport .field-card .field-card__rows .account-row {
+        min-height: 52px;
+    }
+}
+/* Over the page's head on a phone: no shade over the page, since the plant it's about stands under it. */
+.viewport .field-card.is-sheet {
+    max-width: none;
+    overflow-y: auto;
+    box-shadow: var(--shadow-float);
+}
+.field-card__end {
+    margin-top: 6px;
+    padding: 0 4px;
 }

@@ -123,7 +123,9 @@ export const undoAction = async (id) => {
     });
     const now = await readGgaMany(targets);
     const changed = todo.filter(
-        (entry, i) => last.get(entry.path) === i && (!now[i]?.ok || !matchesVerifiedValue(entry.after, now[i].value))
+        (entry, i) =>
+            last.get(entry.path) === i &&
+            (!now[i]?.ok || !(entry.runs || matchesVerifiedValue(entry.after, now[i].value)))
     );
     // A value that moved on: the page reads the game again, so its rows show what the game holds now.
     if (changed.length) reloadPlaceOf(action);
@@ -144,7 +146,7 @@ export const undoAction = async (id) => {
         if (last.get(todo[i].path) !== i) return;
         const { before } = todo[first.get(todo[i].path)];
         const write = writes.find((entry) => entry.path === path);
-        if (!write) writes.push({ path, value: before, expect: now[i].value });
+        if (!write) writes.push({ path, value: before, ...(!todo[i].runs && { expect: now[i].value }) });
         else if (todo[i].live) write.value = before;
     });
     // A value of something that moves (a cog's stat, saved by its spot) goes back only while that thing is still there.
