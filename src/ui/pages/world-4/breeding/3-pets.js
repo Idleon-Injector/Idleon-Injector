@@ -14,14 +14,18 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { gga } from "../../../services/api.js";
+import { loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { loadPictures } from "../../../components/views/account/components/GamePicture.js";
+import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { readMobs } from "../../../components/views/account/mobs.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
-import { cleanName, createStaticRowReconciler, toInt, toNum } from "../../../components/views/account/accountShared.js";
+import { createStaticRowReconciler, toInt, toNum } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
 
@@ -33,20 +37,6 @@ const FIELDS = [
     { key: "shiny", label: "Shiny days", base: 22, formatted: true, quiet: true },
 ];
 
-// Each world's mobs, named.
-const readMobs = async () => {
-    const rawPetStats = await readCList("PetStats");
-    const worlds = WORLDS.map((_, w) =>
-        toIndexedArray(rawPetStats?.[w] ?? [])
-            .map((raw, index) => ({ index, id: String(toIndexedArray(raw ?? [])[0] ?? "").trim() }))
-            .filter((pet) => pet.id)
-    );
-    const ids = [...new Set(worlds.flat().map((pet) => pet.id))];
-    const monsters = ids.length ? await readGgaEntries("MonsterDefinitionsGET.h", ids, ["Name"]) : {};
-    const nameOf = (id) => cleanName(monsters[id]?.Name ?? monsters[id]?.h?.Name ?? id, id);
-    return worlds.map((pets) => pets.map((pet) => ({ ...pet, name: nameOf(pet.id) })));
-};
-
 const PetsTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Breeding mobs" });
     const states = new Map();
@@ -57,11 +47,28 @@ const PetsTab = () => {
     const listNodes = WORLDS.map(() => div());
     const reconcilers = listNodes.map((node) => createStaticRowReconciler(node));
 
-    const PetRow = ({ world, index, name }) => {
+    // Each mob as it stands in the game, alive while its row is pointed at (as on the Death Note). A tab's stills are
+    // asked for when it opens; its rows keep their room for them.
+    const activeTab = van.state(`w${WORLDS[0]}`);
+    const pictures = van.state(false);
+    const mobs = WORLDS.map(() => []);
+    const pictureOf = WORLDS.map(() => new Map());
+    const showPictures = async (w) => {
+        await loadArt(
+            "mob",
+            mobs[w].map((mob) => mob.id)
+        );
+        pictureOf[w].forEach((picture) => picture.retry());
+    };
+
+    const PetRow = ({ world, index, id, name }) => {
+        const picture = pictures.val ? MobPicture(id) : null;
+        if (picture) pictureOf[world].set(index, picture);
         const at = (field) => `Breeding[${field.base + world}][${index}]`;
         return ValueTableRow({
             name,
-            info: span({ class: "account-row__name" }, name),
+            info: [picture?.box, span({ class: "account-row__name" }, name)],
+            rowProps: picture ? { onmouseenter: picture.play, onmouseleave: picture.stop } : {},
             fields: FIELDS.map((field) => ({
                 ...field,
                 valueState: stateOf(`${world}:${index}`)[field.key],
@@ -80,10 +87,17 @@ const PetsTab = () => {
         run(async () => {
             const [rawBreeding, worlds] = await Promise.all([gga("Breeding"), readMobs()]);
             const breeding = toIndexedArray(rawBreeding ?? []);
+            worlds.forEach((pets, w) => (mobs[w] = pets));
+            const open = WORLDS.findIndex((world) => `w${world}` === activeTab.val);
+            await loadPictures(
+                "mob",
+                mobs[open].map((mob) => mob.id),
+                pictures
+            );
 
             worlds.forEach((pets, w) => {
-                reconcilers[w](pets.map((pet) => `${pet.index}:${pet.id}`).join("|"), () =>
-                    pets.map((pet) => PetRow({ world: w, index: pet.index, name: pet.name }))
+                reconcilers[w](`${pictures.val}|${pets.map((pet) => `${pet.index}:${pet.id}`).join("|")}`, () =>
+                    pets.map((pet) => PetRow({ ...pet, world: w }))
                 );
                 for (const pet of pets) {
                     const state = stateOf(`${w}:${pet.index}`);
@@ -110,6 +124,8 @@ const PetsTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Breeding mobs",
+                activeId: activeTab,
+                onTab: (id) => pictures.val && void showPictures(WORLDS.findIndex((world) => `w${world}` === id)),
                 setAll: { word: (n) => `mob${n === 1 ? "" : "s"}`, placeholder: "DNA" },
                 tabs: WORLDS.map((world, w) => ({
                     id: `w${world}`,

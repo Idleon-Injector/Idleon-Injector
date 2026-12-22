@@ -6,8 +6,9 @@
 import van from "../vendor/van-1.6.0.js";
 import { fetchGamePictures } from "./api.js";
 
-// The most pictures the game puts in one strip (see getGamePictures).
-const STRIP = 40;
+// How many pictures one strip holds: 40, the most the game puts in one (see getGamePictures). A mob costs it 2 to 4 ms
+// the first time (measured 2026-12-22), so they come 8 at a time and the game never stops for long.
+const stripOf = (kind) => (kind === "mob" ? 8 : 40);
 /** An empty picture, for an <img> whose picture is still on its way. */
 export const NOTHING = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 /**
@@ -37,16 +38,17 @@ const loadStrip = async (kind, batch) => {
 };
 
 /**
- * Asks the game for the pictures it hasn't given yet, STRIP at a time; each strip shows as soon as it's in. One it
+ * Asks the game for the pictures it hasn't given yet, a strip at a time; each strip shows as soon as it's in. One it
  * didn't have is asked again, and stays null until the answer, so a row that hides its box for it doesn't flicker. Done
  * once every picture in `names` is in, the ones on their way for another page too.
  */
 export const loadArt = async (kind, names) => {
     const keyOf = (name) => `${kind}:${name}`;
     const wanted = [...new Set(names)].filter((name) => !art.get(keyOf(name)) && !onTheirWay.has(keyOf(name)));
+    const size = stripOf(kind);
     let strip = Promise.resolve();
-    for (let at = 0; at < wanted.length; at += STRIP) {
-        const batch = wanted.slice(at, at + STRIP);
+    for (let at = 0; at < wanted.length; at += size) {
+        const batch = wanted.slice(at, at + size);
         strip = strip.then(() => loadStrip(kind, batch));
         for (const name of batch) {
             if (!art.has(keyOf(name))) art.set(keyOf(name), undefined);

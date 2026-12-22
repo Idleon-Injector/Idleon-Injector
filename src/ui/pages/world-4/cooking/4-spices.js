@@ -14,6 +14,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { createIndexedStateGetter } from "../../../components/views/account/accountShared.js";
@@ -26,17 +27,29 @@ const SPICE_AMOUNTS_PATH = "Meals[3]";
 const SpicesTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Cooking spices" });
     const getAmountState = createIndexedStateGetter(0);
+    const pictures = rowPictures({ kind: "spice", box: 48, size: 38 });
     // The spices never change, so their rows are made once; a read only sets their amounts.
     const rows = SPICE_NAMES.map((name, index) =>
         SimpleNumberRow({
-            entry: { name, path: `${SPICE_AMOUNTS_PATH}[${index}]`, float: true, showIndex: false },
+            entry: {
+                name,
+                path: `${SPICE_AMOUNTS_PATH}[${index}]`,
+                float: true,
+                showIndex: false,
+                leading: pictures.of(String(index)),
+                rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
+            },
             valueState: getAmountState(index),
         })
     );
 
     const load = async () =>
         run(async () => {
-            const amounts = toIndexedArray((await gga(SPICE_AMOUNTS_PATH)) ?? []);
+            const [rawAmounts] = await Promise.all([
+                gga(SPICE_AMOUNTS_PATH),
+                pictures.load(SPICE_NAMES.map((_, index) => String(index))),
+            ]);
+            const amounts = toIndexedArray(rawAmounts ?? []);
             SPICE_NAMES.forEach((_, index) => (getAmountState(index).val = Number(amounts[index] ?? 0)));
         });
 

@@ -193,7 +193,10 @@
 /* The picture and the words sit on one middle line, 12px apart (a title's own line is the rows' baseline). */
 .game-picture:not([hidden]),
 .game-picture:not([hidden]) ~ .account-row__titles,
-.game-picture:not([hidden]) ~ .account-row__name-group {
+.game-picture:not([hidden]) ~ .account-row__name-group,
+.game-picture:not([hidden]) ~ .account-row__name,
+.value-row .monster-picture:not([hidden]),
+.value-row .monster-picture:not([hidden]) ~ .account-row__name {
     align-self: center;
 }
 

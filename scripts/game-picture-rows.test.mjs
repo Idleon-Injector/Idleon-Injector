@@ -1,4 +1,4 @@
-// The game's pictures on Stamps, Library and Royal Armory (GamePicture), on the fake game with stand-in pictures: no
+// The game's pictures on Stamps, Library, Royal Armory and World 4 (GamePicture), on the fake game with stand-in pictures: no
 // game picture is ever in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
@@ -113,6 +113,8 @@ const TABS = [
     [LIBRARY, undefined, "talent"],
     [ARMORY, "Resources", "royal"],
     [ARMORY, "Nodes", "royal"],
+    ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
+    ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
 ];
 
 for (const [file, tab, kind] of TABS) {
@@ -208,5 +210,38 @@ test("Library: another class's talents bring their own pictures, and only the ne
         assert.ok(asked.flatMap(([, ...names]) => names).every((name) => !first.has(name)));
     } finally {
         game.gga.CharacterClass = was;
+    }
+});
+
+test("Mobs: only the open world's mobs are asked, eight to a strip; another world's when its tab opens", async () => {
+    const asked = askGame({});
+    const root = (await importRepo("src/ui/pages/world-4/breeding/3-pets.js")).default.component();
+    const mobs = () => asked.filter(([kind]) => kind === "mob");
+    const seen = () => new Set(mobs().flatMap(([, ...names]) => names));
+    await until(() => seen().has("mushG"), "World 1's mobs");
+    await until(() => byClass(root, "account-row").length > 0, "the rows");
+    const before = seen();
+    assert.ok(mobs().every(([, ...names]) => names.length <= 8));
+    assert.ok(!before.has("jarSand"), "World 2 waits for its tab");
+    click(button(root, "World 2"));
+    await until(() => seen().has("jarSand"), "World 2's mobs");
+    assert.equal(mobs().flatMap(([, ...names]) => names).length, seen().size, "none is asked twice");
+});
+
+test("Tables: a kitchen shows the meal it cooks, and one that cooks none keeps the picture's room", async () => {
+    const kitchens = game.gga.Cooking;
+    const was = kitchens.map((kitchen) => [...kitchen]);
+    try {
+        kitchens[0].splice(0, 2, 2, 5);
+        kitchens[1].splice(0, 2, 0, 5);
+        const asked = askGame({});
+        const root = await open("src/ui/pages/world-4/cooking/1-tables.js");
+        await until(() => drawn(rowNamed(root, "Kitchen 1")).startsWith("painted:"), "the meal");
+        assert.equal(drawn(rowNamed(root, "Kitchen 1")), "painted:meal:5");
+        assert.ok(shows(rowNamed(root, "Kitchen 2")), "its room stays");
+        assert.ok(drawn(rowNamed(root, "Kitchen 2")).startsWith("data:image/gif"), "with nothing in it");
+        assert.ok(asked.some(([kind, ...names]) => kind === "meal" && names.includes("5")));
+    } finally {
+        was.forEach((kitchen, i) => kitchens[i].splice(0, kitchen.length, ...kitchen));
     }
 });
