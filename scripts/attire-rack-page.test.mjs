@@ -174,7 +174,9 @@ const page = await open();
 const button = (root, label) => elements(root).find((node) => node.nodeName === "button" && text(node) === label);
 const names = byClass(page, "attire-outfit-row").map((node) => text(byClass(node, "account-row__name")[0]));
 const savedOutfits = async () => (await fetchConfig()).cheatConfig.wide.attire.outfits;
-const after = (since, kind) => requests.slice(since).filter((entry) => entry.includes(kind));
+// The menu asks for its pictures again on a timer while the game has none, so one can land among a click's requests.
+const after = (since, kind) =>
+    requests.slice(since).filter((entry) => entry.includes(kind) && !entry.includes("/api/game/pictures"));
 
 // Pick an outfit in a character's row; resolves once the row's save ends.
 async function pick(name, item) {
@@ -547,8 +549,9 @@ test("a reload that read the choice before a card save ended doesn't undo the ca
     const releaseUpdate = holdConfigSave();
     // A wait that fails lets both held requests go, so later tests don't wait on them.
     try {
+        const since = requests.length;
         void flipCard(root, names[0]);
-        await until(() => requests.at(-1) === "POST /api/config/save", "the card save to wait");
+        await until(() => after(since, "/api/config/save").length === 1, "the card save to wait");
         reloads.hold();
         await undoAction(action.id);
         await until(() => reloads.holding() > 0, "the reload to read the choice");
@@ -582,8 +585,9 @@ test("a reload that read the choice before a refused card save doesn't put the c
     // A wait that fails lets both held requests go, so later tests don't wait on them.
     try {
         refuseAttire = 1;
+        const since = requests.length;
         void flipCard(root, names[0]);
-        await until(() => requests.at(-1) === "POST /api/config/save", "the card save to wait");
+        await until(() => after(since, "/api/config/save").length === 1, "the card save to wait");
         reloads.hold();
         await undoAction(action.id);
         await until(() => reloads.holding() > 0, "the reload to read the choice");
@@ -1005,8 +1009,9 @@ test("the read after a failed card save doesn't overwrite a newer Refresh", asyn
     const releaseUpdate = holdConfigSave();
     try {
         refuseAttire = 1;
+        const since = requests.length;
         void flipCard(root, names[0]);
-        await until(() => requests.at(-1) === "POST /api/config/save", "the card save to wait");
+        await until(() => after(since, "/api/config/save").length === 1, "the card save to wait");
         reloads.hold(); // the read after the failure waits
         releaseUpdate();
         await until(() => reloads.holding() > 0, "the read after the failure");
