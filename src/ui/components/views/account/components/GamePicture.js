@@ -59,8 +59,8 @@ export const rowPictures = ({ kind, box = 48, size = 40, most, shown = van.state
  *     const pictures = picturesOf("islands", { kind: "treasure" }); // then as rowPictures'
  *
  * Only the open tab's pictures are asked for, another tab's once it opens. The tabs share `shown`, so a closed tab's
- * rows have their boxes before it opens and nothing moves then; when the open tab has no pictures, the first one that
- * has some asks for one, to know whether the game hands them over. Only a tab's first `load` waits for its pictures:
+ * rows have their boxes before it opens and nothing moves then; when the open tab has no pictures (no maker, or no names
+ * in its load), the first one that has some asks for one, to know whether the game hands them over. Only a tab's first `load` waits for its pictures:
  * once its rows stand, a reload (after a save, say) is done without them.
  *
  * @param {{ val: string }} activeId the page's open tab
@@ -70,20 +70,25 @@ export const tabPictures = (activeId) => {
     const tabs = [];
     const isOpen = (tab) => tab.id === activeId.val;
     const ask = async (tab) => {
-        if (isOpen(tab)) await loadPictures(tab.kind, tab.names, shown);
-        else if (tab === tabs[0] && !tabs.some(isOpen)) await loadPictures(tab.kind, tab.names.slice(0, 1), shown);
+        if (isOpen(tab) && tab.names.length) return loadPictures(tab.kind, tab.names, shown);
+        // The tabs load in any order: whether the open one has pictures, and which is the first with some, is known only
+        // once those have loaded, so the load that settles it asks. rawVal: opening a tab must not run again for it.
+        if (shown.rawVal || tabs.some((each) => isOpen(each) && (!each.loaded || each.names.length))) return;
+        const first = tabs.find((each) => !each.loaded || each.names.length);
+        if (first?.loaded) await loadPictures(first.kind, first.names.slice(0, 1), shown);
     };
     van.derive(() => {
         const open = activeId.val;
         for (const tab of tabs) if (tab.id === open) void ask(tab);
     });
     return (id, opts) => {
-        const tab = { id, kind: opts.kind, names: [], waited: false };
+        const tab = { id, kind: opts.kind, names: [], loaded: false, waited: false };
         tabs.push(tab);
         return {
             ...rowPictures({ ...opts, shown }),
             load: async (names) => {
                 tab.names = names.filter(Boolean);
+                tab.loaded = true;
                 const asked = ask(tab);
                 if (!tab.waited) await asked;
                 tab.waited = true;

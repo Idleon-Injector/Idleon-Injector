@@ -888,6 +888,33 @@ for (const [file, tabs] of WORLDS) {
     });
 }
 
+test("Caverns and Villagers opened on a tab without pictures: the next tab has its boxes before its pictures", async () => {
+    for (const [file, tab, next, count] of [
+        ["world-5/hole/2-caverns.js", "Motherlode", "The Well", 10],
+        ["world-5/hole/1-villagers.js", "Conjuror", "Villagers", 6],
+        ["world-5/hole/1-villagers.js", "Measurer", "Opals", 18],
+    ]) {
+        // The page is built again on the tab it was left on.
+        const before = (await importRepo(`src/ui/pages/${file}`)).default.component();
+        await until(() => allRowsOf(before).length > 0, "the rows");
+        click(button(before, tab));
+        art.clear();
+        const asked = askGame({});
+        const holes = () => asked.filter(([kind]) => kind === "hole").flatMap(([, ...names]) => names);
+        const root = (await importRepo(`src/ui/pages/${file}`)).default.component();
+        await until(() => holes().length > 0, `${tab}: whether the game hands pictures over`);
+        await until(() => allRowsOf(root).length > 0 && allRowsOf(root).every(shows), "every tab's boxes");
+        assert.equal(holes().length, 1, `${tab}: one picture tells`);
+        assert.equal(rowsOf(root).length, 0, `${tab}'s own rows have none`);
+        click(button(root, next));
+        await until(() => rowsOf(root).length > 0, `${next} to open`);
+        assert.ok(rowsOf(root).every(shows), `${next}'s boxes are there at once`);
+        await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:hole:")), `${next}'s pictures`);
+        assert.ok(holes().length >= count);
+        assert.equal(new Set(holes()).size, holes().length, "each asked once");
+    }
+});
+
 test("Slab: 1983 items ask only for the pictures near the rows on screen; one without a picture keeps its room", async () => {
     const watch = globalThis.IntersectionObserver;
     const list = game.cList?.SlabItemSort ?? game.gga.CustomLists.h.SlabItemSort;
