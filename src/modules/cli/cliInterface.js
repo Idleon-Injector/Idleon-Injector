@@ -100,6 +100,31 @@ async function handleUpdateCommand(client, options) {
 }
 
 /**
+ * The commands that match the typed text, in the game's order. One that is typed in full comes first, whatever else
+ * matches it; a value typed behind a command that takes one never brings up another command.
+ */
+function matching(input, choices) {
+    if (!input) return [choices[0]];
+    const text = input.trim().toLowerCase();
+    let command = "";
+    for (const { value, needsParam } of choices)
+        if (needsParam && value.length >= command.length && text.startsWith(`${value.toLowerCase()} `))
+            command = `${value.toLowerCase()} `;
+    const words = text.split(" ");
+    const whole = [];
+    const others = [];
+    for (const choice of choices) {
+        const value = choice.value.toLowerCase();
+        if (value === text) whole.push(choice);
+        else if (value.startsWith(command) && !text.startsWith(`${value} `)) {
+            const message = choice.message.toLowerCase(); // the command and what it does
+            if (words.every((word) => message.includes(word))) others.push(choice);
+        }
+    }
+    return [...whole, ...others];
+}
+
+/**
  * Start the CLI interface for user interaction
  * @param {string} context - JavaScript expression for game context
  * @param {Object} client - CDP client instance
@@ -146,23 +171,7 @@ async function startCliInterface(context, client, options = {}) {
                 initial: 0,
                 limit: 15,
                 choices: choices,
-                suggest: function (input, choices) {
-                    if (input.length === 0) return [choices[0]];
-                    const str = input.toLowerCase();
-                    const mustInclude = str.split(" ");
-                    return choices.filter((ch) => {
-                        const msg = (ch.message || "").toLowerCase();
-                        const val = (ch.value || "").toLowerCase();
-
-                        if (str.startsWith(val + " ")) return false;
-
-                        for (const word of mustInclude) {
-                            // Match if word is in either value or message
-                            if (!msg.includes(word) && !val.includes(word)) return false;
-                        }
-                        return true;
-                    });
-                },
+                suggest: matching,
                 // Custom submit logic to handle confirmation for cheats that need parameters
                 onSubmit: function (name, value, prompt) {
                     value = this.focused ? this.focused.value : value;
