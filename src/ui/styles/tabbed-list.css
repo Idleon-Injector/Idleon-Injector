@@ -3,6 +3,7 @@
  * which scroll on their own. No box around it: a hairline under the head is its one line.
  */
 .tabbed-list {
+    position: relative;
     display: flex;
     flex: 0 1 auto;
     flex-direction: column;
@@ -374,6 +375,11 @@
     top: var(--stops-at, 0);
     z-index: 4;
 }
+/* What stands is placed on the list, and goes where the page takes it; over a stack of two it is placed on the page, which
+   those don't scroll. */
+[data-stack] .tabbed-list {
+    position: static;
+}
 .tabbed-list [data-gone] {
     position: static;
 }
@@ -383,6 +389,16 @@
     box-sizing: border-box;
     width: var(--stands-width);
     opacity: var(--stands-shows);
+}
+/* A finger moving up or down there scrolls the list (PageFrame.js), also from tabs that scroll sideways themselves. */
+.tabbed-list [data-stands],
+.tabbed-list [data-stands] * {
+    touch-action: pan-x pinch-zoom;
+}
+/* A sheet over the page that lies among the rows (Storage's Add item) isn't cut with them. */
+[data-sheet][data-scrolled],
+[data-sheet] .tabbed-list__body[data-scrolled] {
+    -webkit-mask: none;
 }
 /* A row holds what lies over it (a name only screen readers get): loose, it would stay behind when the rows scroll, and
    the page around the list would scroll to it. */

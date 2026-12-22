@@ -20,7 +20,7 @@ import { VIEWS } from "../state/constants.js";
 import { searchHits } from "../menu/pageSearch.js";
 import { SIDE } from "./SystemCheats.js";
 import { PageLight } from "./PageLight.js";
-import { LIST_SCROLLERS, standHeads } from "./standingHeads.js";
+import { LIST_SCROLLERS, listOf, standHeads } from "./standingHeads.js";
 
 const { div } = van.tags;
 
@@ -389,26 +389,65 @@ const KEYS = {
     End: (box) => () => box.scrollHeight,
 };
 
+/**
+ * What stands over a list isn't among its rows for the browser, which gives the list no wheel and no finger from there:
+ * the wheel is below, a finger here, and a list let go of in a throw glides on.
+ */
+const dragFromHeads = () =>
+    document.addEventListener("pointerdown", (down) => {
+        const head = down.pointerType === "touch" && down.isPrimary && down.target.closest?.("[data-stands]");
+        if (!head) return;
+        const box = listOf(head);
+        // A finger stops a list that still glides.
+        if (gliding?.box === box) gliding.target = box.scrollTop;
+        let last = down;
+        let speed = 0;
+        let moves = false;
+        const move = (e) => {
+            if (e.pointerId !== down.pointerId) return;
+            // A tap on a tab may shake a little.
+            moves ||= Math.abs(e.clientY - down.clientY) > 8;
+            if (!moves) return;
+            const by = last.clientY - e.clientY;
+            speed = by / Math.max(1, e.timeStamp - last.timeStamp);
+            last = e;
+            box.scrollTop += by;
+        };
+        const end = (e) => {
+            if (e.pointerId !== down.pointerId) return;
+            document.removeEventListener("pointermove", move);
+            document.removeEventListener("pointerup", end);
+            document.removeEventListener("pointercancel", end);
+            if (moves && e.type === "pointerup" && e.timeStamp - last.timeStamp < 50)
+                glide(box, (at) => at + speed * 250);
+        };
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", end);
+        document.addEventListener("pointercancel", end);
+    });
+
 /** The wheel and the page keys move the page's one scroll from anywhere on it. */
-const scrollFromAnywhere = () => {
+export const scrollFromAnywhere = () => {
+    dragFromHeads();
     const desktop = () => window.matchMedia(DESKTOP).matches;
     // Passive: nothing under the pointer scrolls when this does, so there is nothing to stop.
     document.addEventListener(
         "wheel",
         (e) => {
-            if (!desktop() || e.ctrlKey || e.shiftKey || !e.deltaY) return;
+            if (e.ctrlKey || e.shiftKey || !e.deltaY) return;
             const viewport = e.target.closest?.(".viewport");
             if (!viewport || e.target.closest(".answers")) return;
             const by = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1);
-            // What stands over a list isn't among its rows for the browser, which gives the list no wheel from there.
-            const stands = Boolean(e.target.closest("[data-stands]"));
+            const head = e.target.closest("[data-stands]");
+            if (!head && !desktop()) return;
+            const under = head && listOf(head);
             // A box under the pointer that can still move that way (the cheats' own rows) takes it.
-            for (let node = e.target; !stands && node !== viewport; node = node.parentElement) {
-                if (!scrolls(node)) continue;
+            for (let node = e.target; node !== viewport; node = node.parentElement) {
+                if (node === under || !scrolls(node)) continue;
                 if (by > 0 ? node.scrollTop + node.clientHeight < node.scrollHeight - 1 : node.scrollTop > 0) return;
             }
-            const box = pageScroll();
-            if (box && (stands || !box.contains(e.target))) glide(box, (at) => at + by);
+            const box = under ?? pageScroll();
+            if (box && (head || !box.contains(e.target))) glide(box, (at) => at + by);
         },
         { passive: true }
     );

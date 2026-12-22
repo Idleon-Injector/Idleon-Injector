@@ -72,9 +72,6 @@
 .automation-rows .value-head .value-cells > .column--switch:last-child {
     padding-left: 6px;
 }
-.automation-rows .value-row ~ .value-head {
-    margin-top: 14px;
-}
 
 /* "No limit" is the absence of a number: as quiet as a field's cap, not a value. */
 .viewport .automation-rows .number-input-wrapper input::placeholder {

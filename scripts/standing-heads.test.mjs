@@ -4,6 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const watched = [];
 globalThis.ResizeObserver = class {
@@ -11,6 +12,7 @@ globalThis.ResizeObserver = class {
         if (!watched.includes(node)) watched.push(node);
     }
 };
+globalThis.getComputedStyle = ({ padding = 0 }) => ({ paddingTop: `${padding}px` });
 const { standHeads, restHeads } = await import("../src/ui/components/standingHeads.js");
 
 /** A page's boxes as a browser lays them out: one under the other, and what stands takes no room among them. */
@@ -59,7 +61,11 @@ class Box {
         return this.children.flatMap((child) => [child, ...child.all()]);
     }
     contains(node) {
-        return this.all().includes(node);
+        return node === this || this.all().includes(node);
+    }
+    compareDocumentPosition(node) {
+        const all = this.root.all();
+        return all.indexOf(node) > all.indexOf(this) ? 4 : 2;
     }
     matches(selector) {
         return selector.split(", ").includes(this.kind);
@@ -179,6 +185,36 @@ test("a panel over a list scrolls away; the list's tabs and names stand, one und
     assert.equal(tabs.top, 100 + 201 - 500);
 });
 
+test("a list over a list: whatever stood before, the same heads stand", () => {
+    const [settings, tabs] = [new Box(".tabbed-list__head", 51), new Box(".tabbed-list__head", 47)];
+    const head = names();
+    const list = new Box(ROWS, 0, head, ...rows(20));
+    const box = scroller(
+        "[data-stack]",
+        new Box("list", 0, settings, new Box(ROWS, 0, ...rows(3))),
+        new Box("list", 0, tabs, list)
+    );
+    Object.assign(list, { scrollTop: 0, offsetParent: box.offsetParent });
+    // The second list starts at 201, its names pass its tabs there too.
+    for (const at of [100, 190, 201, 206, 221, 236, 260, 400, 236, 221, 206, 201, 190, 100]) {
+        scrollTo(box, at);
+        const expected = at >= 201 ? [tabs, head] : at === 100 ? [settings] : [];
+        assert.deepEqual(standing(box), expected, `at ${at}`);
+        // The page is laid out again (a class changed somewhere): each list first, then the box around them.
+        standHeads(list);
+        assert.deepEqual(standing(box), expected, `the list inside leaves them at ${at}`);
+        standHeads(box);
+        assert.deepEqual(standing(box), expected, `the same again at ${at}`);
+    }
+});
+
+test("names on their way up stop at the top, not under the list's own padding", () => {
+    const head = names();
+    const box = Object.assign(scroller(ROWS, head, ...rows(20)), { padding: 10 });
+    standHeads(box);
+    assert.equal(head.vars["--stops-at"], "-10px");
+});
+
 test("in a narrow window the box around two lists scrolls past, and what stands in a list stays", () => {
     const head = names();
     const list = new Box(ROWS, 0, head, ...rows(9));
@@ -207,4 +243,13 @@ test("names with no row left under them don't stand", () => {
     for (const row of list) row.hidden = true;
     scrollTo(box, 100);
     assert.deepEqual(standing(box), []);
+});
+
+test("the styles place what stands on its list, and don't cut a sheet that opens in one", () => {
+    const css = readFileSync(new URL("../src/ui/styles/tabbed-list.css", import.meta.url), "utf8");
+    const rule = (selector) => css.slice(css.indexOf(`\n${selector} {`)).split("}")[0];
+    // On the page instead, the names stay behind when the page scrolls the list along (a narrow window).
+    assert.match(rule(".tabbed-list"), /position: relative/);
+    assert.match(rule("[data-stack] .tabbed-list"), /position: static/);
+    assert.match(rule("[data-sheet] .tabbed-list__body[data-scrolled]"), /-webkit-mask: none/);
 });

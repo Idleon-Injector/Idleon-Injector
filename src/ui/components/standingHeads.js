@@ -17,6 +17,8 @@ const ROWS = ".tabbed-list__body";
 const NAMES = ".account-row--head";
 // Over how many px the rows fade out under what stands there.
 const FADE = 16;
+// Node.DOCUMENT_POSITION_FOLLOWING
+const AFTER = 4;
 
 let watchSize = null;
 
@@ -31,11 +33,15 @@ const set = (node, name, value) => {
     if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value);
 };
 
-// What stands at the top of this scroller, not at the top of a list inside it that scrolls by itself.
+/**
+ * The one box whose scrolling moves this head: the box around a panel and its list, or else the list's own rows. Lists
+ * lie in each other, so each box only touches its own heads.
+ */
+export const listOf = (head) => head.closest("[data-stack]") ?? head.closest(ROWS);
+
+// A box that was a stack until now lets go of the tabs that stood there, so what has no box counts too.
 const standsAt = (scroller) =>
-    [...scroller.querySelectorAll("[data-stands]")].filter(
-        (node) => scroller.matches("[data-stack]") || (node.closest(ROWS) ?? scroller) === scroller
-    );
+    [...scroller.querySelectorAll("[data-stands]")].filter((node) => (listOf(node) ?? scroller) === scroller);
 
 /** Puts back what stands at the top of this scroller, all but `keep`, until the next `standHeads`. */
 export const restHeads = (scroller, keep = []) => {
@@ -46,10 +52,17 @@ export const restHeads = (scroller, keep = []) => {
 };
 
 /** Puts what belongs at the top of this scroller there, for where it is scrolled to now. */
-export const standHeads = (scroller, again = 2) => {
+export const standHeads = (scroller) => {
     const at = scroller.scrollTop;
     const { top } = rect(scroller);
     const gone = [];
+    const stood = standsAt(scroller);
+    const border = parseFloat(scroller.style.getPropertyValue("--stand")) || 0;
+
+    // How far under the box's top this would be if nothing stood: the border moved it down, and each head that stands
+    // moved what comes after it up again.
+    const place = (y, comesAfter) =>
+        y - top - border + stood.filter(comesAfter).reduce((sum, node) => sum + node.offsetHeight, 0);
 
     // The last of these whose own place is above `line`, while some of its list is still under it. Its place is right
     // over what follows it, also while it stands somewhere else. The ones before it went with their rows.
@@ -57,17 +70,23 @@ export const standHeads = (scroller, again = 2) => {
         for (let i = nodes.length - 1; at > 0 && i >= 0; i--) {
             const node = nodes[i];
             const next = shown(node) && follows(node);
-            if (!next || rect(next).top - node.offsetHeight - top > line) continue;
+            if (!next) continue;
+            const start = place(rect(next).top, (one) => one.compareDocumentPosition(next) & AFTER);
+            if (start - node.offsetHeight > line) continue;
             let table = node.parentElement;
             while (!shown(table)) table = table.parentElement; // a pane can be laid out as if it weren't there
-            const left = rect(table).bottom - top - line - node.offsetHeight;
+            const end = place(
+                rect(table).bottom,
+                (one) => table.contains(one) || one.compareDocumentPosition(table) & AFTER
+            );
+            const left = end - line - node.offsetHeight;
             gone.push(...nodes.slice(0, left > 0 ? i : i + 1));
             return left > 0 ? { node, line, left, width: rect(next).width } : null;
         }
         return null;
     };
     const heads = scroller.matches("[data-stack]") ? [...scroller.querySelectorAll(".tabbed-list__head")] : [];
-    const allNames = scroller.matches(`${ROWS}, [data-stack]`) ? [...scroller.querySelectorAll(NAMES)] : [];
+    const allNames = [...scroller.querySelectorAll(NAMES)].filter((node) => listOf(node) === scroller);
     const head = standing(heads, 0);
     const under = head ? head.node.offsetHeight : 0;
     const names = standing(head ? [...head.node.parentElement.querySelectorAll(NAMES)] : allNames, under);
@@ -76,12 +95,13 @@ export const standHeads = (scroller, again = 2) => {
     const from = stand.length ? top - rect(scroller.offsetParent).top - scroller.offsetParent.clientTop : 0;
 
     const nodes = stand.map((one) => one.node);
-    const stood = standsAt(scroller);
     // Where each stops while it waits for its turn: names under the tabs of their list.
     const height = (node) => node?.offsetHeight ?? 0;
     const lines = allNames.map((node) => height(heads.find((one) => one.parentElement.contains(node))));
     // The most that can stand here: what the keyboard or the search brings into view stops under it.
     const most = Math.max(0, ...heads.map(height), ...allNames.map((node, i) => height(node) + lines[i]));
+
+    const padding = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
 
     // Written after everything is read.
     const swaps = nodes.length !== stood.length || nodes.some((node) => !stood.includes(node));
@@ -93,10 +113,11 @@ export const standHeads = (scroller, again = 2) => {
         set(node, "--stands-shows", String(Math.min(1, left / FADE)));
         node.setAttribute("data-stands", "");
     }
-    // The browser scrolls a frame ahead of this: one on its way up stops at its line by itself until then.
+    // The browser scrolls a frame ahead of this: one on its way up stops at its line by itself until then. It counts
+    // from under the box's padding and the clear border, so a head would stop short of the top by as much.
     for (const [node, line] of [...heads.map((one) => [one, 0]), ...allNames.map((one, i) => [one, lines[i]])]) {
         node.toggleAttribute("data-gone", gone.includes(node));
-        set(node, "--stops-at", `${line - room}px`);
+        set(node, "--stops-at", `${line - room - padding}px`);
     }
     scroller.toggleAttribute("data-scrolled", at > 0);
     set(scroller, "--stand", `${room}px`);
@@ -111,6 +132,4 @@ export const standHeads = (scroller, again = 2) => {
         watchSize ??= new ResizeObserver((sizes) => sizes.forEach(({ target }) => standHeads(target)));
         watchSize.observe(scroller, { box: "border-box" });
     }
-    // The rows over one that stood are only now back in their places, so what was read of them is read again.
-    if (again && stood.some((node) => !nodes.includes(node))) standHeads(scroller, again - 1);
 };
