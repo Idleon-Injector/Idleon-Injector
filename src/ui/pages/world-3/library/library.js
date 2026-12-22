@@ -140,6 +140,38 @@ const buildStaticMeta = async () => {
     };
 };
 
+/** The talent pages of a class: one per class on its path, then the special talents. */
+const talentGroups = (meta, classId) => {
+    const nameOf = (id) => normalCase(meta.classNames[id] ?? "") || `Class ${id}`;
+    const talentOf = (talentId) => ({
+        talentId,
+        talentName: normalCase(meta.talentIconNames[talentId] ?? "") || `Talent ${talentId}`,
+        // What a talent does, in the game's words: the first line of its description, without the number.
+        talentBonus: bonusText(toIndexedArray(toIndexedArray(meta.talentDescriptions[talentId] ?? [])[0] ?? [])[0]),
+    });
+    const pages = getLibraryClassPageIds(classId).map((pageId) => ({
+        classId: pageId,
+        className: nameOf(pageId),
+        talents: meta.talentOrder
+            .slice(15 * (pageId - 1), 15 * pageId)
+            .filter((id) => id !== null && id !== undefined)
+            .map(Number)
+            // A talent the Library has no book for (Base STR/AGI/WIS) isn't shown.
+            .filter((id) => !meta.blockedLibraryTalentIds.has(id))
+            .map(talentOf),
+    }));
+    const special = {
+        classId: "special",
+        className: "Special",
+        isSpecial: true,
+        talents: meta.talentOrder
+            .slice(SPECIAL_TALENT_ORDER_START)
+            .filter((id) => meta.talentDescriptions[id][0][0] !== "_")
+            .map(talentOf),
+    };
+    return [...pages, special].filter((group) => group.talents.length > 0);
+};
+
 const LibraryTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Library" });
     const { status: bulkStatus, run: runBulk } = useWriteStatus();
@@ -300,58 +332,14 @@ const LibraryTab = () => {
             const maxBookLv = Math.max(1, toNum(rawMaxBookLv));
             const skillLevelsMAX = toIndexedArray(rawSkillLevelsMAX ?? []);
             const talentDL2 = toIndexedArray(rawTalentDL2 ?? []);
-            const classIds = getLibraryClassPageIds(classId);
             const activeClassName = normalCase(staticMeta.classNames[classId] ?? "") || `Class ${classId}`;
-            // What a talent does, in the game's words: the first line of its description, without the number.
-            const getTalentBonus = (talentId) =>
-                bonusText(toIndexedArray(toIndexedArray(staticMeta.talentDescriptions[talentId] ?? [])[0] ?? [])[0]);
-            const getTalentName = (talentId) =>
-                normalCase(staticMeta.talentIconNames?.[talentId] ?? "") || `Talent ${talentId}`;
-            const groups = classIds
-                .map((cId, groupIndex) => {
-                    const className = normalCase(staticMeta.classNames[cId] ?? "") || `Class ${cId}`;
-                    const talents = [];
-                    getAvailablePointsState(String(cId)).val = toNum(talentDL2[groupIndex]);
-
-                    for (let slot = 0; slot < 15; slot++) {
-                        const rawTalentId = staticMeta.talentOrder[15 * (cId - 1) + slot];
-                        if (rawTalentId === null || rawTalentId === undefined) continue;
-
-                        const talentId = Number(rawTalentId);
-                        // A talent the Library has no book for (Base STR/AGI/WIS) isn't shown.
-                        if (staticMeta.blockedLibraryTalentIds.has(talentId)) continue;
-                        getMaxState(character, talentId).val = toNum(skillLevelsMAX[talentId]);
-
-                        talents.push({
-                            talentId,
-                            talentName: getTalentName(talentId),
-                            talentBonus: getTalentBonus(talentId),
-                        });
-                    }
-
-                    return { classId: cId, className, talents };
-                })
-                .filter((group) => group.talents.length > 0);
-
-            const specialTalents = staticMeta.talentOrder
-                .slice(SPECIAL_TALENT_ORDER_START)
-                .filter((talentId) => staticMeta.talentDescriptions[talentId][0][0] !== "_")
-                .map((talentId) => {
+            const groups = talentGroups(staticMeta, classId);
+            groups.forEach(({ classId: pageId, isSpecial, talents }, groupIndex) => {
+                if (!isSpecial) getAvailablePointsState(String(pageId)).val = toNum(talentDL2[groupIndex]);
+                talents.forEach(({ talentId }) => {
                     getMaxState(character, talentId).val = toNum(skillLevelsMAX[talentId]);
-                    return {
-                        talentId,
-                        talentName: getTalentName(talentId),
-                        talentBonus: getTalentBonus(talentId),
-                    };
                 });
-            if (specialTalents.length) {
-                groups.push({
-                    classId: "special",
-                    className: "Special",
-                    isSpecial: true,
-                    talents: specialTalents,
-                });
-            }
+            });
 
             await loadPictures(
                 "talent",
@@ -380,11 +368,22 @@ const LibraryTab = () => {
     });
 };
 
+// Its lines, for the menu's search: the talents of the character in play.
+const lines = async () => {
+    const [meta, classId] = await Promise.all([buildStaticMeta(), gga("CharacterClass").then(toNum)]);
+    return classId
+        ? talentGroups(meta, classId).flatMap(({ talents }) =>
+              talents.map(({ talentName, talentBonus }) => [talentName, talentBonus])
+          )
+        : [];
+};
+
 export default definePage({
     id: "w3.library",
     world: 3,
     system: "Library",
     description: "Talent max levels for the character you are playing.",
     keywords: ["Talents"],
+    lines,
     component: LibraryTab,
 });

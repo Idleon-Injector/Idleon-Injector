@@ -460,7 +460,8 @@ const EmperorTab = () => {
 const lines = async () =>
     toIndexedArray(toIndexedArray(await readCList("EmperorBon"))[0])
         .filter((reward) => !isPlaceholder(reward))
-        .map((reward) => [bonusText(reward)]);
+        // The row's number stands before it ("1.3x Ninja Stealth", "+15% Equinox Bar Fill Rate").
+        .map((reward) => [bonusText(reward).replace(/ %$/, "")]);
 
 export default definePage({
     id: "w6.emperor",

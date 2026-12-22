@@ -108,6 +108,15 @@ const setAllButton = (node) =>
         ? node
         : ([...node.childNodes].map(setAllButton).find(Boolean) ?? null);
 
+// The maps with crystals, by the name the game shows.
+const readMaps = async () => {
+    const [rawMapBon, rawNames] = await Promise.all([gga("MapBon"), gga("CustomLists.h.MapDispName")]);
+    const names = toIndexedArray(rawNames ?? []);
+    return toIndexedArray(rawMapBon ?? [])
+        .map((raw, m) => ({ m, values: toIndexedArray(raw ?? []), name: cleanName(names[m]) }))
+        .filter(({ values, name }) => values.length >= 3 && name);
+};
+
 // `bulk` is the page's, so a map Set all and the Upgrades' Max all never run at once.
 const MapBonusesTab = ({ pending, reload, bulk }) => {
     const killsInput = van.state("");
@@ -199,19 +208,14 @@ const MapBonusesTab = ({ pending, reload, bulk }) => {
         ),
         busy: () => bulk.status.val === "loading",
         load: async () => {
-            const [rawMapBon, rawNames, rawTargets, rawDeathNote] = await Promise.all([
-                gga("MapBon"),
-                gga("CustomLists.h.MapDispName"),
+            const [named, rawTargets, rawDeathNote] = await Promise.all([
+                readMaps(),
                 gga("CustomLists.h.MapAFKtarget"),
                 gga("CustomLists.h.DeathNoteMobs"),
             ]);
-            const names = toIndexedArray(rawNames ?? []);
             const targets = toIndexedArray(rawTargets ?? []);
             const deathNoteMobs = toIndexedArray(rawDeathNote ?? []).map((mobs) => toIndexedArray(mobs ?? []));
-            const next = toIndexedArray(rawMapBon ?? [])
-                .map((raw, m) => ({ m, values: toIndexedArray(raw ?? []), name: cleanName(names[m]) }))
-                .filter(({ values, name }) => values.length >= 3 && name)
-                .map((map) => ({ ...map, world: worldOf(map.m, targets[map.m], deathNoteMobs) }));
+            const next = named.map((map) => ({ ...map, world: worldOf(map.m, targets[map.m], deathNoteMobs) }));
             worldNodes.forEach((_, w) => {
                 const own = next.filter((map) => map.world === w + 1);
                 reconcilers[w](own.map((map) => `${map.m}:${map.name}`).join("|"), () => own.map(MapRow));
@@ -277,7 +281,7 @@ const TABS = [
 const lines = async () => [
     ...(await readUpgrades({ definitions: "ArcaneUpg" })).map(({ name, bonus }) => [name, bonus]),
     ...TACHYONS.map(([bonus, name]) => [name, bonus]),
-    ...toIndexedArray(await gga("CustomLists.h.MapDispName")).map((name) => [cleanName(name)]),
+    ...(await readMaps()).map(({ name }) => [name]),
 ];
 
 export default definePage({

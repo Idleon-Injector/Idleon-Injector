@@ -411,7 +411,6 @@ const BOARDS = [
     { label: "Duperbits", start: 24, end: 48 },
     { label: "Zuperbits", start: 48, end: Infinity },
 ];
-// The game's own wording keeps its bits symbol and total line out: only the sentence with the bonus shows.
 const superbitName = (raw) => {
     const words = cleanName(raw);
     // The game writes some in lower case ("obol stat booster").
@@ -419,6 +418,7 @@ const superbitName = (raw) => {
 };
 // "#" marks a colour's number too ("+#%_Gold_Ball_gain").
 const paletteBonus = (raw) => bonusText(String(raw ?? "").replace(/#/g, "{"));
+// The game's own wording keeps its bits symbol and total line out: only the sentence with the bonus shows.
 const superbitBonus = (raw) =>
     bonusText(String(raw ?? "").replace(/₣/g, " bits"))
         .replace(/\s*\(\s*\)/g, "")

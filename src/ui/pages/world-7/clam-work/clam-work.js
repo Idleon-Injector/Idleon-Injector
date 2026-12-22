@@ -50,6 +50,14 @@ const SCURGE_FIELDS = [
     ].map((name, index) => ({ name, path: `Menagerie[5][${index}]`, index })),
 ];
 
+// "$" is a number's place here too.
+const scurgeBonus = (line) =>
+    bonusText(
+        String(line ?? "")
+            .replace(/\$x/g, "}x")
+            .replace(/\$/g, "{")
+    );
+
 const ClamRow = ({ field, fieldState, onWrite }) =>
     ClickerRow({ field, fieldState, onWrite, controlsClass: "account-row__controls--xl" });
 
@@ -100,16 +108,9 @@ const ClamTab = () => {
                         },
                         write: (next) => writeVerified(field.path, next),
                         renderInfo: () =>
-                            // An upgrade's bonus first, its name under it; "$" is a number's place here too.
+                            // An upgrade's bonus first, its name under it.
                             RowTitles({
-                                bonus:
-                                    field.index === undefined
-                                        ? ""
-                                        : bonusText(
-                                              String(descriptions[9 + field.index] ?? "")
-                                                  .replace(/\$x/g, "}x")
-                                                  .replace(/\$/g, "{")
-                                          ),
+                                bonus: field.index === undefined ? "" : scurgeBonus(descriptions[9 + field.index]),
                                 name: field.name,
                             }),
                         adjustInput: (raw, delta, current) => Math.max(0, (parseNumber(raw) ?? current) + delta),
@@ -171,11 +172,21 @@ const ClamTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const descriptions = toIndexedArray(await readCList("Spelunky[27]"));
+    return SCURGE_FIELDS.map(({ name, index }) => [
+        name,
+        index === undefined ? "" : scurgeBonus(descriptions[9 + index]),
+    ]);
+};
+
 export default definePage({
     id: "w7.clamwork",
     world: 7,
     system: "Clam Work",
     description: "Pearls, Clamworks upgrades, and Scurge EXP, level and upgrades.",
     keywords: ["Clam", "Clamworks", "Pearls", "Scurge"],
+    lines,
     component: ClamTab,
 });

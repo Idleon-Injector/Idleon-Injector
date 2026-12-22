@@ -401,13 +401,13 @@ const EquinoxTab = () => {
     });
 };
 
-// Its lines, for the menu's search.
+// Its lines, for the menu's search: the upgrades the page shows, those unlocked.
 const lines = async () => {
-    const { dreamUpgArr, dreamChallengeArr } = await buildStaticMeta();
-    return [
-        ...linesOf(dreamUpgArr, (upgrade) => [cleanName(upgrade[0]), firstSentence(upgrade[1])]),
-        ...linesOf(dreamChallengeArr, (cloud) => [cleanName(cloud[2]), bonusText(cloud[0])]),
-    ];
+    const [upgrades, unlocked] = await Promise.all([readCList("DreamUpg"), readComputed("dream", "UpgUnlocked", [0])]);
+    return linesOf(
+        upgrades,
+        (upgrade, i) => i < toInt(unlocked, { mode: "floor" }) && [cleanName(upgrade[0]), firstSentence(upgrade[1])]
+    );
 };
 
 export default definePage({
