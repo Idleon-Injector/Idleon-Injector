@@ -20,6 +20,7 @@ import { VIEWS } from "../state/constants.js";
 import { searchHits } from "../menu/pageSearch.js";
 import { SIDE } from "./SystemCheats.js";
 import { PageLight } from "./PageLight.js";
+import { LIST_SCROLLERS, standHeads } from "./standingHeads.js";
 
 const { div } = van.tags;
 
@@ -119,12 +120,7 @@ export const PageBar = ({ bar, panel }, close) => {
     const say = (found) => {
         for (const [node, names] of marks)
             for (const name of Object.keys(names))
-                if (!(name in (found.get(node) ?? {}))) {
-                    node.removeAttribute(`data-${name}`);
-                    // No longer one scroll: its rows aren't cut at a head any more (endUnderHeads).
-                    if (name === "stack")
-                        for (const body of node.querySelectorAll(".tabbed-list__body")) body.style.clipPath = "";
-                }
+                if (!(name in (found.get(node) ?? {}))) node.removeAttribute(`data-${name}`);
         for (const [node, names] of found)
             for (const [name, value] of Object.entries(names))
                 if (node.getAttribute(`data-${name}`) !== value) node.setAttribute(`data-${name}`, value);
@@ -224,18 +220,7 @@ export const PageBar = ({ bar, panel }, close) => {
         );
         // Two panels, or one the page wraps in a box of its own (the 3D Printer's characters): their whole box scrolls.
         const stack = panels[0]?.closest(".account-list");
-        if (stack && (panels.length > 1 || panels[0].parentElement !== stack)) {
-            found.set(stack, { stack: "" });
-            let tallest = 0;
-            for (const list of panels) {
-                const head = list.querySelector(":scope > .tabbed-list__head")?.offsetHeight ?? 0;
-                const names = [...list.querySelectorAll(".account-row--head")].find(shown)?.offsetHeight ?? 0;
-                list.style.setProperty("--head-height", `${head}px`);
-                tallest = Math.max(tallest, head + names);
-            }
-            // What stays at the top never covers a row the keyboard reaches.
-            stack.style.setProperty("--stack-head", `${tallest}px`);
-        }
+        if (stack && (panels.length > 1 || panels[0].parentElement !== stack)) found.set(stack, { stack: "" });
         if (twoColumns && panels.length) markColumns(panels[panels.length - 1], found);
     };
     // Rows run in two columns, read across; two on one line. A table, and a list the search has cut
@@ -306,6 +291,10 @@ export const PageBar = ({ bar, panel }, close) => {
         else page.style.removeProperty("--page-measure");
         say(found);
         fit();
+        // A list first, then the box it scrolls with: what stands there is the box's to say. One that is no longer such a
+        // box lets go of it.
+        const scrolled = view.querySelectorAll(`${LIST_SCROLLERS}, [data-scrolled]`);
+        for (const box of [...scrolled].filter(shown).reverse()) standHeads(box);
         const loading = [...view.querySelectorAll(".account-loader")].some(shown);
         // The page's own list, not a short one over it.
         const list =
@@ -341,24 +330,14 @@ export const PageBar = ({ bar, panel }, close) => {
         soon();
     });
     scrollFromAnywhere();
-    document.addEventListener("scroll", endUnderHeads, { capture: true, passive: true });
+    document.addEventListener(
+        "scroll",
+        ({ target }) => {
+            if (target.matches?.(LIST_SCROLLERS)) standHeads(target);
+        },
+        { capture: true, passive: true }
+    );
     return row;
-};
-
-/** Rows that scroll under a stack's standing head end at it: it has no ground of its own, so a landscape shows behind it. */
-const endUnderHeads = ({ target }) => {
-    if (!target.matches) return;
-    // A table's column names take a ground (tabbed-list.css).
-    target.toggleAttribute("data-scrolled", target.scrollTop > 0);
-    if (!target.matches("[data-stack]")) return;
-    for (const list of target.querySelectorAll(".tabbed-list")) {
-        const [head, body] = [".tabbed-list__head", ".tabbed-list__body"].map((part) =>
-            list.querySelector(`:scope > ${part}`)
-        );
-        if (!head || !body) continue;
-        const under = head.getBoundingClientRect().bottom - body.getBoundingClientRect().top;
-        body.style.clipPath = under > 0 ? `inset(${under}px 0 0)` : "";
-    }
 };
 
 /** The open view's one scroll: the tallest box in it that has more to show. */
@@ -422,13 +401,15 @@ const scrollFromAnywhere = () => {
             const viewport = e.target.closest?.(".viewport");
             if (!viewport || e.target.closest(".answers")) return;
             const by = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1);
+            // What stands over a list isn't among its rows for the browser, which gives the list no wheel from there.
+            const stands = Boolean(e.target.closest("[data-stands]"));
             // A box under the pointer that can still move that way (the cheats' own rows) takes it.
-            for (let node = e.target; node !== viewport; node = node.parentElement) {
+            for (let node = e.target; !stands && node !== viewport; node = node.parentElement) {
                 if (!scrolls(node)) continue;
                 if (by > 0 ? node.scrollTop + node.clientHeight < node.scrollHeight - 1 : node.scrollTop > 0) return;
             }
             const box = pageScroll();
-            if (box && !box.contains(e.target)) glide(box, (at) => at + by);
+            if (box && (stands || !box.contains(e.target))) glide(box, (at) => at + by);
         },
         { passive: true }
     );

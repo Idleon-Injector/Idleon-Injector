@@ -339,6 +339,52 @@
     background: var(--c-text-faint) padding-box;
 }
 
+/*
+ * A list that scrolled: its rows melt away at the top instead of being cut, under the tabs' line or under what stands
+ * there (standingHeads.js), which has no ground of its own: the room it takes is a clear border, so rows end below it.
+ * The scrollbar doesn't fade. The three lengths are the box's own: inherited, each change would restyle every row.
+ */
+@property --stand {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@property --fade {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@property --stand-clear {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+.tabbed-list__body[data-scrolled],
+[data-stack][data-scrolled] {
+    --rows-fade: linear-gradient(#000 var(--stand), transparent var(--stand), #000 calc(var(--stand) + var(--fade)));
+    border-top: var(--stand) solid transparent;
+    scroll-padding-top: var(--stand-clear);
+    -webkit-mask:
+        linear-gradient(#000, #000) 100% 0 / 10px 100% no-repeat,
+        var(--rows-fade);
+    mask:
+        linear-gradient(#000, #000) 100% 0 / 10px 100% no-repeat,
+        var(--rows-fade);
+}
+.viewport .tabbed-list [data-stands] {
+    position: absolute;
+    top: var(--stands-top);
+    z-index: 4;
+    box-sizing: border-box;
+    width: var(--stands-width);
+    opacity: var(--stands-shows);
+}
+/* A row holds what lies over it (a name only screen readers get): loose, it would stay behind when the rows scroll, and
+   the page around the list would scroll to it. */
+.tabbed-list__body .account-row:not(.account-row--head) {
+    position: relative;
+}
+
 /* A newly opened tab's rows rise into place. */
 .tabbed-list__body[data-switched] {
     animation: tabbed-list-in 240ms var(--ease-soft);
@@ -562,7 +608,7 @@
     }
 }
 
-/* A table's column names: one quiet line at the top of the list, with a ground only while rows run under it. */
+/* A table's column names: one quiet line at the top of the list, which stays there while it scrolls. */
 .account-row--head,
 .account-row--head:hover {
     min-height: 36px;
@@ -571,9 +617,6 @@
     border-radius: 0;
     background: transparent;
     color: var(--c-text-muted);
-}
-[data-scrolled] .account-row--head {
-    background: var(--c-void);
 }
 
 /*
@@ -641,12 +684,6 @@
 /* The column keeps its width, so a longer number scrolls inside it and the + stays in reach. */
 .viewport .value-cells .number-input-wrapper input {
     min-width: 0;
-}
-.value-head,
-.value-head:hover {
-    position: sticky;
-    top: 0;
-    z-index: 3;
 }
 .value-head__label {
     font-size: 0.8125rem;
