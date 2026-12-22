@@ -28,9 +28,12 @@ const FILLER = new Set(
 const ACTIONS = new Set(
     (
         "add all any anything buy change cheat cheats edit enable every free infinite inf instant max maximum more " +
-        "new no not option remove set setting show showing turn unlimited unlock use wipe without working"
+        "new no option remove set setting show turn unlimited unlock use wipe without"
     ).split(" ")
 );
+
+// What is wrong with it ("pets not showing"); on their own they are what's looked for ("cheats not working").
+const TROUBLE = new Set(["not", "showing", "working"]);
 
 // Maps: "constructor" typed is a word like any other.
 const SPELLED = new Map(Object.entries(SPELLINGS));
@@ -292,7 +295,9 @@ export const searchMenu = (entries, query, only = null) => {
     const index = indexOf(entries);
     const telling = all.filter((word) => !FILLER.has(word));
     const typed = telling.length ? telling : all;
-    const named = typed.filter((word) => !ACTIONS.has(word));
+    const things = typed.filter((word) => !ACTIONS.has(word));
+    const thing = things.filter((word) => !TROUBLE.has(word));
+    const named = thing.length ? thing : things;
     const needed = named.length ? named : typed;
     const meant = needed.length > 1 ? needed.map((word) => BESIDE.get(word) ?? word) : needed;
     const extra = named.length ? typed.filter((word) => ACTIONS.has(word)) : [];

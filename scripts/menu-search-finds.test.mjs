@@ -54,6 +54,12 @@ test("pets are World 1's, and World 4's are mobs, still found by their old name 
     assert.equal(listed("breeding")[0], "World 4 › Breeding");
 });
 
+test("what is wrong with a thing doesn't hide it, and on its own finds Support", () => {
+    assert.equal(listed("stamps not working")[0], listed("stamps")[0]);
+    for (const type of ["not working", "cheats not working", "a cheat is not working"])
+        assert.equal(listed(type)[0], "Support", type);
+});
+
 test("exp is more of it before the reset of a broken one", () => {
     for (const type of ["xp", "exp"])
         assert.deepEqual(

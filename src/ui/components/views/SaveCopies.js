@@ -77,6 +77,7 @@ const KEY_NAMES = {
     MoneyBANK: "Money bank",
     Ninja: "Sneaking",
     OptionsListAccount: "Account options",
+    Pets: "Mobs",
     PetsStored: "Stored mobs",
     PlayerDATABASE: "Other characters",
     PostOfficeInfo: "Post Office",
