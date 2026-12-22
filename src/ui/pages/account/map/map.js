@@ -414,7 +414,7 @@ const MapTab = () => {
         });
     };
 
-    // Beside its point, on the side with more room, never over it. On a phone it takes the end of the map its point isn't at.
+    // Beside its point, on the right if there's room, never over it. On a phone it takes the end of the map its point isn't at.
     const put = () => {
         if (!card) return;
         const s = scale.val;
@@ -438,20 +438,24 @@ const MapTab = () => {
         const at = { x: stage.offsetLeft + x * s, y: stage.offsetTop + y * s };
         const gap = 17 * s;
         const { offsetWidth: width, offsetHeight: height } = card;
-        const top = Math.max(first, Math.min(high - height - 24, at.y - height / 2));
-        const right = at.x + gap;
-        const left = at.x - gap - width;
-        // On the right, unless that hides more of the way still to open than the left would.
-        const hides = (from) =>
-            waysOf(place).filter((id) => {
-                if (!ids.val.includes(id)) return false;
-                const middle = middleOf(places.get(id).val);
-                const dx = stage.offsetLeft + middle.x * s - from;
-                const dy = stage.offsetTop + middle.y * s - top;
+        const within = (top) => Math.max(first, Math.min(high - height - 24, top));
+        const sides = [at.x + gap, at.x - gap - width].filter((left) => left > 24 && left + width < wide - 24);
+        const [middle, below, above] = [at.y - height / 2, at.y + gap, at.y - gap - height].map(within);
+        const way = waysOf(place)
+            .filter((id) => ids.val.includes(id))
+            .map((id) => middleOf(places.get(id).val));
+        const hides = ([left, top]) =>
+            way.filter((spot) => {
+                const dx = stage.offsetLeft + spot.x * s - left;
+                const dy = stage.offsetTop + spot.y * s - top;
                 return dx > -20 && dx < width + 20 && dy > -20 && dy < height + 20;
             }).length;
-        const onRight = right + width < wide - 24 && (left < 24 || hides(right) <= hides(left));
-        card.style.left = `${Math.round(onRight ? right : left)}px`;
+        // The first of those that hides the fewest places still locked on the way.
+        const spots = sides.length
+            ? [middle, below, above].flatMap((top) => sides.map((left) => [left, top]))
+            : [[Math.max(24, Math.min(wide - width - 24, at.x - width / 2)), below > at.y ? below : above]];
+        const [left, top] = spots.reduce((best, spot) => (hides(spot) < hides(best) ? spot : best));
+        card.style.left = `${Math.round(left)}px`;
         card.style.top = `${Math.round(top)}px`;
     };
 
