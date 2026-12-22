@@ -17,6 +17,7 @@
  */
 
 import van from "../vendor/van-1.6.0.js";
+import { tabRequest } from "./pageRegistry.js";
 
 // The rows the search leaves on the open page, or null while it isn't searching. Set only when it changes, so a tray
 // line that redraws (and wakes the search) doesn't set it again.
@@ -50,7 +51,11 @@ export const findPart = (pageId, part) => {
     const shown = found.find((el) => el.offsetParent);
     if (shown) return shown.closest(`${ROW}, button`) ?? shown;
     const hidden = found[0]?.closest(".account-page-pane--hidden");
-    if (hidden) document.getElementById(hidden.getAttribute("aria-labelledby"))?.click();
+    if (hidden) {
+        // The page's own tabs and pickers (Caverns) follow a request; a list inside it has only its tab to click.
+        tabRequest.val = { page: pageId, tab: hidden.dataset.tab };
+        document.getElementById(hidden.getAttribute("aria-labelledby"))?.click();
+    }
     return null;
 };
 

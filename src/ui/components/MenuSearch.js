@@ -108,6 +108,10 @@ export const MenuSearch = () => {
             .catch(() => {})
             .finally(() => (optionsLoading = null));
     };
+    van.derive(() => {
+        const list = entries.val;
+        if (open.rawVal) setTimeout(() => primeSearch(list));
+    });
     // The open page (null off the pages), whose rows the bar filters. The Cheats area and Account Options are searched
     // like a page.
     const openPage = van.derive(
@@ -212,20 +216,17 @@ export const MenuSearch = () => {
     // refreshes the results and the "more" count.
     let menuCache = new Map();
     let cachedFor = [];
-    // This page's cheat settings, looked up once per page instead of on every search.
-    let settingsHereAll = [];
     const menuMatches = (q) => {
         const list = entries.val;
         const page = openPage.val;
         if (cachedFor[0] !== list || cachedFor[1] !== page) {
             cachedFor = [list, page];
             menuCache = new Map();
-            settingsHereAll = list.filter((e) => e.kind === "Setting" && isHere(e));
         }
         if (!menuCache.has(q)) {
             const all = searchMenu(list, q);
             const parts = all.filter(isHere);
-            const settingsHere = searchMenu(settingsHereAll, q).filter(
+            const settingsHere = searchMenu(list, q, (e) => e.kind === "Setting" && isHere(e)).filter(
                 (hit) => !parts.some((p) => p.target?.setting && p.target.setting === hit.target.setting)
             );
             // A part of the page by its page's name; a cheat of its panel by the panel's own name.
@@ -427,10 +428,11 @@ export const MenuSearch = () => {
         onfocus: () => {
             open.val = true;
             pageSearch.prime();
-            primeSearch(entries.val);
             // The list loads at start; if that failed, opening search tries again (a loaded list isn't reloaded).
             if (!store.data.cheats.length) store.loadCheats();
             loadOptionNames();
+            // Still loading: they are read ahead when they land (below), not twice.
+            if (!optionsLoading) primeSearch(entries.val);
         },
         onblur: close,
         onkeydown: (e) => {

@@ -172,7 +172,7 @@ test("a page cheat's setting picked from search is shown and focused in the draw
         classList: { add() {}, remove() {} },
         addEventListener() {},
         matches: () => false,
-        querySelectorAll: () => [{ offsetParent: {}, focus: () => (focused = true) }],
+        querySelectorAll: () => [{ offsetParent: {}, focus: () => (focused = true), addEventListener() {} }],
     };
     const realQuery = globalThis.document.querySelector;
     globalThis.document.querySelector = (selector) =>

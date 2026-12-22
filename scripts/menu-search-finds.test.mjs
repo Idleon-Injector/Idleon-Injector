@@ -11,6 +11,7 @@ const { searchMenu } = await importRepo("src/ui/menu/menuModel.js");
 const { entryKey } = await importRepo("src/ui/menu/menuSearch.js");
 const { PLAYER_WORDS } = await importRepo("src/ui/menu/playerWords.js");
 const { findPart } = await importRepo("src/ui/menu/pageSearch.js");
+const { tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
 const entries = await wholeMenu();
 const listed = (query) => shown(searchMenu(entries, query)).map(nameOf);
 
@@ -77,6 +78,23 @@ test("odd input finds nothing or something, and never throws", () => {
     for (const letter of "abcdefghijklmnopqrstuvwxyz") assert.ok(searchMenu(entries, letter).length <= 8, letter);
 });
 
+test("a command typed out in full comes first, small words included", () => {
+    for (const command of ["bags on", "chests on", "bags off"]) assert.equal(listed(command)[0], command);
+});
+
+test("an item code or a setting's key is found in lower case too", () => {
+    const [code] = Object.keys(finds.items).filter((item) => /[a-z][A-Z]/.test(item));
+    assert.ok(listed(code.toLowerCase()).includes(`drop ${code}`), code);
+    assert.ok(listed(`drop ${code.toLowerCase()}`).includes(`drop ${code}`), code);
+    assert.equal(listed("webuionnetwork")[0], "injectorConfig.webUiOnNetwork");
+});
+
+test("a search of one page's settings takes a word of the menu as it is, not as a typo", () => {
+    const boats = (entry) => entry.kind === "Setting" && entry.target.setting.startsWith("cheatConfig.w5.sailing.");
+    assert.deepEqual(searchMenu(entries, "gaming", boats), []);
+    assert.ok(searchMenu(entries, "chests", boats).length);
+});
+
 test("a key stays quick with the whole menu to search", () => {
     const keys = finds.asked.flatMap(({ type }) => [...type].map((_, i) => type.slice(0, i + 1)));
     searchMenu(entries, "a");
@@ -95,7 +113,7 @@ test("a found part is its row on the open page, its tab opened first, and nothin
         offsetParent: on ? {} : null,
         closest: (what) => closest[what.includes("pane--hidden") ? "pane" : "row"] ?? null,
     });
-    const hiddenPane = { getAttribute: () => "tab-2" };
+    const hiddenPane = { getAttribute: () => "tab-2", dataset: { tab: "well" } };
     const pane = {
         offsetParent: {},
         querySelectorAll: () => [
@@ -115,6 +133,7 @@ test("a found part is its row on the open page, its tab opened first, and nothin
     assert.deepEqual(clicked, []);
     assert.equal(findPart("account.bubba", "Kill (count)"), null);
     assert.deepEqual(clicked, ["tab-2"]);
+    assert.deepEqual(tabRequest.val, { page: "account.bubba", tab: "well" });
     pane.offsetParent = null;
     assert.equal(findPart("account.bubba", "Free levels"), null);
 });

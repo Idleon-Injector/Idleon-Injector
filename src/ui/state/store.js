@@ -456,9 +456,11 @@ const store = {
         appState.menuOpens++;
         // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
         tabRequest.val = target.tab ? { page: target.page, tab: target.tab } : null;
-        if (target.part) revealFound(() => findPart(target.page, target.part));
+        if (target.part) revealFound(() => findPart(target.page, target.part), Boolean(target.focus));
         if (target.view) {
             appState.activeTab = VIEWS[target.view].id;
+            // Settings still showing one cheat's rows only would hide what was picked.
+            if (target.view === "CONFIG" && target.tab) CheatService.clearForcedConfigPath();
             if (target.cheat) {
                 const setting = target.setting || "";
                 const focus = Boolean(target.focus);

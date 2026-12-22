@@ -113,6 +113,8 @@ const NAME = 1;
 const ALSO = 0.95;
 const PLACE = 0.6;
 const ABOUT = 0.5;
+// A name typed out in full comes first, whatever its rank.
+const WHOLE = 200;
 
 // Commands that list the same items again; "drop" is the one people mean.
 const REPEATS = /^(nomore|multiplestacks|gga|ggk|eggk|bags|chests|search|list) /;
@@ -173,6 +175,9 @@ const buildIndex = (entries) => {
                     put(word, weight);
                     if (!itemLike) known.add(word);
                 }
+                // "equipmenthats7" finds EquipmentHats7.
+                for (const code of text.split(/[^A-Za-z0-9]+/))
+                    if (/[a-z][A-Z]/.test(code)) put(code.toLowerCase(), weight);
                 // "deathnote" finds "Death Note".
                 if (!isValue && words.length > 1 && words.length < 4) put(words.join(""), weight * 0.97);
             }
@@ -276,8 +281,9 @@ const matchedWord = (entry, own, typed) => {
  * Search the menu: every entry that has all the typed words, best first, at most MAX_RESULTS, each with its `score` and
  * the word it `matched` by when that isn't in its name. A page, tab or cheat of that name comes first, then the ones
  * known by it, then the ones it only describes. Nothing found is an empty list, never the nearest unrelated rows.
+ * `only` keeps the entries it says yes to; what counts as a typo is still judged by the whole menu's words.
  */
-export const searchMenu = (entries, query) => {
+export const searchMenu = (entries, query, only = null) => {
     const all = wordsOf(query);
     if (!all.length) return [];
     const index = indexOf(entries);
@@ -320,6 +326,7 @@ export const searchMenu = (entries, query) => {
     const hits = [];
     for (const [at, score] of scores) {
         const entry = entries[at];
+        if (only && !only(entry)) continue;
         const own = index.names[at];
         // One letter starts thousands of item names: the pages and cheats it starts come first anyway.
         if (entry.target.fill && needed.join("").length < 2) continue;
@@ -335,6 +342,9 @@ export const searchMenu = (entries, query) => {
             bonus = Math.max(bonus, nameBonus(own, typed) * 1.4);
             for (const extraHits of extras) helped += 12 * (extraHits.get(at) ?? 0);
         }
+        // "bags on": the small word is part of the name.
+        if (all.length > typed.length && own.some(({ joined, weight }) => weight === NAME && joined === all.join(" ")))
+            bonus = WHOLE;
         hits.push({ at, entry, score: 100 * score + bonus + helped + rankOf(entry) });
     }
     // Of two with the same score a page comes before a tab on another page (Automation's Overview, Menagerie's).
