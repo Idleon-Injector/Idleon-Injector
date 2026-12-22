@@ -34,6 +34,8 @@ export const ClampedLevelRow = ({
     renderExtraActions = null,
     unset = null,
     inputProps = {},
+    more = true,
+    failure = null,
 }) => {
     const clamp = (value, fallback = null, { strict = false } = {}) => {
         const minValue = toBound(resolveValue(min), 0);
@@ -102,6 +104,8 @@ export const ClampedLevelRow = ({
         renderExtraActions,
         unset,
         inputProps,
+        more,
+        failure,
         // A line its list's Set all acts on; a level that lives in one place saves with the others in one write.
         setAll: { min, path: typeof write === "function" ? null : writePath },
     });

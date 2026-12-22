@@ -152,6 +152,9 @@ let listCount = 0;
  *   ("Cavern") in place of the tabs; while the top bar searches, each part says how many of its rows match
  * @param {{val: string}} [opts.activeId] the open tab's id, when the page shows something of it outside the list (the
  *   stats beside its title)
+ * @param {(tab: object) => *} [opts.renderLabel] what a tab's button shows, when it is more than its word (the Sushi
+ *   Station's pictures over theirs)
+ * @param {string} [opts.className]
  * @param {object} [opts.setAll] the open tab's Set all on its rows (see withSetAll): SetAllTool's options, `word` at
  *   least; the tray then shows on a tab whose rows need it, and says what it acts on unless `toolsLabel` does
  * @returns {HTMLElement}
@@ -266,6 +269,8 @@ export const TabbedList = ({
     pick = null,
     page = null,
     setAll = null,
+    renderLabel,
+    className = "",
 }) => {
     const activeId = sharedId ?? van.state(tabs[0].id);
     activeId.val = pickedTabs.get(name) ?? activeId.val;
@@ -300,6 +305,7 @@ export const TabbedList = ({
         navClass: "tabbed-list__tabs",
         buttonClass: "tabbed-list__tab",
         label: name,
+        renderLabel,
         getButtonProps: (tab) => ({ id: tabId(tab), "aria-controls": paneId(tab) }),
     });
     if (wrap) nav.classList.add("tabbed-list__tabs--wrap");
@@ -362,7 +368,7 @@ export const TabbedList = ({
     });
 
     return div(
-        { class: () => joinClasses("tabbed-list", showsTools() && "has-tools") },
+        { class: () => joinClasses("tabbed-list", showsTools() && "has-tools", className) },
         div({ class: "tabbed-list__head" }, picker ?? nav, tray?.node),
         body
     );

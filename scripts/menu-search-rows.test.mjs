@@ -200,6 +200,29 @@ test("a live value written in a row re-reads that row only; a row added re-reads
     await type("", settle);
 });
 
+// Review of #632: "salt" lit the Salt beside the Sushi Station's slots, and the slots said "Nothing here matches".
+test("a row found beside the lists keeps them from saying nothing matches", async (t) => {
+    const notes = [];
+    const list = fakeNode({
+        contains: (node) => rows.indexOf(node) < 2,
+        append: (note) => notes.push(note.textContent),
+    });
+    const all = pane.querySelectorAll;
+    pane.querySelectorAll = (selector) => (selector.startsWith(".tabbed-list__body >") ? [list] : all(selector));
+    t.after(() => (pane.querySelectorAll = all));
+    store.app.activeTab = VIEWS.ACCOUNT_OPTIONS.id;
+    await settle();
+    store.app.activeTab = VIEWS.CHEATS.id;
+    await settle();
+    await onlyThisPage(true);
+    await type("golden", settle);
+    assert.deepEqual(matching(), ["Golden Egg"]);
+    assert.deepEqual(notes, []);
+    await type("sushi", settle);
+    assert.deepEqual(notes, ['Nothing here matches "sushi".'], "nothing at all is still said");
+    await type("", settle);
+});
+
 test("a setting picked on its page opens in that page's Cheats panel", () => {
     store.openMenu({
         world: 5,

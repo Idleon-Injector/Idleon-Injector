@@ -71,6 +71,34 @@
 .item-slot.is-open .item-slot__glyph {
     color: var(--c-accent);
 }
+/* Slots that stand on the page itself (3D Printer, Chips): a ground only while pointed at or open, a dot where one is
+   empty. */
+.bare-slots .item-slot:not(:hover):not(.is-open),
+.bare-slots .item-slot.is-closed:not(.is-open) {
+    background: none;
+}
+.bare-slots .item-slot:not(.is-filled):not(.is-closed)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+    border-radius: 50%;
+    background: var(--c-border-strong);
+    transition: opacity var(--dur-hover) var(--ease-soft);
+}
+.bare-slots .item-slot:hover::before,
+.bare-slots .item-slot:focus-visible::before,
+.bare-slots .item-slot.is-open::before {
+    opacity: 0;
+}
+/* While the page's search runs, a place it leaves out stays, dimmed, so the others keep theirs. */
+.bare-slots .item-slot[data-search-miss] {
+    display: block !important;
+    opacity: 0.18;
+}
 /* The amount over the picture's corner, outlined as the game writes it. */
 .item-slot__amount {
     position: absolute;

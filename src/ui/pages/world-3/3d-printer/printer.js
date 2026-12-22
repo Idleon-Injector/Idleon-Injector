@@ -25,7 +25,13 @@ import { SaveState, saveStateClass, useAutoSave } from "../../../components/view
 import { clickAgain } from "../../../components/inPlace.js";
 import { hideTooltip, withTooltip } from "../../../components/Tooltip.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ItemPicture, ItemSlot, ListPicture } from "../../../components/views/account/components/ItemSlot.js";
+import {
+    ItemPicture,
+    ItemSlot,
+    ListPicture,
+    scrollerOf,
+    widthOf,
+} from "../../../components/views/account/components/ItemSlot.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 
 const { div, span } = van.tags;
@@ -54,13 +60,6 @@ const FITS = [
     { fit: "fold", from: 540, sample: { box: 44, size: 31, most: 40 }, print: { box: 52, size: 40, most: 50 } },
     { fit: "phone", from: 0, sample: { box: 52, size: 34, most: 44 }, print: { box: 60, size: 46, most: 58 } },
 ];
-
-// The box that scrolls the list: its own, or the page's on a small window.
-const scrollerOf = (node) => {
-    for (let at = node.parentElement; at; at = at.parentElement)
-        if (at.scrollHeight > at.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
-    return null;
-};
 
 /**
  * Every character's 3D Printer at once, each on a line as the game's printer screen shows it: five samples, what's
@@ -631,7 +630,7 @@ const PrinterTab = () => {
         });
         const slots = PARTS.map(({ key, kind, slots: places }) =>
             div(
-                { class: `printer-slots printer-slots--${kind}`, "data-part": key },
+                { class: `bare-slots printer-slots printer-slots--${kind}`, "data-part": key },
                 ...places.map((slot) => Slot(rows.get(`${character}:${kind}:${slot}`), name, holder))
             )
         );
@@ -705,7 +704,7 @@ const PrinterTab = () => {
     list.insertBefore(ColumnNames(), list.firstChild);
     new ResizeObserver(([{ contentRect }]) => {
         if (!contentRect.width) return;
-        fit.val = FITS.find(({ from }) => contentRect.width >= from);
+        fit.val = FITS.find(({ from }) => widthOf(people) >= from);
         list.style.setProperty("--people", `${contentRect.width}px`);
     }).observe(people);
     return PersistentAccountListPage({

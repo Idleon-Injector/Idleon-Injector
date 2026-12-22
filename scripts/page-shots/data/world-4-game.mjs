@@ -97,7 +97,7 @@ export const MEALS = [
     ],
 ];
 
-export const CHIPS = [
+const CHIP_TEXTS = [
     ["Grounded_Nanochip", "+{%_Total_Defence", "Boosts_total_defence"],
     ["Grounded_Motherboard", "+{%_Move_Speed_if_total_is_less_than_170%", "Boosts_total_movement_speed"],
     ["Grounded_Software", "+{%_Total_Accuracy", "Boosts_total_accuracy"],
@@ -161,6 +161,13 @@ export const CHIPS = [
         "Bolsters_an_equipped_card",
     ],
 ];
+
+// The rest of a chip as the page reads it: [9] "1" for one a character can only have once, [11] its bonus's number.
+const CHIP_NUMBERS = [10, 30, 10, 60, 20, 30, 12, 15, 15, 75, 10, 20, 10, 250, 15, 1, 1, 1, 1, 25, 1, 1];
+const ONCE = new Set([4, 7, 8, 9, 15, 16, 17, 18, 19, 20, 21]);
+export const CHIPS = CHIP_TEXTS.map((texts, i) =>
+    Object.assign([...texts], { 9: ONCE.has(i) ? "1" : "0", 11: String(CHIP_NUMBERS[i]) })
+);
 
 export const JEWELS = [
     [

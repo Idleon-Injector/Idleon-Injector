@@ -825,8 +825,15 @@ const WORLDS = [
     ["world-7/spelunking/1-caves.js", [[null, { cave: 115 }, "Sedimeadow", "cave:Door1"]]],
     ["world-7/spelunking/2-shop.js", [[null, { cave: 68 }, "Discovering the POW", "cave:ShopUpg1"]]],
     ["world-7/spelunking/3-lore.js", [[null, { cave: 7 }]]],
-    ["world-7/sushi-station/1-general.js", [[null, { sushi: 67 }, "Chromatic Nigiri", "sushi:63"]]],
-    ["world-7/sushi-station/3-shop.js", [[null, { sushi: 46 }, "Faster Fuel generation", "sushi:Upg8"]]],
+    [
+        "world-7/sushi-station/sushi.js",
+        [
+            ["Station", { sushi: 81 }],
+            ["Upgrades", { sushi: 46 }, "Faster Fuel generation", "sushi:Upg8"],
+            // Every sushi's picture is there already: the slots use them too.
+            ["Collection", {}],
+        ],
+    ],
 ];
 
 for (const [file, tabs] of WORLDS) {
@@ -855,9 +862,9 @@ for (const [file, tabs] of WORLDS) {
             if (name) await until(() => isDrawn(rowNamed(root, name)), `${name}'s picture`);
             if (name) assert.equal(drawn(rowNamed(root, name)), `painted:${picture}`);
         }
-        // With every tab opened, no row is left with an empty box, but Sushi's Fuel and Bucks: they have none.
+        // With every tab opened, no row is left with an empty box.
         const empty = allRowsOf(root).filter((row) => shows(row) && !drawn(row).startsWith("painted:"));
-        assert.ok(empty.length <= (file.includes("1-general") ? 2 : 0), empty.map(text).join());
+        assert.deepEqual(empty.map(text), []);
     });
 
     test(`${file}: without pictures from the game no row shows a box`, async () => {
@@ -884,6 +891,8 @@ test("Caverns and Villagers opened on a tab without pictures: the next tab has i
         // The page is built again on the tab it was left on.
         const before = (await importRepo(`src/ui/pages/${file}`)).default.component();
         await until(() => allRowsOf(before).length > 0, "the rows");
+        // Its own pictures asked for first, so they don't count as the next page's.
+        await new Promise((resolve) => setTimeout(resolve, 20));
         click(button(before, tab));
         art.clear();
         const asked = askGame({});

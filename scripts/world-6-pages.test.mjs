@@ -194,6 +194,21 @@ test("names keep the game's Roman numerals and short words; a bonus loses its nu
         bonusText("Raise_the_max_LV_of_Kunai_found_to_+{,_also_increases_rarity_of_Kunai_found."),
         "Raise the max LV of Kunai found, also increases rarity of Kunai found"
     );
+    // A number half written before its place goes whole ("gives 1.x more" was left of it).
+    assert.equal(bonusText("Your_weapon_gives_1.{x_more_Weapon_Power."), "Your weapon gives more Weapon Power");
+    assert.equal(bonusText("All_players_deal_1.}x_more_damage._A_joke."), "All players deal more damage");
+    assert.equal(
+        bonusText("boosts_adjacent_cell_SPD_by_+0.{x_more_than_before"),
+        "Boosts adjacent cell SPD more than before"
+    );
+    // With the number the game writes there, it is the game's own sentence.
+    assert.equal(
+        bonusText("Your_weapon_gives_1.{x_more_Weapon_Power._A_joke.", "25"),
+        "Your weapon gives 1.25x more Weapon Power"
+    );
+    assert.equal(bonusText("All_players_deal_1.}x_more_damage.", 5), "All players deal 1.5x more damage");
+    assert.equal(bonusText("+{%_Total_Defence", 10), "+10% Total Defence");
+    assert.equal(bonusText("Doubles_all_bonuses.", "1"), "Doubles all bonuses");
 });
 
 // ---- Farming -----------------------------------------------------------------------------------------------------

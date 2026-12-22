@@ -293,10 +293,6 @@ export const PAGE_PARTS = {
         ["Fire", ""],
         ["Luck", ""],
     ],
-    "w4.lab.chips": [
-        ["Slots", ""],
-        ["Owned", ""],
-    ],
     "w4.rift": [["Rift levels completed", ""]],
     "w5.divinity": [
         ["Gods unlocked", ""],
@@ -423,19 +419,13 @@ export const PAGE_PARTS = {
         ["Grand discoveries", ""],
         ["Records", ""],
     ],
-    "w7.sushistation.general": [
+    "w7.sushistation": [
+        ["Bucks", ""],
+        ["Salt", ""],
+        ["Pepper", ""],
+        ["Saffron", ""],
         ["Fuel", ""],
-        ["Money", ""],
-        ["Salt Shaker", ""],
-        ["Pepper Shaker", ""],
-        ["Saffron Shaker", ""],
-        ["State", ""],
-        ["Knowledge XP", ""],
-        ["Resources", ""],
-        ["Knowledge", ""],
     ],
-    "w7.sushistation.station": [["Tier", ""]],
-    "w7.sushistation.tools": [["Add Knowledge XP", ""]],
     "w7.zenithmarket": [
         ["Zenith Clusters", ""],
         ["Currency", ""],
