@@ -768,7 +768,7 @@
     },
     "126": {
         "name": "Giants Eye Shiny Bonus",
-        "description": "Bonus % to shiny pet breeding chance from the Giants Eye artifact. Grows each day; resets to 0 when you breed a shiny.",
+        "description": "Bonus % to shiny Mob breeding chance from the Giants Eye artifact. Grows each day; resets to 0 when you breed a shiny.",
         "type": "number",
         "verified": true
     },

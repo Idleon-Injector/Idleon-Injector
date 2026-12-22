@@ -1,5 +1,5 @@
 // A page's title shows its system's drawing, the one beside its entry in the sidebar, whatever the page is called:
-// Breeding's Pets shows Breeding's, not World 1 Pets', and Alchemy's Bubbles shows Alchemy's.
+// Breeding's Mobs shows Breeding's, not World 1 Pets', and Alchemy's Bubbles shows Alchemy's.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi } from "./known-bugs/index.mjs";

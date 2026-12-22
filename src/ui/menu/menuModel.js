@@ -310,7 +310,7 @@ export const definePage = (page) => {
 
 /**
  * The system of the page whose component is being built, else null. A page's title shows its system's drawing, like
- * its entry in the sidebar, so a system's other pages (Breeding's Pets, Alchemy's Bubbles) don't go by their own name.
+ * its entry in the sidebar, so a system's other pages (Breeding's Mobs, Alchemy's Bubbles) don't go by their own name.
  */
 export let buildingSystem = null;
 

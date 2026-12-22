@@ -30,6 +30,45 @@ test("a page or cheat searched by its own name comes first", () => {
         assert.equal(placeOf(searchMenu, entries, ask), 0, `"${ask.type}" got ${listed(ask.type).join("; ")}`);
 });
 
+test("pets are World 1's, and World 4's are mobs, still found by their old name next to another word", () => {
+    for (const type of ["pets", "pet", "pets not showing", "companion", "companions"]) {
+        assert.equal(listed(type)[0], "World 1 › Pets", type);
+        assert.ok(
+            !listed(type)
+                .slice(0, 5)
+                .some((name) => /^(World 4 |w4 |cheatConfig.w4.)/.test(name)),
+            type
+        );
+    }
+    for (const [type, page] of Object.entries({
+        mobs: "Mobs",
+        "breeding pets": "Mobs",
+        "shiny pets": "Mobs",
+        "shiny mobs": "Mobs",
+        "pet arena": "Arena",
+        "mob arena": "Arena",
+        "pet eggs": "Eggs",
+        "mob eggs": "Eggs",
+    }))
+        assert.equal(listed(type)[0], `World 4 › Breeding › ${page}`, type);
+    assert.equal(listed("breeding")[0], "World 4 › Breeding");
+});
+
+test("what is wrong with a thing doesn't hide it, and on its own finds Support", () => {
+    assert.equal(listed("stamps not working")[0], listed("stamps")[0]);
+    for (const type of ["not working", "cheats not working", "a cheat is not working"])
+        assert.equal(listed(type)[0], "Support", type);
+});
+
+test("exp is more of it before the reset of a broken one", () => {
+    for (const type of ["xp", "exp"])
+        assert.deepEqual(
+            listed(type).slice(0, 4),
+            ["Account › Player › Levels", "multiply classexp", "multiply skillexp", "wipe exp"],
+            type
+        );
+});
+
 test("what the injector doesn't have finds nothing, not the nearest rows", () => {
     for (const type of finds.nothing) assert.deepEqual(listed(type), [], type);
 });
