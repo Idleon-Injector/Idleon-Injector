@@ -270,15 +270,85 @@
     width: 5.5rem;
     min-width: 0;
 }
-.sushi-shakers .save-state {
-    position: absolute;
-    top: 8px;
-    right: 8px;
+/* How its save went stands where the line under its name does, which steps aside meanwhile. */
+.viewport .sushi-resource {
+    position: relative;
 }
-/* Its words need more than a shaker's own width: they lie over the picture's line, from its right end. */
-.sushi-shakers .save-state__label {
-    right: 0;
+.viewport .sushi-resource .save-state {
+    --save-state-bg: transparent !important;
+    position: absolute;
+    top: 30px;
+    left: calc(var(--row-pad) + 50px);
     z-index: 1;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 2px;
+    width: 88px;
+    height: 18px;
+    transform: none;
+    pointer-events: none;
+}
+.viewport .sushi-shakers .sushi-resource .save-state {
+    top: auto;
+    right: 0;
+    bottom: 42px;
+    left: 0;
+    justify-content: center;
+    width: auto;
+}
+.viewport .sushi-resource .save-state .save-state__undo {
+    position: relative;
+    top: auto;
+    right: auto;
+    height: 18px;
+    min-height: 0;
+    padding: 0 4px;
+    font-size: 0.75rem;
+    transform: none;
+    pointer-events: auto;
+}
+.sushi-resource .save-state .save-state__undo::after {
+    content: "";
+    position: absolute;
+    top: -12px;
+    right: -14px;
+    bottom: -4px;
+    left: -4px;
+}
+.viewport .sushi-resource .save-state .save-state__label {
+    top: 1px;
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    font-size: 0.75rem;
+    line-height: 1.1;
+    text-align: left;
+    transform: none;
+}
+/* Centred over the number: a reason of two lines takes the name's line too. */
+.viewport .sushi-shakers .sushi-resource .save-state .save-state__label {
+    top: auto;
+    bottom: 1px;
+    justify-content: center;
+    text-align: center;
+}
+.sushi-resource.is-undo-offered .account-row__sub-label,
+.sushi-resource.is-save-failed .account-row__sub-label {
+    visibility: hidden;
+}
+.sushi-shakers .is-save-failed .account-row__name,
+.account-list:not([data-fit="wide"]) .sushi-resource.is-save-failed .account-row__name {
+    visibility: hidden;
+}
+.sushi-resource.is-saving .account-row__sub-label {
+    animation: save-state-hide 0.3s steps(1, end) forwards;
+}
+.viewport .sushi-resource.is-save-failed .save-state__mark {
+    display: none;
 }
 
 /* ---- The card: what is pressed, under the side; its controls all show, as opening it asked for them. ---- */
@@ -343,9 +413,31 @@
 }
 .sushi-card .save-state {
     --save-state-bg: var(--c-panel) !important;
+}
+/* How a save went stands at the end of the first word's line (Tier, State). */
+.viewport .sushi-card .account-row .account-row__controls {
+    position: relative;
+}
+.viewport .sushi-card .account-row .account-row__controls > .save-state {
     position: absolute;
-    top: 0;
+    top: auto;
     right: 0;
+    bottom: calc(100% + 6px);
+    margin: 0;
+    transform: none;
+}
+.viewport .sushi-card .account-row.value-row .account-row__controls > .save-state {
+    top: 3px;
+    bottom: auto;
+}
+.viewport .sushi-card .account-row .save-state .save-state__undo {
+    height: 22px;
+    min-height: 0;
+    padding: 0 6px;
+}
+.sushi-card .account-row > .account-row__badge {
+    visibility: visible !important;
+    animation: none !important;
 }
 /* A slot's card: the word over its number, then Max and Empty side by side. */
 .viewport .sushi-card .account-row__badge {
@@ -566,10 +658,19 @@
 .viewport .account-list:not([data-fit="wide"]) .sushi-resource .number-input-btn {
     display: none;
 }
-.account-list:not([data-fit="wide"]) .sushi-resource .save-state {
-    position: absolute;
-    top: 6px;
-    right: 4px;
+.viewport .account-list:not([data-fit="wide"]) .sushi-resource .save-state.save-state {
+    top: auto;
+    right: 0;
+    bottom: 44px;
+    left: 0;
+    justify-content: center;
+    width: auto;
+}
+.viewport .account-list:not([data-fit="wide"]) .sushi-resource .save-state .save-state__label.save-state__label {
+    top: auto;
+    bottom: 1px;
+    justify-content: center;
+    text-align: center;
 }
 
 [data-fit="strip"] .sushi-side {
@@ -605,9 +706,6 @@
 [data-fit="strip"] .sushi-card .account-row__controls {
     grid-column: 2;
 }
-[data-fit="strip"] .sushi-card .save-state {
-    right: 48px;
-}
 [data-fit="strip"] .sushi-card__head {
     padding-right: 0;
 }
@@ -638,8 +736,15 @@
 .viewport [data-fit="phone"] .sushi-resource .number-input-wrapper input {
     font-size: 0.8125rem;
 }
-[data-fit="phone"] .sushi-card .save-state {
-    right: 44px;
+/* Its line is the name's here. */
+.viewport .account-list[data-fit="phone"] .sushi-resource .save-state.save-state {
+    bottom: 52px;
+}
+[data-fit="phone"] .sushi-resource.is-undo-offered .account-row__name {
+    visibility: hidden;
+}
+[data-fit="phone"] .sushi-resource.is-undo-offered .save-state__mark {
+    display: none;
 }
 [data-fit="phone"] .sushi-board {
     justify-content: center;

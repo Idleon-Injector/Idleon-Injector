@@ -825,14 +825,16 @@ function SushiStation() {
 }
 
 // Its lines, for the menu's search.
-const lines = async () => [
-    ...linesOf(await readCList("Research[30]"), (_, index, name) => [
-        cleanName(name),
-        `Tier ${index + 1}`,
-        "collection",
-    ]),
-    ...upgradesOf(await readCList("SushiUPG"), []).map(({ name, bonus }) => [name, bonus, "upgrades"]),
-];
+const lines = async () => {
+    const [names, kinds, bonuses, definitions] = await Promise.all(
+        ["Research[30]", "Research[33]", "Research[34]", "SushiUPG"].map(readCList)
+    );
+    const bonusOf = (index) => bonusText(toIndexedArray(bonuses ?? [])[Number(toIndexedArray(kinds ?? [])[index])]);
+    return [
+        ...linesOf(names, (_, index, name) => [cleanName(name), bonusOf(index), "collection"]),
+        ...upgradesOf(definitions, []).map(({ name, bonus }) => [name, bonus, "upgrades"]),
+    ];
+};
 
 export default definePage({
     id: "w7.sushistation",
