@@ -56,7 +56,11 @@ const PLAY_SWITCHES = [
         "Keep playing Endless",
         "Autoplay goes on until the attempts run out: the next wave after a win, the same one after a loss",
     ],
-    ["summonPlayBleed", "Let Autoplay bleed first", "Enemies may hit your base down to 1 HP, so Seeing Red raises the damage"],
+    [
+        "summonPlayBleed",
+        "Let Autoplay bleed first",
+        "Enemies may hit your base down to 1 HP, so Seeing Red raises the damage",
+    ],
 ];
 const COLUMNS = automationColumns({ values: ["Level", "Next level"], save: true, stopAt: "Stop at level" });
 
