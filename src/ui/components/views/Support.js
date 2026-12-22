@@ -236,7 +236,7 @@ const SaveCheck = () => {
     };
 
     // Each opening reads the save again, and so does news of the check from elsewhere (the check at start, a report)
-    // while the page is open, so the list and the sidebar's mark agree.
+    // while the page is open, so the list is never an old one.
     van.derive(() => {
         void store.app.saveBroken;
         if (store.app.activeTab === VIEWS.SUPPORT.id) void read();
