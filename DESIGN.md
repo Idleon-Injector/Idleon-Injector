@@ -37,6 +37,26 @@ when the pointer or the keyboard is on its row.
 - **Colour means something:** lavender for on and where you are, red and amber for real failures and warnings, a name's own
   colour (a tier, a liquid). Waiting, connecting and "not there yet" are grey.
 
+## The console (decided 2026-12-22)
+
+The window the injector starts in, in the same black and greys as the menu (`src/modules/cli/board.js`).
+
+- **All black** `#0b0b0c`, with one grey block `#111113` along the top, edge to edge. No other colour field, no light, no
+  dots, no capitals, no times.
+- **Three groups in the block:** the injector with its version over Steam (or Browser), Game, Cheats and Menu; "Cheats on"
+  with the count and the commands; "Automations" with the count and the names the menu shows, split as Home splits
+  them. Both lists follow every change, wherever it was made. What doesn't fit is counted in the last place: "9 more".
+- **One word per part.** Waiting is dim, Starting, Connecting, Loading and Opening are muted, and Started, Connected,
+  Loaded and the address are white and bold. A menu turned off says Off, in the muted grey.
+- **Trouble is said twice:** a short word in its part's row, amber for a warning and red for a failure, and one line under
+  the block with the rest. A newer version gets a row of its own under the menu's.
+- **Lavender** only for the address and the `›` of the line being typed. The picked suggestion is a `#1e1e21` row with its
+  command white and bold.
+- **Small windows:** under 100 columns the automations go under the cheats, or away when the window is lower than 30 rows;
+  under 20 rows the block loses its empty rows. A name or description ends after a whole word, with "…".
+- **The stop screen** keeps the block without the lists: what happened, what to do, Enter and Esc, and the log file at the
+  bottom.
+
 ## Page standards
 
 Every page follows these, the same way. `test`: `npm test` renders every page on the shared look on the fake game and

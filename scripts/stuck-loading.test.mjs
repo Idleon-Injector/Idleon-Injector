@@ -276,6 +276,28 @@ test("a page load that comes while the menu still starts waits to hear if it did
     );
 });
 
+test("every load that got the cheats sends what is on to the console, with the menu off too", async (t) => {
+    const calls = [];
+    const { page, screen } = startWithoutCheats(t, {
+        mocks: {
+            "./modules/server/wsServer": {
+                connectGame: () => calls.push("game"),
+                broadcastCheatStates: async () => calls.push("states"),
+            },
+        },
+    });
+    await until(() => page.reloaded, "the injector's reload");
+    page.emit("load");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(calls, [], "a load without the cheats has nothing to tell");
+    page.cheats = true;
+    page.emit("load");
+    await until(() => screen.parts.includes("3 off"), "the menu's part");
+    page.emit("load"); // the game reloaded: the startup cheats are on again
+    await until(() => calls.length === 4, "the second load's states");
+    assert.deepEqual(calls, ["game", "states", "game", "states"]);
+});
+
 test("Try again keeps the game connected until the save copy being taken is stored, and waits for a settings save", async (t) => {
     const order = [];
     const step = (name) => async () => {

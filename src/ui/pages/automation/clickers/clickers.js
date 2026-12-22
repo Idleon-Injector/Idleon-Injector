@@ -3,7 +3,7 @@
  * clicker holds sits beside the title, and its Enable all and Disable all in the list's tray.
  *
  * Orion and Poppy use useClickerAutomation: which Orion upgrades "automation orion" buys with feathers, and which of
- * her own and the Tar Pit's upgrades "automation poppy" buys with fish and tartar fish.
+ * Poppy's and the Tar Pit's upgrades "automation poppy" buys with fish and tartar fish.
  *
  * Bubba: which Bubba upgrades the Bubba automation buys with meat, by the shared rule ("Save for it", saving %), each
  * up to its stop-at.

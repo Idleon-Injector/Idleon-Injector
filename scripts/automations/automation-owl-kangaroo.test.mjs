@@ -1,5 +1,5 @@
-// Automation (#92): Orion the owl, Poppy the kangaroo and her Tar Pit. "automation orion", "automation poppy" and
-// "automation tarpit" buy their switched-on upgrades every second through the owl menu's own buy event: cheapest
+// Automation (#92): Orion the owl, and Poppy the kangaroo with her Tar Pit. "automation orion" and "automation poppy"
+// buy their switched-on upgrades every second through the owl menu's own buy event: cheapest
 // first, "Save for it" with the saving %, up to each stop-at level, only unlocked rows (decided with Lumi on 2026-11-10
 // and 2026-11-11). With both Orion resets on, the one that brings the next megafeather sooner goes. With Poppy's menu
 // closed, her catches land as the open menu lands them, and her shiny catch plays at the menu's pace (2026-12-20).
@@ -106,10 +106,10 @@ const configure = (settings) =>
         automation: {
             orion: [],
             poppy: [],
-            tarpit: [],
+            poppyTarpit: [],
             orionSaving: 10,
             poppySaving: 10,
-            tarpitSaving: 10,
+            poppyTarpitSaving: 10,
             ...settings,
         },
     });
@@ -117,17 +117,17 @@ const entry = (key) => getAutomations().find(({ cheat: name }) => name === `auto
 const levels = (letter, count) => gga.OptionsListAccount.slice(LEVELS[letter], LEVELS[letter] + count);
 const on = (id, extra = {}) => ({ id: String(id), on: true, ...extra });
 
-test("the overview lists Orion, Poppy and the Tar Pit beside Shops", () => {
+test("the overview lists Orion and Poppy beside Shops, the Tar Pit as part of Poppy", () => {
     const listed = readComputed("automation", "list").value.map(({ cheat: name, label }) => [name, label]);
     for (const pair of [
         ["automation orion", "Orion"],
         ["automation poppy", "Poppy"],
-        ["automation tarpit", "Tar Pit"],
     ])
         assert.deepEqual(
             listed.find(([name]) => name === pair[0]),
             pair
         );
+    assert.ok(!listed.some(([name, label]) => /tar ?pit/i.test(name + label)));
 });
 
 test("Orion's preset saves for The Great Mega Reset and Feather Restart, both switched off", () => {
@@ -298,24 +298,82 @@ test("nothing buys outside a character's map", async () => {
     assert.deepEqual(events, [], "switched off, it buys nothing");
 });
 
-test("Poppy and the Tar Pit buy with her menu closed too", async () => {
+test("Poppy buys her own and the Tar Pit's upgrades with her menu closed too, and switched off it buys neither", async () => {
     setGame();
     Object.assign(gga.OptionsListAccount, { 267: 100, 280: 1000, 296: 100 });
-    configure({ poppy: [on(0, { stopAt: 2 })], tarpit: [on(1, { stopAt: 1 }), on(4)] });
+    configure({ poppy: [on(0, { stopAt: 2 })], poppyTarpit: [on(1, { stopAt: 1 }), on(4)] });
     await cheat("automation poppy", true);
-    await cheat("automation tarpit", true);
     mock.timers.tick(1000);
     // Tar Pit row 4 is past RooTarOwned (3), so only row 1 buys there.
     assert.deepEqual(events, ["b0", "b0", "h1"]);
     assert.deepEqual(levels("b", 1), [2]);
     assert.deepEqual(levels("h", 5), [0, 1, 0, 0, 0]);
-    assert.equal(entry("poppy").status, "Buying cheapest first; 2 levels bought since it started");
-    assert.deepEqual(didOf("w2.automation.poppy"), ["Bought Poppy 0 to 2"]);
-    assert.deepEqual(standsOf("w2.automation.poppy").picks, [{ what: "upgrade", on: 1, total: 12 }]);
-    assert.deepEqual(didOf("w2.automation.tarpit"), ["Bought Tar 1 to 1"]);
-    assert.deepEqual(standsOf("w2.automation.tarpit").picks, [{ what: "upgrade", on: 2, total: 8 }]);
+    assert.equal(entry("poppy").status, "Buying cheapest first; 3 levels bought since it started");
+    assert.deepEqual(didOf("w2.automation.poppy"), ["Bought Tar 1 to 1", "Bought Poppy 0 to 2"]);
+    assert.deepEqual(standsOf("w2.automation.poppy").picks, [{ what: "upgrade", on: 3, total: 20 }]);
+
     await cheat("automation poppy", false);
+    configure({ poppy: [on(0)], poppyTarpit: [on(1)] });
+    events.length = 0;
+    mock.timers.tick(5000);
+    assert.deepEqual(events, [], "switched off, it buys neither");
+});
+
+test("fish and tartar fish are saved apart: one goal never holds back the other shop", async () => {
+    setGame();
+    // Poppy saves for a reset she can't pay; the Tar Pit has no goal. Then the other way round.
+    Object.assign(gga.OptionsListAccount, { 267: cost("b", 6) - 1, 280: 1e6, 296: 1000 });
+    configure({ poppy: [on(0), on(6, { save: true })], poppyTarpit: [on(0, { stopAt: 1 })], poppySaving: 0 });
+    await cheat("automation poppy", true);
+    mock.timers.tick(1000);
+    assert.deepEqual(events, ["h0"], "the fish stay saved, the tartar fish are spent");
+    assert.match(entry("poppy").status, /^Saving for Poppy 6 \([^)]+\); 1 level bought/);
+
+    Object.assign(gga.OptionsListAccount, { 267: cost("b", 0), 296: cost("h", 2) - 1 });
+    configure({
+        poppy: [on(0, { stopAt: 1 })],
+        poppyTarpit: [on(1), on(2, { save: true })],
+        poppySaving: 100,
+        poppyTarpitSaving: 0,
+    });
+    events.length = 0;
+    mock.timers.tick(1000);
+    assert.deepEqual(events, ["b0"], "the tartar fish stay saved, the fish are spent");
+
+    configure({ poppy: [on(6, { save: true })], poppyTarpit: [on(2, { save: true })] });
+    assert.match(entry("poppy").status, /^Saving for Poppy 6 \([^)]+\) and Tar 2 \([^)]+\); /, "both goals are said");
+    await cheat("automation poppy", false);
+});
+
+test("a price the game can't give in one shop doesn't keep the other from buying, and is said", async () => {
+    const summoning = context["scripts.ActorEvents_579"];
+    for (const [broken, bought] of [
+        ["RooCost", ["h0"]],
+        ["RooCost_T", ["b0"]],
+    ]) {
+        setGame();
+        const working = summoning._customBlock_Summoning;
+        summoning._customBlock_Summoning = (name, ...rest) => {
+            if (name === broken) throw new Error("no price");
+            return working(name, ...rest);
+        };
+        Object.assign(gga.OptionsListAccount, { 267: 100, 280: 1000, 296: 100 });
+        configure({ poppy: [on(0, { stopAt: 1 })], poppyTarpit: [on(0, { stopAt: 1 })] });
+        await cheat("automation poppy", true);
+        mock.timers.tick(1000);
+        assert.deepEqual(events, bought);
+        assert.equal(entry("poppy").failed, "no price");
+        await cheat("automation poppy", false);
+    }
+});
+
+test("the Tar Pit's old command is another name for Poppy", async () => {
+    setGame();
+    configure({});
+    assert.ok((await cheat("automation tarpit", true)).ok);
+    assert.equal(entry("poppy").on, true);
     await cheat("automation tarpit", false);
+    assert.equal(entry("poppy").on, false);
 });
 
 test("with her menu closed, Poppy's catches land as her open menu lands them", async () => {

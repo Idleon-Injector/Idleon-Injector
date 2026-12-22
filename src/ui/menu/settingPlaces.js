@@ -14,7 +14,6 @@ const AUTOMATION_PAGES = {
     gemshop: ["automation.gemshop", "Gem shop"],
     orion: ["automation.clickers", "Clickers"],
     poppy: ["automation.clickers", "Clickers"],
-    tarpit: ["automation.clickers", "Clickers"],
     bubba: ["automation.clickers", "Clickers"],
     bubbles: ["automation.alchemy", "Alchemy"],
     construction: ["automation.construction", "Construction"],

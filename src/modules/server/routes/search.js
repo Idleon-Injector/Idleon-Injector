@@ -8,13 +8,13 @@ function setupSearchRoutes(app, gameBridge) {
             const keysResult = await gameBridge.callHelper("getGgaKeys");
 
             if (keysResult.error) {
-                log.error("Error getting GGA keys:", keysResult.error.text);
+                log.error("Couldn't read the game's keys:", keysResult.error.text);
                 res.status(500).json({
                     error: "Failed to get GGA keys from game",
                     details: keysResult.error.text,
                 });
             } else {
-                res.json({ keys: keysResult.value || [] });
+                res.json({ keys: keysResult.value }); // null while the game is still loading
             }
         } catch (apiError) {
             log.error("Error in /api/search/keys:", apiError);

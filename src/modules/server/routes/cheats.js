@@ -10,13 +10,17 @@ function setupCheatRoutes(app, gameBridge, cheatConfig) {
         try {
             const suggestionsResult = await gameBridge.callHelper("getAutoCompleteSuggestions");
             if (suggestionsResult.error) {
-                log.error("Error getting autocomplete suggestions:", suggestionsResult.error.text);
+                log.error("Couldn't read the cheat list:", suggestionsResult.error.text);
                 res.status(500).json({
                     error: "Failed to get cheats from game",
                     details: suggestionsResult.error.text,
                 });
+            } else if (!suggestionsResult.value) {
+                // A menu left open asks before the game has its data. Null, as for a picture: the page keeps loading,
+                // and the cheat states sent once the cheats are ready make it ask again (store.js).
+                res.json(null);
             } else {
-                const allCheats = suggestionsResult.value || [];
+                const allCheats = suggestionsResult.value;
 
                 const EXCLUDED_PREFIXES = [
                     "gga",
