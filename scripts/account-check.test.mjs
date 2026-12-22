@@ -496,21 +496,20 @@ test("the check runs by itself until a character is in play, then stops", async 
     assert.equal(asked, 2, "no more checks once one ran in play");
 });
 
-test("the menu's status line says to check the save while it is broken, and opens Support", async () => {
+test("the sidebar says nothing about a broken save: Home and Support do", async () => {
     globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
     globalThis.document.addEventListener ??= () => {};
     const { Sidebar } = await importRepo("src/ui/components/Sidebar.js");
+    store.app.saveBroken = false;
     const sidebar = Sidebar();
     const [status] = byClass(sidebar, "system-status-main");
-    store.app.saveBroken = false;
-    await until(() => !text(status).includes("save"), "nothing about the save");
+    await until(() => text(status) === "Not connected to the game", "the status line");
     store.app.saveBroken = true;
-    await until(() => text(status) === "Check your save", "the status line");
-    await until(() => byClass(sidebar, "status-details__go").length === 1, "the way to Support");
-    store.app.activeTab = VIEWS.HISTORY.id;
-    byClass(sidebar, "status-details__go")[0].listeners.click({});
-    assert.equal(store.app.activeTab, VIEWS.SUPPORT.id);
+    store.app.heartbeat = true;
+    await until(() => text(status) === "", "nothing to say, connected with a broken save");
+    assert.doesNotMatch(text(sidebar), /your save/i);
     store.app.saveBroken = false;
+    store.app.heartbeat = false;
 });
 
 test("list nans finds Infinity too, and drop refuses Bits", async (t) => {
