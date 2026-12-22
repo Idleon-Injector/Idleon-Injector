@@ -65,22 +65,6 @@
     min-width: 0;
 }
 
-/* What a press did, beside the command it ran, so the row keeps its height. */
-.cheats-rows .system-cheats__titles {
-    flex: 1;
-}
-@media (min-width: 761px) {
-    .cheats-rows .system-cheats__titles {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        align-items: end;
-        column-gap: 16px;
-    }
-    .cheats-rows .system-cheats__said {
-        margin-top: 0;
-    }
-}
-
 /* Value Search's Load more (search/sections.js) */
 .load-more-btn {
     width: 100%;

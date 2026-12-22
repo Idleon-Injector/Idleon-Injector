@@ -14,6 +14,9 @@
     font-size: 0.875rem;
     overflow-wrap: anywhere;
 }
+.automation-row__status .is-failed {
+    color: var(--c-danger);
+}
 
 /* An item's own lines under its name (its bonus, why it waits): small and muted, gone when there are none. */
 .automation-pick__detail {

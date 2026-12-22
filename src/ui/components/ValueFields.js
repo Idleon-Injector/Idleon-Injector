@@ -23,7 +23,7 @@ export const notANumber = (text) => {
 /**
  * @param {string} command - A key of VALUE_COMMANDS ("spawn")
  * @param {string} label - What the row is called, for screen readers
- * @returns {{ element: Element, read: () => ({ action: string } | { refuse: string, field: Element }) }}
+ * @returns {{ element: Element, read: () => ({ action: string } | { refuse: string, field: Element, empty?: boolean }) }}
  */
 export const ValueFields = (command, label) => {
     const spec = VALUE_COMMANDS[command];
@@ -62,7 +62,7 @@ export const ValueFields = (command, label) => {
 
     const read = () => {
         const name = text.val.trim();
-        if (!name) return { refuse: `Needs ${withArticle(spec.noun)}`, field: choice };
+        if (!name) return { refuse: `Needs ${withArticle(spec.noun)}`, field: choice, empty: !count.val.trim() };
         // A name two values share ("Premium Stone") needs its code, which the list shows after it.
         const shared =
             values.val.filter((value) => value.name.toLowerCase() === `${name} (${value.code})`.toLowerCase()).length >

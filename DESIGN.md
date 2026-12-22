@@ -244,24 +244,37 @@ game's.
 - **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the pig), as a system's pages do
   (`groups` in `menuModel.js`). Search and page titles know each by its own name.
 - **Where you are in the sidebar** is a faint fill and white words.
-- **Home is the player's cheats** (Lumi, 2026-12-01; the world cards went, the sidebar lists every world and page):
-  two lists side by side at the Cheats area's width, in the pages' frame, stacked (Active first) when each can't keep
-  22rem. Each cheat shows once. **Pinned** holds the pinned cheats, on or off, to turn on now and then, and ends with
-  **Pin a cheat**, a search of every cheat that opens in place (Settings › Startup's Add cheat pick). **Active** holds
-  every other cheat that is on, then under a small quiet line, "Autostart, off now", the Autostart cheats that are off;
-  its count says how many are on. Each part is A to Z by command. Each is the cheats panel's group and rows: the short
-  name with the switch at the row's right edge, the command under it. An Active row has a small **Autostart**
-  checkbox (Value search's drawn box) at the end of its command line; a Pinned row's pin, its way to unpin, shows only
-  while the row is pointed at or the pin has keyboard focus. A cheat that takes one value has its field before the
-  switch (on its own line under the command on a phone); one that takes a pick has its fields on a line under the
-  command. A row that loses its reason to be where it is stays in place while the pointer or focus is in its list;
-  stacked, Active waits while the player is in Pinned, so nothing moves under the hand. Empty, Active says "Nothing on
-  yet." with Open Cheats, and Pinned "Nothing pinned yet." and "Pin a cheat on any page to keep it here." A failed save
-  is said on its row ("Couldn't save Autostart. Try again.").
-- **Every cheat row has a pin** (a page's cheats panel, the Cheats area): its room is always kept before the controls,
-  it shows while the row is pointed at or the pin has keyboard focus, and stays, lavender and filled, once pinned. Pins
-  are saved in the config file (`injectorConfig.pinnedCheats`), so the in-game menu and a browser show the same ones. A
-  pin that can't be saved goes back and says so on its row.
+- **Home is what the player keeps close and what runs** (Lumi, 2026-12-22), top to bottom, in the pages' frame; its
+  parts scroll together. No sentence that sums it up, no world buttons: the sidebar has them.
+    - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It comes and goes
+      only while the pointer isn't on Home's lists.
+    - **Pinned**, then **On**, their rows in two columns from 1024 px. Each cheat shows once: Pinned holds the pinned
+      cheats, on or off, and ends with **Pin a cheat**, a search of every cheat that opens in place; On holds every other
+      cheat that is on (no automation), its count at the end of its line. A to Z by command. The rows are the cheats
+      panel's, with the picture of the cheat's page before the name; a cheat of no page keeps the room, so the names line
+      up. A cheat that is off has its picture greyed, never its name. A Pinned row's pin, its way to unpin, shows only
+      while the row is pointed at. A row that loses its reason to be where it is stays while the pointer is on
+      Home's lists or focus is in its own.
+    - **Automations** that run, in three columns from 1600 px (two from 1024 px): picture, name, and in one line what it
+      last did and when ("Bought Oil Barrel, 20 min ago"). One that did nothing yet says what it does ("Buys the upgrades
+      you picked"), never "On". One that waits says so in the same grey; only one that fails now is red ("Problem: …").
+      The lines follow the game while Home is open. A press opens a small card at the entry: its switch, the last three
+      things it did, what is in it ("6 of 6 salts"), one button to its page. Switched off there, it stays until the
+      player leaves Home.
+    - **Empty** lists say so in one line: "Nothing pinned yet. Pin the cheats you use often.", "No cheat is on." with
+      Open Cheats, "No automation is on yet." with Open Automation; without the game, "Not connected to the game."
+- **Every cheat row has a pin and Autostart** (a page's cheats panel, the Cheats area, Home; On has no pin): their rooms
+  are always kept before the controls, and they show while the row is pointed at or has keyboard focus, so nothing
+  moves. On a touch screen both wait behind the row's "…".
+    - **Autostart** is a drawn box with its word: ticked in lavender, the cheat turns on each time the injector starts. It
+      is the config file's startup list, the one Settings › Startup shows. A cheat that starts by itself but is off now
+      keeps its Autostart in sight. A cheat with a value starts with the one in its field. A dangerous cheat isn't offered
+      it, but one already in the list can be taken out. Beside a page it stands at the end of the command's line, and a
+      long command fades out before it. A save that fails says "Couldn't save. Try again." on the row.
+    - **The pin** stays, lavender and filled, once pinned (`injectorConfig.pinnedCheats` in the config file, so the in-game
+      menu and a browser show the same ones). One that can't be saved goes back and says so on its row.
+    - **What a press said** stands after the command on its own line, so the row keeps its height; beside a page and on a
+      phone it goes under it.
 - **The icon rail** (the folded sidebar and a phone) is the same column of pictures without the words, each name its hover
   label. Nothing is grouped by lines there but Automation.
 - **The sidebar's foot** (Lumi, 2026-12-22): Discord and GitHub by name, like entries, and the fold button (a sidebar

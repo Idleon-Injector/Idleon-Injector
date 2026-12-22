@@ -69,9 +69,6 @@ const LIGHTS = {
     Cheats: "#e29e50",
     "Resource Fund": "#cab95d",
     Greenstack: "#51d683",
-    Shops: "#d6b851",
-    "Gem shop": "#51c6d6",
-    Fountain: "#51c5d6",
 };
 
 /*
@@ -168,12 +165,18 @@ const PICTURES = {
     Compass: { page: "ClassIcons29", light: "#b0ca5c" },
     Tesseract: { page: "ClassIcons40", light: "#c25acd" },
     "Royal Armory": { page: "ClassIcons16", light: "#6994be" },
+    Shops: { item: "Quest52", light: "#d6b851" },
+    "Gem shop": { item: "PremiumGem", light: "#51c6d6" },
+    Fountain: { item: "PureWater", light: "#51c5d6" },
+    Cogs: { item: "Quest57", light: "#b9936e" },
 };
 
 const placeOf = (name) => {
     const own = SAME[name] ?? name;
     return own in PICTURES ? own : null;
 };
+/** Whether the game has a picture for a place. */
+export const hasPicture = (name) => placeOf(name) !== null;
 /** The colour a place throws on its page, "" for a place without one. */
 export const lightOf = (name) => LIGHTS[name] ?? PICTURES[placeOf(name)]?.light ?? "";
 
