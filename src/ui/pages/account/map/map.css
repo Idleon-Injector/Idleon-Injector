@@ -1,0 +1,273 @@
+/* The Map: a world's map is the page, one quiet line lies over its sky. */
+.map-page {
+    --page-measure: 76rem;
+}
+
+/* The map fills the window beside the menu, behind the page's line (map.js measures where). */
+.map-frame {
+    position: fixed;
+    top: var(--map-top, 0);
+    left: var(--map-left, 0);
+    width: var(--map-width, 100%);
+    bottom: 0;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+}
+.map-frame.is-over-place {
+    cursor: pointer;
+}
+.map-page [hidden] {
+    display: none;
+}
+.map-stage {
+    position: relative;
+    flex: none;
+    margin: 0 auto;
+    user-select: none;
+}
+.map-picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+}
+.map-picture.is-in {
+    opacity: 1;
+    transition: opacity 260ms var(--ease-soft);
+}
+.map-dots {
+    animation: pageIn 260ms var(--ease-soft);
+}
+/* The nearest place takes the pointer (map.js), so its own box needn't. */
+.map-dot {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    background: none;
+    outline: none;
+    pointer-events: none;
+}
+.map-dot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.map-ring {
+    position: absolute;
+    pointer-events: none;
+}
+/* Without the game's pictures: a plain dot, and a plain ring around it. */
+.map-dot.is-plain span {
+    position: absolute;
+    inset: 28%;
+    border-radius: 50%;
+    background: #77777f;
+}
+.map-dot.is-plain.is-open span {
+    background: #d9a934;
+}
+.map-ring.is-plain {
+    box-sizing: border-box;
+    border: 2px solid var(--c-text-main);
+    border-radius: 50%;
+}
+.map-name {
+    position: absolute;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--c-panel);
+    color: var(--c-text-main);
+    font-size: var(--size-name);
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    transform: translate(-50%, -100%);
+    pointer-events: none;
+}
+
+/* ---- The line: the worlds, then who and what ---- */
+.map-page .account-page-toolbar {
+    position: relative;
+    z-index: 3;
+    padding-bottom: 0;
+    pointer-events: none;
+}
+.map-line {
+    position: relative;
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+}
+.map-line .tabbed-list__tabs,
+.map-tools {
+    pointer-events: auto;
+}
+.map-line .tabbed-list__tabs {
+    display: flex;
+    margin-left: -12px;
+}
+.map-tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+.map-tools .character-picker {
+    margin-right: 6px;
+}
+/* The names open under the line's end, as wide as they need. */
+.map-tools .character-picker .pick-in-place {
+    right: 0;
+    left: auto;
+    width: 30rem;
+}
+.map-tools .btn-sm {
+    height: 36px;
+    padding: 0 12px;
+    background-color: transparent;
+    color: var(--c-text-body);
+}
+.map-tools .btn-sm:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--c-btn-hover);
+    color: var(--c-text-main);
+}
+.map-tools .btn-danger:hover:not(:disabled):not([aria-disabled="true"]) {
+    color: var(--c-danger-soft-text);
+}
+.map-tools .btn-sm:disabled,
+.map-tools .btn-sm[aria-disabled="true"] {
+    color: var(--c-text-disabled);
+}
+/* Room for "Click again", so nothing beside it moves. */
+.map-tools .map-lock {
+    min-width: 104px;
+}
+.map-undo.is-away {
+    visibility: hidden;
+}
+/* What a change of the whole world couldn't do, and why nothing changes in a rerun: under the line, over the sky. */
+.map-notice,
+.map-said {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: var(--c-panel);
+    color: var(--c-text-body);
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+.map-notice:empty,
+.map-said.said--empty {
+    display: none;
+}
+
+/* ---- The card ---- */
+.map-card {
+    position: absolute;
+    z-index: 2;
+    box-sizing: border-box;
+    width: 446px;
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
+    outline: none;
+    cursor: default;
+    animation: map-card-in 180ms var(--ease-soft);
+}
+@keyframes map-card-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+.map-card__head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 64px;
+}
+.map-card .monster-picture {
+    width: 64px;
+    height: 64px;
+    margin: 0;
+}
+.map-card__title {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.map-card__name {
+    color: var(--c-text-main);
+    font-size: var(--size-heading);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+}
+.map-card__monster,
+.map-card__line {
+    color: var(--c-text-muted);
+    font-size: var(--size-name);
+    line-height: 1.4;
+}
+/* The switch and the question it can turn into share one room, so nothing beside them moves. */
+.map-card__do {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: 130px;
+    height: 78px;
+    margin: -7px 0;
+}
+.map-card__do .state-switch__words {
+    min-width: 0;
+}
+.map-card__ask {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+.map-card__ask button {
+    height: 36px;
+    padding: 0;
+    font-size: var(--size-name);
+    white-space: nowrap;
+}
+.map-card__line {
+    display: block;
+    min-height: 1.4em;
+    margin-top: 14px;
+    font-variant-numeric: tabular-nums;
+}
+.map-card__line.is-trouble {
+    color: var(--c-danger-soft-text);
+}
+/* What locking costs speaks up when the hand is on the switch. */
+.map-card.can-lock .map-card__head:hover + .map-card__line,
+.map-card.can-lock .map-card__head:focus-within + .map-card__line {
+    color: var(--c-warning);
+}
+
+@media (max-width: 760px) {
+    .map-frame {
+        position: relative;
+        bottom: auto;
+        left: calc(-1 * var(--page-pad, 0px));
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .map-card,
+    .map-dots {
+        animation: none;
+    }
+    .map-picture.is-in {
+        transition: none;
+    }
+}
