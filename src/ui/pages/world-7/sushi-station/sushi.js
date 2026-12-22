@@ -52,7 +52,7 @@ import { RowTitles } from "../../../components/views/account/components/AccountR
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { createBoardEditor } from "../../../components/views/account/components/BoardEditor.js";
 import { GamePicture, tabPictures } from "../../../components/views/account/components/GamePicture.js";
-import { ItemPicture, ItemSlot } from "../../../components/views/account/components/ItemSlot.js";
+import { ItemPicture, ItemSlot, widthOf } from "../../../components/views/account/components/ItemSlot.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 
 const { button, div, p, span } = van.tags;
@@ -91,7 +91,8 @@ const RESOURCES = [
     { key: "fuel", index: 0, name: "Fuel", does: "Cooks sushi", picture: "Fuel", formatted: true },
 ];
 
-// The game's own three pages, by its words and its buttons' pictures; the old menu's names are search words.
+// The game's own three pages, by its words and its buttons' pictures; the old menu's names are search words, and so is
+// what stands only in the card of a slot or sushi (`inCards`): the search opens the tab whose line says to press one.
 const TABS = [
     {
         id: "station",
@@ -99,6 +100,7 @@ const TABS = [
         picture: "Button0",
         says: "The sushi on your slots now. Two of the same tier merge into the next one. Press a slot to change it.",
         keywords: ["Slots", "Plates", "Fires", "Fireplaces", "Tier", "Hot Plate", "Cold Plate", "Milktoast Plate"],
+        inCards: ["Empty"],
     },
     {
         id: "upgrades",
@@ -111,8 +113,9 @@ const TABS = [
         id: "collection",
         label: "Collection",
         picture: "Button2",
-        says: "Every sushi you've ever made. It keeps its level and bonus for good, even once it's gone from the station.",
-        keywords: ["General", "Tools", "Knowledge", "Knowledge XP", "Bonus", "Perfect", "Add Knowledge XP"],
+        says: "Every sushi you've ever made. It keeps its level and bonus for good, even once it's gone from the station. Press one to change it.",
+        keywords: ["General", "Tools", "Knowledge", "Bonus", "Perfect"],
+        inCards: ["State", "Knowledge XP", "Add Knowledge XP"],
     },
 ];
 
@@ -222,6 +225,7 @@ function SushiStation() {
         { path: "Spelunk[52]", ownedMethod: "SushiDoublersOwned", eligiblePath: "Research[60]" },
         loading
     );
+    const doublersRead = van.state(true);
     const activeId = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeId);
     const stationPictures = picturesOf("station", { kind: "sushi" });
@@ -255,9 +259,9 @@ function SushiStation() {
     const board = van.derive(() => {
         const { left, right, top, bottom } = extent.val;
         const [columns, lines] = [right - left + 1, bottom - top + 1];
-        // Beside the slots: their first and last picture's room to the edge, and a scrollbar's, kept so one that comes
-        // or goes changes no slot.
-        const edge = fit.val === "phone" ? 0 : 38;
+        // Beside the slots: a scrollbar's room, kept so one that comes or goes changes no slot, and off a phone their
+        // first and last picture's room to the edge.
+        const edge = fit.val === "phone" ? 8 : 38;
         const room = (width.val || 1200) - (fit.val === "wide" ? WIDE.side : 0) - edge;
         const turned = room / columns < CELL.least;
         const across = turned ? lines : columns;
@@ -408,14 +412,16 @@ function SushiStation() {
                         said.val = { text: "", failed: false };
                         const quantity = Number(times.val);
                         if (!Number.isSafeInteger(quantity) || quantity < 1) throw new Error("A whole number from 1.");
-                        const response = await executeCheatAction(
-                            `w7 sushitools knowledge ${entry.index + 1} ${quantity}`
-                        );
                         try {
+                            const response = await executeCheatAction(
+                                `w7 sushitools knowledge ${entry.index + 1} ${quantity}`
+                            );
                             JSON.parse(response.message);
-                        } catch {
-                            // The XP may have gone in, so no "try again": the parser's words are never shown.
-                            throw new Error("Couldn't read Sushi's answer.");
+                        } catch (caught) {
+                            // Only the game's own no is sure. After no answer, or one that can't be read, the XP may
+                            // be in: never "try again", which would add it twice.
+                            if (caught.refused) throw caught;
+                            throw new Error("No clear answer. It may be added, so check the XP first.");
                         } finally {
                             await rereadSushi().catch(() => {});
                         }
@@ -513,8 +519,11 @@ function SushiStation() {
                 hidden: () => !inExtent(column, line),
                 style: () => `--at: ${place(column, line)}`,
                 "data-failed": () => String(Boolean(failure.val)),
+                // One that isn't unlocked isn't seen, so no search counts it.
                 "data-search": () =>
-                    `Slot ${index + 1} ${says()} ${tier.val ? `Tier ${tier.val}` : ""} ${plateOf(plate.val)?.name ?? ""}`,
+                    plate.val === -1
+                        ? ""
+                        : `Slot ${index + 1} ${says()} ${tier.val ? `Tier ${tier.val}` : ""} ${plateOf(plate.val)?.name ?? ""}`,
                 "aria-label": () =>
                     [`Slot ${index + 1}`, plateOf(plate.val)?.name, says(), tier.val && `tier ${tier.val}`, failure.val]
                         .filter(Boolean)
@@ -677,7 +686,9 @@ function SushiStation() {
         }));
     const upgradesLabel = () => {
         const n = upgrades.val.filter((entry) => shownBySearch(entry.node)).length;
-        const doubled = `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`;
+        const doubled = doublersRead.val
+            ? `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`
+            : "couldn't read the 2×, Refresh tries again";
         return `${trayLabel(n, (count) => (count === 1 ? "upgrade" : "upgrades"))} · ${doubled}`;
     };
 
@@ -718,7 +729,11 @@ function SushiStation() {
                 readCList("Research[34]"),
                 readCList("SushiUPG"),
                 readCList("Research[32]"),
-                doublers.load(),
+                // The 2x are one part of one tab: without them the rest still opens, and that tab says so.
+                doublers.load().then(
+                    () => (doublersRead.val = true),
+                    () => (doublersRead.val = false)
+                ),
             ]);
             const [tiers, plates, levels, rawFires, amounts, ...held] = (
                 await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map((part) => gga(`Sushi[${part}]`)))
@@ -755,6 +770,9 @@ function SushiStation() {
                 collectionPictures.load(pictures),
                 upgradePictures.load(nextUpgrades.map((entry) => `Upg${entry.index}`)),
             ]);
+            // With none from the game, only the first ones were asked for: a slot says its sushi's name once it knows
+            // there's no picture of it.
+            if (!shown.val) void loadArt("sushi", pictures);
 
             sushi.val = next;
             upgrades.val = nextUpgrades;
@@ -812,7 +830,7 @@ function SushiStation() {
     );
     const main = editor.closesOnEscape(div({ class: "sushi-main" }, ...list.childNodes));
     list.append(side, main, editor.closesOnEscape(editor.panel));
-    new ResizeObserver(([{ contentRect }]) => contentRect.width && (width.val = contentRect.width)).observe(list);
+    new ResizeObserver(() => list.clientWidth && (width.val = widthOf(list))).observe(list);
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container sushi-page",
@@ -846,7 +864,12 @@ export default definePage({
     system: "Sushi Station",
     description: "The sushi on your slots, the upgrades, and every sushi you've ever made.",
     keywords: ["Sushi", "Bucks", "Money", "Fuel", "Salt Shaker", "Pepper Shaker", "Saffron Shaker"],
-    tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    tabs: TABS.map(({ id, label, keywords, inCards = [] }) => ({
+        id,
+        label,
+        keywords: [...keywords, ...inCards],
+        inCards,
+    })),
     lines,
     component: SushiStation,
 });

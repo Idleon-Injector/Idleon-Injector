@@ -276,8 +276,9 @@ export const pageFolder = (page) => `${findWorld(page.world).folder}/${slugify(p
  * @param {string} [page.tab] - tab name, required when a system has several pages
  * @param {string} page.description - one plain sentence for players
  * @param {string[]} [page.keywords] - extra search words, including the injector's old names
- * @param {{id: string, label: string, keywords?: string[]}[]} [page.tabs] - the page's own tabs (Gaming's Garden,
- *   Imports, ...): search finds each by its name and words and opens the page on it
+ * @param {{id: string, label: string, keywords?: string[], inCards?: string[]}[]} [page.tabs] - the page's own tabs (Gaming's Garden,
+ *   Imports, ...): search finds each by its name and words and opens the page on it. `inCards`: the keywords that stand only in a
+ *   card the player opens there, which the search can't light on the page (scripts/page-parts.mjs)
  * @param {() => Array|Promise<Array>} [page.lines] - the page's own lines as [name, bonus, tab] (a stamp, a vial), read
  *   from the game: search finds each and opens the page on it (pageLines.js)
  * @param {boolean} [page.linesChange] - they are the character's in play or grow as the player unlocks more, so they are

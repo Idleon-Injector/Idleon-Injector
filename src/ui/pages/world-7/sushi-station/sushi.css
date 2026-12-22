@@ -115,8 +115,27 @@
 .sushi-list .item-slot:hover .item-slot__amount {
     color: var(--c-text-main);
 }
+/* A save that failed, once its card is closed: the number in red, or a red dot where there is none (an empty slot's own
+   dot; a sushi never made gets one where its level would stand). */
 .sushi-list .item-slot[data-failed="true"] .item-slot__amount {
     color: var(--c-danger-soft-text);
+}
+.sushi-list .item-slot[data-failed="true"]:not(.is-filled)::before {
+    width: 8px;
+    height: 8px;
+    margin: -4px;
+    background: var(--c-danger-soft-text);
+}
+.sushi-collection .item-slot[data-failed="true"][data-state="-1"]::after {
+    content: "";
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    border-radius: 50%;
+    background: var(--c-danger-soft-text);
 }
 /* While the page's search runs, what it leaves out stays, dimmed, so nothing takes another's place. */
 .sushi-list .item-slot[data-search-miss],
@@ -668,9 +687,16 @@
 }
 .viewport .account-list:not([data-fit="wide"]) .sushi-resource .save-state .save-state__label.save-state__label {
     top: auto;
+    right: -6px;
     bottom: 1px;
+    left: -6px;
     justify-content: center;
     text-align: center;
+    -webkit-line-clamp: 4;
+}
+/* Its lines reach over the picture. */
+.account-list:not([data-fit="wide"]) .sushi-resource.is-save-failed .account-row__info > .game-picture {
+    opacity: 0.2;
 }
 
 [data-fit="strip"] .sushi-side {

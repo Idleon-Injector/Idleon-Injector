@@ -433,10 +433,6 @@ export const PAGE_PARTS = {
         ["Pepper", ""],
         ["Saffron", ""],
         ["Fuel", ""],
-        ["Empty", ""],
-        ["State", ""],
-        ["Knowledge XP", ""],
-        ["Add Knowledge XP", ""],
     ],
     "w7.zenithmarket": [
         ["Zenith Clusters", ""],

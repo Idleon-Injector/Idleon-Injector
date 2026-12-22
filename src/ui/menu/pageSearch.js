@@ -171,6 +171,10 @@ const filterPane = (pane, query, read) => {
             tab.setAttribute(COUNT, String((panes[i] ?? []).filter((row) => hits.has(row)).length))
         )
     );
+    // What it found beside the lists (the Sushi Station's Salt) stays on screen whichever tab is open: no list says
+    // "nothing" then.
+    const listed = new Set(boxes.flatMap(({ rows: inBox }) => inBox));
+    if ([...hits].some((row) => !listed.has(row) && !row.closest(".account-page-pane--hidden"))) return hits;
     boxes.forEach(({ box, rows: inBox }) => {
         if (anyHit(inBox)) return;
         // A list without tabs (a page's Gem shop) steps aside while another list has what the player looks for.
