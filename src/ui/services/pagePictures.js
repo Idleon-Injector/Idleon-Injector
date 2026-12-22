@@ -316,7 +316,7 @@ const cutPortal = () => {
     largestPart(pixels);
     for (let at = 3; at < pixels.data.length; at += 4) pixels.data[at] = pixels.data[at] > 127 ? 255 : 0;
     pen.putImageData(pixels, 0, 0);
-    stencil = trimmed(canvas).canvas;
+    stencil = trimmed(canvas)?.canvas ?? null; // null for a blank picture
     return stencil;
 };
 

@@ -175,6 +175,8 @@ const button = (root, label) => elements(root).find((node) => node.nodeName === 
 const names = byClass(page, "attire-outfit-row").map((node) => text(byClass(node, "account-row__name")[0]));
 const savedOutfits = async () => (await fetchConfig()).cheatConfig.wide.attire.outfits;
 const after = (since, kind) => requests.slice(since).filter((entry) => entry.includes(kind));
+// The menu asks for its pictures by itself, on a timer of its own.
+const lastRequest = () => requests.filter((entry) => !entry.includes("/api/game/pictures")).at(-1);
 
 // Pick an outfit in a character's row; resolves once the row's save ends.
 async function pick(name, item) {
@@ -548,7 +550,7 @@ test("a reload that read the choice before a card save ended doesn't undo the ca
     // A wait that fails lets both held requests go, so later tests don't wait on them.
     try {
         void flipCard(root, names[0]);
-        await until(() => requests.at(-1) === "POST /api/config/save", "the card save to wait");
+        await until(() => lastRequest() === "POST /api/config/save", "the card save to wait");
         reloads.hold();
         await undoAction(action.id);
         await until(() => reloads.holding() > 0, "the reload to read the choice");
@@ -583,7 +585,7 @@ test("a reload that read the choice before a refused card save doesn't put the c
     try {
         refuseAttire = 1;
         void flipCard(root, names[0]);
-        await until(() => requests.at(-1) === "POST /api/config/save", "the card save to wait");
+        await until(() => lastRequest() === "POST /api/config/save", "the card save to wait");
         reloads.hold();
         await undoAction(action.id);
         await until(() => reloads.holding() > 0, "the reload to read the choice");
@@ -1006,7 +1008,7 @@ test("the read after a failed card save doesn't overwrite a newer Refresh", asyn
     try {
         refuseAttire = 1;
         void flipCard(root, names[0]);
-        await until(() => requests.at(-1) === "POST /api/config/save", "the card save to wait");
+        await until(() => lastRequest() === "POST /api/config/save", "the card save to wait");
         reloads.hold(); // the read after the failure waits
         releaseUpdate();
         await until(() => reloads.holding() > 0, "the read after the failure");
