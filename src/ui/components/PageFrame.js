@@ -1,0 +1,362 @@
+/**
+ * The desktop window's frame (1024 px and up): the page stands still and its list holds the window.
+ *
+ * - One bar over every view: the page's own tile, title and buttons stand on the search's row (`PageBar`), and its
+ *   description becomes one quiet line under them. A narrower window keeps the search on its own and the page's top in
+ *   the page.
+ * - The bar is the top of the page's own panel, and the page's cheats start on its line (SystemCheats.js).
+ * - One thing scrolls. The wheel moves it from anywhere, and so do Page Up, Page Down, Home and End outside a field. A
+ *   page with a panel over its list (an automation's Settings) scrolls the two as one, the list's tabs and tools staying.
+ * - On a wide window a list page lays its rows in two columns; a table page keeps one.
+ *
+ * It works on the open page's DOM, as the page search does, so no page has code for it. What it finds it says in
+ * `data-` attributes; how that looks is in styles/frame.css.
+ */
+
+import van from "../vendor/van-1.6.0.js";
+import store from "../state/store.js";
+import { VIEWS } from "../state/constants.js";
+import { searchHits } from "../menu/pageSearch.js";
+import { SIDE } from "./SystemCheats.js";
+
+const { div } = van.tags;
+
+const DESKTOP = "(min-width: 1024px)";
+// In rem: a list page, a table page, and a list whose rows run in two columns (its narrowest and widest).
+const LIST = 48;
+const TABLE = 60;
+const TWO_COLUMNS = { min: 72, max: 80 };
+// Lists at a table page's width: their rows are plain, so a wide window gives them two columns as well.
+const LIST_VIEWS = [VIEWS.CHEATS.id, VIEWS.CONFIG.id, VIEWS.ACCOUNT_OPTIONS.id];
+// Views that take the whole window beside the sidebar.
+const FULL_VIEWS = [VIEWS.SEARCH.id, VIEWS.DEVTOOLS.id];
+
+/** True while the open view's title stands on the bar, beside the search. */
+export const titleOnBar = van.state(false);
+
+const shown = (node) => node.getClientRects().length > 0;
+// A notice with nothing to say stands there empty.
+const says = (node) => shown(node) && node.textContent.trim() !== "";
+const openView = () => document.querySelector("#tab-content > .tab-pane.active:not(.drawer-open)");
+
+/** Works the frame out again; set once the bar is made. */
+let relayout = () => {};
+/** The open page has rendered: frame it before it paints. */
+export const frameSoon = () => requestAnimationFrame(() => relayout());
+
+/** The search's row: on a desktop window the open view's title leads it and its buttons end it. */
+export const PageBar = (search, close) => {
+    const lead = div({ class: "page-bar__lead" });
+    const tail = div({ class: "page-bar__tail" });
+    const row = div({ class: () => `menu-top__row${titleOnBar.val ? " page-bar" : ""}` }, lead, search, tail, close);
+
+    // The header whose parts are on the bar. They are the page's own nodes, so what they show and do stays the page's.
+    let docked = null;
+    const putBack = () => {
+        const { header, icon, words, actions } = docked;
+        raise();
+        if (icon) header.prepend(icon);
+        header.querySelector(".account-tab-header__main").prepend(...words);
+        header.append(...actions);
+        header.removeAttribute("data-docked");
+        docked = null;
+    };
+    const dock = (header) => {
+        if (docked?.header === header) return;
+        if (docked) putBack();
+        if (header) {
+            const main = header.querySelector(".account-tab-header__main");
+            const icon = header.querySelector(".account-tab-header__icon");
+            const words = [...main.children].filter((node) => !node.classList.contains("account-tab-header__desc"));
+            const actions = [...header.children].filter((node) => node !== icon && node !== main);
+            lead.style.setProperty("--world-color", getComputedStyle(header).getPropertyValue("--world-color"));
+            lead.append(...(icon ? [icon] : []), ...words);
+            tail.append(...actions);
+            header.setAttribute("data-docked", "");
+            docked = { header, icon, words, actions };
+        }
+        titleOnBar.val = Boolean(header);
+    };
+
+    // A long total ("5 of 8 slots building · ...") goes down to the description's line where it leaves the search too
+    // little room to type, and comes back up once there is room for both.
+    // Looked up each time: a page's total can be another node after a read.
+    const ROOM = 130;
+    const lowered = () => docked.header.querySelector(".account-tab-header__main > .amount-left");
+    const raise = () => {
+        const total = lowered();
+        if (total) lead.querySelector(".account-tab-header__title").after(total);
+    };
+    const fit = () => {
+        const room = () => row.querySelector(".menu-search-input").offsetWidth;
+        // The key chip gives its room first.
+        row.removeAttribute("data-tight");
+        if (!docked) return;
+        if (room() > ROOM + (lowered()?.offsetWidth ?? 0) + 12) raise();
+        if (room() < ROOM) row.setAttribute("data-tight", "");
+        const total = lead.querySelector(".amount-left");
+        if (room() < ROOM && total) {
+            docked.header.querySelector(".account-tab-header__main").prepend(total);
+            row.removeAttribute("data-tight");
+        }
+    };
+
+    // What the frame says about the page's nodes, taken off again once it no longer holds.
+    let marks = new Map();
+    const say = (found) => {
+        for (const [node, names] of marks)
+            for (const name of Object.keys(names))
+                if (!(name in (found.get(node) ?? {}))) node.removeAttribute(`data-${name}`);
+        for (const [node, names] of found)
+            for (const [name, value] of Object.entries(names))
+                if (node.getAttribute(`data-${name}`) !== value) node.setAttribute(`data-${name}`, value);
+        marks = found;
+    };
+
+    // Each page's own width in rem, as its styles say it, read before the frame sets another.
+    const widths = new WeakMap();
+    const ownWidth = (page) => {
+        if (!widths.has(page)) widths.set(page, parseFloat(getComputedStyle(page).getPropertyValue("--page-measure")));
+        return widths.get(page);
+    };
+
+    /**
+     * The page column and the column beside it, balanced in the window. The page column stands in the same place on
+     * every list page, whether or not it has cheats. Where the window can't hold both, the page takes the room.
+     */
+    const place = (viewport, view, page) => {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const pad = parseFloat(getComputedStyle(viewport).getPropertyValue("--page-pad")) || 0;
+        // The Config drawer takes the Cheats area's right side.
+        const drawer = view.id === VIEWS.CHEATS.id && store.app.configDrawerOpen;
+        const room = viewport.clientWidth - pad - (drawer ? parseFloat(getComputedStyle(view).paddingRight) : pad);
+        const own = FULL_VIEWS.includes(view.id) ? null : ownWidth(page);
+        const beside = (width) => (room - width - SIDE.gap - SIDE.max) / 2;
+        const twoColumns = Math.min(TWO_COLUMNS.max * rem, room - SIDE.gap - SIDE.max);
+        const wide = twoColumns >= TWO_COLUMNS.min * rem;
+        const isList = (own === LIST && view.id === VIEWS.PAGES.id) || LIST_VIEWS.includes(view.id);
+        let width = room;
+        let inset = 0;
+        if (own && wide) {
+            width = isList ? twoColumns : own * rem;
+            inset = beside(width);
+        } else if (own && !drawer && room >= LIST * rem + SIDE.gap + SIDE.min) {
+            inset = Math.max(0, beside(LIST * rem));
+            width = own * rem;
+            if (page.hasAttribute("data-cheats"))
+                width = Math.max(LIST * rem, Math.min(width, room - inset - SIDE.gap - SIDE.max));
+        } else if (own) width = Math.min(room, TABLE * rem);
+        viewport.style.setProperty("--page-inset", `${inset}px`);
+        viewport.style.setProperty("--frame-width", `${width}px`);
+        page.style.setProperty("--page-measure", `${width / rem}rem`);
+        return wide && isList;
+    };
+
+    /** What stands under the bar: the page's panel, or what its description parts from (Home's two lists). */
+    const markPage = (page, found, twoColumns) => {
+        const top = docked.header.closest(".account-page-top, .search-page-top") ?? docked.header;
+        const under = [];
+        for (let node = top.nextElementSibling; node; node = node.nextElementSibling) if (says(node)) under.push(node);
+        // A notice between the title and the list stands in the panel's top; the list, its loading line or why it
+        // didn't load is the panel.
+        const inPages = Boolean(page.closest("#pages-tab"));
+        const strips = [top];
+        while (under.length > 1 && inPages) strips.push(under.shift());
+        let panel = under[0] ?? null;
+        while (
+            panel &&
+            !panel.matches(".tabbed-list, .search-layout, .devtools-frame, .home-lists, .account-loader, .empty-state")
+        )
+            panel = [...panel.children].find(says) ?? null;
+        const joined = Boolean(panel) && !panel.matches(".home-lists") && (inPages || !panel.matches(".empty-state"));
+        for (const strip of strips) found.set(strip, { strip: "" });
+        found.set(strips[strips.length - 1], { strip: joined ? "last" : "alone" });
+        if (joined) found.set(panel, { joined: "" });
+
+        const panels = [...page.querySelectorAll(".tabbed-list")].filter(
+            (list) => shown(list) && !list.closest(".system-cheats")
+        );
+        // Two panels, or one the page wraps in a box of its own (the 3D Printer's characters): their whole box scrolls.
+        const stack = panels[0]?.closest(".account-list");
+        if (stack && (panels.length > 1 || panels[0].parentElement !== stack)) {
+            found.set(stack, { stack: "" });
+            let tallest = 0;
+            for (const list of panels) {
+                const head = list.querySelector(":scope > .tabbed-list__head")?.offsetHeight ?? 0;
+                const names = [...list.querySelectorAll(".account-row--head")].find(shown)?.offsetHeight ?? 0;
+                list.style.setProperty("--head-height", `${head}px`);
+                tallest = Math.max(tallest, head + names);
+            }
+            // What stays at the top never covers a row the keyboard reaches.
+            stack.style.setProperty("--stack-head", `${tallest}px`);
+        }
+        if (twoColumns && panels.length) markColumns(panels[panels.length - 1], found);
+    };
+    // Rows run in two columns, read across; two on one line share its shade. A table, and a list the search has cut
+    // down to one row, keep one.
+    const markColumns = (list, found) => {
+        const rows = [...list.querySelectorAll(".account-row")].filter(shown);
+        if (rows.some((row) => row.matches(".account-row--head"))) return;
+        const inRow = (row) => row.parentElement.closest(".account-row");
+        // Down a list the fields line up: they narrow only where none shows a max beside it, which needs the full width.
+        const pane = rows[0]?.closest('[role="tabpanel"]') ?? list;
+        const fields = pane.querySelector(".number-input-wrapper--capped") ? "full" : "narrow";
+        for (const group of new Set(rows.filter((row) => !inRow(row)).map((row) => row.parentElement))) {
+            const cells = [...group.children].filter(shown);
+            if (cells.filter((node) => node.matches(".account-row")).length < 2) continue;
+            found.set(group, { columns: "2", fields });
+            // A row whose neighbour opened (a skull pick, a cheat's settings) keeps its own height, its words in place.
+            const opened = (cell) => Boolean(cell.querySelector('[aria-expanded="true"]'));
+            let n = 0;
+            let left = null;
+            for (const cell of cells) {
+                if (!cell.matches(".account-row")) {
+                    n = 0;
+                    continue;
+                }
+                found.set(cell, { cell: n % 2 ? "right" : "left", ...(n % 4 > 1 ? { shaded: "" } : {}) });
+                if (n % 2) {
+                    if (opened(cell)) found.get(left).beside = "";
+                    if (opened(left)) found.get(cell).beside = "";
+                }
+                left = cell;
+                n++;
+            }
+        }
+    };
+
+    const watchPage = new MutationObserver(() => soon());
+    const watchSize = new ResizeObserver(() => apply());
+    let watched = null;
+    const apply = () => {
+        const viewport = row.closest(".viewport");
+        const view = viewport && openView();
+        if (!view) return;
+        const desktop = window.matchMedia(DESKTOP).matches;
+        dock(desktop ? ([...view.querySelectorAll(".account-tab-header")].find(shown) ?? null) : null);
+        viewport.classList.toggle("pages-frame", desktop);
+        const page = (docked && view.querySelector(".world-sub-pane.active > .tab-container")) || view;
+        if (watched !== page) {
+            // The page left behind goes back to its own width, for a narrower window.
+            watched?.style.removeProperty("--page-measure");
+            watchPage.disconnect();
+            watchPage.observe(page, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ["class", "hidden"],
+            });
+            watchSize.disconnect();
+            watchSize.observe(viewport);
+            watchSize.observe(lead);
+            watched = page;
+        }
+        const found = new Map();
+        if (docked) markPage(page, found, place(viewport, view, page));
+        else page.style.removeProperty("--page-measure");
+        say(found);
+        fit();
+    };
+    let queued = false;
+    const soon = () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => {
+            queued = false;
+            apply();
+        });
+    };
+    relayout = apply;
+    van.derive(() => {
+        store.app.activeTab;
+        store.app.menuPage;
+        store.app.menuWorld;
+        store.app.configDrawerOpen;
+        searchHits.val;
+        soon();
+    });
+    scrollFromAnywhere();
+    return row;
+};
+
+/** The open view's one scroll: the tallest box in it that has more to show. */
+const SCROLLERS = ".tabbed-list__body, .account-list, .scroll-container, .history-pane, .home-lists";
+const scrolls = (node) =>
+    node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY);
+const pageScroll = () => {
+    const view = openView();
+    if (!view) return null;
+    return [view, ...view.querySelectorAll(SCROLLERS)]
+        .filter((node) => shown(node) && !node.matches(".system-cheats__rows") && scrolls(node))
+        .sort((a, b) => b.clientHeight - a.clientHeight)[0];
+};
+
+// A move glides like the browser's own scrolling, and a second one before it ends adds to it.
+let gliding = null;
+const glide = (box, to) => {
+    const target = Math.max(
+        0,
+        Math.min(to(gliding?.box === box ? gliding.target : box.scrollTop), box.scrollHeight - box.clientHeight)
+    );
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        box.scrollTop = target;
+        return;
+    }
+    const running = gliding?.box === box;
+    gliding = { box, target, last: box.scrollTop };
+    if (running) return;
+    const step = () => {
+        const { box: now, target: end } = gliding;
+        // Scrolled by something else meanwhile (the bar dragged, a wheel over the list): that wins.
+        if (Math.abs(now.scrollTop - gliding.last) > 2) return (gliding = null);
+        const left = end - now.scrollTop;
+        if (Math.abs(left) < 1) {
+            now.scrollTop = end;
+            return (gliding = null);
+        }
+        gliding.last = now.scrollTop + (Math.abs(left) < 4 ? Math.sign(left) : left * 0.28);
+        now.scrollTop = gliding.last;
+        requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+};
+
+const FIELD = "input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]";
+const KEYS = {
+    PageDown: (box) => (at) => at + box.clientHeight * 0.85,
+    PageUp: (box) => (at) => at - box.clientHeight * 0.85,
+    Home: () => () => 0,
+    End: (box) => () => box.scrollHeight,
+};
+
+/** The wheel and the page keys move the page's one scroll from anywhere on it. */
+const scrollFromAnywhere = () => {
+    const desktop = () => window.matchMedia(DESKTOP).matches;
+    // Passive: nothing under the pointer scrolls when this does, so there is nothing to stop.
+    document.addEventListener(
+        "wheel",
+        (e) => {
+            if (!desktop() || e.ctrlKey || e.shiftKey || !e.deltaY) return;
+            const viewport = e.target.closest?.(".viewport");
+            if (!viewport || e.target.closest(".menu-search-results, .drawer-open")) return;
+            const by = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1);
+            // A box under the pointer that can still move that way (the cheats' own rows) takes it.
+            for (let node = e.target; node !== viewport; node = node.parentElement) {
+                if (!scrolls(node)) continue;
+                if (by > 0 ? node.scrollTop + node.clientHeight < node.scrollHeight - 1 : node.scrollTop > 0) return;
+            }
+            const box = pageScroll();
+            if (box && !box.contains(e.target)) glide(box, (at) => at + by);
+        },
+        { passive: true }
+    );
+    document.addEventListener("keydown", (e) => {
+        const to = KEYS[e.key];
+        if (!to || !desktop() || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (e.target.closest?.(FIELD) || e.target.closest?.(".drawer-open")) return;
+        const box = pageScroll();
+        if (!box) return;
+        e.preventDefault();
+        glide(box, to(box));
+    });
+};

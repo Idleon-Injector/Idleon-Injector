@@ -60,6 +60,8 @@ export function collectLayout(doc) {
                 return {
                     name: named(row),
                     head: is(row, "account-row--head"),
+                    // On a wide window a list's rows run in two columns (PageFrame.js), each its own list down.
+                    column: row.dataset?.cell ?? "",
                     // The row's name and its state word: its own text, which nothing may lie over.
                     words: [...row.children]
                         .filter((c) => shows(c) && (is(c, "account-row__info") || is(c, "account-row__badge")))
@@ -122,8 +124,11 @@ function listBreaks(list, state) {
     const breaks = [];
     const rows = list.rows.filter((row) => !row.head);
     // Down a list, the same thing sits in the same place: `pick` gives a row's box for it, `edge` the side that counts.
-    const lineUp = (what, pick, edges) => {
-        const having = rows.map((row) => ({ row, b: pick(row) })).filter(({ b }) => b);
+    const lineUp = (what, pick, edges, column) => {
+        const having = rows
+            .filter((row) => (row.column || "") === column)
+            .map((row) => ({ row, b: pick(row) }))
+            .filter(({ b }) => b);
         if (having.length < 2) return;
         for (const edge of edges) {
             const want = usual(having.map(({ b }) => b[edge]));
@@ -135,9 +140,11 @@ function listBreaks(list, state) {
                 );
         }
     };
-    lineUp("the fields", (row) => row.field, ["left", "right"]);
-    lineUp("the switches", (row) => row.toggle, ["left"]);
-    lineUp("the opening rows' arrows", (row) => row.opener, ["right"]);
+    for (const column of new Set(rows.map((row) => row.column || ""))) {
+        lineUp("the fields", (row) => row.field, ["left", "right"], column);
+        lineUp("the switches", (row) => row.toggle, ["left"], column);
+        lineUp("the opening rows' arrows", (row) => row.opener, ["right"], column);
+    }
     // A table's columns: rows with the same columns, and the head over them. Rows down to one cell (a list of settings
     // folded on a phone: a switch, a field) are no table; the fields and switches rules above line them up.
     const widest = Math.max(0, ...list.rows.map((row) => row.cells.length));

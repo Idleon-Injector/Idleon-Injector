@@ -510,33 +510,24 @@ export const SystemCheats = (page, content) => {
         show();
     });
 
-    // Beside the page when the room right of it holds the panel, else under its title. Measured, not a media query: a
-    // table page (60rem) needs more room than a list page (48rem), and the sidebar may be open or folded. Pages.js
-    // balances the page and this column in the window; the panel's top lines up with the page's first box, so the
-    // title, its words and Refresh sit above the page column only.
-    // Placed again when the window changes, and when the page's top or first box moves (the page reads the game, a
-    // character picker comes in).
+    // Beside the page when the room right of it holds the panel, else under its title. Measured, not a media query: the
+    // sidebar may be open or folded. PageFrame.js balances the page and this column in the window; the panel starts on
+    // the line of the bar that holds the page's title, and stands still while the list scrolls.
+    // Placed again when the window or the page's width changes.
     const watcher = new ResizeObserver(() => place());
     const place = () => {
         const pane = content.parentElement;
         const header = content.querySelector(".account-tab-header");
         if (!pane || !header || !pane.clientWidth) return false;
-        // The page's first box on screen (a list panel), else the first thing its body shows. A body hidden while the
-        // page reads, or after a failed read, measures 0 and put the panel under the search; then it goes under the title.
-        const body = content.querySelector(".account-page-shell__body");
-        const box =
-            body && [...body.querySelectorAll(".tabbed-list"), ...body.children].find((child) => child.offsetHeight);
         watcher.observe(pane);
-        watcher.observe(header.closest(".account-page-top") ?? header);
-        if (body) watcher.observe(body);
+        watcher.observe(header);
         const room = pane.clientWidth - header.offsetWidth - SIDE.gap;
         side.val = room >= SIDE.min;
         if (side.val) {
             if (panel.parentElement !== pane) pane.append(panel);
-            const top = box
-                ? box.getBoundingClientRect().top - pane.getBoundingClientRect().top + content.scrollTop
-                : header.offsetTop + header.offsetHeight;
-            panel.style.setProperty("--cheats-left", `${header.offsetWidth + SIDE.gap}px`);
+            const top = document.querySelector(".menu-top__row")?.getBoundingClientRect().top ?? 0;
+            const left = pane.getBoundingClientRect().left + header.offsetWidth + SIDE.gap;
+            panel.style.setProperty("--cheats-left", `${left}px`);
             panel.style.setProperty("--cheats-top", `${top}px`);
             panel.style.setProperty("--cheats-width", `${Math.min(room, SIDE.max)}px`);
         } else if (panel.previousElementSibling !== header) header.after(panel);

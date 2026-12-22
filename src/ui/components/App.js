@@ -7,6 +7,7 @@ import { loadPages } from "../menu/pageRegistry.js";
 import { Sidebar } from "./Sidebar.js";
 import { MenuSearch } from "./MenuSearch.js";
 import { SystemBar } from "./MenuLevels.js";
+import { PageBar } from "./PageFrame.js";
 import { TooltipContainer, withTooltip } from "./Tooltip.js";
 import { UpdateModal } from "./UpdateModal.js";
 import { Home } from "./views/Home.js";
@@ -164,11 +165,7 @@ export const App = () => {
         main(
             { class: "viewport" },
             // An area's views are its list in the sidebar, so the page area has no tab row.
-            div(
-                { class: "menu-top" },
-                div({ class: "menu-top__row" }, MenuSearch(), inOverlay ? CloseMenu() : null),
-                SystemBar()
-            ),
+            div({ class: "menu-top" }, PageBar(MenuSearch(), inOverlay ? CloseMenu() : null), SystemBar()),
             tabContent
         ),
         UpdateModal(),
