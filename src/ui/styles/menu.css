@@ -650,6 +650,12 @@
     cursor: pointer;
     transition: background-color var(--dur-hover) var(--ease-soft);
 }
+/* As close as in the rows above it (system-cheats.css). */
+@media (hover: none), (max-width: 600px) {
+    .home-auto {
+        gap: 8px;
+    }
+}
 .home-auto:hover {
     background: var(--c-panel-hover);
 }

@@ -198,7 +198,7 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
     );
 
 /** What Autostart says on its row when its save fails; the next one that saves takes it away. */
-export const AUTOSTART_FAILED = "Couldn't save Autostart. Try again.";
+export const AUTOSTART_FAILED = "Couldn't save. Try again.";
 
 /**
  * Autostart: whether the cheat turns on by itself when the injector starts (menu/autostart.js), a box with a tick and
@@ -225,8 +225,7 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
     return button(
         {
             type: "button",
-            class: () =>
-                `auto-start${isAuto() ? " is-auto" : ""}${isAuto() && !store.isCheatOn(cheat) ? " is-waiting" : ""}`,
+            class: () => `auto-start${isAuto() ? " is-auto" : ""}`,
             "aria-pressed": () => String(isAuto()),
             "aria-label": `Autostart ${label}`,
             // Started through its group ("w4" starts every W4 cheat): only the group's own row changes that.
@@ -350,6 +349,8 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, rowC
     );
     van.derive(() => found().settings.forEach(valueOf));
 
+    const line = Said({ said, className: "system-cheats__said" });
+    line.dataset.command = cheat.cheat; // it stands beside the command where there is room (system-cheats.css)
     const buttons = RowMore({}, cheat.label);
     const row = AccountRow({
         rowClass: () =>
@@ -359,6 +360,8 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, rowC
                 field && "system-cheats__row--field",
                 art !== null && "has-art",
                 isOpen() && "is-open",
+                // Starts by itself but is off now: its Autostart stays in sight.
+                autostarts(cheat.cheat) && !store.isCheatOn(cheat.cheat) && "is-waiting",
                 buttons.open() && "is-more",
                 rowClass()
             ),
@@ -376,7 +379,7 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, rowC
                           titles()
                       )
                     : titles(),
-            Said({ said, className: "system-cheats__said" }),
+            line,
             AutostartButton(cheat, { said, say, clear, asked: command, refuse }),
         ],
         // Rebuilt only when the kind is first known, so a switch keeps its state as cheats turn on and off.

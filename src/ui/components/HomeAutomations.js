@@ -289,10 +289,12 @@ export const HomeAutomations = ({ config, load }) => {
         card = null;
         openCheat.val = null;
         document.removeEventListener("pointerdown", onOutside, true);
+        document.removeEventListener("focusin", onOutside, true);
         document.removeEventListener("keydown", onKey, true);
         window.removeEventListener("resize", onResize);
         if (focus) node?.focus({ preventScroll: true });
     };
+    // A press or the keyboard went somewhere else.
     const onOutside = (e) => {
         if (!card.contains(e.target) && !nodeOf(openCheat.val)?.contains(e.target)) close();
     };
@@ -349,13 +351,11 @@ export const HomeAutomations = ({ config, load }) => {
                 store.openMenu({ world: "automation", page: `automation.${page}`, tab });
             },
         });
-        card.addEventListener("focusout", ({ relatedTarget: to }) => {
-            if (to && !card?.contains(to) && to !== nodeOf(cheat)) close();
-        });
         all.append(card);
         place(nodeOf(cheat));
         card.focus({ preventScroll: true });
         document.addEventListener("pointerdown", onOutside, true);
+        document.addEventListener("focusin", onOutside, true);
         document.addEventListener("keydown", onKey, true);
         window.addEventListener("resize", onResize);
     };

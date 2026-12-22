@@ -64,21 +64,6 @@
     width: 7rem;
 }
 
-/* What a press did, beside the command it ran, so the row keeps its height. */
-@media (min-width: 1024px) {
-    .cheats-rows .system-cheats__row:not(.system-cheats__row--value) > .account-row__info {
-        grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) auto;
-    }
-    .cheats-rows .system-cheats__row:not(.system-cheats__row--value) .auto-start {
-        grid-column: 3;
-    }
-    .cheats-rows .system-cheats__row:not(.system-cheats__row--value) .system-cheats__said {
-        grid-area: 1 / 2;
-        align-self: end;
-        margin-top: 0;
-    }
-}
-
 /* Value Search's Load more (search/sections.js) */
 .load-more-btn {
     width: 100%;

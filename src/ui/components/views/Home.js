@@ -22,7 +22,7 @@ const SaveProblems = (resting) => {
     // The line pushes everything down: it comes and goes only while the pointer isn't on something under it.
     const shown = van.state(0);
     van.derive(() => {
-        if (resting.val) shown.val = found.val;
+        if (resting.val) shown.val = store.app.heartbeat ? found.val : 0;
     });
     let reads = 0;
     van.derive(() => {
