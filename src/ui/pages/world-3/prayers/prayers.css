@@ -28,6 +28,25 @@
     text-align: center;
 }
 
+/* Two rows side by side (PageFrame.js): Equipped and Locked stand under the words, so the words keep their width. */
+.viewport [data-columns] > .prayer-row {
+    row-gap: 0;
+}
+
+.viewport [data-columns] > .prayer-row > .account-row__badge {
+    grid-area: 2 / 1;
+    color: var(--c-text-body); /* not one more line of the curse */
+    justify-self: start;
+}
+
+.viewport [data-columns] > .prayer-row > .account-row__controls {
+    grid-row: 1 / span 2;
+}
+
+.viewport [data-columns] > .prayer-row.account-row--picture > .account-row__badge {
+    margin-left: 60px; /* the picture's room */
+}
+
 /* In the narrow overlay the field, Max and Equip share one line. */
 @media (max-width: 600px) {
     .prayer-row .account-row__controls {
