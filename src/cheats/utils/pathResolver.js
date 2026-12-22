@@ -271,7 +271,8 @@ export function writePaths(writes = []) {
     const holds = (value, expect) => {
         const keys = value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : [];
         const read = keys.length > 0 && keys.every((key) => /^\d+$/.test(key)) ? Object.assign([], value) : value;
-        return JSON.stringify(read) === JSON.stringify(expect);
+        // A missing value reads as null, as it does in the check's answer (JSON has no undefined).
+        return JSON.stringify(read ?? null) === JSON.stringify(expect ?? null);
     };
     // An entry without `expect` was planned from the same read as the batch's guarded ones (Star Signs: the claims
     // and their points balance, #158), so it is written only when every guard holds, checked before any write.

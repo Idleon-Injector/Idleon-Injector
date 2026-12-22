@@ -55,8 +55,15 @@ export function readSave() {
     return JSON.stringify({ character: gga.UserInfo[0], players: gga.GetPlayersUsernames, save }, dropHaxeFields);
 }
 
-// Item amounts are whole numbers; a fraction in one breaks the item (#411).
-const AMOUNT_KEYS = new Set(["ItemQuantity", "ChestQuantity", "EquipmentQuantity"]);
+// Item amounts are whole numbers from 0; anything else breaks the item (#411), and a worn or held item with a broken one
+// stops the game's bottom bar. Each list of amounts, with the list of what its slots hold.
+const ORDER_OF = new Map([
+    ["ItemQuantity", "InventoryOrder"],
+    ["ChestQuantity", "ChestOrder"],
+    ["EquipmentQuantity", "EquipmentOrder"],
+]);
+// What a slot without an item holds.
+const NO_ITEM = new Set(["Blank", "LockedInvSpace"]);
 // Lists the game keeps gaps in: Holes[9] holds slots 10 to 29 empty until their features open (the test account, game
 // version 144), and the game reads them as 0.
 // ponytail: grown from what real saves show; add a key here when its gaps turn out to be the game's own.
@@ -68,8 +75,8 @@ const NO_PLAYER_SCENES = new Set(["PlayerSelect", "PlayerSwap"]);
 // Worn, these mark the account (the game's check at play start, game version 145).
 const DEV_ITEMS = ["EquipmentCape1", "EquipmentWeapons2", "Trophy4", "TestObj5", "TestObj16"];
 
-// The slots an amount sits in, by the list it's in: the list of what each slot holds, and the slot's kind.
-const SLOTS = { ItemQuantity: ["InventoryOrder", "inventory"], ChestQuantity: ["ChestOrder", "chest"] };
+// The kind of slot an amount sits in, by the list it's in.
+const SLOTS = { ItemQuantity: "inventory", ChestQuantity: "chest" };
 const EQUIPMENT_ROWS = ["equipment", "tool", "food"];
 const STAMP_LETTERS = "ABC";
 
@@ -84,12 +91,12 @@ const placeOf = (path) => {
     const from = owner ? gga.PlayerDATABASE.h[owner]?.h : gga;
     const at = (pattern) => pattern.exec(rest)?.slice(1);
     const run = (first, last) => ({ n: Number(first) + 1, ...(last && { to: Number(last) + 1 }) });
-    const item = (code, last) => (!last && code && code !== "Blank" ? { name: itemDefs[code]?.h.displayName } : {});
+    const item = (code, last) => (!last && code && !NO_ITEM.has(code) ? { name: itemDefs[code]?.h.displayName } : {});
     let place = null;
     let found;
     if ((found = at(/^(ItemQuantity|ChestQuantity)\[(\d+)(?:…(\d+))?\]$/))) {
-        const [list, kind] = SLOTS[found[0]];
-        place = { kind, ...run(found[1], found[2]), ...item(from?.[list]?.[found[1]], found[2]) };
+        const code = from?.[ORDER_OF.get(found[0])]?.[found[1]];
+        place = { kind: SLOTS[found[0]], ...run(found[1], found[2]), ...item(code, found[2]) };
     } else if ((found = at(/^EquipmentQuantity\[(\d)\]\[(\d+)(?:…(\d+))?\]$/)) && EQUIPMENT_ROWS[found[0]]) {
         const code = from?.EquipmentOrder?.[found[0]]?.[found[1]];
         place = { kind: EQUIPMENT_ROWS[found[0]], ...run(found[1], found[2]), ...item(code, found[2]) };
@@ -128,8 +135,9 @@ const shadowban = () => {
  * swaps the names for "Character N" in the report. A run of neighbours with the same problem (every vial at 20, a row of
  * NaNs) is one problem: "CauldronInfo[4][0…86]", with its `count`.
  * A problem the page can fix by itself carries `fix`: the writes for writeGamePaths, each guarded by the broken value
- * (`expect`). Only single values of the character in play or the account: NaN and Infinity become 0, an item amount's
- * fraction is rounded down (to 1 at least: the slot still holds the item), a vial over 13 becomes 13. Another
+ * (`expect`). Only single values of the character in play or the account: NaN and Infinity become 0, a vial over 13
+ * becomes 13. An item amount's fraction is rounded down, and one that is no number (text, empty), or below 0, becomes 0;
+ * any item amount becomes 1 at least while its slot still holds an item. Another
  * character's values (in PlayerDATABASE) are only saved while that character plays, so they get no fix here.
  * @returns {{ gameVersion: any, character: string, players: string[], guild: any, inPlay: boolean, shadowban: { why: string[] } | null, problems: Array<{ path: string, what: string, limit: string, count: number, fix?: Array<{ path: string, value: number, expect: number }> }>, total: number }}
  */
@@ -171,15 +179,33 @@ export function checkSave() {
     // it too would name every problem twice.
     const inPlay = gga.UserInfo[0];
     const visited = new Set();
+    /** An item amount: whole and 0 or more is healthy, also as text, which the game reads as the number. */
+    const checkAmount = (node, keys) => {
+        const text = typeof node === "string";
+        const number = text ? (node.trim() ? Number(node) : NaN) : node;
+        if (Number.isInteger(number) && number >= 0) return;
+        const what =
+            (node ?? null) === null
+                ? "is empty"
+                : text && !Number.isFinite(number)
+                  ? "is not a number"
+                  : !Number.isFinite(number)
+                    ? `is ${number}`
+                    : number < 0
+                      ? "is below 0"
+                      : "has a fraction";
+        const held = keys.reduce((at, key) => at?.[ORDER_OF.get(key) ?? key], gga);
+        const least = held && !NO_ITEM.has(held) ? 1 : 0;
+        add(buildPath(keys), what, what === "has a fraction" ? "Item amounts are whole" : "", {
+            value: Number.isFinite(number) ? Math.max(least, Math.floor(number)) : least,
+            expect: node ?? null,
+        });
+    };
     const walk = (node, keys, amount, gaps) => {
+        if (amount && (typeof node === "number" || typeof node === "string")) return checkAmount(node, keys);
         if (typeof node === "number") {
             if (Number.isNaN(node)) add(buildPath(keys), "is NaN", "", { value: 0, expect: node });
             else if (!Number.isFinite(node)) add(buildPath(keys), `is ${node}`, "", { value: 0, expect: node });
-            else if (amount && !Number.isInteger(node))
-                add(buildPath(keys), "has a fraction", "Item amounts are whole", {
-                    value: Math.max(1, Math.floor(node)),
-                    expect: node,
-                });
             return;
         }
         if (!node || typeof node !== "object" || visited.has(node)) return;
@@ -188,7 +214,9 @@ export function checkSave() {
             // An empty slot in a list of numbers, or an empty row in a list of rows (Research's rows 14 to 18).
             const filled = node.filter((value) => value !== null && value !== undefined);
             const numbers = filled.every((value) => typeof value === "number");
+            const amounts = amount && !filled.some(Array.isArray);
             if (
+                !amounts &&
                 filled.length < node.length &&
                 filled.length &&
                 (Array.isArray(filled[0]) || !gaps) &&
@@ -204,7 +232,9 @@ export function checkSave() {
                     if (node[i] === null || node[i] === undefined)
                         add(buildPath([...keys, String(i)]), "is empty", like);
             }
-            for (let i = 0; i < node.length; i++) walk(node[i], [...keys, String(i)], amount, gaps);
+            for (let i = 0; i < node.length; i++)
+                if (amounts && filled.length && (node[i] ?? null) === null) checkAmount(node[i], [...keys, String(i)]);
+                else walk(node[i], [...keys, String(i)], amount, gaps);
             return;
         }
         for (const key of Object.keys(node))
@@ -213,12 +243,12 @@ export function checkSave() {
                 key !== "hx__closures__" &&
                 !(keys.length === 2 && keys[0] === "PlayerDATABASE" && key === inPlay)
             )
-                walk(node[key], [...keys, key], amount || AMOUNT_KEYS.has(key), gaps);
+                walk(node[key], [...keys, key], amount || ORDER_OF.has(key), gaps);
     };
     for (const key of SAVE_KEYS) {
         if (!(key in gga)) continue;
         const value = gga[key];
-        walk(value, [key], AMOUNT_KEYS.has(key), GAPS_BY_DESIGN.has(key));
+        walk(value, [key], ORDER_OF.has(key), GAPS_BY_DESIGN.has(key));
         // Hand rules for shapes that broke saves. The game has no single right shape: these are the known breaks.
         if (key === "FarmPlot" && Array.isArray(value) && value.length > 36)
             add(key, `has ${value.length} rows`, "At most 36");

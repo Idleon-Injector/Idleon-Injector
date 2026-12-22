@@ -51,8 +51,14 @@ export function captureLogger() {
         (level) =>
         (message, ...rest) =>
             lines.push(`${level}: ${[message, ...rest].join(" ")}`);
-    const log = { debug: write("debug"), info: write("info"), warn: write("warn"), error: write("error") };
-    return { lines, createLogger: () => log };
+    const log = {
+        debug: write("debug"),
+        info: write("info"),
+        warn: write("warn"),
+        error: write("error"),
+        file: (level, ...rest) => write(level)(...rest),
+    };
+    return { lines, createLogger: () => log, logFile: () => "logs/idleon-injector-test.log" };
 }
 
 /**

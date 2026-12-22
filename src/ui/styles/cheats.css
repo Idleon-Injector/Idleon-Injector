@@ -32,6 +32,13 @@
     flex: 1 1 auto;
     padding: 0 6px;
 }
+/* On a phone the row slides instead (tabbed-list.css), so they keep a phone's usual room. */
+@media (max-width: 760px) {
+    .viewport .cheats-list .tabbed-list .tabbed-list__tab {
+        flex: 1 0 auto;
+        padding: 0 12px;
+    }
+}
 /* Dangerous keeps its warning colour on its tab, open or not. */
 .viewport .tabbed-list__tab .cheats-danger-word {
     color: var(--c-danger-soft-text);

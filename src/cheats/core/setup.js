@@ -31,7 +31,8 @@ export let started = false;
  * 3. Runs startup cheats (first time only)
  * 4. Injects the web UI (if enabled, first time only)
  *
- * @returns {Promise<{message?: string, error?: string, hookFailures: string[]}>} Setup result
+ * @returns {Promise<{message?: string, error?: string, hookFailures: string[], startup?: {cheat: string, ok: boolean, message: string}[]}>}
+ *   Setup result; `startup` (each startup cheat and how it went) only from the setup that ran them
  */
 export function setup() {
     if (setupDone) return Promise.resolve({ message: "Cheat setup complete", hookFailures: getHookFailures() });
@@ -49,10 +50,12 @@ async function runSetup(context) {
         markSetupDone();
 
         const rtn = ["Cheat setup complete"];
+        let startup;
         if (!started) {
             started = true;
             monitor.init();
-            rtn.unshift("--------------------", ...runStartupCheats());
+            startup = runStartupCheats();
+            rtn.unshift("--------------------", ...startup.map((run) => run.message));
             rtn.push(
                 "--------------------",
                 "Hit enter to list available cheats",
@@ -76,7 +79,7 @@ async function runSetup(context) {
         }
 
         console.log("Exiting setup function successfully");
-        return { message: rtn.join("\n"), hookFailures: getHookFailures() };
+        return { message: rtn.join("\n"), hookFailures: getHookFailures(), ...(startup && { startup }) };
     } catch (setupError) {
         console.error("Error occurred during setup function:", setupError.stack || setupError);
         return { error: String(setupError.message || setupError), hookFailures: getHookFailures() };
@@ -86,10 +89,13 @@ async function runSetup(context) {
 /**
  * Run startup cheats from config.
  *
- * @returns {string[]} Array of result messages
+ * @returns {{cheat: string, ok: boolean, message: string}[]} Each startup cheat and how it went
  */
 export function runStartupCheats() {
     // A startup nomore turns its rule on, never off: two commands can make the same rule (nomore Copper and
     // nomore ^Copper$), and a saved setting can already hold it.
-    return startupCheats.map((c) => runCheat(c, gameContext, c.startsWith("nomore ") ? true : undefined).message);
+    return startupCheats.map((cheat) => ({
+        cheat,
+        ...runCheat(cheat, gameContext, cheat.startsWith("nomore ") ? true : undefined),
+    }));
 }

@@ -17,7 +17,7 @@ import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
-import { addableItems, heldCount, storageStatus } from "../helpers/storageSlots.js";
+import { addableItems, storageSlots, storageStatus } from "../helpers/storageSlots.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
@@ -40,6 +40,7 @@ import { getAutomationResfund } from "../helpers/automation/resfund.js";
 import { getAutomationTraps } from "../helpers/automation/traps.js";
 import {
     captureWardrobe,
+    wardrobeCompare,
     wardrobeFood,
     wardrobePerfect,
     wardrobePerfectFood,
@@ -70,6 +71,7 @@ export function writePaths(writes, character) {
 const WARDROBE = {
     status: wardrobeStatus,
     preview: wardrobePreview,
+    compare: wardrobeCompare,
     capture: () => {
         characterInPlay();
         return captureWardrobe();
@@ -210,18 +212,10 @@ export function readComputed(namespace, name, args = []) {
         }
     }
 
-    // Every item Storage's Add item can pick; and how many of one the chest ("chests") or a character's inventory
-    // ("bags", args[2], else the one in play's) holds, which an add is checked against.
-    if (namespace === "storage" && name === "items") {
+    // Every item Storage can add; and the slots of the chest ("chests") or a character's inventory ("bags", args[1]).
+    if (namespace === "storage" && (name === "items" || name === "slots")) {
         try {
-            return { value: addableItems() };
-        } catch (error) {
-            return { error: error.message };
-        }
-    }
-    if (namespace === "storage" && name === "held") {
-        try {
-            return { value: heldCount(args[0], args[1], args[2]) };
+            return { value: name === "items" ? addableItems() : storageSlots(args[0], args[1]) };
         } catch (error) {
             return { error: error.message };
         }

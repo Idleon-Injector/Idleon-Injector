@@ -3,6 +3,7 @@
 // defineHook (#15): the combat, skill and world lookups on ActorEvents_12, 124, 189, 345 and 579.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { importRepo } from "../known-bugs/index.mjs";
 import { loadHookGame } from "./game-double.mjs";
 
 const { game, events, set, setup, state, gga, context } = await loadHookGame();
@@ -257,4 +258,27 @@ test("trapping: online seconds and away time add the multiplied progress to ever
         5 + cheatConfig.w3.trapping(1) - 1 + cheatConfig.w3.trapping(100) - 100
     );
     set("w3.trapping", false);
+});
+
+test("a multiplier set to something that isn't a number in a hand-edited config counts as off", async () => {
+    const { getMultiplyValue } = await importRepo("src/cheats/helpers/values.js");
+    const { carrycap } = cheatConfig.multiply;
+    try {
+        for (const [value, times] of [
+            ["abc", 1],
+            ["", 1],
+            [null, 1],
+            [undefined, 1],
+            [NaN, 1],
+            [Infinity, 1],
+            ["5", 5],
+            [2.5, 2.5],
+            [0, 0],
+        ]) {
+            cheatConfig.multiply.carrycap = value;
+            assert.equal(getMultiplyValue("carrycap"), times, String(value));
+        }
+    } finally {
+        cheatConfig.multiply.carrycap = carrycap;
+    }
 });

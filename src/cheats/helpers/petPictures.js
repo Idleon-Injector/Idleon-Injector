@@ -1,10 +1,11 @@
 /**
- * Pet pictures, read from the running game's own sprite. Nothing is saved: the server hands each one to the menu.
+ * Pet and monster pictures, read from the running game's own sprite (a pet is one of its monsters). Nothing is saved:
+ * the server hands each one to the menu.
  */
 
 import { cList, gameContext, monsterDefs } from "../core/globals.js";
 
-// Each pet's idle frames and the part of them the pet fills, worked out once per game session.
+// Each monster's idle frames and the part of them it fills, by monster key, worked out once per game session.
 const idleOf = new Map();
 
 /**
@@ -56,7 +57,12 @@ function readIdle(key) {
  * @param {number} id - the pet's index in CompanionDB
  */
 export function getPetSprite(id) {
-    const key = String(cList.CompanionDB[id]?.[0]);
+    return monsterSprite(String(cList.CompanionDB[id]?.[0]));
+}
+
+// A monster's idle frames by its key; null for a key the game has no monster for.
+function monsterSprite(key) {
+    if (!Object.prototype.hasOwnProperty.call(monsterDefs, key)) return null;
     let pet = idleOf.get(key);
     if (pet === undefined) {
         pet = readIdle(key);
@@ -78,8 +84,23 @@ export function getPetSprite(id) {
  * @returns {{ png: string, width: number, height: number, durations: number[] } | null}
  */
 export function getPetPicture(id, idle = false) {
+    return monsterPicture(() => getPetSprite(id), idle);
+}
+
+/**
+ * A monster's picture by its key (frogG, mushG), as getPetPicture: the Death Note's mobs.
+ *
+ * @param {string} key - a key of MonsterDefinitionsGET
+ * @param {boolean} [idle]
+ * @returns {{ png: string, width: number, height: number, durations: number[] } | null}
+ */
+export function getMonsterPicture(key, idle = false) {
+    return monsterPicture(() => monsterSprite(String(key)), idle);
+}
+
+function monsterPicture(spriteOf, idle) {
     try {
-        const pet = getPetSprite(id);
+        const pet = spriteOf();
         if (!pet) return null;
         const { left, top, right, bottom } = pet.bounds;
         const width = right - left;

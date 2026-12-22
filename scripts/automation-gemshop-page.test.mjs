@@ -146,6 +146,8 @@ test("the amount's own label says per day or per week, for a folded row and scre
     assert.equal(label("Miracle Chest"), "Per day");
     assert.equal(label("Ancient Artifact"), "Per week");
     assert.equal(kit.field(row("Ancient Artifact")).attributes["aria-label"], "Ancient Artifact per week");
+    // The head says "Amount", so a folded row keeps this name on show (tabbed-list.css).
+    assert.equal(byClass(row("Miracle Chest"), "value-cell--named").length, 1);
 });
 
 test("a row on a page whose world isn't reached shows Locked instead of its cost", () => {

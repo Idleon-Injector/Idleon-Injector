@@ -95,6 +95,7 @@ const GemShopAutomationTab = () => {
             id,
             name: normalCase(name),
             stopAtTitle: PER[period],
+            stopAtNamed: true,
             // Empty is the game's limit, as the last read has it (Opal's shrinks near its 60 in total).
             placeholder: () => String(row.val.limit ?? limit),
             values: [
