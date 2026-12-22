@@ -18,7 +18,11 @@ import { getMonsterStill } from "./petPictures.js";
 // world); class: a class by its number, a skill by its level's (Lv0[n] is 41 + n); bubba: "Gift0", "Dice20", "Smokedmeat4";
 // poppy: "FishS0" (shiny fish, OptionsListAccount[281 + n]) and "Reset0" (the spiral upgrades, [291 + n]); grimoire,
 // tesseract and armory upgrade n; compass: the number CompassIconz gives upgrade n, plus 106, else n; and what those
-// classes collect, as it drops ("0_x1"): bone n, dust n, tachyon n.
+// classes collect, as it drops ("0_x1"): bone n, dust n, tachyon n. World 3's and 6's, found the same way:
+// atom n (Atoms[n]), prayer n (PrayerInfo[n]), building n (TowerInfo[n]), crop n (FarmCrop[n], Bean the magic bean), Land
+// Rank upgrade n (FarmRank[2][n]), sticker n (Research[9][n]), Ninja Knowledge upgrade n (NinjaUpg[n]), Jade Emporium
+// upgrade by the number in its own row (JadeUpg[n][3]), charm n (NjTrP<n>), summoning upgrade n (SummonUPG[n]) and the
+// stone of an essence colour (Summon[2][n], from 1).
 const FILES = {
     card: "Cards",
     "card-frame": "CardsBorder",
@@ -46,7 +50,20 @@ const FILES = {
     tesseract: "ArcaneUpg",
     tachyon: "Tach",
     armory: "RAupg",
+    atom: "Atom",
+    prayer: "Prayer",
+    building: "ConTowerB",
+    crop: "FarmCrop",
+    "land-rank": "RankUpg",
+    sticker: "FarmStickerB",
+    "ninja-upgrade": "NjUpgI",
+    "jade-upgrade": "NjJupg",
+    charm: "NjTrP",
+    "summon-upgrade": "SumUpgIc",
+    essence: "SummC",
 };
+// The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
+const FIRST_TILED_UPGRADE = 17;
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).
 const SKULL_FONT = 474;
@@ -166,6 +183,23 @@ const dotPicture = (name) =>
         : null;
 
 /**
+ * Takes a painted-in tile out of a picture in the strip: in each row, whatever has about the colour of the row's left end
+ * (the web game's pictures are off by a few in every colour, seen in v146).
+ */
+const clearTile = (pen, { x, width, height }) => {
+    const pixels = pen.getImageData(x, 0, width, height);
+    const { data } = pixels;
+    const row = width * 4;
+    for (let start = 0; start < data.length; start += row) {
+        const tile = [...data.slice(start, start + 8)];
+        for (let at = start; at < start + row; at += 4)
+            if ([0, 4].some((t) => tile[t + 3] && [0, 1, 2].every((c) => Math.abs(data[at + c] - tile[t + c]) <= 8)))
+                data[at + 3] = 0;
+    }
+    pen.putImageData(pixels, x, 0);
+};
+
+/**
  * Pictures of one kind side by side in one PNG, read from the game's loaded pictures (checked 2026-12-21 at character
  * select), as a data URL with each name's place in it (null for a name the game has no picture of). Only a known kind,
  * and names its own files or font have: never a free path.
@@ -209,6 +243,8 @@ export function getGamePictures(kind, names) {
             at += width;
             return { x: at - width, width, height };
         });
+        if (kind === "ninja-upgrade")
+            pictures.forEach((place, i) => place && Number(names[i]) >= FIRST_TILED_UPGRADE && clearTile(pen, place));
         return { png: strip.toDataURL("image/png"), pictures };
     } catch {
         // A disposed or tainted image (Steam's file:// page, if it ever taints one), or a font not loaded the way it
