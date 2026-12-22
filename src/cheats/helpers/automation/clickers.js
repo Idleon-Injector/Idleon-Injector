@@ -2,8 +2,9 @@
  * Clickers: Orion the owl (W1), and Poppy the kangaroo with her Tar Pit (W2). Switched-on upgrades are bought through
  * the owl menu's own buy event, which checks the price and takes it, so every level is paid for in feathers or fish.
  *
- * Settings: cheatConfig.automation[key], one { id, on, stopAt, save } per upgrade row (stopAt is a level), and
- * cheatConfig.automation[`${key}Saving`], how much of what it saves for the other upgrades may cost, in %.
+ * Settings: cheatConfig.automation[list], one { id, on, stopAt, save } per upgrade row (stopAt is a level), and
+ * cheatConfig.automation[`${list}Saving`], how much of what it saves for the other upgrades may cost, in %. The list is
+ * the shop's key: orion, poppy, and poppyTarpit for the Tar Pit.
  */
 
 import { logDone } from "../../core/automations.js";
@@ -212,8 +213,9 @@ const CLICKERS = {
         stop: () => shinyCatch && landShinyCatch(),
         note: () => (shinyCatches === 1 ? "1 shiny catch" : shinyCatches ? `${shinyCatches} shiny catches` : ""),
     },
-    // OLA 296 tartar fish, 297 + i levels. Owlz rows 21-28; RooTarOwned of them are open (it grows with megafish).
+    // Poppy's second shop. OLA 296 tartar fish, 297 + i levels. Owlz rows 21-28; RooTarOwned of them are open (it grows with megafish).
     tarpit: {
+        list: "poppyTarpit",
         rows: () => cList.Owlz.slice(21, 29),
         money: () => ola()[296],
         level: (i) => ola()[297 + i],
@@ -222,13 +224,15 @@ const CLICKERS = {
         isUnlocked: (i) => i < summoning("RooTarOwned", 0, 0),
         bonus: (i, row) => rooBonus(row, ola()[297 + i]),
         buy: buyWith("h"),
-        before: landCatches,
     },
 };
 
-export const CLICKER_KEYS = Object.keys(CLICKERS);
+// The shops each automation buys from. Each has its own currency, so they buy and save apart.
+const SHOPS = { orion: ["orion"], poppy: ["poppy", "tarpit"] };
+const bought = { orion: 0, poppy: 0 }; // levels bought since each automation turned on
 
-const bought = Object.fromEntries(CLICKER_KEYS.map((key) => [key, 0])); // levels bought since each turned on
+const picksOf = (key) => cheatConfig.automation[CLICKERS[key].list ?? key];
+const savingOf = (key) => cheatConfig.automation[`${CLICKERS[key].list ?? key}Saving`];
 
 const unlocked = (clicker, i, row) =>
     clicker.isUnlocked ? clicker.isUnlocked(i) : clicker.progress() >= clicker.unlockAt(i, row);
@@ -263,7 +267,7 @@ const rooBonus = (row, level) => {
  */
 function buyable(key) {
     const clicker = CLICKERS[key];
-    const settings = new Map(cheatConfig.automation[key].map((entry) => [String(entry.id), entry]));
+    const settings = new Map(picksOf(key).map((entry) => [String(entry.id), entry]));
     // The game can refuse a buy: only a level that went up is one.
     const buy = (i, name) => {
         const before = clicker.level(i);
@@ -282,7 +286,7 @@ function buyable(key) {
     return clicker.choose ? clicker.choose(items, settings) : items;
 }
 
-/** One clicker's currency and upgrades, for its Automation tab. */
+/** One shop's currency and upgrades, for its Automation tab. */
 export function getAutomationClicker(key) {
     const clicker = CLICKERS[key];
     return {
@@ -309,35 +313,45 @@ export const stopClicker = (key) => () => {
     CLICKERS[key].stop?.();
 };
 
-/** One tick: land Poppy's catches, then buy what qualifies, saving for the cheapest saved-for upgrade (see engine.js). */
+/**
+ * One tick: land Poppy's catches, then buy what qualifies in each shop, saving for its cheapest saved-for upgrade (see
+ * engine.js). A shop that throws doesn't keep the others from buying; the first failure is thrown once all were tried.
+ */
 export const runClicker = (key) => () => {
     if (!inMap()) return;
-    CLICKERS[key].before?.();
-    bought[key] += buyCheapestFirst(
-        () => buyable(key),
-        () => CLICKERS[key].money(),
-        cheatConfig.automation[`${key}Saving`]
-    );
+    let failure = null;
+    for (const shop of SHOPS[key]) {
+        try {
+            CLICKERS[shop].before?.();
+            bought[key] += buyCheapestFirst(() => buyable(shop), CLICKERS[shop].money, savingOf(shop));
+        } catch (error) {
+            failure ??= error;
+        }
+    }
+    if (failure) throw failure;
 };
 
-const anyOnIn = (key) => cheatConfig.automation[key].some((entry) => entry.on);
+const anyOnIn = (key) => SHOPS[key].some((shop) => picksOf(shop).some((entry) => entry.on));
 
 export const clickerWaiting = (key) => () => {
-    // Poppy and the Tar Pit still land their catches with no upgrade switched on.
+    // Poppy still lands her catches with no upgrade switched on.
     if (!anyOnIn(key) && !CLICKERS[key].before) return "No upgrade is switched on";
     return inMap() ? null : "Waiting for a character to be in game";
 };
 
-export const clickerPicks = (key) => () => [
-    countOn("upgrade", [...CLICKERS[key].rows().keys()], cheatConfig.automation[key]),
-];
+export const clickerPicks = (key) => () => {
+    const lists = SHOPS[key].map((shop) => countOn("upgrade", [...CLICKERS[shop].rows().keys()], picksOf(shop)));
+    const sum = (part) => lists.reduce((all, list) => all + list[part], 0);
+    return [{ what: "upgrade", on: sum("on"), total: sum("total") }];
+};
 
 export const clickerStatus = (key) => () => {
     const wait = clickerWaiting(key)();
     if (wait) return wait;
     const anyOn = anyOnIn(key);
-    const goal = anyOn && nextGoal(buyable(key));
-    let doing = goal ? `Saving for ${goal.name} (${notate(goal.cost)})` : "Buying cheapest first";
+    const goals = SHOPS[key].map((shop) => nextGoal(buyable(shop))).filter(Boolean);
+    const saving = goals.map(({ name, cost }) => `${name} (${notate(cost)})`).join(" and ");
+    let doing = saving ? `Saving for ${saving}` : "Buying cheapest first";
     doing = CLICKERS[key].held?.() || doing;
     if (!anyOn) doing = "Landing catches; no upgrade is switched on";
     const levels = bought[key] === 1 ? "1 level" : `${bought[key]} levels`;

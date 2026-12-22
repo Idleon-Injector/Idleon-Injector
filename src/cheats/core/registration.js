@@ -48,6 +48,9 @@ const GONE = {
     ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`w${n}`, `on the World ${n} pages`])),
 };
 
+// Renamed commands keep their old names working: a startup list or a habit still types them.
+const RENAMED = { "w5 collider": "w3 collider", "automation tarpit": "automation poppy" };
+
 /**
  * Run a cheat command now. Parses the action string to find matching cheat commands,
  * passing remaining parts as parameters.
@@ -61,8 +64,7 @@ export function runCheat(action, context, on) {
     try {
         const gone = GONE[action.trim()];
         if (gone) return { ok: false, message: `${action.trim()} is gone. Its cheats are ${gone}.` };
-        // Renamed commands keep their old names working: a startup list or a habit still types them.
-        const command = action.replace(/^w5 collider(?= |$)/, "w3 collider").split(" ");
+        const command = action.replace(/^\S+ \S+(?= |$)/, (name) => RENAMED[name] ?? name).split(" ");
         const params = [];
         let foundCheat = cheats[command.join(" ")];
 

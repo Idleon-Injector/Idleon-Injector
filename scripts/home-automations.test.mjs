@@ -166,6 +166,18 @@ test("the card shows the last three things and what is in it; its switch turns i
     await until(() => !entryOf("automation shops"), "the switched-off one gone the next time");
 });
 
+test("Poppy's card counts what the Tar Pit saves for too", async () => {
+    const read = automation("automation poppy", { picks: [{ what: "upgrade", on: 3, total: 20 }] });
+    await holds(read);
+    const settings = cheats.config.val.cheatConfig.automation;
+    settings.poppy = [{ id: "0", on: true, save: true }];
+    settings.poppyTarpit = [
+        { id: "0", on: true, save: true },
+        { id: "1", on: false, save: true },
+    ];
+    assert.match(text(await openCard("automation poppy")), /3 of 20 upgrades, saving for 2/);
+});
+
 test("none on, a read that fails and no game each say so", async () => {
     await holds();
     await until(() => /No automation is on yet\./.test(empties().map(text).join()), "none on");

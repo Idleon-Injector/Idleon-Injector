@@ -19,6 +19,6 @@ export const PagePicture = (name, size, drawing = name) => {
 
 /** An automation's picture, as wide as a row's (Home, Automation › Overview). */
 export const AutomationPicture = (cheat) => {
-    const { place, size = 44, drawing } = aboutOf(cheat);
-    return span({ class: "row-art" }, PagePicture(place, size, drawing));
+    const { place, size = 44 } = aboutOf(cheat);
+    return span({ class: "row-art" }, PagePicture(place, size));
 };

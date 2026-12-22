@@ -38,6 +38,8 @@
         { "type": "meritocracy", "want": ["Account › Ballot & Meritocracy › Meritocracy"] },
         { "type": "merit shop", "want": ["Account › Task Board › Merit Shop"] },
         { "type": "gaming automation", "want": ["Automation › Gaming"] },
+        { "type": "tar pit automation", "want": ["Automation › Clickers › Tar Pit"] },
+        { "type": "automation tarpit", "want": ["automation poppy"] },
         { "type": "research points", "want": ["World 7 › Research", "World 7 › Research › Grid"] },
         { "type": "free guild", "want": ["wide guild"] },
         { "type": "gp", "want": ["wide guildpoints"] },

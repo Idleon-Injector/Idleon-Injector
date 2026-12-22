@@ -598,6 +598,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                     : { view: "CHEATS", cheat: valueCommand, fill },
             };
         }
+        const words = Object.keys(OLD_NAMES).filter((old) => OLD_NAMES[old] === value);
         if (onPage && !cheat.needsParam && !hiddenBase) {
             return {
                 kind: "Cheat",
@@ -606,7 +607,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 where: `Cheat · ${place}`,
                 command: value,
                 description: message,
-                words: Object.keys(OLD_NAMES).filter((old) => OLD_NAMES[old] === value),
+                words,
                 target: { world: onPage.world.id, page: onPage.page.id, cheat: value },
             };
         }
@@ -623,6 +624,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 where: `Cheat · ${place}`,
                 command: value,
                 description: message,
+                words,
                 target,
             };
         }

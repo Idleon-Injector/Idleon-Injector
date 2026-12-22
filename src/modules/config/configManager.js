@@ -156,6 +156,48 @@ function migrateColliderStartup(list) {
     return [...new Set(renamed)];
 }
 
+/** A list of commands with the Tar Pit's automation as Poppy's, which it is part of now, each command once. */
+const tarPitAsPoppy = (list) => [
+    ...new Set(list.map((command) => (command === "automation tarpit" ? "automation poppy" : command))),
+];
+
+/**
+ * The Tar Pit was an automation of its own in 3.0; now "automation poppy" buys its upgrades too. A file from then moves
+ * over as it is read, and any save writes it moved: "tarpit" becomes "poppyTarpit", so a file is only ever moved once.
+ * Nothing may be bought that wasn't before, so with only one of the two in the startup cheats, the other's upgrades are
+ * switched off (their stop-at and "Save for it" stay). In a file that was already moved, "automation tarpit" was typed
+ * in later and only means Poppy: the picks stay. Run on the file's own settings, before the defaults go under.
+ */
+function moveTarPitToPoppy(file) {
+    const automation = file.cheatConfig?.automation;
+    const startup = Array.isArray(file.startupCheats) ? file.startupCheats : [];
+    // The exact commands: with anything after its name ("automation poppy 1") the game refuses a switch.
+    const poppyRan = startup.includes("automation poppy");
+    const tarPitRan = startup.includes("automation tarpit");
+    const switchOff = (key) => {
+        if (!Array.isArray(automation?.[key])) return;
+        automation[key] = automation[key].map((item) => (item?.on ? { ...item, on: false } : item));
+    };
+    if (automation && typeof automation === "object") {
+        migrateAutomationShape(automation);
+        const has = (...keys) => keys.some((key) => automation[key] !== undefined);
+        const moved = has("poppyTarpit", "poppyTarpitSaving") && !has("tarpit", "tarpitSaving");
+        if (poppyRan && !tarPitRan) switchOff("tarpit");
+        if (tarPitRan && !poppyRan && !moved) switchOff("poppy");
+        // An older version that ran on a moved file wrote "tarpit" again: what it wrote is the newer one.
+        for (const [from, to] of [
+            ["tarpit", "poppyTarpit"],
+            ["tarpitSaving", "poppyTarpitSaving"],
+        ]) {
+            if (automation[from] !== undefined) automation[to] = automation[from];
+            delete automation[from];
+        }
+    }
+    if (tarPitRan) file.startupCheats = tarPitAsPoppy(startup);
+    const pins = file.injectorConfig?.pinnedCheats;
+    if (Array.isArray(pins)) file.injectorConfig.pinnedCheats = tarPitAsPoppy(pins);
+}
+
 /**
  * The family switches (w1-w7, wide, godlike, unlock, upstones) are gone (#23): a startup list that holds one gets the
  * cheats it turned on in its place, each once. Returns the new list, or null when there was nothing to replace.
@@ -194,6 +236,7 @@ let startupMigration = null;
  * without its family switches when it had any, else null.
  */
 function applyCustomConfig(config, customConfig) {
+    if (customConfig) moveTarPitToPoppy(customConfig);
     if (customConfig?.injectorConfig) {
         validateConfig(config.injectorConfig, customConfig.injectorConfig, "injectorConfig");
         config.injectorConfig = deepMerge(config.injectorConfig, customConfig.injectorConfig);
