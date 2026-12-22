@@ -88,11 +88,34 @@ const CAPTAIN_LOOKS = Array.from({ length: 7 }, (_, rarity) => String(rarity));
 const BoatsPart = ({ pictures }) => {
     const states = new Map();
     const looks = createIndexedStateGetter("");
+    const count = van.state(0);
     const stateOf = (index) => {
         if (!states.has(index))
             states.set(index, Object.fromEntries(BOAT_FIELDS.map((field) => [field.key, van.state(0)])));
         return states.get(index);
     };
+    // A boat's look goes by its levels together, so it's read again once one changes (typed, by Set all, by Undo).
+    const levelsNow = () =>
+        Array.from({ length: count.val }, (_, i) => stateOf(i).loot.val + stateOf(i).speed.val).join();
+    let lookedAt = "";
+    let turn = 0;
+    const readLooks = async (levels, boats) => {
+        lookedAt = levels;
+        const mine = ++turn;
+        // Only for the pictures: the page opens, and a save stands, without them.
+        const frames = await readComputedMany(
+            "sailing",
+            "BoatFrame",
+            Array.from({ length: boats }, (_, index) => [index, 0])
+        ).catch(() => []);
+        if (mine !== turn) return;
+        frames.forEach((frame, index) => frame?.ok && (looks(index).val = String(frame.value)));
+        if (frames.length) await pictures.load("boats", { boat: BOAT_LOOKS });
+    };
+    van.derive(() => {
+        const levels = levelsNow();
+        if (levels !== lookedAt) void readLooks(levels, count.val);
+    });
     const daveyState = van.state(0);
     const column = van.state(BOAT_FIELDS[0].key);
     const listNode = div();
@@ -141,17 +164,12 @@ const BoatsPart = ({ pictures }) => {
         load: async () => {
             const [rawBoats, davey] = await Promise.all([gga("Boats"), gga(DAVEY_JONES_PATH)]);
             const boats = toIndexedArray(rawBoats ?? []).map((raw) => toIndexedArray(raw ?? []));
-            // Only for the pictures: the page opens without them.
-            const frames = await readComputedMany(
-                "sailing",
-                "BoatFrame",
-                boats.map((_, index) => [index, 0])
-            ).catch(() => []);
-            if (frames.length) await pictures.load("boats", { boat: BOAT_LOOKS });
-            boats.forEach((_, index) => (looks(index).val = frames[index]?.ok ? String(frames[index].value) : ""));
+            const levels = boats.map((boat) => BOAT_FIELDS.map((field) => toInt(boat[field.index], { min: 0 })));
+            await readLooks(levels.map(([loot, speed]) => loot + speed).join(), boats.length);
+            count.val = boats.length;
             reconcileRows(String(boats.length), () => boats.map((_, index) => BoatRow(index)));
-            boats.forEach((boat, index) =>
-                BOAT_FIELDS.forEach((field) => (stateOf(index)[field.key].val = toInt(boat[field.index], { min: 0 })))
+            levels.forEach((boat, index) =>
+                BOAT_FIELDS.forEach((field, f) => (stateOf(index)[field.key].val = boat[f]))
             );
             // The buys the game holds, above the shop's 8 too: the field brings them down.
             daveyState.val = toInt(davey, { min: 0 });

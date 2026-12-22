@@ -33,6 +33,8 @@ const picturesOnScreen = (filtered) => {
     const itemOf = new WeakMap();
     // The rooms still without their picture, by item.
     const rooms = new Map();
+    // The ones whose picture didn't come (the game was reloading): Refresh has them asked again as they're near.
+    const again = new Set();
     let items = [];
     let timer = null;
 
@@ -48,12 +50,13 @@ const picturesOnScreen = (filtered) => {
             ...seen,
             ...places.flatMap((at) => items.slice(Math.max(0, at - near), at + near + 1)),
         ]);
-        const missing = [...wanted].filter((itemId) => rooms.has(itemId));
+        const missing = [...wanted].filter((itemId) => rooms.has(itemId) || again.has(itemId));
         const names = missing.slice(0, MOST_AT_ONCE);
         void loadArt("item", names);
         for (const itemId of names) {
-            rooms.get(itemId).append(pictureOf(itemId));
+            rooms.get(itemId)?.append(pictureOf(itemId));
             rooms.delete(itemId);
+            again.delete(itemId);
         }
         if (missing.length > names.length) askSoon();
     }
@@ -69,6 +72,7 @@ const picturesOnScreen = (filtered) => {
         /** Called before the rows are made, with their items in order: the first ones' pictures are in when they show. */
         load: async (itemIds) => {
             items = itemIds;
+            for (const itemId of items) if (art.get(`item:${itemId}`) === null && !rooms.has(itemId)) again.add(itemId);
             await loadPictures("item", itemIds.slice(0, NEAR), shown);
             askSoon();
         },

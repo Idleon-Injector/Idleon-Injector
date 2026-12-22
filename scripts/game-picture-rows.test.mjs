@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
+import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
-const { router, game } = await createFakeApi();
+const fixture = fakeGameData();
+const { router, game } = await createFakeApi(fixture);
 await loadUi(router);
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 const { art } = await importRepo("src/ui/services/gamePictures.js");
@@ -437,8 +439,60 @@ test("Slab: 1983 items ask only for the pictures near the rows on screen; one wi
         await until(() => names().includes("Slab1524"), "the new rows");
         assert.ok(!names().includes("Slab402"));
         assert.equal(new Set(names()).size, names().length, "none is asked twice");
+
+        // One that didn't come is asked again after a Refresh, once it's near; not by scrolling alone.
+        const before = names().length;
+        scroll(1500, 1505, false);
+        scroll(1000, 1010, true);
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        assert.equal(names().length, before);
+        const later = askGame({});
+        click(button(root, "Refresh"));
+        await until(() => art_("Slab1001")[0] === "painted:item:Slab1001", "the picture that failed");
+        assert.deepEqual(
+            later.flatMap(([kind, ...batch]) => (kind === "item" ? batch : [])),
+            ["Slab1001"]
+        );
     } finally {
         globalThis.IntersectionObserver = watch;
         list.splice(0, list.length, ...was);
     }
+});
+
+test("Boats: a boat whose levels change shows its next look at once", async () => {
+    const computed = fixture.computed;
+    const was = computed._customBlock_Sailing;
+    const boats = game.gga.Boats.map((boat) => [...boat]);
+    computed._customBlock_Sailing = {
+        ...was,
+        BoatFrame: (boat) => (game.gga.Boats[boat][3] + game.gga.Boats[boat][5] >= 500 ? 5 : 1),
+    };
+    try {
+        askGame({});
+        const root = (await importRepo("src/ui/pages/world-5/sailing/sailing.js")).default.component();
+        await until(() => button(root, "Boats") && rowsOf(root).length > 0, "the rows");
+        click(button(root, "Boats"));
+        await until(() => drawn(rowNamed(root, "Boat 2")) === "painted:boat:1", "the first look");
+        const row = rowNamed(root, "Boat 2");
+        const input = elements(row).find((node) => node.nodeName === "input");
+        input.listeners.focus?.({ target: input });
+        input.value = "900";
+        input.listeners.input({ target: input });
+        row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        await until(() => drawn(row) === "painted:boat:5", "the next look");
+        assert.equal(drawn(rowNamed(root, "Boat 3")), "painted:boat:1");
+    } finally {
+        computed._customBlock_Sailing = was;
+        boats.forEach((boat, i) => game.gga.Boats[i].splice(0, boat.length, ...boat));
+    }
+});
+
+test("Lore: a boss that didn't come shows after Refresh", async () => {
+    askGame({ missing: ["Boss1"] });
+    const root = await open("src/ui/pages/world-7/spelunking/3-lore.js");
+    const hidden = () => rowsOf(root).filter((row) => !shows(row)).length;
+    await until(() => hidden() > 0, "a chapter without its boss");
+    askGame({});
+    click(button(root, "Refresh"));
+    await until(() => hidden() === 0, "its picture");
 });

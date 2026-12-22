@@ -94,15 +94,11 @@ function SpelunkingLoreTab() {
                 gga(LORE_LEVELS_PATH),
             ]);
             const existing = loreGroups.val;
+            const groups = existing.length ? existing : buildLoreGroups(rawDefinitions, rawLevels);
+            await pictures.load(groups.map((group) => `Boss${group.chapterIndex}`));
 
-            if (existing.length === 0) {
-                const groups = buildLoreGroups(rawDefinitions, rawLevels);
-                await pictures.load(groups.map((group) => `Boss${group.chapterIndex}`));
-                loreGroups.val = groups;
-                return;
-            }
-
-            syncLoreLevels(existing, rawLevels);
+            if (existing.length) syncLoreLevels(existing, rawLevels);
+            else loreGroups.val = groups;
         });
 
     load();
