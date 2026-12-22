@@ -18,8 +18,8 @@
     justify-content: flex-end;
     gap: 8px;
     min-width: 0;
-    height: 124px;
-    padding: 0 4px 10px;
+    height: 132px;
+    padding: 0 4px 18px;
     border: 0;
     border-radius: 12px;
     background: none;
@@ -69,10 +69,10 @@
 }
 .yard-slot__name {
     max-width: 100%;
-    min-height: 16px;
+    height: 16px; /* a long name's second line stands in the slot's padding, so every mob keeps its height */
     font-size: 0.8125rem;
     line-height: 16px;
-    overflow-wrap: break-word; /* a long name takes a second line */
+    overflow-wrap: break-word;
 }
 /* An empty slot: a faint mark where the mob would stand, clear once pointed at. */
 .yard-slot__plus svg {
@@ -143,7 +143,7 @@
     /* As wide as the slot: "Gelatinous" and "Hedgehog" stay whole. */
     .yard-slot__name {
         max-width: none;
-        margin: 0 -8px;
+        margin: 0 -2px;
         font-size: 0.6875rem;
         letter-spacing: -0.02em;
     }
