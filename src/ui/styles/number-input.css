@@ -16,8 +16,8 @@ input[type="number"] {
     position: relative;
     display: flex;
     align-items: center;
-    width: 9.5rem; /* nine digits between the two buttons; a longer value scrolls inside its own box */
-    min-width: 0;
+    width: 9.5rem;
+    min-width: min-content; /* a longer number makes its field wider: a cut one reads as another number */
     min-height: 36px;
     box-sizing: border-box;
     border-radius: 11px;
@@ -31,7 +31,7 @@ input[type="number"] {
     align-self: stretch;
     flex: 1;
     width: 0;
-    min-width: 0;
+    min-width: calc(min(var(--chars, 1), 16) * 1ch + 4px); /* past 16 signs the text scrolls inside its box */
     height: auto;
     padding: 0;
     border: 0;
@@ -107,6 +107,7 @@ input[type="number"] {
 }
 .field-columns .account-row__controls .number-input-wrapper {
     width: var(--field-columns-width);
+    min-width: min-content;
 }
 
 /* In a row it waits for the pointer; on a touch screen it is always a field. */

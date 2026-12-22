@@ -36,7 +36,7 @@ const OBSERVATION_COUNT = 80;
 const UNLOCKED_PATH = "Research[2]";
 const FIELDS = [
     { key: "insightLevel", label: "Insight Lv", path: "Research[4]" },
-    { key: "insightExp", label: "Insight EXP", path: "Research[3]" },
+    { key: "insightExp", label: "Insight EXP", path: "Research[3]", formatted: true },
 ];
 
 const normalizeResearchValue = (raw, index, { round = false } = {}) => {

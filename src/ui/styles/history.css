@@ -236,6 +236,8 @@
     align-items: center;
     width: 100%;
     padding: 16px var(--row-pad) 8px;
+    border: 0;
+    background: none;
     color: inherit;
     font: inherit;
     text-align: left;

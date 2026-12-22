@@ -17,9 +17,12 @@ import { EditableNumberRow } from "../../../components/views/account/EditableNum
 import { AllToTool } from "../../../components/views/account/BulkActionBar.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
+    adjustFormattedIntInput,
     cleanName,
     createStaticRowReconciler,
     getOrCreateState,
+    largeFormatter,
+    largeParser,
     resolveNumberInput,
     runBulkSet,
     toInt,
@@ -143,12 +146,23 @@ const CardPicture = (card, valueState, pictures) => {
     );
 };
 
+// A big amount is shortened (3.48T), so it leaves the name its room; below 100,000 every card counts.
+const SHORTENED_FROM = 1e5;
+const amountText = (raw) => (Number(raw) < SHORTENED_FROM ? String(raw) : largeFormatter(raw));
+const toAmount = (raw) => resolveNumberInput(raw, { formatted: true, min: 0, fallback: null });
+// − and + move the last digit shown: one card, or one step of a shortened amount.
+const stepAmount = (raw, delta, current) => {
+    const next = (toAmount(raw) ?? current) + delta;
+    return next < SHORTENED_FROM ? Math.max(0, next) : adjustFormattedIntInput(raw, delta, current);
+};
+
 // A card: its picture, its name, how far the next tier is, its amount, and its tier as a step picker that sets the
 // amount.
 const CardRow = ({ card, valueState, pictures }) =>
     EditableNumberRow({
         valueState,
-        normalize: (rawValue) => resolveNumberInput(rawValue, { min: 0, fallback: null }),
+        normalize: toAmount,
+        adjustInput: stepAmount,
         write: (nextValue) => writeVerified(card.path, nextValue),
         renderInfo: () => [
             card.picture ? CardPicture(card, valueState, pictures) : null,
@@ -171,7 +185,7 @@ const CardRow = ({ card, valueState, pictures }) =>
                   )
             : null,
         rowClass: "card-row",
-        inputProps: { "aria-label": `${card.name} amount` },
+        inputProps: { formatter: amountText, parser: largeParser, "aria-label": `${card.name} amount` },
         setAll: { min: 0, path: card.path },
     });
 
