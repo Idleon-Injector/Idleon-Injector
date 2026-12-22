@@ -112,7 +112,7 @@ const SPOTS = [
     [42, 38],
     [12, 12],
     [50, 8],
-    [36, 24],
+    [33, 20],
     [54, 34],
     [20, 20],
 ];
@@ -376,7 +376,8 @@ export const FarmField = ({ pictures: picturesOf }) => {
                 { class: "plot__plant" },
                 Picture("plot__soil", "farm-plant", plant),
                 vine < 0 ? Picture("plot__mega", "megacrop", String(seed)) : null,
-                ...spots.slice(0, Math.max(0, vine)).map(([x, y], n) =>
+                // A lone crop hangs in the middle.
+                ...(vine === 1 ? [spots[7]] : spots.slice(0, Math.max(0, vine))).map(([x, y], n) =>
                     Picture("plot__crop", "crop", String(crop), {
                         style: `--x: ${x.toFixed(1)}; --y: ${y.toFixed(1)}; --n: ${n}`,
                     })

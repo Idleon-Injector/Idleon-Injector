@@ -1,6 +1,7 @@
 // Small pictures from the game's own files in one strip (src/cheats/helpers/gamePictures.js), on stand-in images: no
 // game picture is ever in the repo or its tests.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
 
@@ -583,4 +584,19 @@ test("an image the browser won't read back gives no strip, so the rows show no p
     } finally {
         taint = false;
     }
+});
+
+test("the server lets the menu ask for every kind of picture there is", () => {
+    const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    const between = (text, from, to) => text.split(from)[1].split(to)[0];
+    const made = read("cheats/helpers/gamePictures.js");
+    const allowed = between(read("modules/server/routes/game.js"), "PICTURE_KINDS = [", "]");
+    const kinds = ["FILES", "PARTS"].flatMap((list) =>
+        [...between(made, `const ${list} = {`, "\n};").matchAll(/^ {4}"?([\w-]+)"?:/gm)].map((match) => match[1])
+    );
+    assert.ok(kinds.length > 60);
+    assert.deepEqual(
+        kinds.filter((kind) => !allowed.includes(`"${kind}"`)),
+        []
+    );
 });
