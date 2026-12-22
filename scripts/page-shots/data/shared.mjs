@@ -125,7 +125,7 @@ export default () => ({
         ),
         CustomLists: h({
             ClassNames: CLASS_NAMES,
-            SkillNames: ["Mining", "Smithing", "Chopping", "Fishing", "Alchemy", "Catching"],
+            SkillNames: ["Blank", "Mining", "Smithing", "Chopping", "Fishing", "Alchemy", "Catching"],
             MapDispName: list(350, (i) =>
                 isMap(i) ? `${MAP_WORDS[0][Math.floor(i / 50)]}_${MAP_WORDS[1][i % 50]}` : "Filler"
             ),
