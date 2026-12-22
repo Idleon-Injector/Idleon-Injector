@@ -4,10 +4,12 @@
 }
 
 /* A captain has five values (rarity, level, EXP and two bonuses) on one line: each column holds its field with its
-   cap ("4 / 79") and its − / +, narrower than the baseline's 9.5rem and more so beside the cheats, so the pictures and names keep
-   room. */
+   cap ("4 / 79") and its − / +, narrower than the baseline's 9.5rem and more so beside the cheats, so the pictures and
+   names keep room. */
 .sailing-captains {
-    --value-columns: repeat(5, clamp(6.5rem, var(--page-measure) * 0.125, 8.5rem));
+    --captain-column: calc(var(--page-measure) * 0.125);
+    /* An EXP runs to "10.8K", a bonus to "12 / 79". */
+    --value-columns: repeat(2, max(5.5rem, var(--captain-column))) repeat(3, max(6.5rem, var(--captain-column)));
 }
 
 /* Why a captain can't be removed (on a boat, the last one): a short amber line beside the button, like a row's warning. */

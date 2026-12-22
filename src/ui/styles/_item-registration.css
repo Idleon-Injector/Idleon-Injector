@@ -3,3 +3,8 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
+/* 1983 rows: only those near the window are laid out and painted. */
+.item-registration-item {
+    content-visibility: auto;
+    contain-intrinsic-size: 64px;
+}

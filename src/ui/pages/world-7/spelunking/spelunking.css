@@ -1,7 +1,8 @@
 /* W7 Spelunking */
 
-/* Caves: a cave's records are a table of four columns, so the page takes the wider measure. */
+/* Caves: a cave's records are a table of four columns, so the page takes the wider measure.
+   Beside the cheats, where the page is narrower, they give some of their width to the caves' pictures and names. */
 .spelunking-caves-tab {
     --page-measure: 60rem;
-    --value-columns: repeat(4, 8.5rem);
+    --value-columns: repeat(4, clamp(7rem, var(--page-measure) * 0.12 + 1.3rem, 8.5rem));
 }

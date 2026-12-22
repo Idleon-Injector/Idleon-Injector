@@ -118,7 +118,8 @@ const paint = (kind, name, size, most) => {
     const cell = document.createElement("canvas");
     cell.width = pic.width;
     cell.height = pic.height;
-    const pen = cell.getContext("2d");
+    // Read back right after it's drawn: kept off the graphics card, where reading each back takes a millisecond.
+    const pen = cell.getContext("2d", { willReadFrequently: true });
     pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
     const pixels = pen.getImageData(0, 0, pic.width, pic.height).data;
     let [left, top, right, bottom] = [pic.width, pic.height, -1, -1];
@@ -141,6 +142,7 @@ const paint = (kind, name, size, most) => {
         const out = document.createElement("canvas");
         out.width = Math.max(1, Math.round(crop.width * scale * ratio));
         out.height = Math.max(1, Math.round(crop.height * scale * ratio));
+        out.getContext("2d", { willReadFrequently: true });
         paintFrame(out, crop, 0, crop.width, crop.height);
         result = { url: out.toDataURL("image/png"), width: out.width / ratio, height: out.height / ratio };
     }

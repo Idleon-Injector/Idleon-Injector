@@ -18,6 +18,8 @@ const PICTURE = { box: 48, size: 40 };
 const NEAR = 20;
 // How long the list scrolls before the pictures around the rows on screen are asked for.
 const ASK_EVERY_MS = 80;
+// The most pictures asked at once: each takes about a millisecond to draw, and they arrive together.
+const MOST_AT_ONCE = 12;
 
 /**
  * The pictures of a long list of items: only for the rows on screen and the ones close by, so 1983 items never ask the
@@ -36,18 +38,25 @@ const picturesOnScreen = (filtered) => {
 
     // The game has no icon for 22 of its items (Bone0, Dust0): their room stays, so scrolling to one moves no name.
     const pictureOf = (itemId) => GamePicture({ kind: "item", name: itemId, shown, keepsRoom: true, ...PICTURE });
-    const askAround = () => {
+    function askAround() {
         timer = null;
         const near = filtered() ? 0 : NEAR;
-        const places = [...onScreen].map((row) => items.indexOf(itemOf.get(row)));
-        const wanted = new Set(places.flatMap((at) => items.slice(Math.max(0, at - near), at + near + 1)));
-        const names = [...wanted].filter((itemId) => rooms.has(itemId));
+        const seen = [...onScreen].map((row) => itemOf.get(row));
+        const places = seen.map((itemId) => items.indexOf(itemId));
+        // The rows on screen first, then the ones close by.
+        const wanted = new Set([
+            ...seen,
+            ...places.flatMap((at) => items.slice(Math.max(0, at - near), at + near + 1)),
+        ]);
+        const missing = [...wanted].filter((itemId) => rooms.has(itemId));
+        const names = missing.slice(0, MOST_AT_ONCE);
         void loadArt("item", names);
         for (const itemId of names) {
-            rooms.get(itemId).replaceWith(pictureOf(itemId));
+            rooms.get(itemId).append(pictureOf(itemId));
             rooms.delete(itemId);
         }
-    };
+        if (missing.length > names.length) askSoon();
+    }
     const askSoon = () => {
         if (shown.val && onScreen.size) timer ??= setTimeout(askAround, ASK_EVERY_MS);
     };
@@ -183,7 +192,10 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
         });
         state.row = row;
         // A row saving stays put while Missing only would hide it, so its ✓ and Undo can show.
-        const node = div({ hidden: () => !isShown(itemId) && !state.write.status.val }, row);
+        const node = div(
+            { class: "item-registration-item", hidden: () => !isShown(itemId) && !state.write.status.val },
+            row
+        );
         pictures.watch(node, itemId);
         return node;
     };

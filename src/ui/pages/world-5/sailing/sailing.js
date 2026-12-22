@@ -351,7 +351,7 @@ const CaptainsPart = ({ pending, reload, pictures }) => {
         const row = ValueTableRow({
             name,
             info: [
-                pictures.of("captain", () => String(state.rarity.val), { most: 44 }),
+                pictures.of("captain", () => String(state.rarity.val), { box: 36, most: 44 }),
                 button(
                     {
                         type: "button",
