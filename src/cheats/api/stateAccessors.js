@@ -17,7 +17,7 @@ import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
-import { storageStatus } from "../helpers/storageSlots.js";
+import { addableItems, storageSlots, storageStatus } from "../helpers/storageSlots.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
@@ -207,6 +207,15 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "storage" && name === "status") {
         try {
             return { value: storageStatus(args[0]) };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // Every item Storage can add; and the slots of the chest ("chests") or a character's inventory ("bags", args[1]).
+    if (namespace === "storage" && (name === "items" || name === "slots")) {
+        try {
+            return { value: name === "items" ? addableItems() : storageSlots(args[0], args[1]) };
         } catch (error) {
             return { error: error.message };
         }

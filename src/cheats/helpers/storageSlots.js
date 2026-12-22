@@ -1,6 +1,6 @@
 /**
- * Storage slots: what the chest and every character's inventory hold, and the inventory bags and storage chests that
- * make them bigger.
+ * Storage slots: what the chest and every character's inventory hold, slot by slot, and the inventory bags and storage
+ * chests that make them bigger.
  *
  * Using one in game writes the item's slots under its ID: InvBagsUsed (a character's) or InvStorageUsed (shared), then
  * works the size out again (N.js 145, "INVENTORY_"/"STORAGE_" in the inventory's drag code). The same is done here, so a
@@ -9,6 +9,7 @@
 
 import { cList, events, gameContext, gga, itemDefs } from "../core/globals.js";
 import { characterInPlay } from "./wardrobe/perfect.js";
+import { unreleasedItems } from "./wardrobe/planner.js";
 
 const total = (map) => Object.values(map.h).reduce((sum, value) => sum + Number(value), 0);
 const pack = (code) => (Number(gga.BundlesReceived.h[code]) === 1 ? 1 : 0);
@@ -329,4 +330,342 @@ export function dropStorageItem(kind, item, character) {
         return () => held.forEach(([map, slots]) => (map[found.id] = slots));
     });
     return found.name;
+}
+
+// The most a chest slot holds: the game tops a chest stack up to 2E9 (N.js 146, GiveItem into the chest, the anvil).
+const CHEST_STACK = 2e9;
+
+// Counted the moment they're picked up (_customEvent_ItemPickupInTheFirstPlace, N.js 146), or only in the menu (Bits,
+// #411), so a slot never holds one.
+const COUNTED = [
+    "Bits",
+    "XP",
+    "XPskill",
+    "Cash",
+    "Cashb",
+    "LootDice",
+    "Motherlode",
+    "MotherlodeTREE",
+    "Bug14",
+    "Fish14",
+];
+
+/**
+ * Whether `item` is something a bag or chest slot holds: not the game's placeholders and error items, obols (their own
+ * inventory), cards (the card book), or recipes and talent books, whose amount says which one (GiveItem, N.js 146), nor
+ * what its pickup counts elsewhere (genes, pearls, dust: "DUNGEON_EVAPORATE"). The game's list also has unused rows with
+ * a stand-in name ("Filler", "ERROR", "REPLACE_ME", game of 2026-12-21). ponytail: names checked by hand; a new stand-in
+ * name shows until it's added here.
+ */
+const isHeld = (item) =>
+    !COUNTED.includes(item) &&
+    itemDefs[item].h.Type !== "DUNGEON_EVAPORATE" &&
+    !/^(NothingERROR|aError|aRecipe|aTalentBook|dCard)$|^aObol/.test(String(itemDefs[item].h.typeGen)) &&
+    !/^(filler|error|replace_me|dontfill)/i.test(itemDefs[item].h.displayName);
+
+/** What the page calls an item, and its type, which says how many a slot holds. An ID the game dropped is its own name. */
+const described = (item) => ({
+    name: String(itemDefs[item]?.h.displayName ?? item)
+        .replace(/[_|]/g, " ")
+        .trim(),
+    type: String(itemDefs[item]?.h.typeGen ?? ""),
+});
+
+/**
+ * Every item Account > Storage can add, by its game name: `out` is false for one the game lists before its update is
+ * out (the anvil's rule, see unreleasedItems), which can't be added.
+ *
+ * @returns {Array<{ item: string, name: string, type: string, out: boolean }>}
+ */
+export function addableItems() {
+    const unreleased = unreleasedItems(cList);
+    return Object.keys(itemDefs)
+        .filter(isHeld)
+        .map((item) => ({ item, ...described(item), out: !unreleased.has(item) }));
+}
+
+/**
+ * The chest, or `character`'s inventory (the one in play's is the game's own), with the slots the game takes items in
+ * now: the chest's and the one in play's from their last load (see takeSlots); another character's from its bags, as
+ * the game works it out when it loads, since a bag switched on here opens its slots at once (see openSlots).
+ * `locks`: the inventory slots the player locked in the game (1), which nothing here changes; the chest has none.
+ * `path`: where the game keeps the three lists, for a page that writes an amount.
+ */
+function holder(kind, character) {
+    if (kind === "chests") {
+        characterInPlay();
+        return {
+            where: "the chest",
+            order: gga.ChestOrder,
+            quantity: gga.ChestQuantity,
+            map: gga.ChestMap,
+            size: Number(gga.ChestSlotsOwned),
+            locks: [],
+        };
+    }
+    const owner = bagOwner(character);
+    const player = owner === gga.UserInfo[0] ? gga : gga.PlayerDATABASE.h[owner].h;
+    return {
+        owner,
+        where: `${owner}'s inventory`,
+        order: player.InventoryOrder,
+        quantity: player.ItemQuantity,
+        map: player.ItemMap,
+        size: player === gga ? Number(gga.InventorySlotsOwned) : inventorySize(player.InvBagsUsed),
+        locks: player.LockedSlots ?? [],
+    };
+}
+
+const isLocked = ({ locks }, slot) => Number(locks[slot]) === 1;
+
+/**
+ * The most one slot of the chest or `owner`'s inventory holds of a type: one piece of equipment (a type starting with
+ * "a"), 2E9 of anything else in the chest, and in an inventory its carry capacity. NaN when a broken stat makes the
+ * game's capacity NaN.
+ * ponytail: another character's comes from its own pouches with the talents and star signs of the one in play, the only
+ * ones the game has loaded.
+ */
+function slotLimit(kind, type, owner) {
+    if (type.charAt(0) === "a") return 1;
+    if (kind === "chests") return CHEST_STACK;
+    const pouches = gga.MaxCarryCap;
+    // MaxCapacity reads the pouches of the character in play, so for this one call it finds the owner's.
+    if (owner !== gga.UserInfo[0]) gga.MaxCarryCap = gga.PlayerDATABASE.h[owner].h.MaxCarryCap;
+    try {
+        return Math.floor(Number(events(12)._customBlock_MaxCapacity(type)));
+    } finally {
+        gga.MaxCarryCap = pouches;
+    }
+}
+
+/** The item to add, by its ID in any case (`stonew1`), and the most a slot takes of it. Throws when it can't be added. */
+function addable(kind, item, amount, owner) {
+    const id = Object.keys(itemDefs).find((known) => known.toLowerCase() === String(item).toLowerCase());
+    if (!id) throw new Error(`No item is called ${item}.`);
+    const { name, type } = described(id);
+    if (!isHeld(id)) throw new Error(`${name} can't go in a bag or chest slot.`);
+    if (unreleasedItems(cList).has(id)) throw new Error(`${name} isn't out yet.`);
+    if (!Number.isSafeInteger(amount) || amount < 1) throw new Error("Add a whole number, 1 or more.");
+    const limit = slotLimit(kind, type, owner);
+    // An amount worked out from a NaN capacity is NaN too, and one of those in a bag stops the game from drawing its
+    // bottom bar.
+    if (!(limit >= 1)) throw new Error("Couldn't read the carry capacity.");
+    return { id, name, limit };
+}
+
+/**
+ * The stats of a slot's item live beside it, in the holder's map list under the same slot: what was added to a piece of
+ * equipment, on top of its definition. The game swaps the whole map when an item moves, but one that's used up or sold
+ * leaves its map behind on the empty slot. So a new item gets a new map, never the one it finds.
+ */
+function newStats(id) {
+    const map = new gameContext["haxe.ds.StringMap"]();
+    const { typeGen, UQ1txt, UQ2txt } = itemDefs[id].h;
+    if (String(typeGen).charAt(0) !== "a") return map;
+    // What GiveItem gives new equipment: its own stats, nothing added.
+    for (const stat of ["Speed", "Reach", "Weapon_Power", "STR", "AGI", "WIS", "LUK", "Defence"]) map.h[stat] = 0;
+    if (String(UQ1txt) !== "0") map.h.UQ1txt = 0;
+    if (String(UQ2txt) !== "0") map.h.UQ2txt = 0;
+    // A keychain is nothing but its two bonuses, which the game rolls as it makes one (_customBlock_keychainn): one of
+    // the list's rows for this keychain (some have two, "_WIS" and "_LUK"), and any other. Here both are its own rows,
+    // at the best roll.
+    const rows = cList.DungKEYCHAINS.filter(([keychain]) => keychain === id);
+    [rows[0], rows[rows.length - 1]].forEach((row, i) => {
+        if (row) Object.assign(map.h, { [`UQ${i + 1}txt`]: row[1], [`UQ${i + 1}val`]: Number(row[4]) });
+    });
+    return map;
+}
+
+function setSlot({ order, quantity, map }, slot, item, amount, stats) {
+    order[slot] = item;
+    quantity[slot] = amount;
+    map[slot] = stats;
+}
+
+/**
+ * Add `amount` of an item to the chest or `character`'s inventory, as the game's GiveItem does (N.js 146): first onto
+ * its stacks with room, then into empty slots, a stack never past the game's limit (slotLimit). Slots the player locked
+ * are passed over. Without room for all of it nothing changes, and the Error says how many fit.
+ *
+ * @param {"bags" | "chests"} kind - "bags": an inventory
+ * @param {string} item - its ID, `StoneW1`
+ * @param {number} amount - a whole number, 1 or more
+ * @param {string} [character] - whose inventory: the one in play when not given
+ * @returns {{ name: string, where: string }}
+ */
+export function addStorageItem(kind, item, amount, character) {
+    const to = holder(kind, character);
+    const { id, name, limit } = addable(kind, item, amount, to.owner);
+
+    const plan = []; // [slot, its new quantity]
+    let left = amount;
+    const open = [...Array(to.size).keys()].filter((slot) => !isLocked(to, slot));
+    for (const slot of open) {
+        const had = Number(to.quantity[slot]) || 0;
+        if (!left || to.order[slot] !== id || had >= limit) continue;
+        const put = Math.min(left, limit - had);
+        plan.push([slot, had + put]);
+        left -= put;
+    }
+    for (const slot of open) {
+        if (!left || isItem(to.order[slot])) continue;
+        const put = Math.min(left, limit);
+        plan.push([slot, put]);
+        left -= put;
+    }
+    if (left) {
+        const fit = amount - left;
+        throw new Error(fit ? `Only ${fit.toLocaleString("en-US")} fit in ${to.where}.` : `No room in ${to.where}.`);
+    }
+
+    for (const [slot, count] of plan) {
+        if (to.order[slot] === id) to.quantity[slot] = count;
+        else setSlot(to, slot, id, count, newStats(id));
+    }
+    return { name, where: to.where };
+}
+
+/**
+ * A short mark of a slot's stats, so two pieces of the same equipment aren't taken for each other: the page sends back
+ * the one it was shown with the item it changes.
+ */
+function statsMark(map) {
+    let mark = 7;
+    for (const letter of JSON.stringify(map?.h ?? {})) mark = (mark * 31 + letter.charCodeAt(0)) % 2147483647;
+    return mark.toString(36);
+}
+
+// What removeSlotItem took out last: the item, its amount and its own stats map, as the game had them. Gone with the
+// game's page, and once it's back. `id` tells it from the one before.
+let removed = null;
+
+const INVENTORY_SLOTS = 112;
+const CHEST_PAGE = 24;
+
+/**
+ * The slots of the chest or of one character's inventory as they are now, for Account > Storage > Items.
+ *
+ * `slots`: [item, amount, statsMark] or null for an empty one, in the game's order. Those from `size` on aren't the
+ * player's yet (a bag, chest or pack opens them): the rest of an inventory, and of the chest's last page or as far as
+ * items wait there (see takeSlots). `locked`: the slots the player locked in the game. `limits`: the most one slot
+ * holds, by item type (null: the game's own number is broken). `paths`: where the game keeps the slots' items, amounts
+ * and locks. `owner` is whose inventory this is: the one asked for, or the one in play when it's gone. `undo`: what
+ * undoRemove would put back here ({ id, slot, item, amount }), or null, so a page whose answer got lost knows what was done.
+ *
+ * @param {"bags" | "chests"} kind
+ * @param {string} [asked]
+ */
+export function storageSlots(kind, asked) {
+    const inPlay = characterInPlay();
+    const owner = asked in gga.PlayerDATABASE.h ? asked : inPlay;
+    const from = holder(kind, owner);
+    const { order, quantity, map } = from;
+    const size = Math.min(from.size, order.length);
+    let shown = kind === "chests" ? CHEST_PAGE * Math.ceil(size / CHEST_PAGE) : INVENTORY_SLOTS;
+    if (kind === "chests") order.forEach((item, slot) => (shown = isItem(item) ? Math.max(shown, slot + 1) : shown));
+    const slots = order
+        .slice(0, shown)
+        .map((item, slot) => (isItem(item) ? [item, Number(quantity[slot]) || 0, statsMark(map[slot])] : null));
+    const types = [...new Set(Object.values(itemDefs).map(({ h }) => String(h.typeGen)))];
+    const root = owner === inPlay ? "" : `PlayerDATABASE.h[${owner}].h.`;
+    return {
+        owner,
+        inPlay,
+        characters: gga.GetPlayersUsernames.filter((name) => name in gga.PlayerDATABASE.h),
+        size,
+        slots,
+        locked: slots.map((_, slot) => slot).filter((slot) => isLocked(from, slot)),
+        items: Object.fromEntries(slots.filter(Boolean).map(([item]) => [item, described(item)])),
+        limits: Object.fromEntries(
+            types.map((type) => {
+                const limit = slotLimit(kind, type, owner);
+                return [type, limit >= 1 ? limit : null];
+            })
+        ),
+        paths:
+            kind === "chests"
+                ? { order: "ChestOrder", quantity: "ChestQuantity", locks: null }
+                : {
+                      order: `${root}InventoryOrder`,
+                      quantity: `${root}ItemQuantity`,
+                      locks: from.locks.length ? `${root}LockedSlots` : null,
+                  },
+        undo:
+            removed && removed.kind === kind && (kind === "chests" || removed.owner === owner)
+                ? { id: removed.id, slot: removed.slot, item: removed.item, amount: Number(removed.amount) || 0 }
+                : null,
+    };
+}
+
+/** What a change says when the slot no longer holds what the page showed; the page reads the slots again. */
+const MOVED = "It changed in the game. Look again.";
+
+/** The chest or an inventory with one slot to change, or an Error for a slot nothing here may touch. */
+function openHolder(kind, slot, character) {
+    const at = holder(kind, character);
+    if (!Number.isInteger(slot) || slot < 0 || slot >= Math.min(at.size, at.order.length))
+        throw new Error(`That slot isn't open in ${at.where}.`);
+    if (isLocked(at, slot)) throw new Error("Locked in the game. Unlock it there first.");
+    return at;
+}
+
+/**
+ * Empty one slot. Its stats map goes with the item and the slot gets a new one, as when the game moves an item away;
+ * undoRemove puts all of it back.
+ *
+ * @param {"bags" | "chests"} kind
+ * @param {number} slot - from 0
+ * @param {string} seen - the item the player saw there, with its statsMark behind a # when the page knows it
+ *   (`EquipmentHats1#k3f9`). Anything else there now changes nothing.
+ * @param {string} [character] - whose inventory: the one in play when not given
+ * @returns {{ name: string, where: string }}
+ */
+export function removeSlotItem(kind, slot, seen, character) {
+    const at = openHolder(kind, slot, character);
+    const [item, mark] = String(seen).split("#");
+    if (!isItem(item) || at.order[slot] !== item) throw new Error(MOVED);
+    if (mark !== undefined && statsMark(at.map[slot]) !== mark) throw new Error(MOVED);
+    const empty = () => new gameContext["haxe.ds.StringMap"]();
+    const [amount, stats] = [at.quantity[slot], at.map[slot] ?? empty()];
+    removed = { id: Date.now(), kind, owner: at.owner, slot, item, amount, stats };
+    setSlot(at, slot, "Blank", 0, empty());
+    return { name: described(item).name, where: at.where };
+}
+
+/**
+ * Put back what removeSlotItem took out last, exactly as it was: in its own slot, or in the first empty one when
+ * something else is there by now (loot takes the first empty slot). Once: a second time there's nothing to put back.
+ *
+ * @returns {{ name: string, where: string, slot: number }}
+ */
+export function undoRemove() {
+    if (!removed) throw new Error("Nothing to put back.");
+    const { kind, owner, item, amount, stats } = removed;
+    const at = holder(kind, owner);
+    const free = [removed.slot, ...at.order.keys()].find(
+        (slot) => slot < at.size && slot < at.order.length && !isItem(at.order[slot]) && !isLocked(at, slot)
+    );
+    if (free === undefined) throw new Error(`No room in ${at.where}. Empty a slot, then try again.`);
+    setSlot(at, free, item, amount, stats);
+    removed = null;
+    return { name: described(item).name, where: at.where, slot: free };
+}
+
+/**
+ * Put `amount` of an item in one empty slot, up to what a slot holds.
+ *
+ * @param {"bags" | "chests"} kind
+ * @param {number} slot - from 0
+ * @param {string} item - its ID, `StoneW1`
+ * @param {number} amount - a whole number, 1 or more
+ * @param {string} [character] - whose inventory: the one in play when not given
+ * @returns {{ name: string, where: string }}
+ */
+export function fillSlot(kind, slot, item, amount, character) {
+    const at = openHolder(kind, slot, character);
+    const { id, name, limit } = addable(kind, item, amount, at.owner);
+    if (isItem(at.order[slot])) throw new Error("That slot isn't empty any more.");
+    if (amount > limit) throw new Error(`A slot holds ${limit.toLocaleString("en-US")} at most.`);
+    setSlot(at, slot, id, amount, newStats(id));
+    return { name, where: at.where };
 }
