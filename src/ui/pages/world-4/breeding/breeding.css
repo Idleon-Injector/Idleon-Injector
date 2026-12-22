@@ -122,8 +122,9 @@
     align-items: start;
     column-gap: 28px;
 }
-/* Why a pick wasn't saved lies over the row's end, where its arrow is. */
-.yard-editor .is-save-failed .row-opener::after {
+/* No arrow where why a pick wasn't saved lies over it, or where nothing opens (a slot the game has closed). */
+.yard-editor .is-save-failed .row-opener::after,
+.yard-editor .row-opener:disabled::after {
     visibility: hidden;
 }
 
