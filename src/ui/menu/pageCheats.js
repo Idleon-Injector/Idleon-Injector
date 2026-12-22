@@ -234,7 +234,7 @@ export const pageOfCheat = (value) => {
 export const cheatsOfPage = (page) => PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
 
 /** Old command names that still run (the game side maps them in runCheat): search finds a cheat by them too. */
-export const OLD_NAMES = { "w5 collider": "w3 collider" };
+export const OLD_NAMES = { "w5 collider": "w3 collider", "automation tarpit": "automation poppy" };
 
 /** A startup list with old names put as the new ones, so Home's Autostart reads what runs at start. */
 export const withNewNames = (list) =>

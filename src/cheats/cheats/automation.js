@@ -26,11 +26,7 @@ defineCheat({
         {
             name: "poppy",
             message:
-                "land Poppy's and Tar Pit catches, play her shiny catch and buy switched-on Poppy upgrades with fish",
-        },
-        {
-            name: "tarpit",
-            message: "land Tar Pit and Poppy catches and buy switched-on Tar Pit upgrades with tartar fish",
+                "land Poppy's and Tar Pit catches, play her shiny catch and buy switched-on Poppy and Tar Pit upgrades with fish and tartar fish",
         },
         { name: "bubbles", message: "raise switched-on alchemy bubbles with their materials or particles" },
         {
@@ -152,11 +148,13 @@ defineCheat({
             description: `Automation: Poppy upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
         },
         poppySaving: saving("Poppy"),
-        tarpit: {
+        // The Tar Pit is Poppy's second list. It was "tarpit" while the Tar Pit was an automation of its own (3.0): the
+        // new name tells a config that has been moved over from one that hasn't (configManager.js).
+        poppyTarpit: {
             default: [],
             description: `Automation: Tar Pit upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
         },
-        tarpitSaving: saving("the Tar Pit"),
+        poppyTarpitSaving: saving("the Tar Pit"),
         bubbles: {
             default: [],
             description:
