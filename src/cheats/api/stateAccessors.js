@@ -17,6 +17,7 @@ import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
+import { mapPlaces } from "../helpers/mapPlaces.js";
 import { addableItems, storageSlots, storageStatus } from "../helpers/storageSlots.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
@@ -216,6 +217,15 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "storage" && (name === "items" || name === "slots")) {
         try {
             return { value: name === "items" ? addableItems() : storageSlots(args[0], args[1]) };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // One world's places (args[0], 1 to 7), open or locked for each character, for Account > Map.
+    if (namespace === "map" && name === "places") {
+        try {
+            return { value: mapPlaces(args[0]) };
         } catch (error) {
             return { error: error.message };
         }

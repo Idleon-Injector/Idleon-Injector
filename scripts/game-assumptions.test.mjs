@@ -76,7 +76,7 @@ test("assumptions: the bags the game gives are read from Steam's code and the we
 });
 
 test("assumptions: a page's picture whose file or town name the game renamed is named", () => {
-    const pictures = ASSUMPTIONS.filter((a) => /PAGE_FILES|TOWN/.test(a.where));
+    const pictures = ASSUMPTIONS.filter((a) => /PAGE_FILES|TOWN\b/.test(a.where));
     assert.equal(pictures.length, 2);
     const src = () =>
         'const PAGE_FILES = ("Pigbank " + "DG_Gift0").split(" ");\nconst BACKGROUNDS = ["6bg"];\nconst TOWN = {\n A: "Doggy Weekly1",\n B: "bs",\n};';
