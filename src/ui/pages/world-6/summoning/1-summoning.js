@@ -13,11 +13,14 @@
  *   gga.Summon[1]                  - the opponents beaten, by id (cList.SummonEnemies: [0] id, [4] name, [5] the bonus
  *                                    slot a win adds to, [6] the bonuses' words, [8] the ladder's step)
  *   gga.DNSM.h.SummWinBonus        - the game's cache of the win bonuses, cleared after a save so it rebuilds at once
+ *
+ * Pictures: SumUpgIc<n>, SummC<c + 1>, and each opponent as the monster it is.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga, readCList } from "../../../services/api.js";
+import { loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
@@ -25,6 +28,8 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { loadPictures, pictureRow, rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
@@ -50,17 +55,25 @@ const NO_MAX = 9999;
 
 // ---- Upgrades ----------------------------------------------------------------------------------------------------
 
-const UpgradesPart = () => {
+const UpgradesPart = ({ shown }) => {
+    const pictures = rowPictures({ kind: "summon-upgrade", shown });
+    let names = [];
     const getLevelState = createIndexedStateGetter(0);
     const nodes = COLOURS.map(() => div());
     const reconcilers = nodes.map(createStaticRowReconciler);
     const counts = COLOURS.map(() => van.state(0));
 
     const UpgradeRow = (upgrade) => {
-        const info = RowTitles({ bonus: upgrade.bonus, name: upgrade.name });
+        const info = [pictures.of(String(upgrade.n)), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })];
         if (upgrade.max === null)
             return SimpleNumberRow({
-                entry: { name: upgrade.name, path: `Summon[0][${upgrade.n}]`, formatted: false, info },
+                entry: {
+                    name: upgrade.name,
+                    path: `Summon[0][${upgrade.n}]`,
+                    formatted: false,
+                    info,
+                    rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
+                },
                 valueState: getLevelState(upgrade.n),
             });
         return ClampedLevelRow({
@@ -70,10 +83,12 @@ const UpgradesPart = () => {
             integerMode: "round",
             name: upgrade.name,
             renderInfo: () => info,
+            rowClass: pictures.rowClass,
         });
     };
 
     return {
+        pictures: () => pictures.load(names),
         content: div(
             { class: "field-columns" },
             ...COLOURS.map((colour, c) =>
@@ -97,6 +112,10 @@ const UpgradesPart = () => {
                     };
                 })
                 .filter((upgrade) => upgrade.raw);
+            // As the page shows them, a colour at a time, so the first strip is the top of the list.
+            names = COLOURS.flatMap((_, c) => upgrades.filter((upgrade) => upgrade.colour === c)).map((upgrade) =>
+                String(upgrade.n)
+            );
             COLOURS.forEach((_, c) => {
                 const own = upgrades.filter((upgrade) => upgrade.colour === c);
                 reconcilers[c](own.map((upgrade) => `${upgrade.raw}:${upgrade.max}`).join("|"), () =>
@@ -111,16 +130,22 @@ const UpgradesPart = () => {
 
 // ---- Essence -----------------------------------------------------------------------------------------------------
 
-const EssencePart = () => {
+const EssencePart = ({ shown }) => {
     const list = NumberList();
+    const pictures = rowPictures({ kind: "essence", shown });
+    let icons = [];
     return {
+        pictures: () => pictures.load(icons),
         content: list.node,
         load: async () => {
             const amounts = toIndexedArray((await gga("Summon[2]")) ?? []);
+            icons = COLOURS.map((_, c) => String(c + 1));
             list.show(
                 COLOURS.map((colour, c) => ({
                     key: colour,
                     name: `${colour} Essence`,
+                    leading: () => pictures.of(String(c + 1)),
+                    rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
                     path: `Summon[2][${c}]`,
                     value: toNum(amounts[c], 0),
                     float: true,
@@ -166,7 +191,7 @@ const opponentsOf = (rawEnemies) => {
         .sort((a, b) => a.step - b.step || a.i - b.i);
 };
 
-const BattlesPart = () => {
+const BattlesPart = ({ shown }) => {
     const endless = NumberList();
     const won = van.state([]);
     const nodes = COLOURS.map(() => div());
@@ -176,9 +201,24 @@ const BattlesPart = () => {
     const inTurn = oneAtATime();
     const isWon = (id) => (WON_AS[id] ?? [id]).some((saved) => won.val.includes(saved));
 
-    const OpponentRow = (opponent) =>
-        AccountToggleRow({
-            info: RowTitles({ bonus: opponent.bonus, name: opponent.name }),
+    // Each opponent as it stands in the game, alive while its row is pointed at (as on Breeding's mobs).
+    let opponents = [];
+    const pictureOf = new Map();
+    const showPictures = async () => {
+        const ids = opponents.map((opponent) => opponent.id);
+        await loadPictures("mob", ids, shown);
+        pictureOf.forEach((picture) => picture.retry());
+        await loadArt("mob", ids);
+        pictureOf.forEach((picture) => picture.retry());
+    };
+
+    const OpponentRow = (opponent) => {
+        const picture = shown.val ? MobPicture(opponent.id) : null;
+        if (picture) pictureOf.set(opponent.id, picture);
+        return AccountToggleRow({
+            info: [picture?.box, RowTitles({ bonus: opponent.bonus, name: opponent.name })],
+            rowClass: pictureRow(shown),
+            rowProps: picture ? { onmouseenter: picture.play, onmouseleave: picture.stop } : {},
             words: ["Won", ""],
             name: opponent.name,
             checked: () => isWon(opponent.id),
@@ -196,8 +236,23 @@ const BattlesPart = () => {
                     await deleteGga(WIN_BONUS_CACHE);
                 }),
         });
+    };
+
+    const showRows = () => {
+        let first = 0;
+        COLOURS.forEach((_, c) => {
+            const own = opponents.slice(first, first + COLOUR_SIZES[c]);
+            first += COLOUR_SIZES[c];
+            reconcilers[c](`${shown.val}|${own.map((opponent) => opponent.id).join("|")}`, () => own.map(OpponentRow));
+            counts[c].val = own.length;
+        });
+    };
+    // Whether the game hands pictures over is known only after the first read: the rows get their boxes then, before
+    // anyone sees them.
+    van.derive(showRows);
 
     return {
+        pictures: showPictures,
         content: div(
             endless.node,
             ...COLOURS.map((colour, c) =>
@@ -224,14 +279,8 @@ const BattlesPart = () => {
                 },
             ]);
             won.val = toIndexedArray(rawWon ?? []);
-            const opponents = opponentsOf(rawEnemies);
-            let first = 0;
-            COLOURS.forEach((_, c) => {
-                const own = opponents.slice(first, first + COLOUR_SIZES[c]);
-                first += COLOUR_SIZES[c];
-                reconcilers[c](own.map((opponent) => opponent.id).join("|"), () => own.map(OpponentRow));
-                counts[c].val = own.length;
-            });
+            opponents = opponentsOf(rawEnemies);
+            showRows();
         },
     };
 };
@@ -253,8 +302,16 @@ const SummoningTab = () => {
     const parts = new Map();
     const busy = () => [...parts.values()].some((part) => part.busy?.());
     const { loading, error, run } = useAccountLoad({ label: "Summoning", busy });
-    const load = () => run(() => loadParts(parts));
-    for (const tab of TABS) parts.set(tab.id, tab.part());
+    // The tabs' pictures come from different kinds: a tab's own are asked for once it's the open one.
+    const activeId = van.state(TABS[0].id);
+    const shown = van.state(false);
+    const showPictures = () => parts.get(activeId.val).pictures();
+    const load = () =>
+        run(async () => {
+            await loadParts(parts);
+            await showPictures();
+        });
+    for (const tab of TABS) parts.set(tab.id, tab.part({ shown }));
 
     load();
 
@@ -272,6 +329,8 @@ const SummoningTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Summoning",
+                activeId,
+                onTab: () => void showPictures(),
                 page: "w6.summoning",
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: parts.get(tab.id).content })),
                 // A tab whose numbers include one without a max has Set all.

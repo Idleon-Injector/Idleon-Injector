@@ -11,7 +11,8 @@ const STRIP = 40;
 /**
  * Asks the game for a page's pictures. The first strip comes in before the rows show, so a row never gains its box
  * later and moves; the rest follow a strip at a time. `shown` is whether the game hands any over (no game yet, or
- * images it won't share: none): without pictures the rows are as they always were.
+ * images it won't share: none): without pictures the rows are as they always were. Once true it stays: the menu keeps
+ * the pictures it has, so a tab opened while the game is away takes no other tab's boxes with it.
  *
  * @param {string} kind a kind of getGamePictures ("item", "meal", "mob")
  * @param {string[]} names in the order the page shows them
@@ -19,7 +20,7 @@ const STRIP = 40;
  */
 export const loadPictures = async (kind, names, shown) => {
     await loadArt(kind, names.slice(0, STRIP));
-    shown.val = names.some((name) => art.get(`${kind}:${name}`));
+    if (names.some((name) => art.get(`${kind}:${name}`))) shown.val = true;
     if (shown.val) void loadArt(kind, names.slice(STRIP));
 };
 
@@ -37,12 +38,12 @@ export const pictureRow = (shown) => (shown.val ? "account-row--picture" : "");
  *
  * With tabs, `load` gets the open tab's names, and the next tab's once it opens (its boxes are there already). A row
  * whose thing changes (an egg's rarity) gives `of` a function; an empty name (no egg there) keeps the picture's room, so
- * the names stay in line. A row of another kind in the list (Dead cells) makes its own GamePicture with `shown`.
+ * the names stay in line. A row of another kind in the list (Dead cells) makes its own GamePicture with `shown`. Tabs
+ * of different kinds share the page's one `shown`, so a tab opened later has its boxes before its pictures are in.
  *
- * @param {{ kind: string, box?: number, size?: number, most?: number }} opts as GamePicture takes them
+ * @param {{ kind: string, box?: number, size?: number, most?: number, shown?: object }} opts as GamePicture takes them
  */
-export const rowPictures = ({ kind, box = 48, size = 40, most }) => {
-    const shown = van.state(false);
+export const rowPictures = ({ kind, box = 48, size = 40, most, shown = van.state(false) }) => {
     return {
         shown,
         load: (names) => loadPictures(kind, names, shown),

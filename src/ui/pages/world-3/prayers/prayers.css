@@ -6,6 +6,11 @@
     min-width: 0;
 }
 
+/* Beside its picture (account.css), the words sit on the picture's middle. */
+.game-picture:not([hidden]) ~ .prayer-row__titles {
+    align-self: center;
+}
+
 .viewport .prayer-row__curse {
     font-size: 0.8125rem;
     line-height: 1.25;

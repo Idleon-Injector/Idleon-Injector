@@ -18,6 +18,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -144,6 +145,8 @@ const buildSmithyState = ({ rawEquipSets, rawSetOrder, rawStoredSets, rawEquippe
             setKey,
             displayName: getSetDisplayName(setKey),
             bonus: bonusText(meta[3] ?? ""),
+            // The set's picture: its helmet, the first of its parts.
+            helmet: normalizeStringList(unwrapH(toIndexedArray(unwrapH(equipSets?.[setKey]) ?? [])[0]))[0] ?? "",
             completedNow,
             stored,
             unlocked: stored || completedNow,
@@ -197,11 +200,11 @@ const readWithFallback = async (paths) => {
 };
 
 // One set: its name, what it is now in plain words, and an Unlocked switch that stores it in the Smithy or takes it out.
-const SmithyRow = ({ set, isOn, onFlip }) =>
+const SmithyRow = ({ set, isOn, onFlip, pictures }) =>
     AccountRow({
-        rowClass: "smithy-row",
+        rowClass: () => `smithy-row ${pictures.rowClass()}`,
         rowProps: { "data-set": set.setKey },
-        info: RowTitles({ bonus: set.bonus, name: set.displayName }),
+        info: [pictures.of(set.helmet ?? ""), RowTitles({ bonus: set.bonus, name: set.displayName })],
         // Worn in full, a set counts in the game even when the Smithy doesn't hold it.
         badge: set.completedNow ? "Equipped" : set.known ? null : "Not in game",
         controls: StateSwitch({
@@ -223,8 +226,9 @@ const SmithyTab = () => {
     const listNode = div({ class: "account-page-pane" });
     const reconcileRows = createStaticRowReconciler(listNode);
     const rowOf = new Map();
+    const pictures = rowPictures({ kind: "item" });
 
-    const applySmithyState = (rawLoadedData) => {
+    const applySmithyState = async (rawLoadedData) => {
         const result = buildSmithyState(rawLoadedData);
         currentStoredSetKeys.val = [...result.storedSetKeys];
         // Every set in the game's order, then any set the Smithy holds that the game no longer lists.
@@ -233,10 +237,12 @@ const SmithyTab = () => {
             ...result.allSets.map((entry) => ({ ...entry, known: true })),
             ...result.storedRows.filter((entry) => !known.has(entry.setKey)),
         ];
+        await pictures.load(result.allSets.map((entry) => entry.helmet).filter(Boolean));
         reconcileRows(next.map((entry) => `${entry.setKey}:${entry.completedNow ? 1 : 0}`).join("|"), () =>
             next.map((entry) => {
                 const row = SmithyRow({
                     set: entry,
+                    pictures,
                     isOn: () => currentStoredSetKeys.val.includes(entry.setKey),
                     onFlip: (on) =>
                         change((stored) =>
@@ -264,7 +270,7 @@ const SmithyTab = () => {
                 gga(EQUIPPED_EXTRA_PATH),
             ]);
 
-            applySmithyState({
+            await applySmithyState({
                 rawEquipSets,
                 rawSetOrder,
                 rawStoredSets,

@@ -1,5 +1,5 @@
-// The game's pictures on Stamps, Library, Royal Armory and World 4 (GamePicture), on the fake game with stand-in pictures: no
-// game picture is ever in the repo or its tests.
+// The game's pictures on Stamps, Library, Royal Armory and Worlds 3, 4 and 6 (GamePicture), on the fake game with
+// stand-in pictures: no game picture is ever in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -26,6 +26,11 @@ const button = (root, label) =>
 const click = (node) => node.listeners.click({ preventDefault() {}, stopPropagation() {}, clientX: 0, clientY: 0 });
 
 const rowsOf = (root) => byClass(root, "account-row").filter((row) => byClass(row, "game-picture").length);
+// The open tab's: another tab's pictures wait until it opens.
+const openRows = (root) => {
+    const hidden = new Set(byClass(root, "account-page-pane--hidden").flatMap(rowsOf));
+    return rowsOf(root).filter((row) => !hidden.has(row));
+};
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
@@ -108,6 +113,9 @@ const open = async (file, tab) => {
 const STAMPS = "src/ui/pages/world-1/stamps/stamps.js";
 const LIBRARY = "src/ui/pages/world-3/library/library.js";
 const ARMORY = "src/ui/pages/classes/royal-armory/royal-armory.js";
+const FARMING = "src/ui/pages/world-6/farming/farming.js";
+const SNEAKING = "src/ui/pages/world-6/sneaking/1-sneaking.js";
+const SUMMONING = "src/ui/pages/world-6/summoning/1-summoning.js";
 const TABS = [
     [STAMPS, undefined, "item"],
     [LIBRARY, undefined, "talent"],
@@ -115,6 +123,26 @@ const TABS = [
     [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
+    ["src/ui/pages/world-3/atom-collider/atom-collider.js", undefined, "atom"],
+    ["src/ui/pages/world-3/prayers/prayers.js", undefined, "prayer"],
+    ["src/ui/pages/world-3/construction/1-buildings.js", undefined, "building"],
+    ["src/ui/pages/world-3/refinery/refinery.js", undefined, "item"],
+    ["src/ui/pages/world-3/refinery/refinery.js", "Synthesis", "item"],
+    ["src/ui/pages/world-3/worship/worship.js", undefined, "item"],
+    ["src/ui/pages/world-3/armor-smithy/armor-smithy.js", undefined, "item"],
+    ["src/ui/pages/world-3/traps/traps.js", undefined, "item"],
+    ["src/ui/pages/world-3/salt-lick/salt-lick.js", undefined, "item"],
+    [FARMING, "Crop Depot", "crop"],
+    [FARMING, "Market", "crop"],
+    [FARMING, "Exotic Market", "crop"],
+    [FARMING, "Land Rank", "land-rank"],
+    [FARMING, "Stickers", "sticker"],
+    [SNEAKING, "Ninja Knowledge", "ninja-upgrade"],
+    [SNEAKING, "Jade Emporium", "jade-upgrade"],
+    [SNEAKING, "Charms", "charm"],
+    [SUMMONING, "Upgrades", "summon-upgrade"],
+    [SUMMONING, "Essence", "essence"],
+    ["src/ui/pages/world-6/beanstalk/beanstalk.js", undefined, "item"],
 ];
 
 for (const [file, tab, kind] of TABS) {
@@ -133,7 +161,8 @@ for (const [file, tab, kind] of TABS) {
     test(`${page}: every row shows its own picture; the first are in before the rows show`, async () => {
         const asked = askGame({});
         const root = await open(file, tab);
-        const rows = rowsOf(root);
+        const rows = openRows(root);
+        assert.ok(rows.length);
         assert.equal(rows.filter(shows).length, rows.length, "each row has its box from the start");
         // A row of one value makes room for its save mark on a phone (account.css); a node's table row has its own.
         const has = (row, name) => String(value(row.attributes.class)).split(" ").includes(name);
@@ -261,4 +290,115 @@ test("Tables: a kitchen shows the meal it cooks, and one that cooks none keeps t
     } finally {
         was.forEach((kitchen, i) => kitchens[i].splice(0, kitchen.length, ...kitchen));
     }
+});
+
+test("Worlds 3 and 6: each row's picture is its own thing's, by the place the game draws it from", async () => {
+    // [page, tab, row, picture]
+    for (const [file, tab, name, picture] of [
+        ["world-3/atom-collider/atom-collider.js", undefined, "Hydrogen", "atom:0"],
+        ["world-3/atom-collider/atom-collider.js", undefined, "Helium", "atom:1"],
+        ["world-3/prayers/prayers.js", undefined, "Big Brain Time", "prayer:0"],
+        ["world-3/construction/1-buildings.js", undefined, "Talent Book Library", "building:1"],
+        ["world-3/refinery/refinery.js", "Synthesis", "Dioxide", "item:Refinery4"],
+        ["world-3/worship/worship.js", undefined, "Goblin Gorefest", "item:Soul1"],
+        ["world-3/worship/worship.js", undefined, "Pufferblob Brawl", "item:Soul8"],
+        ["world-3/salt-lick/salt-lick.js", undefined, "3D printer", "item:Refinery1"],
+        ["world-6/farming/farming.js", "Crop Depot", "Apple", "crop:0"],
+        ["world-6/farming/farming.js", "Market", "Land Plots", "crop:0"],
+        ["world-6/farming/farming.js", "Market", "Smarter Seeds", "crop:21"],
+        ["world-6/farming/farming.js", "Market", "Overgrowth", "crop:Bean"],
+        ["world-6/farming/farming.js", "Exotic Market", "Sproutluck II", "crop:5"],
+        ["world-6/summoning/1-summoning.js", "Essence", "Green Essence", "essence:2"],
+    ]) {
+        askGame({});
+        const root = await open(`src/ui/pages/${file}`, tab);
+        const row = () => openRows(root).find((r) => text(byClass(r, "account-row__info")[0]).includes(name));
+        await until(() => row() && drawn(row()).startsWith("painted:"), `${name}'s picture`);
+        assert.equal(drawn(row()), `painted:${picture}`, name);
+    }
+});
+
+test("Armor Smithy: a set shows its helmet; one the game no longer lists keeps the picture's room", async () => {
+    const options = game.gga.OptionsListAccount;
+    const was = options[379];
+    try {
+        options[379] = "0,OLD_SET";
+        askGame({});
+        const root = await open("src/ui/pages/world-3/armor-smithy/armor-smithy.js");
+        await until(() => drawn(rowsOf(root)[0]).startsWith("painted:"), "the first set's");
+        assert.equal(drawn(rowsOf(root)[0]), "painted:item:SetPiece0");
+        assert.equal(drawn(rowsOf(root)[1]), "painted:item:SetPiece3");
+        const old = rowNamed(root, "Old Set");
+        assert.ok(shows(old) && drawn(old).startsWith("data:image/gif"), "its room, with nothing in it");
+    } finally {
+        options[379] = was;
+    }
+});
+
+test("Farming, Sneaking and Summoning ask only for the open tab's pictures; the next tab has its boxes at once", async () => {
+    for (const [file, tabs] of [
+        [FARMING, { "Crop Depot": "crop", "Land Rank": "land-rank", Stickers: "sticker" }],
+        [SNEAKING, { "Ninja Knowledge": "ninja-upgrade", "Jade Emporium": "jade-upgrade", Charms: "charm" }],
+        [SUMMONING, { Upgrades: "summon-upgrade", Essence: "essence", Battles: "mob" }],
+    ]) {
+        art.clear();
+        const asked = askGame({});
+        const kinds = () => new Set(asked.map(([kind]) => kind).filter((kind) => Object.values(tabs).includes(kind)));
+        const [first, ...rest] = Object.keys(tabs);
+        const root = await open(file, first);
+        await until(() => openRows(root).every((row) => drawn(row).startsWith("painted:")), `${first}'s pictures`);
+        const before = [tabs[first]];
+        assert.deepEqual([...kinds()], before);
+        for (const tab of rest) {
+            click(button(root, tab));
+            const boxes = () => [
+                ...openRows(root).map(box),
+                ...byClass(root, "monster-picture").filter(() => tab === "Battles"),
+            ];
+            await until(() => boxes().length > 0, `${tab}'s rows`);
+            assert.ok(
+                boxes().every((node) => !value(node.attributes.hidden) && node.hidden !== true),
+                `${tab}'s boxes are there before its pictures`
+            );
+            before.push(tabs[tab]);
+            await until(() => kinds().has(tabs[tab]), `${tab}'s pictures to be asked`);
+            assert.deepEqual([...kinds()], before);
+        }
+    }
+});
+
+test("Farming: Plots asks for one crop, to know whether the game hands pictures over, and shows none", async () => {
+    const asked = askGame({});
+    const root = (await importRepo(FARMING)).default.component();
+    await until(() => button(root, "Plots"), "the tabs");
+    click(button(root, "Plots"));
+    const crops = () => asked.filter(([kind]) => kind === "crop");
+    await until(() => crops().length > 0, "the crop");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(crops(), [["crop", "0"]]);
+    assert.equal(openRows(root).length, 0);
+});
+
+test("Battles: the opponents come eight to a strip, each asked once, and Endless wins has no picture", async () => {
+    const asked = askGame({});
+    const root = (await importRepo(SUMMONING)).default.component();
+    await until(() => button(root, "Battles"), "the tabs");
+    click(button(root, "Battles"));
+    const boxes = () => byClass(root, "monster-picture");
+    await until(() => boxes().length > 0, "the opponents' boxes");
+    const mobs = () => asked.filter(([kind]) => kind === "mob");
+    await until(() => mobs().flatMap(([, ...names]) => names).length === boxes().length, "every opponent");
+    assert.ok(mobs().every(([, ...names]) => names.length <= 8));
+    const endless = byClass(root, "account-row").find((row) => text(row).includes("Endless wins"));
+    assert.equal(byClass(endless, "monster-picture").length + byClass(endless, "game-picture").length, 0);
+});
+
+test("Battles: without pictures from the game no opponent has a box", async () => {
+    askGame({ pictures: false });
+    const root = (await importRepo(SUMMONING)).default.component();
+    await until(() => button(root, "Battles"), "the tabs");
+    click(button(root, "Battles"));
+    await until(() => byClass(root, "account-row").length > 100, "the rows");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(byClass(root, "monster-picture").length, 0);
 });

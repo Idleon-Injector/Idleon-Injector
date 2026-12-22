@@ -59,6 +59,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import {
     bonusText,
@@ -1409,7 +1410,7 @@ const buildingBonus = (index, description) => {
     return (first.charAt(0).toUpperCase() + first.slice(1)).replace(/[.!]$/, "");
 };
 
-const BuildingRow = ({ index, name, bonus, maxLevel, levelState, inTurn, splitByRow }) =>
+const BuildingRow = ({ index, name, bonus, maxLevel, levelState, inTurn, splitByRow, pictures }) =>
     ClampedLevelRow({
         valueState: levelState,
         max: maxLevel,
@@ -1432,7 +1433,8 @@ const BuildingRow = ({ index, name, bonus, maxLevel, levelState, inTurn, splitBy
                 splitByRow.delete(index);
                 return nextLevel;
             }),
-        renderInfo: () => RowTitles({ bonus, name }),
+        renderInfo: () => [pictures.of(String(index)), RowTitles({ bonus, name })],
+        rowClass: pictures.rowClass,
         maxAction: true,
     });
 
@@ -1447,6 +1449,8 @@ const ConstructionBuildingsTab = () => {
     const splitByRow = new Set();
     const rowList = div({ class: "account-page-pane" });
     const buildings = van.state([]);
+    // ConTowerB<index>, the building as it stands on the game's list.
+    const pictures = rowPictures({ kind: "building" });
     const rowOf = new Map();
     const reconcileRows = createStaticRowReconciler(rowList);
 
@@ -1479,6 +1483,7 @@ const ConstructionBuildingsTab = () => {
                 return { ...building, extraMax, maxLevel: building.baseMax + extraMax };
             });
 
+            await pictures.load(next.map((building) => String(building.index)));
             // One list in three quiet groups, like the Anvil's.
             reconcileRows(next.map((building) => `${building.name}:${building.maxLevel}`).join("|"), () =>
                 GROUPS.map((group, g) =>
@@ -1495,6 +1500,7 @@ const ConstructionBuildingsTab = () => {
                                     levelState: levelStates[building.index],
                                     inTurn,
                                     splitByRow,
+                                    pictures,
                                 });
                                 rowOf.set(building.index, row);
                                 return row;
