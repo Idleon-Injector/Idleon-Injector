@@ -132,7 +132,6 @@ exports.cheatConfig = {
             OwlCost: (t) => t / 2, // Owl: Upgrade costs. (lower is better)
             OwlFeatherRate: (t) => t * 2, // Owl: Feather gain rate
             OwlBonuses: (t) => t * 2, // Owl: All owl-related bonuses
-            OwlFeatherShinyGe: (t) => t, // Owl: Shiny feather generation (unknown effect). No change until you set it
             // OwlMegafeather: (t) => t,
             // OwlNextUpgReq: (t) => t,
         },
@@ -140,7 +139,7 @@ exports.cheatConfig = {
     w2: {
         roo: {
             RooCost: (t) => t / 2, // Roo: Upgrade costs. (lower is better)
-            RooShinyMulti: (t) => t * 2, // Roo: Shiny catch rates
+            RooShinyMulti: (t) => t * 2, // Roo: Fish bonus from your shiny catches
             RooCatchRate: (t) => t * 2, // Roo: Standard catch rates
             RooCatchREQ: (t) => t / 2, // Roo: Catch requirements. (lower is better)
             RooCatchFishQTY: (t) => t * 2, // Roo: Quantity of fish caught
@@ -166,8 +165,8 @@ exports.cheatConfig = {
             CauldronLvsBrewREQ: (t) => t / 2, // Alchemy: Cauldron level requirements. (lower is better)
             LiquidCap: (t) => t * 2, // Alchemy: Liquid storage capacity
             LiquidHRrate: (t) => t * 4, // Alchemy: Liquid generation speed
-            sigilspeed: (t) => t * 10, // Alchemy: Sigil research speed
         },
+        sigilspeed: (t) => t * 10, // Alchemy: Sigil research speed
         arcadespeed: 5, // Arcade: how many times faster the balls and the bonus round run, 1 (the game's own speed) to 20
     },
     w3: {
@@ -177,7 +176,6 @@ exports.cheatConfig = {
         refineryspeed: (t) => Math.max(1, Math.floor(t / 10)), // Refinery: Cycle speed. Don't go below 1! (lower is better)
         trapping: (t) => t * 10, // Trapping: Trap timer speed
         collider: {
-            AtomsUnlocked: (t) => t, // Collider: Number of unlocked atoms (max 10). No change until you set it
             AtomCost: (t) => 0, // Collider: Atom collider upgrade costs. (lower is better)
             AtomBonuses: (t) => t, // Collider: Bonuses provided by atoms. No change until you set it
             AtomBubbleUpgCost: (t) => 0, // Collider: Atom bubble upgrade costs. (lower is better)
@@ -220,7 +218,7 @@ exports.cheatConfig = {
             105: (t) => Math.max(t, 100), // Mainframe: Breeding XP gain bonus percentage
             106: (t) => Math.max(t, 10), // Mainframe: Kitchen level up per day bonus
             107: (t) => Math.max(t, 2), // Mainframe: Adds to bonus 3 (multi-bubble discovery)
-            108: (t) => Math.max(t, 50), // Mainframe: Food non-consume chance percentage
+            108: (t) => Math.max(t, 50), // Mainframe: Multiplier for your chance to not use up food
             109: (t) => Math.max(t, 145), // Mainframe: Connection range for bonuses and jewels
             110: (t) => Math.max(t, 100), // Mainframe: Extra damage bonus percentage
             111: (t) => Math.max(t, 500), // Mainframe: Reduced egg incubation time percentage
@@ -246,7 +244,7 @@ exports.cheatConfig = {
             key1: (t) => 1, // Lab Chip: Double first keychain bonuses (1 = yes)
             troph: (t) => 1, // Lab Chip: Double trophy bonuses (1 = yes)
             def: (t) => Math.max(t, 10), // Lab Chip: Defense bonus percentage
-            weappow: (t) => Math.max(t, 100), // Lab Chip: Weapon power bonus percentage
+            weppow: (t) => Math.max(t, 100), // Lab Chip: Weapon power bonus percentage
             dr: (t) => Math.max(t, 60), // Lab Chip: Drop rarity bonus percentage
             toteff: (t) => Math.max(t, 40), // Lab Chip: Skilling efficiency bonus percentage
             eff: (t) => Math.max(t, 1200), // Lab Chip: Base skilling efficiency bonus
@@ -297,17 +295,16 @@ exports.cheatConfig = {
             MaxChests: (t) => t, // Sailing: Maximum chest limit (Warning: too high may break cloud saves). No change until you set it
             RareTreasureChance: (t) => t * 5, // Sailing: Rare treasure find chance
             Minimumtraveltime: (t) => t / 5, // Sailing: Minimum travel time in minutes. (lower is better)
-            BoatUpgCostType: (t) => t, // Sailing: Loot type ID for boat upgrades. No change until you set it
             BoatUpgCostQty: (t) => t / 2, // Sailing: Loot quantity for upgrades. (lower is better)
             BoatValue: (t) => t * 2, // Sailing: Loot quantity gained from boats
             BoatSpeed: (t) => t * 2, // Sailing: Boat travel speed
             CloudDiscoverBonus: (t) => t * 2, // Sailing: Cloud discovery bonuses
-            ArtifactRarity: (t) => t / 5, // Sailing: Artifact discovery chance. (lower is better)
-            AncientChances: (t) => t / 5, // Sailing: Ancient artifact chance. (lower is better)
-            EldritchChances: (t) => t / 5, // Sailing: Eldritch artifact chance. (lower is better)
-            SovereignChances: (t) => t / 5, // Sailing: Sovereign artifact chance. (lower is better)
-            OmnipotentChances: (t) => t / 5, // Sailing: Omnipotent artifact chance. (lower is better)
-            TranscendentChances: (t) => t / 5, // Sailing: Transcendent artifact chance. (lower is better)
+            ArtifactRarity: (t) => t / 5, // Sailing: Chests per artifact. (lower is better)
+            AncientChances: (t) => t / 5, // Sailing: Chests per ancient artifact. (lower is better)
+            EldritchChances: (t) => t / 5, // Sailing: Chests per eldritch artifact. (lower is better)
+            SovereignChances: (t) => t / 5, // Sailing: Chests per sovereign artifact. (lower is better)
+            OmnipotentChances: (t) => t / 5, // Sailing: Chests per omnipotent artifact. (lower is better)
+            TranscendentChances: (t) => t / 5, // Sailing: Chests per transcendent artifact. (lower is better)
             NewCaptBoatSlot: (t) => 0, // Sailing: Cost for unlocking new boat and captain slots. (lower is better)
             BuyCaptainCost: (t) => 0, // Sailing: Cost for hiring new captains. (lower is better)
             ArtifactBonus: (t) => t, // Sailing: All artifact-provided bonuses. No change until you set it
@@ -344,21 +341,21 @@ exports.cheatConfig = {
             DivPerHr: (t) => t * 3, // Divinity: Base divinity points gained per hour
             DivPerHr_EXP: (t) => t * 3, // Divinity: Base divinity XP gained per hour
             BlesssBonus: (t) => t * 2, // Divinity: God blessing bonuses
-            Bonus_MAJOR: (t) => t, // Divinity: Major god bonuses. No change until you set it
+            Bonus_MAJOR: (t) => t, // Divinity: Every character gets every major god bonus (1 = yes). No change until you set it
             Bonus_Minor: (t) => t * 2, // Divinity: Minor god bonuses
             OfferingCost: (t) => 0, // Divinity: Offering costs. (lower is better)
             OfferingOdds: (t) => 1, // Divinity: Success probability for offerings
         },
         holes: {
-            VillagerExpPerHour: (t) => t * 2, // Sneaking: Villager XP gain speed
-            BuildCost: (t) => t / 2, // Sneaking: Building upgrade costs. (lower is better)
-            BucketFillRate: (t) => t * 2, // Sneaking: Bucket fill speed
-            AmpMulti: (t) => t * 2, // Sneaking: Amplifier effects
-            MeasurementCost: (t) => t / 2, // Sneaking: Measurement upgrade costs. (lower is better)
-            MeasurementBaseBonus: (t) => t * 2, // Sneaking: Measurement base bonuses
-            MotherlodeEffBase: (t) => t / 2, // Sneaking: Base efficiency for the motherlode. (lower is better)
-            MonumentRewardMulti: (t) => t * 2, // Sneaking: Monument rewards
-            MonumentROGbonuses: (t) => t * 2, // Sneaking: Right-side monument rewards
+            VillagerExpPerHour: (t) => t * 2, // Hole: Villager XP gain speed
+            BuildCost: (t) => t / 2, // Hole: Building upgrade costs. (lower is better)
+            BucketFillRate: (t) => t * 2, // Hole: Bucket fill speed
+            AmpMulti: (t) => t * 2, // Hole: Amplifier effects
+            MeasurementCost: (t) => t / 2, // Hole: Measurement upgrade costs. (lower is better)
+            MeasurementBaseBonus: (t) => t * 2, // Hole: Measurement base bonuses
+            MotherlodeEffBase: (t) => t / 2, // Hole: Efficiency needed at the Motherlode, Hive, Evertree and Trench. (lower is better)
+            MonumentRewardMulti: (t) => t * 2, // Hole: Monument rewards
+            MonumentROGbonuses: (t) => t * 2, // Hole: Right-side monument rewards
             // MonumentHRbonuses: (t) => t * 2,
             Bravery_MinDMG: (t) => t * 10, // Bravery: Minimum bravery damage
             Bravery_MaxDMG: (t) => t * 2, // Bravery: Maximum bravery damage
@@ -367,27 +364,27 @@ exports.cheatConfig = {
             MaxRevisions: (t) => Math.max(t, 5), // Bravery: Max revisions allowed
             Bravery_MonsterHP: (t) => t / 2, // Bravery: Monster HP. (lower is better)
             Bravery_BlueChestChanceDEC: (t) => t, // Bravery: Blue chest chance (higher is better). No change until you set it
-            BellCosts: (t) => t / 2, // Sneaking: Bell improvement costs. (lower is better)
-            BellBonuss: (t) => t * 2, // Sneaking: Bell bonuses
-            BellExpPerHR: (t) => t * 2, // Sneaking: Bell XP gain speed
-            BellEXPreq: (t) => t / 2, // Sneaking: Bell XP requirements. (lower is better)
-            HarpNewNote_Cost: (t) => t / 2, // Sneaking: New harp note costs. (lower is better)
-            HarpNoteProduced: (t) => t * 2, // Sneaking: Harp note production
-            HarpPOWperHR: (t) => t * 10, // Sneaking: Harp power gain speed
-            LampWishCost: (t) => t / 2, // Sneaking: Lamp wish costs. (lower is better)
-            LampWishPerDay: (t) => t * 2, // Sneaking: Daily lamp wish limit
-            MushKillsLeft: (t) => 0, // Sneaking: Remaining mushroom kills required for boss. (lower is better)
+            BellCosts: (t) => t / 2, // Hole: Bell improvement costs. (lower is better)
+            BellBonuss: (t) => t * 2, // Hole: Bell bonuses
+            BellExpPerHR: (t) => t * 2, // Hole: Bell XP gain speed
+            BellEXPreq: (t) => t / 2, // Hole: Bell XP requirements. (lower is better)
+            HarpNewNote_Cost: (t) => t / 2, // Hole: New harp note costs. (lower is better)
+            HarpNoteProduced: (t) => t * 2, // Hole: Harp note production
+            HarpPOWperHR: (t) => t * 10, // Hole: Harp power gain speed
+            LampWishCost: (t) => t / 2, // Hole: Lamp wish costs. (lower is better)
+            LampWishPerDay: (t) => t * 2, // Hole: Daily lamp wish limit
+            MushKillsLeft: (t) => 0, // Hole: Remaining mushroom kills required for boss. (lower is better)
             J_StartCoins: (t) => t * 5, // Justice: Starting coins
             J_Happiness: (t) => t * 5, // Justice: Starting happiness
             J_Dismissals: (t) => t * 5, // Justice: Starting dismissals
             J_StartHealth: (t) => t * 5, // Justice: Starting health
-            Justice_BlueChestChanceDEC: (t) => 0.5, // Justice: Probability of blue chest spawn. (lower is better)
-            BolaiaStudyRate: (t) => t * 2, // Sneaking: Bolaia study speed
-            JarProductionPerHR: (t) => t * 2, // Sneaking: Jar production speed
-            TempleTorchCost: (t) => t / 2, // Sneaking: Temple torch costs. (lower is better)
-            JarCollectibleBonus: (t) => t * 2, // Sneaking: Jar collectible bonuses
-            JarEnchantChance: (t) => t * 2, // Sneaking: Jar enchantment success chance
-            JarNewCollectibleChance: (t) => t * 2, // Sneaking: New jar collectible discovery chance
+            Justice_BlueChestChanceDEC: (t) => 0.5, // Justice: Blue chest chance, in Wisdom too (higher is better)
+            BolaiaStudyRate: (t) => t * 2, // Hole: Bolaia study speed
+            JarProductionPerHR: (t) => t * 2, // Hole: Jar production speed
+            TempleTorchCost: (t) => t / 2, // Hole: Temple torch costs. (lower is better)
+            JarCollectibleBonus: (t) => t * 2, // Hole: Jar collectible bonuses
+            JarEnchantChance: (t) => t * 2, // Hole: Jar enchantment success chance
+            JarNewCollectibleChance: (t) => t * 2, // Hole: New jar collectible discovery chance
             Cost_FountainUPG: (t) => t / 2, // Fountain: Upgrade costs. (lower is better)
             Fount_RoyalChance: (t) => t * 2, // Fountain: Royal stack chance
             Fount_RoyalMulti: (t) => t * 2, // Fountain: Royal stack value multiplier
@@ -424,11 +421,10 @@ exports.cheatConfig = {
     w6: {
         farming: {
             GrowthReq: (t) => t / 5, // Farming: Plant growth time. (lower is better)
-            OGunlocked: (t) => t, // Farming: Overgrowth shop unlock state (0 = locked, 1 = unlocked). No change until you set it
+            OGunlocked: (t) => t, // Farming: Unlocks overgrowth (1 = yes). No change until you set it
             NextOGchance: (t) => t * 5, // Farming: Next overgrowth discovery chance
             OGmulti: (t) => (t === 1 ? 1 : Math.min(1e9, Math.max(1, t * 2))), // Farming: Overgrowth bonuses (the game stops at 1e9)
             PlotOwned: (t) => Math.min(36, t + 2), // Farming: Number of plots owned (max 36)
-            MarketCostType: (t) => t, // Farming: Plant type ID for market upgrades. No change until you set it
             MarketCostQTY: (t) => Math.floor(t / 5), // Farming: Plant quantity for upgrades. (lower is better)
             NextCropChance: (t) => t * 2, // Farming: Next plant evolution discovery chance
             CropsBonusValue: (t) => t * 2, // Farming: Crop value/bonus
@@ -437,9 +433,8 @@ exports.cheatConfig = {
             ExoticPurchasesAllowed: (t) => Math.max(t, 8), // Farming: Allowed exotic purchases (at least 8)
             ExoticLVQTY: (t) => t * 2, // Farming: Exotic level quantities
             StickerDMGmulti: (t) => t, // Farming: Sticker damage multiplier. No change until you set it
-            StickersPerRow: (t) => t, // Farming: Stickers per row. No change until you set it
-            StickerOdds: (t) => t, // Farming: Sticker find chance. No change until you set it
-            AttemptMegacropGrowth: (t) => t, // Farming: Megacrop growth roll (1 = it grows). No change until you set it
+            StickerOdds: (t) => t, // Farming: Chance that an overgrown plant becomes a megacrop, which gives a sticker. No change until you set it
+            AttemptMegacropGrowth: (t) => t, // Farming: Every overgrowth makes a megacrop, which gives a sticker (1 = yes). No change until you set it
             StickerBonus: (t) => t, // Farming: Sticker bonuses. No change until you set it
             // StickerOddsMulti: (t) => t,
             // TotalStickers: (t) => t,
@@ -451,7 +446,7 @@ exports.cheatConfig = {
             ActionSpd: (t) => t * 2, // Ninja: Action speed
             Stealth: (t) => t * 2, // Ninja: Stealth rating
             DetectionDEC: (t) => t / 5, // Ninja: Detection rate. (lower is better)
-            DoorMaxHP: (t) => t, // Ninja: Door max HP. No change until you set it
+            DoorMaxHP: (t) => t, // Ninja: Door max HP. (lower is better). No change until you set it
             JadeUpgCost: (t) => t, // Ninja: Jade upgrade costs. (lower is better). No change until you set it
             ItemStat: (t) => t * 2, // Ninja: Item stats
             ItemFindOdds: (t) => t * 2, // Ninja: Item find chance
@@ -473,7 +468,7 @@ exports.cheatConfig = {
             SummEXPgain: (t) => t, // Summoning: Summoning XP gain. No change until you set it
             EnemyHP: (t) => t / 2, // Summoning: Enemy unit HP. (lower is better)
             EnemyDMG: (t) => t / 2, // Summoning: Enemy unit damage. (lower is better)
-            EnemySpd: (t) => t, // Summoning: Enemy unit movement speed. No change until you set it
+            EnemySpd: (t) => t, // Summoning: Enemy unit movement speed. (lower is better). No change until you set it
         },
         grimoire: {
             GrimoireBoneQTYbase: (t) => t * 2, // Grimoire: Bone quantity base value
@@ -500,7 +495,7 @@ exports.cheatConfig = {
             TempestRingDropChance: (t) => Math.max(t, 0.1), // Windwalker: Probability of Tempest ring drops
             TempestStoneDropChance: (t) => Math.max(t, 0.1), // Windwalker: Probability of Tempest stone drops
             TempestMedallionDropChance: (t) => 1, // Windwalker: Probability of Tempest medallion drops
-            PortalCostQTY: (t) => 1, // Windwalker: Items required for portal access. (lower is better)
+            PortalCostQTY: (t) => 1, // Windwalker: Dust needed to open a portal. (lower is better)
             // PortalCostType: (t) => t,
             // CompassBonus: (t) => t,
             // StampDoubler: (t) => t,
@@ -533,21 +528,19 @@ exports.cheatConfig = {
         },
         arcane: {
             ArcaneUpgCost: (t) => t / 2, // Arcane: Arcane upgrade costs. (lower is better)
-            Arcane_HP: (t) => t * 2, // Arcane: HP
             Arcane_DMG: (t) => t * 2, // Arcane: Damage
             Arcane_ACC: (t) => t * 2, // Arcane: Accuracy
             Arcane_DEF: (t) => t * 2, // Arcane: Defense
             Arcane_CRITPCT: (t) => t * 2, // Arcane: Crit Chance
             Arcane_CRITDMG: (t) => t * 2, // Arcane: Crit Damage
             Arcane_AttackSpdPCT: (t) => t * 2, // Arcane: Attack Speed
-            ArcaneMultishotPCT: (t) => t * 2, // Arcane: Arcane multishot chance
             TenteyeclePCT: (t) => Math.max(t, 100), // Arcane: Tenteyecle proc chance
             PrismaBubDropChance: (t) => t * 2, // Arcane: Probability of Prisma Bubble drops
             WepDropChance: (t) => t * 2, // Arcane: Probability of weapon drops
             // WepDropQuality: (t) => t,
             RingDropChance: (t) => t * 2, // Arcane: Probability of ring drops
             // RingDropQuality: (t) => t,
-            DoubleItemDropz: (t) => Math.max(t, 100), // Arcane: Probability of double item drops
+            DoubleItemDropz: (t) => Math.max(t, 100), // Arcane: Chance for double statue and golden food drops
             ExtraTachyon: (t) => t * 2, // Arcane: Extra tachyon gain
             ExtraTachyonMulti: (t) => t * 2, // Arcane: Extra tachyon bonuses
             ArcaneTachyonQTYbase: (t) => t * 2, // Arcane: Tachyon quantity base value
@@ -573,7 +566,7 @@ exports.cheatConfig = {
         },
         royal: {
             StatueUpgOdds: (t) => t * 2, // Royal Guardian: Statue upgrade odds
-            Statue_CanAfford: (t) => 1, // Royal Guardian: Statue affordability check
+            Statue_CanAfford: (t) => 1, // Royal Guardian: Upgrade statues without enough materials (1 = yes)
             StatueBon: (t) => t * 2, // Royal Guardian: Statue bonus multiplier
             ArmoryUpgCost: (t) => t / 2, // Royal Guardian: Armory upgrade costs. (lower is better)
             RatDMG: (t) => t * 2, // Royal Guardian: Damage dealt to Verminous rats
@@ -643,7 +636,7 @@ exports.cheatConfig = {
         menagerie: {
             LumiGainRate: (t) => t * 2, // Menagerie: Lumi generated per hour
             ScurgeEXPgain: (t) => t * 2, // Menagerie: Scurge EXP gained per kill
-            PinkJellyCosts: (t) => t / 2, // Menagerie: Purple Jellyfish purchase costs
+            PinkJellyCosts: (t) => t / 2, // Menagerie: Pink Jellyfish purchase costs
             SilverJellyCosts: (t) => t / 2, // Menagerie: Silver Jelly Costs
             ScurgeEXP_Req: (t) => t / 2, // Menagerie: Scurge EXP Req
             // UpgUnlocked: (t) => t, // Menagerie: Available mission, unlock, or upgrade count
@@ -677,7 +670,7 @@ exports.cheatConfig = {
             // CK_NonDivHourTime: (t) => t, // Menagerie: CK Non Div Hour Time
             // NightmarinerTotLV: (t) => t, // Menagerie: Nightmariner Tot LV
             // NightmarinerBon: (t) => t, // Menagerie: Nightmariner Bon
-            // PinkJellyBonus: (t) => t, // Menagerie: Purple Jellyfish Lumi bonus
+            // PinkJellyBonus: (t) => t, // Menagerie: Pink Jellyfish Lumi bonus
             // RedJellyReadingMulti: (t) => t, // Menagerie: Red Jellyfish reading multiplier
             // ObolMISCmulti: (t) => t, // Menagerie: Obol MISCmulti
             // ObolAutoTrashRate: (t) => t, // Menagerie: Obol Auto Trash Rate
@@ -859,8 +852,6 @@ exports.cheatConfig = {
         gallery: {
             GalleryBonusMulti: (t) => t * 2, // Gallery: All gallery-provided bonuses
             HatrackBonusMulti: (t) => t * 2, // Gallery: Premium Hat Rack bonus multiplier
-            InitializeTrophyBonuses: (t) => t, // Gallery: Logic for initializing trophy bonuses. No change until you set it
-            InitializeNametagBonuses: (t) => t, // Gallery: Logic for initializing nametag bonuses. No change until you set it
             // PodiumsOwned: (t) => t,
             // PodiumsOwned_Lv2: (t) => t,
             // PodiumsOwned_Lv3: (t) => t,
@@ -995,7 +986,7 @@ exports.cheatConfig = {
             ObservationInsightExpRate: (t) => t * 2, // Research: Insight EXP rate
             Kalei_MultiBase: (t) => t * 2, // Research: Kaleidoscope base multi
             TinyCogsPerDay: (t) => t * 2, // Research: Tiny cogs per day
-            MSA_BonusRewards: (t) => t * 2, // Research: MSA bonus rewards
+            MSA_BonusRewards: (t) => t * 2, // Research: Multiplier for Worship XP and souls
             SmallCogBonus: (t) => t * 2, // Research: Small cog bonuses
             SmallCogBonusTOTAL: (t) => t * 2, // Research: Total small cog bonuses
             // TotalOccurrencesFound: (t) => t,

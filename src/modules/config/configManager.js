@@ -84,6 +84,70 @@ function migrateColliderRename(cheats) {
     delete cheats.w5.collider;
 }
 
+// Settings under another name now, the old one first: the game's own name for the weapon power chip is weppow, and the
+// sigil speed sat under the alchemy cheat, which doesn't read it.
+const RENAMED_SETTINGS = [
+    ["w4.chipbonuses.weappow", "w4.chipbonuses.weppow"],
+    ["w2.alchemy.sigilspeed", "w2.sigilspeed"],
+];
+// Settings that are gone: names the game never asks for, item numbers, bonuses any change turned off, and a picture's
+// place. OwlFeatherShinyGe isn't renamed to the game's OwlFeatherShinyGen: that always answers 0 and is added to the
+// feathers, so 2x would do nothing and a saved number would hand out feathers.
+const REMOVED_SETTINGS = [
+    "w1.owl.OwlFeatherShinyGe",
+    "w3.collider.AtomsUnlocked",
+    "w5.sailing.BoatUpgCostType",
+    "w6.farming.MarketCostType",
+    "w6.farming.StickersPerRow",
+    "w6.arcane.Arcane_HP",
+    "w6.arcane.ArcaneMultishotPCT",
+    "w7.gallery.InitializeTrophyBonuses",
+    "w7.gallery.InitializeNametagBonuses",
+];
+// Settings that are switches now: the game takes 1 as yes and anything else as no.
+const SWITCH_SETTINGS = ["w5.divinity.Bonus_MAJOR", "w6.farming.OGunlocked", "w6.farming.AttemptMegacropGrowth"];
+
+/**
+ * Whether a saved formula gives the game a yes or no for both of its own answers. One that also reads the game's
+ * arguments (hand-written: the menu's formulas take the value alone) can't be judged here, so it is kept.
+ */
+function answersYesOrNo(formula) {
+    if (formula.length > 1) return true;
+    try {
+        return [0, 1].every((own) => [0, 1].includes(Number(formula(own))));
+    } catch {
+        return true;
+    }
+}
+
+/**
+ * Bring a config file's cheat settings to today's names, in place: a renamed one takes its saved value along, one that is
+ * gone is dropped, and a switch saved as a multiplier (2x made the game's yes a no) goes back to the game's own answer.
+ */
+function migrateSettings(cheats) {
+    const holderOf = (path) => {
+        const holder = valueAt(cheats, path.slice(0, -1));
+        return holder && typeof holder === "object" ? holder : {};
+    };
+    for (const [from, to] of RENAMED_SETTINGS) {
+        const [oldPath, newPath] = [from.split("."), to.split(".")];
+        const [oldKey, newKey] = [oldPath.at(-1), newPath.at(-1)];
+        const [oldHolder, newHolder] = [holderOf(oldPath), holderOf(newPath)];
+        if (oldKey in oldHolder && !(newKey in newHolder)) newHolder[newKey] = oldHolder[oldKey];
+        delete oldHolder[oldKey];
+    }
+    for (const setting of REMOVED_SETTINGS) {
+        const path = setting.split(".");
+        delete holderOf(path)[path.at(-1)];
+    }
+    for (const setting of SWITCH_SETTINGS) {
+        const path = setting.split(".");
+        const holder = holderOf(path);
+        const saved = holder[path.at(-1)];
+        if (typeof saved === "function" && !answersYesOrNo(saved)) delete holder[path.at(-1)];
+    }
+}
+
 /** Its startup list can hold `w5 collider` too, or both names: they run as one `w3 collider`, so it isn't flipped off. */
 function migrateColliderStartup(list) {
     const renamed = list.map((command) =>
@@ -145,6 +209,7 @@ function applyCustomConfig(config, customConfig) {
 
     if (customConfig?.cheatConfig) {
         migrateColliderRename(customConfig.cheatConfig);
+        migrateSettings(customConfig.cheatConfig);
         // The caps are gone (2026-12-02): a file from before still has them, so they'd show as settings that
         // do nothing. Dropped here; the next save writes the file without them.
         delete customConfig.cheatConfig.maxval;
