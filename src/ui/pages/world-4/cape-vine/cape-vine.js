@@ -28,6 +28,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -95,6 +96,7 @@ const CapeVineTab = () => {
     const otherVines = van.state(1);
     const goldenOwned = van.state(1);
     const bulk = useWriteStatus();
+    const pictures = rowPictures({ kind: "item", box: 48, size: 38 });
     const listNode = div();
     const rowOf = new Map();
 
@@ -153,7 +155,7 @@ const CapeVineTab = () => {
         AccountRow({
             rowClass: "cape-vine-row",
             rowProps: { "data-item": cape.itemId },
-            info: span({ class: "account-row__name" }, cape.name),
+            info: [pictures.of(cape.itemId), span({ class: "account-row__name" }, cape.name)],
             badge: () => (vineIndex.val.get(cape.itemId) < goldenOwned.val ? "Golden" : ""),
             controls: StateSwitch({
                 checked: () => onVine(cape.itemId),
@@ -174,6 +176,7 @@ const CapeVineTab = () => {
                 readVine(),
                 readMilestones(),
                 readComputed("stuff2", "GoldCapeVinesOwned", [0, 0]),
+                pictures.load(eligible.map((cape) => cape.itemId)),
             ]);
             if (!Number.isInteger(owned) || owned < 1 + milestones)
                 throw new Error(`Unexpected Golden Vines count: ${owned}`);

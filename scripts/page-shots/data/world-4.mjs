@@ -17,6 +17,24 @@ import {
 const KITCHENS = 10;
 const SPICES = 26;
 const EGGS = 8;
+// PetGenes rows, the columns the Fenceyard reads: [0] the name, [6] what it does (4 Breeder and 5 Shiny work in it).
+const gene = (name, text) => [name, "0", "0", "0", "0", "Ability", text];
+const GENES = [
+    gene("Fighter", "Has_1.25x_power_when_fighting"),
+    gene("Defender", "Has_2x_power_when_defending"),
+    gene("Forager", "Forages_faster"),
+    gene("Fleeter", "Contributes_12_forage_speed"),
+    gene("Breeder", "When_in_Fence_Yard,_increases_breedability"),
+    gene("Shiny", "When_in_Fence_Yard,_levels_up_the_shiny_bonus"),
+    gene("GeneName", "GeneDesc"),
+];
+const NO_MOB = ["none", 0, 0, 0];
+// The yard's 27 slots, then the territories' teams. Shiny mobs (gene 5) have a colour in degrees.
+const YARD = [
+    ["mushG", 4, 12, 0],
+    ["frogG", 5, 340, 120],
+    ["beanG", 0, 1200000, 0],
+];
 // Lava_Wings (EquipmentCape1) first: the page must never offer it.
 const CAPES = list(14, (i) => `EquipmentCape${i + 1}`);
 
@@ -37,7 +55,11 @@ const computed = {
         RankREQcook: (i) => i * 2,
         BonusMultiCook: 1.1,
     },
-    _customBlock_Breeding: { TotalEggCapacity: EGGS, PetUpgMaxLV: (_, i) => [5, 10, 25, 50, 100][(i + 2) % 5] },
+    _customBlock_Breeding: {
+        TotalEggCapacity: EGGS,
+        FenceYardSlots: 8,
+        PetUpgMaxLV: (_, i) => [5, 10, 25, 50, 100][(i + 2) % 5],
+    },
     // Cooking › Automation: kitchen k's slot s pays with spice 2k + s; meals share one max level.
     _customBlock_CookingR: {
         CookingUpgSpiceCostType: (k, s) => 2 * k + s,
@@ -98,6 +120,9 @@ export default () => ({
             if (i === 15) return list(CHIPS.length, (c) => c % 4);
             return [];
         }),
+        Pets: list(75, (i) => YARD[i] ?? [...NO_MOB]),
+        // 3 rows of 12 slots, 4 more a row for each GemItemsPurchased[124]; the save holds room for every buy.
+        PetsStored: list(72, (i) => (i === 1 ? ["Pet0", 4, 33, 0] : i === 2 ? ["mushG", 1, 7, 0] : [...NO_MOB])),
         Rift: [23, 0],
         // [11]: Equinox Food Lust's level, which caps the meal discount stacks (OptionsListAccount[193]); world-3.mjs
         // holds the rest of the equinox.
@@ -116,6 +141,7 @@ export default () => ({
                 RandoListo2: { 8: MASTERY_COEFFICIENTS, 9: MASTERY_NAMES },
                 PetUpgradeINFO: PET_UPGRADES,
                 PetStats: PET_STATS,
+                PetGenes: GENES,
                 ChipDesc: CHIPS,
                 JewelDesc: JEWELS,
                 Tome: TOME,

@@ -3,21 +3,25 @@ import { AccountSection } from "./AccountSection.js";
 
 const { div } = van.tags;
 
+const onPhone = () => window.innerWidth <= 600;
+
 /**
  * A game board whose squares open their row under it, in the same panel (Research's grid, the Sushi station), the cog
  * board's way (#251): the same square again closes it, and so does Escape on the board or in the row, which gives focus
  * back to the square; in a field holding a draft Escape only puts the game's value back (the row does that). A press
- * from the keyboard takes focus into the row; a mouse press scrolls and focuses nothing.
+ * from the keyboard takes focus into the row; a mouse press scrolls and focuses nothing. On a phone the row comes into
+ * view, as it opens below the screen there.
  *
  * @param {object} opts
  * @param {string} opts.id the editor's id, for the squares' `aria-controls`
  * @param {(index: number) => string} opts.title the picked square's line ("Slot 3")
  * @param {(index: number) => HTMLElement} opts.row its row, built the first time it's picked and kept in the page,
  *   hidden, while another is picked, so its save state and Undo stay with it (VanJS drops the bindings of a row taken out)
+ * @param {(index: number) => *} [opts.tool] what the square's line has at its end (the Fenceyard's Move to storage)
  * @returns {{picked: {val: number|null}, toggle: (index: number, event?: Event) => void, close: () => void,
  *   squareProps: (index: number) => object, wrap: (board: HTMLElement) => HTMLElement}}
  */
-export const createBoardEditor = ({ id, title, row }) => {
+export const createBoardEditor = ({ id, title, row, tool = () => null }) => {
     const picked = van.state(null);
     const built = new Set();
     const editor = div({
@@ -37,13 +41,14 @@ export const createBoardEditor = ({ id, title, row }) => {
                 editor,
                 div(
                     { class: "board-editor__square", hidden: () => picked.val !== index },
-                    AccountSection({ title: title(index), body: row(index) })
+                    AccountSection({ title: title(index), meta: tool(index), body: row(index) })
                 )
             );
         }
         picked.val = index;
         // A click with no pointer is a key press; after VanJS shows the row, whose update was queued first.
         if (event?.detail === 0) setTimeout(() => editor.focus());
+        else if (onPhone()) setTimeout(() => editor.scrollIntoView({ block: "nearest" }));
     };
     return {
         picked,
