@@ -370,7 +370,7 @@ export const CheatRow = (
 };
 
 /** The cheats column beside a page: the gap before it and its narrowest and widest width, in px. */
-export const SIDE = { gap: 32, min: 288, max: 336 };
+export const SIDE = { gap: 48, min: 280, max: 330 };
 
 // The newest search hit a panel showed, so a panel made later for another tab doesn't show it again.
 let shownFocus = 0;
@@ -521,12 +521,15 @@ export const SystemCheats = (page, content) => {
         if (!pane || !header || !pane.clientWidth) return false;
         watcher.observe(pane);
         watcher.observe(header);
-        const room = pane.clientWidth - header.offsetWidth - SIDE.gap;
+        // The search ends at the same place on every page (PageFrame's bar); a narrower page's cheats start after it too.
+        const bar = pane.closest(".pages-frame")?.style.getPropertyValue("--bar-width");
+        const taken = Math.max(header.offsetWidth, parseFloat(bar) || 0);
+        const room = pane.clientWidth - taken - SIDE.gap;
         side.val = room >= SIDE.min;
         if (side.val) {
             if (panel.parentElement !== pane) pane.append(panel);
             const top = document.querySelector(".menu-top__row")?.getBoundingClientRect().top ?? 0;
-            const left = pane.getBoundingClientRect().left + header.offsetWidth + SIDE.gap;
+            const left = pane.getBoundingClientRect().left + taken + SIDE.gap;
             panel.style.setProperty("--cheats-left", `${left}px`);
             panel.style.setProperty("--cheats-top", `${top}px`);
             panel.style.setProperty("--cheats-width", `${Math.min(room, SIDE.max)}px`);

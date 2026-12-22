@@ -1,10 +1,10 @@
 /**
  * The desktop window's frame (1024 px and up): the page stands still and its list holds the window.
  *
- * - One bar over every view: the page's own tile, title and buttons stand on the search's row (`PageBar`), and its
+ * - One bar over every view: the page's own picture, title and buttons stand on the search's row (`PageBar`), and its
  *   description becomes one quiet line under them. A narrower window keeps the search on its own and the page's top in
- *   the page.
- * - The bar is the top of the page's own panel, and the page's cheats start on its line (SystemCheats.js).
+ *   the page. The page's cheats start on the bar's line (SystemCheats.js).
+ * - Behind it lies the page's light or its world's landscape (PageLight.js).
  * - One thing scrolls. The wheel moves it from anywhere, and so do Page Up, Page Down, Home and End outside a field. A
  *   page with a panel over its list (an automation's Settings) scrolls the two as one, the list's tabs and tools staying.
  * - On a wide window a list page lays its rows in two columns; a table page keeps one.
@@ -18,6 +18,7 @@ import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
 import { searchHits } from "../menu/pageSearch.js";
 import { SIDE } from "./SystemCheats.js";
+import { PageLight } from "./PageLight.js";
 
 const { div } = van.tags;
 
@@ -25,7 +26,7 @@ const DESKTOP = "(min-width: 1024px)";
 // In rem: a list page, a table page, and a list whose rows run in two columns (its narrowest and widest).
 const LIST = 48;
 const TABLE = 60;
-const TWO_COLUMNS = { min: 72, max: 80 };
+const TWO_COLUMNS = { min: 68, max: 76 };
 // Lists at a table page's width: their rows are plain, so a wide window gives them two columns as well.
 const LIST_VIEWS = [VIEWS.CHEATS.id, VIEWS.CONFIG.id, VIEWS.ACCOUNT_OPTIONS.id];
 // Views that take the whole window beside the sidebar.
@@ -44,11 +45,15 @@ let relayout = () => {};
 /** The open page has rendered: frame it before it paints. */
 export const frameSoon = () => requestAnimationFrame(() => relayout());
 
-/** The search's row: on a desktop window the open view's title leads it and its buttons end it. */
+const pageLight = PageLight();
+/** What lies behind every page, the viewport's first child. */
+export const pageRoom = pageLight.element;
+
+/** The search's row: on a desktop window the open view's title leads it, then its buttons, then the search. */
 export const PageBar = (search, close) => {
     const lead = div({ class: "page-bar__lead" });
     const tail = div({ class: "page-bar__tail" });
-    const row = div({ class: () => `menu-top__row${titleOnBar.val ? " page-bar" : ""}` }, lead, search, tail, close);
+    const row = div({ class: () => `menu-top__row${titleOnBar.val ? " page-bar" : ""}` }, lead, tail, search, close);
 
     // The header whose parts are on the bar. They are the page's own nodes, so what they show and do stays the page's.
     let docked = null;
@@ -132,20 +137,30 @@ export const PageBar = (search, close) => {
         const room = viewport.clientWidth - pad - (drawer ? parseFloat(getComputedStyle(view).paddingRight) : pad);
         const own = FULL_VIEWS.includes(view.id) ? null : ownWidth(page);
         const beside = (width) => (room - width - SIDE.gap - SIDE.max) / 2;
-        const twoColumns = Math.min(TWO_COLUMNS.max * rem, room - SIDE.gap - SIDE.max);
+        // Where a list page ends with its cheats beside it. The Cheats area has none, so its columns take that room.
+        const listRoom = room - SIDE.gap - SIDE.max;
+        const beyond = view.id === VIEWS.CHEATS.id && !drawer ? room : listRoom;
+        const twoColumns = Math.min(TWO_COLUMNS.max * rem, beyond);
         const wide = twoColumns >= TWO_COLUMNS.min * rem;
         const isList = (own === LIST && view.id === VIEWS.PAGES.id) || LIST_VIEWS.includes(view.id);
         let width = room;
         let inset = 0;
         if (own && wide) {
             width = isList ? twoColumns : own * rem;
-            inset = beside(width);
+            // Every page starts at the same place, whatever its width.
+            inset = Math.max(0, beside(TWO_COLUMNS.max * rem));
         } else if (own && !drawer && room >= LIST * rem + SIDE.gap + SIDE.min) {
             inset = Math.max(0, beside(LIST * rem));
-            width = own * rem;
+            width = Math.min(own * rem, room);
             if (page.hasAttribute("data-cheats"))
                 width = Math.max(LIST * rem, Math.min(width, room - inset - SIDE.gap - SIDE.max));
         } else if (own) width = Math.min(room, TABLE * rem);
+        // The search ends where a list page's list does, on every page.
+        const listEnd =
+            Math.min(TWO_COLUMNS.max * rem, listRoom) >= TWO_COLUMNS.min * rem
+                ? Math.min(TWO_COLUMNS.max * rem, listRoom)
+                : Math.max(LIST * rem, Math.min(TABLE * rem, listRoom - Math.max(0, beside(LIST * rem))));
+        viewport.style.setProperty("--bar-width", `${Math.min(room, listEnd)}px`);
         viewport.style.setProperty("--page-inset", `${inset}px`);
         viewport.style.setProperty("--frame-width", `${width}px`);
         page.style.setProperty("--page-measure", `${width / rem}rem`);
@@ -192,7 +207,7 @@ export const PageBar = (search, close) => {
         }
         if (twoColumns && panels.length) markColumns(panels[panels.length - 1], found);
     };
-    // Rows run in two columns, read across; two on one line share its shade. A table, and a list the search has cut
+    // Rows run in two columns, read across; two on one line. A table, and a list the search has cut
     // down to one row, keep one.
     const markColumns = (list, found) => {
         const rows = [...list.querySelectorAll(".account-row")].filter(shown);
@@ -214,7 +229,7 @@ export const PageBar = (search, close) => {
                     n = 0;
                     continue;
                 }
-                found.set(cell, { cell: n % 2 ? "right" : "left", ...(n % 4 > 1 ? { shaded: "" } : {}) });
+                found.set(cell, { cell: n % 2 ? "right" : "left" });
                 if (n % 2) {
                     if (opened(cell)) found.get(left).beside = "";
                     if (opened(left)) found.get(cell).beside = "";
@@ -233,7 +248,8 @@ export const PageBar = (search, close) => {
         const view = viewport && openView();
         if (!view) return;
         const desktop = window.matchMedia(DESKTOP).matches;
-        dock(desktop ? ([...view.querySelectorAll(".account-tab-header")].find(shown) ?? null) : null);
+        const header = [...view.querySelectorAll(".account-tab-header")].find(shown) ?? null;
+        dock(desktop ? header : null);
         viewport.classList.toggle("pages-frame", desktop);
         const page = (docked && view.querySelector(".world-sub-pane.active > .tab-container")) || view;
         if (watched !== page) {
@@ -244,7 +260,7 @@ export const PageBar = (search, close) => {
                 childList: true,
                 subtree: true,
                 attributes: true,
-                attributeFilter: ["class", "hidden"],
+                attributeFilter: ["class", "hidden", "data-cheats"],
             });
             watchSize.disconnect();
             watchSize.observe(viewport);
@@ -256,6 +272,20 @@ export const PageBar = (search, close) => {
         else page.style.removeProperty("--page-measure");
         say(found);
         fit();
+        const loading = [...view.querySelectorAll(".account-loader")].some(shown);
+        // The page's own list, not a short one over it.
+        const list = [...view.querySelectorAll(".tabbed-list__body, .account-list")]
+            .filter(shown)
+            .sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+        pageLight.show({
+            world: view.id === VIEWS.PAGES.id ? store.app.menuWorld : null,
+            light: header?.dataset.light,
+            listTop: loading
+                ? null
+                : desktop && list
+                  ? list.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+                  : 383,
+        });
     };
     let queued = false;
     const soon = () => {

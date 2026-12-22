@@ -58,6 +58,8 @@ export const WORLDS = [
             "Bribes",
             "Ore Munchers",
         ],
+        // Systems one person in town keeps, under one name in the list: they stand under it as a system's pages do.
+        groups: { "Stamps & Bribes": ["Stamps", "Bribes", "Resource Fund"] },
     },
     {
         id: 2,
@@ -224,6 +226,13 @@ export const AREAS = [
             },
         ],
     },
+    {
+        id: "support",
+        code: "SUP",
+        label: "Support",
+        view: "SUPPORT",
+        words: ["Help", "Help report", "lumbot", "Bug", "Broken", "Keyboard shortcuts", "Keys"],
+    },
 ];
 
 export const slugify = (name) =>
@@ -349,15 +358,20 @@ export const buildMenuTree = (pages) => {
         if (ids.has(page.id)) throw new Error(`Two pages use the id "${page.id}"`);
         ids.add(page.id);
     }
-    return WORLDS.map((world) => ({
-        ...world,
-        systems: world.systems
-            .map((name) => ({
-                name,
-                pages: pages.filter((page) => page.world === world.id && page.system === name),
-            }))
-            .filter((system) => system.pages.length > 0),
-    }));
+    return WORLDS.map((world) => {
+        const pagesOf = (name) => pages.filter((page) => page.world === world.id && page.system === name);
+        const groups = Object.entries(world.groups ?? {});
+        return {
+            ...world,
+            systems: world.systems
+                .flatMap((name) => {
+                    const [group, names] = groups.find(([, list]) => list.includes(name)) ?? [];
+                    if (!group) return { name, pages: pagesOf(name) };
+                    return names[0] === name ? { name: group, pages: names.flatMap(pagesOf) } : [];
+                })
+                .filter((system) => system.pages.length > 0),
+        };
+    });
 };
 
 /** Everything search can reach, as flat entries. */
@@ -404,18 +418,12 @@ export const searchEntries = (tree) => {
             });
         }
     }
-    // Home is the sidebar's first line; Support sits on its last and the rail's bottom, not in a list (#411).
+    // Home is the sidebar's first line, not in a list.
     out.push({
         label: "Home",
         where: "",
         words: ["My cheats", "Pinned", "Autostart", "Running cheats"],
         target: { view: "HOME" },
-    });
-    out.push({
-        label: "Support",
-        where: "",
-        words: ["Help", "Help report", "lumbot", "Bug", "Broken"],
-        target: { view: "SUPPORT" },
     });
     return out;
 };
@@ -524,9 +532,10 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         const row = pageRowOf(value);
         const [worldId, systemName] = row?.key.split(":") ?? [];
         const world = tree?.find((w) => String(w.id) === worldId);
-        const system = world?.systems.find((sys) => sys.name === systemName);
+        const system = world?.systems.find((sys) => sys.pages.some((p) => p.system === systemName));
         if (!system) return null;
-        const page = system.pages.find((p) => p.tab === row.tab) ?? system.pages[0];
+        const own = system.pages.filter((p) => p.system === systemName);
+        const page = own.find((p) => p.tab === row.tab) ?? own[0];
         return { world, page, place: `${world.label} › ${pageTitle(page, system)}` };
     };
     // Equal matches list by command, in the game's order: "candy" gives every candy to drop, then to nomore.

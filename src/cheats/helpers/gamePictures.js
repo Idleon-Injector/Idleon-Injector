@@ -21,17 +21,17 @@ const DOTS = { here: "'", open: "[", locked: "]", townhere: "\u00a5", townopen: 
 // towns, each the first frame of one animation of one of the game's sprites. The cards, items and other kinds above
 // cover the rest of the pages (Cards: card A0, Stamps: item StampA1). Checked 2026-12-22 (web, game 146).
 const PAGE_FILES = (
-    "ClassIcons2 ClassIcons14 ClassIcons16 ClassIcons29 ClassIcons40 ClassIcons48 ClassIcons49 ClassIcons50 " +
-    "ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
+    "ClassIcons1 ClassIcons2 ClassIcons14 ClassIcons16 ClassIcons29 ClassIcons40 ClassIcons48 ClassIcons49 " +
+    "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
-    "VaultBut DG_Gift0 UImapsel UImapselB"
+    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB"
 ).split(" ");
 const TOWN = {
     Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
     Scenery2: "Doggy Skull Raft Weekly1 AC Mirror RiftRock Tome Computer Slab bs Owl Kangaroo Seal",
     Scenery3: "OreMunchA Hatrack Hatrack2 LilC JellyCube butler Whale CoralBoi ButtonG Ballot2",
     NPCs: "Telescope Postboy_Pablob Zenelith Musselini Glimbo Grasslands_Gary",
-    Portal: "green",
+    Portal: "green orange blue purple red w6 w7",
 };
 // The big pictures: the worlds' backgrounds the menu shows and the worlds' maps, World 1 to 7.
 const BACKGROUNDS = "6bg 14bg 16bg 8bg 24bg 29bg 32bg UImap1 UImap2 UImap3 UImap4 UImap5 UImap6 UImap7".split(" ");

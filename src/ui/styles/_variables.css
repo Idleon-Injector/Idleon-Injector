@@ -1,9 +1,10 @@
 /**
  * CSS Custom Properties (Design Tokens)
- * Ink: a violet night. The page is the darkest step; everything a player reads rests on a surface one step up,
- * edged by a hairline. Colour means something (trouble, on/off and where you are, the worlds, names that identify a
- * thing); everything else is surfaces and text steps.
- * One set in hex/rgba: the Steam client runs Chromium 87 (no oklch or color-mix), so the WebUI uses the same values.
+ * Black and quiet: the page is black and carries no boxes. Rows, fields and tabs lie on it without a frame; a fill is
+ * white at a low strength, so it reads the same on black, on a page's light and on a world's landscape. Only what floats
+ * over the page (a list, a dialog, a hover label) has a ground and an edge of its own. Colour means something: trouble,
+ * on and off, where you are, the worlds, names that identify a thing.
+ * One set in hex/rgba: the Steam client runs Chromium 87 (no oklch or color-mix).
  */
 
 :root {
@@ -12,39 +13,33 @@
     --c-black: #000000;
 
     /* -- SURFACES -- */
-    /* The page, then one step up for a group of rows (and the search, a panel); a value rests in its well. */
-    --c-void: #08070e; /* page: deep, so panels stand off it without any fill made lighter */
-    --c-tray: #0d0c18; /* the tray, the open tab, a table's head, a board, a picker: set into a panel */
-    --c-row-alt: #121122; /* every other row of a list, a step under the panel */
-    --c-void-soft: #161526; /* a group of rows */
-    --c-panel: #161526; /* row, card */
-    --c-panel-hover: #211e38; /* row hover */
-    --c-border: #252340;
-    --c-border-strong: #36325a;
-    --c-panel-dim: #211f3a; /* a value's well */
-    --c-panel-dark-dim: #211f3a;
-    --c-bg: var(--c-void);
-    --c-hairline: #252340; /* between rows inside a group */
-    --c-well-hover: #2c2952;
-    --c-here: #262244; /* where you are, in the sidebar */
-    --c-btn: #1d1b33; /* a button's body */
-    --c-btn-edge: #34305a;
-    --c-btn-hover: #282546;
-    --c-btn-edge-hover: #4a4480;
+    --c-void: #0b0b0c; /* the page */
+    --c-void-soft: #131315; /* a ground that has to cover what is under it */
+    --c-tray: var(--c-void); /* the hairline cut between two parts of one control */
+    --c-panel: #17171a; /* what floats over the page: a picker, a dialog, the search's list */
+    --c-panel-hover: rgba(255, 255, 255, 0.055); /* the row under the pointer */
+    --c-panel-dim: rgba(255, 255, 255, 0.07); /* a field, a picker's body */
+    --c-border: rgba(255, 255, 255, 0.09);
+    --c-border-strong: rgba(255, 255, 255, 0.2);
+    --c-hairline: rgba(255, 255, 255, 0.08);
+    --c-well-hover: rgba(255, 255, 255, 0.1);
+    --c-here: rgba(255, 255, 255, 0.09); /* where you are, in the sidebar */
+    --c-btn: rgba(255, 255, 255, 0.07);
+    --c-btn-hover: rgba(255, 255, 255, 0.13);
 
     /* -- ACCENT -- */
     /* Lavender: what you can press, what is on, where you are. */
-    --c-accent: #b0a7ff;
-    --c-accent-hover: #c9c3ff;
-    --c-accent-dim: rgba(176, 167, 255, 0.12);
-    --c-accent-dim-solid: #221f3f;
-    --c-accent-glow: rgba(176, 167, 255, 0.3);
-    --c-accent-06: rgba(176, 167, 255, 0.06);
-    --c-accent-20: rgba(176, 167, 255, 0.2);
-    --c-accent-25: rgba(176, 167, 255, 0.25);
-    --c-accent-40: rgba(176, 167, 255, 0.42);
-    --c-accent-ink: #0d0c18;
-    --c-switch-on: #7d72ee; /* the white knob on it: 3.8:1 (a shape, so 3:1 is the bar) */
+    --c-accent: #b9afff;
+    --c-accent-hover: #cfc8ff;
+    --c-accent-dim: rgba(185, 175, 255, 0.12);
+    --c-accent-dim-solid: #1c1b24;
+    --c-accent-glow: rgba(185, 175, 255, 0.3);
+    --c-accent-06: rgba(185, 175, 255, 0.06);
+    --c-accent-20: rgba(185, 175, 255, 0.2);
+    --c-accent-25: rgba(185, 175, 255, 0.25);
+    --c-accent-40: rgba(185, 175, 255, 0.42);
+    --c-accent-ink: #0b0b0c;
+    --c-switch-on: #8b7ff5; /* the white knob on it: 3.2:1 (a shape, so 3:1 is the bar) */
 
     /* -- STATUS -- */
     --c-success: #59f57d;
@@ -58,24 +53,23 @@
     --c-danger-20: rgba(255, 133, 133, 0.2);
     --c-danger-40: rgba(255, 133, 133, 0.4);
     --c-warning-40: rgba(255, 183, 0, 0.4);
-    /* Status fills: the row with a little of the status colour, solid so text on them is measured (AA). */
-    --c-success-tint: var(--c-void-soft);
-    --c-success-flash: var(--c-panel-hover);
-    --c-danger-tint: #241626;
-    --c-danger-flash: #2e1a2e;
-    --c-warning-tint: #221b1c;
-    --c-accent-tint: #221f3f;
+    /* Status fills: a breath of the status colour over the page. */
+    --c-success-tint: transparent;
+    --c-success-flash: rgba(255, 255, 255, 0.09);
+    --c-danger-tint: rgba(255, 138, 128, 0.07);
+    --c-danger-flash: rgba(255, 138, 128, 0.14);
+    --c-warning-tint: rgba(255, 194, 77, 0.07);
 
     /* -- TEXT -- */
     /* Main, row names, muted and faint: each meets WCAG AA on every surface it sits on. */
-    --c-text-main: #f3f1ff;
-    --c-text-body: #e3e0f6; /* row names */
-    --c-text-muted: #aaa6c8;
-    --c-text-faint: #9a96bc; /* indices, a field's cap */
-    --c-nav-text: #b4b0d0; /* the sidebar's words at rest */
+    --c-text-main: #f2f2f4;
+    --c-text-body: #cbcbd1; /* row names */
+    --c-text-muted: #9a9aa3;
+    --c-text-faint: #85858e; /* indices, a field's cap */
+    --c-nav-text: #b4b4bc; /* the sidebar's words at rest */
     --c-text-dim: var(--c-text-muted);
     --c-text: var(--c-text-main);
-    --c-text-disabled: rgba(243, 241, 255, 0.4); /* disabled: exempt from AA */
+    --c-text-disabled: rgba(242, 242, 244, 0.4); /* disabled: exempt from AA */
     --c-danger-soft-text: #ff9d94;
 
     /* -- NAMES THAT IDENTIFY A THING -- */
@@ -146,29 +140,23 @@
     --c-black-45: rgba(0, 0, 0, 0.45);
     --c-black-50: rgba(0, 0, 0, 0.5);
     --c-black-80: rgba(0, 0, 0, 0.8);
-    --c-sidebar-bg: #121120;
-    --c-panel-95: rgba(22, 21, 38, 0.97);
-    --c-panel-98: rgba(22, 21, 38, 0.99);
-    --c-panel-80: rgba(13, 12, 24, 0.8);
-    --c-control-border-strong: #4a4573;
-    --c-control-thumb: #cbc7e6;
-    --c-scrollbar-thumb: #2e2b4d;
+    --c-sidebar-bg: #0e0e10;
+    --c-panel-solid-row: #1f1f22; /* a hovered row's colour where it has to cover the words under it */
+    --c-control-border-strong: rgba(255, 255, 255, 0.3);
+    --c-control-thumb: #d6d6dc;
+    --c-scrollbar-thumb: rgba(255, 255, 255, 0.16);
     --c-border-faint: var(--c-white-05);
-    /* One soft drop under a panel, the search bar and the header's tile: depth without a lighter fill. */
-    --shadow-panel: 0 1px 0 rgba(0, 0, 0, 0.5), 0 14px 32px -14px rgba(0, 0, 0, 0.9);
-    /* A tool or step picker: a faint lit top edge, a short drop. */
-    --shadow-tool: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-float: 0 24px 60px rgba(0, 0, 0, 0.6); /* under what floats over the page */
     --field-steppers: 54px; /* the − / + at a field's end: a field's number centres in the room before them */
     --c-cogs-selected-ring: var(--c-accent);
 
     /* -- DIMENSIONS & FONTS -- */
-    --nav-width: 240px;
-    --radius-sm: 2px;
-    --radius-md: 4px;
-    --font-display: "Fira Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --nav-width: 252px;
+    --radius-sm: 9px;
+    --radius-md: 10px;
+    --font-display: "Geist", "Segoe UI", system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", monospace;
-    --font-mark: "Rajdhani", "Fira Sans", "Segoe UI", sans-serif; /* the logo and the codes (W1, HOM) */
-    --radius-group: 14px;
+    --radius-group: 16px;
 
     /* -- TYPE SIZES & THE PAGE -- */
     --size-title: 2.5rem;

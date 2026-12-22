@@ -1,5 +1,7 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
+import { lightOf } from "../../../../services/pagePictures.js";
+import { PagePicture } from "../../../PagePicture.js";
 import { joinClasses, toNodes } from "../accountShared.js";
 import { buildingSystem } from "../../../../menu/menuModel.js";
 
@@ -65,8 +67,9 @@ const Description = (description) => {
 
 /**
  * Shared header shell for account tabs. `total` (an `AmountLeft`) sits beside the title, then `automation` (the
- * AutomationLink's { page, tab }) on a page whose automation moved to the Automation section. A system with a drawing
- * (the sidebar's) shows it before the title, so the page and its entry in the list read as one place.
+ * AutomationLink's { page, tab }) on a page whose automation moved to the Automation section. The place's picture (the
+ * sidebar's) stands before the title, so the page and its entry in the list read as one place, and its light falls on
+ * the page (`data-light`, PageFrame.js).
  */
 export const AccountTabHeader = ({
     title,
@@ -75,15 +78,13 @@ export const AccountTabHeader = ({
     wrapActions = true,
     total = null,
     automation = null,
-}) =>
-    div(
-        { class: "account-header account-tab-header" },
-        (() => {
-            // A menu page shows its system's drawing; a view outside the menu (Save copies) goes by its title.
-            const name = buildingSystem ?? (typeof title === "string" ? title : null);
-            const icon = name ? Icons.System({ name }) : null;
-            return icon ? span({ class: "account-tab-header__icon", "aria-hidden": "true" }, icon) : null;
-        })(),
+}) => {
+    // A menu page goes by its system, each clicker by itself; a view outside the menu (Save copies) by its title.
+    const own = typeof title === "string" ? title : null;
+    const name = (buildingSystem === "Clickers" ? own : buildingSystem) ?? own;
+    return div(
+        { class: "account-header account-tab-header", "data-light": name ? lightOf(name) : "" },
+        name ? span({ class: "account-tab-header__icon", "aria-hidden": "true" }, PagePicture(name, 52)) : null,
         div(
             { class: "account-tab-header__main" },
             total || automation
@@ -102,3 +103,4 @@ export const AccountTabHeader = ({
                 : actions
             : null
     );
+};
