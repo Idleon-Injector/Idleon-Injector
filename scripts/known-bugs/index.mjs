@@ -377,12 +377,6 @@ export async function loadUi(router) {
             else this.childNodes.splice(index, 0, node);
             return node;
         }
-        // What holds the search's answers and a row's controls (MenuSearch.js).
-        closest(selector) {
-            const fits = (el) => el.parentNode?.querySelectorAll(selector).includes(el);
-            for (let at = this; at?.nodeType === 1; at = at.parentNode) if (fits(at)) return at;
-            return null;
-        }
         contains(node) {
             for (let at = node; at; at = at.parentNode) if (at === this) return true;
             return false;

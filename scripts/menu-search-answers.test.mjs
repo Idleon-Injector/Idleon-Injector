@@ -56,6 +56,13 @@ menuTree.val = buildMenuTree([
 globalThis.window.requestIdleCallback = (fn) => setImmediate(fn);
 await readLines();
 
+// The line around a control.
+Object.getPrototypeOf(globalThis.document.createElement("i")).closest = function (selector) {
+    const fits = (node) => node.parentNode?.querySelectorAll(selector).includes(node);
+    for (let at = this; at?.nodeType === 1; at = at.parentNode) if (fits(at)) return at;
+    return null;
+};
+
 // What the search listens to on the page.
 const onPage = {};
 globalThis.document.addEventListener = (type, listener) => (onPage[type] ??= []).push(listener);
