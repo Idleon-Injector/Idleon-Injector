@@ -114,6 +114,13 @@
     font-variant-numeric: tabular-nums;
     text-align: center;
     color: var(--c-text-muted);
+    /* A megacrop reaches up to it. */
+    text-shadow:
+        1px 1px var(--c-void),
+        -1px 1px var(--c-void),
+        1px -1px var(--c-void),
+        -1px -1px var(--c-void),
+        0 0 4px var(--c-void);
     transition: color var(--dur-hover) var(--ease-soft);
 }
 .plot__rank,
