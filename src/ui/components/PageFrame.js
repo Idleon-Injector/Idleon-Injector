@@ -169,18 +169,22 @@ export const PageBar = ({ bar, panel }, close) => {
                 width = Math.max(LIST * rem, Math.min(width, room - inset - SIDE.gap - SIDE.max));
         } else if (own) width = Math.min(room, TABLE * rem);
         // Where a list page's list ends, and with the cheats beside it the bar: the same on every page.
+        const listsAreWide = listRoom >= TWO_COLUMNS.min * rem;
         const listEnd = Math.min(
             room,
-            Math.min(TWO_COLUMNS.max * rem, listRoom) >= TWO_COLUMNS.min * rem
+            listsAreWide
                 ? Math.min(TWO_COLUMNS.max * rem, listRoom)
                 : Math.max(LIST * rem, Math.min(TABLE * rem, listRoom - Math.max(0, beside(LIST * rem))))
         );
-        const barWidth = Math.min(room, listEnd + SIDE.gap + SIDE.max);
+        const column = Math.min(room, listEnd + SIDE.gap + SIDE.max);
+        // A page that takes the whole room starts further left than a list page: its bar is that much longer.
+        const listInset = drawer ? inset : Math.max(0, beside((listsAreWide ? TWO_COLUMNS.max : LIST) * rem));
+        const barWidth = listInset + column - inset;
         // Home's second list ends with the search over it.
         if (view.id === VIEWS.HOME.id && window.innerWidth >= 1440) width = Math.max(width, barWidth);
         // It starts before the list's end, so it is wide enough where no cheats stand beside the page.
-        const over = window.innerWidth >= 1700 ? 440 : window.innerWidth >= 1200 ? 276 : 226;
-        searchWidth = barWidth - listEnd + over;
+        const over = window.innerWidth >= 1720 ? 440 : window.innerWidth >= 1200 ? 276 : 226;
+        searchWidth = column - listEnd + over;
         viewport.style.setProperty("--list-end", `${listEnd}px`);
         viewport.style.setProperty("--bar-width", `${barWidth}px`);
         viewport.style.setProperty("--search-width", `${searchWidth}px`);
