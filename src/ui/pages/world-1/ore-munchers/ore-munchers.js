@@ -19,7 +19,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
@@ -106,16 +106,11 @@ const OreMunchersPage = () => {
     // ponytail: a bonus that can't be read again after a save keeps its old line; Refresh reads it.
     const afterSave = () => readFoods().catch(() => {});
 
-    // The open tab's pictures: its muncher and the ores its foods are.
+    // A tab's pictures: its muncher and the ores its foods are.
     const activeTab = van.state(TABS[0].id);
-    const muncherPictures = rowPictures({ kind: "town" });
-    const orePictures = rowPictures({ kind: "item" });
-    const showPictures = (tabId) => {
-        const m = TABS.findIndex((tab) => tab.id === tabId);
-        // rawVal: a tab's opening runs this, and must not run again when a load changes it.
-        const ores = munchers[m].foods.map((food) => food.ore.rawVal).filter(Boolean);
-        return Promise.all([muncherPictures.load([muncherPicture(m)]), orePictures.load(ores)]);
-    };
+    const picturesOf = tabPictures(activeTab);
+    const muncherPictures = TABS.map(({ id }) => picturesOf(id, { kind: "town" }));
+    const orePictures = TABS.map(({ id }) => picturesOf(id, { kind: "item" }));
 
     const load = () =>
         run(async () => {
@@ -126,7 +121,12 @@ const OreMunchersPage = () => {
                 rank.val = toInt(ranks[2 * m], { min: 0 });
                 foods.forEach((food, k) => (food.level.val = toInt(levels[5 * m + k], { min: 0 })));
             });
-            await showPictures(activeTab.val);
+            await Promise.all(
+                munchers.flatMap(({ foods }, m) => [
+                    muncherPictures[m].load([muncherPicture(m)]),
+                    orePictures[m].load(foods.map((food) => food.ore.val)),
+                ])
+            );
         });
 
     load();
@@ -146,14 +146,13 @@ const OreMunchersPage = () => {
                 name: "Ore Munchers",
                 page: "w1.oremunchers",
                 activeId: activeTab,
-                onTab: showPictures,
                 wrap: true,
                 tabs: TABS.map((tab, m) => ({
                     ...tab,
                     content: [
                         AccountSection({
                             title: "Muncher",
-                            body: RankRow({ rank: munchers[m].rank, m, pictures: muncherPictures }),
+                            body: RankRow({ rank: munchers[m].rank, m, pictures: muncherPictures[m] }),
                         }),
                         AccountSection({
                             title: "Foods",
@@ -164,7 +163,7 @@ const OreMunchersPage = () => {
                                     m,
                                     k,
                                     onSaved: afterSave,
-                                    pictures: orePictures,
+                                    pictures: orePictures[m],
                                 })
                             ),
                         }),

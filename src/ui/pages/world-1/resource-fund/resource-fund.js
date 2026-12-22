@@ -19,7 +19,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -113,16 +113,9 @@ const ResourceFundTab = () => {
     const tabsNode = div();
     const reconcileTabs = createStaticRowReconciler(tabsNode);
     const activeTab = van.state("0");
-    // The resource an upgrade costs, as the game's menu shows it on the upgrade's line; the open tab's.
-    const pictures = rowPictures({ kind: "item" });
-    const showPictures = (tabId) =>
-        pictures.load(
-            [...rows.values()]
-                // rawVal: a tab's opening runs this, and must not run again when a load changes it.
-                .map((row) => row.entry.rawVal)
-                .filter((entry) => String(entry.tab) === tabId)
-                .map((entry) => entry.resource)
-        );
+    // The resource an upgrade costs, as the game's menu shows it on the upgrade's line.
+    const picturesOf = tabPictures(activeTab);
+    const pictures = new Map(TABS.map((tab) => [tab, picturesOf(String(tab), { kind: "item" })]));
 
     const applySnapshot = ({ tabs, isOwned }) => {
         const keys = new Set(tabs.flatMap(({ entries }) => entries.map((entry) => entry.key)));
@@ -140,7 +133,6 @@ const ResourceFundTab = () => {
             TabbedList({
                 name: "Resource Fund",
                 activeId: activeTab,
-                onTab: showPictures,
                 page: "w1.resourcefund",
                 busy: () => bulk.status.val === "loading",
                 tabs: tabs.map(({ tab, entries }) => ({
@@ -166,7 +158,7 @@ const ResourceFundTab = () => {
         row.node = AccountRow({
             rowClass: "resfund-row",
             info: [
-                pictures.of(() => row.entry.val.resource),
+                pictures.get(row.entry.rawVal.tab).of(() => row.entry.val.resource),
                 RowTitles({
                     bonus: () => row.entry.val.bonus,
                     name: () => row.entry.val.name,
@@ -192,8 +184,13 @@ const ResourceFundTab = () => {
         ready.val = false;
         try {
             await runLoad(async () => {
-                applySnapshot(await readSnapshot());
-                await showPictures(activeTab.val);
+                const snapshot = await readSnapshot();
+                applySnapshot(snapshot);
+                await Promise.all(
+                    snapshot.tabs.map(({ tab, entries }) =>
+                        pictures.get(tab).load(entries.map((entry) => entry.resource))
+                    )
+                );
             });
         } finally {
             busy.val = false;

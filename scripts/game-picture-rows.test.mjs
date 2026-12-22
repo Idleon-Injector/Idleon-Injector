@@ -694,7 +694,7 @@ test("Weekly Bosses: a skin shows a piece of its own bar", async () => {
     assert.equal(drawn(rowNamed(root, "Hardwood UI")), "painted:main-bar:b");
 });
 
-test("Cauldrons and Islands: only the tab with pictures asks for them, once it opens; the rest keeps its rows", async () => {
+test("Cauldrons and Islands: the tab with pictures asks for them once it opens, and has their room before that", async () => {
     for (const [file, tab, kind, names, without] of [
         [`${W2}/alchemy/2-cauldrons.js`, "Liquids", "liquid", ["1_x1", "2_x1", "3_x1", "4_x1"], "Draconic cauldrons"],
         [`${W2}/islands/islands.js`, "Trash", "island", ["0_x1", "1_x1"], "Emporium Bonus Bribe"],
@@ -703,11 +703,12 @@ test("Cauldrons and Islands: only the tab with pictures asks for them, once it o
         const root = (await importRepo(file)).default.component();
         await until(() => allRowsOf(root).length > 0, "the rows");
         await new Promise((resolve) => setTimeout(resolve, 50));
-        assert.ok(!asked.some(([k, ...rest]) => k === kind && rest.length > 1), `${tab} isn't open yet`);
-        assert.equal(byClass(root, "account-row--picture").length, 0);
+        const own = () => asked.filter(([k]) => k === kind).flatMap(([, ...batch]) => batch);
+        assert.deepEqual(own(), names.slice(0, 1), "one tells whether the game hands them over");
+        assert.ok(allRowsOf(root).every(shows), "nothing moves when the tab opens");
         click(button(root, tab));
-        await until(() => asked.some(([k]) => k === kind), "its pictures to be asked");
-        assert.deepEqual(asked.find(([k, ...rest]) => k === kind && rest.length > 1).slice(1), names);
+        await until(() => own().length >= names.length, "its pictures to be asked");
+        assert.deepEqual(own(), names);
         await until(() => shows(rowNamed(root, without)), "the room of the row without one");
         assert.ok(drawn(rowNamed(root, without)).startsWith("data:image/gif"));
     }

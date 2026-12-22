@@ -31,7 +31,7 @@ import { gga, readComputedMany, readGgaEntries } from "../../../services/api.js"
 import { toIndexedArray } from "../../../utils/index.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
@@ -197,8 +197,7 @@ const CauldronsTab = () => {
     const draconic = { value: van.state(0), max: van.state(DRACONIC.max) };
     // The liquids, as the game draws them; the other tabs' upgrades have no pictures in the game.
     const activeTab = van.state(TABS[0].id);
-    const pictures = rowPictures({ kind: "liquid", box: 40, size: 32 });
-    const showPictures = async (tabId) => tabId === "liquids" && pictures.load(LIQUIDS.map(liquidPicture));
+    const pictures = tabPictures(activeTab)("liquids", { kind: "liquid", box: 40, size: 32 });
 
     const load = async () => {
         const id = ++liquidLoads;
@@ -246,7 +245,7 @@ const CauldronsTab = () => {
             // What the game holds, even past the max, so the row never hides it.
             const count = Number(rawDraconic ?? 0);
             draconic.value.val = Number.isFinite(count) ? count : 0;
-            await showPictures(activeTab.val);
+            await pictures.load(LIQUIDS.map(liquidPicture));
         });
     };
 
@@ -424,7 +423,6 @@ const CauldronsTab = () => {
                 name: "Cauldrons",
                 page: "w2.cauldrons",
                 activeId: activeTab,
-                onTab: showPictures,
                 // Six tabs: on a phone they take two rows instead of running off the side.
                 wrap: true,
                 busy: () => bulk.status.val === "loading",

@@ -24,7 +24,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
@@ -118,14 +118,10 @@ const BubblesTab = () => {
     const bubblesByCauldron = van.state(CAULDRONS.map(() => []));
     const paneOf = CAULDRONS.map(() => div({ class: "account-page-pane" }));
     const signatures = CAULDRONS.map(() => null);
-    // The open cauldron's bubbles, each as the game draws it.
+    // A cauldron's bubbles, each as the game draws it.
     const activeTab = van.state(CAULDRONS[0].id);
-    const pictures = rowPictures({ kind: "bubble" });
-    const showPictures = (tabId) => {
-        const cauldron = CAULDRONS.find(({ id }) => id === tabId);
-        // rawVal: a tab's opening runs this, and must not run again when a load changes it.
-        return pictures.load(bubblesByCauldron.rawVal[cauldron.index].map((bubble) => bubblePicture(cauldron, bubble)));
-    };
+    const picturesOf = tabPictures(activeTab);
+    const pictures = CAULDRONS.map(({ id }) => picturesOf(id, { kind: "bubble" }));
 
     const readPrisma = async () => (prismaSet.val = parsePrisma(await gga(PRISMA_PATH)));
 
@@ -190,14 +186,24 @@ const BubblesTab = () => {
                 signatures[cauldron.index] = signature;
                 const bubbles = read.map((b) => {
                     const bubble = { ...b, levelState: van.state(b.level) };
-                    bubble.row = BubbleRow({ bubble, cauldron, prismaSet, setPrisma, pictures });
+                    bubble.row = BubbleRow({
+                        bubble,
+                        cauldron,
+                        prismaSet,
+                        setPrisma,
+                        pictures: pictures[cauldron.index],
+                    });
                     return bubble;
                 });
                 paneOf[cauldron.index].replaceChildren(...bubbles.map((bubble) => bubble.row));
                 next[cauldron.index] = bubbles;
             });
             bubblesByCauldron.val = next;
-            await showPictures(activeTab.val);
+            await Promise.all(
+                CAULDRONS.map((cauldron) =>
+                    pictures[cauldron.index].load(next[cauldron.index].map((bubble) => bubblePicture(cauldron, bubble)))
+                )
+            );
         });
 
     // The open tab's tools. They share one status, so a bulk write runs alone.
@@ -292,7 +298,6 @@ const BubblesTab = () => {
             TabbedList({
                 name: "Bubbles",
                 activeId: activeTab,
-                onTab: showPictures,
                 tabs: CAULDRONS.map((cauldron) => ({
                     id: cauldron.id,
                     label: cauldron.label,

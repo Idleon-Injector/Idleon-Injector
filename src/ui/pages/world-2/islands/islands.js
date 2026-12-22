@@ -18,7 +18,7 @@ import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberR
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
@@ -147,8 +147,7 @@ const IslandsTab = () => {
     const unlocksState = van.state("");
     const bribeState = van.state(0);
     const activeTab = van.state(TABS[0].id);
-    const pictures = rowPictures({ kind: "island", box: 44, size: 32 });
-    const showPictures = async (tabId) => tabId === "trash" && pictures.load(["0_x1", "1_x1"]);
+    const pictures = tabPictures(activeTab)("trash", { kind: "island", box: 44, size: 32 });
 
     const getValueState = (index) => getOrCreateState(valueStates, index);
     // A bulk action waits for a read, and Refresh for a bulk action, so an older read can't land over a newer write.
@@ -164,7 +163,7 @@ const IslandsTab = () => {
             NUMBER_INDICES.forEach((index) => {
                 getValueState(index).val = Math.max(0, Math.round(Number(values[String(index)] ?? 0) || 0));
             });
-            await showPictures(activeTab.val);
+            await pictures.load(["0_x1", "1_x1"]);
         });
 
     // `next`: the new string, or a function from the string the game holds to the new one.
@@ -327,7 +326,6 @@ const IslandsTab = () => {
             TabbedList({
                 name: "Islands",
                 activeId: activeTab,
-                onTab: showPictures,
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: tabContent(tab) })),
                 tools,
                 toolsLabel,
