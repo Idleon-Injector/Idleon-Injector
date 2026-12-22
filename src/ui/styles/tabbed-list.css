@@ -361,15 +361,12 @@
 }
 .tabbed-list__body[data-scrolled],
 .account-list[data-scrolled] {
-    --rows-fade: linear-gradient(#000 var(--stand), transparent var(--stand), #000 calc(var(--stand) + var(--fade)));
     border-top: var(--stand) solid transparent;
     scroll-padding-top: var(--stand-clear);
+    /* Every browser reads this name; Chromium 87 knows no other. */
     -webkit-mask:
         linear-gradient(#000, #000) 100% 0 / 10px 100% no-repeat,
-        var(--rows-fade);
-    mask:
-        linear-gradient(#000, #000) 100% 0 / 10px 100% no-repeat,
-        var(--rows-fade);
+        linear-gradient(#000 var(--stand), transparent var(--stand), #000 calc(var(--stand) + var(--fade)));
 }
 .tabbed-list__body .account-row--head,
 [data-stack] .tabbed-list__head {

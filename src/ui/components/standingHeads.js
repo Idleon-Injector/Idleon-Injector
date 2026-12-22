@@ -37,8 +37,10 @@ const standsAt = (scroller) =>
         (node) => scroller.matches("[data-stack]") || (node.closest(ROWS) ?? scroller) === scroller
     );
 
-/** Puts back what stands at the top of this scroller, all but `keep`. */
+/** Puts back what stands at the top of this scroller, all but `keep`, until the next `standHeads`. */
 export const restHeads = (scroller, keep = []) => {
+    // The browser would take the names leaving the rows or coming back for the rows moving, and scroll after them.
+    scroller.style.overflowAnchor = "none";
     for (const node of standsAt(scroller)) if (!keep.includes(node)) node.removeAttribute("data-stands");
     if (!keep.length) set(scroller, "--stand", "0px");
 };
@@ -75,7 +77,15 @@ export const standHeads = (scroller, again = 2) => {
 
     const nodes = stand.map((one) => one.node);
     const stood = standsAt(scroller);
-    restHeads(scroller, nodes);
+    // Where each stops while it waits for its turn: names under the tabs of their list.
+    const height = (node) => node?.offsetHeight ?? 0;
+    const lines = allNames.map((node) => height(heads.find((one) => one.parentElement.contains(node))));
+    // The most that can stand here: what the keyboard or the search brings into view stops under it.
+    const most = Math.max(0, ...heads.map(height), ...allNames.map((node, i) => height(node) + lines[i]));
+
+    // Written after everything is read.
+    const swaps = nodes.length !== stood.length || nodes.some((node) => !stood.includes(node));
+    if (swaps) restHeads(scroller, nodes);
     for (const { node, line, left, width } of stand) {
         set(node, "--stands-top", `${from + line}px`);
         set(node, "--stands-width", `${width}px`);
@@ -84,18 +94,18 @@ export const standHeads = (scroller, again = 2) => {
         node.setAttribute("data-stands", "");
     }
     // The browser scrolls a frame ahead of this: one on its way up stops at its line by itself until then.
-    const lineOf = (node) => heads.find((one) => one !== node && one.parentElement.contains(node))?.offsetHeight ?? 0;
-    for (const node of [...heads, ...allNames]) {
+    for (const [node, line] of [...heads.map((one) => [one, 0]), ...allNames.map((one, i) => [one, lines[i]])]) {
         node.toggleAttribute("data-gone", gone.includes(node));
-        set(node, "--stops-at", `${lineOf(node) - room}px`);
+        set(node, "--stops-at", `${line - room}px`);
     }
     scroller.toggleAttribute("data-scrolled", at > 0);
     set(scroller, "--stand", `${room}px`);
     set(scroller, "--fade", `${Math.min(at, FADE)}px`);
-    // What the keyboard or the search brings into view stops under the most that can stand over it there.
-    const tallest = (nodes) => Math.max(0, ...[...nodes].map((node) => node.offsetHeight));
-    const lists = heads.map((node) => node.offsetHeight + tallest(node.parentElement.querySelectorAll(NAMES)));
-    set(scroller, "--stand-clear", `${Math.max(tallest(allNames), ...lists) + FADE}px`);
+    set(scroller, "--stand-clear", `${most + FADE}px`);
+    if (scroller.style.overflowAnchor) {
+        scroller.getBoundingClientRect(); // laid out before the browser may follow its rows again
+        scroller.style.overflowAnchor = "";
+    }
     if (at > 0) {
         // The cheats beside the page open, the window changes: the rows get another width, and so does what stands here.
         watchSize ??= new ResizeObserver((sizes) => sizes.forEach(({ target }) => standHeads(target)));
