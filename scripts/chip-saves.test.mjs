@@ -200,10 +200,12 @@ test("A chip pressed goes into the open slot only, with its number, and Undo put
 test("Take out empties the slot, and is off while there is nothing in it", async (t) => {
     setLab(t, [[SOFTWARE, ...NONE.slice(1)]]);
     const root = await openChips();
+    const writes = watchWrites(t);
     const row = await openSlot(root, 0, 1);
     click(button(row, "Take out"));
     await saved(row);
     assert.equal(gga.Lab[1][0], -1);
+    assert.equal(writes.sent.length, 1);
     assert.match(labelOf(slotNode(root, 0, 1)), /Empty$/);
     assert.ok(undoOffered(row));
     assert.ok(button(row, "Take out").attributes.disabled);
