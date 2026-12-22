@@ -396,6 +396,8 @@ const FarmingTab = () => {
     });
 };
 
+// Market upgrades that only unlock what the Plots tab shows: a search for it finds that.
+const UNLOCKS = new Set(["Land Rank", "Overgrowth"]);
 // Its lines, for the menu's search.
 const lines = async () => {
     const [markets, exotic, ranks, rankBonuses, stickers] = await Promise.all([
@@ -410,7 +412,9 @@ const lines = async () => {
         ...CROP_NAMES.filter(Boolean).map((name) => [name]),
         ...linesOf(
             markets,
-            (upgrade, i) => i < MARKETS.length * MARKET_SIZE && [farmName(upgrade[0]), bonusText(upgrade[1])]
+            (upgrade, i) =>
+                i < MARKETS.length * MARKET_SIZE &&
+                !UNLOCKS.has(farmName(upgrade[0])) && [farmName(upgrade[0]), bonusText(upgrade[1])]
         ),
         ...linesOf(
             exotic,
