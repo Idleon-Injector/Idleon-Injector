@@ -359,7 +359,9 @@ test("card pictures: All to puts every card of the region in its new frame", asy
         await until(() => arts().every((src) => src.startsWith("painted:")), "the pictures");
         await press(allTo(root, 4));
         await until(() => cards.mob0 > 0 && cards.mob1 > 0, "All to 4");
-        assert.deepEqual(arts(), ["painted:card:A0+card-frame:5", "painted:card:A1+card-frame:5"]);
+        // A0 is the menu's own picture for Cards too, so A1 can come in a later strip.
+        const framed = ["painted:card:A0+card-frame:5", "painted:card:A1+card-frame:5"];
+        await until(() => String(arts()) === String(framed), "both cards in tier 4's frame");
     } finally {
         restore();
     }
@@ -375,9 +377,9 @@ test("card pictures: a card the game has no picture of shows no box at any amoun
     try {
         const root = await openPage(CARDS);
         const [first, second] = byClass(root, "card-row");
-        // A0 and Q9 come in one strip: once A0 is painted, Q9 is known missing.
         await until(() => String(cardArt(first).attributes.src).startsWith("painted:"), "the first picture");
-        assert.ok(!shownBox(second), "none owned: still no box, so the name doesn't move when one is");
+        // A0 is the menu's own picture for Cards too, so Q9's answer can come after it.
+        await until(() => !shownBox(second), "none owned: still no box, so the name doesn't move when one is");
         await saveRow(second, 50);
         assert.equal(gga.Cards[0].h.mob1, 50);
         assert.ok(!shownBox(second), "owned: no box");

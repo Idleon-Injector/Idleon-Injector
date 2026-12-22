@@ -797,12 +797,12 @@
 
 /* The pointer is still on the button it pressed, so the result outweighs its kind's hover colour (_buttons.css). */
 .account-btn.account-btn--success,
-.account-btn.account-btn--success:hover:not(:disabled) {
+.account-btn.account-btn--success:not(:disabled):hover {
     color: var(--c-success);
 }
 
 .account-btn.account-btn--error,
-.account-btn.account-btn--error:hover:not(:disabled) {
+.account-btn.account-btn--error:not(:disabled):hover {
     color: var(--c-warning);
 }
 
