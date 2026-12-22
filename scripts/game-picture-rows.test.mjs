@@ -376,6 +376,28 @@ test("Arcade: balls and upgrades show their own; the game's unused places keep t
     assert.ok(!names.includes(String(place)));
 });
 
+// Review of #619: with the pictures asked again on each Refresh, the rows kept the last character's levels meanwhile.
+test("Post Office: a box shows the game's level before its picture is in", async () => {
+    askGame({ pictures: false });
+    const root = await open("src/ui/pages/world-2/post-office/post-office.js");
+    const [box] = game.gga.PostOfficeInfo[3];
+    const level = box[0];
+    const field = () => elements(rowsOf(root)[0]).find((node) => node.nodeName === "input");
+    let release;
+    try {
+        const asked = askGame({ gate: new Promise((resolve) => (release = resolve)) });
+        box[0] = level - 7;
+        click(button(root, "Refresh"));
+        await until(() => String(value(field().attributes.value)) === String(level - 7), "the new level");
+        assert.equal(asked.length, 0, "the pictures are still on their way");
+        release();
+        await until(() => asked.length === 1 && rowsOf(root).every(shows), "the pictures");
+    } finally {
+        release?.();
+        box[0] = level;
+    }
+});
+
 test("Weekly Bosses: a skin shows a piece of its own bar", async () => {
     askGame({});
     const root = await open(`${W2}/weekly-bosses/weekly-bosses.js`);

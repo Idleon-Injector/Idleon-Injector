@@ -486,12 +486,13 @@ const WeeklyBossTab = () => {
         busy.val = true;
         return runLoad(async () => {
             const snapshot = await readSnapshot({ reloadCatalog: true });
+            // Before the values show: the page is locked until the load ends, so they and the lock's end come together.
+            await pictures.load(snapshot.entries.map(skinPicture));
             entries = snapshot.entries;
             entriesRead.val++;
             players = snapshot.players;
             signature = snapshot.signature;
             syncSnapshot(snapshot, { resetDrafts: true });
-            await pictures.load(entries.map(skinPicture));
             reconcileSkins(JSON.stringify(entries), () =>
                 entries.map((entry) => {
                     const row = renderSkin(entry);

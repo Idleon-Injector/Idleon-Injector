@@ -153,16 +153,6 @@ const PostOfficeTab = () => {
                 boxDefsLoaded = true;
             }
 
-            await pictures.load(boxStates.slice(0, boxCount.val).map((box) => String(box.index)));
-            if (boxRowCount !== boxCount.val) {
-                boxesListNode.replaceChildren(
-                    ...boxStates
-                        .slice(0, boxCount.val)
-                        .map((box) => (box.row = BoxRow({ box, getCharacter, pictures })))
-                );
-                boxRowCount = boxCount.val;
-            }
-
             const upgrades = toIndexedArray(rawUpgrades ?? []);
             for (let index = 0; index < boxCount.val; index++) {
                 const upgRow = toIndexedArray(upgrades[index] ?? []);
@@ -175,6 +165,17 @@ const PostOfficeTab = () => {
             opt347.val = toInt(rawOpts?.["347"] ?? 0, { min: 0 });
             opt131.val = toInt(rawOpts?.["131"] ?? 0, { min: 0 });
             boxPoints.val = toInt(rawBoxPts ?? 0, { min: 0 });
+
+            // Last: while the pictures are on their way, the rows already show this character's values.
+            await pictures.load(boxStates.slice(0, boxCount.val).map((box) => String(box.index)));
+            if (boxRowCount !== boxCount.val) {
+                boxesListNode.replaceChildren(
+                    ...boxStates
+                        .slice(0, boxCount.val)
+                        .map((box) => (box.row = BoxRow({ box, getCharacter, pictures })))
+                );
+                boxRowCount = boxCount.val;
+            }
         });
 
     // The boxes the tools act on: every one, or the ones the top bar's search shows.
