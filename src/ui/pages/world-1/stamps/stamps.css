@@ -5,3 +5,56 @@
     min-height: 0;
     margin-bottom: 12px;
 }
+/* On a phone Relock sits at the end of the name's line: beside a picture, a long name wraps before it. */
+@media (max-width: 600px) {
+    .viewport .account-row__index + .game-picture:not([hidden]) ~ .account-row__titles {
+        margin-right: 78px;
+    }
+    /* Undo stands at the row's end (account-row--picture), so under Relock: 8px lower than the line it is placed on
+       (AccountRow's markDrop), and its bigger press area stops at its top. */
+    .viewport .stamp-row--picture .save-state .save-state__undo,
+    .viewport .stamp-row--picture .save-state .save-state__label {
+        top: calc(50% + 8px);
+    }
+    .viewport .stamp-row--picture .save-state__mark {
+        position: relative;
+        top: 8px;
+    }
+    .viewport .stamp-row--picture .save-state__undo::after {
+        top: 0;
+    }
+}
+/* On a narrow window with the sidebar open, the controls go under the picture and the name, as a table's row does
+   (tabbed-list.css), so the name keeps its line. */
+@media (min-width: 761px) and (max-width: 980px) {
+    .viewport .stamp-row--picture {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 10px;
+    }
+    .viewport .stamp-row--picture > .account-row__info,
+    .viewport .stamp-row--picture > .account-row__controls {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    .viewport .stamp-row--picture > .account-row__controls > .save-state {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+    }
+}
+/* Two columns of rows (frame.css): the number, the level's field and the switch's word take only the room they need (a
+   level of five digits, "Exalted"), so the name beside the picture keeps its line. */
+@media (min-width: 1024px) {
+    .viewport [data-columns="2"] > .stamp-row--picture .account-row__index {
+        width: 24px;
+        min-width: 0;
+        margin-right: -4px;
+    }
+    .viewport [data-columns="2"] > .account-row--value.stamp-row--picture .account-row__controls .number-input-wrapper {
+        width: 112px;
+    }
+    .viewport [data-columns="2"] > .stamp-row--picture .state-switch__words {
+        min-width: 3.5em;
+    }
+}

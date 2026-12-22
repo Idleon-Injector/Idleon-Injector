@@ -21,6 +21,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -34,10 +35,9 @@ import {
     writeManyVerified,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
-import { art, artReady, forgetMissing, loadArt, NOTHING } from "../../../services/gamePictures.js";
-import { paintFrame, toIndexedArray } from "../../../utils/index.js";
+import { toIndexedArray } from "../../../utils/index.js";
 
-const { div, img, span } = van.tags;
+const { div } = van.tags;
 
 const RACK_PATH = "Spelunk[46]";
 const SLAB_HISTORY_PATH = "Cards[1]";
@@ -107,72 +107,9 @@ const buildHatRackState = (rawRack, rawItemDefs) => {
     };
 };
 
-// The pictures the game puts in one strip (see getGamePictures), so the first strip is the hats at the top.
-const STRIP = 40;
-// How big a hat looks: drawn with the area of a HAT_SIZE-px square (sqrt(width x height), from its trimmed icon), so a
-// flat cap looks as big as a tall hat; the longest side still fits the 56 px box (hat-rack.css). A dial set by eye,
-// like the pets page's PET_SIZE.
+// How big a hat looks (GamePicture's `size`): a flat cap looks as big as a tall hat; the longest side still fits the
+// pets page's 56 px box. A dial set by eye, like the pets page's PET_SIZE.
 const HAT_SIZE = 40;
-const BOX = 56;
-
-const painted = new Map();
-/**
- * A hat as { url, width, height } at its even size: cut to the part it fills (alpha above 8), then drawn as the pets
- * page draws its pets (paintFrame), crisp at any screen scale. Null while its picture is on its way or when there's none.
- */
-const paintHat = (itemId) => {
-    const pic = art.get(`item:${itemId}`);
-    if (!pic) return null;
-    const ratio = window.devicePixelRatio || 1;
-    const key = `${itemId}|${ratio}`;
-    if (painted.has(key)) return painted.get(key);
-    const cell = document.createElement("canvas");
-    cell.width = pic.width;
-    cell.height = pic.height;
-    const pen = cell.getContext("2d");
-    pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
-    const pixels = pen.getImageData(0, 0, pic.width, pic.height).data;
-    let [left, top, right, bottom] = [pic.width, pic.height, -1, -1];
-    for (let y = 0; y < pic.height; y++) {
-        for (let x = 0; x < pic.width; x++) {
-            if (pixels[(y * pic.width + x) * 4 + 3] <= 8) continue;
-            left = Math.min(left, x);
-            right = Math.max(right, x);
-            top = Math.min(top, y);
-            bottom = y;
-        }
-    }
-    if (right < 0) [left, top, right, bottom] = [0, 0, pic.width - 1, pic.height - 1];
-    const crop = document.createElement("canvas");
-    crop.width = right - left + 1;
-    crop.height = bottom - top + 1;
-    crop.getContext("2d").drawImage(cell, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
-    const scale = Math.min(HAT_SIZE / Math.sqrt(crop.width * crop.height), BOX / Math.max(crop.width, crop.height));
-    const out = document.createElement("canvas");
-    out.width = Math.max(1, Math.round(crop.width * scale * ratio));
-    out.height = Math.max(1, Math.round(crop.height * scale * ratio));
-    paintFrame(out, crop, 0, crop.width, crop.height);
-    const hat = { url: out.toDataURL("image/png"), width: out.width / ratio, height: out.height / ratio };
-    painted.set(key, hat);
-    return hat;
-};
-
-/**
- * The hat's icon before its name, in the pets page's 56 px box, with no frame. With no pictures from the game (or none
- * for this hat) the box goes and the row is as it always was.
- */
-const HatPicture = (itemId, pictures) => {
-    const hat = () => (artReady.val, paintHat(itemId));
-    return span(
-        {
-            class: "hat-picture",
-            "aria-hidden": "true",
-            hidden: () => !pictures.val || (artReady.val, art.get(`item:${itemId}`) === null),
-            style: () => (hat() ? `--hat-w: ${hat().width}px; --hat-h: ${hat().height}px` : ""),
-        },
-        img({ class: "hat-picture__art", alt: "", src: () => hat()?.url ?? NOTHING })
-    );
-};
 
 // One hat: its picture, its name with what it adds under it, and an On rack switch that puts it on the rack or takes
 // it off. The change log names the hat (data-change-label), not the line in the name's place.
@@ -181,7 +118,7 @@ const HatRow = ({ hat, isOn, onFlip, pictures }) =>
         rowClass: "hat-rack-row",
         rowProps: { "data-item": hat.itemId, "data-change-label": hat.name },
         info: [
-            HatPicture(hat.itemId, pictures),
+            GamePicture({ kind: "item", name: hat.itemId, shown: pictures, box: 56, size: HAT_SIZE }),
             hat.bonus ? RowTitles({ bonus: hat.name, name: hat.bonus }) : RowTitles({ name: hat.name }),
         ],
         badge: hat.eligible ? null : "Not a premium hat",
@@ -263,13 +200,11 @@ const HatRackTab = () => {
 
             itemDefsCache = nextItemDefs;
             applyRackState(rawRack);
-            // The first strip comes in before the rows show, so a row never gains its box later and moves; the rest
-            // follow a strip at a time. A picture the game didn't have is asked again.
-            forgetMissing("item");
-            const ids = hats.val.map((entry) => entry.itemId);
-            await loadArt("item", ids.slice(0, STRIP));
-            pictures.val = ids.some((id) => art.get(`item:${id}`));
-            if (pictures.val) void loadArt("item", ids);
+            await loadPictures(
+                "item",
+                hats.val.map((entry) => entry.itemId),
+                pictures
+            );
         });
     };
 

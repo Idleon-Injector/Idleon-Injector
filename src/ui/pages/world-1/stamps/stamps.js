@@ -37,6 +37,7 @@ import { PersistentAccountListPage } from "../../../components/views/account/com
 import { ListPanel, TabbedList } from "../../../components/views/account/tabShared.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
 import { SetAllTool } from "../../../components/views/account/BulkActionBar.js";
 import {
     cleanName,
@@ -57,6 +58,9 @@ const PAGES = [
     { id: 2, section: "misc", label: "Misc", noun: "misc" },
 ];
 const PAGE_LETTERS = ["A", "B", "C"];
+const stampId = (page, order) => `Stamp${PAGE_LETTERS[page]}${order + 1}`;
+// How big a stamp looks (GamePicture's `size`): every stamp is the same slip of paper, one and a half times the game's.
+const STAMP_SIZE = 46.5;
 const EXALTED_PAGE_PREFIXES = ["_", "a", "b"];
 const EXALTED_CODE_REGEX = /^[_ab]\d+$/;
 
@@ -102,7 +106,18 @@ const stampBonus = (template = "") => {
 // A stamp's max level goes up in its step: a level saved is rounded up to the next step for the max.
 const maxLevelFor = (step, level) => (step > 0 && level > 0 ? Math.ceil(level / step) * step : level);
 
-const StampRow = ({ page, order, name, bonus, step, levelState, maxLevelState, exaltedCodes, setExalted }) => {
+const StampRow = ({
+    page,
+    order,
+    name,
+    bonus,
+    step,
+    levelState,
+    maxLevelState,
+    exaltedCodes,
+    setExalted,
+    pictures,
+}) => {
     const stampCode = makeExaltedStampCode(page, order);
     const isExalted = van.derive(() => exaltedCodes.val.has(stampCode));
 
@@ -122,8 +137,13 @@ const StampRow = ({ page, order, name, bonus, step, levelState, maxLevelState, e
 
             return nextLevel;
         },
-        renderInfo: () => [span({ class: "account-row__index" }, `#${order}`), RowTitles({ bonus, name })],
-        rowClass: () => (isExalted.val ? "stamp-row--exalted" : ""),
+        renderInfo: () => [
+            span({ class: "account-row__index" }, `#${order}`),
+            GamePicture({ kind: "item", name: stampId(page, order), shown: pictures, box: 48, size: STAMP_SIZE }),
+            RowTitles({ bonus, name }),
+        ],
+        rowClass: () =>
+            `${isExalted.val ? "stamp-row--exalted" : ""} ${pictures.val ? "account-row--picture stamp-row--picture" : ""}`,
         renderExtraActions: ({ status, run, applyValue }) => [
             StateSwitch({
                 checked: isExalted,
@@ -156,6 +176,7 @@ const StampsTab = () => {
     const maxLevelStatesByPage = PAGE_LETTERS.map(() => []);
     const pageRowCounts = Array(PAGE_LETTERS.length).fill(-1);
     const exaltedUses = van.state(0);
+    const pictures = van.state(false);
     // Uses counts saved: a load that read the count before a save landed leaves the saved one shown.
     let exaltedUsesSaves = 0;
     // The uses from a past limited gem shop sale. The game sets no max, so neither does the row.
@@ -330,13 +351,11 @@ const StampsTab = () => {
                 return Math.max(levelsOnPage.length, maxLevelsOnPage.length);
             });
             const needsRowRebuild = stampCounts.some((count, page) => pageRowCounts[page] !== count);
-            const stampKeys = needsRowRebuild
-                ? PAGE_LETTERS.flatMap((letter, page) =>
-                      Array.from({ length: stampCounts[page] }, (_, i) => `Stamp${letter}${i + 1}`)
-                  )
-                : [];
+            const stampKeys = stampCounts.flatMap((count, page) =>
+                Array.from({ length: count }, (_, i) => stampId(page, i))
+            );
 
-            const rawItemDefs = stampKeys.length
+            const rawItemDefs = needsRowRebuild
                 ? await readGgaEntries("ItemDefinitionsGET.h", stampKeys, ["displayName", "desc_line1"])
                 : {};
 
@@ -352,6 +371,9 @@ const StampsTab = () => {
                 }
             }
 
+            // After the levels are in, so a save that lands while the game draws isn't written over by the older read.
+            await loadPictures("item", stampKeys, pictures);
+
             for (let page = 0; page < PAGE_LETTERS.length; page++) {
                 const count = stampCounts[page];
                 if (pageRowCounts[page] === count) continue;
@@ -359,8 +381,7 @@ const StampsTab = () => {
                 const letter = PAGE_LETTERS[page];
                 const stamps = [];
                 const rows = Array.from({ length: count }, (_, i) => {
-                    const stampKey = `Stamp${letter}${i + 1}`;
-                    const entry = rawItemDefs[stampKey];
+                    const entry = rawItemDefs[stampId(page, i)];
                     const name = cleanName(entry?.displayName, `Stamp ${letter}${i + 1}`);
                     const parts = (entry?.desc_line1 || "").split(",");
                     const step = parseInt(parts[4], 10) || 0;
@@ -375,6 +396,7 @@ const StampsTab = () => {
                         maxLevelState: getCellState(maxLevelStatesByPage, page, i),
                         exaltedCodes,
                         setExalted,
+                        pictures,
                     });
                     // The row goes with its stamp, so the tools act only on stamps the top bar's search shows.
                     stamps.push({
