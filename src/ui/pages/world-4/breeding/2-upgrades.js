@@ -202,6 +202,6 @@ export default definePage({
     system: "Breeding",
     tab: "Upgrades",
     description: "Breeding upgrade levels and dead cells.",
-    keywords: ["Pet Upgrades", "Dead cells"],
+    keywords: ["Mob Upgrades", "Dead cells"],
     component: UpgradesTab,
 });

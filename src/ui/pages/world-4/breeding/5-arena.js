@@ -2,10 +2,10 @@
  * W4 - Breeding › Arena
  *
  * Data sources:
- *   gga.OptionsListAccount[89]   - the best Pet Arena round
+ *   gga.OptionsListAccount[89]   - the best Mob Arena round
  *   gga.OptionsListAccount[628]  - the best Crucible round
  *
- * The Pet Arena's two records in the shared panel.
+ * The Mob Arena's two records in the shared panel.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -41,7 +41,7 @@ const bestRound = (raw, name) => {
 };
 
 const ArenaTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Pet Arena" });
+    const { loading, error, run } = useAccountLoad({ label: "Mob Arena" });
     const states = RECORDS.map(() => van.state(0));
 
     const load = async () =>
@@ -59,7 +59,7 @@ const ArenaTab = () => {
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container",
         title: "Arena",
-        description: "The Pet Arena's best rounds.",
+        description: "The Mob Arena's best rounds.",
         actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
         state: { loading, error },
         loadingText: "Reading the arena",
@@ -90,7 +90,7 @@ export default definePage({
     world: 4,
     system: "Breeding",
     tab: "Arena",
-    description: "Best Pet Arena and Crucible rounds.",
-    keywords: ["Pet Arena", "Crucible"],
+    description: "Best Mob Arena and Crucible rounds.",
+    keywords: ["Mob Arena", "Crucible"],
     component: ArenaTab,
 });

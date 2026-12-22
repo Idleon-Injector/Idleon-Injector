@@ -3,7 +3,7 @@
  *
  * Data sources:
  *   gga.OptionsListAccount[85]   - how many territories are unlocked, out of the 26 the game has
- *   gga.OptionsListAccount[100]  - spice claims used today (the daily reset takes 25 off per Trasher pet, so it can be
+ *   gga.OptionsListAccount[100]  - spice claims used today (the daily reset takes 25 off per Trasher mob, so it can be
  *                                  below 0)
  *
  * The territory screen's two values in the shared panel.
@@ -52,7 +52,7 @@ const TerritoryTab = () => {
             const options = await readGgaEntries("OptionsListAccount", ["85", "100"]);
             // Both are read before either shows, so a refused one leaves the page on its error, not half updated.
             const unlocked = optionCount(options["85"], "the territories unlocked");
-            // The daily reset takes 25 off per Trasher pet, so the claims can be below 0.
+            // The daily reset takes 25 off per Trasher mob, so the claims can be below 0.
             const spiceClaims = optionCount(options["100"], "the spice claims", -Infinity);
             unlockedState.val = unlocked;
             spiceClaimsState.val = spiceClaims;
@@ -106,6 +106,6 @@ export default definePage({
     system: "Breeding",
     tab: "Territory",
     description: "Territories unlocked and the spice claim counter.",
-    keywords: ["Territories", "Spice claims"],
+    keywords: ["Mob Territories", "Spice claims"],
     component: TerritoryTab,
 });

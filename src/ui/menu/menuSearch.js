@@ -10,7 +10,7 @@
  * scripts/menu-search-finds.test.mjs measures it on what players really looked for.
  */
 
-import { PLAYER_WORDS, SHORT_FORMS, SPELLINGS } from "./playerWords.js";
+import { BESIDE_OTHERS, PLAYER_WORDS, SHORT_FORMS, SPELLINGS } from "./playerWords.js";
 
 const MAX_RESULTS = 8;
 // Account Options' slots shown at most, then one line for the rest, so 700 slots never push pages and cheats out.
@@ -28,13 +28,14 @@ const FILLER = new Set(
 const ACTIONS = new Set(
     (
         "add all any anything buy change cheat cheats edit enable every free infinite inf instant max maximum more " +
-        "new no option remove set setting show turn unlimited unlock use wipe without"
+        "new no not option remove set setting show showing turn unlimited unlock use wipe without working"
     ).split(" ")
 );
 
 // Maps: "constructor" typed is a word like any other.
 const SPELLED = new Map(Object.entries(SPELLINGS));
 const SHORT = new Map(Object.entries(SHORT_FORMS));
+const BESIDE = new Map(Object.entries(BESIDE_OTHERS));
 
 /** Lower-case words of a text in one spelling, a setting key's glued words apart ("FeatherGen" -> feather, gen). */
 const wordsOf = (text) =>
@@ -125,6 +126,8 @@ const rankOf = (entry) => {
     if (entry.kind === "Setting") return 2;
     if (entry.kind && REPEATS.test(entry.command)) return -45;
     if (entry.kind && entry.command.startsWith("automation ")) return -5;
+    // "exp" is more of it, not a reset of a broken one.
+    if (entry.kind && entry.command.startsWith("wipe ")) return 8;
     if (entry.kind) return entry.target.fill ? 0 : 18;
     if (entry.target.part) return 6;
     if (isAutomation(entry)) return entry.target.tab ? 14 : 18;
@@ -291,11 +294,14 @@ export const searchMenu = (entries, query, only = null) => {
     const typed = telling.length ? telling : all;
     const named = typed.filter((word) => !ACTIONS.has(word));
     const needed = named.length ? named : typed;
+    const meant = needed.length > 1 ? needed.map((word) => BESIDE.get(word) ?? word) : needed;
     const extra = named.length ? typed.filter((word) => ACTIONS.has(word)) : [];
 
     const scores = new Map();
     const find = (loose) => {
-        const [first, ...others] = needed.map((word) => findWord(index, word, loose));
+        const [first, ...others] = needed.map((word, i) =>
+            findWord(index, word, loose, meant[i] === word ? undefined : [meant[i]])
+        );
         for (const [at, score] of first) {
             let sum = score;
             for (const other of others) sum = other.has(at) ? sum + other.get(at) : NaN;
@@ -335,7 +341,7 @@ export const searchMenu = (entries, query, only = null) => {
             hits.push({ at, entry, score: 100 * score + (nameBonus(own, needed) > 10 ? 30 : 0) });
             continue;
         }
-        let bonus = nameBonus(own, needed);
+        let bonus = Math.max(nameBonus(own, needed), nameBonus(own, meant));
         let helped = 0;
         if (extras.length) {
             // Its whole name, what to do included ("unlock eventshop"), beats the thing alone ("Event Shop").

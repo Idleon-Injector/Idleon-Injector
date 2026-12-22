@@ -155,6 +155,6 @@ export default definePage({
     system: "Breeding",
     tab: "Eggs",
     description: "Egg rarity in the incubator.",
-    keywords: ["Incubator", "Egg rarity"],
+    keywords: ["Incubator", "Egg rarity", "Mob eggs"],
     component: EggsTab,
 });

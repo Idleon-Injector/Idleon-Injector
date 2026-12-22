@@ -4,13 +4,13 @@
  *
  * PLAYER_WORDS: a place by its path as a search result shows it ("World 1 › Pets"), a cheat by its command, a setting by
  * its key. The names, a page's `keywords` and typos are found already; only other words go here.
- * SHORT_FORMS: a short form, and what it can stand for. SPELLINGS: words that are one and the same, whichever is typed
- * and whichever the menu or the game writes.
+ * SHORT_FORMS: a short form, and what it can stand for. BESIDE_OTHERS: the same, but only next to another word.
+ * SPELLINGS: words that are one and the same, whichever is typed and whichever the menu or the game writes.
  *
  * scripts/menu-search-finds.test.mjs fails on a place or cheat that isn't in the menu.
  */
 export const PLAYER_WORDS = {
-    "Account › Player › Levels": ["Character level", "Level up", "Class level", "Skill level", "Coins"],
+    "Account › Player › Levels": ["Character level", "Level up", "Class level", "Skill level", "Coins", "EXP"],
     "Account › Player › Wardrobe": ["Best gear", "Gear sets", "Outfits"],
     "Account › Bundles": ["Gem packs", "Shop packs"],
     "Account › Bags & Chests › Bags": ["Inventory space", "Bag slots", "Carry bags"],
@@ -18,7 +18,7 @@ export const PLAYER_WORDS = {
     "Account › Clickers › Bubba": ["Megaflesh", "Seal"],
     "Account › Event Shop": ["Event points", "Event upgrades"],
     "Account › Daily Gifts": ["Giftmas", "Gift box"],
-    "World 1 › Pets": ["Pet follower", "Pet gamble", "Event pet", "Pet bonuses", "All pets", "Free pull"],
+    "World 1 › Pets": ["Pet follower", "Pet gamble", "Event pet", "Pet bonuses", "All pets", "Free pull", "Companion"],
     "World 3 › Worship": ["Tower defense"],
     "World 3 › Construction": ["Cog board"],
     "World 3 › Death Note": ["Kill count", "Mob kills", "Apocalypse", "Zow", "Chow", "Wow"],
@@ -115,6 +115,9 @@ export const SHORT_FORMS = {
     vw: ["Voidwalker"],
     ww: ["Wind Walker", "Windwalker"],
 };
+
+// World 4's breeding mobs were called pets once: "pet arena" is the Mob Arena, but "pets" alone is World 1's.
+export const BESIDE_OTHERS = { pet: "mob", pets: "mobs" };
 
 export const SPELLINGS = {
     colour: "color",
