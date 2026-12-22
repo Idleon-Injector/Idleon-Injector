@@ -36,7 +36,7 @@ const picturesOnScreen = (filtered) => {
     let items = [];
     let timer = null;
 
-    // The game has no icon for 22 of its items (Bone0, Dust0): their room stays, so scrolling to one moves no name.
+    // The game has no icon for 21 of its items (Bone0, Dust0): their room stays, so scrolling to one moves no name.
     const pictureOf = (itemId) => GamePicture({ kind: "item", name: itemId, shown, keepsRoom: true, ...PICTURE });
     function askAround() {
         timer = null;
