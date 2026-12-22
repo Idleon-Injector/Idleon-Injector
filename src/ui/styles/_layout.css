@@ -16,22 +16,11 @@
     display: flex;
     flex-direction: column;
     position: relative;
+    isolation: isolate; /* the page's light lies behind its content (menu.css) */
+    min-width: 0;
     overflow: hidden;
-    padding-top: 24px;
-    --c-leader: var(--c-accent-20);
+    padding-top: 54px;
     background: var(--c-void);
-    --c-void-soft: #161526;
-    --c-panel-dim: #211f3a;
-    --c-panel-dark-dim: #211f3a;
-    --c-fill: var(--c-here);
-    --c-faint: var(--c-text-faint);
-    --c-field: var(--c-panel-dim);
-    --c-panel: #161526;
-    --c-border: #252340;
-    --c-border-strong: #36325a;
-    --c-scrollbar-thumb: #2e2b4d;
-    --c-accent-tint: #221f3f;
-    --c-success-tint: var(--c-void-soft);
 }
 
 #tab-content {
@@ -56,9 +45,9 @@
     bottom: 0;
     width: clamp(360px, 42vw, 560px);
     padding: 20px;
-    background: var(--c-panel-98);
     border-left: 1px solid var(--c-border);
-    box-shadow: -14px 0 28px var(--c-black-50);
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
     z-index: 1200;
     animation: scaleIn 0.2s var(--ease-tech);
 }
@@ -69,7 +58,6 @@
 
 .tab-pane {
     height: 100%;
-    padding: 30px;
     display: none;
     overflow: hidden; /* No scrolling on the pane itself */
 }
@@ -80,40 +68,7 @@
     animation: pageIn 200ms var(--ease-soft) both;
 }
 
-/* Custom Scrollbar for all scroll containers */
 .scroll-container {
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0;
-    scrollbar-color: var(--c-border) var(--c-void);
-}
-
-.scroll-container::-webkit-scrollbar {
-    width: 8px;
-}
-
-.scroll-container::-webkit-scrollbar-track {
-    background: var(--c-void);
-}
-
-.scroll-container::-webkit-scrollbar-thumb:hover {
-    background-color: var(--c-text-muted);
-}
-
-/* Common Sticky Header Utility */
-.sticky-header {
-    position: sticky;
-    top: 0;
-    z-index: 1001; /* Higher than hovered items (100) */
-}
-
-/* Config tab needs flex layout for sticky action bar */
-.tab-pane.config-layout.active {
-    display: flex;
-    flex-direction: column;
-}
-
-.tab-pane.config-layout .scroll-container {
     flex: 1;
     overflow-y: auto;
     min-height: 0;
@@ -129,32 +84,19 @@
         max-width: none;
         border-left: none;
         box-shadow: none;
-        background: var(--c-panel-95);
     }
 }
 
-/* Capitals live in the sidebar only. */
-.viewport * {
-    text-transform: none !important;
-    letter-spacing: normal !important;
-}
-.viewport input::placeholder {
-    text-transform: none;
-    letter-spacing: normal;
-}
-
-/* ============ FOCUS, SCROLLBARS ============ */
 .viewport :focus-visible {
     outline-color: var(--c-accent);
-}
-.scroll-container::-webkit-scrollbar-thumb,
-.account-list::-webkit-scrollbar-thumb,
-.menu-nav::-webkit-scrollbar-thumb {
-    border-radius: 999px;
-    background: var(--c-scrollbar-thumb);
 }
 @media (max-width: 760px) {
     .viewport {
         padding-top: 14px;
+    }
+}
+@media (max-height: 760px) and (min-width: 761px) {
+    .viewport {
+        padding-top: 44px;
     }
 }

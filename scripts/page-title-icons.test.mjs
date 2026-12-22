@@ -1,4 +1,5 @@
-// A page's title shows its system's drawing, the one beside its entry in the sidebar, whatever the page is called:
+// Without a game, a page's title shows its system's drawing, the one beside its entry in the sidebar, whatever the page
+// is called (with a game both show the system's picture, PagePicture.js):
 // Breeding's Mobs shows Breeding's, not World 1 Pets', and Alchemy's Bubbles shows Alchemy's.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -21,24 +22,28 @@ const shapes = (node) =>
         (node?.childNodes ?? []).filter((el) => el.nodeType === 1).map((el) => [el.nodeName, el.attributes])
     );
 
-test("every page's title shows its system's drawing, or none when the system has none", async () => {
+// The drawing stands in the picture's box.
+const drawn = (header) => byClass(header, "page-picture")[0]?.childNodes[0] ?? null;
+
+test("every page's title shows its system's drawing, or the plain one when the system has none", async () => {
     const wrong = [];
-    let drawn = 0;
+    let checked = 0;
     for (const file of pageFiles()) {
         const page = await loadPage(file);
         const header = byClass(page.component(), "account-tab-header")[0];
         if (!header) continue;
-        const shown = byClass(header, "account-tab-header__icon")[0]?.childNodes[0] ?? null;
+        const shown = drawn(header);
         const drawing = Icons.System({ name: page.system });
-        if (drawing) drawn++;
-        if (shapes(shown) !== shapes(drawing)) wrong.push(`${page.id}: not ${page.system}'s drawing`);
+        if (drawing) checked++;
+        if (shapes(shown) !== shapes(drawing ?? Icons.Waypoint()))
+            wrong.push(`${page.id}: not ${page.system}'s drawing`);
     }
     assert.deepEqual(wrong, []);
-    assert.ok(drawn > 60, `only ${drawn} titles with a drawing were checked`);
+    assert.ok(checked > 60, `only ${checked} titles with a drawing were checked`);
 });
 
-test("a view outside the menu still finds its drawing by its title", async () => {
+test("a view outside the menu's pages (History, Save copies) shows its title alone", async () => {
     const { AccountTabHeader } = await importRepo("src/ui/components/views/account/components/AccountTabHeader.js");
-    const icon = byClass(AccountTabHeader({ title: "Save copies" }), "account-tab-header__icon")[0];
-    assert.equal(shapes(icon.childNodes[0]), shapes(Icons.System({ name: "Save copies" })));
+    const header = AccountTabHeader({ title: "Save copies" });
+    assert.equal(byClass(header, "account-tab-header__icon").length, 0);
 });

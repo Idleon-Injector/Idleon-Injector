@@ -1,12 +1,9 @@
 /* W7 Research */
 
-/* Grid: the game's board, centred in the panel; where it doesn't fit (a phone) it scrolls inside its own box. */
+/* Grid: the game's board, centred; where it doesn't fit (a phone) it scrolls inside its own box. */
 .research-grid-board-wrap {
     overflow-x: auto;
-    margin: 8px;
-    padding: 22px 16px;
-    border-radius: 12px;
-    background: var(--c-tray);
+    padding: 12px 0;
 }
 
 .research-grid-board {
@@ -34,9 +31,8 @@
     border-radius: 9px;
     background: var(--c-well-hover);
     color: var(--c-text-main);
-    font-family: var(--font-display);
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 550;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     transition:
@@ -78,12 +74,8 @@
     position: relative;
 }
 
-/* On a phone the squares come down to the panel's width, so the whole board shows. */
+/* On a phone the squares come down to the page's width, so the whole board shows. */
 @media (max-width: 600px) {
-    .research-grid-board-wrap {
-        padding-inline: 8px;
-    }
-
     .research-grid-board {
         grid-template-columns: repeat(var(--research-columns), minmax(0, 26px));
         grid-template-rows: none;

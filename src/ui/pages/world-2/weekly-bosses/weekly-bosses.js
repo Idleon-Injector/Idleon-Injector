@@ -590,10 +590,7 @@ const WeeklyBossTab = () => {
                             AccountRow({
                                 rowClass: "account-row--value",
                                 info: span({ class: "account-row__name" }, "Best stage this week"),
-                                controls: [
-                                    CappedValue({ value: () => best.val, cap: 5 }),
-                                    span({ class: "account-row__max-slot", "aria-hidden": "true" }),
-                                ],
+                                controls: CappedValue({ value: () => best.val, cap: 5 }),
                             }),
                         ],
                     }),

@@ -40,9 +40,7 @@ before(async () => {
 after(() => new Promise((done) => server.close(done)));
 
 test("the server sends a font as a font", async () => {
-    const res = await fetch(
-        `http://127.0.0.1:${server.address().port}/assets/fonts/fira-sans/fira-sans-400-latin.woff2`
-    );
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/assets/fonts/geist/geist-latin.woff2`);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("content-type"), "font/woff2");
 });

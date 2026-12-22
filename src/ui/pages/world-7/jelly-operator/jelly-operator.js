@@ -35,8 +35,7 @@ const validLevel = (raw, max) => {
     return Number.isSafeInteger(value) && value <= max ? value : null;
 };
 
-// A level row: the bonus first where the game has one, its state word ("Locked") before the field. A level without a
-// shown cap keeps Max's room before its doubler, so the fields line up.
+// A level row: the bonus first where the game has one, its state word ("Locked") before the field.
 const LevelRow = ({
     name,
     bonus = "",
@@ -61,12 +60,7 @@ const LevelRow = ({
             Math.max(0, Math.min(max, (validLevel(raw, max) ?? current ?? 0) + delta)),
         controlsClass: "account-row__controls--xl",
         rowClass: renderExtraActions ? "doubler-row" : "",
-        renderExtraActions:
-            renderExtraActions &&
-            (() => [
-                displayMax ? null : span({ class: "account-row__max-slot", "aria-hidden": "true" }),
-                renderExtraActions(),
-            ]),
+        renderExtraActions,
         // A line of its tab's Set all, saved through its own write (a cache to clear, a cell's XP to reset).
         setAll: { refuse: (value) => (value > max ? `max ${max}` : null) },
     });
@@ -206,11 +200,6 @@ const JellyTab = () => {
 
     load();
 
-    // A stat keeps Max's room and the doubler's, so its value stands in the upgrades' column.
-    const keepRoom = () => [
-        span({ class: "account-row__max-slot", "aria-hidden": "true" }),
-        span({ class: "upgrade-doubler-slot" }),
-    ];
     const content = {
         upgrades: div(
             { class: "field-columns" },
@@ -220,12 +209,10 @@ const JellyTab = () => {
                     SimpleNumberRow({
                         entry: { name: "Bloodcells", path: "Research[7][11]", formatted: true, float: true },
                         valueState: bloodcells,
-                        renderExtraActions: keepRoom,
                     }),
                     SimpleNumberRow({
                         entry: { name: "Operations left", path: "Research[7][10]" },
                         valueState: operationsLeft,
-                        renderExtraActions: keepRoom,
                     }),
                 ],
             }),

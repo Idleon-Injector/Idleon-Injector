@@ -119,7 +119,7 @@ export const StateSwitch = ({
                 ),
             title: () => failure() || resolveValue(title) || "",
         },
-        span({ class: "state-switch__words" }, () =>
+        span({ class: "state-switch__words", "data-name": Array.isArray(words) ? words[0] : null }, () =>
             failure() ? failure() : typeof words === "function" ? words() : words[isOn() ? 0 : 1]
         ),
         span({ class: "account-write-feedback", role: "status" }, () => {

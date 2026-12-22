@@ -64,7 +64,7 @@ test("when the game closes, the status line says so until a restart, and the act
     assert.deepEqual(store.getActiveCheats(), ["godlike crit"]);
     assert.equal(store.app.heartbeat, true, "online while the game runs");
     await wait(20);
-    assert.deepEqual(statusLine(sidebar), { text: "SYSTEM ONLINE", tone: "is-online", details: "" });
+    assert.deepEqual(statusLine(sidebar), { text: "", tone: "is-online", details: "" });
     assert.equal((await request(router, "GET", "/api/heartbeat")).body.status, "online");
 
     client.emit("disconnect"); // the game closed
@@ -74,7 +74,7 @@ test("when the game closes, the status line says so until a restart, and the act
     assert.deepEqual(store.getActiveCheats(), [], "no cheat is on in a game that closed");
     await wait(20);
     assert.deepEqual(statusLine(sidebar), {
-        text: "GAME CLOSED",
+        text: "Game closed",
         tone: "is-warn",
         details: "The game closedRestart the injector to use cheats again.",
     });
@@ -84,5 +84,5 @@ test("when the game closes, the status line says so until a restart, and the act
     await wsServer.broadcastCheatStates();
     await wait(50);
     assert.equal(store.app.heartbeat, false);
-    assert.equal(statusLine(sidebar).text, "GAME CLOSED", "it stays until a restart");
+    assert.equal(statusLine(sidebar).text, "Game closed", "it stays until a restart");
 });

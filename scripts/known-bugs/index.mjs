@@ -420,6 +420,12 @@ export async function loadUi(router) {
         }
         // Nothing scrolls here; the menu's tab rows call it (Pages.js).
         scrollIntoView() {}
+        // A blank canvas: the menu cuts its own pictures from the game's in the background (pagePictures.js), also after
+        // a test that lent the page pictures is over.
+        getContext() {
+            const blank = (x, y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4), width, height });
+            return new Proxy({}, { get: (_, name) => (name === "getImageData" ? blank : () => {}), set: () => true });
+        }
         // Focus is only where it went last (the cog board gives it back to the cog its editor was for).
         focus() {
             globalThis.document.activeElement = this;

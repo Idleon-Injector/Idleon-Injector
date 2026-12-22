@@ -1,7 +1,6 @@
 /* Emperor: how many entries come back a day, small and muted under the row's name. */
 .emperor-daily {
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 
@@ -16,10 +15,6 @@
 .emperor-answer {
     display: inline-flex;
     gap: 6px;
-}
-
-.emperor-answer[hidden] {
-    display: none;
 }
 
 .viewport .emperor-tab .account-btn.is-asking {

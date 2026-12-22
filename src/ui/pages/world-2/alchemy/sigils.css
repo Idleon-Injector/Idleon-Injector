@@ -28,17 +28,25 @@
 
 /*
  * On a phone and in the narrow overlay the six tiers fold into one shape of two lines, three to a line: each row's
- * picker and the tray's tier tool (without its "Tier for all" label) alike. A row's fold always shows, with a mouse
+ * picker and the list's tier tool (without its "Tier for all" label) alike. A row's fold always shows, with a mouse
  * too, so nothing under the pointer grows and moves the rows below.
  */
 @media (max-width: 760px) {
     .viewport .sigils-tab .account-row {
+        position: relative;
         grid-template-columns: minmax(0, 1fr);
         row-gap: 10px;
     }
 
     .viewport .sigils-tab .account-row .account-row__controls {
         width: 100%;
+    }
+
+    /* How a save went stands at the end of the name's line, so the picker has the whole width. */
+    .viewport .sigils-tab .account-row .save-state {
+        position: absolute;
+        top: 12px;
+        right: var(--row-pad);
     }
 
     .viewport .sigil-tiers,
@@ -54,38 +62,7 @@
         min-width: 0;
         height: 36px;
         padding: 0 4px;
-        border-left: 1px solid var(--c-btn-edge);
-        border-radius: 0;
-    }
-
-    .viewport .sigil-tiers .step-picker__step:nth-of-type(3n + 1),
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-group .account-btn:nth-of-type(3n + 1) {
-        border-left: 0;
-    }
-
-    .viewport .sigil-tiers .step-picker__step:nth-of-type(n + 4),
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-group .account-btn:nth-of-type(n + 4) {
-        border-top: 1px solid var(--c-btn-edge);
-    }
-
-    .viewport .sigil-tiers .step-picker__step:nth-of-type(1),
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-group .account-btn:nth-of-type(1) {
-        border-radius: 10px 0 0;
-    }
-
-    .viewport .sigil-tiers .step-picker__step:nth-of-type(3),
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-group .account-btn:nth-of-type(3) {
-        border-radius: 0 10px 0 0;
-    }
-
-    .viewport .sigil-tiers .step-picker__step:nth-of-type(4),
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-group .account-btn:nth-of-type(4) {
-        border-radius: 0 0 0 10px;
-    }
-
-    .viewport .sigil-tiers .step-picker__step:nth-of-type(6),
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-group .account-btn:nth-of-type(6) {
-        border-radius: 0 0 10px;
+        border-radius: 8px;
     }
 
     .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-label {
@@ -105,16 +82,6 @@
         .step-picker__step {
         display: block;
         padding: 0 4px;
-        border-left: 1px solid var(--c-btn-edge);
-    }
-
-    .viewport
-        .sigils-tab
-        .tabbed-list__body
-        .account-row:not(:hover):not(:focus-within)
-        .sigil-tiers
-        .step-picker__step:nth-of-type(3n + 1) {
-        border-left: 0;
     }
 
     .viewport

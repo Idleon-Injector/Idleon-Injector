@@ -1,5 +1,5 @@
 /* ── Construction: Cogs ───────────────────────────────────────────────── */
-/* One board in a tray, its tiny cog spots as two rows under it, then one group of rows for the open cog.              */
+/* One board, its tiny cog spots as two rows under it, then one group of rows for the open cog.              */
 
 .cogs-tab {
     display: flex;
@@ -12,10 +12,7 @@
     --gap: 5px;
     width: 100%;
     margin: 0 auto;
-    max-width: calc(12 * 48px + 11 * var(--gap) + 28px);
-    padding: 14px;
-    border-radius: 14px;
-    background: var(--c-tray);
+    max-width: calc(12 * 48px + 11 * var(--gap));
 }
 
 /* 12 spots a row, each square, up to 48px: on a narrow window they shrink so the whole board still fits. */
@@ -27,9 +24,7 @@
 
 .cogs-board__label {
     margin: 14px 2px 8px;
-    font-size: var(--size-index);
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    font-size: var(--size-small);
     color: var(--c-text-muted);
 }
 
@@ -41,7 +36,7 @@
     padding: 0 0 100%;
     border: 1px solid transparent;
     border-radius: 8px;
-    background: var(--c-row-alt);
+    background: var(--c-white-05);
     color: var(--c-text-muted);
     font: inherit;
     cursor: pointer;
@@ -59,13 +54,11 @@
 }
 
 .cogs-slot--filled {
-    background: var(--c-panel-dim);
-    border-color: var(--c-border);
+    background: var(--c-well-hover);
 }
 
 .cogs-slot:hover {
-    background-color: var(--c-well-hover);
-    border-color: var(--c-border-strong);
+    background-color: var(--c-btn-hover);
 }
 
 .cogs-slot:focus-visible {
@@ -210,14 +203,6 @@
     margin-inline: 12px;
 }
 
-/* Lock or Unlock: only the change the slot can take shows. */
-.cogs-editor .account-btn[hidden],
-.cogs-editor .account-row[hidden],
-.cogs-add[hidden],
-.cogs-note[hidden] {
-    display: none;
-}
-
 /* The steps keep their whole word ("Ultimate", "Amethyst"). */
 .cogs-editor .step-picker__step {
     flex: 0 0 auto;
@@ -242,7 +227,7 @@
 .cogs-value {
     min-width: 8.5rem;
     font-size: var(--size-value);
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-main);
     text-align: center;
     font-variant-numeric: tabular-nums;
@@ -262,16 +247,13 @@
 
 .cogs-sub {
     margin-top: 6px;
-    padding: 16px 16px 6px;
-    border-top: 1px solid var(--c-hairline);
-    font-size: var(--size-index);
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    padding: 16px var(--row-pad) 6px;
+    font-size: var(--size-small);
     color: var(--c-text-muted);
 }
 
 .cogs-list {
-    margin: 0 12px 8px;
+    margin: 0 var(--row-pad) 8px;
 }
 
 .cogs-list .pick-in-place__option {
@@ -284,7 +266,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    padding: 6px 8px 0;
+    padding: 6px 0 0;
 }
 
 .cogs-add .pick-in-place {
@@ -297,7 +279,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 10px;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-accent);
 }
 
@@ -308,7 +290,7 @@
 
 .cogs-note {
     margin: 0;
-    padding: 12px 16px 16px;
+    padding: 12px var(--row-pad) 16px;
     font-size: var(--size-small);
     color: var(--c-text-muted);
 }
@@ -316,8 +298,6 @@
 @media (max-width: 760px) {
     .cogs-board {
         --gap: 3px;
-        padding: 8px;
-        border-radius: 10px;
     }
 
     .cogs-slot {
@@ -330,7 +310,7 @@
         height: 86%;
     }
 
-    /* Six kinds or gems don't fit one line: three a line, as one shape cut by the tray's colour. */
+    /* Six kinds or gems don't fit one line: three a line. */
     .cogs-editor .cogs-kinds,
     .cogs-editor .cogs-gems {
         display: grid;
@@ -338,17 +318,12 @@
         gap: 2px;
         width: 100%;
         height: auto;
-        overflow: hidden;
-        background: var(--c-tray);
     }
 
     .cogs-editor .cogs-kinds .step-picker__step,
     .cogs-editor .cogs-gems .step-picker__step {
         height: 36px;
         padding: 0 4px;
-        border-left: 0;
-        border-radius: 0;
-        background-color: var(--c-panel-dim);
         font-size: 0.8125rem;
     }
 

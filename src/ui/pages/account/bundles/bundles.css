@@ -5,10 +5,6 @@
     color: var(--c-text-muted);
 }
 
-.bundle-row__waiting[hidden] {
-    display: none;
-}
-
 /* On a starter card it takes its own line under the name and switch. */
 .bundle-card .bundle-row__waiting {
     flex-basis: 100%;
@@ -31,49 +27,38 @@
     height: auto;
 }
 
-.bundle-picture[hidden] {
-    display: none;
-}
-
 /* Under its picture, the name steps down to the muted line. */
 .viewport .bundle-picture:not([hidden]) + .account-row__name {
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 
 /*
- * Starter packs: the offers menu's cards side by side, as the game shows them, each on its own tile with its name and
- * switch under it, so a switch always sits with its card. Up to the game's own size (268 px); one centred column on a
+ * Starter packs: the offers menu's cards side by side, as the game shows them, each with its name and switch
+ * under it. Up to the game's own size (268 px); one centred column on a
  * phone.
  */
 .viewport .bundle-cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
     gap: 12px;
-    padding: 6px 10px 4px;
+    padding: 6px calc(var(--row-pad) - 10px) 4px; /* the pictures on the text line, the hover ground past it */
 }
 
-.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card {
+.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     align-content: flex-start;
     justify-self: center;
     width: 100%;
-    max-width: 18rem; /* the card at the game's own size, with the tile round it */
+    max-width: 18rem; /* the card at the game's own size, with the hover ground round it */
     gap: 10px 8px;
     min-height: 0;
     margin: 0;
     padding: 10px 10px 8px;
     border: 0;
     border-radius: var(--radius-group);
-    background: var(--c-row-alt);
-}
-
-.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card:hover,
-.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card:focus-within {
-    background: var(--c-panel-hover);
 }
 
 /*

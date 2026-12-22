@@ -1,7 +1,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { getNumberInputLiveRaw, NumberInput, setNumberInputValue } from "../../NumberInput.js";
 import { ActionButton } from "./components/ActionButton.js";
-import { watchOneLine } from "./components/AccountRow.js";
+import { RowMore, watchOneLine } from "./components/AccountRow.js";
 import { joinClasses, resolveValue, toNodes } from "./accountShared.js";
 import { SaveState, saveStateClass } from "./autoSave.js";
 import { useNumericEditor } from "./useNumericEditor.js";
@@ -20,9 +20,7 @@ const { div, span } = van.tags;
  *   value unchanged and resets the draft, without success feedback.
  * - `cap` (a number or a function returning one) shows muted inside the field after the value: "2 / 15". Only a
  *   real cap, the value Max fills up to; a number that isn't a limit never gets the slash. A row with a cap has Max
- *   (DESIGN.md's Page standards), filling up to the cap, unless `maxAction` names its own; a row with no button of
- *   its own keeps Max's room empty in a list of mixed fields (`field-columns`) where some line has Max, so the fields
- *   line up.
+ *   (DESIGN.md's Page standards), filling up to the cap, unless `maxAction` names its own.
  * - `renderBadge(value)` is a state (Equipped, Locked), a plain muted word just before the field.
  * - `unset` is a stored value that means "not set" (a locked talent's -1); the field shows it empty, and leaving the
  *   empty field untouched saves nothing.
@@ -123,7 +121,7 @@ export const EditableNumberRow = ({
     });
 
     // Buttons stay enabled while the row saves, so Tab onto one never loses focus; a click then saves after it.
-    const renderBuiltInAction = (action, fallbackLabel, fallbackValue, variant = "quiet", className = "") => {
+    const renderBuiltInAction = (action, fallbackLabel, fallbackValue, variant = "quiet") => {
         if (!action) return null;
 
         const actionValue = action.value ?? fallbackValue;
@@ -135,7 +133,6 @@ export const EditableNumberRow = ({
         return ActionButton({
             label: () => resolveValue(actionLabel),
             variant,
-            className,
             buttonProps: action.hidden ? { hidden: action.hidden } : {},
             disabled: actionDisabled,
             onClick: (e) => {
@@ -160,6 +157,7 @@ export const EditableNumberRow = ({
 
     const info = div({ class: "account-row__info" }, ...toNodes(renderInfo()));
     const oneLine = watchOneLine(info);
+    const more = RowMore(info);
     const row = div(
         {
             class: () =>
@@ -167,7 +165,8 @@ export const EditableNumberRow = ({
                     "account-row account-row--value",
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     saveStateClass(status.val, undo),
-                    oneLine.val && "account-row--one-line"
+                    oneLine.val && "account-row--one-line",
+                    more.open() ? "has-more is-more" : "has-more"
                 ),
             ...handlers,
         },
@@ -213,18 +212,11 @@ export const EditableNumberRow = ({
                 onDecrement: step(-1, userOnDecrement),
                 onIncrement: step(1, userOnIncrement),
             }),
-            // Max's room, kept empty on a row with no button of its own (shown only in `field-columns`).
-            !resetAction && !extraActions.length
-                ? span({
-                      class: "account-row__max-slot",
-                      "aria-hidden": "true",
-                      hidden: () => Boolean(max) && !max.hidden?.(),
-                  })
-                : null,
-            ...toNodes(renderBuiltInAction(max, "Max", undefined, "quiet", "account-row__max")),
+            ...toNodes(renderBuiltInAction(max, "Max")),
             ...toNodes(renderBuiltInAction(resetAction, "Reset", 0, "danger")),
             ...extraActions
-        )
+        ),
+        more.button
     );
     if (setAll)
         registerSetAllLine(row, {
@@ -238,14 +230,5 @@ export const EditableNumberRow = ({
             disabled: isDisabled,
             refuse: setAll.refuse,
         });
-    // Max's room is kept only in a list where some line shows Max: the closest list of mixed fields says so (`has-max`)
-    // once this row is laid out, and again whenever its Max comes or goes.
-    van.derive(() => {
-        max?.hidden?.();
-        requestAnimationFrame(() => {
-            const list = row.closest?.(".field-columns");
-            list?.classList.toggle("has-max", Boolean(list.querySelector(".account-row__max:not([hidden])")));
-        });
-    });
     return row;
 };

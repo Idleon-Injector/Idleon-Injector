@@ -1,14 +1,10 @@
 /**
- * Modal Component
- * Modal overlay, box, header, body, footer
+ * The update dialog (UpdateModal.js): the one box of the menu, floating over a darkened page.
  */
-
-/* --- MODAL --- */
 .modal {
     position: fixed;
     inset: 0;
     background: var(--c-black-80);
-    backdrop-filter: blur(5px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -16,37 +12,30 @@
 }
 
 .modal-box {
-    background: var(--c-panel);
-    border: 1px solid var(--c-danger);
     width: 90%;
-    max-width: 500px;
-    box-shadow: 0 0 30px var(--c-danger-20);
+    max-width: 460px;
+    padding: 24px 26px;
+    border-radius: var(--radius-group);
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
     animation: scaleIn 0.3s var(--ease-tech);
-}
-
-.modal-header {
-    background: var(--c-danger-10);
-    padding: 15px 20px;
-    border-bottom: 1px solid var(--c-danger);
 }
 
 .modal-header h3 {
     margin: 0;
-    color: var(--c-danger);
-    font-size: 1.2rem;
+    font-size: var(--size-heading);
+    font-weight: 620;
+    letter-spacing: -0.02em;
 }
 
 .modal-body {
-    padding: 20px;
-    color: var(--c-text-main);
+    padding: 18px 0 24px;
 }
 
 .modal-footer {
-    padding: 20px;
     display: flex;
     justify-content: flex-end;
-    gap: 15px;
-    background: var(--c-black-20);
+    gap: 10px;
 }
 
 .update-modal-body {
@@ -60,13 +49,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 20px;
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
 }
 
 .update-version-label {
     color: var(--c-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
 }
 
 .update-version-value {
@@ -74,7 +61,7 @@
 }
 
 .update-version-new {
-    color: var(--c-danger-soft-text);
+    color: var(--c-accent);
 }
 
 .update-modal-warning {
@@ -86,7 +73,6 @@
 .update-release-link {
     color: var(--c-accent);
     text-decoration: none;
-    font-weight: 600;
     width: fit-content;
 }
 

@@ -587,7 +587,11 @@ export const MenuSearch = () => {
                     role: "status",
                     hidden: () => !showMore(),
                 },
-                span({ class: "menu-search-more__count" }, () => `${moreInMenu.val} more in the menu`),
+                span(
+                    { class: "menu-search-more__count" },
+                    () => `${moreInMenu.val} more`,
+                    span({ class: "menu-search-more__where" }, " in the menu")
+                ),
                 span({ class: "menu-search-more__dot", "aria-hidden": "true" }, "·"),
                 button(
                     {

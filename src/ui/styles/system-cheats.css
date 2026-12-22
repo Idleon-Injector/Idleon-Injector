@@ -1,349 +1,243 @@
 /*
- * A system's own cheats (#23; SystemCheats.js). The same quiet group as a page's "Gem shop": the panel's
- * surface and edge, a quiet line naming it, rows with what each cheat does first and its command under it, a switch at
- * the end. Beside the page it stands in the room on the right, its top on the bar's line; folded (the overlay, a
- * phone) it is one line under the title that opens the same rows in place.
+ * A system's own cheats (#23; SystemCheats.js), beside the page in the room on the right, from the bar's line down;
+ * folded (the overlay, a phone) it is one line under the title that opens the same rows in place. Their rows, here, on the
+ * Cheats page and on Home: what the cheat does, the command it runs small under it, and its switch or Run at the end.
  */
-.viewport .system-cheats,
-.viewport .system-cheats > .tabbed-list {
+.system-cheats,
+.system-cheats > .tabbed-list {
+    flex: none;
     min-height: 0;
+}
+.system-cheats .account-section__header {
     flex: none;
 }
-/* The group is the panel (the page's quiet group look), so a search that hides the group hides the whole panel. */
-.viewport .system-cheats > .tabbed-list {
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-group);
-    background: var(--c-void-soft);
-}
-.viewport .system-cheats .account-section__header {
-    flex: none;
-    align-items: baseline;
-    gap: 10px;
-    min-height: 48px;
-    box-sizing: border-box;
-    padding: 14px 16px 12px;
-    border-bottom: 1px solid var(--c-hairline);
-}
-/* Its name is the one word that says what this is: a panel head like Gem shop's, in the main colour; the note faint. */
-.viewport .system-cheats .account-section__title {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: -0.005em;
-    color: var(--c-text-main);
-}
-/* Only "On" shows, so the words take no fixed room; the switches still end on one line. */
-.viewport .system-cheats .state-switch__words {
-    min-width: 0;
-}
-.viewport .system-cheats .account-section__note {
-    font-size: 0.8125rem;
-}
-.viewport .system-cheats__count {
+.system-cheats__count {
     margin-left: auto;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+.system-cheats .tabbed-list__body {
+    padding: 10px 0 0;
+}
 
-/* Beside the page: placed by SystemCheats.js in the room right of the page, from the top bar's line down, so it stands
-   above the page's own box; only its rows scroll. */
-.viewport .system-cheats.is-side {
+/* Beside the page: placed by SystemCheats.js in the room right of the page; only its rows scroll. */
+.system-cheats.is-side {
     position: fixed;
-    top: var(--cheats-top, 0);
+    top: calc(var(--cheats-top, 0px) + 15px);
     left: var(--cheats-left, 0);
+    display: flex;
+    flex-direction: column;
     width: var(--cheats-width, 20rem);
-    max-height: calc(100vh - var(--cheats-top, 0px) - 24px);
+    max-height: calc(100vh - var(--cheats-top, 0px) - 15px);
 }
-.viewport .system-cheats.is-side {
+.system-cheats.is-side .account-section {
     display: flex;
-    flex-direction: column;
-}
-.viewport .system-cheats.is-side .account-section {
-    display: flex;
-    flex-direction: column;
     flex: 0 1 auto;
+    flex-direction: column;
     min-height: 0;
 }
-.viewport .system-cheats.is-side .system-cheats__rows {
+.system-cheats.is-side .system-cheats__rows {
     min-height: 0;
+    padding-bottom: 24px;
     overflow-y: auto;
 }
 
-/* Each row: its short label leads; the command it runs sits under it, small and grey in the code font, the voice the
-   search gives commands (Lumi's pick, 2026-11-27: the one place besides commands typed that isn't Fira Sans). */
-.viewport .system-cheats__row .account-row__titles .account-row__name,
-.viewport .settings-row .account-row__titles .account-row__name {
-    margin-top: 3px;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 400;
-    letter-spacing: 0;
-    color: var(--c-text-muted);
+/* The words take the line, the controls keep their own room at its end; what a row opens goes under both. */
+.account-row.system-cheats__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 14px;
+    min-height: 60px;
 }
-.viewport .system-cheats__titles {
+.system-cheats__row > .account-row__info {
+    flex: 1 1 0;
+}
+.system-cheats__row > .account-row__controls {
+    margin-left: auto;
+}
+.system-cheats__titles {
     display: flex;
     flex-direction: column;
     min-width: 0;
 }
+.system-cheats__row.is-open {
+    background: rgba(255, 255, 255, 0.045);
+}
 /* What a run said, on its own line under the command, so a reason reads in full at 400 px. */
-.viewport .system-cheats__said.said--empty {
+.system-cheats__said {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+}
+.system-cheats__said.said--empty {
     display: none;
 }
-.viewport .system-cheats__said {
-    margin-top: 4px;
-    font: 500 var(--size-index) var(--font-display);
-    letter-spacing: 0;
-    line-height: 1.25;
-}
-.viewport .system-cheats__said .said__text {
+.system-cheats__said .said__text {
     white-space: normal;
     overflow-wrap: anywhere;
 }
 
 /* The controls: a field first when the cheat takes a value, then the switch, or Run. */
-.viewport .system-cheats__controls {
+.system-cheats__controls {
     display: flex;
     align-items: center;
     gap: 6px;
 }
-.viewport .system-cheats .value-fields__choice,
-.viewport .system-cheats .value-fields__amount,
-.viewport .system-cheats__value {
+/* The switch says on or off by itself; only a failure gets words. */
+.system-cheats__row .state-switch:not(.is-failed) .state-switch__words {
+    display: none;
+}
+.system-cheats__row .value-fields input,
+.system-cheats__value {
     flex: none;
     width: 7rem;
-    height: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-sm);
-    background: var(--c-tray);
-    color: var(--c-text-main);
-    font: 500 var(--size-small) var(--font-display);
+    height: 36px;
+    padding: 0 12px;
 }
-.viewport .system-cheats .value-fields input::placeholder,
-.viewport .system-cheats__value::placeholder {
+.system-cheats__row .value-fields input::placeholder,
+.system-cheats__value::placeholder {
     color: var(--c-text-muted);
 }
-.viewport .system-cheats .value-fields input:focus-visible,
-.viewport .system-cheats__value:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: 1px;
-}
-
-.viewport .system-cheats__run {
+.system-cheats__run {
     min-width: 3.5rem;
 }
-
-/* Rows: the cheat's words take the line; the switch keeps its own room at the end. */
-.viewport .system-cheats .account-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 7px var(--row-end, 12px) 7px 16px;
-    border-left-width: 0;
-    border-right-width: 0;
-    border-radius: 0;
-    background: transparent;
-}
-.viewport .system-cheats .account-section__header + .account-row,
-.viewport .system-cheats .system-cheats__rows > .account-row:first-child {
-    border-radius: 0;
-}
-.viewport .system-cheats .account-row__info {
+/* A list command's row: its value takes the room, the amount a number's width. */
+.system-cheats__row--value .system-cheats__controls,
+.system-cheats__row--value .value-fields {
     flex: 1;
     min-width: 0;
 }
-.viewport .system-cheats .account-row__controls {
-    flex: none;
-    margin-left: auto;
-}
-.viewport .system-cheats .account-row__titles {
+.system-cheats__row .value-fields .value-fields__choice {
+    flex: 1;
     min-width: 0;
 }
-.viewport .system-cheats .account-row__bonus {
-    overflow-wrap: anywhere;
+.system-cheats__row .value-fields .value-fields__amount {
+    width: 5rem;
 }
-.viewport .system-cheats .row-opener::after {
-    margin-right: 4px;
+/* Where there is no room beside the words, its fields go under them. */
+.system-cheats .system-cheats__row--field > .account-row__info,
+.system-cheats .system-cheats__row--value > .account-row__info {
+    flex-basis: 100%;
+}
+.system-cheats .system-cheats__row--field > .account-row__controls,
+.system-cheats .system-cheats__row--value > .account-row__controls {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin: 8px 0 2px;
 }
 
-/*
- * A cheat's settings open under it on the page's ground, across the panel's whole width and padded like the cheat
- * rows, so a setting's switch or field ends on the same line as the switches above. The name takes what's left.
- */
-.viewport .system-cheats .account-row > .row-detail {
-    flex-basis: calc(100% + 16px + var(--row-end, 12px));
-    margin: 4px calc(0px - var(--row-end, 12px)) -7px -16px;
-    padding: 2px 0;
-    border-top: 1px solid var(--c-hairline);
-    border-radius: 0;
-    background: var(--c-tray);
+/* A cheat's settings open under it, each ending on the same line as the switches above. */
+.system-cheats__row > .row-detail {
+    order: 5;
+    flex: 1 0 100%;
+    margin: 8px 0 2px;
 }
-.viewport .system-cheats .system-cheats__row.is-open {
-    flex-wrap: wrap;
-}
-.viewport .system-cheats .row-detail > .account-row {
+.row-detail > .account-row.system-cheats__setting {
+    display: flex;
     min-height: 44px;
-    padding: 4px var(--row-end, 12px) 4px 16px;
-    border: 0;
+    padding: 4px 0;
 }
-.viewport .system-cheats .row-detail > .account-row + .account-row {
-    border-top: 1px solid var(--c-hairline);
+.system-cheats__setting > .account-row__info {
+    flex: 1;
 }
-.viewport .system-cheats .system-cheats__setting .account-row__name {
+.system-cheats__setting .account-row__name {
     font-size: 0.875rem;
+    font-weight: 450;
+    letter-spacing: 0;
     color: var(--c-text-body);
 }
-/* A setting's fixed sign ("÷", "×", "=") is part of its value, not a box: the value's size, muted, right against the
-   number ("÷ 4"). */
-.viewport .system-cheats .system-cheats__setting > .account-row__badge {
-    flex: none;
-    align-self: center;
-    min-width: 0;
-    margin: 0 -2px 0 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
+/* A setting's fixed sign ("÷", "×", "=") is part of its value: the value's size, muted, right against the number. */
+.system-cheats__setting > .account-row__badge {
+    margin-right: -10px;
     font-size: var(--size-value);
-    font-weight: 500;
     line-height: 1;
-    color: var(--c-text-muted);
 }
-.viewport .system-cheats .system-cheats__setting > .account-row__controls {
+.system-cheats__setting > .account-row__controls {
     position: relative;
-    flex: none;
-    flex-wrap: nowrap;
 }
-/* The panel's field: room for a setting's few digits and its − / +, so the names keep the width. Its number sits in
-   the middle of its line, as on the pages' rows (Lumi); the sign stays right before the line. */
-.viewport .system-cheats .system-cheats__setting .number-input-wrapper:not(.number-input-wrapper--capped) {
-    flex: none;
+.system-cheats__setting .number-input-wrapper:not(.number-input-wrapper--capped) {
     width: 6.5rem;
-    max-width: none;
-}
-.viewport.viewport .system-cheats .system-cheats__setting .account-row__controls .number-input-wrapper input {
-    padding-left: 6px;
-    text-align: center;
-}
-@media (hover: hover) {
-    .viewport .system-cheats .system-cheats__setting:not(:hover):not(:focus-within) .number-input-wrapper::after {
-        left: 6px;
-    }
 }
 /* The ✓ and Undo take the sign's place (the sign steps aside while they show), on the line, at every width. */
-.viewport .system-cheats .system-cheats__setting .save-state {
+.system-cheats__setting .save-state {
     position: absolute;
     top: 50%;
     right: calc(100% + 6px);
     transform: translateY(-50%);
 }
-/* The ✓ lies on the settings' ground, so its fill covers the sign under it instead of crossing it. */
-.viewport .system-cheats .row-detail .system-cheats__setting .save-state--success {
-    --save-state-bg: var(--c-tray);
-    height: 20px;
-    background: var(--save-state-bg);
-}
 
-/* Folded: one line under the title, the group's surface, that opens the rows in place. */
-.viewport .system-cheats.is-folded {
+/* Folded: one line under the title that opens the rows in place. */
+.system-cheats.is-folded {
     max-width: var(--page-measure);
     margin: 0 0 14px;
 }
-.viewport .system-cheats__toggle.account-section__header {
-    width: 100%;
-    min-height: 44px;
-    padding: 0 16px;
+.system-cheats__toggle.account-section__header {
     align-items: center;
-    border-radius: inherit;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 var(--row-pad);
+    border-radius: 14px;
+    background: var(--c-white-05);
 }
-.viewport .system-cheats__toggle:hover {
-    background: var(--c-white-03);
+.system-cheats__toggle:hover {
+    background: var(--c-here);
 }
 /* The count keeps to the end, the arrow right after it. */
-.viewport .system-cheats__toggle::after {
+.system-cheats__toggle::after {
     margin-left: 14px;
 }
 /* Opened, the rows keep to half the window and scroll, so the page's own list still shows under them. */
-.viewport .system-cheats.is-folded .system-cheats__rows {
+.system-cheats.is-folded .system-cheats__rows {
     max-height: 50vh;
+    padding: 6px 0;
     overflow-y: auto;
-}
-.viewport .system-cheats.is-folded.is-open .system-cheats__toggle {
-    border-bottom: 1px solid var(--c-border);
-    border-radius: 0;
 }
 
 /* A cheat whose settings the panel can't edit (lists, words, formulas) sends you to them on the Config page. */
-.viewport .system-cheats__more {
+.system-cheats__more {
     display: flex;
     align-items: center;
     gap: 6px;
     width: 100%;
-    min-height: 40px;
-    padding: 0 12px 0 16px;
+    min-height: 44px;
+    padding: 0 var(--row-pad);
     border: 0;
-    border-top: 1px solid var(--c-hairline);
+    border-radius: 14px;
     background: transparent;
     color: var(--c-text-muted);
-    font: 500 var(--size-small) var(--font-display);
+    font-size: 0.875rem;
     text-align: left;
-    cursor: pointer;
 }
-.viewport .system-cheats__more:first-child {
-    border-top: 0;
+.row-detail > .system-cheats__more {
+    padding: 0;
 }
-.viewport .system-cheats__more:hover {
+.system-cheats__more:hover {
     color: var(--c-text-main);
 }
-.viewport .system-cheats__more:focus-visible {
+.system-cheats__more:focus-visible {
     outline: 2px solid var(--c-accent);
     outline-offset: -2px;
 }
 
 /* The config didn't load: one line at the top of the rows, in the failure colour, with Try again. */
-.viewport .system-cheats__failed {
+.system-cheats__failed {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 8px 12px 8px 16px;
-    border-bottom: 1px solid var(--c-hairline);
+    padding: 8px var(--row-pad);
     color: var(--c-danger);
-    font-size: var(--size-small);
-}
-.viewport .system-cheats__failed[hidden] {
-    display: none;
-}
-
-/* A list command's row: its fields and Run take a line under its words; the value takes the room, the amount a
-   number's width. */
-.viewport .system-cheats .system-cheats__row--value {
-    flex-wrap: wrap;
-    row-gap: 8px;
-}
-.viewport .system-cheats .system-cheats__row--value > .account-row__controls {
-    flex: 1 1 100%;
-    margin-left: 0;
-}
-.viewport .system-cheats .system-cheats__row--value .system-cheats__controls,
-.viewport .system-cheats .system-cheats__row--value .value-fields {
-    flex: 1;
-    min-width: 0;
-}
-.viewport .system-cheats .value-fields__choice {
-    flex: 1;
-    min-width: 0;
-}
-.viewport .system-cheats .value-fields__amount {
-    width: 5rem;
+    font-size: 0.875rem;
 }
 
 /*
- * The pin on every cheat row (a page's panel, the Cheats area): keeps the cheat in Home's Pinned list. Bare until pointed
- * at, in its own room before the controls so nothing moves when it shows; it shows while the row is pointed at or it has
- * keyboard focus, and stays, lavender and filled, once pinned.
+ * The pin on every cheat row: keeps the cheat in Home's Pinned list. Bare until pointed at, in its own room before the
+ * controls so nothing moves when it shows; it shows while the row is pointed at or it has keyboard focus, and stays,
+ * lavender and filled, once pinned.
  */
-.viewport .cheat-pin {
+.cheat-pin {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -354,43 +248,42 @@
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: var(--c-text-faint);
-    cursor: pointer;
+    color: var(--c-text-muted);
     opacity: 0;
     transition:
         opacity var(--dur-hover) var(--ease-soft),
         color var(--dur-hover) var(--ease-soft),
         background-color var(--dur-hover) var(--ease-soft);
 }
-.viewport .cheat-pin svg {
+.cheat-pin svg {
     width: 17px;
     height: 17px;
 }
-.viewport .system-cheats__row:hover .cheat-pin,
-.viewport .cheat-pin:focus-visible,
-.viewport .cheat-pin.is-pinned {
+.system-cheats__row:hover .cheat-pin,
+.cheat-pin:focus-visible,
+.cheat-pin.is-pinned {
     opacity: 1;
 }
-.viewport .cheat-pin:hover {
+.cheat-pin:hover {
     background: var(--c-panel-dim);
     color: var(--c-text-main);
 }
-.viewport .cheat-pin.is-pinned {
+.cheat-pin.is-pinned {
     color: var(--c-accent);
 }
-.viewport .cheat-pin.is-pinned .icon-pin__body {
+.cheat-pin.is-pinned .icon-pin__body {
     fill: currentColor;
 }
-.viewport .cheat-pin:active {
+.cheat-pin:active {
     transform: scale(0.92);
 }
-.viewport .cheat-pin:focus-visible {
+.cheat-pin:focus-visible {
     outline: 2px solid var(--c-accent);
     outline-offset: 1px;
 }
 /* No pointer to point with: every pin shows, quieter. */
 @media (hover: none) {
-    .viewport .cheat-pin {
+    .cheat-pin {
         opacity: 0.7;
     }
 }

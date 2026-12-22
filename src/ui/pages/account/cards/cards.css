@@ -13,7 +13,6 @@
 
 .viewport .card-tier__label {
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 
@@ -31,13 +30,15 @@
     }
 }
 
-/* On a phone the amount and the tier share the line under the name: the amount takes what the tier leaves. */
-@media (max-width: 760px) {
+/* On a tablet window the amount and the tier share the line under the name: the amount takes what the tier leaves. */
+@media (min-width: 601px) and (max-width: 760px) and (hover: hover) {
     .viewport .card-row .account-row__controls .number-input-wrapper {
         flex: 1 1 auto;
         min-width: 6rem;
     }
+}
 
+@media (max-width: 760px) {
     .viewport .card-tier {
         width: auto;
     }
@@ -61,10 +62,6 @@
     height: 56px;
     /* Into the row's padding, so a row grows by less than the picture. */
     margin-block: -4px;
-}
-
-.card-picture[hidden] {
-    display: none;
 }
 
 .card-picture__art {

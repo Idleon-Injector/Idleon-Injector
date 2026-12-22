@@ -1,9 +1,9 @@
 /*
- * History › Changes (#31): one line per action in the shared list panel, newest first, like Save copies' timeline. The
+ * History › Changes (#31): one line per action in the shared list, newest first, like Save copies' timeline. The
  * line reads its time, what it was (the page under it), the one value's change when it saved one, then Undo or Undo all;
  * it opens its values, old → new, in place under it.
  */
-/* The page scrolls: its panel stands at its full height (flex: none below), so a long session's lines and copies, past
+/* The page scrolls: its list stands at its full height (flex: none below), so a long session's lines and copies, past
    the window's foot, are reached by scrolling the page. */
 .history-pane {
     display: flex;
@@ -11,7 +11,7 @@
     gap: 12px;
     overflow-y: auto;
 }
-/* The panel's list has no scroll of its own here, so the wheel over it scrolls the page (a list box that keeps its
+/* The list has no scroll of its own here, so the wheel over it scrolls the page (a list box that keeps its
    overscroll to itself would swallow the wheel, Chromium 87 included). */
 .history-pane .tabbed-list__body {
     overflow: visible;
@@ -27,12 +27,12 @@
 .history-panel {
     flex: none;
 }
-.history-panel[hidden] {
-    display: none;
+.history-pane .tabbed-list > .tabbed-list__body {
+    padding-bottom: 10px;
 }
 
 /* A line: its opener, then Undo at the end. */
-.viewport .tabbed-list .change-group {
+.change-group {
     grid-template-columns: minmax(0, 1fr) auto;
 }
 .change-group .change-group__head {
@@ -46,7 +46,6 @@
     flex: none;
     width: 4.25rem;
     font-size: var(--size-small);
-    font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--c-text-muted);
 }
@@ -63,7 +62,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.viewport .change-group__where {
+.change-group__where {
     font-variant-numeric: tabular-nums;
 }
 
@@ -84,7 +83,7 @@
     color: var(--c-text-muted);
 }
 .change-group__after {
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-main);
 }
 .change-entry__arrow {
@@ -93,7 +92,7 @@
 }
 
 /* Undo keeps one place at the line's end; what the last undo said sits before it. */
-.viewport .change-group .account-row__controls {
+.change-group .account-row__controls {
     justify-content: flex-end;
     min-width: 6.5rem;
 }
@@ -103,7 +102,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--size-small);
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 .change-group__reason:empty {
@@ -116,9 +114,6 @@
 .change-group__button {
     gap: 6px;
 }
-.change-group__button[hidden] {
-    display: none;
-}
 .change-group.is-undone {
     animation: confirm-wash 800ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -130,11 +125,11 @@
     opacity: 0.55;
 }
 
-/* The values, opened under the line on the tray's ground: where each sits, old → new, and whose. */
+/* The values, opened under the line: where each sits, old → new, and whose. */
 .change-group__entries {
     display: flex;
     flex-direction: column;
-    padding: 8px 14px 10px;
+    padding: 4px var(--row-pad) 10px;
 }
 .change-entry {
     display: grid;
@@ -158,7 +153,7 @@
     color: var(--c-text-muted);
 }
 .change-entry__after {
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-main);
 }
 .change-entry__who {
@@ -174,7 +169,6 @@
     text-decoration-color: var(--c-text-faint);
 }
 .change-entry.is-undone-entry .change-entry__after {
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 
@@ -201,7 +195,7 @@
     padding: 4px 0;
     color: var(--c-text-muted);
     font-size: var(--size-small);
-    font-weight: 600;
+    font-weight: 550;
     list-style: none;
     cursor: pointer;
     transition: color 150ms var(--ease-soft);
@@ -227,7 +221,7 @@
 }
 
 /*
- * History › Save copies (#32): a timeline in the shared list panel. Each copy is one line: its time, then what changed
+ * History › Save copies (#32): a timeline in the shared list. Each copy is one line: its time, then what changed
  * since the copy before it (the line a player scans), then how long ago or what a restore's copy is. Days fold, today
  * open; other characters' copies wait in one folded group at the end. A copy opens in place, like a row that holds a
  * list: one line per save key with its Restore, the game's own progress in one closed line, Restore all at the foot.
@@ -235,25 +229,19 @@
 .save-copies__panel {
     flex: none;
 }
-.save-copies__panel[hidden],
-.save-copies__rows[hidden],
-.save-key__under[hidden],
-.save-copy__bar[hidden] {
-    display: none;
-}
 
-/* A day: the panel's quiet group line, pressed to fold; its arrow sits where the copies' arrows do. */
-.viewport .tabbed-list .save-copies__day-toggle {
+/* A day: the list's group line, pressed to fold; its arrow sits where the copies' arrows do. */
+.save-copies__day-toggle {
     display: flex;
     align-items: center;
     width: 100%;
-    padding: 16px 16px 8px;
+    padding: 16px var(--row-pad) 8px;
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
 }
-.viewport .tabbed-list .save-copies__day-toggle[aria-expanded="false"] {
+.save-copies__day-toggle[aria-expanded="false"] {
     padding-bottom: 16px;
 }
 .save-copies__day-toggle::after {
@@ -287,7 +275,7 @@
 }
 
 /* A copy: time, what changed, when. The line has no controls, so its opener takes the whole row. */
-.viewport .tabbed-list .save-copy {
+.save-copy {
     grid-template-columns: minmax(0, 1fr);
 }
 .save-copy .save-copy__head {
@@ -308,7 +296,6 @@
     flex: none;
     width: 3.25rem;
     font-size: var(--size-name);
-    font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--c-text-muted);
 }
@@ -318,18 +305,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--size-name);
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-body);
 }
 .save-copy__what.is-quiet,
 .save-copy.is-other .save-copy__what {
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 .save-copy__when {
     flex: none;
     font-size: var(--size-small);
-    font-weight: 500;
     color: var(--c-text-faint);
 }
 .save-copy__when.is-label {
@@ -340,28 +325,23 @@
     color: var(--c-text-body);
 }
 
-/* The opened copy, on the page's own ground under its line: a line per key, then the foot. Restore keeps one column,
+/* The opened copy, under its line: a line per key, then the foot. Restore keeps one column,
    so every line's arrow sits in one place, with or without a button. */
-.viewport .tabbed-list .save-copy > .save-copy__open {
+.save-copy > .save-copy__open {
     margin-bottom: 2px;
 }
-.viewport .tabbed-list .save-copy__keys > .account-row,
-.viewport .tabbed-list .save-copy__itself > .account-row {
+.save-copy__keys > .account-row,
+.save-copy__itself > .account-row {
     grid-template-columns: minmax(0, 1fr) 5.5rem;
     min-height: 50px;
-    border-width: 0;
     border-radius: 0;
     background: transparent;
 }
-.viewport .tabbed-list .save-copy__keys > .account-row + .account-row,
-.viewport .tabbed-list .save-copy__itself > .account-row + .account-row {
-    border-top: 1px solid var(--c-hairline);
-}
-.viewport .tabbed-list .save-copy__keys > .account-row:hover,
-.viewport .tabbed-list .save-copy__itself > .account-row:hover {
+.save-copy__keys > .account-row:hover,
+.save-copy__itself > .account-row:hover {
     background: transparent;
 }
-.viewport .tabbed-list .save-copy__itself > .account-row {
+.save-copy__itself > .account-row {
     padding-right: 0;
 }
 .save-key__toggle:hover .save-key__name {
@@ -369,16 +349,14 @@
 }
 .save-key.is-itself .save-key__name,
 .save-key.is-kept .save-key__name {
-    font-weight: 500;
     color: var(--c-text-muted);
 }
-.viewport .save-key .account-row__controls {
+.save-key .account-row__controls {
     justify-content: flex-end;
 }
 .save-key__kept {
     padding: 0 13px;
     font-size: 0.875rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 .save-key__under {
@@ -412,7 +390,7 @@
 }
 .save-value__copy {
     text-align: right;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-main);
 }
 .save-value__now {
@@ -421,7 +399,6 @@
     color: var(--c-text-muted);
 }
 .save-value.is-kept .save-value__copy {
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 .save-value__kept {
@@ -440,7 +417,7 @@
     color: var(--c-text-muted);
     font: inherit;
     font-size: var(--size-small);
-    font-weight: 600;
+    font-weight: 550;
     cursor: pointer;
 }
 .save-values__more:hover {
@@ -459,8 +436,7 @@
     flex-wrap: wrap;
     gap: 8px 16px;
     align-items: center;
-    padding: 10px 16px 12px;
-    border-top: 1px solid var(--c-hairline);
+    padding: 10px var(--row-pad) 12px;
 }
 .save-copy__status {
     flex: 1 1 14rem;
@@ -474,7 +450,7 @@
     margin-left: auto;
 }
 .save-copy__note {
-    padding: 14px 16px;
+    padding: 14px var(--row-pad);
     font-size: 0.875rem;
     color: var(--c-text-muted);
 }
@@ -551,7 +527,7 @@
         grid-row: 1 / span 3;
     }
     /* What the last undo said goes under Undo, so the line keeps its name. */
-    .viewport .change-group .account-row__controls {
+    .change-group .account-row__controls {
         flex-wrap: wrap;
         row-gap: 4px;
         max-width: 9rem;

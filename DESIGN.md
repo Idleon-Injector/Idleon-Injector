@@ -1,15 +1,41 @@
 # Design direction
 
-The look the WebUI is heading for, agreed with the maintainer. So far it covers buttons and icons, decided on 2026-11-20
-over four rounds of a concept board and built across the whole menu, and the page layout (#26), chosen the same day from
-a live concept, and colour ("Dusk", picked from three concepts, then "Ink" from concept finish-2 on 2026-11-21). Tabs
-got their pass on Stamps on 2026-11-21 (Lists with tabs, at the end), and the menu became one sidebar list that drills
-down; tags wait for a later pass.
+The look of the WebUI, agreed with Lumi. "The 3.1 look" below is the newest layer (decided 2026-12-22 on a clickable
+preview): where an older section says box, edge, pill, tray ground or Fira Sans, it wins. The sections after it say how
+each kind of page is built, and still stand.
 
 ## What it should feel like
 
 Very simple, but refined, and never cheap. Cheap means glow, gradients, heavy fills and borders, mixed icon styles, and
 shouting text. Lumify's buttons are the nearest reference, made quieter.
+
+## The 3.1 look (decided 2026-12-22)
+
+A black page with almost nothing drawn on it: words, numbers and the game's own pictures. What can be pressed shows itself
+when the pointer or the keyboard is on its row.
+
+- **No boxes.** A list, a panel, a tray and a table's head have no ground, edge or line of their own; room and type part
+  them. Only what floats over the page (a pick's list, the search's results, a dialog, the hover label) is a surface:
+  `--c-panel`, solid.
+- **Quiet until touched.** At rest a row is its name and its value. Max, Reset, − and + come up on hover or keyboard focus
+  in room that is always kept, so nothing moves. The row under the pointer gets a faint fill.
+- **On a touch screen** there is no hover: they wait behind the row's "…" (`RowMore`), which gives the field its − and +
+  and opens the other buttons on a second line. The field itself can be typed in without it.
+- **Tabs are words.** The open one is white, the others muted; on a page wider than its tabs they scroll sideways and fade
+  out at the end.
+- **The game's pictures are the signs.** A world is its own portal, Account the white figure, Classes the blue talent
+  books, a page its system's picture (`services/pagePictures.js`: which one, its light, its crop). They stand before the
+  name in the sidebar (28 px) and before the page's title (52 px). They come from the running game, are cut and rimmed once
+  in idle time and kept for the session; until one is there, or without a game, the system's line drawing stands in the
+  same box. No game picture is ever in the repo.
+- **What lies behind the top of a page** (`PageLight.js`): on World 1 to 7 the world's own landscape, darkened behind the
+  title and brighter to the right, gone where the list starts; elsewhere a weak light in the colour of the page's picture.
+  Both only at the top, never behind the list. Small words over a landscape are a shade lighter so they keep 4.5:1.
+- **A weak light, never a glow:** no coloured edges, no shadows on what lies in the page.
+- **Normal letters.** No capitals, no wide spacing, no code font except for a cheat's command and a setting's key. A cheat's
+  command always stands under its name.
+- **Colour means something:** lavender for on and where you are, red and amber for real failures and warnings, a name's own
+  colour (a tier, a liquid). Waiting, connecting and "not there yet" are grey.
 
 ## Page standards
 
@@ -67,85 +93,51 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 
 ## Buttons
 
-There are three kinds of button, all pills (`border-radius: 999px`) set in Fira Sans 600 (`--font-display`). On a page
-(inside `.viewport`) each has a little body, a fill and a faint edge, so it reads as something to press:
+Three kinds, set in Geist 550, corners 11 px, no edge:
 
-| Kind   | At rest                                      | On hover                                      |
-| ------ | -------------------------------------------- | --------------------------------------------- |
-| Main   | dark words on the lavender accent, no edge   | a lighter lavender                            |
-| Quiet  | light words on a dark fill with a faint edge | the fill and edge lighten, the words go white |
-| Danger | the same as quiet                            | the same as quiet; red only in a row (below)  |
-
-The new menu look (#168) gave quiet buttons that body; before it they were plain words with no shape.
+| Kind   | At rest                  | On hover                           |
+| ------ | ------------------------ | ---------------------------------- |
+| Main   | dark words on the accent | a lighter lavender                 |
+| Quiet  | light words on `--c-btn` | `--c-btn-hover`                    |
+| Danger | the same as quiet        | soft red words on a faint red wash |
 
 Which kind a button is:
 
-- **Main is lavender, and rare.** An area has at most one main button, its main action: Save settings, Enable Auto Play,
-  First scan (Next scan once a scan has run), the Accept of a dialog. Most pages have none.
+- **Main is rare.** An area has at most one main button, its main action: Enable Auto Play, First scan (Next scan once a
+  scan has run), the Accept of a dialog. Most pages have none.
 - **Quiet is every other action,** row buttons and bulk ones alike: Max, Max all, Register, Refresh, Undo, Undo all.
 - **Danger is anything that removes or lowers:** Reset, Zero, Clear, Remove, Disable, Lock, Unequip. A button that
   switches between two actions (Enable / Disable) takes the kind of the action it shows.
-- **The − / + beside a value field** are quiet buttons holding the minus and plus icons.
-- **Labels are in normal case,** like "Max all omega" or "Save settings": no `text-transform: uppercase` on a button and no
-  capitals typed into a label. Proper names keep theirs (Auto Play, Pets+).
+- **A list's tools** (Max all, Set all, All to) are plain words over the list, with the quiet fill only when pointed at.
+- **The − / + beside a value field** are quiet buttons holding the minus and plus icons, inside the field.
+- **Labels are in normal case,** like "Max all omega". Proper names keep theirs (Auto Play, Pets+).
 - **A quiet toggle that is on** (Watching, Saved, the Config drawer) keeps its hover fill.
-- **"Click again"** (a risky press asking to be sure) lies over the button as the same pill, in the colours its kind has
-  on hover, and its wash drains away. A list with tabs asks in its tray instead (Lists with tabs, below).
+- **"Click again"** (a risky press asking to be sure) lies over the button in the same shape, in the colours its kind has
+  on hover, and its wash drains away. A list with tabs asks over the list instead (Lists with tabs, below).
 - Tabs, navigation, on/off switches and tiles aren't action buttons. An on/off state is a switch (see Page layout).
-
-Values (on a page):
-
-- **Size:** 36 px high with 18 px side padding and 16 px text; the small size (`.btn-sm`, rows and page headers) is
-  30 px high, 14 px padding and 13 px (`0.8125rem`) text.
-- **Main:** `--c-accent-ink` words on `--c-accent`, a transparent edge. On hover, `--c-accent-hover`.
-- **Quiet and danger:** `--c-text-body` words on `--c-btn`, a 1 px `--c-btn-edge` edge. On hover, white words on
-  `--c-btn-hover` with a `--c-btn-edge-hover` edge.
-- **In a row** (Max, Reset, Relock in `.account-row__controls`): no edge, filled `--c-panel-dim` like the value's well
-  beside them, so a list isn't a column of outlined boxes. Quiet on hover: `--c-well-hover`. Danger on hover:
-  `--c-danger-soft-text` on a faint red wash.
-- **Icon-only buttons** stay bare (no fill, no edge) until pointed at. The − / + beside a value field rest as muted
-  glyphs and take a small round fill on hover.
-- **Disabled:** quiet and danger lose their fill and keep a `--c-hairline` edge; `cursor: not-allowed`.
-- **Focus:** a 2 px accent outline, 2 px out, on keyboard focus only (`:focus-visible`).
-- **Press:** `scale(0.95)`.
-- **Motion:** colours ease over 150 ms and the press over 120 ms, with `--ease-soft`.
-
-Outside a page (the sidebar's Keys, the collapse button) buttons keep the first look: plain muted words, a soft light
-fill on hover, and a 28 px small size.
+- **Icon-only buttons** stay bare until pointed at. **Disabled** ones fade, `cursor: not-allowed`.
+- **Focus:** a 2 px accent outline, 2 px out, on keyboard focus only (`:focus-visible`). **Press:** `scale(0.95)`.
 
 In the code the kinds are `.btn-main`, `.btn-quiet` and `.btn-danger`, with `.btn-sm` and `.btn-icon`, in
-`src/ui/styles/_buttons.css`; an `ActionButton`'s `variant` is `main`, `quiet` or `danger` (or `switch` for an on/off
-switch). Icons are in `src/ui/assets/icons.js`.
+`src/ui/styles/_buttons.css`; an `ActionButton`'s `variant` is `main`, `quiet` or `danger`. Icons are in
+`src/ui/assets/icons.js`.
 
-## Colour: Ink
+## Colour and type
 
-A violet night, chosen on concept finish-2 (2026-11-21). The page is the darkest step and everything a player reads
-rests on a surface one step up, edged by a hairline. Colour stays only where it means something: trouble (failed,
-warning), on/off and where you are (the lavender accent), the world codes, and names that identify a thing (tiers,
-cauldrons, liquids, brews, signs).
-
-- **Surfaces:** page `#08070e`, sidebar `#121120`, a group of rows (and the search, a panel) `#161526`, every other
-  row `#121122`, row hover `#211e38`, a value's well `#211f3a`, edge `#252340`, strong edge `#36325a`, the hairline
-  `#252340`. Set into a panel, a step above the page: the tray, the open tab, a table's head, a board, a picker's list
-  (`#0d0c18`, `--c-tray`).
-- **Depth without lighter fills** (Lumi, 2026-11-27: "nothing ever harder to read than today"): the page sits deep, a
-  panel, the top search bar and the header's tile get one soft drop (`--shadow-panel`), a tool or step picker a faint
-  lit top edge (`--shadow-tool`). No surface a word sits on is made lighter, so no text loses contrast; no glow, no
-  gradients.
-- **Text:** main `#f3f1ff`, row names `#e3e0f6`, muted `#aaa6c8`, faint `#9a96bc` (indices, a field's cap), the
-  sidebar's words `#b4b0d0`. Each meets WCAG AA on every surface it sits on.
-- **Accent:** lavender `#b0a7ff`, for where you are, what is on and the focus ring; a switch that is on is `#7d72ee`.
+- **Ground:** the page, the sidebar and everything on them `#0b0b0c`; what floats over it `#17171a`. Every other surface
+  is white at a few percent over that (a field 7%, a button 7%, a row pointed at 5.5%, where you are 9%), so it works on
+  the page, on a light and on a landscape alike.
+- **Text:** main `#f2f2f4`, row names `#cbcbd1`, muted `#9a9aa3`, faint `#888891` (indices, a field's cap), the sidebar's
+  words `#b4b4bc`. Each meets WCAG AA on every surface it sits on (`scripts/text-contrast.test.mjs`).
+- **Accent:** lavender `#b9afff`, for where you are, what is on and the focus ring; a switch that is on is `#8b7ff5`.
 - **Trouble:** failed `#ff8a80` (soft text `#ff9d94`), warning `#ffc24d`. Saved is a quiet tick in the muted colour.
-- **Type:** Fira Sans for everything a player reads; Rajdhani only where it is a mark (the logo and the codes, W1, HOM).
-  One exception, Lumi's pick (2026-11-27): a cheat's command under its name (`godlike reach`, on the Cheats page and a
-  system's cheats panel) is in the code font (`--font-mono`), small and muted, the voice the search gives commands.
-- **Type steps:** a page title 40px bold and tight (30px on a phone); a group's or panel's name and a tab 15px; a row's
-  bonus 16px semibold, the name under it 13px regular; a value 17px medium in same-width lining digits; labels (a
-  table's column names, the tray's line, the search's group names) 12px semibold, a little spaced.
+- **Type:** Geist (variable, in `src/ui/assets/fonts/geist`, SIL Open Font License) for everything; JetBrains Mono for a
+  cheat's command and a setting's key. Sizes and weights are tokens (`--size-title`, `--size-heading`, `--size-value`,
+  `--size-body`): a page's title large and tight, a group's name a step over the rows, a row's name 15 px, what stands
+  under it 13 px, a value a step larger in same-width digits.
 - **Motion:** a row, tile or entry eases into its hover (180ms); a page fades in when opened, with no slide; both stop
   for a player who asks for less motion.
-- **No decorative tints:** no tinted cards or boxes behind tiers, cauldrons or values; the tier keeps only its word's
-  colour.
+- **No decorative tints** behind tiers, cauldrons or values; the tier keeps only its word's colour.
 
 Write colours as tokens from `src/ui/styles/_variables.css`, in hex or `rgba()`, one set that the WebUI and the game
 share. The Steam client runs Chromium 87, which has no `oklch()` or `color-mix()`.
@@ -218,8 +210,6 @@ Rejected, so the design pass doesn't drift back:
 ## Decided after the board
 
 - **Quiet − / +:** chosen (above).
-- **Rounded value rows:** chosen after comparing the menu with and without them. Value rows have 10 px corners and their
-  fields 9 px, so the pill buttons don't sit in sharp boxes.
 - **Mint saved tick:** not taken. Colours come later, in their own pass.
 
 ## The menu
@@ -233,7 +223,7 @@ game's.
   Automation section, with a small inner tab per clicker.
 - **Automation is its own section** (#249, Lumi's answers on the issue): a sidebar entry of its own between the game's
   places and the injector's, a separator on each side and no colour of its own, so a player who only wants automation
-  never crosses a cheat page. Its code column shows a drawn loop, not "AUT" (Lumi, #255). Picking it opens its list,
+  never crosses a cheat page. Its sign is a drawn loop (Lumi, #255). Picking it opens its list,
   like a world (Lumi, #255); its Overview comes first, whose line is "Does what you'd do by hand, with your own
   resources." (never "safe"). Then the systems by world (Alchemy, Construction, Cooking, Sneaking, Summoning,
   Sushi Station), then Clickers, Masterclasses and Shops. A system's page whose automation moved there keeps one quiet way
@@ -245,14 +235,15 @@ game's.
   cauldron's Pay 2 Win upgrades; Liquids holds the four liquids and their Pay 2 Win upgrades with the Draconic count;
   Vials and player holds the Pay 2 Win upgrades that belong to no cauldron. Each tab's tray has Max all; Liquids
   also has Set all for the liquids' amounts.
-- **Search results** drop over the page like the character picker's names (the panel, its hairline, the menu's
+- **Search results** drop over the page like the character picker's names (the panel, the menu's
   shadow), in quiet groups, pages first: Pages, then Cheats, Settings and Commands in the order their best result
-  ranked. Each result is a name with a small muted line under it, in Fira Sans: a cheat by its command and what it
+  ranked. Each result is a name with a small muted line under it: a cheat by its command and what it
   does, a setting by what it does with its cheat and key under it. Each group's name sits on a band like a table's
   head. The picked row (pointer or arrow keys) takes the sidebar's where-you-are fill and its faint edge; focus stays in
   the field, so no ring.
-- **Where you are in the sidebar** takes the panels' material: its fill, a faint edge and the soft drop (a sub-entry
-  stays plain words). The sidebar is otherwise as it was.
+- **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the pig), as a system's pages do
+  (`groups` in `menuModel.js`). Search and page titles know each by its own name.
+- **Where you are in the sidebar** is a faint fill and white words.
 - **Home is the player's cheats** (Lumi, 2026-12-01; the world cards went, the sidebar lists every world and page):
   two lists side by side at the Cheats area's width, in the pages' frame, stacked (Active first) when each can't keep
   22rem. Each cheat shows once. **Pinned** holds the pinned cheats, on or off, to turn on now and then, and ends with
@@ -271,26 +262,20 @@ game's.
   it shows while the row is pointed at or the pin has keyboard focus, and stays, lavender and filled, once pinned. Pins
   are saved in the config file (`injectorConfig.pinnedCheats`), so the in-game menu and a browser show the same ones. A
   pin that can't be saved goes back and says so on its row.
-- **The icon rail** (the folded sidebar and the narrow overlay) is one column on Home's centre line: 32 px entries 2 px
-  apart, full-width hairlines with 10 px on each side, and at the bottom expand as one more entry under the same
-  hairline. The status shows there only when something is wrong. A world's code rests in a calmer tone of its colour
-  (`--c-world-w1-rest` and on, one lightness and chroma for all seven) and takes its full colour when pointed at or
-  where you are.
-- **The sidebar's last line** (Lumi, 2026-12-02; Support 2026-12-11, #411): the GitHub mark, Discord's mark right
-  beside it, Keys as its key rows alone (the list as its hover label), then **Support**, the line's one word, and the
-  collapse chevron at the right. Each link opens through the injector in the desktop app and says its own failure at
-  the link. The rail keeps Support, as a speech bubble with "Support" as its hover label, over the chevron; the game's
-  narrow menu has no chevron, so Support is always its last entry. Search finds Support too.
+- **The icon rail** (the folded sidebar and a phone) is the same column of pictures without the words, each name its hover
+  label. Nothing is grouped by lines there but Automation.
+- **The sidebar's foot** (Lumi, 2026-12-22): Discord and GitHub by name, like entries, and the fold button (a sidebar
+  drawing) at the end of GitHub's line. Support is an entry of the list, under History. The version stands under the
+  name at the top. A line over the foot says what is wrong ("Not connected to the game", "Hook failed", "Check your
+  save", which opens Support), in the rail as a dot, and is not there when nothing is. The keys are on the Support page.
 - **Support** (#411) is a page in the normal frame: "Something broke? lumbot can look at it." and three numbered steps
   (Copy report, the page's one main button; Open Discord to #ask-lumbot; paste in your lumbot thread). The report is
   folded away under one small "See what's in it" line, closed by default, because shown in full it scares a new player.
   Copy report builds a fresh report on each press; it greys while it builds, reads "✓ Copied" in place, and a failed
   copy says "Couldn't copy. Try again." beside it.
-- **Hover labels** only where there are no words: the icon rail's codes and drawings, an icon-only button, the Keys
-  list, and a question or refusal said at the control ("Click again to …"). A small rounded surface one step up, in
+- **Hover labels** only where there are no words: the icon rail's pictures, an icon-only button, and a question or refusal said at the control ("Click again to …"). A small rounded surface one step up, in
   normal case, no edge. A label the pointer gets also shows on keyboard focus.
-- **In the game** the menu opens from a small ink tab hanging from the top of the game, "Cheats" with a chevron down,
-  in the panel's fill and strong edge with the soft drop; pointed at, it takes a quiet button's hover. Close is not on
+- **In the game** the menu opens from a small dark tab hanging from the top of the game, "Cheats" with a chevron down. Close is not on
   the game: it is a quiet button at the end of the search's row (only the cross on a narrow window, its word as the
   hover label), so it never covers the menu.
 
@@ -299,17 +284,15 @@ game's.
 From 1024 px up the page stands still and its list holds the window (`PageFrame.js`, `styles/frame.css`). It works on the
 open page by itself, so no page has code for it. Under 1024 px nothing of it applies.
 
-- **One bar over every view:** the system's tile, the title, its total and its Automation link, the search, then the
-  page's buttons, on one line. Beside the title the search only says "Search". The bar is the top of the list's own
-  panel; the description is one quiet line under it. A total too long for the bar goes down to that line.
+- **One bar over every view:** the system's picture, the title, its total and its Automation link, the search, then the
+  page's buttons, on one line. Beside the title the search only says "Search". The description is one quiet line under it. A total too long for the bar goes down to that line.
 - **The list runs to the window's foot** and is the one thing that scrolls. The wheel moves it from anywhere on the page;
   Page Up, Page Down, Home and End do too, outside a field.
 - **A panel over the list** (an automation's Settings, a Gem shop) is one box with it and scrolls away with it; the
   list's tabs, tools and column names stop at the top, so the list gets the whole height.
 - **The cheats start on the bar's line** beside the page. Where the window can't hold both, they fold to one line under
   the description.
-- **On a wide window** (from about 1840 px) a list's rows run in two columns, read across, the two on a line sharing its
-  shade. A row that opens leaves the one beside it at its own height. A table keeps one.
+- **On a wide window** (from about 1840 px) a list's rows run in two columns, read across. A row that opens leaves the one beside it at its own height. A table keeps one.
 
 ## Page layout
 
@@ -319,9 +302,7 @@ switches, picking the first option each time.
 - **The top:** the title and its description on the left, the page's buttons on the right of the same row. When the
   buttons don't fit beside 26rem of description (12rem on a phone), they move to the line under it, still on the right, so the description
   never becomes a thin column. Search and filters go on the line under the title (`toolbar` on the page wrapper);
-  inner tabs stay above the title. One thin rule runs under the whole top. The system's drawing sits on a 56px tile
-  (44px on a phone) in its world's colour, over a very low wash of that colour; the page's buttons sit on the title's
-  middle.
+  inner tabs stay above the title. The page's buttons sit on the title's middle.
 - **Values show once.** A number lives in its field, and so does its cap: the field reads `2 / 15`, with `/ 15` muted
   and a step smaller after the value. The cap is never part of the typed text; Enter or leaving the field saves only
   the number, and a typed value over the cap is refused beside the field (`max 15`). A row with a cap but no field shows
@@ -333,14 +314,13 @@ switches, picking the first option each time.
   rises as it is levelled, so Stamps shows the level alone, with no note.
 - **A state is a plain word before the field:** Equipped, Locked, Complete, Owned, in normal case, muted, with no box
   and no colour of its own. It steps aside while the row is saving and while Undo shows there.
-- **Sections** are a plain heading in small muted capitals over a thin rule, with the rows straight under it. No box
-  inside the page box. The heading's row can carry the section's own controls (Set all) on the right.
+- **Sections** are a plain heading a step larger than the rows, with the rows straight under it. The heading's row can carry the section's own controls (Set all) on the right.
 - **On/off is one switch** (`StateSwitch`) with the game's own word for the state beside it: Owned / Not owned,
   Unlocked / Locked, On / Off. It saves on flip; the row shows saving and the ✓ like any save, with no Undo (flipping
   again undoes it), and the switch goes back if the game refuses. The words keep one width, so the switches in a list
   line up. A switch is reachable and flips from the keyboard; it has no glow.
-- **In the narrow overlay** a value row keeps its name and state word on the first line and puts the field and its
-  buttons on the line under it.
+- **On a touch screen and up to 600 px** a value row shows its name, its field and "…", which opens − and + and the row's
+  buttons on a second line (`has-more`, `RowMore`). What is on stands on that line all the time.
 - **A search with no results** shows the shared empty state (`EmptyState`), and a save's error shows next to its field.
 
 Not switches, on purpose: picks with a limit or an order (the 2× doublers, Organic labels, palette stars, the cape
@@ -348,31 +328,24 @@ vine, prayer slots) keep their buttons. Bundles are switches now, like the rest 
 
 ## Lists with tabs
 
-Decided one point at a time on the Stamps page of concept finish-2 (2026-11-21), in its Ink colours. A system's parts
+Decided one point at a time on the Stamps page of concept finish-2 (2026-11-21). A system's parts
 (Stamps: Combat, Skills, Misc) are tabs on one list, built with `TabbedList` in
 `src/ui/components/views/account/tabShared.js`. This is the baseline: a page uses `TabbedList` and gives it its tabs,
 its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 - **Parts are tabs on the page,** not entries in the sidebar and not one long page of stacked sections. The sidebar
   lists only the page.
-- **The open tab** is a block with 10 px top corners in the colour of what it opens, running straight down into it with
-  curved feet: no pill, no bubble, no coloured line. Its word is lavender and semibold (where you are); the other tabs
-  are plain muted words, 15 px. The open tab and the tray share one ground, so they read as one shape. The first tab stands flush on the tray's left edge. On a phone the tabs share the row in a step
-  smaller type (14 px), so five short names fit without scrolling sideways.
-- **Switching** glides the block to the new tab and lets the new list fade in with a small rise; both are off when the
+- **The open tab** is its word in white; the others are muted (The 3.1 look).
+- **Switching** lets the new list fade in, not when the
   player asks for less motion. A page comes back on the tab it was left on; a newly opened tab starts at its top. Left,
   Right, Home and End move between the tabs, and Tab goes from the open tab into its list.
 - **Only the list scrolls,** inside its panel, with a slim bar inside the panel's edge. The title, the tabs and the
   tools stay where they are. Under 1024 px a window too short for the panel scrolls the page instead, so nothing is
   cut off.
-- **Tools for the open tab** (Set all, Exalt all) sit in a tray under the tabs: a toolbar set into the panel (the
-  tray's ground, a step above the page), joined to the open tab. Its first line is a label strip, small spaced words
-  over a hairline, saying what the tools act on: "All 30 combat stamps". While
-  the top bar searches the page, the tools act only on the rows it shows, and the line says so: "3 matching combat
-  stamps" (a page keeps each entry's row and asks `shownBySearch(row)`; `isSearching()` picks the words). Each
-  tool is one segmented shape with 10 px corners and a faint lit top edge, its parts cut apart by the tray's own
-  ground (a level field with its Set all; Exalt all | Unexalt all), never pills, so tools never look like tabs. A field's label is its placeholder ("Level"), and the field
-  shows no ring or fill while it's typed in.
+- **Tools for the open tab** (Set all, Exalt all) stand over the list, after a small line saying what they act on: "All 30
+  combat stamps". (The code calls this the tray.) While the top bar searches the page, the tools act only on the rows it
+  shows, and the line says so: "3 matching combat stamps" (a page keeps each entry's row and asks `shownBySearch(row)`;
+  `isSearching()` picks the words). A field's label is its placeholder ("Level").
 - **Asking before a risky change** (lowering, taking away) happens in the tray, never with "Click again" or a popup. The
   tray's first line becomes the question ("Lower 30 combat stamps to level 47?") and the tools give way to the answer:
   the change in the soft red ("Lower them", "Unexalt it") and Cancel. Nothing times out. Cancel, Escape or another tab
@@ -391,27 +364,20 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **Undo all** comes up at the free right end of the tray's line, never over a control (`data-undo-at-end`). When the
   tools wrap (a phone) and that line is full, it goes to the end of the tray's first line, then of another line of
   tools; only with no room anywhere does it take its old place.
-- **Rows** are rounded lines inset in the panel, every other one a step deeper, with no hairline between them, so the
-  eye holds a line from the bonus to the row's buttons. The row under the pointer fills and its bonus goes white. The
-  index ("#0") is small and quiet.
-- **Row buttons** (Relock, Max, Reset) are soft filled shapes in the field's colour with no outline, a weight lighter
-  than the bonus; one that lowers or removes turns red only under the pointer. No hover popup explains a button.
+- **Rows** have no ground of their own. The one under the pointer gets a faint fill and its buttons. No hover popup explains
+  a button; one that lowers or removes turns red only under the pointer.
 - **A switch shows its word only when on** where the off word would repeat down the list: "Exalted", never "Not
   exalted". The switch keeps its name for screen readers.
 - **Value fields** hold seven digits (9,999,999) at full size; a longer value scrolls inside its field. One width for
   every row keeps the values in one column. On a phone a field shares its line with the switch and grows into what's
   left.
 - **A value you can change reads as a number** (Lumi, 2026-11-27): medium weight, same-width lining digits, in the
-  middle of its field's line, the room before its − / +. At rest a faint line under it says "you can type here"; the
-  box and − / + replace the line when the row is touched, and the number doesn't move. A capped value ("40 / 600")
+  middle of its field. At rest a faint broken line under it says "you can type here"; the field's ground with − and +
+  replaces the line when the row is touched, and the number doesn't move. A capped value ("40 / 600")
   centres with its cap as one unit (`NumberInput` sets `--chars`, the shown text's length). A number you can't change
-  has no line and no box.
+  has no ground.
 - **A cheat's fixed sign** ("÷ 4" on a cheat's setting) is part of its value: the value's size, muted, right against
   the number, no box.
-- **Without tools,** the tab row is the darker ground and the open tab runs down into the rows instead.
-
-For pages that move to this look, it replaces "Click again" (Buttons), sections as headings over a rule, and switch
-words that keep one width (Page layout).
 
 ### Tables (decided on Statues, 2026-11-21)
 
@@ -426,9 +392,9 @@ words that keep one width (Page layout).
   dropdown. The picked step lights; a tier lights in its own colour, because it names a thing.
 - **A switch about one column** sits in that column's head (Statues' Flair unlock).
 - **A table page takes the wider measure** (60rem); a list page stays compact (48rem).
-- **Rows are quiet until touched** (every list and table): at rest a value is a plain number with no box and no − / +,
-  and a step picker shows only its pick (a tier as its coloured word). The row under the pointer, or with focus in it,
-  shows the controls in place; nothing moves. Touch screens always show them. A step picker too wide for a narrow row
+- **Rows are quiet until touched** (every list and table): at rest a table's value has no − / +, and a step picker shows
+  only its pick (a tier as its coloured word). The row under the pointer, or with focus in it, shows the controls in
+  place; nothing moves. A table's row always shows them on a touch screen. A step picker too wide for a narrow row
   (Sigils' six tiers) folds into lines of three, like the tray's tier tool, and always shows, with a mouse too.
 - **Numbers sit in the middle of their column, under a centred name** (Lumi, 2026-11-27). A field's number (with its
   cap, "1 / 4", as one unit) is centred on its line and stays there when the box and − / + show. A read-only number is
@@ -438,7 +404,7 @@ words that keep one width (Page layout).
   name would run into it. Each column says its kind in the code (`columnKind`: a `ValueTableHead` column as a string is
   a field, `{ label, column: "number" | "steps" | "switch" }` otherwise, or a ValueTableRow field with `steps`), so the
   head and the cells agree.
-- **A table's head** is a band in the tray's ground with small spaced labels and a hairline under it.
+- **A table's head** is one quiet line of names; it takes the page's ground only while rows run under it.
 - **One main number a row:** a value that only supports another (Deposited, progress toward the next level) is a step
   smaller and muted.
 - **− and +** are a close pair at the field's end, with room before its edge.
@@ -487,7 +453,7 @@ pieces, and new pages start from them.
   is set apart by how much to care**: Owl is one list in the game's order, with no "permanent" group, no highlighted
   rows and no banner telling players which values to keep.
 - **A page with a few rows in two kinds** (Anvil: Points, Spent on) keeps one `ListPanel` with an `AccountSection` per
-  kind: its name is a quiet line set on the panel, a hairline parts two groups, never a box or big heading.
+  kind: its name over its rows, room between two groups, never a box.
 - **Tools act on the open tab** (Unlock all on World 1's star signs only), and a tool that takes away asks in the tray.
   A whole-account side effect that only fits "everything" goes: Star Signs' Reset clears the tab and recounts the
   star points, and no longer re-locks the unlocked star signs (Lumi's pick).
@@ -509,7 +475,7 @@ pieces, and new pages start from them.
 World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now shared:
 
 - **A row that holds a list opens in place** with the shared `row-opener` (its name, a small chevron, `aria-expanded`)
-  and `row-detail` (the rows it holds, a step in, on the page's ground). Death Note's mobs open their characters' kills.
+  and `row-detail` (the rows it holds, a step in). Death Note's mobs open their characters' kills.
   The top bar's search counts only the outer rows; the rows inside go with the row that holds them.
 - **A table line can carry a state word** before its values (`ValueTableRow`'s `badge`): Refinery's "Polymer".
 - **Something a page either has or hasn't** (a hat on the rack, a set in the Smithy) is one list of all of them, each
@@ -585,8 +551,7 @@ World 5 uses the same pieces; two shared pages moved onto them:
   Black Stars under their heads, so nothing in a line moves with its neighbour's width (Lumi: "it looks off, not
   aligned"). A number beside a control (the Rat King's "3 / 10") keeps one width for the same reason.
 - **Many tabs wrap** (`TabbedList`'s `wrap`, Death Note's eight on a phone): the rows of tabs fill the panel's width. The
-  open tab is joined to what it opens from any row (Lumi, 2026-11-25): on a row above the last, the rows of tabs under it
-  stand on the open tab's own ground, carried on down into the tray or the list. It is never a bubble.
+  open tab is never a bubble (Lumi, 2026-11-25).
 - **Far more parts than tabs hold** (Caverns' 18) are one pick instead (`TabbedList`'s `pick`): "Cavern [The Well]",
   the caverns opening over the page like a character's names. While the top bar searches the page, each cavern in the
   list and the pick itself say how many of its rows match ("Fountain · 12 matching").
@@ -641,8 +606,8 @@ The masterclasses use the World 6 pieces and the Page standards; one page builde
 
 Every cheat that isn't on a system's page, in the same pieces (`views/Cheats.js`).
 
-- **Nine groups, nine tabs in one row** at the table measure (60rem), Dangerous last and in its warning colour. They share
-  the row, so a search's counts still fit on it; on a narrow window they wrap.
+- **Nine groups, nine tabs in one row** at the table measure (60rem), Dangerous last. On a wide window the rows run in two
+  columns.
 - **A row is the cheats panel's row** (`CheatRow`): the short name, the command small under it, then its field and its
   switch or Run, which end as far from the list's right edge as the names start from its left. Every row is 56 px high.
   A field stands on the row's own line where it fits, under the name on a phone or beside the Config drawer.
@@ -652,10 +617,9 @@ Every cheat that isn't on a system's page, in the same pieces (`views/Cheats.js`
   else before it is sent ("Needs a number", "Not a number.", "0 or more.").
 - **What a press did is said beside the command** (under it on a phone), a switch's failure too, so nothing in the row
   moves.
-- **Dangerous starts with its warning as one plain amber line,** no box. Its commands ask "Click again", and another tab
+- **Dangerous starts with its warning as one plain amber line.** Its commands ask "Click again", and another tab
   drops the question.
 - **No Quick access:** no favorites, no recents, no stars (Lumi). Cheats that are on, pinned or set to start are on Home.
-- **Its drawing** is a game controller.
 
 ### World 7 on the same pieces (decided 2026-11-26)
 

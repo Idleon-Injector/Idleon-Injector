@@ -1,8 +1,7 @@
 /**
- * Value search (views/Search.js): the page top, then one panel at a list page's measure. Its left column is what to
- * search in; its right column the scan, its results and the saved list, each a group of the panel parted by a hairline
- * (Lists with tabs: a group's name on the panel, never a box of its own). The rows are the lists' quiet rows; a path is
- * code, so it keeps the code font, small and muted, and everything a player reads is in Fira Sans.
+ * Value search (views/Search.js): the page top, then two columns: what to search in, and beside it the scan, its results
+ * and the saved list, each a part with its name over it. The rows are the lists' quiet rows; a path is code, so it keeps
+ * the code font, small and muted.
  */
 
 /* Nothing stands beside Value search, so it takes the whole width (PageFrame.js): a path, its value and its buttons share
@@ -18,16 +17,13 @@
     margin-bottom: 14px;
 }
 
-.viewport .search-layout {
+.search-layout {
     display: grid;
     grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+    column-gap: 32px;
     flex: 1 1 auto;
     min-height: 0;
     max-width: var(--page-measure);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-group);
-    background: var(--c-void-soft);
-    box-shadow: var(--shadow-panel);
     overflow: hidden;
 }
 
@@ -37,11 +33,11 @@
     #search-tab.active {
         overflow-y: auto;
     }
-    .viewport .search-layout {
+    .search-layout {
         flex: none;
         height: calc(100vh - 8rem);
     }
-    .viewport .search-right-column {
+    .search-right-column {
         grid-template-rows: auto minmax(0, 1fr) 10rem;
     }
 }
@@ -52,10 +48,6 @@
     min-height: 0;
 }
 
-.search-keys-section {
-    border-right: 1px solid var(--c-border);
-}
-
 .search-right-column {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) minmax(10rem, 0.75fr);
@@ -63,26 +55,20 @@
     min-height: 0;
 }
 
-.search-results-section,
-.saved-results-section {
-    border-top: 1px solid var(--c-border);
-}
-
-/* A group's head: its name in white at the tabs' size, a quiet count after it, its buttons at the right end. */
+/* A group's head: its name, a quiet count after it, its buttons at the right end. */
 .search-group__head {
     display: flex;
     flex: none;
     align-items: center;
     gap: 10px;
     min-height: 52px;
-    box-sizing: border-box;
-    padding: 10px 12px 10px 16px;
+    padding: 10px var(--row-pad);
 }
 
 .search-group__title {
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: -0.005em;
+    font-size: var(--size-heading);
+    font-weight: 620;
+    letter-spacing: -0.02em;
     color: var(--c-text-main);
 }
 
@@ -104,44 +90,39 @@
     flex: none;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 0 16px 14px;
-    border-bottom: 1px solid var(--c-hairline);
+    padding: 0 var(--row-pad) 10px;
 }
 
 /* Three small tools on one line in the column; All and None keep one width, so Favorites and Clear never move. */
-.viewport .search-keys-tools .btn-sm {
+.search-keys-tools .btn-sm {
     padding: 0 10px;
 }
 
-.viewport .search-keys-tools .btn-sm:first-child {
+.search-keys-tools .btn-sm:first-child {
     min-width: 3.5rem;
 }
 
-/* One 16px inset down the column: the tools, a group's label, the filter and a key's box all start on it. */
+/* One inset down the column: the tools, a group's label, the filter and a key's box all start on it. */
 .keys-content {
     padding: 6px 0 12px;
 }
 
 .keys-group + .keys-group {
     margin-top: 10px;
-    border-top: 1px solid var(--c-hairline);
 }
 
-/* A group's label: small spaced words, like a table's head. */
+/* A group's label: small words, like a table's head. */
 .keys-group-header {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 14px 16px 8px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    padding: 14px var(--row-pad) 8px;
+    font-size: 0.8125rem;
     color: var(--c-text-muted);
 }
 
 .keys-group-count {
     margin-left: auto;
-    font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--c-text-faint);
 }
@@ -150,11 +131,10 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 0 8px;
 }
 
 .keys-loading {
-    padding: 4px 16px 10px;
+    padding: 4px var(--row-pad) 10px;
     font-size: var(--size-small);
     color: var(--c-text-muted);
 }
@@ -166,8 +146,8 @@
     align-items: center;
     gap: 10px;
     min-height: 34px;
-    padding: 0 34px 0 8px;
-    border-radius: 8px;
+    padding: 0 34px 0 var(--row-pad);
+    border-radius: 10px;
     cursor: pointer;
     font-size: 0.875rem;
     color: var(--c-text-muted);
@@ -187,7 +167,7 @@
 }
 
 /* The box is drawn (Chromium 87 has no accent-color): a soft square, lavender with the tick when picked. */
-.viewport .key-checkbox input[type="checkbox"] {
+.key-checkbox input[type="checkbox"] {
     -webkit-appearance: none;
     appearance: none;
     flex: 0 0 16px;
@@ -204,11 +184,11 @@
         border-color 150ms var(--ease-soft);
 }
 
-.viewport .key-checkbox:hover input[type="checkbox"] {
+.key-checkbox:hover input[type="checkbox"] {
     border-color: var(--c-text-faint);
 }
 
-.viewport .key-checkbox input[type="checkbox"]:checked {
+.key-checkbox input[type="checkbox"]:checked {
     border-color: var(--c-accent);
     background: var(--c-accent)
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d0c18' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.6 8.7 15.8Q9.7 16.8 10.6 15.7L18.5 7.4'/%3E%3C/svg%3E")
@@ -223,7 +203,7 @@
     white-space: nowrap;
 }
 
-.viewport .key-favorite-btn {
+.key-favorite-btn {
     position: absolute;
     top: 50%;
     right: 6px;
@@ -255,7 +235,11 @@
     opacity: 1;
 }
 
-.viewport .key-favorite-btn:hover,
+.key-favorite-btn.active .icon-star {
+    fill: currentColor;
+}
+
+.key-favorite-btn:hover,
 .key-favorite-btn.active {
     color: var(--c-accent);
 }
@@ -307,13 +291,12 @@
 }
 
 .keys-filter {
-    padding: 2px 16px 10px;
+    padding: 2px var(--row-pad) 10px;
 }
 
 .keys-footer {
     flex: none;
-    padding: 10px 16px;
-    border-top: 1px solid var(--c-hairline);
+    padding: 10px var(--row-pad);
 }
 
 .selected-count {
@@ -322,7 +305,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* ---- Fields: the top bar's search look, set into the panel on the tray's ground ---- */
+/* ---- Fields ---- */
 .search-field {
     position: relative;
     display: flex;
@@ -340,30 +323,17 @@
     pointer-events: none;
 }
 
-.viewport .search-field input {
+.search-field input {
     height: 36px;
     padding: 0 12px 0 36px;
-    border: 1px solid var(--c-border);
-    border-radius: 10px;
-    background: var(--c-tray);
-    color: var(--c-text-main);
-    font-family: var(--font-display);
-    font-size: 0.9375rem;
-    transition: border-color 150ms var(--ease-soft);
 }
 
-.viewport .search-field--bare input {
+.search-field--bare input {
     padding-left: 12px;
 }
 
-.viewport .search-field input::placeholder {
-    color: var(--c-text-faint);
-}
-
-.viewport .search-field input:hover,
-.viewport .search-field input:focus {
-    border-color: var(--c-border-strong);
-    background: var(--c-tray);
+.search-field input::placeholder {
+    color: var(--c-text-muted);
 }
 
 /* ---- Look for ---- */
@@ -371,16 +341,16 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 0 16px 14px;
+    padding: 0 var(--row-pad) 14px;
 }
 
 /* The two picks share a line; the list a pick opens drops over the panel, under the line. */
-.viewport .scan-type-picker {
+.scan-type-picker {
     max-width: none;
 }
 
 /* Each pick under its name, the two side by side, so a long scan's name still fits. */
-.viewport .scan-type-picker .character-picker__line {
+.scan-type-picker .character-picker__line {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
@@ -393,19 +363,13 @@
     min-width: 0;
 }
 
-.viewport .scan-type-group .character-picker__label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-}
-
-.viewport .scan-type-pick {
+.scan-type-pick {
     width: 100%;
     justify-content: space-between;
 }
 
 /* A scan's name may take two lines in a narrow list, rather than be cut. */
-.viewport .scan-type-picker .pick-in-place__option {
+.scan-type-picker .pick-in-place__option {
     min-height: 40px;
     white-space: normal;
     line-height: 1.2;
@@ -430,10 +394,6 @@
     flex: 1 1 auto;
     align-items: center;
     height: 36px;
-    box-sizing: border-box;
-    padding: 0 14px;
-    border-radius: 10px;
-    background: var(--c-tray);
     color: var(--c-text-muted);
     font-size: 0.875rem;
 }
@@ -475,14 +435,10 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 12px 8px 12px;
+    padding: 0 var(--row-pad) 8px;
 }
 
-.list-filter-row[hidden] {
-    display: none;
-}
-
-.viewport .list-filter-row .search-field input {
+.list-filter-row .search-field input {
     height: 32px;
     font-size: 0.875rem;
 }
@@ -494,8 +450,7 @@
 }
 
 /*
- * A result is one of the lists' rounded lines, inset in the panel, every other one a step deeper; the row under the
- * pointer fills. Its path, then its value in one column, then its buttons, which show under the pointer.
+ * A result is one of the lists' rows; the row under the pointer fills. Its path, then its value in one column, then its buttons, which show under the pointer.
  */
 .search-result-item {
     --actions-w: 10rem;
@@ -504,15 +459,9 @@
     align-items: center;
     gap: 12px;
     min-height: 44px;
-    margin: 0 6px;
-    padding: 0 8px 0 10px;
-    border-radius: 10px;
+    padding: 0 var(--row-pad);
+    border-radius: 14px;
     transition: background-color var(--dur-hover) var(--ease-soft);
-}
-
-.search-result-entry:nth-child(even) > .search-result-item,
-.saved-results-list > .saved-result-item:nth-child(even) {
-    background: var(--c-row-alt);
 }
 
 .search-result-entry > .search-result-item:hover,
@@ -557,28 +506,14 @@
     color: var(--c-text-main);
 }
 
-.result-value.type-null,
-.result-value.type-undefined {
-    color: var(--c-text-muted);
-}
-
-.viewport .result-edit-input {
+.result-edit-input {
     width: 100%;
     height: 30px;
     padding: 0 10px;
-    border: 0;
-    border-radius: 9px;
-    background: var(--c-panel-dim);
-    color: var(--c-text-main);
-    font-family: var(--font-display);
     font-size: 0.9375rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums lining-nums;
     text-align: center;
-}
-
-.viewport .result-edit-input:focus {
-    background: var(--c-well-hover);
 }
 
 /* The buttons keep one width, typing or not, so the value's column stays put. */
@@ -597,22 +532,6 @@
 /* While a value is typed, its ✓ and × stand right after the field. */
 .result-action-group.is-editing {
     margin-right: auto;
-}
-
-/* The row's buttons lift with it, like the shared rows' (_buttons.css). */
-.viewport .search-result-item:hover .account-row__controls > .btn-quiet,
-.viewport .search-result-item:hover .account-row__controls > .btn-danger,
-.viewport .search-result-item:focus-within .account-row__controls > .btn-quiet,
-.viewport .search-result-item:focus-within .account-row__controls > .btn-danger {
-    background: var(--c-well-hover);
-}
-
-.viewport .search-result-item .account-row__controls > .btn-icon {
-    background: transparent;
-}
-
-.viewport .search-result-item .account-row__controls > .btn-icon:hover {
-    background: var(--c-well-hover);
 }
 
 /* Rows are quiet until touched: the buttons show under the pointer or with focus; a toggle that is on stays. */
@@ -657,8 +576,7 @@
     padding: 2px 8px;
     border-radius: 6px;
     background: var(--c-panel-hover);
-    font-family: var(--font-display);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
 }
 
 /* An empty or failed list says so in the room it has, without the page's tall spacing. */
@@ -794,7 +712,7 @@
 
 /* ---- Narrow: the panel's parts go one under the other and the page scrolls; each list keeps room to scroll in. ---- */
 @media (max-width: 760px) {
-    .viewport .search-layout {
+    .search-layout {
         display: flex;
         flex-direction: column;
         flex: none;
@@ -803,8 +721,6 @@
 
     .search-keys-section {
         height: 30rem;
-        border-right: 0;
-        border-bottom: 1px solid var(--c-border);
     }
 
     .search-right-column {

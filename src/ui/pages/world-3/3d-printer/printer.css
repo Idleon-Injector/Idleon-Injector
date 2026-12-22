@@ -10,25 +10,19 @@
 .printer-row__controls .number-input-wrapper {
     width: var(--field-columns-width, 9.5rem);
 }
-.printer-row__controls[hidden] {
-    display: none;
-}
 .printer-row__clear {
     min-width: 4.5rem;
     justify-content: center;
 }
-/* "Locked" stands where the amount and its button would, as wide as them, so the slot's title and its arrow stay in
+/* "Locked" stands where the amount would, its button's room kept after it, so the slot's title and its arrow stay in
    the same place as in every other row. */
 .viewport .printer-row__locked {
     box-sizing: border-box;
     width: calc(var(--field-columns-width, 9.5rem) + 10px + 4.5rem);
-    text-align: right;
+    padding-right: calc(10px + 4.5rem);
+    text-align: center;
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-text-muted);
-}
-.printer-row__locked[hidden] {
-    display: none;
 }
 
 /* On a phone the amount and the button go on the line under the slot's title; the save mark sits at its end. */

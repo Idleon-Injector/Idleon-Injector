@@ -5,42 +5,27 @@
     overflow: hidden;
 }
 
-.content-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.account-item-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.account-item-stack--dense {
-    gap: 5px;
-}
-
 /*
- * The page top (#26): the title and description, the page's buttons on the right of the same row, then the page's
- * search and filters on the line below (.account-page-toolbar). One rule runs under the whole top.
+ * The page top (#26): the page's picture, its title and one quiet line, the page's buttons on the right of the same row,
+ * then the page's own picks on the line below (.account-page-toolbar). On a desktop window the title stands on the top
+ * bar instead (frame.css).
  */
 .account-header {
     display: flex;
-    flex-wrap: wrap;
+    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 18px;
-    border-bottom: 1px solid var(--c-border);
-    flex-shrink: 0;
-    gap: 8px 12px;
+    gap: 14px;
+    box-sizing: border-box;
+    max-width: var(--page-measure);
+    padding: 18px var(--row-pad) 14px;
 }
 
 /* The words keep 26rem before they share their line: when the buttons don't fit beside that, they move to the line
- * under the description (still on the right), so the description never turns into a thin column. */
+   under the description (still on the right), so the description never turns into a thin column. */
 .account-tab-header__main {
-    min-width: 0;
     flex: 1 1 26rem;
+    min-width: 0;
 }
 
 /* The title and a read-only amount beside it ("12 points left"), on one baseline. */
@@ -51,18 +36,52 @@
     gap: 2px 16px;
 }
 
-/* The way to a system's automation page (#249): muted words on the title's line, bare until pointed at (then the
-   quiet button's fill), so it never reads as one of the page's actions. It takes no height of its own, so a title
-   with it sits where one without it does. */
-.automation-link.btn-quiet,
-.viewport .automation-link.btn-quiet {
+/* The page's picture (PagePicture), standing on the page itself: no tile. */
+.account-tab-header__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    color: var(--c-text-body);
+}
+/* No picture (yet): the line icon at the picture's weight. */
+.account-tab-header__icon svg {
+    width: 30px;
+    height: 30px;
+}
+
+.account-tab-header__title {
+    margin: 0;
+    font-size: var(--size-title);
+    font-weight: 620;
+    line-height: 1.08;
+    letter-spacing: -0.034em;
+    color: var(--c-text-main);
+}
+
+.account-tab-header__desc {
+    max-width: 80ch;
+    margin: 6px 0 0;
+    font-size: var(--size-body);
+    line-height: 1.5;
+    color: var(--c-text-muted);
+}
+
+/* The description's More / Less, only where it folds (600px and under, below). */
+.account-tab-header__more {
+    display: none;
+}
+
+/* The way to a system's automation page (#249): muted words on the title's line. It takes no height of its own, so a
+   title with it sits where one without it does. */
+.automation-link.btn-quiet {
     /* Its words, not its hover fill, keep the line's gap, and start the line's left edge when it wraps. */
     margin: -6px 0 -6px -8px;
     padding-inline: 8px;
     gap: 4px;
-    border-color: transparent;
-    background: transparent;
-    color: var(--c-text-muted);
+    color: var(--c-nav-text);
 }
 .automation-link__arrow {
     width: 15px;
@@ -71,37 +90,36 @@
 
 /* A read-only amount still to spend: plain words, the number a step brighter. */
 .amount-left {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
     color: var(--c-text-muted);
     white-space: nowrap;
 }
-
 .amount-left__value {
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-weight: 600;
     color: var(--c-text-main);
 }
-
-/* More spent than owned: the whole amount in the failed red. */
+/* More spent than owned ("−18 points left"): the whole amount in the failed red, trouble's only colour. */
 .amount-left--over,
 .amount-left--over .amount-left__value {
     color: var(--c-danger);
 }
 
+.account-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
 .account-tab-header > .account-header__actions {
     flex: 0 1 auto;
+    justify-content: flex-end;
     min-width: 0;
     margin-left: auto;
-    justify-content: flex-end;
 }
 
 .account-page-top {
     flex-shrink: 0;
-    border-bottom: 1px solid var(--c-border);
-}
-
-.account-page-top > .account-header {
-    border-bottom: 0;
 }
 
 .account-page-toolbar {
@@ -109,70 +127,42 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 20px;
-    padding: 0 18px 12px;
+    box-sizing: border-box;
+    max-width: var(--page-measure);
+    padding: 0 var(--row-pad) 14px;
 }
-
 .account-page-toolbar .search-wrapper {
     flex: 1 1 16rem;
     max-width: 36rem;
 }
 
-.account-page-toolbar .toggle-switch.account-toggle {
-    margin-left: 0;
-}
-
-.account-tab-header__title {
-    margin: 0;
-    font-size: 0.875rem;
-    letter-spacing: 0.06em;
-    color: var(--c-text-main);
-}
-
-.account-tab-header__desc {
-    margin: 2px 0 0;
-    font-size: 0.875rem;
-    color: var(--c-text-muted);
-    max-width: 80ch;
-}
-
-.account-page-nav {
-    gap: 4px;
-    padding: 8px 16px 0;
-    border-bottom: 1px solid var(--c-border);
-    background: var(--c-panel-dim);
-}
-
-.account-page-btn {
-    --tab-nav-padding: 6px 20px;
-    --tab-nav-font-size: 0.875rem;
-    --tab-nav-letter-spacing: 0.05em;
-    --tab-nav-active-color: var(--c-text-main);
-    --tab-nav-active-bg: var(--c-panel-dim);
-    --tab-nav-active-indicator: var(--world-color, var(--c-accent));
-    --tab-nav-active-glow: 0 0 5px var(--world-color, var(--c-accent-glow));
-}
-
 .account-page-pane {
     display: contents;
 }
-
 .account-page-pane--hidden {
     display: none;
 }
 
+/* The list scrolls; its rows keep their full height (a row folded onto two lines at 400px isn't squeezed back). A
+   tabbed panel still shrinks to the room left, so only its rows scroll, under its tabs and tools. */
 .account-list {
     display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 14px;
     flex: 1;
+    flex-direction: column;
+    padding: 4px 0 56px;
     overflow-y: auto;
 }
-
-.scrollable-panel {
-    flex: 1;
-    overflow-y: auto;
-    padding: 14px;
+.account-list > * {
+    flex-shrink: 0;
+    max-width: var(--page-measure);
+}
+.account-list > .tabbed-list {
+    flex-shrink: 1;
+}
+/* The page stops scrolling: the panel fills the height left under the title. A window too short for the panel's
+   least height scrolls the page again, so nothing is ever cut off. */
+.account-list--tabbed {
+    padding: 0;
 }
 
 .is-hidden-until-ready {
@@ -185,32 +175,6 @@
     min-height: 0;
 }
 
-.grid-3col {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-}
-
-.grid-4col {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-}
-
-@media (max-width: 1100px) {
-    .grid-3col,
-    .grid-4col {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 720px) {
-    .grid-3col,
-    .grid-4col {
-        grid-template-columns: 1fr;
-    }
-}
-
 .account-loader {
     display: flex;
     height: 160px;
@@ -218,31 +182,47 @@
     justify-content: center;
 }
 
-/* Sections (#26): a plain heading over a thin rule, the rows straight under it. No box inside the page. */
+/* A part of a page: its name in plain words over its rows, parted from the part above by room alone. */
+.account-item-stack,
 .account-section {
     display: flex;
     flex-direction: column;
-    gap: 8px;
 }
-
 .account-section + .account-section {
-    margin-top: 14px;
+    margin-top: 28px;
 }
-
-/* Side by side in a grid, the grid's gap spaces them; a stacked section's margin would drop all but the first. */
-.grid-3col > .account-section + .account-section,
-.grid-4col > .account-section + .account-section {
-    margin-top: 0;
+/* In a list a part starts under rows, column names or the tools' line: its name brings the room with it. */
+.tabbed-list__body .account-section__header {
+    padding-top: 18px;
 }
-
+.tabbed-list__body .account-section + .account-section {
+    margin-top: 10px;
+}
 .account-section__header {
     display: flex;
-    align-items: center;
-    gap: 6px 10px;
-    min-height: 26px;
-    border-bottom: 1px solid var(--c-border);
-    padding: 0 2px 6px;
     flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 0 var(--row-pad) 10px;
+}
+.account-section__title {
+    margin: 0;
+    font-size: var(--size-heading);
+    font-weight: 620;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    color: var(--c-text-main);
+}
+.account-section__note,
+.account-section__meta {
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.account-section__meta {
+    margin-left: auto;
+}
+.account-section__meta .amount-left {
+    font-size: 0.875rem;
 }
 
 /* A list inside a section sits straight under the heading, not inset as if it were the page's own list. */
@@ -252,126 +232,32 @@
     overflow: visible;
 }
 
-.account-section__title {
-    color: var(--c-text-main);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-}
-
-.account-section__note {
-    color: var(--c-text-dim);
-    font-size: 0.875rem;
-    font-style: italic;
-}
-
-.account-section__meta {
-    margin-left: auto;
-}
-
+/*
+ * A row: what it is on the left, its value on the right, on the page itself with no line and no box. It fills softly
+ * while it is pointed at or used.
+ */
 .account-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: 10px;
-    background: var(--c-panel);
-    border: 1px solid var(--c-border);
-    padding: 7px 12px;
-    transition:
-        border-color 0.2s,
-        background 0.2s;
+    gap: 14px;
+    min-height: 64px;
+    box-sizing: border-box;
+    padding: 9px var(--row-pad);
+    border-radius: 14px;
+    transition: background-color 150ms var(--ease-soft);
 }
-
-.feature-card {
-    background: var(--c-panel);
-    border: 1px solid var(--c-border);
-    transition:
-        border-color 0.2s,
-        background 0.2s;
-    min-width: 0;
-}
-
 .account-row:hover,
-.feature-card:hover {
-    border-color: var(--c-border-strong);
+.account-row:focus-within {
+    background: var(--c-panel-hover);
 }
-
-.feature-card.account-row--success {
-    border-color: var(--c-success) !important;
-    background: var(--c-success-tint) !important;
+/* Colour only for trouble: saved is a quiet tick, failed keeps its red. */
+.account-row--error,
+.account-row--error:hover {
+    background: var(--c-danger-tint);
 }
-
-.feature-card.account-row--error {
-    border-color: var(--c-danger) !important;
-    background: var(--c-danger-tint) !important;
-}
-
-.account-row--success {
-    border-color: var(--c-success) !important;
-    background: var(--c-success-tint) !important;
-    animation: account-row-success-flash 1.2s ease-out;
-}
-
-.account-row--error {
-    border-color: var(--c-danger) !important;
-    background: var(--c-danger-tint) !important;
-    animation: account-row-error-flash 1.2s ease-out;
-}
-
-@keyframes account-row-success-flash {
-    0% {
-        background: var(--c-success-flash);
-    }
-
-    100% {
-        background: var(--c-success-tint);
-    }
-}
-
-@keyframes account-row-error-flash {
-    0% {
-        background: var(--c-danger-flash);
-    }
-
-    100% {
-        background: var(--c-danger-tint);
-    }
-}
-
-/* The save words lie on the row's own fill, so they take the status fill too. */
-.account-row--success .save-state {
-    --save-state-bg: var(--c-success-tint);
-}
-
-.account-row--error .save-state {
-    --save-state-bg: var(--c-danger-tint);
-}
-
-.has-warning:not(.account-row--success):not(.account-row--error) .save-state {
-    --save-state-bg: var(--c-warning-tint);
-}
-
 .has-warning:not(.account-row--success):not(.account-row--error) {
-    border-color: var(--c-warning) !important;
     background: var(--c-warning-tint);
-}
-
-.write-status {
-    font-size: 0.875rem;
-    font-family: var(--font-mono);
-    letter-spacing: 0.04em;
-}
-
-.write-status--loading {
-    color: var(--c-text-dim);
-}
-
-.write-status--success {
-    color: var(--c-success);
-}
-
-.write-status--error {
-    color: var(--c-danger);
 }
 
 /*
@@ -380,7 +266,7 @@
  * field's label) on the row's own surface, so nothing around them moves.
  */
 .save-state {
-    --save-state-bg: var(--c-panel);
+    --save-state-bg: var(--c-void);
     position: relative;
     display: inline-flex;
     flex: none;
@@ -388,11 +274,12 @@
     justify-content: center;
     width: 14px;
     height: 14px;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 400;
-    letter-spacing: 0.02em;
-    text-transform: none;
+    font-size: 0.8125rem;
+}
+/* The words lie on the row, so they take the row's own fill (at rest, or pointed at). */
+.account-row:hover .save-state,
+.account-row:focus-within .save-state {
+    --save-state-bg: var(--c-panel-solid-row);
 }
 
 .save-state__mark {
@@ -455,13 +342,13 @@
 }
 
 .save-state--success .save-state__mark {
-    color: var(--c-success);
+    color: var(--c-text-muted);
     animation: save-state-mark 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .save-state--error .save-state__mark,
 .save-state--error .save-state__label {
-    color: var(--c-warning);
+    color: var(--c-danger-soft-text);
 }
 
 /*
@@ -471,9 +358,10 @@
 .save-state--said .save-state__label {
     display: -webkit-box;
     width: max-content;
-    max-width: 18ch;
+    max-width: 26ch;
     height: auto;
     padding: 2px 8px;
+    border-radius: 6px;
     overflow: hidden;
     line-height: 1.15;
     text-align: right;
@@ -501,9 +389,8 @@
     visibility: hidden;
 }
 
-.is-save-failed .number-input-wrapper,
-.is-save-failed .number-input-wrapper:focus-within {
-    border-color: var(--c-warning);
+.is-save-failed .number-input-wrapper {
+    box-shadow: inset 0 0 0 1px var(--c-danger);
 }
 
 /*
@@ -525,11 +412,6 @@
 
 .viewport .save-state__undo:active:not(:disabled):not([aria-disabled="true"]) {
     transform: translateY(-50%) scale(0.94);
-}
-
-.save-state__undo[hidden],
-.undo-all__button[hidden] {
-    display: none;
 }
 
 /* In a row with a small line under its name, the mark, Undo and the words stand level with that line (AccountRow's
@@ -602,23 +484,18 @@
     align-items: center;
     height: 28px;
     padding: 0 8px 0 0;
-    background: var(--undo-all-bg, var(--c-panel));
+    background: var(--undo-all-bg, var(--c-void));
     color: var(--c-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 400;
-    letter-spacing: 0.02em;
-    text-transform: none;
+    font-size: 0.8125rem;
     justify-content: flex-end;
     white-space: nowrap;
     transform: translateY(-50%);
 }
 
-/* Over a neighbour (a SET ALL value, another button), it takes that box's place with the same hairline. */
+/* Over a neighbour (a Set all value, another button), it takes that one's place. */
 .undo-all--over {
     gap: 4px;
     padding: 0 6px 0 0;
-    border: 1px solid var(--c-border);
     border-radius: var(--radius-sm);
 }
 
@@ -671,7 +548,7 @@
 }
 
 .undo-all--refused {
-    color: var(--c-warning);
+    color: var(--c-danger-soft-text);
 }
 
 /*
@@ -770,91 +647,47 @@
         animation: none;
     }
 }
-
-/* A field with its label above it: the save state ends the label's line (a whole grid row, like the label). */
-.account-inline-field__head {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    min-width: 0;
-}
-
 .account-row__info {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
+    align-items: baseline;
+    gap: 10px;
     min-width: 0;
-    container: account-row-info / inline-size;
 }
-
-.jelly-level-row .account-row__info {
-    align-items: flex-start;
-    flex-wrap: nowrap;
-}
-
 .account-row__name-group {
     display: flex;
-    min-width: 0;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
+    min-width: 0;
 }
-
-.account-row__index {
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    color: var(--c-text-muted);
-    background: var(--c-panel-hover);
-    padding: 1px 5px;
-    flex-shrink: 0;
-}
-
 .account-row__name {
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: 1.3;
+    letter-spacing: -0.012em;
     color: var(--c-text-main);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
-
 .account-row__sub-label {
-    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.35;
     color: var(--c-text-muted);
-    font-size: 0.875rem;
-    white-space: nowrap;
+}
+/* The game's own number of a thing ("#0"): said to assistive technology and found by the search, not shown. */
+.account-row__index {
+    position: absolute;
+    width: 1px;
+    height: 1px;
     overflow: hidden;
-    text-overflow: ellipsis;
+    clip-path: inset(50%);
 }
 
 /* What the game holds now, beside a field that keeps a different draft. */
 .account-row__now {
-    font-family: var(--font-mono);
+    font-size: 0.8125rem;
     color: var(--c-text-muted);
-    font-size: 0.75rem;
     white-space: nowrap;
 }
-
-.account-row__now:empty {
-    display: none;
-}
-
-@container account-row-info (max-width: 320px) {
-    .account-row__name {
-        flex-basis: 100%;
-        white-space: normal;
-        overflow: visible;
-        text-overflow: clip;
-    }
-}
-
-/* A row the game holds locked (a talent not unlocked yet): its state word stands where the field would be. */
-.viewport .account-row__controls.account-row__controls--locked {
-    display: none;
-}
-
+.account-row__now:empty,
 .account-row__badge:empty {
     display: none;
 }
@@ -865,8 +698,8 @@
  * text the same way (CappedValue).
  */
 .account-row__badge {
-    justify-self: end;
     flex-shrink: 0;
+    justify-self: end;
     font-size: 0.8125rem;
     color: var(--c-text-muted);
     white-space: nowrap;
@@ -876,38 +709,53 @@
 .capped-value {
     display: inline-flex;
     align-items: baseline;
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: var(--size-value);
+    font-weight: 550;
+    font-variant-numeric: tabular-nums lining-nums;
     color: var(--c-text-main);
 }
 
+/*
+ * The controls end at the row's right edge, the value last (`order`: it stays the first thing Tab reaches), so the
+ * values of a list stand in one column whatever buttons their rows have.
+ */
+.account-row__controls {
+    display: flex;
+    flex-shrink: 0;
+    grid-column-end: -1;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.account-row__controls > .number-input-wrapper,
+.account-row__controls > .capped-value {
+    order: 1;
+}
+/* A row the game holds locked (a talent not unlocked yet): its state word stands where the field would be. */
+.account-row__controls.account-row__controls--locked {
+    display: none;
+}
+
+/* A list that mixes fields with and without a cap (Anvil): every field has one width, so their − and + line up too. */
+.field-columns {
+    --field-columns-width: 10.25rem;
+}
+
+/* A row's quiet buttons, on a touch screen, open from here (RowMore). */
+.row-more.btn-quiet {
+    display: none;
+}
+
 /* In the narrow overlay a value row keeps its name and badge on the first line and puts the field and its buttons on
- * the line under it, so neither squeezes the name into a sliver nor runs off the window. */
+   the line under it, so neither squeezes the name into a sliver nor runs off the window. */
 @media (max-width: 600px) {
     .account-row--value {
+        position: relative;
         grid-template-columns: minmax(0, 1fr) auto;
         row-gap: 6px;
     }
-
-    /* The state word keeps to the end of the name's line. */
-    .account-row--value > .account-row__badge {
-        grid-column: 2;
-        grid-row: 1;
-        align-self: start;
-        padding-top: 1px;
-    }
-
-    .account-row--value > .account-row__controls {
-        grid-column: 1 / -1;
-        flex-wrap: wrap;
-    }
-
     /* The save state (the mark, saving…, the reason, Undo) lies at the end of the name's line, where the state word
-     * steps aside while it shows, so the field's line keeps its whole width for the field and its buttons. */
-    .account-row--value {
-        position: relative;
-    }
-
+       steps aside while it shows. */
     .account-row--value .save-state {
         position: absolute;
         top: 19px;
@@ -916,138 +764,12 @@
     }
 }
 
-/* The controls take the row's last column and sit at its right edge, so a row without a badge keeps its field where
- * the eye expects it. */
-.account-row__controls {
-    display: flex;
-    grid-column-end: -1;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    flex-shrink: 0;
-}
-
-.account-row__controls .number-input-wrapper {
-    width: 110px;
-}
-
-/* A field with its cap ("12 / 15") is wider by the cap, and grows past that when a cap needs it. */
-.account-row__controls .number-input-wrapper--capped {
-    width: auto;
-    min-width: 140px;
-}
-
-/*
- * A list that mixes fields with and without a cap (Anvil) takes `field-columns`, so its values and its − / + each read
- * as one column. Every field has one width; the value runs right to the same edge; a field without a cap keeps the
- * cap's room empty after its value, so the value sits where the others do instead of floating. The row's own button
- * (Max or Reset) keeps one width, so the fields' right edges line up too.
- */
-.field-columns {
-    --field-columns-width: 10.25rem;
-    --field-columns-cap: 3rem; /* "/ 700"; a list with longer caps sets more */
-    --field-columns-action: 4.5rem; /* the row's own button (Max, Reset); a list with a longer one sets more */
-}
-
-.field-columns .account-row__controls .number-input-wrapper {
-    width: var(--field-columns-width);
-    min-width: 0;
-    flex: none;
-}
-
-.field-columns .number-input-wrapper input {
-    padding: 0 calc(var(--field-columns-cap) + 2px) 0 4px;
-    text-align: right;
-}
-
-.field-columns .number-input-wrapper--capped input {
-    padding-right: 2px;
-}
-
-.field-columns .number-input__cap {
-    flex: 0 0 var(--field-columns-cap);
-    box-sizing: border-box;
-}
-
-.field-columns .account-row__controls > .btn-quiet:last-child,
-.field-columns .account-row__controls > .btn-danger:last-child {
-    min-width: var(--field-columns-action);
-}
-
-/* Max's room on a line without a cap (EditableNumberRow), kept empty so the fields of a mixed list line up, in a list
-   where some line has Max (`has-max`, set by the rows). */
-.account-row__max-slot,
-.viewport .account-row__controls > .account-row__max[hidden] {
-    display: none;
-}
-
-.field-columns.has-max .account-row__controls > .account-row__max-slot:not([hidden]) {
-    display: block;
-    flex: none;
-    width: var(--field-columns-action);
-}
-
-.account-row__controls--stack {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
-}
-
-.account-row__controls--stack-action {
-    align-items: center;
-    gap: 8px;
-}
-
-.account-row__controls--stack .number-input-wrapper {
-    width: 180px;
-}
-
-.account-row__controls--xl .number-input-wrapper {
-    width: 180px;
-}
-
-.account-row__controls--xl .number-input-wrapper input {
-    min-width: 10ch;
-    font-size: 0.875rem;
-}
-
-.account-row__controls--xl .number-input-wrapper--capped {
-    width: auto;
-    min-width: 180px;
-}
-
-.account-row__controls--xl .number-input-wrapper--capped input {
-    min-width: calc(5ch + 6px);
-}
-
-.account-row--wide-controls {
-    grid-template-columns: minmax(300px, 1fr) auto minmax(240px, auto);
-}
-
-.account-row--field-grid {
-    grid-template-columns: minmax(220px, 1fr) auto minmax(520px, auto);
-}
-
-/* A doubler's room on every line, so a line that can't be doubled keeps the fields in their column. */
-.upgrade-doubler-slot {
-    display: inline-flex;
-    flex: 0 0 44px;
-    justify-content: center;
-    width: 44px;
-}
-
 /* Why a doubler didn't save is said before the field, where the row's own reason is, so the field stays in its column. */
 .doubler-row .row-toggle {
     display: contents;
 }
-
 .doubler-row .row-toggle__failure {
     order: -1;
-}
-
-/* Max keeps its column's width with the doubler after it, as it has when it ends the line. */
-.field-columns .doubler-row .account-row__controls > .account-row__max {
-    min-width: var(--field-columns-action);
 }
 
 /* A row a board's square opens (BoardEditor), reached from the keyboard. Inside its edge: the list scrolls, and would cut
@@ -1055,39 +777,7 @@
 .board-editor:focus-visible {
     outline: 2px solid var(--c-accent);
     outline-offset: -2px;
-    border-radius: 10px;
-}
-
-.account-row__controls--field-grid {
-    display: grid;
-    grid-template-columns: repeat(var(--account-row-field-count, 3), minmax(160px, 1fr)) auto;
-    gap: 8px;
-}
-
-.account-field-metric {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.account-field-metric__label {
-    color: var(--c-text-muted);
-    font-size: 0.815rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.account-field-metric .number-input-wrapper {
-    width: var(--account-field-metric-input-width, 118px);
-}
-
-.account-stacked-fields {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
+    border-radius: 14px;
 }
 
 .account-stacked-field {
@@ -1095,117 +785,9 @@
     align-items: center;
     gap: 8px;
 }
-
 .account-stacked-field__label {
+    font-size: 0.8125rem;
     color: var(--c-text-muted);
-    font-size: 0.815rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-align: right;
-    text-transform: uppercase;
-    width: var(--account-stacked-field-label-width, 132px);
-}
-
-.account-stacked-field .number-input-wrapper {
-    width: var(--account-stacked-field-input-width, 180px);
-}
-
-.account-stacked-field .select-base {
-    width: var(--account-stacked-field-input-width, 180px);
-}
-
-@media (max-width: 1180px) {
-    .account-row--wide-controls {
-        grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .account-row--field-grid {
-        grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .account-row--wide-controls .account-row__controls {
-        grid-column: 1 / -1;
-        justify-content: flex-end;
-    }
-
-    .account-row--field-grid .account-row__controls {
-        grid-column: 1 / -1;
-    }
-}
-
-@media (max-width: 760px) {
-    .account-row__controls--field-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .account-row__controls--field-grid .account-btn {
-        justify-self: end;
-    }
-
-    /* The field, Max and the doubler share a line, and a line without Max and doubler keeps no second one for them. */
-    .field-columns .doubler-row .account-row__controls > .account-row__max {
-        min-width: 0;
-    }
-
-    .viewport .field-columns .doubler-row .account-row__controls {
-        gap: 8px;
-    }
-
-    /* And over the end of the name's line, like the row's own reason. */
-    .doubler-row .row-toggle__failure {
-        position: absolute;
-        top: 8px;
-        right: 8px;
-        padding: 2px 6px;
-        border-radius: 6px;
-        background: var(--c-panel-hover);
-    }
-
-    .viewport .field-columns .account-row__controls > .upgrade-doubler-slot,
-    .viewport .field-columns.has-max .account-row__controls > .account-row__max-slot {
-        display: none;
-    }
-}
-
-/*
- * On/off switches on account pages (Exalted, Prisma, Organic, 2×, Glorified, the palette's stars) keep their look
- * until the layout pass (#26). Action buttons on these pages are the shared kinds in _buttons.css.
- */
-.account-btn--switch {
-    padding: 0 12px;
-    height: 30px;
-    font-size: 0.875rem;
-    font-family: var(--font-display);
-    letter-spacing: 0.04em;
-    border: none;
-    cursor: pointer;
-    white-space: nowrap;
-    transition:
-        background 0.15s,
-        color 0.15s,
-        border-color 0.15s,
-        filter 0.15s;
-}
-
-/* The filled switches (Prisma, Glorified, the palette's stars). */
-.account-btn--apply {
-    min-width: 54px;
-    border: 1px solid var(--c-border);
-    background: var(--c-control-border-strong);
-    color: var(--c-white);
-    font-weight: 700;
-    text-transform: uppercase;
-}
-
-.account-btn--apply:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--c-success);
-    color: var(--c-black);
-}
-
-.account-btn--switch:disabled,
-.account-btn--switch[aria-disabled="true"] {
-    filter: saturate(0.8) brightness(0.9);
-    cursor: not-allowed;
 }
 
 /* A press's result, said by the button itself while the line beside it says why. */
@@ -1214,772 +796,73 @@
 }
 
 /* The pointer is still on the button it pressed, so the result outweighs its kind's hover colour (_buttons.css). */
-.account-btn--success:not(.account-btn--switch),
-.account-btn.account-btn--success:not(.account-btn--switch):hover {
+.account-btn.account-btn--success,
+.account-btn.account-btn--success:not(:disabled):hover {
     color: var(--c-success);
 }
 
-.account-btn--error:not(.account-btn--switch),
-.account-btn.account-btn--error:not(.account-btn--switch):hover {
+.account-btn.account-btn--error,
+.account-btn.account-btn--error:not(:disabled):hover {
     color: var(--c-warning);
-}
-
-.tier-scroll {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.tier-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 8px;
-}
-
-.tier-card {
-    background: var(--c-panel);
-    border: 1px solid var(--c-border);
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    transition:
-        border-color 0.2s,
-        background 0.2s;
-}
-
-.tier-card__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-}
-
-.tier-card__identity {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    flex: 1;
-}
-
-.tier-card__index {
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    color: var(--c-text-dim);
-    background: var(--c-panel-hover);
-    padding: 1px 4px;
-    flex-shrink: 0;
-}
-
-.tier-card__name {
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--c-text-main);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* The tier is its coloured word; the card around it stays the plain row surface. */
-.tier-card__badge {
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.tier-card__select {
-    padding: 0 6px;
-    height: 28px;
-    width: 100%;
-    font-size: 0.875rem;
-    font-family: var(--font-display);
-}
-
-/*
- * A card's header has no room to spare: its save state takes none. The ✓ lies over the name's end; the
- * words take the badge's place while it steps aside, as in a row.
- */
-.tier-card__header .save-state {
-    justify-content: flex-end;
-    width: 0;
-    margin-left: auto;
-}
-
-.tier-card__header .save-state__mark {
-    padding: 0 4px;
-    background: inherit;
-}
-
-.tier-card__header,
-.tier-card__header .save-state {
-    background: inherit;
-}
-
-.tier-card__header .save-state__label,
-.tier-card__header .save-state--error .save-state__label {
-    right: auto;
-    left: 6px;
-    max-width: 11ch;
-    padding: 0;
-    background: none;
-    text-align: left;
-}
-
-.tier-card__header .save-state--error .save-state__mark {
-    display: none;
-}
-
-.is-saving > .tier-card__header > .tier-card__badge {
-    animation: save-state-hide 0.3s steps(1, end) forwards;
-}
-
-.is-save-failed > .tier-card__header > .tier-card__badge {
-    visibility: hidden;
-}
-
-.account-row__badge--highlight {
-    color: var(--c-text-main);
-    font-weight: 700;
-}
-
-.select-base {
-    background: var(--c-panel);
-    color: var(--c-text);
-    border: 1px solid var(--c-border);
-    cursor: pointer;
-}
-
-.select-base:focus {
-    outline: none;
-    border-color: var(--c-border-strong);
-}
-
-.account-header__actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
 }
 
 .account-setall-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-}
-
-.account-setall-row__label {
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    color: var(--c-text-muted);
-    white-space: nowrap;
-}
-
-.account-setall-row__input .number-input-wrapper {
-    width: 150px;
-    height: 40px;
-}
-
-.warning-highlight-accent {
-    color: var(--c-text-main);
-    font-weight: 700;
-}
-
-.warning-highlight-onyx {
-    color: var(--c-tier-onyx);
-    font-weight: 700;
-}
-
-.warning-highlight-zenith {
-    color: var(--c-tier-zenith);
-    font-weight: 700;
-}
-
-.account-nested-sub-nav {
-    flex-wrap: wrap;
     gap: 2px;
-    padding: 6px 14px 0;
-    border-bottom: 1px solid var(--c-border);
-    background: var(--c-panel-dim);
 }
 
-.account-nested-sub-tab-btn {
-    --tab-nav-padding: 5px 16px;
-    --tab-nav-font-size: 0.875rem;
-    --tab-nav-font-family: var(--font-display);
-    --tab-nav-letter-spacing: 0.05em;
-    --tab-nav-active-color: var(--c-text-main);
-    --tab-nav-active-bg: var(--c-panel-dim);
-    --tab-nav-active-indicator: var(--world-color, var(--c-accent));
-    --tab-nav-active-glow: 0 0 5px var(--world-color, var(--c-accent-glow));
-}
-
-.account-nested-sub-tab-btn--stub {
-    color: var(--c-text-muted);
-    cursor: default;
-}
-
-.account-nested-sub-content {
-    flex: 1;
-    overflow: hidden;
-    position: relative;
-}
-
-.account-nested-pane {
-    display: none;
-    height: 100%;
-    overflow-y: auto;
-}
-
-.account-nested-pane--active {
-    display: flex;
-    flex-direction: column;
-}
-
-.tab-empty {
-    border: 1px dashed var(--c-border);
-    background: var(--c-panel);
-    color: var(--c-text-muted);
-    font-size: 0.875rem;
-    text-align: center;
-    padding: 12px;
-}
-
-.tab-add-row {
-    display: grid;
-    grid-template-columns: auto minmax(220px, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    border: 1px solid var(--c-border);
-    background: var(--c-panel);
-    padding: 8px;
-}
-
-.tab-add-row--dual-action {
-    grid-template-columns: auto minmax(220px, 1fr) auto auto;
-}
-
-.tab-add-row__label {
-    color: var(--c-text-dim);
-    font-size: 0.875rem;
-    letter-spacing: 0.05em;
-}
-
-.tab-add-row__select {
-    min-width: 240px;
-}
-
-/* In the narrow overlay the label takes its own line and the list gets the line under it, with its buttons, so a long
-   name in the list can't push the row past the window. */
-@media (max-width: 600px) {
-    .tab-add-row,
-    .tab-add-row--dual-action {
-        grid-template-columns: minmax(0, 1fr) auto auto;
-    }
-
-    .tab-add-row__label {
-        grid-column: 1 / -1;
-    }
-
-    .tab-add-row__select {
-        width: 100%;
-        min-width: 0;
-    }
-}
-
-/* A column's heading reads like a section heading (#26): its name over a thin rule. The name keeps the column's
- * colour, which says which cauldron or liquid the column is. */
-.col-header {
-    display: flex;
-    align-items: center;
-    min-height: 26px;
-    padding: 0 2px 6px;
-    border-bottom: 1px solid var(--c-border);
-}
-
-.col-header__name {
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    color: var(--col-color, var(--c-text-main));
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/*
- * Rounded value rows (the concept board, not decided yet): rows get 10 px corners and their fields 9 px, so the
- * pill buttons don't sit in sharp boxes. The field's own input stays square inside its rounded box.
- */
-.account-row {
-    border-radius: 10px;
-}
-
-.account-row .number-input-wrapper,
-.account-row input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-.account-row select {
-    border-radius: 9px;
-}
-
-.account-row .number-input-wrapper input {
-    border-radius: 0;
-}
-
-.viewport .account-page-top {
-    border: 0;
-}
-
-/* The list scrolls; its rows keep their full height (a row folded onto two lines at 400px isn't squeezed back). A
-   tabbed panel still shrinks to the room left, so only its rows scroll, under its tabs and tools. */
-.viewport .account-list > * {
-    flex-shrink: 0;
-    max-width: var(--page-measure);
-}
-.viewport .account-list > .tabbed-list {
-    flex-shrink: 1;
-}
-
-/* Section headings: plain words in normal case, space above, no rule and no box. */
-.page-section {
-    display: flex;
-    flex-direction: column;
-}
-.page-section__title:focus {
-    outline: none;
-}
-.page-section__title:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: -2px;
-    border-radius: 6px;
-}
-.viewport .account-section {
-    background: transparent;
-    border: 0;
-    padding: 0;
-    margin: 0;
-}
-.viewport .account-section__note {
-    font-size: var(--size-small);
-    font-style: normal;
-    color: var(--c-text-faint);
-}
-.viewport .account-section__meta {
-    font-size: var(--size-small);
-    color: var(--c-text-muted);
-}
-.viewport .account-row__info {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: baseline;
-    gap: 10px;
-    min-width: 0;
-}
-.viewport .save-state__mark,
-.viewport .account-row--success .save-state {
-    color: var(--c-text-main);
-}
-.viewport .account-row--error {
-    border: 0;
-}
-@media (max-width: 600px) {
-    .viewport .account-row {
-        padding: 8px 8px 10px;
-        row-gap: 8px;
-    }
-    .viewport .account-row__controls {
-        justify-content: space-between;
-        gap: 8px;
-    }
-
-    /* ponytail: without :has() (Chromium 87) every value row leaves Relock's room; narrow it once :has() is there. */
-    .viewport .account-row--value .save-state {
-        top: 22px;
-        right: 72px;
-    }
-}
-
-/* The header: the system's drawing on its tile in its world's colour, the title that leads, the amount beside it, the
-   words under; one rule under the whole top parts it from the page's content. */
-.viewport .account-header {
-    max-width: var(--page-measure);
-    box-sizing: border-box;
-    border: 0;
-    border-bottom: 1px solid var(--c-border);
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 18px;
-    margin-bottom: 20px;
-    padding: 40px 0 22px;
-}
-/* The search and filters under it keep the header's width, so on a wide window a filter beside a picker that takes the
-   line wraps under it instead of standing out past the page's right edge. */
-.viewport .account-page-toolbar {
-    max-width: var(--page-measure);
-    box-sizing: border-box;
-}
-.account-tab-header__icon {
-    position: relative;
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    align-self: flex-start;
-    width: 56px;
-    height: 56px;
-    overflow: hidden;
-    border: 0;
-    border-radius: 16px;
-    background: var(--c-void-soft);
-    box-shadow:
-        inset 0 0 0 1px var(--c-border),
-        var(--shadow-panel);
-    color: var(--world-color, var(--c-accent));
-}
-/* The world's colour, very low, washing the tile: where you are, said once and calmly. */
-.account-tab-header__icon::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--world-color, var(--c-accent));
-    opacity: 0.09;
-}
-.account-tab-header__icon svg {
-    position: relative;
-    width: 28px;
-    height: 28px;
-}
-.viewport .account-tab-header__title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: var(--size-title);
-    font-weight: 700;
-    line-height: 1.05;
-    letter-spacing: -0.028em !important;
-    color: #ffffff;
-}
-.viewport .account-tab-header__line {
-    gap: 2px 14px;
-}
-.viewport .amount-left {
-    font-size: 0.9375rem;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--c-text-muted);
-}
-.viewport .amount-left__value {
-    font-size: 1.0625rem;
-    font-weight: 700;
-    color: #ffffff;
-}
-
-/* More spent than owned ("−18 points left"): the whole amount in the failed red, trouble's only colour. */
-.viewport .amount-left--over,
-.viewport .amount-left--over .amount-left__value {
-    color: var(--c-danger);
-}
-.viewport .account-tab-header__desc {
-    margin: 8px 0 0;
-    font-size: 0.9375rem;
-    font-weight: 400;
-    line-height: 1.5;
-    color: var(--c-text-muted);
-}
-/* The description's More / Less, only where it folds (600px and under, below). */
-.viewport .account-tab-header__more {
-    display: none;
-}
-.viewport .account-tab-header > .account-header__actions,
-.viewport .account-header__actions {
-    flex-wrap: nowrap;
-    white-space: nowrap;
-    align-self: center;
-    align-items: center;
-    gap: 8px;
-    margin-top: 0;
-}
-.viewport .account-list {
-    gap: 0;
-    padding: 4px 0 56px;
-}
-
-/* A group's heading: a step above the row names in size and weight, in the main text colour, just above its surface. */
-.page-section__title,
-.viewport .account-section__title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.1875rem;
-    font-weight: 650;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
-    color: var(--c-text-main);
-}
-.page-section__title {
-    align-self: flex-start;
-    padding: 28px 16px 10px;
-}
-.viewport .account-section__header {
-    display: flex;
-    gap: 14px;
-    border: 0;
-    background: transparent;
-    align-items: baseline;
-    padding: 28px 16px 10px;
-}
-.viewport .account-section__meta .amount-left {
-    font-size: 0.875rem;
-}
-.viewport .account-section__meta .amount-left__value {
-    font-size: 0.9375rem;
-}
-
-/*
- * A group of rows is one surface. The rows paint it between them: each row carries the surface and the group's side
- * edges, the first rounds the top, the last rounds the bottom, and a hairline parts two rows. No wrapper is needed,
- * so it works for every list the pages build (a section's rows, a stack's, a long page's panes).
- */
-.viewport .account-row {
-    min-height: 54px;
-    padding: 7px 16px;
-    gap: 14px;
-    background: var(--c-void-soft);
-    border: 1px solid var(--c-border);
-    border-bottom-width: 0;
-    border-radius: 0;
-    transition: background-color 150ms var(--ease-soft);
-}
-
-/* The rows of a group touch: the hairline is the only thing between them. */
-.viewport .account-section,
-.viewport .content-stack,
-.viewport .account-item-stack {
-    gap: 0;
-}
-.viewport .account-row.account-row--alone {
-    border-bottom-width: 1px;
-    border-radius: var(--radius-group);
-}
-.viewport .account-row:first-child,
-.viewport .account-section__header + .account-row {
-    border-top-left-radius: var(--radius-group);
-    border-top-right-radius: var(--radius-group);
-}
-.viewport .account-row:last-child {
-    border-bottom-width: 1px;
-    border-bottom-left-radius: var(--radius-group);
-    border-bottom-right-radius: var(--radius-group);
-}
-.viewport .account-row:hover,
-.viewport .account-row:focus-within {
-    background: var(--c-panel-hover);
-}
-.viewport .account-row__index {
-    flex-shrink: 0;
-    padding: 0;
-    background: transparent;
-    border: 0;
-    min-width: 2.4em;
-    font-family: var(--font-display);
-    font-size: var(--size-index);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--c-text-faint);
-}
-.viewport .account-row__name {
-    font-family: var(--font-display);
-    font-size: var(--size-name);
-    font-weight: 500;
-    color: var(--c-text-body);
-}
-.viewport .account-row__badge {
-    padding: 4px 10px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--c-panel-dim);
-    font-family: var(--font-display);
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--c-text-main);
-}
-/* It lifts with its row, like the value's well, so the row's hover doesn't swallow it. */
-.viewport .account-row:hover .account-row__badge,
-.viewport .account-row:focus-within .account-row__badge {
-    background: var(--c-well-hover);
-}
-.viewport .account-row__controls {
-    gap: 12px;
-}
-
-/* The words lie on the row, so they take the row's own fill (at rest, or pointed at). */
-.viewport .save-state {
-    --save-state-bg: var(--c-void-soft);
-    font-family: var(--font-display);
-    font-size: 0.8125rem;
-    letter-spacing: 0;
-}
-.viewport .save-state--success .save-state__mark,
-.viewport .account-row--success .save-state {
-    color: var(--c-text-muted);
-}
-.viewport .save-state--error .save-state__mark,
-.viewport .save-state--error .save-state__label {
-    color: var(--c-danger-soft-text);
-}
-
-/* Colour only for trouble: saved is a quiet tick in the text colour; failed keeps its red. */
-.viewport .account-row--success,
-.viewport .feature-card.account-row--success {
-    background: var(--c-void-soft) !important;
-    border-color: var(--c-border) !important;
-    animation: none;
-}
-.viewport .account-row--error,
-.viewport .feature-card.account-row--error {
-    background: var(--c-danger-tint) !important;
-    border-color: var(--c-border) !important;
-    animation: none;
-}
-.viewport .account-row--error .save-state {
-    --save-state-bg: var(--c-danger-tint);
-}
-.viewport .has-warning:not(.account-row--success):not(.account-row--error) {
-    background: var(--c-warning-tint);
-    border-color: var(--c-border) !important;
-}
-.viewport .has-warning:not(.account-row--success):not(.account-row--error) .save-state {
-    --save-state-bg: var(--c-warning-tint);
-}
-.viewport .account-row:hover .save-state,
-.viewport .account-row:focus-within .save-state {
-    --save-state-bg: var(--c-panel-hover);
-}
-.viewport .save-state--said .save-state__label {
-    max-width: 26ch;
-    border-radius: 6px;
-}
-
-/* The page stops scrolling: the panel fills the height left under the title. A window too short for the panel's
-   least height scrolls the page again, so nothing is ever cut off. */
-.viewport .account-list--tabbed {
-    padding: 4px 0 0;
-}
-
-/* A page's own search (on the line under its title) speaks in the menu's font, like everything else on the page. */
-.viewport .account-page-toolbar .global-search-input,
-.viewport .account-page-toolbar .global-search-input::placeholder {
-    font-family: var(--font-display);
-    font-size: 0.9375rem;
-    letter-spacing: 0;
-    text-transform: none;
-}
+/* On a phone the title and the page's buttons share one line, and the description folds to its first line, which More
+   opens (AccountTabHeader). */
 @media (max-width: 760px) {
-    .viewport .account-header {
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-bottom: 16px;
-        padding: 22px 0 18px;
-    }
-
     .account-tab-header__icon {
-        width: 44px;
-        height: 44px;
-        border-radius: 13px;
+        width: 42px;
+        height: 42px;
     }
-
-    .account-tab-header__icon svg {
-        width: 24px;
-        height: 24px;
-    }
-
     /* The words keep 12rem: buttons that don't fit beside that move to the next line, so the title and description
        never turn into a one-word column. */
-    .viewport .account-tab-header__main {
+    .account-tab-header__main {
         flex: 1 1 0;
         min-width: 12rem;
     }
-
-    .viewport .account-tab-header > .account-header__actions,
-    .viewport .account-header__actions {
-        align-self: flex-start;
-        margin-top: 0;
-    }
-
-    .viewport .account-row {
-        padding: 10px 14px;
-    }
-
-    .page-section__title,
-    .viewport .account-section__header {
-        padding: 22px 14px 8px;
-    }
 }
-
-/* A smaller page top on a narrow window (the overlay, a phone): the tile, the title and Refresh share one line, and the
-   description folds to its first line, which More opens (AccountTabHeader). */
 @media (max-width: 600px) {
-    .viewport .account-header.account-tab-header {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-areas:
-            "icon line actions"
-            "desc desc desc";
+    .account-tab-header {
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        column-gap: 10px;
-        row-gap: 8px;
-        margin-bottom: 12px;
-        padding: 12px 0 14px;
+        gap: 8px 12px;
     }
-    .viewport .account-tab-header__main {
+    .account-tab-header__main {
         display: contents;
     }
-    .viewport .account-tab-header__icon {
-        grid-area: icon;
-        align-self: center;
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
+    /* The page's buttons stand on the title's line, or under it where they need more than it leaves. */
+    .account-tab-header__line,
+    .account-tab-header__main > .account-tab-header__title {
+        flex: 1 1 7rem;
+        min-width: min-content;
     }
-    .viewport .account-tab-header__icon svg {
-        width: 19px;
-        height: 19px;
+    .account-tab-header > .account-header__actions {
+        order: 1;
     }
-    /* The title on its own (no amount beside it) takes the line's place too. */
-    .viewport .account-tab-header__line,
-    .viewport .account-tab-header__main > .account-tab-header__title {
-        grid-area: line;
-        min-width: 0;
-        align-items: baseline;
-    }
-    .viewport .account-tab-header__title {
-        font-size: 1.5rem;
-        line-height: 1.1;
-    }
-    .viewport .account-tab-header > .account-header__actions {
-        grid-area: actions;
-        align-self: center;
-        margin: 0;
-    }
-    .viewport .account-tab-header__desc {
-        grid-area: desc;
+    .account-tab-header__desc {
         position: relative;
+        display: -webkit-box;
+        flex: 0 0 100%;
+        order: 2;
         margin: 0;
         padding-right: 3.25rem;
         font-size: 0.875rem;
         line-height: 1.45;
-        display: -webkit-box;
+        overflow: hidden;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 1;
-        overflow: hidden;
     }
-    .viewport .account-tab-header__desc.is-open {
+    .account-tab-header__desc.is-open {
         display: block;
         padding-right: 0;
     }
-    .viewport .account-tab-header__more:not([hidden]) {
+    .account-tab-header__more:not([hidden]) {
         display: inline;
         position: absolute;
         top: 0;
@@ -1987,44 +870,37 @@
         padding: 0;
         border: 0;
         background: none;
-        color: var(--c-text-main);
-        font: 600 0.8125rem/1.45rem var(--font-display);
+        color: var(--c-text-body);
+        font: 550 0.8125rem/1.45rem var(--font-display);
         cursor: pointer;
     }
-    .viewport .account-tab-header__more:hover {
-        color: var(--c-accent);
+    .account-tab-header__more:hover {
+        color: var(--c-text-main);
     }
-    .viewport .account-tab-header__more:focus-visible {
+    .account-tab-header__more:focus-visible {
         outline: 2px solid var(--c-accent);
         outline-offset: 2px;
     }
-    .viewport .account-tab-header__desc.is-open .account-tab-header__more {
+    .account-tab-header__desc.is-open .account-tab-header__more {
         position: static;
         margin-left: 6px;
     }
 }
 
 /* A setting that switches per line is a button on that line (Organic, Omni Jade; DESIGN.md, Page standards): a quiet
-   one that keeps its lavender word on a faint lavender wash while it's on (what is on). Why a press didn't save is said
-   before the button in the warning's amber, like a row's warning. */
+   one that keeps its lavender word while it's on (what is on). Why a press didn't save is said before the button. */
 .row-toggle {
     display: inline-flex;
     align-items: center;
     gap: 8px;
 }
-
-.viewport .account-btn.row-toggle__button[aria-pressed="true"] {
-    border-color: var(--c-accent-25);
-    background: var(--c-accent-dim);
+.account-btn.row-toggle__button[aria-pressed="true"] {
     color: var(--c-accent);
 }
-
 .row-toggle__failure {
     font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--c-warning);
+    color: var(--c-danger-soft-text);
 }
-
 .row-toggle__failure:empty {
     display: none;
 }

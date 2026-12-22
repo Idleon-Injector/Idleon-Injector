@@ -1,7 +1,8 @@
 import van from "../../../../vendor/van-1.6.0.js";
+import { Icons } from "../../../../assets/icons.js";
 import { joinClasses, resolveValue, toNodes } from "../accountShared.js";
 
-const { div, span } = van.tags;
+const { button, div, span } = van.tags;
 
 // One observer for every row's words; a row the page drops goes with its entry (a WeakMap).
 let lineWatch = null;
@@ -50,6 +51,31 @@ export const watchOneLine = (info) => {
     oneLineOf.set(info, oneLine);
     lineWatch.observe(info);
     return oneLine;
+};
+
+// The row whose quiet buttons are open: one at a time.
+const openRow = van.state(null);
+
+/**
+ * On a touch screen nothing can be pointed at, so what comes up beside a row's value (− and +, Max, Exalted) waits
+ * behind this one: the field gets its − and +, the buttons a second line. CSS shows it there only (account-row, tabbed-list.css).
+ * `info` is the row's account-row__info; `open()` is for the row's class.
+ */
+export const RowMore = (info) => {
+    const open = () => openRow.val === info;
+    return {
+        open,
+        button: button(
+            {
+                type: "button",
+                class: "btn-quiet btn-icon row-more",
+                "aria-expanded": () => String(open()),
+                "aria-label": `More for ${info.querySelector(".account-row__name")?.textContent ?? "this row"}`,
+                onclick: () => (openRow.val = open() ? null : info),
+            },
+            Icons.More()
+        ),
+    };
 };
 
 /**

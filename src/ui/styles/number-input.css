@@ -1,209 +1,136 @@
-/**
- * Number Input Component
- * Custom number input wrapper with +/- buttons
+/*
+ * A number you can change (NumberInput): −, the number, +. In a row it rests as the number on a faint dashed line; the
+ * row pointed at or in use, it becomes a field with its − and +. Their room is always kept, so the number never moves.
  */
-
-/* --- NUMBER INPUT STYLING --- */
-/* Hide default arrows */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
     margin: 0;
 }
-
 input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
 }
 
-/* --- NUMBER INPUT WRAPPER --- */
 .number-input-wrapper {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0;
-    width: 100%;
+    width: 9.5rem; /* nine digits between the two buttons; a longer value scrolls inside its own box */
     min-width: 0;
-    position: relative;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
+    min-height: 36px;
+    box-sizing: border-box;
+    border-radius: 11px;
     background: var(--c-panel-dim);
+    overflow: hidden;
+    transition: background-color 150ms var(--ease-soft);
 }
-
-.number-input-wrapper:focus-within {
-    border-color: var(--c-border-strong);
-}
-
 .number-input-wrapper input {
-    border: none;
-    /* background: transparent; */
-    text-align: center;
-    box-shadow: none !important;
-    border-radius: 0;
-    flex: 1;
-    width: 0;
-    min-width: 3ch;
-    padding: 0 4px;
     /* The field is the box's whole height: a click above or below the text still lands in it. One that missed left
        the next digit to the menu's number keys, which changed the page (a player couldn't edit a Settings field). */
     align-self: stretch;
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    background: transparent;
+    box-shadow: none;
+    font-size: var(--size-value);
+    font-weight: 550;
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.02em;
+    text-align: center;
+    color: var(--c-text-main);
+    caret-color: var(--c-accent);
 }
-
-/* The field keeps the height its old square − / + gave it. */
-.number-input-wrapper {
-    min-height: 36px;
-}
-
-/* The − / + are the quiet icon buttons (_buttons.css), sitting inside the field's box. */
 .number-input-btn {
-    margin: 0 1px;
+    margin: 0 3px;
     user-select: none;
-}
-
-.number-input-btn:last-child {
-    margin-right: 3px;
 }
 
 /*
  * The cap ("2 / 15"): the most the value can be, inside the same box after it, muted and a step smaller so it reads
- * as the limit at a glance. It is never part of the typed text. The cap keeps its own width and the value runs up to
- * it from the left, so a long value never pushes the cap out and equal caps line up down a list.
+ * as the limit at a glance. It is never part of the typed text. The value and its cap stand in the middle as one: the
+ * number is as wide as its text (NumberInput's --chars), with equal room on either side.
  */
 .number-input-wrapper--capped input {
-    flex: 1 1 0;
-    min-width: calc(3ch + 6px);
-    /* Room before a value that fills the field, and for the caret between the last digit and the slash. */
-    padding: 0 2px 0 4px;
+    flex: 0 1 auto;
+    width: calc(var(--chars, 2) * 1ch + 2px);
+    margin-left: auto;
+    padding: 0;
     text-align: right;
 }
-
 .number-input__cap {
     flex: none;
-    padding: 0 4px 0 0.5ch;
-    font-family: var(--font-mono);
+    margin-right: auto;
+    padding-left: 4px;
     font-size: 0.8125rem;
+    font-weight: 450;
     font-variant-numeric: tabular-nums;
-    color: var(--c-text-muted);
-    opacity: 0.7;
+    color: var(--c-text-faint);
     white-space: nowrap;
     cursor: text;
     user-select: none;
 }
-
 .capped-value .number-input__cap {
+    margin-right: 0;
     cursor: auto;
 }
-
-.number-input__cap[hidden] {
-    display: none;
-}
-
 .number-input-wrapper--capped input:disabled + .number-input__cap {
     opacity: 0.4;
 }
-
-@media (max-width: 600px) {
-    .viewport .account-row__controls .number-input-wrapper {
-        width: 104px;
-        flex: 0 0 104px;
-    }
-
-    /* A list of mixed fields keeps its one field width here too, and its Reset stays beside the field like Max. */
-    .viewport .field-columns .account-row__controls .number-input-wrapper {
-        width: var(--field-columns-width);
-        flex: none;
-    }
-}
-
-/* The value's well: the one fill on a row, no edge. The value is white and heavy; its limit faint and smaller. */
-.viewport .number-input-wrapper {
-    min-height: 36px;
-    border: 0;
-    border-radius: 10px;
-    background: var(--c-panel-dim);
-    transition: background-color 150ms var(--ease-soft);
-}
-.viewport .number-input-wrapper:hover,
-.viewport .account-row:hover .number-input-wrapper,
-.viewport .account-row:focus-within .number-input-wrapper {
-    background: var(--c-well-hover);
-}
-.viewport .number-input-wrapper:focus-within {
-    background: var(--c-well-hover);
-    box-shadow: none;
-}
-.viewport .number-input-wrapper input {
-    background: transparent !important;
-    font-family: var(--font-display);
-    font-size: var(--size-value);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: #ffffff;
-    caret-color: var(--c-accent);
-}
-/* A value above its cap (a level the game holds past its max): the value in the warning colour, "over max" on hover.
-   Strong enough to beat a quiet column's muted value (tabbed-list.css). */
-.viewport .number-input-wrapper.number-input-wrapper--capped.number-input-wrapper--over-max input,
-.viewport .capped-value.capped-value--over-max > span:first-child {
+/* A value above its cap (a level the game holds past its max): the value in the warning colour, "over max" on hover. */
+.number-input-wrapper--over-max input,
+.capped-value--over-max > span:first-child {
     color: var(--c-warning);
 }
 
-/* A row's value field holds seven digits (9,999,999) at full size, so a big level never runs under its − / +; a
-   longer one scrolls inside its own box. One width for every row keeps the values in one column. */
-.viewport .account-row__controls .number-input-wrapper:not(.number-input-wrapper--capped),
-.viewport .tabbed-list__tools .number-input-wrapper {
-    width: 9.5rem;
+.account-row__controls .number-input-wrapper,
+.tabbed-list__tools .number-input-wrapper {
     flex: none;
 }
-.viewport .account-row__controls .number-input-wrapper:not(.number-input-wrapper--capped) input,
-.viewport .tabbed-list__tools .number-input-wrapper input {
-    min-width: 0;
-    padding: 0 4px 0 12px;
+/* A cap adds its own width, and the field grows past that when it needs it. */
+.account-row__controls .number-input-wrapper--capped {
+    width: auto;
+    min-width: 9.5rem;
 }
-.viewport .number-input__cap {
-    font-family: var(--font-display);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--c-text-faint);
-    opacity: 1;
-}
-.viewport .account-row--error .number-input-wrapper {
+.account-row--error .number-input-wrapper {
     box-shadow: inset 0 0 0 1px var(--c-danger);
 }
-.viewport .tabbed-list__tools .number-input-wrapper {
-    height: 36px;
-    border-radius: 10px 0 0 10px;
-    background: transparent;
+.field-columns .account-row__controls > .capped-value {
+    justify-content: center;
+    width: var(--field-columns-width);
 }
-@media (min-width: 761px) {
-    .viewport .field-columns .account-row__controls .number-input-wrapper,
-    .viewport .field-columns .account-row__controls .number-input-wrapper:not(.number-input-wrapper--capped) {
-        width: var(--field-columns-width);
-        max-width: none;
-        flex: none;
-    }
-    .viewport .field-columns .account-row__controls .number-input-wrapper:not(.number-input-wrapper--capped) input {
-        padding: 0 calc(var(--field-columns-cap) + 2px) 0 4px;
-    }
+.field-columns .account-row__controls .number-input-wrapper {
+    width: var(--field-columns-width);
 }
-@media (max-width: 760px) {
-    /* A row's field shares its line with the switch: it starts small enough for both and grows into what's left,
-       up to its full seven-digit width. */
-    .viewport .account-row__controls .number-input-wrapper:not(.number-input-wrapper--capped) {
-        flex: 1 1 7rem;
-        width: auto;
-        min-width: 0;
-        max-width: 9.5rem;
-    }
 
-    /* A list of mixed fields keeps one field width here too, capped or not, and its values end in one column. */
-    .viewport .field-columns .account-row__controls .number-input-wrapper,
-    .viewport .field-columns .account-row__controls .number-input-wrapper:not(.number-input-wrapper--capped) {
-        flex: none;
-        width: var(--field-columns-width);
-        max-width: none;
+/* In a row it waits for the pointer; on a touch screen it is always a field. */
+@media (hover: hover) {
+    .account-row .number-input-wrapper {
+        background: transparent;
     }
-    .viewport .field-columns .account-row__controls .number-input-wrapper:not(.number-input-wrapper--capped) input {
-        padding: 0 calc(var(--field-columns-cap) + 2px) 0 4px;
+    .account-row:hover .number-input-wrapper,
+    .account-row:focus-within .number-input-wrapper {
+        background: var(--c-here);
+    }
+    .account-row .number-input-btn {
+        transition: opacity 150ms var(--ease-soft);
+    }
+    .account-row:not(:hover):not(:focus-within) .number-input-btn {
+        opacity: 0;
+    }
+    .account-row:not(:hover):not(:focus-within) .number-input-wrapper::after {
+        content: "";
+        position: absolute;
+        right: 30px;
+        bottom: 5px;
+        left: 30px;
+        border-bottom: 1px dashed rgba(255, 255, 255, 0.24);
+        pointer-events: none;
     }
 }

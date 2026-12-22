@@ -10,7 +10,6 @@
 /* How far the trap is: small and muted under the critter, like a row's name under its bonus. */
 .viewport .trap-row__progress {
     font-size: 0.8125rem;
-    font-weight: 500;
     line-height: 1.25;
     color: var(--c-text-muted);
 }

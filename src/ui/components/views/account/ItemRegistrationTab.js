@@ -208,7 +208,7 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
         ],
         // The tab's filter, for the line under the page's title.
         filter: labelTag(
-            { class: "toggle-switch account-toggle" },
+            { class: "toggle-switch" },
             input({
                 type: "checkbox",
                 checked: () => missingOnly.val,

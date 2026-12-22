@@ -1,10 +1,8 @@
 /* A hat with nothing to add has its name alone: in the same bold as every other hat's name (tabbed-list.css). */
 .viewport .hat-rack-row .account-row__titles > .account-row__name:only-child {
-    font-family: inherit;
     font-size: 1rem;
-    font-weight: 600;
+    font-weight: 550;
     line-height: 1.25;
-    letter-spacing: -0.005em;
     color: var(--c-text-main);
 }
 .viewport .hat-rack-row:hover .account-row__titles > .account-row__name:only-child,

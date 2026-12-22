@@ -22,7 +22,6 @@
     gap: 1px;
     color: var(--c-text-muted);
     font-size: 0.8125rem;
-    font-weight: 500;
     line-height: 1.3;
     overflow-wrap: anywhere;
 }
@@ -35,9 +34,8 @@
    (Next level) is a step smaller and muted. */
 .viewport .automation-value {
     padding-left: 12px;
-    font-family: var(--font-display);
     font-size: 1rem;
-    font-weight: 600;
+    font-weight: 550;
     font-variant-numeric: tabular-nums;
     color: var(--c-text-main);
     white-space: nowrap;
@@ -45,27 +43,30 @@
 
 .viewport .automation-value--quiet {
     font-size: 0.875rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 
-/* A switch starts where its column's name starts, like the values. */
+/* A switch starts where its column's name starts; the last ones end at the row's edge, as every switch of the menu. */
 .viewport .automation-rows .value-cell > .toggle-switch {
     justify-self: start;
     margin-left: 12px;
+}
+.viewport .automation-rows .value-cell:last-child > .toggle-switch {
+    justify-self: end;
+    margin-left: 0;
+}
+.automation-rows .value-head .value-cells > .column--switch:last-child {
+    padding-left: 6px;
+}
+.automation-rows .value-row ~ .value-head {
+    margin-top: 14px;
 }
 
 /* "No limit" is the absence of a number: as quiet as a field's cap, not a value. */
 .viewport .automation-rows .number-input-wrapper input::placeholder {
     font-size: 0.875rem;
-    font-weight: 500;
     color: var(--c-text-faint);
     opacity: 1;
-}
-
-/* The column head parts the settings above it from the items with a hairline. */
-.viewport .tabbed-list .automation-rows .value-head {
-    border-top-width: 1px;
 }
 
 /* A group's own line beside its name (an essence's amount and what it is doing). */
@@ -166,13 +167,18 @@
     }
 
     .viewport .automation-rows .automation-pick .account-row__info {
+        min-height: 28px;
         padding-right: 56px;
+    }
+
+    .viewport .automation-rows .automation-pick .value-cell.column--steps {
+        grid-column: 1 / -1;
     }
 
     .viewport .automation-rows .automation-pick .value-cells > .value-cell:last-child {
         position: absolute;
         top: 12px;
-        right: 14px;
+        right: var(--row-pad);
     }
 
     .viewport .automation-rows .automation-pick .value-cells > .value-cell:last-child > .toggle-switch {
@@ -251,7 +257,7 @@
     .viewport .automation-rows.value-table--wide .automation-pick .value-cells > .value-cell:last-child {
         position: absolute;
         top: 12px;
-        right: 14px;
+        right: var(--row-pad);
     }
 
     .viewport

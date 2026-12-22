@@ -19,7 +19,7 @@ const { div, button, span } = van.tags;
  */
 export const renderTabNav = (opts) => buildTabNav(opts).nav;
 
-// The row and its buttons, for a caller that also places things by the buttons (TabbedList's pill).
+// The row and its buttons, for a caller that also places things by the buttons (TabbedList).
 const buildTabNav = ({
     tabs,
     activeId,
@@ -80,9 +80,8 @@ let listCount = 0;
  * top of one panel and only the panel's rows scroll, so the page's title and the tabs stay where they are. Every tab's
  * rows stay mounted (they keep their saves and Undo); a newly opened tab starts at its top.
  *
- * Switching glides the open tab's pill to the new tab and lets the new list fade in (both off when the player asks
- * for less motion). `tools`, when given, is a tray under the tabs for what acts on the open tab (Set all, Exalt all),
- * set into the panel so it never reads as more tabs; `toolsLabel` is its first line, saying what the tools act on
+ * The new tab's list fades in (not when the player asks for less motion). `tools`, when given, is a line under the tabs
+ * for what acts on the open tab (Set all, Exalt all); `toolsLabel` stands before it, saying what the tools act on
  * ("All 30 combat stamps"). Both are functions of the open tab's id state; `tools` also gets `ask`, which puts a
  * question in the tray before a risky change runs.
  *
@@ -93,7 +92,7 @@ let listCount = 0;
  *   onConfirm: () => *, lowers?: () => Array, again?: () => *}) => void) => *} [opts.tools]
  * @param {(activeId: {val: string}) => string} [opts.toolsLabel]
  * @param {(tabId: string) => boolean} [opts.toolsOn] which tabs have tools (all, when not given): a tab without them
- *   shows no tray, and its open tab runs down into its rows like a list without tools
+ *   shows no tray
  * @param {(tabId: string) => void} [opts.onTab] called with the tab the player opens (a pane closes what it had open)
  * @param {() => boolean} [opts.busy] true while the page saves: a question's Yes waits, so it can't start a second save
  * @param {string} [opts.page] the page id whose `tabs` (definePage) these are: a search hit on one opens it
@@ -276,34 +275,6 @@ export const TabbedList = ({
         );
     }
 
-    // The pill under the open tab (the tabs sit above it): placed from the tab's own box, so it fits any label and
-    // follows a resize.
-    const pill = span({ class: "tabbed-list__pill", "aria-hidden": "true" });
-    nav.append(pill);
-    const placePill = () => {
-        const tab = buttons[tabs.findIndex((t) => t.id === activeId.val)];
-        if (!tab || !tab.offsetWidth) return; // not laid out yet (the page still loading); the resize places it
-        pill.style.setProperty("--pill-x", `${tab.offsetLeft}px`);
-        pill.style.setProperty("--pill-w", `${tab.offsetWidth}px`);
-        // Wrapped rows: the pill follows its tab's row. On a row above the last, the rows of tabs under it stand on the
-        // ground it opens (--band, their height), so the open tab is joined to its list from any row.
-        nav.style.setProperty("--pill-y", `${tab.offsetTop - buttons[0].offsetTop}px`);
-        const band = Math.max(...buttons.map((b) => b.offsetTop)) - tab.offsetTop;
-        nav.style.setProperty("--band", `${band}px`);
-        nav.classList.toggle("has-band", band > 0);
-        // A tab at its row's end has no room for a foot on that side. A sliding row ends with its last tab, not at the
-        // edge that cuts it.
-        const lastTab = buttons[buttons.length - 1];
-        const rowEnd = Math.max(nav.clientWidth, lastTab.offsetLeft + lastTab.offsetWidth);
-        nav.classList.toggle("pill-at-start", tab.offsetLeft === buttons[0].offsetLeft);
-        nav.classList.toggle("pill-at-end", tab.offsetLeft + tab.offsetWidth > rowEnd - 12);
-        markCuts();
-        if (nav.classList.contains("has-pill")) return;
-        // The first place is taken without a glide; from the next frame on, a move glides.
-        nav.classList.add("has-pill");
-        requestAnimationFrame(() => nav.classList.add("pill-glides"));
-        reveal(false);
-    };
     // A row of tabs that slides (a phone, tabbed-list.css): a fade at each edge that cuts tabs off, and the open tab
     // brought to the middle, at once when the list first shows and gliding when another one opens.
     const markCuts = () => {
@@ -313,14 +284,20 @@ export const TabbedList = ({
     };
     const reveal = (glide) => {
         const tab = buttons[tabs.findIndex((t) => t.id === activeId.val)];
-        if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first placing brings it in
+        if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first size brings it in
         const left = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
         const glides = glide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         nav.scrollTo({ left: Math.max(0, left), behavior: glides ? "smooth" : "auto" });
     };
     nav.addEventListener("scroll", markCuts, { passive: true });
-    // The row and each tab: a tab whose label changes (a count while searching) moves the pill with it.
-    const resized = new ResizeObserver(placePill);
+    // The row and each tab: a label can change its width (a count while searching).
+    let laidOut = false;
+    const resized = new ResizeObserver(() => {
+        markCuts();
+        if (laidOut || !nav.offsetWidth) return;
+        laidOut = true;
+        reveal(false);
+    });
     [nav, ...buttons].forEach((node) => resized.observe(node));
 
     // A tab's lines, for its Set all: the rows in its pane.
@@ -332,12 +309,8 @@ export const TabbedList = ({
     let first = true;
     van.derive(() => {
         pickedTabs.set(name, activeId.val);
-        const opened = !first;
-        requestAnimationFrame(() => {
-            placePill();
-            if (opened) reveal(true);
-        });
         if (first) return (first = false);
+        requestAnimationFrame(() => reveal(true));
         tray?.drop(); // a question is about the tab it was asked on
         onTab?.(activeId.val);
         body.scrollTop = 0;
