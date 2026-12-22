@@ -105,7 +105,7 @@ for (const { name, one, example, all } of STORAGE) {
                 message: "Put back the item removed last, with its amount and stats",
                 // The page says which one (storageSlots' `undo`), so it never puts back another.
                 fn: ([, id]) => {
-                    const back = undoRemove(id && Number(id));
+                    const back = undoRemove(id ? Number(id) : undefined);
                     return `${back.name} is back in slot ${back.slot + 1} of ${back.where}.`;
                 },
             },

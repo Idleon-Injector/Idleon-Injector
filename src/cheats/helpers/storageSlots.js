@@ -539,6 +539,8 @@ function statsMark(map) {
 // Gone with the game's page, and each once it's back. An `id` is never used twice, not even after a reload.
 const removed = [];
 let lastId = 0;
+/** Those of the account in play: the game signs out and into another one without a new page. */
+const waiting = () => removed.filter(({ by }) => gga.GetPlayersUsernames.includes(by));
 
 const INVENTORY_SLOTS = 112;
 const CHEST_PAGE = 24;
@@ -592,7 +594,7 @@ export function storageSlots(kind, asked) {
                       quantity: `${root}ItemQuantity`,
                       locks: from.locks.length ? `${root}LockedSlots` : null,
                   },
-        undo: removed
+        undo: waiting()
             .filter((was) => was.kind === kind && (kind === "chests" || was.owner === owner))
             .map(({ id, slot, item, amount }) => ({ id, slot, item, amount: Number(amount) || 0 })),
     };
@@ -629,7 +631,7 @@ export function removeSlotItem(kind, slot, seen, character) {
     const empty = () => new gameContext["haxe.ds.StringMap"]();
     const [amount, stats] = [at.quantity[slot], at.map[slot] ?? empty()];
     lastId = Math.max(Date.now(), lastId + 1);
-    removed.push({ id: lastId, kind, owner: at.owner, slot, item, amount, stats });
+    removed.push({ id: lastId, by: characterInPlay(), kind, owner: at.owner, slot, item, amount, stats });
     setSlot(at, slot, "Blank", 0, empty());
     return { name: described(item).name, where: at.where };
 }
@@ -641,8 +643,8 @@ export function removeSlotItem(kind, slot, seen, character) {
  * @param {number} [id] - which one (storageSlots' `undo`): the one taken out last when not given
  * @returns {{ name: string, where: string, slot: number }}
  */
-export function undoRemove(id = removed[removed.length - 1]?.id) {
-    const was = removed.find((entry) => entry.id === id);
+export function undoRemove(id = waiting().pop()?.id) {
+    const was = waiting().find((entry) => entry.id === id);
     if (!was) throw new Error("Nothing to put back.");
     const { kind, owner, item, amount, stats } = was;
     const at = holder(kind, owner);

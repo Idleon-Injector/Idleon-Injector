@@ -771,6 +771,25 @@ test("undo: by its id, each removed item comes back, not the one removed last", 
     assert.equal(everything(), before);
 });
 
+test("undo: another account never gets what was removed on the one before it", (t) => {
+    gearAt4(t);
+    removeSlotItem("chests", 4, "EquipmentRings13");
+    const [{ id }] = storageSlots("chests").undo.slice(-1);
+    const names = gga.GetPlayersUsernames;
+    // Signed out and into another account: the same page, other characters.
+    gga.GetPlayersUsernames = ["Stranger"];
+    gga.UserInfo[0] = "Stranger";
+    gga.PlayerDATABASE.h.Stranger = gga.PlayerDATABASE.h.Me;
+    assert.deepEqual(storageSlots("chests").undo, []);
+    for (const command of ["chests undo", `chests undo ${id}`])
+        assert.equal(runCheat(command, {}).message, "Nothing to put back.");
+    assert.equal(gga.ChestOrder[4], "Blank");
+    gga.GetPlayersUsernames = names;
+    gga.UserInfo[0] = "Me";
+    // A space after the command names no item.
+    assert.equal(runCheat("chests undo ", {}).message, "Silver Stopwatch is back in slot 5 of the chest.");
+});
+
 test("undo: goes back to the character it came from, whoever is in play by then", (t) => {
     gearAt4(t);
     const { InventoryOrder, ItemQuantity, ItemMap } = gga;
