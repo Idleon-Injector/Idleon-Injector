@@ -485,6 +485,10 @@ function SushiStation() {
         },
     });
 
+    // The card says it all for its own square. Over the slots it has scrolled them, and what comes to lie under the
+    // finger says nothing either.
+    const tells = (key) => editor.picked.val !== key && !(editor.picked.val && fit.val !== "wide");
+
     // ── Station ──────────────────────────────────────────────────────────────
 
     const slotGrid = arrowGrid();
@@ -527,7 +531,7 @@ function SushiStation() {
             node,
             () => [tier.val && says(), plateOf(plate.val)?.name, failure.val].filter(Boolean).join(" · "),
             "top",
-            () => editor.picked.val !== `slot:${index}`
+            () => tells(`slot:${index}`)
         );
         return slotGrid.add(node);
     };
@@ -620,7 +624,7 @@ function SushiStation() {
             node,
             () => [entry.name, tier, entry.state.val !== 0 && word(), entry.failure.val].filter(Boolean).join(" · "),
             "top",
-            () => editor.picked.val !== key
+            () => tells(key)
         );
         entry.node = sushiGrid.add(node);
         return node;
