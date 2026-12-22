@@ -673,10 +673,15 @@ const PrinterTab = () => {
     };
 
     load();
-    const list = ListPanel({ className: "printer-list field-columns", body: [ColumnNames(), people] });
+    const list = ListPanel({ className: "printer-list field-columns", body: people });
+    // The column names stand over the rows' scroll and as wide as the rows, so they need no ground: the world's picture
+    // stays whole behind them.
+    list.prepend(ColumnNames());
     new ResizeObserver(([{ contentRect }]) => {
-        if (contentRect.width) fit.val = FITS.find(({ from }) => contentRect.width >= from);
-    }).observe(list);
+        if (!contentRect.width) return;
+        fit.val = FITS.find(({ from }) => contentRect.width >= from);
+        list.style.setProperty("--people", `${contentRect.width}px`);
+    }).observe(people);
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container printer-page",
         title: "3D Printer",

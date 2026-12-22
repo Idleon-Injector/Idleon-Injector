@@ -24,11 +24,15 @@
     padding: 0 var(--row-pad);
 }
 .viewport .printer-person__line.account-row--head {
-    position: sticky;
-    top: 0;
-    z-index: 3;
+    flex: none;
     align-items: center;
+    width: var(--people, 100%);
     text-align: center;
+}
+/* The rows melt away under the names instead of being cut. */
+.printer-list > .tabbed-list__body[data-scrolled] {
+    -webkit-mask-image: linear-gradient(transparent, #000 16px);
+    mask-image: linear-gradient(transparent, #000 16px);
 }
 .tabbed-list__body .printer-person,
 .tabbed-list__body .printer-person + .printer-person {
@@ -91,6 +95,10 @@
     border-radius: 50%;
     background: var(--c-border-strong);
     transition: opacity var(--dur-hover) var(--ease-soft);
+}
+/* The larger places stand on the same line; their dots do too. */
+[data-fit]:not([data-fit="phone"]) .printer-slots--print .item-slot::before {
+    top: calc(100% - var(--sample) / 2);
 }
 .printer-slots .item-slot:hover::before,
 .printer-slots .item-slot:focus-visible::before,
