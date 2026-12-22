@@ -183,10 +183,11 @@ const hasSetAll = (lines) => lines.length >= 2 && lines.some((line) => line.max 
 const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
     const columnsOf = (tab) => (typeof setAll.columns === "function" ? setAll.columns(tab) : setAll.columns) ?? null;
     // The columns with a line now, and the one Set all acts on: the picked one, or where the search leaves none of its
-    // lines (Farming's plots and upgrades are lines of their own), the first that has some.
+    // lines, the first that has some. A table's line has every column; one with `ownColumn` only its own (Farming's plots
+    // and upgrades are lines of their own).
     const filled = (tab) => {
-        const having = new Set(allLinesOf(tab).map((line) => line.column));
-        return (columnsOf(tab) ?? []).filter(({ value }) => having.has(value));
+        const lines = allLinesOf(tab);
+        return (columnsOf(tab) ?? []).filter(({ value }) => lines.some((l) => !l.ownColumn || l.column === value));
     };
     const columnOf = (tab) => {
         const picked = setAll.column?.val;

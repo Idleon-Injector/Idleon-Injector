@@ -159,7 +159,6 @@ const TABS = [
     [FARMING, "Crop Depot", "crop"],
     [FARMING, "Market", "crop"],
     [FARMING, "Exotic Market", "crop"],
-    [FARMING, "Land Rank", "land-rank"],
     [FARMING, "Stickers", "sticker"],
     [SNEAKING, "Ninja Knowledge", "ninja-upgrade"],
     [SNEAKING, "Jade Emporium", "jade-upgrade"],
@@ -467,7 +466,7 @@ test("Armor Smithy: a set shows its helmet; one the game no longer lists keeps t
 
 test("Farming, Sneaking and Summoning ask only for the open tab's pictures; the next tab has its boxes at once", async () => {
     for (const [file, tabs] of [
-        [FARMING, { "Crop Depot": "crop", "Land Rank": "land-rank", Stickers: "sticker" }],
+        [FARMING, { "Crop Depot": "crop", Stickers: "sticker" }],
         [SNEAKING, { "Ninja Knowledge": "ninja-upgrade", "Jade Emporium": "jade-upgrade", Charms: "charm" }],
         [SUMMONING, { Upgrades: "summon-upgrade", Essence: "essence", Battles: "mob" }],
     ]) {
@@ -499,7 +498,7 @@ test("Farming, Sneaking and Summoning ask only for the open tab's pictures; the 
 
 test("a tab opened later keeps its place in the list when the page reads the game again", async () => {
     for (const [file, tabs] of [
-        [FARMING, ["Crop Depot", "Market", "Exotic Market", "Land Rank", "Stickers"]],
+        [FARMING, ["Crop Depot", "Market", "Exotic Market", "Stickers"]],
         [SNEAKING, ["Jade Emporium", "Charms"]],
         [SUMMONING, ["Essence", "Battles"]],
     ]) {
@@ -523,18 +522,6 @@ test("a tab opened later keeps its place in the list when the page reads the gam
             assert.equal(list.scrollTop, 500, `${tab} jumped to its top`);
         }
     }
-});
-
-test("Farming: Plots asks for one crop, to know whether the game hands pictures over, and shows none", async () => {
-    const asked = askGame({});
-    const root = (await importRepo(FARMING)).default.component();
-    await until(() => button(root, "Plots"), "the tabs");
-    click(button(root, "Plots"));
-    const crops = () => asked.filter(([kind]) => kind === "crop");
-    await until(() => crops().length > 0, "the crop");
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.deepEqual(crops(), [["crop", "0"]]);
-    assert.equal(rowsOf(root).length, 0);
 });
 
 test("Battles: the opponents come eight to a strip, each asked once, and Endless wins has no picture", async () => {

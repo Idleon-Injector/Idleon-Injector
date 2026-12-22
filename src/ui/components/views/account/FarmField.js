@@ -426,6 +426,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
         registerSetAllLine(node, {
             row: node,
             column: "rank",
+            ownColumn: true,
             valueState: ranks[p],
             cap: () => null,
             min: () => 0,
@@ -454,6 +455,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
         registerSetAllLine(node, {
             row: node,
             column: "level",
+            ownColumn: true,
             valueState: levels[n],
             cap: () => upgrade()?.max ?? null,
             min: () => 0,

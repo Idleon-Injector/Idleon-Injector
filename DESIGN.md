@@ -748,6 +748,13 @@ and Wardrobe and the three Clickers stay sidebar entries.
   little darker with a faint line on both sides of the prints (her pick, 2026-12-22), an empty place is a dot. A press opens
   that slot's row under its character (item, amount, Print, and Stop or Clear); Print fills the first empty print, as in
   the game. On a phone a character's line folds to five, two and five.
+- **The farm is its field** (Farming's Plots; Lumi picked "the field with Land Rank on one page", 2026-12-22): the
+  plants stand on their soil as in the game, nine to a line with plot 1 at the bottom left, the overgrowth over a plant
+  and its rank under it, and Land Rank's gold icons beside them, a line each. Nothing has a box; the open one gets the
+  pictures' own outline. What an icon means is said on pointing, on focus and in its card. A press opens one small card
+  beside the plant, never over it: the crop, the six pictures of its growth as a `StepPicker` (`art`), then its rows. The
+  list's tray sets every rank or every level; Grow all is beside it. On a phone four fit a line, Land Rank follows
+  under them, and the card stands at the top of the page with the plant in sight below it.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
   beside the menu, as dark as the page needs and melting into it, so nothing has a box. One line lies over its sky: the
   worlds as tabs, then who, Undo, Open all and Lock all. The game's dots are the places, yellow open and grey locked. The
