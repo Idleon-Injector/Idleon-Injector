@@ -72,6 +72,29 @@ const FILES = {
     "post-box": "UIboxUpg",
     arcade: "PachiShopICON",
     island: "Island",
+    // World 5's and 7's, each by the number its own screen draws it with (game 146, checked 2026-12-22). World 5: god n,
+    // artifact n (Sailing[3][n]), treasure n (Sailing[1][n]; island i's mark is its first, 1 + 2 * i), Gaming's import n and
+    // plant ("a0": a letter for its colour, then its form). hole: "UIbuildUpg3" (a schematic), "UIvillager2", "POI4" (a
+    // cavern), "WellFill1", "HarpNote0", "LampUpg0" (a wish), "Jar0", "JarR0" (a rupie), "JarC0" (a collectible),
+    // "FountainCoin0", "FountainUpg0_1", "Gshape0".
+    god: "DivGod",
+    artifact: "Arti",
+    treasure: "SailT",
+    import: "GamingItem",
+    plant: "GamingPlant",
+    hole: "Hole",
+    // World 7: cave "Door3", "Rocka0" (an object: "_" for the first cave, then a, b, c, and its number) and "ShopUpg3"
+    // (SpelunkUpg[3]), legend talent n (Spelunky[26][n]), reef coral "z1", "A1" to "D1", Minehead upgrade n, observation
+    // n (Occurrences[n]). sushi: "12" (a tier), "Upg3", "Button7" (salt); jelly: "Upg3", "Unit0" (a cell); menagerie:
+    // "IconY3" (a mission), "IconO3" (an unlock), "IconP3" (a boost), "Jelly1".
+    cave: "Cave",
+    "legend-talent": "LegendTalentIcon",
+    reef: "Reef",
+    minehead: "MineUpg",
+    observation: "ResObj",
+    sushi: "Sushi",
+    jelly: "Jelly",
+    menagerie: "Mena",
 };
 // The kinds that are a square of a bigger file: the file and the square's place and size in it. The arcade's rarer balls
 // stand only beside their counts in its shop; a main bar's skin is a piece of the bar, right of its health and mana,
@@ -88,6 +111,12 @@ const PARTS = {
 };
 // The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
 const FIRST_TILED_UPGRADE = 17;
+// Files with words on them: how much of each is the picture (a villager, left of its name; an unlock's icon, above
+// its page's name).
+const WORDLESS = [
+    { start: "HoleUIvillager", width: 56 },
+    { start: "MenaIconO", height: 46 },
+];
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).
 const SKULL_FONT = 474;
@@ -170,6 +199,23 @@ const townPicture = (name) => {
 /** Royal Statue n (RoyalG[0][n]) as it stands in its town: the game shows frame n of one animation for it. */
 const royalStatuePicture = (n) => (/^\d$/.test(n) ? spritePicture("Scenery3", "RGstat", Number(n)) : null);
 
+/** A captain by rarity (Captains[slot][0]): the game stands each one 18 frames after the one before (checked 2026-12-22). */
+const captainPicture = (rarity) =>
+    /^\d$/.test(rarity) ? spritePicture("Scenery2", "Captain", 18 * Number(rarity)) : null;
+
+/** A boat by the frame the game shows for its levels (_customBlock_Sailing "BoatFrame"). */
+const boatPicture = (frame) => (/^\d$/.test(frame) ? spritePicture("Scenery2", "CaptBoat", Number(frame)) : null);
+
+/** A file of one of FILES' kinds, without the words some have on them. */
+const kindPicture = (kind, name) => {
+    const file = `${FILES[kind]}${name}`;
+    const image = filePicture(`assets/data/${file}.png`);
+    const cut = image && WORDLESS.find(({ start }) => file.startsWith(start));
+    if (!cut) return image;
+    const [width, height] = [image.width, image.height];
+    return { ...image, width: Math.min(width, cut.width ?? width), height: Math.min(height, cut.height ?? height) };
+};
+
 /**
  * A world's background or map as the game's own file (20 to 210 KB). Drawing it like the others would hold the game up
  * for 30 to 60 ms, and make a PNG of 0.7 to 1.3 MB of a background.
@@ -240,13 +286,14 @@ const clearTile = (pen, { x, width, height }) => {
  * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
  * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
  *
- * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town", "royal-statue" or "background"
+ * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat" or
+ * "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function getGamePictures(kind, names) {
     const known =
-        ["mob", "skull", "dot", "page", "town", "royal-statue", "background"].includes(kind) ||
+        ["mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat", "background"].includes(kind) ||
         Object.prototype.hasOwnProperty.call(PARTS, kind) ||
         Object.prototype.hasOwnProperty.call(FILES, kind);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
@@ -260,9 +307,11 @@ export function getGamePictures(kind, names) {
             if (kind === "dot") return dotPicture(name);
             if (kind === "town") return townPicture(name);
             if (kind === "royal-statue") return royalStatuePicture(name);
+            if (kind === "captain") return captainPicture(name);
+            if (kind === "boat") return boatPicture(name);
             if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
             if (kind in PARTS) return partPicture(kind, name);
-            return filePicture(`assets/data/${FILES[kind]}${name}.png`);
+            return kindPicture(kind, name);
         });
         if (!images.some(Boolean)) return null;
         const strip = document.createElement("canvas");

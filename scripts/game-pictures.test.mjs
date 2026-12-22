@@ -66,12 +66,21 @@ const files = {
     "assets/data/UImain_a.png": picture("BarA", 960, 66),
     "assets/data/Island0_x1.png": picture("Garbage", 36, 36),
     "assets/data/UImain_c.png": picture("BarC", 960, 66),
+    "assets/data/DivGod0.png": picture("God0", 78, 78),
+    "assets/data/GamingPlanta0.png": picture("Planta0", 40, 44),
+    "assets/data/HoleUIbuildUpg3.png": picture("Schematic3", 60, 60),
+    "assets/data/HoleUIvillager0.png": picture("Villager0", 303, 64),
+    "assets/data/CaveRock_0.png": picture("Rock_0", 28, 14),
+    "assets/data/MenaIconO0.png": picture("Unlock0", 44, 55),
+    "assets/data/MenaIconP0.png": picture("Boost0", 42, 55),
     "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
     "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
     "assets/data/6bg.png": picture("World1", 1200, 674),
     // Two sheets of frames the game's sprites have by number: 3 across and 2 down, and a single one.
     "assets/graphics/1x/sprite-84-36.png": picture("Pablob", 90, 40),
     "assets/graphics/1x/sprite-359-42.png": picture("Raft", 70, 64),
+    "assets/graphics/1x/sprite-359-19.png": picture("Captains", 324, 385),
+    "assets/graphics/1x/sprite-359-20.png": picture("Boats", 135, 120),
     "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
@@ -111,7 +120,12 @@ const animation = (id, name, across, down) => ({
 });
 const sprites = {
     840: [animation(35, "Secret", 1, 1), animation(36, "Postboy_Pablob", 3, 2)],
-    3590: [animation(42, "Raft", 1, 1), animation(85, "Owl", 3, 3)],
+    3590: [
+        animation(42, "Raft", 1, 1),
+        animation(85, "Owl", 3, 3),
+        animation(19, "Captain", 12, 11),
+        animation(20, "CaptBoat", 3, 3),
+    ],
     6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3)],
 };
 class MbsSprite {
@@ -369,6 +383,37 @@ test("arcade balls and main bars are a square of a bigger file; only the named o
     assert.deepEqual(getGamePictures("main-bar", ["a", "c", "z"]), {
         png: "data:image/png;116x58;BarA[600,4]@0,0 BarC[600,4]@58,0",
         pictures: [{ x: 0, width: 58, height: 58 }, { x: 58, width: 58, height: 58 }, null],
+    });
+});
+
+test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object and a boost", () => {
+    for (const [kind, name, label, width, height] of [
+        ["god", "0", "God0", 78, 78],
+        ["plant", "a0", "Planta0", 40, 44],
+        ["hole", "UIbuildUpg3", "Schematic3", 60, 60],
+        ["cave", "Rock_0", "Rock_0", 28, 14],
+        ["menagerie", "IconP0", "Boost0", 42, 55],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "z99"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("a villager comes without its name, and a Menagerie unlock without its page's", () => {
+    assert.deepEqual(getGamePictures("hole", ["UIvillager0"]).pictures, [{ x: 0, width: 56, height: 64 }]);
+    assert.deepEqual(getGamePictures("menagerie", ["IconO0"]).pictures, [{ x: 0, width: 44, height: 46 }]);
+});
+
+test("a captain by rarity and a boat by the frame its levels give it; no frame past the sheet", () => {
+    assert.deepEqual(getGamePictures("captain", ["0", "2", "8", "-1", "x"]), {
+        png: "data:image/png;54x35;Captains@0,0 Captains[0,105]@27,0",
+        pictures: [{ x: 0, width: 27, height: 35 }, { x: 27, width: 27, height: 35 }, null, null, null],
+    });
+    assert.deepEqual(getGamePictures("boat", ["5", "9"]), {
+        png: "data:image/png;45x40;Boats[90,40]@0,0",
+        pictures: [{ x: 0, width: 45, height: 40 }, null],
     });
 });
 
