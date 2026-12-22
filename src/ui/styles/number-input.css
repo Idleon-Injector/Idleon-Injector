@@ -134,18 +134,3 @@ input[type="number"] {
         pointer-events: none;
     }
 }
-
-@media (max-width: 760px) {
-    /* A row's field shares its line with its buttons: it starts small enough for both and grows into what's left. */
-    .account-row__controls .number-input-wrapper:not(.number-input-wrapper--capped) {
-        flex: 1 1 7rem;
-        width: auto;
-        max-width: 9.5rem;
-    }
-    /* A list of mixed fields keeps one field width here too. */
-    .field-columns .account-row__controls .number-input-wrapper {
-        flex: none;
-        width: var(--field-columns-width);
-        max-width: none;
-    }
-}

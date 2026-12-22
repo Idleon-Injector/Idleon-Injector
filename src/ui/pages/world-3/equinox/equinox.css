@@ -5,21 +5,3 @@
     font-size: 0.9375rem;
     color: var(--c-text-muted);
 }
-
-/* The bar and a cloud: a value with no field, then its button. On a phone they share the line under the name, the
-   value as wide as the upgrades' fields so the numbers still end in one column. */
-@media (max-width: 760px) {
-    .viewport .tabbed-list .equinox-action-row {
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 8px;
-    }
-    .viewport .equinox-action-row .account-row__controls {
-        grid-column: 1 / -1;
-        width: 100%;
-    }
-    .viewport .field-columns .equinox-action-row .account-row__controls > .capped-value {
-        order: -1;
-        width: auto;
-        margin-right: auto;
-    }
-}

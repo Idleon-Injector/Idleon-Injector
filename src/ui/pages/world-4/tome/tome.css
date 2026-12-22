@@ -9,8 +9,8 @@
     color: var(--c-text-muted);
 }
 
-/* Under a finger the fields are compact, with their button (…) behind them (tabbed-list.css). */
-@media (hover: none) {
+/* Under a finger, or on a narrow window, the fields are compact, with their button (…) behind them (tabbed-list.css). */
+@media (hover: none), (max-width: 600px) {
     .viewport .tome-row .account-row__controls {
         width: auto;
         padding-right: 46px;

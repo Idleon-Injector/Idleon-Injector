@@ -840,7 +840,7 @@
     .account-tab-header__line,
     .account-tab-header__main > .account-tab-header__title {
         flex: 1 1 7rem;
-        min-width: 0;
+        min-width: min-content;
     }
     .account-tab-header > .account-header__actions {
         order: 1;

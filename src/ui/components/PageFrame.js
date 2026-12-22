@@ -110,7 +110,12 @@ export const PageBar = (search, close) => {
     const say = (found) => {
         for (const [node, names] of marks)
             for (const name of Object.keys(names))
-                if (!(name in (found.get(node) ?? {}))) node.removeAttribute(`data-${name}`);
+                if (!(name in (found.get(node) ?? {}))) {
+                    node.removeAttribute(`data-${name}`);
+                    // No longer one scroll: its rows aren't cut at a head any more (endUnderHeads).
+                    if (name === "stack")
+                        for (const body of node.querySelectorAll(".tabbed-list__body")) body.style.clipPath = "";
+                }
         for (const [node, names] of found)
             for (const [name, value] of Object.entries(names))
                 if (node.getAttribute(`data-${name}`) !== value) node.setAttribute(`data-${name}`, value);

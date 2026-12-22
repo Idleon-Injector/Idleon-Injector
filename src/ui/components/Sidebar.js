@@ -13,9 +13,8 @@ const { nav, div, button, span, a, p, ul, li } = van.tags;
 
 const areaActive = (area) => (area.tabs || [area]).some((tab) => store.app.activeTab === VIEWS[tab.view].id);
 
-// One entry: the place's picture, then its name; the rail shows only the picture, the name is its hover label. `note`: a
-// quiet word at the entry's end, "" for none.
-const MenuBtn = ({ label, active, onclick, key = null, drill = false, note = null }) =>
+// One entry: the place's picture, then its name; the rail shows only the picture, the name is its hover label.
+const MenuBtn = ({ label, active, onclick, key = null, drill = false }) =>
     withTooltip(
         button(
             {
@@ -34,10 +33,9 @@ const MenuBtn = ({ label, active, onclick, key = null, drill = false, note = nul
             },
             span({ class: "menu-nav-code", "aria-hidden": "true" }, PagePicture(label, 28)),
             span({ class: "tab-label" }, label),
-            note && span({ class: "menu-nav-note" }, note),
             drill ? span({ class: "menu-nav-more", "aria-hidden": "true" }, Icons.Chevron({ dir: "right" })) : null
         ),
-        () => (note?.() ? `${label}: ${note()}` : label),
+        label,
         "right",
         isRail
     );
@@ -87,8 +85,6 @@ const TopList = () =>
                 key: area.id,
                 drill,
                 active: () => areaActive(area),
-                // Support is where a broken save is explained and repaired (#477).
-                note: area.view === "SUPPORT" ? () => (store.app.saveBroken ? "check your save" : "") : null,
                 onclick: () => (drill ? drillInto(area.id, target) : store.openMenu(target)),
             });
         })
@@ -200,6 +196,26 @@ const systemProblems = () => {
             ],
         });
     }
+    // Support is where a broken save is explained and repaired (#477).
+    if (store.app.saveBroken)
+        problems.push({
+            short: "Check your save",
+            title: "Your save has broken values",
+            body: (close) => [
+                p("Support lists them and can repair them."),
+                button(
+                    {
+                        type: "button",
+                        class: "btn-quiet btn-sm status-details__go",
+                        onclick: () => {
+                            close();
+                            store.openMenu({ view: "SUPPORT" });
+                        },
+                    },
+                    "Open Support"
+                ),
+            ],
+        });
     if (menuError.val)
         problems.push({
             short: "Pages failed",
@@ -260,7 +276,7 @@ const SystemStatus = () => {
                     div(
                         { class: "status-details__problem" },
                         p({ class: "status-details__title" }, problem.title),
-                        ...problem.body()
+                        ...problem.body(() => (open.val = false))
                     )
                 )
             )

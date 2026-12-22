@@ -30,6 +30,7 @@ export const PageLight = () => {
     };
 
     let shown = "";
+    let missed = "";
     const show = async ({ world, light: colour, listTop }) => {
         fade(listTop);
         const wide = window.matchMedia(WIDE).matches;
@@ -38,13 +39,17 @@ export const PageLight = () => {
         if (place && place === shown) return;
         shown = place;
         if (!place) return lie(false);
-        land.hidden = true;
-        light.hidden = true;
+        // Asked again after a miss, the light stays while the answer is on its way.
+        if (place !== missed) {
+            land.hidden = true;
+            light.hidden = true;
+        }
         const bitmap = await landscape(world, wide);
         if (shown !== place) return;
         if (!bitmap) {
             // Asked again the next time the page is framed.
             shown = "";
+            missed = place;
             return lie(false);
         }
         land.width = bitmap.width;

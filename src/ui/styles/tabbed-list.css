@@ -150,8 +150,9 @@
     line-height: 1.4;
     color: var(--c-text-muted);
 }
+.tabbed-list__tab-tools > .tabbed-list__tools-note:first-child,
 .tabbed-list__tools-row > .tabbed-list__tools-note:first-child {
-    padding-left: var(--row-pad);
+    padding: 0 var(--row-pad);
 }
 .tabbed-list__tool-group {
     display: flex;
@@ -321,6 +322,11 @@
 .tabbed-list__body::-webkit-scrollbar {
     width: 10px;
 }
+@media (hover: none) {
+    .tabbed-list__body::-webkit-scrollbar {
+        width: 0;
+    }
+}
 .tabbed-list__body::-webkit-scrollbar-track {
     background: transparent;
 }
@@ -434,12 +440,14 @@
     }
 }
 
-/* On a touch screen they wait behind the row's own button (RowMore), − and + too, so the name keeps its room: it gives
-   the field its − and + and opens the rest on a second line. A state word stands on a line of its own. */
-@media (hover: none) {
+/* On a touch screen, and in a window as narrow as a phone, they wait behind the row's own button (RowMore), − and + too,
+   so the name keeps its room: it gives the field its − and + and opens the rest on a second line. What is on, a press's
+   answer and a state word stand on that line all the time. */
+@media (hover: none), (max-width: 600px) {
     .has-more {
         display: flex;
         flex-wrap: wrap;
+        align-content: center;
         gap: 0 8px;
     }
     .has-more > .account-row__info {
@@ -460,6 +468,10 @@
     }
     .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn {
         display: none;
+    }
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper::after {
+        right: 12px;
+        left: 12px;
     }
     .has-more.is-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         width: 9.5rem;
@@ -486,26 +498,48 @@
         flex: 0 0 100%;
         justify-self: auto;
     }
-    .has-more:not(.is-more) .number-input-wrapper ~ *,
-    .has-more:not(.is-more) .number-input-wrapper ~ .row-toggle > * {
+    .has-more .row-toggle {
+        display: contents;
+    }
+    .has-more:not(.is-more)
+        .number-input-wrapper
+        ~ *:not([aria-pressed="true"]):not(.is-on):not(.is-failed):not(.account-btn--error):not(
+            .account-btn--loading
+        ):not(.row-toggle),
+    .has-more:not(.is-more)
+        .row-toggle
+        > .account-btn:not([aria-pressed="true"]):not(.is-on):not(.is-failed):not(.account-btn--error):not(
+            .account-btn--loading
+        ) {
         display: none;
     }
     /* The second line starts here. */
-    .has-more.is-more::after {
+    .has-more::after {
         content: "";
         order: 3;
         flex: 0 0 100%;
+    }
+    .has-more .number-input-wrapper ~ *,
+    .has-more .row-toggle > * {
+        order: 4;
+        margin-top: 4px;
+    }
+    /* Opened for its switch, a row says what the switch is while it is off. */
+    .has-more.is-more .state-switch__words:empty::before {
+        content: attr(data-name);
+        color: var(--c-text-muted);
+    }
+    .has-more.is-more::after {
         height: 6px;
     }
     .has-more.is-more .number-input-wrapper ~ *,
-    .has-more.is-more .number-input-wrapper ~ .row-toggle > * {
-        order: 4;
+    .has-more.is-more .row-toggle > * {
         min-height: 44px;
     }
 }
 
-/* On a phone a row without that button (a setting, an account option) shows its field whole, under the name where the
-   name needs the line. */
+/* On a phone a row without that button (a setting, an account option) shows its field whole, in the other fields' column;
+   under the name where the name needs the line. */
 @media (max-width: 600px) {
     .account-row--value:not(.has-more) {
         display: flex;
@@ -517,13 +551,14 @@
     }
     .account-row--value:not(.has-more) > .account-row__controls {
         width: auto;
+        margin-left: auto;
     }
     .account-row--value:not(.has-more) .capped-value {
-        width: auto;
+        width: var(--field-columns-width, auto);
     }
     .account-row--value:not(.has-more) .number-input-wrapper:not(.settings-row__text) {
         flex: none;
-        width: 9.5rem;
+        width: var(--field-columns-width, 9.5rem);
     }
 }
 

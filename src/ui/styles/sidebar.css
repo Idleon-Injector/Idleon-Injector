@@ -132,11 +132,6 @@
     opacity: 1;
 }
 /* An entry that opens a list shows a soft chevron when it is pointed at or focused. */
-.menu-nav-note {
-    margin-left: auto;
-    color: var(--c-text-muted);
-    font-size: 0.75rem;
-}
 .menu-nav-more {
     display: flex;
     margin-left: auto;
@@ -399,11 +394,17 @@
     right: 0;
 }
 .sidebar-collapsed .brand-text,
-.sidebar-collapsed .tab-label,
-.sidebar-collapsed .menu-nav-note,
-.sidebar-collapsed .menu-nav-more,
-.sidebar-collapsed #system-status-text {
+.sidebar-collapsed .menu-nav-more {
     display: none;
+}
+/* Out of sight only: the words stay the names a screen reader says. */
+.sidebar-collapsed .tab-label,
+.sidebar-collapsed #system-status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
 }
 .sidebar-collapsed .menu-nav-btn,
 .sidebar-collapsed .menu-nav-btn.foot-link {
@@ -424,6 +425,19 @@
     position: static;
     width: 100%;
     height: 38px;
+}
+/* A touch screen draws no bar: the list keeps the bar's room, so its entries stay in the middle. */
+@media (hover: none) {
+    .menu-drill {
+        padding-right: 12px;
+    }
+    .sidebar-collapsed .menu-drill {
+        padding-right: 6px;
+    }
+    .menu-drill::-webkit-scrollbar,
+    .sidebar-collapsed .menu-drill::-webkit-scrollbar {
+        width: 0;
+    }
 }
 /* A narrow window is always the rail: nothing to fold. */
 @media (max-width: 760px) {

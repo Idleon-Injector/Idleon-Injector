@@ -68,9 +68,9 @@ const getVisibleCloudIndexes = (firstUpgLevel, dreamChallengeArr, weeklyBossMap)
 // The bar as one row: how full it is and how fast it fills, with Fill bar.
 const BarRow = ({ barFillState, barFillReqState, barFillRateState, fillBarStatus, doFillBar }) =>
     AccountRow({
-        rowClass: "equinox-action-row",
         // How fast it fills supports the bar's value, so it sits under the name, small and muted.
         info: RowTitles({ bonus: "Dream bar", name: () => `Fills ${fmtInt(barFillRateState.val)} an hour` }),
+        rowClass: "account-row--value",
         controls: [
             CappedValue({ value: () => barFillState.val, cap: () => barFillReqState.val, formatter: fmtInt }),
             ActionButton({
@@ -99,8 +99,8 @@ const CloudRow = ({ entry }) => {
     };
 
     return AccountRow({
-        rowClass: "equinox-action-row",
         info: RowTitles({ bonus: entry.challenge, name: entry.reward }),
+        rowClass: "account-row--value",
         controls: [
             // Complete fills progress up to what the cloud requires: a capped value with no field.
             CappedValue({

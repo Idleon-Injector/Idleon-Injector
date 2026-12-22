@@ -496,16 +496,20 @@ test("the check runs by itself until a character is in play, then stops", async 
     assert.equal(asked, 2, "no more checks once one ran in play");
 });
 
-test("the sidebar's Support says to check the save while it is broken", async () => {
+test("the menu's status line says to check the save while it is broken, and opens Support", async () => {
     globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
     globalThis.document.addEventListener ??= () => {};
     const { Sidebar } = await importRepo("src/ui/components/Sidebar.js");
     const sidebar = Sidebar();
-    const support = byClass(sidebar, "menu-nav-btn").find((entry) => text(entry).startsWith("Support"));
+    const [status] = byClass(sidebar, "system-status-main");
     store.app.saveBroken = false;
-    await until(() => text(support) === "Support", "the entry alone");
+    await until(() => !text(status).includes("save"), "nothing about the save");
     store.app.saveBroken = true;
-    await until(() => text(support) === "Supportcheck your save", "its note");
+    await until(() => text(status) === "Check your save", "the status line");
+    await until(() => byClass(sidebar, "status-details__go").length === 1, "the way to Support");
+    store.app.activeTab = VIEWS.HISTORY.id;
+    byClass(sidebar, "status-details__go")[0].listeners.click({});
+    assert.equal(store.app.activeTab, VIEWS.SUPPORT.id);
     store.app.saveBroken = false;
 });
 

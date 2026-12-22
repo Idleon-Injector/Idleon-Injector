@@ -23,25 +23,27 @@ const paint = (key, message) =>
         worker.postMessage(message);
     });
 
+const ASK_AGAIN = 10_000;
 const landscapes = new Map();
 let last = Promise.resolve();
 /**
  * A world's landscape as an ImageBitmap, 493 high and 1668 wide (2308 for a window wider than 1920, `wide`), or null
- * without a game or without its picture; then the next call asks again.
+ * without a game or without its picture; a call ten seconds later asks again.
  */
 export const landscape = (world, wide) => {
     const key = `${world}:${wide}`;
-    if (!landscapes.has(key)) {
-        const made = last
+    if (!landscapes.has(key) || landscapes.get(key).missed < Date.now() - ASK_AGAIN) {
+        const entry = {};
+        entry.made = last
             .then(() => fetchGamePictures("background", [BACKGROUNDS[world]]))
             .then((answer) => answer?.png && paint(key, { file: answer.png, world, wide }))
             .catch(() => null)
             .then((bitmap) => {
-                if (!bitmap) landscapes.delete(key);
+                if (!bitmap) entry.missed = Date.now();
                 return bitmap || null;
             });
-        landscapes.set(key, made);
-        last = made;
+        landscapes.set(key, entry);
+        last = entry.made;
     }
-    return landscapes.get(key);
+    return landscapes.get(key).made;
 };
