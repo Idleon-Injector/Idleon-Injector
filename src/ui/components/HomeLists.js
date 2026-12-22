@@ -188,7 +188,7 @@ const CheatList = ({
 };
 
 /**
- * Pinned's last line: Pin a cheat opens a search of every cheat in place (the pick Settings › Startup's Add cheat uses);
+ * Pinned's last line: Pin a cheat opens a search of every cheat in place;
  * a pick pins it. A pin that can't be saved is said under it, and the next pin that saves takes that away.
  */
 const PinACheat = () => {

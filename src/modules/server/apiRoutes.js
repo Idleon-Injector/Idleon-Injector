@@ -12,6 +12,7 @@ const { setupSaveCopyRoutes } = require("./routes/saveCopies");
 const { setupConfigHistoryRoutes } = require("./routes/configHistory");
 const { setupChangeRoutes } = require("./routes/changes");
 const { setupSupportRoutes } = require("./routes/support");
+const { lanAddress } = require("./lanAddress");
 const { gameClosed } = require("./wsServer");
 
 const log = createLogger("API");
@@ -33,6 +34,8 @@ const log = createLogger("API");
 function setupApiRoutes(app, context, client, config) {
     const gameBridge = createGameBridge(client.Runtime, context);
     const { cdpPort } = config;
+    // The injector reads its own settings once, at start: one changed since waits for a restart.
+    const startedWith = { ...config.injectorConfig };
 
     setupUpdateRoutes(app, client, config.injectorConfig);
     setupCheatRoutes(app, gameBridge, config.cheatConfig);
@@ -61,7 +64,7 @@ function setupApiRoutes(app, context, client, config) {
 
     app.get("/api/app-info", (req, res) => {
         try {
-            res.json({ version });
+            res.json({ version, address: lanAddress(), startedWith });
         } catch (error) {
             log.error("Error in /api/app-info:", error);
             res.status(500).json({ error: error.message });

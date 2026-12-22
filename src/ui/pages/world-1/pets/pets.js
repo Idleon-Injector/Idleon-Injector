@@ -28,6 +28,7 @@ import {
     startupWith,
 } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
+import { saveWarning } from "../../../components/config/SettingRow.js";
 import { RefreshButton, WarningBanner } from "../../../components/views/account/components/AccountPageChrome.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -271,6 +272,9 @@ const CompanionsTab = () => {
     const writeError = van.state("");
     // Pets the game doesn't really have yet stay out of the way until asked for.
     const showUnavailable = van.state(false);
+    // Whether the game's own pet menus show the cheat's pets too (w1.companion.showInGame).
+    const showInGame = van.state(false);
+    const showInGameWrite = useWriteStatus({ errorMs: 0 });
     const tokens = van.state({ owned: 0, missing: [], picks: [], blacklist: [], ownedPets: [] });
     // Who follows: the injector's pick (the config's) while the cheat is on and there is one, else the game's own.
     const configFollower = van.state(null);
@@ -324,6 +328,7 @@ const CompanionsTab = () => {
     const showSelection = (config) => {
         const validIdSet = new Set(companions.val.map((companion) => companion.id));
         const configured = config?.cheatConfig?.w1?.companion?.companions ?? "";
+        showInGame.val = config?.cheatConfig?.w1?.companion?.showInGame === true;
         const picked = Number.parseInt(config?.cheatConfig?.w1?.companion?.current, 10);
         configFollower.val = Number.isFinite(picked) ? picked : null;
         followerHeld = config?.heldForGame?.w1?.companion?.current !== undefined;
@@ -541,7 +546,7 @@ const CompanionsTab = () => {
 
     const setCompanionCheat = (wanted) => executeCheatAction(COMPANION_CHEAT, wanted);
 
-    // The change is built after the re-read so a list saved from the Config tab, or a token picked in the game,
+    // The change is built after the re-read so a list saved from Raw settings, or a token picked in the game,
     // isn't overwritten. `recheck`, when given, is asked again on the tokens read after the save: a token the game
     // gave after the save's own read refuses the change then, and the tiers are saved again without it.
     const writeSelection = (getChange, recheck = null) => {
@@ -576,7 +581,7 @@ const CompanionsTab = () => {
                 const saveTiers = (change) =>
                     saveConfigPart(async (now) => {
                         // The tokens and the tiers from the config as they are in the save's turn, so a token the game
-                        // gave meanwhile is refused and a list saved meanwhile (the Config tab) isn't overwritten; the
+                        // gave meanwhile is refused and a list saved meanwhile (Raw settings) isn't overwritten; the
                         // change asked for again on them.
                         tokens.val = await readComputed("companions", "petTokens");
                         showSelection(now);
@@ -624,6 +629,26 @@ const CompanionsTab = () => {
                 },
             }
         );
+    };
+
+    const setShowInGame = (next) =>
+        showInGameWrite.run(async () => {
+            writeError.val = "";
+            const { result, config } = await saveConfigPart(() => ({
+                cheatConfig: { w1: { companion: { showInGame: next } } },
+            }));
+            // The file has it, whether the running game took it or not.
+            await readSelection(config);
+            const warning = saveWarning(result.message);
+            if (warning) throw new Error(warning);
+        });
+    // The switch shows what the config holds, so a refused flip goes back by itself.
+    const onShowInGame = async (e) => {
+        const box = e.target;
+        const next = box.checked;
+        const { ok, error } = await setShowInGame(next);
+        if (!ok) writeError.val = /^Saved/.test(error?.message) ? error.message : "Couldn't save. Try again.";
+        box.checked = showInGame.val;
     };
 
     const isBusy = () => loading.val || writeStatus.val === "loading";
@@ -878,6 +903,21 @@ const CompanionsTab = () => {
                 }),
                 span({ class: "slider" }),
                 span({ class: "label" }, "Show unavailable")
+            ),
+            label(
+                { class: "toggle-switch pets-show-in-game" },
+                input({
+                    type: "checkbox",
+                    checked: () => showInGame.val,
+                    disabled: () => showInGameWrite.status.val === "loading",
+                    onchange: onShowInGame,
+                }),
+                span({ class: "slider" }),
+                span({ class: "label" }, "Show in the pet menus")
+            ),
+            // The last thing on the line, so nothing moves when it comes.
+            span({ class: "pets-show-in-game__note", role: "status" }, () =>
+                showInGame.val ? "No free pet pulls while it's on." : ""
             ),
         ],
         state: { loading, error },

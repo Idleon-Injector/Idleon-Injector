@@ -207,46 +207,6 @@
     margin: 0 0 0 auto;
 }
 
-/* A cheat's settings open under it, each ending on the same line as the switches above. */
-.system-cheats__row > .row-detail {
-    order: 6;
-    flex: 1 0 100%;
-    margin: 8px 0 2px;
-}
-.row-detail > .account-row.system-cheats__setting {
-    display: flex;
-    min-height: 44px;
-    padding: 4px 0;
-}
-.system-cheats__setting > .account-row__info {
-    flex: 1;
-}
-.system-cheats__setting .account-row__name {
-    font-size: 0.875rem;
-    font-weight: 450;
-    letter-spacing: 0;
-    color: var(--c-text-body);
-}
-/* A setting's fixed sign ("÷", "×", "=") is part of its value: the value's size, muted, right against the number. */
-.system-cheats__setting > .account-row__badge {
-    margin-right: -10px;
-    font-size: var(--size-value);
-    line-height: 1;
-}
-.system-cheats__setting > .account-row__controls {
-    position: relative;
-}
-.system-cheats__setting .number-input-wrapper:not(.number-input-wrapper--capped) {
-    width: 6.5rem;
-}
-/* The ✓ and Undo take the sign's place (the sign steps aside while they show), on the line, at every width. */
-.system-cheats__setting .save-state {
-    position: absolute;
-    top: 50%;
-    right: calc(100% + 6px);
-    transform: translateY(-50%);
-}
-
 /* Folded: one line under the title that opens the rows in place. */
 .system-cheats.is-folded {
     max-width: var(--page-measure);
@@ -272,32 +232,6 @@
     max-height: 50vh;
     padding: 6px 0;
     overflow-y: auto;
-}
-
-/* A cheat whose settings the panel can't edit (lists, words, formulas) sends you to them on the Config page. */
-.system-cheats__more {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    min-height: 44px;
-    padding: 0 var(--row-pad);
-    border: 0;
-    border-radius: 14px;
-    background: transparent;
-    color: var(--c-text-muted);
-    font-size: 0.875rem;
-    text-align: left;
-}
-.row-detail > .system-cheats__more {
-    padding: 0;
-}
-.system-cheats__more:hover {
-    color: var(--c-text-main);
-}
-.system-cheats__more:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: -2px;
 }
 
 /* The config didn't load: one line at the top of the rows, in the failure colour, with Try again. */

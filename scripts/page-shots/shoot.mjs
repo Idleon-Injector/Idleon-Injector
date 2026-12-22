@@ -42,6 +42,7 @@ const VIEW_AREAS = [
     { name: "home", open: { view: "HOME" } },
     { name: "cheats", open: { view: "CHEATS" } },
     { name: "settings", open: { view: "CONFIG" } },
+    { name: "raw-settings", open: { view: "RAW" } },
     { name: "value-search", open: { view: "SEARCH" } },
     { name: "devtools", open: { view: "DEVTOOLS" } },
     { name: "account-options", open: { view: "ACCOUNT_OPTIONS" } },

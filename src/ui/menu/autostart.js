@@ -1,6 +1,6 @@
 /**
  * Autostart: the cheats that turn on by themselves each time the injector starts. The list is the config file's
- * `startupCheats`, the one Settings › Startup shows; every cheat row reads and changes it here (`AutostartButton`,
+ * `startupCheats`; every cheat row reads and changes it here (`AutostartButton`,
  * SystemCheats.js). It is kept and saved the way the pins are (menu/pins.js): a press shows at once, its save changes
  * only that one cheat in the list the file holds then, and once the last save answers the list is the file's again.
  */

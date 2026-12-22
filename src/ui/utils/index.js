@@ -93,42 +93,6 @@ function showFound(el, focus) {
 }
 
 /**
- * Get the config path parts for a cheat value.
- * Maps cheat command like "w1 owl" to path parts ["w1", "owl"].
- * @param {string} cheatValue - e.g., "w1 owl"
- * @returns {string[]|null} - Path parts or null if cheat doesn't map to config
- */
-export function getCheatConfigPath(cheatValue) {
-    if (!cheatValue) return null;
-
-    const parts = cheatValue.split(" ");
-    if (parts.length === 0) return null;
-
-    return parts;
-}
-
-/**
- * Check if a config path exists in cheatConfig.
- * @param {string[]} pathParts - Path parts like ["w1", "owl"]
- * @param {object} cheatConfig - The cheatConfig object
- * @returns {boolean}
- */
-export function configPathExists(pathParts, cheatConfig) {
-    if (!pathParts || !cheatConfig) return false;
-
-    let current = cheatConfig;
-    for (const part of pathParts) {
-        if (current === null || current === undefined) return false;
-        if (typeof current !== "object") return false;
-        if (!(part in current)) return false;
-        current = current[part];
-    }
-
-    // Path exists if we reached a value (could be object, boolean, function, etc.)
-    return current !== undefined;
-}
-
-/**
  * Detect the type of a search query string for display.
  * @param {string} query - The search query
  * @returns {string} The detected type name
