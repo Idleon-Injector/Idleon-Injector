@@ -1,57 +1,50 @@
 /**
- * The console window's status board (3.1, "concept I" in .scratch/cmd-concepts): a fixed block at the top of the
- * window shows the four parts of the start (Steam or the browser, the game, the cheats, the menu) and a status line.
- * Under it a scroll region (DECSTBM) holds the cheat prompt, cheat results and the warnings and errors a player
- * should see; info lines go to the log file only (logger.js routes every console line here once the board runs).
+ * The console window's status board (3.1, DESIGN.md "The console"): a grey block along the top of a black window shows
+ * the four parts of the start (Steam or the browser, the game, the cheats, the menu), the cheats that are on and the
+ * automations that are on. Under it a scroll region (DECSTBM) holds the cheat prompt, cheat results and the warnings
+ * and errors a player should see; info lines go to the log file only (logger.js routes every console line here once
+ * the board runs).
  *
  * Without a console that can do it (output piped or redirected, no keyboard, TERM=dumb, NO_COLOR) it prints plain
  * lines instead: one per part as it settles, plus warnings, errors and cheat results.
  */
 const { version } = require("../../../package.json");
 
-// The menu's palette (DESIGN.md) as 24-bit colours: text, muted, faint, accent, warning, danger, and the dim label of
-// a part the start never reached. Backgrounds: the block is the menu's raised control shade (--c-btn), h a picked row.
+// The menu's palette (DESIGN.md) as 24-bit colours: text, a command, muted, faint, accent, warning, danger, and what
+// the start hasn't reached. Backgrounds: k the window, i the block, h a picked row.
 const FG = {
-    x: "243;241;255",
-    body: "227;224;246",
-    m: "170;166;200",
-    f: "154;150;188",
-    a: "176;167;255",
+    x: "242;242;244",
+    body: "203;203;209",
+    m: "154;154;163",
+    f: "136;136;145",
+    a: "185;175;255",
     w: "255;194;77",
     e: "255;138;128",
-    q: "93;89;131",
+    q: "76;76;84",
 };
-const BG = { i: "29;27;51", h: "38;34;68" };
+const BG = { k: "11;11;12", i: "17;17;19", h: "30;30;33" };
 
-// Wide: the name and four parts side by side in seven rows. Under 116 columns the parts fold into two rows of two
-// beside the name, in eleven rows. x is a part's mark column (its text starts two further), tw where a time ends.
-const WIDE = { rows: 7, foot: 5, x: [24, 47, 70, 93], y: [1, 1, 1, 1], tw: 18 };
-const FOLD = { rows: 11, foot: 9, x: [24, 52, 24, 52], y: [1, 1, 5, 5], tw: 23 };
-// mark, mark colour, word style. skip: a part the start never reached, after a stop: dim label, no mark, no word.
-const LOOK = {
-    wait: ["○", "f", "f"],
-    work: ["○", "a", "x"],
-    done: ["●", "m", "x,b"],
-    warn: ["●", "w", "x,b"],
-    fail: ["●", "e", "e,b"],
-    skip: ["", "q", "q"],
-};
-const FOOT = { work: ["○", "a", "STARTING"], done: ["●", "m", "READY"], fail: ["●", "m", "STOPPED"] };
+// The style of a part's word. off: the menu, turned off in the config. skip: a part a stopped start never reached.
+const LOOK = { wait: "q", work: "m", done: "x,b", off: "m", warn: "w,b", fail: "e,b", skip: "q" };
+
+// Where the block's three groups start. The automations stand beside the cheats from 100 columns on; in a narrower
+// window they go under them when it is tall enough, and away when it isn't. Under 58 the cheats go too.
+const LEFT = 3;
+const CHEATS = 38;
 
 let mode = "off"; // off: not started (setup wizard, self-check, tests); tty: the board; plain: plain lines
 let web = false;
-let t0 = 0;
-let startedAt = null;
 let parts = [];
-let foot = { st: "work", ms: 0 };
+let state = "start"; // start, ready or stop
+let stopHead = ""; // the stop screen's first line, for the window title
+let on = null; // { cheats, automations }: the names of what is on, once the game has told
 let update = null;
 let prompt = null;
-let history = []; // lines printed under the block, reprinted after a resize
+let history = []; // lines printed under the block, reprinted after a resize: text, or a function giving its rows
 let pinned = []; // [style, text] held at the window's bottom (the stop screen's support lines), wrapped to fit
 let drawn = [];
-let layout = WIDE;
-let blockHeight = WIDE.rows; // how many of the block's rows are on the screen: a short window cuts its lower ones
-let ticker = null;
+let layout = null; // set by redraw()
+let blockHeight = 0; // how many of the block's rows are on the screen: a short window cuts its lower ones
 let resizeTimer = null;
 let title = "";
 let stopped = false;
@@ -61,22 +54,23 @@ let listening = false;
 
 const cols = () => process.stdout.columns || 80;
 const screenRows = () => process.stdout.rows || 24;
-const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
 const write = (text) => process.stdout.write(text);
 
+// Every style names its background, the window's black when nothing else: what the console fills by itself (a scrolled
+// or erased row) takes the colours set last, so they are never left at the player's own while the board runs.
 function sgr(style = "") {
     let code = "0";
+    let bg = BG.k;
     for (const key of style.split(",").filter(Boolean)) {
         if (key === "b") code += ";1";
-        else if (key === "u") code += ";4";
-        else if (BG[key]) code += `;48;2;${BG[key]}`;
+        else if (BG[key]) bg = BG[key];
         else code += `;38;2;${FG[key]}`;
     }
-    return `\x1b[${code}m`;
+    return `\x1b[${code};48;2;${bg}m`;
 }
 
 /** `text` in a style ("x,b", "m"…), or plain without the board. */
-const paint = (style, text) => (mode === "tty" ? sgr(style) + text + "\x1b[0m" : text);
+const paint = (style, text) => (mode === "tty" ? sgr(style) + text + sgr() : text);
 
 // A row is cells, so every column is exact; it is written as runs of one style.
 const cells = (n, bg = "") => Array.from({ length: n }, () => ({ c: " ", st: "", bg }));
@@ -91,51 +85,91 @@ function serialize(row) {
         if (k !== key) out += sgr((key = k));
         out += cell.c;
     }
-    return out + "\x1b[0m";
+    return out + sgr();
 }
 
-const LABELS = () => [web ? "BROWSER" : "STEAM", "GAME", "CHEATS", "MENU"];
-const WORKING = () => [web ? "Opening…" : "Starting…", "Attaching…", "Loading…", "Starting…"];
-const DETAILS = () => [web ? "" : "Legends of Idleon", web ? "Web version" : "Steam version", "", ""];
+const LABELS = () => [web ? "Browser" : "Steam", "Game", "Cheats", "Menu"];
+const WORKING = () => [web ? "Opening" : "Starting", "Connecting", "Loading", "Opening"];
 
-function footNote() {
-    const at = `started ${startedAt.toTimeString().slice(0, 8)}`;
-    if (foot.st === "done") return `${at} · ready in ${secs(foot.ms)}`;
-    if (foot.st === "fail") return `${at} · stopped after ${Math.round(foot.ms / 1000)}s`;
-    return at;
+const longest = (names) => Math.max(...names.map((name) => name.length));
+
+/** `text` in at most `width` columns, cut after a whole word. */
+function clip(text, width) {
+    if (text.length <= width) return text;
+    const cut = text.slice(0, Math.max(0, width - 1));
+    const end = text[cut.length] === " " ? cut.length : cut.lastIndexOf(" ");
+    return `${(end > 0 ? cut.slice(0, end) : cut).replace(/[\s,.:;]+$/, "")}…`;
+}
+
+/** Names in columns of `height` rows, as many as `width` holds; the last place says how many more there are. */
+function putNames(rows, y, x, names, { width, height, min }) {
+    const fit = names.map((name) => clip(name, width));
+    const places = [];
+    let used = 0;
+    while (places.length < fit.length && height > 0) {
+        const column = fit.slice(places.length, places.length + height);
+        if (used + longest(column) > width) break;
+        column.forEach((name, i) => places.push({ row: y + i, col: x + used, name }));
+        used += Math.max(min, longest(column) + 2);
+    }
+    const more = names.length - places.length;
+    places.forEach(({ row, col, name }, i) => {
+        const last = more && i === places.length - 1;
+        put(rows[row], col, last ? `${more + 1} more` : name, last ? "f" : "m");
+    });
+}
+
+/** What the window has room for: the block's height, where its rows are and where the automations go. */
+function plan() {
+    const n = cols();
+    const free = screenRows() - pinnedRows().length;
+    const tight = free < 20; // no empty rows in the block, so the cheat line keeps its list
+    const beside = n >= 100;
+    const under = !beside && n >= 58 && free >= 30 && !stopped;
+    // A wide window shares what it has more of between the two lists.
+    const automations = CHEATS + Math.max(40, Math.floor((n - CHEATS - LEFT) * 0.57));
+    return {
+        rows: tight ? 6 : under ? 14 : 9,
+        head: tight ? 0 : 1,
+        top: tight ? 1 : 3,
+        cheats: n >= 58 ? (beside ? automations : n) - CHEATS - LEFT : 0,
+        automations: beside
+            ? { head: tight ? 0 : 1, top: tight ? 1 : 3, x: automations, width: n - automations - LEFT, height: 5 }
+            : under && { head: 9, top: 11, x: LEFT, width: n - 2 * LEFT, height: 2 },
+    };
+}
+
+function putList(rows, { head, top, x, width, height, min }, name, names) {
+    put(rows[head], x, name, "x,b");
+    put(rows[head], x + name.length + 2, String(names.length), "f");
+    // A window too short for the whole block cuts its lower rows: the list ends above them.
+    const room = Math.max(0, Math.min(height, blockHeight - top));
+    if (names.length) putNames(rows, top, x, names, { width, height: room, min });
+    else put(rows[top], x, "None", "f");
 }
 
 function blockRows() {
-    const G = layout;
-    const n = cols();
-    const r = Array.from({ length: G.rows }, () => cells(n, "i"));
-    put(r[1], 3, "IDLEON", "x,b");
-    put(r[2], 3, "I N J E C T O R", "a");
-    put(r[3], 3, `v${version}`, "m");
+    const { head, top, cheats, automations } = layout;
+    const r = Array.from({ length: layout.rows }, () => cells(cols(), "i"));
+    put(r[head], LEFT, "Idleon Injector", "x,b");
+    put(r[head], LEFT + 17, version, "f");
+    const word = LEFT + longest(parts.map((p) => p.label)) + 2;
     parts.forEach((p, i) => {
-        const x = G.x[i];
-        const y = G.y[i];
-        const [mark, markFg, wordStyle] = LOOK[p.st];
-        put(r[y], x + 2, p.label, p.st === "skip" ? "q" : "f");
-        const time = p.st === "work" ? secs(Date.now() - t0) : p.time;
-        if (time) put(r[y], x + 2 + G.tw - time.length, time, p.st === "work" ? "a" : "f");
-        put(r[y + 1], x, mark, markFg);
-        put(r[y + 1], x + 2, p.word, p.link && p.st === "done" ? "a,b,u" : wordStyle);
-        put(r[y + 2], x + 2, p.detail, p.dfg || "m");
+        put(r[top + i], LEFT, p.label, p.st === "skip" ? "q" : "m");
+        put(r[top + i], word, p.word, p.link && p.st === "done" ? "a,b" : LOOK[p.st]);
     });
-    const [mark, markFg, word] = FOOT[foot.st];
-    const note = footNote();
-    put(r[G.foot], 3, mark, markFg);
-    put(r[G.foot], 5, word, "m");
-    put(r[G.foot], 26, note, "f");
     if (update) {
-        // On the status line's right; a narrow window that can't fit it beside the note gets it on the row below.
-        const a = `${update} is out · type `;
-        const b = "update";
-        const start = n - 4 - b.length - a.length;
-        const row = start < 26 + note.length + 3 ? r[G.foot + 1] : r[G.foot];
-        put(row, start, a, "m");
-        put(row, n - 4 - b.length, b, "x,b");
+        const row = r[top + parts.length];
+        put(row, LEFT, "Update", "m");
+        if (state === "ready") {
+            put(row, word, "Type ", "m");
+            put(row, word + 5, "update", "x,b");
+            put(row, word + 12, `for ${update}`, "m");
+        } else put(row, word, `${update} is out`, "x,b");
+    }
+    if (on && !stopped && ["done", "warn"].includes(parts[2].st)) {
+        if (cheats) putList(r, { head, top, x: CHEATS, width: cheats, height: 5, min: 18 }, "Cheats on", on.cheats);
+        if (automations) putList(r, { ...automations, min: 14 }, "Automations", on.automations);
     }
     return r.map(serialize);
 }
@@ -154,7 +188,7 @@ function drawBlock() {
     rows.forEach((row, i) => row !== drawn[i] && (out += `\x1b[${i + 1};1H${row}`));
     drawn = rows;
     if (out) write(`\x1b7${out}\x1b8`);
-    windowTitle(`Idleon Injector · ${foot.st === "done" ? "Ready" : foot.st === "fail" ? foot.head : "Starting"}`);
+    windowTitle(`Idleon Injector · ${{ start: "Starting", ready: "Ready", stop: stopHead }[state]}`);
 }
 
 // Words onto lines of `width`; a word longer than a line (a file path) is cut where the line ends.
@@ -167,6 +201,10 @@ function wrap(text, width) {
     }
     return lines.flatMap((line) => line.match(new RegExp(`.{1,${width}}`, "g")) || [""]);
 }
+/** Rows of `text`, wrapped to the window as it is now, under each other after `lead`. */
+const hanging = (lead, indent, style, text) =>
+    wrap(text, Math.max(20, cols() - 1 - indent)).map((l, i) => (i ? " ".repeat(indent) : lead) + paint(style, l));
+const rowsOf = (line) => (typeof line === "function" ? line() : [line]);
 const pinnedRows = () =>
     pinned.flatMap(([style, text]) => wrap(text, Math.max(20, cols() - 4)).map((l) => `   ${paint(style, l)}`));
 
@@ -180,20 +218,21 @@ function drawPinned() {
 /** Draw everything again: at the start and after a resize (the block may fold or unfold, and the region moves). */
 function redraw() {
     if (mode !== "tty" || handedOff) return;
-    layout = cols() >= 116 ? WIDE : FOLD;
+    layout = plan();
     const rows = screenRows();
     // Under the block at least five rows stay for the cheat line and its list, more for the stop screen's lines.
     blockHeight = Math.min(layout.rows, Math.max(0, rows - 6 - pinnedRows().length));
     const top = blockHeight ? blockHeight + 2 : 1; // no room for the block at all: the whole window scrolls
     drawn = [];
     // The cursor shows once the cheat line opens (Enquirer shows it), not while the start runs or after a stop.
-    write(`\x1b[r\x1b[0m\x1b[2J${foot.st === "done" ? "" : "\x1b[?25l"}`);
+    write(`\x1b[r${sgr()}\x1b[2J${state === "ready" ? "" : "\x1b[?25l"}`);
     drawBlock();
     write(`\x1b[${top};${rows}r\x1b[${top};1H`);
     const room = Math.max(0, rows - top + 1 - pinnedRows().length - (prompt ? 3 : 1));
     if (room)
         write(
             history
+                .flatMap(rowsOf)
                 .slice(-room)
                 .map((l) => `${l}\n`)
                 .join("")
@@ -250,19 +289,12 @@ function releaseKeys() {
     process.stdin.pause();
 }
 
-function tick() {
-    const working = parts.some((p) => p.st === "work");
-    if (working && !ticker) ticker = setInterval(drawBlock, 100).unref();
-    if (!working && ticker) ticker = clearInterval(ticker);
-}
-
-/** Start the board; `isWeb` names the first part (STEAM or BROWSER). Info lines go to the log file from now on. */
+/** Start the board; `isWeb` names the first part (Steam or Browser). Info lines go to the log file from now on. */
 function start({ isWeb = false } = {}) {
     web = isWeb;
-    t0 = Date.now();
-    startedAt = new Date();
-    parts = LABELS().map((label) => ({ label, st: "wait", word: "Waiting", detail: "", time: "" }));
-    foot = { st: "work", ms: 0 };
+    parts = LABELS().map((label) => ({ label, st: "wait", word: "Waiting" }));
+    state = "start";
+    on = null;
     history = [];
     pinned = [];
     stopped = handedOff = false;
@@ -285,46 +317,40 @@ function platform(isWeb) {
     drawBlock();
 }
 
-function plainLine(p) {
-    const label = p.label[0] + p.label.slice(1).toLowerCase();
-    return `${label}: ${p.word}${p.detail ? `, ${p.detail}` : ""} (${p.time})`;
-}
-
 /**
- * Set part `i` (0 Steam/browser, 1 game, 2 cheats, 3 menu) to wait, work, done, warn or fail. A part that settles
- * passes the work to the next one still waiting.
+ * Set part `i` (0 Steam/browser, 1 game, 2 cheats, 3 menu) to work, done, off, warn or fail. A part that settles passes
+ * the work to the next one still waiting.
  */
-function part(i, st, { word, detail, dfg, link } = {}) {
+function part(i, st, { word, link } = {}) {
     if (mode === "off" || stopped) return;
-    const p = parts[i];
-    Object.assign(p, {
-        st,
-        word: word ?? (st === "work" ? WORKING()[i] : ""),
-        detail: detail ?? "",
-        dfg,
-        link,
-        time: st === "work" || st === "wait" ? "" : secs(Date.now() - t0),
-    });
-    const settled = st !== "work" && st !== "wait";
-    if (settled && parts[i + 1]?.st === "wait")
-        Object.assign(parts[i + 1], { st: "work", word: WORKING()[i + 1], detail: "" });
-    if (mode === "plain") return settled && print(plainLine(p));
-    tick();
+    Object.assign(parts[i], { st, word: word ?? WORKING()[i], link });
+    if (st !== "work" && parts[i + 1]?.st === "wait")
+        Object.assign(parts[i + 1], { st: "work", word: WORKING()[i + 1] });
+    if (mode === "plain") return st !== "work" && print(`${parts[i].label}: ${word}`);
     drawBlock();
 }
 
-/** The start is done: the status line says Ready, and the keys go to the cheat line. */
+/** The cheats and the automations that are on now, by the names the player knows (wsServer.js, on every change). */
+function setOn(now) {
+    if (mode === "off" || handedOff) return;
+    const first = !on;
+    on = now;
+    if (mode === "plain")
+        return first && print(`Cheats on: ${now.cheats.length}. Automations on: ${now.automations.length}.`);
+    drawBlock();
+}
+
+/** The start is done: the keys go to the cheat line. */
 function ready() {
     if (mode === "off" || stopped) return;
-    foot = { st: "done", ms: Date.now() - t0 };
-    if (mode === "plain") return print(`Ready in ${secs(foot.ms)}`);
+    state = "ready";
+    if (mode === "plain") return print("Ready");
     write("\x1b[?25h");
     releaseKeys();
-    tick();
     drawBlock();
 }
 
-/** A newer version is out: the status line says so on its right. */
+/** A newer version is out: the block gets a row for it under the menu's. */
 function setUpdate(latest) {
     if (mode === "off" || handedOff) return;
     update = String(latest).replace(/^v/, "");
@@ -333,7 +359,7 @@ function setUpdate(latest) {
     drawBlock();
 }
 
-/** Print a line under the block, above the cheat line. */
+/** Print a line under the block, above the cheat line: text, or a function giving its rows for the window's width. */
 function print(text = "") {
     if (mode === "off" || handedOff) return;
     history.push(text);
@@ -344,49 +370,63 @@ function print(text = "") {
         p.clear(p.state.size);
         p.state.size = 0;
     }
-    write(`${text}\n`);
+    write(`${rowsOf(text).join("\n")}\n`);
     if (p) p.render();
 }
 
 /** From logger.js: a warning or an error gets one short line; info and debug lines stay in the log file. */
 function log(level, message) {
     if ((level !== "warn" && level !== "error") || stopped) return;
-    const line = `   ${paint(level === "warn" ? "w" : "e", "!")}  ${paint("body", String(message).split("\n")[0])}`;
+    const text = String(message).split("\n")[0];
+    if (mode === "plain") return history.at(-1) !== `   !  ${text}` && print(`   !  ${text}`);
+    const line = () => hanging(`   ${paint(level === "warn" ? "w" : "e", "!")}  `, 6, "body", text);
+    line.key = `${level} ${text}`;
     // The same line again (a page retrying, seen 2026-12-20: nine refused WebSockets in a row) shows once.
-    if (line !== history.at(-1)) print(line);
+    if (line.key !== history.at(-1)?.key) print(line);
 }
 
 /** A cheat's answer, on its own line under the cheat line: the command, then what it did (red when it failed). */
 function result(command, text, ok = true) {
-    const [first, ...rest] = String(text).split("\n");
+    const lines = String(text).split("\n");
     const width = Math.max(16, command.length + 2);
-    const style = ok ? "m" : "e";
-    print(`   ${paint("f", "›")} ${paint("x", command.padEnd(width))}${paint(style, first)}`);
-    for (const more of rest) print(`${" ".repeat(5 + width)}${paint(style, more)}`);
+    if (mode !== "tty") {
+        print(`   › ${command.padEnd(width)}${lines[0]}`);
+        return lines.slice(1).forEach((more) => print(" ".repeat(5 + width) + more));
+    }
+    print(() => {
+        const name = `   ${paint("f", "›")} `;
+        const style = ok ? "m" : "e";
+        // Beside the command, or under it when that leaves too little room.
+        if (cols() - 6 - width >= 24)
+            return lines.flatMap((line, i) =>
+                hanging(i ? " ".repeat(5 + width) : name + paint("body", command.padEnd(width)), 5 + width, style, line)
+            );
+        const answer = lines.flatMap((line) => hanging("     ", 5, style, line));
+        return [name + paint("body", clip(command, cols() - 6)), ...answer];
+    });
 }
 
 /**
- * The start failed: the part that was working turns red, the ones after it go dim, and the status line says
- * Stopped. Under the block: what happened, what to do, Enter Try again and Esc Close; at the bottom, the log file.
+ * The start failed: the part that was working turns red and the ones after it go dim. Under the block: what happened, what to do, Enter Try again and Esc Close; at the bottom, the log file.
  * Resolves "retry" or "close", or "resumed" from resume(). Without the board: plain lines and "Press Enter to close",
  * which resolves "close".
  */
-function stop({ word, detail, head, hint, error, logFile }) {
+function stop({ word, head, hint, error, logFile }) {
     // One stop screen: a second error while it shows (another load without the cheats) leaves it as it is.
     if (handedOff || stopped) return new Promise(() => {});
     if (mode === "off") mode = "plain";
     stopped = true;
     const at = parts.findIndex((p) => p.st === "work");
     if (at >= 0) {
-        const time = secs(Date.now() - t0);
-        Object.assign(parts[at], { st: "fail", word, detail: detail ?? DETAILS()[at], dfg: undefined, time });
-        parts.forEach((p, i) => i > at && Object.assign(p, { st: "skip", word: "", detail: "", time: "" }));
+        Object.assign(parts[at], { st: "fail", word });
+        parts.forEach((p, i) => i > at && Object.assign(p, { st: "skip", word: "" }));
     }
-    foot = { st: "fail", ms: Date.now() - t0, head };
+    state = "stop";
+    stopHead = head;
     const support = `Still stuck? Ask in #ask-lumbot on Discord and send this file: ${logFile}`;
 
     if (mode === "plain") {
-        if (at >= 0) print(plainLine(parts[at]));
+        if (at >= 0) print(`${parts[at].label}: ${word}`);
         // The error itself is the "Fatal error" line just above.
         [head, hint, support, "Press Enter to close."].forEach((line) => print(line));
         return new Promise((resolve) => {
@@ -400,7 +440,6 @@ function stop({ word, detail, head, hint, error, logFile }) {
         });
     }
 
-    if (ticker) ticker = clearInterval(ticker);
     releaseKeys();
     prompt?.stop?.();
     prompt = null;
@@ -410,8 +449,8 @@ function stop({ word, detail, head, hint, error, logFile }) {
         ["f", error],
     ];
     redraw();
-    print(`   ${paint("x,b", head)}`);
-    print(`   ${paint("m", hint)}`);
+    print(() => hanging("   ", 3, "x,b", head));
+    print(() => hanging("   ", 3, "m", hint));
     print();
     print(`   ${paint("x,b", "Enter")}  ${paint("x", "Try again")}        ${paint("m", "Esc  Close")}`);
     return new Promise((resolve) => {
@@ -443,15 +482,14 @@ function resume() {
     endStop("resumed");
     stopped = false;
     parts.forEach((p, i) => {
-        if (p.st === "fail") Object.assign(p, { st: "work", word: WORKING()[i], detail: "", dfg: undefined, time: "" });
-        if (p.st === "skip") Object.assign(p, { st: "wait", word: "Waiting", detail: "", time: "" });
+        if (p.st === "fail") Object.assign(p, { st: "work", word: WORKING()[i] });
+        if (p.st === "skip") Object.assign(p, { st: "wait", word: "Waiting" });
     });
-    foot = { st: "work", ms: 0 };
+    state = "start";
     if (mode === "plain") return true;
     history = [];
     pinned = [];
     holdKeys();
-    tick();
     redraw();
     return true;
 }
@@ -460,7 +498,6 @@ function resume() {
 function handoff() {
     handedOff = true;
     clearTimeout(resizeTimer);
-    if (ticker) ticker = clearInterval(ticker);
 }
 
 /** Give the cheat prompt (an Enquirer autocomplete) the board's look; without the board it keeps Enquirer's. */
@@ -479,7 +516,8 @@ function stylePrompt(p) {
             rows.push(`     ${paint("f", "Type a value after it, then press Enter.")}`);
         } else if (input) {
             // Fits the scroll region, so Enquirer's moves up and down never reach past it.
-            this.options.limit = Math.max(1, Math.min(15, screenRows() - blockHeight - 7));
+            const room = screenRows() - blockHeight - 1;
+            this.options.limit = Math.max(1, Math.min(15, Math.max(room - 6, Math.min(3, room - 4))));
             // A smaller window (a resize) scrolls the picked choice into view: Enter runs it (focused) even when hidden.
             const over = this.index - this.limit + 1;
             if (over > 0) {
@@ -487,20 +525,18 @@ function stylePrompt(p) {
                 this.index -= over;
             }
             const shown = this.visible;
+            const named = shown.map((choice) => clip(`${choice.value}${choice.needsParam ? " …" : ""}`, n - 8));
+            const width = Math.max(20, ...named.map((name) => name.length + 3));
+            const left = n - 7 - width;
             shown.forEach((choice, i) => {
+                const picked = i === this.index;
+                const about = left >= 10 ? clip(choice.displayMessage || "", left) : "";
                 const row = cells(n);
-                const name = `${choice.value}${choice.needsParam ? " …" : ""}`;
-                const command = name.padEnd(Math.max(20, name.length + 2));
-                const about = choice.displayMessage || "";
-                if (i === this.index) {
-                    for (let c = 3; c < Math.min(n, 77); c++) row[c].bg = "h";
-                    put(row, 5, command, "a,b");
-                    put(row, 5 + command.length, about, "x");
-                } else {
-                    put(row, 5, command, "x");
-                    put(row, 5 + command.length, about, "m");
-                }
-                while (row.length && row.at(-1).c === " " && !row.at(-1).st && !row.at(-1).bg) row.pop();
+                const end = Math.min(n - 1, Math.max(80, 7 + width + about.length));
+                if (picked) for (let c = 2; c < end; c++) row[c].bg = "h";
+                put(row, 5, named[i], picked ? "x,b" : "body");
+                put(row, 5 + width, about, "m");
+                while (row.at(-1).c === " " && !row.at(-1).bg) row.pop();
                 rows.push(serialize(row));
             });
             const more = this.choices.length - shown.length;
@@ -511,11 +547,24 @@ function stylePrompt(p) {
         // A long command stays on one row: the part around the cursor shows.
         const from = Math.max(0, this.state.cursor - (n - 5));
         const view = input.slice(from, from + n - 5);
-        const line = `   ${paint("a", "›")} ${input ? paint("body", view) : paint("f", "Type a cheat")}`;
+        const line = `   ${paint("a", "›")} ${input ? paint("x", view) : paint("f", "Type a cheat")}`;
         this.write(lead + line + (rows.length ? `\n\n${rows.join("\n")}` : ""));
         const below = rows.length ? rows.length + 1 : 0;
         this.state.size = below;
         write(`${below ? `\x1b[${below}A` : ""}\x1b[${6 + this.state.cursor - from}G`);
+    };
+}
+
+/** Give a yes-or-no question (an Enquirer confirm) the board's look: the question, then what each key does. */
+function styleQuestion(p, { yes, no }) {
+    if (mode !== "tty") return;
+    p.render = async function () {
+        this.clear(this.state.size);
+        this.state.size = 0;
+        this.state.prompt = "";
+        if (this.state.submitted) return;
+        const keys = `   ${paint("x,b", "Y")}  ${paint("x", yes)}        ${paint("m", `N  ${no}`)}`;
+        this.write(`${history.length ? "\n" : ""}   ${paint("x,b", this.options.message)}\n\n${keys}`);
     };
 }
 
@@ -526,13 +575,14 @@ module.exports = {
     part,
     ready,
     setUpdate,
+    setOn,
     print,
-    paint,
     log,
     result,
     stop,
     resume,
     handoff,
     stylePrompt,
+    styleQuestion,
     setPrompt: (p) => (prompt = p),
 };

@@ -92,8 +92,14 @@ async function handleUpdateCommand(client, options) {
     const { proceed } = await new Enquirer().prompt({
         type: "confirm",
         name: "proceed",
-        message: `Update to v${updateInfo.latestVersion}? This will close the application.`,
+        message: `Update to ${updateInfo.latestVersion}? The injector closes for it.`,
+        onRun() {
+            setActivePrompt(this);
+            board.styleQuestion(this, { yes: "Update", no: "Not now" });
+        },
     });
+
+    setActivePrompt(null);
 
     if (!proceed) {
         reply("update", "Not updated.");
@@ -242,7 +248,8 @@ async function startCliInterface(context, client, options = {}) {
                     const { ok, message } = cheatResponse.value;
                     reply(action, message, ok);
                     await pullGameConfig(gameBridge, getCheatConfig());
-                    await broadcastCheatStates();
+                    // Not waited for: the cheat line is back sooner, and the block draws around it.
+                    void broadcastCheatStates();
                 }
             }
             await promptUser();
