@@ -51,15 +51,15 @@ const TABS = [
         id: "trash",
         label: "Trash",
         noun: "trash upgrade",
-        // Garbage and bottles are the game's items Island0 and Island1.
+        // `picture`: garbage's and a bottle's, as the game drops them on Trash Island.
         fields: [
-            { index: 161, name: "Garbage", item: "Island0" },
-            { index: 162, name: "Bottles", item: "Island1" },
-            { index: 170, name: "Docks Bottle Days", item: "Island1" },
+            { index: 161, name: "Garbage", picture: "0_x1" },
+            { index: 162, name: "Bottles", picture: "1_x1" },
+            { index: 170, name: "Docks Bottle Days", picture: "1_x1" },
         ],
         upgrades: [
-            { index: 163, name: "Garbage %", item: "Island0" },
-            { index: 164, name: "Bottles %", item: "Island1" },
+            { index: 163, name: "Garbage %", picture: "0_x1" },
+            { index: 164, name: "Bottles %", picture: "1_x1" },
         ],
     },
     {
@@ -120,8 +120,8 @@ const NumericRow = ({ field, valueState, pictures }) =>
             path: `OptionsListAccount[${field.index}]`,
             min: 0,
             showIndex: false,
-            leading: field.item && pictures.of(field.item),
-            rowClass: () => `account-row--wide-controls ${field.item ? pictures.rowClass() : ""}`,
+            leading: field.picture && pictures.of(field.picture),
+            rowClass: () => `account-row--wide-controls ${field.picture ? pictures.rowClass() : ""}`,
         },
         valueState,
     });
@@ -147,8 +147,8 @@ const IslandsTab = () => {
     const unlocksState = van.state("");
     const bribeState = van.state(0);
     const activeTab = van.state(TABS[0].id);
-    const pictures = rowPictures({ kind: "item", box: 44, size: 32 });
-    const showPictures = async (tabId) => tabId === "trash" && pictures.load(["Island0", "Island1"]);
+    const pictures = rowPictures({ kind: "island", box: 44, size: 32 });
+    const showPictures = async (tabId) => tabId === "trash" && pictures.load(["0_x1", "1_x1"]);
 
     const getValueState = (index) => getOrCreateState(valueStates, index);
     // A bulk action waits for a read, and Refresh for a bulk action, so an older read can't land over a newer write.

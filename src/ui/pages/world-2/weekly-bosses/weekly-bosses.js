@@ -449,13 +449,6 @@ const WeeklyBossTab = () => {
             disabled: cannotEdit,
             panelClass: "row-detail pick-in-place--columns",
         });
-        // The bar the character wears; an unknown skin has no picture.
-        const wornPicture = () => {
-            void entriesRead.val;
-            if (state.draft.val === "0") return "default";
-            const entry = entries.find(({ selection }) => String(selection) === state.draft.val);
-            return entry ? skinPicture(entry) : "";
-        };
         const getPlayerWarning = () => {
             if (state.value.val === "0") return "";
             const entry = entries.find(({ selection }) => String(selection) === state.value.val);
@@ -467,23 +460,19 @@ const WeeklyBossTab = () => {
         };
         // A value row: on a phone the name and "Active" keep the first line and the skin goes under them.
         const row = AccountRow({
-            rowClass: () =>
-                `account-row--value ${pictures.rowClass()} ${saveStateClass(state.write.status.val, state.write.undo)}`,
+            rowClass: () => `account-row--value ${saveStateClass(state.write.status.val, state.write.undo)}`,
             rowProps: state.write.handlers,
-            info: [
-                pictures.of(wornPicture),
-                div(
-                    { class: "account-row__name-group" },
-                    span({ class: "account-row__name" }, player.name),
-                    span(
-                        {
-                            class: () => `write-status write-status--error${getPlayerWarning() ? "" : " hidden"}`,
-                            role: "status",
-                        },
-                        getPlayerWarning
-                    )
-                ),
-            ],
+            info: div(
+                { class: "account-row__name-group" },
+                span({ class: "account-row__name" }, player.name),
+                span(
+                    {
+                        class: () => `write-status write-status--error${getPlayerWarning() ? "" : " hidden"}`,
+                        role: "status",
+                    },
+                    getPlayerWarning
+                )
+            ),
             // The character in play says so; the others need no word.
             badge: () => (activePlayer.val === player.name ? "Active" : ""),
             controls: [SaveState(state.write), pick.opener],
@@ -502,7 +491,7 @@ const WeeklyBossTab = () => {
             players = snapshot.players;
             signature = snapshot.signature;
             syncSnapshot(snapshot, { resetDrafts: true });
-            await pictures.load([...entries.map(skinPicture), "default"]);
+            await pictures.load(entries.map(skinPicture));
             reconcileSkins(JSON.stringify(entries), () =>
                 entries.map((entry) => {
                     const row = renderSkin(entry);

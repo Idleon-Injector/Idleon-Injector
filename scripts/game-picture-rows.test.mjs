@@ -275,8 +275,6 @@ test("Tables: a kitchen shows the meal it cooks, and one that cooks none keeps t
 
 const W1 = "src/ui/pages/world-1";
 const W2 = "src/ui/pages/world-2";
-const allPainted = (root) =>
-    until(() => rowsOf(root).every((row) => !shows(row) || !drawn(row).startsWith("data:")), "every picture");
 
 test("Statues: the picture is the statue in its tier, and follows a picked tier", async () => {
     const was = [...game.gga.StatueG];
@@ -378,27 +376,18 @@ test("Arcade: balls and upgrades show their own; the game's unused places keep t
     assert.ok(!names.includes(String(place)));
 });
 
-test("Weekly Bosses: a character's row shows the bar it wears, the plain one for Default", async () => {
-    const weekly = game.gga.WeeklyBoss.h;
-    const was = { ...weekly };
-    try {
-        Object.assign(weekly, { UI_b: 1, set0: 2, set1: 0 });
-        askGame({});
-        const root = await open(`${W2}/weekly-bosses/weekly-bosses.js`);
-        await allPainted(root);
-        const players = byClass(root, "account-row--value").filter((row) => byClass(row, "game-picture").length);
-        assert.deepEqual(players.slice(0, 2).map(drawn), ["painted:main-bar:b", "painted:main-bar:default"]);
-        assert.equal(drawn(rowNamed(root, "Galaxy UI")), "painted:main-bar:a");
-    } finally {
-        Object.keys(weekly).forEach((key) => delete weekly[key]);
-        Object.assign(weekly, was);
-    }
+test("Weekly Bosses: a skin shows a piece of its own bar", async () => {
+    askGame({});
+    const root = await open(`${W2}/weekly-bosses/weekly-bosses.js`);
+    await until(() => drawn(rowNamed(root, "Hardwood UI")).startsWith("painted:"), "the skins");
+    assert.equal(drawn(rowNamed(root, "Galaxy UI")), "painted:main-bar:a");
+    assert.equal(drawn(rowNamed(root, "Hardwood UI")), "painted:main-bar:b");
 });
 
 test("Cauldrons and Islands: only the tab with pictures asks for them, once it opens; the rest keeps its rows", async () => {
     for (const [file, tab, kind, names, without] of [
         [`${W2}/alchemy/2-cauldrons.js`, "Liquids", "liquid", ["1_x1", "2_x1", "3_x1", "4_x1"], "Draconic cauldrons"],
-        [`${W2}/islands/islands.js`, "Trash", "item", ["Island0", "Island1"], "Emporium Bonus Bribe"],
+        [`${W2}/islands/islands.js`, "Trash", "island", ["0_x1", "1_x1"], "Emporium Bonus Bribe"],
     ]) {
         const asked = askGame({});
         const root = (await importRepo(file)).default.component();
