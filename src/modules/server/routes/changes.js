@@ -67,6 +67,8 @@ function setupChangeRoutes(app) {
                 unless: Array.isArray(entry.unless) ? entry.unless : [],
                 // Saved as one with the action's others marked so: Undo puts all of them back, or none.
                 ...(entry.together === true && { together: true }),
+                // Runs on by itself (a plant's growth): Undo puts it back though it moved.
+                ...(entry.runs === true && { runs: true }),
             });
         res.json({ ok: true });
     });

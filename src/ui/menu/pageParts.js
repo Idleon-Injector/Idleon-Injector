@@ -340,11 +340,7 @@ export const PAGE_PARTS = {
         ["Showdowns", ""],
         ["Rewards", ""],
     ],
-    "w6.farming": [
-        ["Rank", ""],
-        ["Rank EXP", ""],
-        ["Organic", ""],
-    ],
+    "w6.farming": [["Organic", ""]],
     "w6.sneaking": [
         ["Omni Jade levels", ""],
         ["Omni Jade", ""],
