@@ -57,6 +57,7 @@ export const PAGE_PARTS = {
         ["Mongo Multipliers", ""],
         ["King Worm", ""],
     ],
+    "account.storage-items": [["Add item", ""]],
     "account.wardrobe": [
         ["What Equip changes", ""],
         ["An hour of AFK, with this loadout", ""],

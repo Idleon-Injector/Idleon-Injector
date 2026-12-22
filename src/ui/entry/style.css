@@ -35,6 +35,7 @@
 @import url("../styles/in-place.css");
 
 @import url("../styles/tabbed-list.css");
+@import url("../styles/item-slots.css");
 @import url("../styles/system-cheats.css");
 /* Settings builds on the shared rows above. */
 @import url("../styles/config.css");

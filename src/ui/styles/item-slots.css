@@ -1,0 +1,163 @@
+/*
+ * The game's item slots (components/ItemSlot.js): square tiles in the game's own order, each item's picture in the
+ * middle and its amount over the corner. The page sets the grid's columns and how big a picture is drawn.
+ */
+.item-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 6px;
+}
+/* Square by its padding (Chromium 87 has no aspect-ratio); the picture and the amount sit over it. */
+.item-slot {
+    position: relative;
+    display: block;
+    min-width: 0;
+    height: 0;
+    padding: 0 0 100%;
+    box-sizing: content-box;
+    border: 0;
+    border-radius: 10px;
+    background: var(--c-row-alt);
+    box-shadow: inset 0 0 0 1px var(--c-border);
+    color: var(--c-text-muted);
+    cursor: pointer;
+    transition: background-color var(--dur-hover) var(--ease-soft);
+}
+.item-slot.is-filled {
+    background: var(--c-panel-dim);
+    box-shadow: none;
+}
+.item-slot:hover {
+    background: var(--c-well-hover);
+}
+.item-slot:focus {
+    outline: none;
+}
+.item-slot:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 1px;
+}
+.item-slot.is-open {
+    background: var(--c-accent-dim-solid);
+    box-shadow: 0 0 0 2px var(--c-cogs-selected-ring);
+}
+.item-slot > .game-picture,
+.item-slot__glyph,
+.item-slot__name {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+}
+.item-slot__glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity var(--dur-hover) var(--ease-soft);
+}
+.item-slot__glyph svg {
+    display: block;
+    width: 24px;
+    height: 24px;
+}
+.item-slot:hover .item-slot__glyph,
+.item-slot:focus-visible .item-slot__glyph,
+.item-slot.is-open .item-slot__glyph {
+    opacity: 1;
+}
+.item-slot.is-open .item-slot__glyph {
+    color: var(--c-accent);
+}
+/* The amount over the picture's corner, outlined as the game writes it. */
+.item-slot__amount {
+    position: absolute;
+    right: 5px;
+    bottom: 4px;
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: #ffffff;
+    text-shadow:
+        0 0 2px var(--c-tray),
+        1px 0 1px var(--c-tray),
+        -1px 0 1px var(--c-tray),
+        0 1px 1px var(--c-tray),
+        0 -1px 1px var(--c-tray),
+        1px 1px 1px var(--c-tray),
+        -1px 1px 1px var(--c-tray),
+        1px -1px 1px var(--c-tray),
+        -1px -1px 1px var(--c-tray);
+}
+.item-slot__amount[hidden] {
+    display: none;
+}
+/* No picture: the item's name in its place, cut to the slot. */
+.item-slot__name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: 5px 4px 0;
+    max-height: 2.3em;
+    font-family: var(--font-display);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--c-text-main);
+}
+.item-slot__name[hidden],
+.item-slot__lock[hidden] {
+    display: none;
+}
+/* Not the player's yet: the padlock always shows, quieter than an item. */
+.item-slot.is-closed {
+    background: none;
+}
+.item-slot.is-closed .item-slot__glyph {
+    opacity: 0.45;
+}
+.item-slot.is-closed .item-slot__glyph svg {
+    width: 18px;
+    height: 18px;
+}
+.item-slot.is-closed .game-picture {
+    opacity: 0.4;
+}
+/* Locked by the player in the game: a small padlock on the corner. */
+.item-slot__lock {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    font-size: 0.8125rem;
+    line-height: 1;
+    color: var(--c-text-main);
+}
+.item-slot__lock svg {
+    display: block;
+    fill: var(--c-tray);
+}
+
+@media (max-width: 600px) {
+    .item-slots {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 5px;
+    }
+    .item-slot__amount {
+        right: 4px;
+        bottom: 3px;
+        font-size: 0.6875rem;
+    }
+    .item-slot__name {
+        margin: 4px 2px 0;
+        font-size: 0.625rem;
+    }
+}

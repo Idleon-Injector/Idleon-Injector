@@ -14,7 +14,7 @@ const { gga } = game;
 const { bEngine } = await importRepo("src/cheats/core/globals.js");
 const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
 const { requestLimit } = await importRepo("src/ui/services/api.js");
-const page = (await importRepo("src/ui/pages/account/storage/storage.js")).default;
+const page = (await importRepo("src/ui/pages/account/storage/2-bags-chests.js")).default;
 const [ME, OTHER] = gga.GetPlayersUsernames;
 const THIRD = gga.GetPlayersUsernames[2];
 const bagsOf = (name) => gga.PlayerDATABASE.h[name].h.InvBagsUsed.h;

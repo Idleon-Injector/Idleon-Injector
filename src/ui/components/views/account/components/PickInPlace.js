@@ -12,9 +12,10 @@ const { button, div, input, p, span } = van.tags;
  *
  * @param {object} opts
  * @param {*} opts.opener what the opener shows (text, nodes or a function of them)
- * @param {() => {id: string, label: string, note?: string, art?: Node, group?: string}[]} opts.options `note`: a quiet
- *   second line ("Death Bringer"); `art`: a picture before the words (a Death Note skull), quiet for assistive
- *   technology; `group`: a heading the option sits under, once for each run of options with the same group
+ * @param {() => {id: string, label: string, note?: string, art?: Node | (() => Node), group?: string,
+ *   disabled?: boolean}[]} opts.options `note`: a quiet second line ("Death Bringer"); `art`: a picture before the words
+ *   (a Death Note skull), quiet for assistive technology; as a function it's made only for the options shown; `group`:
+ *   a heading the option sits under, once for each run of options with the same group; `disabled`: shown, not picked
  * @param {() => string} [opts.picked] the id picked now, marked in the list
  * @param {(id: string) => *} opts.onPick
  * @param {string} opts.name what is picked, read out by assistive technology ("Character")
@@ -25,6 +26,8 @@ const { button, div, input, p, span } = van.tags;
  * @param {() => string} [opts.label] the pick in words, read out with `name` (when `opener` is nodes)
  * @param {string} [opts.openerClass]
  * @param {string} [opts.panelClass]
+ * @param {boolean} [opts.startOpen] the list shows at once, where picking is the first thing to do
+ * @param {string} [opts.placeholder] the search field's own words
  * @returns {{ opener: HTMLElement, panel: HTMLElement, list: HTMLElement, isOpen: () => boolean, close: () => void }}
  */
 export const PickInPlace = ({
@@ -40,10 +43,18 @@ export const PickInPlace = ({
     label = null,
     openerClass = "",
     panelClass = "",
+    startOpen = false,
+    placeholder = "Search",
 }) => {
-    const open = van.state(false);
+    const open = van.state(startOpen);
     const query = van.state("");
     const words = () => query.val.trim().toLowerCase();
+    // Names that start with the typed words come first, then names with a word that does. Under headings the list's
+    // own order stays.
+    const rank = ({ label: name }) => {
+        const text = name.toLowerCase();
+        return text.startsWith(words()) ? 0 : text.includes(` ${words()}`) ? 1 : 2;
+    };
     const shown = () => {
         const all = options();
         // An option is found by its quiet line too (a cheat by its command).
@@ -52,6 +63,7 @@ export const PickInPlace = ({
                   `${option.label} ${option.note ?? ""} ${option.group ?? ""}`.toLowerCase().includes(words())
               )
             : all;
+        if (words() && !all.some((option) => option.group)) matching.sort((a, b) => rank(a) - rank(b));
         return matching.slice(0, search ? limit : matching.length);
     };
     let openerNode = null;
@@ -69,7 +81,7 @@ export const PickInPlace = ({
         ? input({
               type: "text",
               class: "pick-in-place__search",
-              placeholder: "Search",
+              placeholder,
               "aria-label": `Search ${name.toLowerCase()}`,
               value: query,
               oninput: (e) => (query.val = e.target.value),
@@ -78,7 +90,7 @@ export const PickInPlace = ({
                   if (e.key !== "Enter") return;
                   e.preventDefault();
                   e.stopPropagation();
-                  const [first] = shown();
+                  const first = shown().find((option) => !option.disabled);
                   return first ? pick(first.id) : undefined;
               },
           })
@@ -98,6 +110,7 @@ export const PickInPlace = ({
                         role: "option",
                         "data-id": option.id,
                         class: () => joinClasses("pick-in-place__option", picked() === option.id && "is-picked"),
+                        disabled: Boolean(option.disabled),
                         "aria-selected": () => String(picked() === option.id),
                         onclick: () => pick(option.id),
                     },
@@ -122,7 +135,7 @@ export const PickInPlace = ({
             return close(true);
         }
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return undefined;
-        const stops = [field, ...list.querySelectorAll(".pick-in-place__option")].filter(Boolean);
+        const stops = [field, ...list.querySelectorAll(".pick-in-place__option:not(:disabled)")].filter(Boolean);
         const at = stops.indexOf(document.activeElement);
         const next = stops[Math.max(0, Math.min(stops.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
         if (!next) return undefined;

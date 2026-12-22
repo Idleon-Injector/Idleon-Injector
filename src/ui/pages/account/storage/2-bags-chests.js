@@ -1,5 +1,5 @@
 /**
- * Account - Storage
+ * Account - Storage: Bags & Chests
  *
  * The inventory bags of the picked character (at first the one in play) and the storage chests every character shares,
  * each with its slots and a switch. On uses one without the item, off takes it back as if never used, its items moved to free slots (the "bags"
@@ -223,7 +223,7 @@ const StorageTab = () => {
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container",
-        title: "Storage",
+        title: "Bags & Chests",
         description:
             "Each character's inventory bags, and the storage chests every character shares. Switching one off moves its items to free slots.",
         actions: RefreshButton({ onRefresh: () => load(), disabled: () => loading.val || inTurn.busy() }),
@@ -235,7 +235,7 @@ const StorageTab = () => {
         body: div(
             { class: "account-list account-list--tabbed" },
             TabbedList({
-                name: "Storage",
+                name: "Bags & Chests",
                 page: "account.storage",
                 tabs: TABS.map(({ id, label }) => ({ id, label, content: parts[id].node })),
                 tools: toolsPerTab({
@@ -266,8 +266,9 @@ export default definePage({
     id: "account.storage",
     world: "account",
     system: "Storage",
+    tab: "Bags & Chests",
     description: "Which inventory bags and storage chests are used.",
-    keywords: ["Inventory", "Bag space", "Storage space", "Slots"],
+    keywords: ["Bag space", "Storage space", "Slots"],
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
     component: StorageTab,
 });

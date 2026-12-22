@@ -110,7 +110,8 @@ export async function fetchBundleCatalog() {
 
 /**
  * Run a cheat. `on` sets a toggle cheat to that state instead of flipping it.
- * Resolves with `{ ok: true, message }`; a cheat that failed rejects with its message.
+ * Resolves with `{ ok: true, message }`; a cheat that failed rejects with its message, and `refused` when the game said
+ * so itself (without it there was no answer, and the cheat may have worked).
  */
 export async function executeCheatAction(action, on) {
     const result = await _request("/toggle", {
@@ -118,7 +119,7 @@ export async function executeCheatAction(action, on) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, on }),
     });
-    if (!result.ok) throw new Error(result.message);
+    if (!result.ok) throw Object.assign(new Error(result.message), { refused: true });
     return result;
 }
 

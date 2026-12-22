@@ -32,7 +32,9 @@ export const shownBySearch = (row) => searchHits.val === null || searchHits.val.
 const sameRows = (a, b) =>
     a === b || (a !== null && b !== null && a.size === b.size && [...a].every((row) => b.has(row)));
 
-const ROW = ".account-row:not(.account-row--head)";
+// A tile (Storage's item slots) is searched like a row, by its `data-search`.
+const ANY = ".account-row, .item-slot";
+const ROW = ".account-row:not(.account-row--head), .item-slot";
 const paneOf = (pageId) =>
     document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`);
 
@@ -58,7 +60,6 @@ export const findPart = (pageId, part) => {
     }
     return null;
 };
-
 const MISS = "data-search-miss";
 const COUNT = "data-search-count";
 const normalize = (text) =>
@@ -108,8 +109,7 @@ const readPane = (pane) => {
         return !off;
     };
     // A row inside another (a mob's characters) goes with the row that holds it.
-    const insideRow = (row) =>
-        row.parentElement?.closest(".account-row") && pane.contains(row.parentElement.closest(".account-row"));
+    const insideRow = (row) => row.parentElement?.closest(ANY) && pane.contains(row.parentElement.closest(ANY));
     const rows = [...pane.querySelectorAll(ROW)].filter((row) => rendered(row) && !insideRow(row));
     const words = new Map(rows.map((row) => [row, rowText(row)]));
     const rowsIn = (box) => rows.filter((row) => box.contains(row));
@@ -157,7 +157,7 @@ const targetOf = (record) => (record.target.nodeType === 1 ? record.target : rec
 const movesRows = (record) =>
     record.type === "childList" &&
     [...record.addedNodes, ...record.removedNodes].some(
-        (node) => node.nodeType === 1 && (node.matches(".account-row") || node.querySelector(".account-row"))
+        (node) => node.nodeType === 1 && (node.matches(ANY) || node.querySelector(ANY))
     );
 // Classes a list puts on itself because the search shows its tools line ("3 matching"): the search's own redraw.
 // ponytail: named one by one; a list that marks itself for the search another way adds its class here.
@@ -172,8 +172,8 @@ const ownClassChange = (record) => {
 const touchesRows = (record) => {
     const target = targetOf(record);
     if (!target || ownClassChange(record)) return false;
-    if (target.closest(".account-row")) return true;
-    return record.type === "childList" ? movesRows(record) : Boolean(target.querySelector(".account-row"));
+    if (target.closest(ANY)) return true;
+    return record.type === "childList" ? movesRows(record) : Boolean(target.querySelector(ANY));
 };
 
 /**
@@ -185,10 +185,9 @@ const wordsOnly = (record, words) => {
     const target = targetOf(record);
     if (!target || movesRows(record)) return null;
     // The row itself changing its class or hidden may show or hide it.
-    if (record.type === "attributes" && target.matches(".account-row")) return null;
+    if (record.type === "attributes" && target.matches(ANY)) return null;
     // A row inside another goes with the row that holds it.
-    for (let row = target.closest(".account-row"); row; row = row.parentElement?.closest(".account-row"))
-        if (words.has(row)) return row;
+    for (let row = target.closest(ANY); row; row = row.parentElement?.closest(ANY)) if (words.has(row)) return row;
     return null;
 };
 

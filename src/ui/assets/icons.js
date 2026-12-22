@@ -76,6 +76,19 @@ export const Icons = {
     Plus: (props) =>
         SvgBase(path({ d: "M12 7.5v9M7.5 12h9", "stroke-width": "2.4" }), { "aria-hidden": "true", ...props }),
 
+    /** An item slot the player locked in the game, or doesn't own yet. */
+    Lock: (props) =>
+        SvgBase(
+            [
+                rect({ x: "5.5", y: "10.5", width: "13", height: "9", rx: "2.5" }),
+                path({ d: "M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" }),
+            ],
+            {
+                "aria-hidden": "true",
+                ...props,
+            }
+        ),
+
     /** Goes to another place (a system's page to its automation page): the plus's weight, a soft head. */
     Arrow: (props) =>
         SvgBase(path({ d: "M7 12h10M13 8l4 4-4 4", "stroke-width": "2.2" }), { "aria-hidden": "true", ...props }),
