@@ -28,10 +28,13 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readGgaEntries, readCList } from "../../../services/api.js";
+import { loadArt } from "../../../services/gamePictures.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { loadPictures } from "../../../components/views/account/components/GamePicture.js";
+import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
@@ -90,7 +93,7 @@ const ALL_FIELD_DEFS = [
 ];
 const FIELD_INDEXES = Array.from(new Set(ALL_FIELD_DEFS.map((f) => f.index)));
 
-const KillroyNumRow = ({ field, valueState, writePath }) => {
+const KillroyNumRow = ({ field, valueState, writePath, picture = null }) => {
     const normalize = (raw) => {
         const trimmed = typeof raw === "string" ? raw.trim() : raw;
         if (trimmed === "" || trimmed === null || trimmed === undefined) return null;
@@ -101,17 +104,24 @@ const KillroyNumRow = ({ field, valueState, writePath }) => {
     };
     const labelText = () => resolveValue(field?.label) ?? "";
 
-    return EditableNumberRow({
+    const row = EditableNumberRow({
         valueState,
         normalize,
         write: async (nextValue) => writeVerified(writePath, nextValue),
         setAll: { path: writePath },
-        renderInfo: () => span({ class: "account-row__name" }, labelText),
+        renderInfo: () => [picture?.box, span({ class: "account-row__name" }, labelText)],
+        rowClass: picture ? "account-row--picture" : "",
         adjustInput: (rawValue, delta, currentValue) => {
             const next = toNum(rawValue, toNum(currentValue, 0)) + delta;
             return field.allowNegative ? next : Math.max(0, next);
         },
     });
+    // A mob comes alive while its row is pointed at, as on the Death Note.
+    if (picture) {
+        row.addEventListener("mouseenter", picture.play);
+        row.addEventListener("mouseleave", picture.stop);
+    }
+    return row;
 };
 
 // An on/off value of OptionsListAccount (the airhorn reset, the 3rd weekly fight): one switch that saves on flip.
@@ -149,6 +159,25 @@ const KillroyTab = () => {
     const pbLabelStates = new Map(PB_TOME_FIELDS.map((f) => [f.key, van.state(f.label)]));
     const bestMobStates = new Map();
     const reconcileBestMobRows = createStaticRowReconciler(bestMobRowsNode);
+    // The mobs of Best kills, asked for once that tab is open. The first one tells whether the game hands them over,
+    // so the rows have their room from the start.
+    const activeTab = van.state("shop");
+    const pictures = van.state(false);
+    const pictureOf = new Map();
+    const STEP = 40;
+    // rawVal: a tab's opening runs this, and must not run again when a load changes it.
+    const showPictures = async (tabId) => {
+        if (tabId !== "best-kills" || !pictures.rawVal) return;
+        const mobs = [...pictureOf];
+        for (let at = 0; at < mobs.length; at += STEP) {
+            const step = mobs.slice(at, at + STEP);
+            await loadArt(
+                "mob",
+                step.map(([mobId]) => mobId)
+            );
+            step.forEach(([, picture]) => picture.retry());
+        }
+    };
 
     const getState = (index) => valueStates.get(index);
     const getPbState = (key) => pbScoreStates.get(key);
@@ -232,15 +261,22 @@ const KillroyTab = () => {
                 getBestMobState(mob.mobId).val = rawBestByMobMap.get(mob.mobId) ?? 0;
             }
 
-            reconcileBestMobRows(nextAllowedMobs.map((mob) => `${mob.mobId}:${mob.mobName}`).join("|"), () => {
-                return nextAllowedMobs.map((mob) =>
-                    KillroyNumRow({
+            await loadPictures("mob", allowedMobIds.slice(0, activeTab.val === "best-kills" ? STEP : 1), pictures);
+            const mobsKey = nextAllowedMobs.map((mob) => `${mob.mobId}:${mob.mobName}`).join("|");
+            reconcileBestMobRows(`${pictures.val}|${mobsKey}`, () => {
+                pictureOf.clear();
+                return nextAllowedMobs.map((mob) => {
+                    const picture = pictures.val ? MobPicture(mob.mobId) : null;
+                    if (picture) pictureOf.set(mob.mobId, picture);
+                    return KillroyNumRow({
                         field: { label: mob.mobName },
                         valueState: getBestMobState(mob.mobId),
                         writePath: `KRbest.h[${mob.mobId}]`,
-                    })
-                );
+                        picture,
+                    });
+                });
             });
+            void showPictures(activeTab.val);
         });
 
     load();
@@ -310,6 +346,8 @@ const KillroyTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Killroy",
+                activeId: activeTab,
+                onTab: showPictures,
                 tabs,
                 setAll: {
                     word: (n, tab) =>

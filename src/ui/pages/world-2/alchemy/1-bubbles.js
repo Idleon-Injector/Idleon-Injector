@@ -24,6 +24,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
@@ -42,11 +43,13 @@ import {
 const { div, span } = van.tags;
 
 const CAULDRONS = [
-    { id: "orange", label: "Orange", index: 0, prismaKey: "_" },
-    { id: "green", label: "Green", index: 1, prismaKey: "a" },
-    { id: "purple", label: "Purple", index: 2, prismaKey: "b" },
-    { id: "yellow", label: "Yellow", index: 3, prismaKey: "c" },
+    { id: "orange", label: "Orange", index: 0, prismaKey: "_", pictures: "O" },
+    { id: "green", label: "Green", index: 1, prismaKey: "a", pictures: "G" },
+    { id: "purple", label: "Purple", index: 2, prismaKey: "b", pictures: "P" },
+    { id: "yellow", label: "Yellow", index: 3, prismaKey: "c", pictures: "Y" },
 ];
+// A bubble's picture, by its cauldron's letter and its number (O12).
+const bubblePicture = (cauldron, bubble) => `${cauldron.pictures}${bubble.index}`;
 // A bubble's name and bonus; none for the game's empty places ("BUBBLE").
 const bubbleTitles = (bubble) => {
     const name = normalCase(bubble[0] ?? "");
@@ -77,7 +80,7 @@ function encodePrisma(set) {
     return [...set].sort(sortPrefixedNumericCodes).join(",") + ",";
 }
 
-const BubbleRow = ({ bubble, cauldron, prismaSet, setPrisma }) => {
+const BubbleRow = ({ bubble, cauldron, prismaSet, setPrisma, pictures }) => {
     const isPrisma = van.derive(() => prismaSet.val.has(prismaCode(cauldron, bubble)));
 
     return ClampedLevelRow({
@@ -86,8 +89,10 @@ const BubbleRow = ({ bubble, cauldron, prismaSet, setPrisma }) => {
         writePath: `CauldronInfo[${cauldron.index}][${bubble.index}]`,
         renderInfo: () => [
             span({ class: "account-row__index" }, `#${bubble.index}`),
+            pictures.of(bubblePicture(cauldron, bubble)),
             RowTitles({ bonus: bubble.bonus, name: bubble.name }),
         ],
+        rowClass: pictures.rowClass,
         // A big bubble can't be prisma: it says so where the switch would be.
         renderExtraActions: ({ run }) =>
             bubble.isBigBubble
@@ -113,6 +118,14 @@ const BubblesTab = () => {
     const bubblesByCauldron = van.state(CAULDRONS.map(() => []));
     const paneOf = CAULDRONS.map(() => div({ class: "account-page-pane" }));
     const signatures = CAULDRONS.map(() => null);
+    // The open cauldron's bubbles, each as the game draws it.
+    const activeTab = van.state(CAULDRONS[0].id);
+    const pictures = rowPictures({ kind: "bubble" });
+    const showPictures = (tabId) => {
+        const cauldron = CAULDRONS.find(({ id }) => id === tabId);
+        // rawVal: a tab's opening runs this, and must not run again when a load changes it.
+        return pictures.load(bubblesByCauldron.rawVal[cauldron.index].map((bubble) => bubblePicture(cauldron, bubble)));
+    };
 
     const readPrisma = async () => (prismaSet.val = parsePrisma(await gga(PRISMA_PATH)));
 
@@ -177,13 +190,14 @@ const BubblesTab = () => {
                 signatures[cauldron.index] = signature;
                 const bubbles = read.map((b) => {
                     const bubble = { ...b, levelState: van.state(b.level) };
-                    bubble.row = BubbleRow({ bubble, cauldron, prismaSet, setPrisma });
+                    bubble.row = BubbleRow({ bubble, cauldron, prismaSet, setPrisma, pictures });
                     return bubble;
                 });
                 paneOf[cauldron.index].replaceChildren(...bubbles.map((bubble) => bubble.row));
                 next[cauldron.index] = bubbles;
             });
             bubblesByCauldron.val = next;
+            await showPictures(activeTab.val);
         });
 
     // The open tab's tools. They share one status, so a bulk write runs alone.
@@ -277,6 +291,8 @@ const BubblesTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Bubbles",
+                activeId: activeTab,
+                onTab: showPictures,
                 tabs: CAULDRONS.map((cauldron) => ({
                     id: cauldron.id,
                     label: cauldron.label,

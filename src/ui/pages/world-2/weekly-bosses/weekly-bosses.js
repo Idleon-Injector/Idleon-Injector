@@ -23,6 +23,7 @@ import { PickInPlace } from "../../../components/views/account/components/PickIn
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { captureGesture } from "../../../services/changeLog.js";
 import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
@@ -51,6 +52,9 @@ const WeeklyBossTab = () => {
     const playerList = div({ class: "account-page-pane" });
     const reconcileSkins = createStaticRowReconciler(skinList);
     const reconcilePlayers = createStaticRowReconciler(playerList);
+    // A skin is the main bar's own picture: a piece of it, by the skin's letter (key UI_a is UImain_a).
+    const pictures = rowPictures({ kind: "main-bar" });
+    const skinPicture = (entry) => entry.key.slice("UI_".length);
     let cachedCatalog = null;
     // The skins, kept as a state too, so the tray's line and tools follow a load.
     let entries = [];
@@ -395,12 +399,15 @@ const WeeklyBossTab = () => {
         return AccountRow({
             status: state.write.status,
             // The skin, and its price in the shop under it (the switch unlocks it without spending trophies).
-            info: span(
-                { class: "account-row__titles" },
-                span({ class: "account-row__bonus" }, entry.name),
-                span({ class: "account-row__name" }, `${entry.cost} trophies`),
-                entry.description ? span({ class: "account-row__name" }, entry.description) : null
-            ),
+            info: [
+                pictures.of(skinPicture(entry)),
+                span(
+                    { class: "account-row__titles" },
+                    span({ class: "account-row__bonus" }, entry.name),
+                    span({ class: "account-row__name" }, `${entry.cost} trophies`),
+                    entry.description ? span({ class: "account-row__name" }, entry.description) : null
+                ),
+            ],
             controls: StateSwitch({
                 checked: () => state.unlocked.val,
                 // Only an unlocked skin says so; the switch already shows the rest are locked.
@@ -442,6 +449,13 @@ const WeeklyBossTab = () => {
             disabled: cannotEdit,
             panelClass: "row-detail pick-in-place--columns",
         });
+        // The bar the character wears; an unknown skin has no picture.
+        const wornPicture = () => {
+            void entriesRead.val;
+            if (state.draft.val === "0") return "default";
+            const entry = entries.find(({ selection }) => String(selection) === state.draft.val);
+            return entry ? skinPicture(entry) : "";
+        };
         const getPlayerWarning = () => {
             if (state.value.val === "0") return "";
             const entry = entries.find(({ selection }) => String(selection) === state.value.val);
@@ -453,19 +467,23 @@ const WeeklyBossTab = () => {
         };
         // A value row: on a phone the name and "Active" keep the first line and the skin goes under them.
         const row = AccountRow({
-            rowClass: () => `account-row--value ${saveStateClass(state.write.status.val, state.write.undo)}`,
+            rowClass: () =>
+                `account-row--value ${pictures.rowClass()} ${saveStateClass(state.write.status.val, state.write.undo)}`,
             rowProps: state.write.handlers,
-            info: div(
-                { class: "account-row__name-group" },
-                span({ class: "account-row__name" }, player.name),
-                span(
-                    {
-                        class: () => `write-status write-status--error${getPlayerWarning() ? "" : " hidden"}`,
-                        role: "status",
-                    },
-                    getPlayerWarning
-                )
-            ),
+            info: [
+                pictures.of(wornPicture),
+                div(
+                    { class: "account-row__name-group" },
+                    span({ class: "account-row__name" }, player.name),
+                    span(
+                        {
+                            class: () => `write-status write-status--error${getPlayerWarning() ? "" : " hidden"}`,
+                            role: "status",
+                        },
+                        getPlayerWarning
+                    )
+                ),
+            ],
             // The character in play says so; the others need no word.
             badge: () => (activePlayer.val === player.name ? "Active" : ""),
             controls: [SaveState(state.write), pick.opener],
@@ -484,6 +502,7 @@ const WeeklyBossTab = () => {
             players = snapshot.players;
             signature = snapshot.signature;
             syncSnapshot(snapshot, { resetDrafts: true });
+            await pictures.load([...entries.map(skinPicture), "default"]);
             reconcileSkins(JSON.stringify(entries), () =>
                 entries.map((entry) => {
                     const row = renderSkin(entry);

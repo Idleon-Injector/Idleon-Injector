@@ -23,6 +23,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { AmountLeft, RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -59,7 +60,7 @@ const PointsRow = ({ label, valueState, writePath }) =>
         setAll: { path: writePath },
     });
 
-const BoxRow = ({ box, getCharacter }) =>
+const BoxRow = ({ box, getCharacter, pictures }) =>
     ClampedLevelRow({
         valueState: box.current,
         max: () => box.cap.val,
@@ -70,7 +71,8 @@ const BoxRow = ({ box, getCharacter }) =>
             await writeVerified(path, nextValue, { character: getCharacter() });
             return nextValue;
         },
-        renderInfo: () => span({ class: "account-row__name" }, () => box.name.val),
+        renderInfo: () => [pictures.of(String(box.index)), span({ class: "account-row__name" }, () => box.name.val)],
+        rowClass: pictures.rowClass,
     });
 
 const PostOfficeTab = () => {
@@ -84,6 +86,7 @@ const PostOfficeTab = () => {
     const boxStates = [];
     let boxDefsLoaded = false;
     let boxRowCount = -1;
+    const pictures = rowPictures({ kind: "post-box", box: 56, size: 48 });
     // The character the page read: its saves go to it only while it is in play, and none go before a read.
     let character;
     const getCharacter = () => {
@@ -150,9 +153,12 @@ const PostOfficeTab = () => {
                 boxDefsLoaded = true;
             }
 
+            await pictures.load(boxStates.slice(0, boxCount.val).map((box) => String(box.index)));
             if (boxRowCount !== boxCount.val) {
                 boxesListNode.replaceChildren(
-                    ...boxStates.slice(0, boxCount.val).map((box) => (box.row = BoxRow({ box, getCharacter })))
+                    ...boxStates
+                        .slice(0, boxCount.val)
+                        .map((box) => (box.row = BoxRow({ box, getCharacter, pictures })))
                 );
                 boxRowCount = boxCount.val;
             }

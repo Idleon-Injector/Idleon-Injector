@@ -15,6 +15,7 @@ import { deleteGga, gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { EditableFieldsRow, StackedNumberField } from "../../../components/views/account/EditableFieldsRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
@@ -48,6 +49,9 @@ const TIERS = [
     { value: 2, label: "Onyx", tone: "onyx" },
     { value: 3, label: "Zenith", tone: "zenith" },
 ];
+// A statue's picture in its tier: its tier's letter and its place, from 1 (StatueG4).
+const TIER_PICTURES = ["", "G", "O", "Z"];
+const statuePicture = (index, tier) => `${TIER_PICTURES[tier]}${index + 1}`;
 const FLAIR_MAX_LEVEL = 4;
 const FLAIR_UNLOCK_PATH = "RoyalG[2][78]";
 
@@ -76,7 +80,17 @@ const statueValues = (levels, tier, flair) => ({
 
 // One statue per line: the name, then Level, Deposited, Tier and Flair in the list's columns. The column head says each
 // name once, so the fields carry their names for screen readers only (and show them on a phone, where there's no head).
-const StatueRow = ({ index, nameState, bonus, levelState, depositedState, tierState, flairState, getCharacter }) => {
+const StatueRow = ({
+    index,
+    nameState,
+    bonus,
+    levelState,
+    depositedState,
+    tierState,
+    flairState,
+    getCharacter,
+    pictures,
+}) => {
     const name = nameState.val;
     const cell = (key, label, extra = {}) => ({
         key,
@@ -147,7 +161,7 @@ const StatueRow = ({ index, nameState, bonus, levelState, depositedState, tierSt
             return read();
         },
         rowClass: "statue-row",
-        info: [RowTitles({ bonus, name: () => nameState.val })],
+        info: [pictures.of(() => statuePicture(index, tierState.val)), RowTitles({ bonus, name: () => nameState.val })],
         renderControls: ({ draftStates, getDraftValue, resetDraft, setFieldFocused, applyValue }) =>
             div(
                 { class: "statue-cells" },
@@ -217,6 +231,7 @@ const StatuesTab = () => {
 
     const rowsNode = div({ class: "statue-rows" });
     const reconcileStatueRows = createStaticRowReconciler(rowsNode);
+    const pictures = rowPictures({ kind: "statue" });
 
     const reconcileRows = (info) => {
         const statues = (info ?? [])
@@ -235,6 +250,7 @@ const StatuesTab = () => {
                     tierState: getOrCreateState(tierStates, statue.index),
                     flairState: getOrCreateState(flairStates, statue.index),
                     getCharacter,
+                    pictures,
                 });
                 rowOf.set(statue.index, row);
                 return row;
@@ -272,6 +288,10 @@ const StatuesTab = () => {
                 getOrCreateState(flairStates, i).val = values.flair;
             });
 
+            // Each statue in its tier first; the other tiers follow, so a picked tier shows at once.
+            const inTier = [...tierStates].map(([i, tier]) => statuePicture(i, tier.val));
+            const others = TIERS.flatMap(({ value }) => [...tierStates.keys()].map((i) => statuePicture(i, value)));
+            await pictures.load([...inTier, ...others]);
             reconcileRows(info);
         });
 

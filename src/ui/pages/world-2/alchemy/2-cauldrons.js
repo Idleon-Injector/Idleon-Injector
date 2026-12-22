@@ -31,6 +31,7 @@ import { gga, readComputedMany, readGgaEntries } from "../../../services/api.js"
 import { toIndexedArray } from "../../../utils/index.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
@@ -77,14 +78,21 @@ const liquidValues = ({ raw, copies }, liquid, states) => {
     };
 };
 
+// A liquid's picture and name.
+const liquidPicture = (liquid) => `${liquid.index + 1}_x1`;
+const liquidInfo = (liquid, pictures) => [
+    pictures.of(liquidPicture(liquid)),
+    span({ class: `account-row__name liquid-name liquid-name--${liquid.id}` }, liquid.label),
+];
+
 // One liquid per line: Amount, Cap upgrade and Rate upgrade in the list's columns. Both copies of an upgrade go in one
 // request, so a dropped connection can't leave them split. The game still writes them one by one: if it refuses one,
 // the other stays written (History lists it, and the row says why), and the line keeps the old value so the same
 // save can be tried again. ponytail: an all-or-nothing write needs the game's writePaths to put the first back.
-const LiquidRow = ({ liquid, states }) =>
+const LiquidRow = ({ liquid, states, pictures }) =>
     ValueTableRow({
         name: liquid.label,
-        info: span({ class: `account-row__name liquid-name liquid-name--${liquid.id}` }, liquid.label),
+        info: liquidInfo(liquid, pictures),
         fields: [
             { key: "amount", label: "Amount", valueState: states.amount, paths: [`CauldronInfo[6][${liquid.index}]`] },
             {
@@ -152,7 +160,7 @@ const TABS = [
 ];
 const DRACONIC = { label: "Draconic cauldrons", max: 4, writePath: "OptionsListAccount[123]" };
 
-const P2WRow = ({ label, valueState, maxState, writePath }) =>
+const P2WRow = ({ label, valueState, maxState, writePath, picture = null, rowClass = "" }) =>
     EditableNumberRow({
         valueState,
         // A value pulled into range is refused with the bound (useFieldEditor), so nothing past the max is written.
@@ -165,7 +173,8 @@ const P2WRow = ({ label, valueState, maxState, writePath }) =>
             return max > 0 ? Math.min(max, parsed) : parsed;
         },
         write: async (nextValue) => writeVerified(writePath, nextValue),
-        renderInfo: () => span({ class: "account-row__name" }, label),
+        renderInfo: () => [picture, span({ class: "account-row__name" }, label)],
+        rowClass,
         // The max level, where −/+ stop; none until it's read.
         cap: () => (maxState.val > 0 ? maxState.val : null),
         adjustInput: (rawValue, delta, currentValue) => {
@@ -186,6 +195,10 @@ const CauldronsTab = () => {
     const valueStates = P2W_GROUPS.map((group) => Array.from({ length: slotsOf(group) }, () => van.state(0)));
     const maxStates = P2W_GROUPS.map((group) => Array.from({ length: slotsOf(group) }, () => van.state(0)));
     const draconic = { value: van.state(0), max: van.state(DRACONIC.max) };
+    // The liquids, as the game draws them; the other tabs' upgrades have no pictures in the game.
+    const activeTab = van.state(TABS[0].id);
+    const pictures = rowPictures({ kind: "liquid", box: 40, size: 32 });
+    const showPictures = async (tabId) => tabId === "liquids" && pictures.load(LIQUIDS.map(liquidPicture));
 
     const load = async () => {
         const id = ++liquidLoads;
@@ -233,6 +246,7 @@ const CauldronsTab = () => {
             // What the game holds, even past the max, so the row never hides it.
             const count = Number(rawDraconic ?? 0);
             draconic.value.val = Number.isFinite(count) ? count : 0;
+            await showPictures(activeTab.val);
         });
     };
 
@@ -328,7 +342,7 @@ const CauldronsTab = () => {
             const at = (column) => column + LIQUID_P2W.stride * l;
             const row = ValueTableRow({
                 name: liquid.label,
-                info: span({ class: `account-row__name liquid-name liquid-name--${liquid.id}` }, liquid.label),
+                info: liquidInfo(liquid, pictures),
                 fields: LIQUID_P2W.columns.map((label, column) => ({
                     key: String(column),
                     label,
@@ -356,7 +370,7 @@ const CauldronsTab = () => {
         return div(
             { class: "account-page-pane" },
             ValueTableHead({ name: "Liquid", columns: ["Amount", "Cap upgrade", "Rate upgrade"] }),
-            ...LIQUIDS.map((liquid, i) => (liquidRows[i] = LiquidRow({ liquid, states: liquidStates[i] }))),
+            ...LIQUIDS.map((liquid, i) => (liquidRows[i] = LiquidRow({ liquid, states: liquidStates[i], pictures }))),
             AccountSection({
                 title: "Pay 2 Win",
                 body: [
@@ -368,6 +382,8 @@ const CauldronsTab = () => {
                             valueState: draconic.value,
                             maxState: draconic.max,
                             writePath: DRACONIC.writePath,
+                            picture: pictures.of(""), // none in the game: its name stays in line
+                            rowClass: pictures.rowClass,
                         }),
                         valueState: draconic.value,
                         maxState: draconic.max,
@@ -407,6 +423,8 @@ const CauldronsTab = () => {
             TabbedList({
                 name: "Cauldrons",
                 page: "w2.cauldrons",
+                activeId: activeTab,
+                onTab: showPictures,
                 // Six tabs: on a phone they take two rows instead of running off the side.
                 wrap: true,
                 busy: () => bulk.status.val === "loading",

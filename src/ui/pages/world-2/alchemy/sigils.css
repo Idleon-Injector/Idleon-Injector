@@ -20,6 +20,23 @@
     color: var(--c-ui-green);
 }
 
+/* A sigil in its tier's colour, as the game turns its blue one (createHueFilter 202, 150, 80 and 260, game 146). */
+.sigil-row--1 .game-picture__art {
+    filter: hue-rotate(202deg);
+}
+
+.sigil-row--2 .game-picture__art {
+    filter: hue-rotate(150deg);
+}
+
+.sigil-row--3 .game-picture__art {
+    filter: hue-rotate(80deg);
+}
+
+.sigil-row--4 .game-picture__art {
+    filter: hue-rotate(260deg);
+}
+
 /* Six tiers in one shape: each step as wide as its word. */
 .viewport .sigil-tiers .step-picker__step {
     flex: 1 1 auto;
