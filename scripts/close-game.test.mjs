@@ -14,13 +14,20 @@ const tab = (id, url = WEB_URL) => ({ id, type: "page", url, webSocketDebuggerUr
  * runs when a page is asked to close. `port.child` is the program the injector launched.
  */
 function setup(target) {
-    const port = { pages: null, asked: [], onClose() {}, child: null };
+    const port = {
+        pages: null,
+        asked: [],
+        onClose() {},
+        child: null,
+        gameUrl: WEB_URL,
+        browser: "ws://localhost/devtools/browser/ours",
+    };
     const http = {
         get(url, onResponse) {
             const res = new EventEmitter();
             setImmediate(() => {
                 onResponse(res);
-                res.emit("data", JSON.stringify({ webSocketDebuggerUrl: "ws://browser" }));
+                res.emit("data", JSON.stringify({ webSocketDebuggerUrl: port.browser }));
                 res.emit("end");
             });
             return { on() {} };
@@ -30,10 +37,10 @@ function setup(target) {
         const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, unref() {}, kill() {} });
         child.stderr = new EventEmitter();
         port.child = child;
-        port.pages = [...(port.pages ?? []), tab("game", target === "web" ? WEB_URL : "file:///app.html")];
+        port.pages = [...(port.pages ?? []), tab("game", target === "web" ? port.gameUrl : "file:///app.html")];
         setImmediate(() => {
             child.emit("spawn");
-            child.stderr.emit("data", "DevTools listening on ws://browser");
+            child.stderr.emit("data", `DevTools listening on ${port.browser.replace("localhost", "127.0.0.1")}`);
         });
         return child;
     };
@@ -41,6 +48,10 @@ function setup(target) {
         async List() {
             if (!port.pages) throw failure("ECONNREFUSED");
             return port.pages;
+        },
+        async Version() {
+            if (!port.pages) throw failure("ECONNREFUSED");
+            return { webSocketDebuggerUrl: port.browser };
         },
         async Close({ id }) {
             port.asked.push(id);
@@ -61,8 +72,8 @@ function setup(target) {
                 browserPath: process.execPath,
                 gameExePath: process.execPath,
             }),
-            isLinux: () => false,
-            getLinuxTimeout: () => 5000,
+            isLinux: () => !!port.timeout,
+            getLinuxTimeout: () => port.timeout,
         },
         "../utils/logger": captureLogger(),
         "../utils/runtimePaths": { getRuntimePath: (name) => name },
@@ -115,6 +126,30 @@ test("a browser that ends with the game's tab is waited for, so the new one does
     };
     assert.equal(await closeGame(), true);
     assert.equal(port.child.exitCode, 0);
+});
+
+test("another program that takes the port after the game closed is left alone", async () => {
+    const { port, attachToTarget, gameIsOpen, closeGame } = setup("steam");
+    await attachToTarget();
+    port.child.exitCode = 0;
+    port.pages = [tab("someone else's")];
+    port.browser = "ws://localhost/devtools/browser/other";
+    assert.equal(await gameIsOpen(), false);
+    port.child.exitCode = null; // the game's own program still ends
+    assert.equal(await closeGame(400), false);
+    assert.deepEqual(port.asked, []);
+});
+
+test("a browser that opened without a game to connect to counts as open until its window is gone", async () => {
+    const { port, attachToTarget, gameIsOpen, closeGame } = setup("web");
+    port.gameUrl = "https://example.com/";
+    port.timeout = 300;
+    await assert.rejects(attachToTarget(), /Timeout waiting for Idleon page/);
+    assert.equal(await gameIsOpen(), true);
+    assert.equal(await closeGame(400), false);
+    assert.deepEqual(port.asked, [], "its tabs may be the player's: none is closed");
+    port.pages = [];
+    assert.equal(await gameIsOpen(), false);
 });
 
 test("a start that never got to a game closes nothing, whatever answers at the port", async () => {

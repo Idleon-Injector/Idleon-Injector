@@ -180,6 +180,8 @@ async function startWebServer(app, webPort, wsConfig, options) {
 
 /** @returns {Promise<boolean>} false when the loaded page has no cheats in it */
 async function handlePageLoad(gameContext, config, app) {
+    // The game was let go of at the stop screen: nothing starts for it anymore.
+    if (stopShown) return true;
     const { Runtime, context, client } = gameContext;
     log.debug("Page loaded, setting up cheats");
 
@@ -297,10 +299,9 @@ async function letGo() {
  * @returns {Promise<boolean>} false when the game is still open: no second one starts beside it
  */
 async function tryAgain() {
-    if (await gameIsOpen()) {
-        board.stopText("Closing the game…");
-        if (!(await closeGame())) return false;
-    }
+    if (await gameIsOpen()) board.stopText("Closing the game…");
+    // Also when the player closed it already: a browser that is still ending is waited for.
+    if (!(await closeGame())) return false;
     board.handoff();
     // The new copy reads the settings as it starts, so one still on its way to disk lands first.
     await settle();
@@ -328,14 +329,16 @@ async function handleError(error) {
     for (let shown = why; ; shown = { ...why, head: "The game is still open.", hint: "Close it, then press Enter." }) {
         let waiting = true;
         const choice = board.stop(shown).finally(() => (waiting = false));
-        // The player closes the game at the screen: it says so.
+        // The player closes the game at the screen, or closed it just before: it says so. Not without a game to close.
         void (async () => {
             await released;
-            let open = await gameIsOpen();
-            while (open && waiting) {
+            for (let wasOpen = !!gameClient; waiting; wasOpen = true) {
+                if (!(await gameIsOpen())) {
+                    if (wasOpen && waiting)
+                        board.stopText(why.head, "The game is closed. Press Enter to start it again.");
+                    return;
+                }
                 await new Promise((resolve) => setTimeout(resolve, 1000));
-                open = await gameIsOpen();
-                if (!open && waiting) board.stopText(why.head, "The game is closed. Press Enter to start it again.");
             }
         })();
         if ((await choice) !== "retry") return exitAfterWrites(1);

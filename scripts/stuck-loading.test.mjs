@@ -174,11 +174,41 @@ test("the stop screen lets go of the game at once, and a second error leaves the
     page.emit("navigated", { frame: { id: "main" } });
     page.emit("load");
     await until(() => letGo === 1, "the connection to the game to close, with no key pressed");
-    page.emit("load"); // it was on its way already
+    process.listeners("uncaughtException").at(-1)(new Error("another one"));
     await until(() => fatal().length === 2, "the second error in the log");
     assert.equal(screen.shown, 1);
     assert.equal(letGo, 1);
     assert.equal(process.exitCode, 1);
+});
+
+test("a page load that was on its way at the stop starts no menu", async (t) => {
+    let menus = 0;
+    const startServer = async () => void menus++;
+    const { page, screen } = startWithoutCheats(t, {
+        enableUI: true,
+        mocks: { "./modules/server/webServer": { createWebServer: () => ({}), startServer } },
+    });
+    await until(() => page.reloaded, "the injector's reload");
+    process.listeners("uncaughtException").at(-1)(new Error("a crash while the game loads"));
+    assert.equal(screen.shown, 1);
+    page.emit("load");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(menus, 0);
+});
+
+test("a game the player closed before the stop screen let go of it: the screen says it's closed", async (t) => {
+    const texts = [];
+    const board = {
+        ...{ start() {}, platform() {}, part() {}, isPlain: () => false },
+        stop: () => new Promise(() => {}),
+        stopText: (head, hint) => texts.push(`${head} ${hint}`),
+    };
+    const { page } = startWithoutCheats(t, { mocks: { "./modules/cli/board": board } });
+    await until(() => page.reloaded, "the injector's reload");
+    page.emit("navigated", { frame: { id: "main" } });
+    page.emit("load");
+    await until(() => texts.length, "the closed text");
+    assert.deepEqual(texts, ["The cheats didn't load. The game is closed. Press Enter to start it again."]);
 });
 
 /** gameAttachment.js on the web with a debugging port that lists `list()`, and the browsers it launched. */
