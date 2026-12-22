@@ -11,8 +11,7 @@ const CHANGE_BUYS = "Change what it buys";
 
 /**
  * Each automation by its cheat:
- * - `place`: the place whose picture it wears, `size` points wide; `drawing`: the line icon of one the game has no
- *   picture for.
+ * - `place`: the place whose picture it wears, `size` points wide.
  * - `page` and `tab`: where the card's button goes (Automation › page), and `change`: what the button says.
  * - `does`: its line until it has done something.
  * - `inside(settings)`: what is in it, from cheatConfig.automation, for one whose list of switches doesn't say it;
@@ -27,14 +26,13 @@ export const AUTOMATIONS = {
     },
     "automation vault": { place: "Upgrade Vault", page: "vault", change: CHANGE_BUYS, does: BUYS },
     "automation orion": { place: "Orion", page: "clickers", tab: "orion", change: CHANGE_BUYS, does: BUYS },
-    "automation poppy": { place: "Poppy", page: "clickers", tab: "poppy", change: CHANGE_BUYS, does: BUYS },
-    "automation tarpit": {
-        place: "Tar Pit",
-        drawing: "Clickers",
+    "automation poppy": {
+        place: "Poppy",
         page: "clickers",
         tab: "poppy",
         change: CHANGE_BUYS,
         does: BUYS,
+        lists: ["poppy", "poppyTarpit"],
     },
     "automation bubba": { place: "Bubba", page: "clickers", tab: "bubba", change: CHANGE_BUYS, does: BUYS },
     "automation resfund": {

@@ -261,9 +261,14 @@ test("Disable all asks in the tray, then switches every upgrade off and keeps Sa
 const kangaroo = page;
 await until(() => row(kangaroo, "Slick Hook"), "the Kangaroo's Automation tab to load");
 
-test("the Kangaroo tab has Poppy and the Tar Pit, each with its own switch, currency and saving %", async () => {
+test("the Poppy tab has one switch, and Poppy and the Tar Pit each with a heading, a currency and a saving %", async () => {
     await openTab("Poppy"); // the title's stats follow the open tab
-    assert.ok(row(kangaroo, "Poppy") && row(kangaroo, "Tar Pit"));
+    assert.ok(row(kangaroo, "Poppy") && !row(kangaroo, "Tar Pit"));
+    assert.ok(text(pane(1)).indexOf("Tasty Fishbait") < text(pane(1)).indexOf("Tar Pit"));
+    assert.ok(
+        text(pane(1)).lastIndexOf("Tar Pit") < text(pane(1)).indexOf("Tar Bait"),
+        "its upgrades are under its name"
+    );
     assert.match(text(kangaroo), /3\.4M fish/);
     assert.match(text(kangaroo), /8\.4K tartar fish/);
     assert.equal(byClass(pane(1), "automation-setting").length, 2);
@@ -271,15 +276,31 @@ test("the Kangaroo tab has Poppy and the Tar Pit, each with its own switch, curr
     assert.match(text(row(kangaroo, "Greatest Catch")), /Unlocks at 2\.1B fish caught/);
 });
 
-test("Enable all on the Kangaroo tab switches every upgrade on, and Poppy and the Tar Pit with them", async () => {
+test("a Tar Pit upgrade switches Poppy on, and saves in the Tar Pit's own list", async () => {
+    await checkbox(row(kangaroo, "Sticky Reel")).listeners.change({ target: { checked: true } });
+    await until(() => running("automation poppy") && fileStartup.includes("automation poppy"), "Poppy to go on");
+    assert.deepEqual(
+        sent("poppyTarpit").map(({ id, on }) => [id, on]),
+        [["1", true]]
+    );
+    assert.equal(sent("poppy"), undefined, "Poppy's own list isn't touched");
+});
+
+test("Enable all on the Poppy tab switches every upgrade of both on, and Poppy with them", async () => {
     await button(tools(1), "Enable all").listeners.click({ preventDefault() {} });
-    await until(() => running("automation poppy") && running("automation tarpit"), "both automations to go on");
-    await until(() => sent("tarpit")?.length === 8 && sent("tarpit").every(({ on }) => on), "the Tar Pit list");
+    await until(() => running("automation poppy"), "the automation to go on");
+    await until(
+        () => sent("poppyTarpit")?.length === 8 && sent("poppyTarpit").every(({ on }) => on),
+        "the Tar Pit list"
+    );
     const poppy = updates.findLast((body) => body.cheatConfig.automation.poppy)?.cheatConfig.automation.poppy;
     assert.equal(poppy.length, 12);
     assert.ok(poppy.every(({ on }) => on));
-    assert.ok(fileStartup.includes("automation poppy") && fileStartup.includes("automation tarpit"));
+    assert.deepEqual(
+        fileStartup.filter((command) => /poppy|tarpit/.test(command)),
+        ["automation poppy"]
+    );
     // Enable all saves the lists only; each saving % stays as it was.
-    assert.equal(sent("tarpitSaving"), undefined);
+    assert.equal(sent("poppyTarpitSaving"), undefined);
     assert.equal(sent("poppySaving"), undefined);
 });
