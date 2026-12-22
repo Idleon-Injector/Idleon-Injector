@@ -1,11 +1,12 @@
 import vanX from "../vendor/van-x-0.6.3.js";
 import * as API from "../services/api.js";
 import { VIEWS } from "./constants.js";
-import { getCheatConfigPath, configPathExists } from "../utils/index.js";
+import { getCheatConfigPath, configPathExists, revealFound } from "../utils/index.js";
 import { formatDisplayValue } from "../components/views/search/valueUtils.js";
 import { createLiveMonitor } from "./liveMonitor.js";
 import { findWorld, MOVED_PAGES } from "../menu/menuModel.js";
 import { tabRequest } from "../menu/pageRegistry.js";
+import { findPart } from "../menu/pageSearch.js";
 import {
     initWebSocket,
     onStateUpdate,
@@ -446,14 +447,20 @@ const store = {
 
     /**
      * Go somewhere in the menu: `{ view }` (a VIEWS key) or `{ world, page }` (page "" or null = the world's first page;
-     * with `cheat`, its cheats panel shows that cheat's row, and with `setting` that setting in it). `fill` puts a value in a value command's field.
+     * with `cheat`, its cheats panel shows that cheat's row, and with `setting` that setting in it; with `part`, the row,
+     * heading or button of that name is brought into view). `fill` puts a value in a value command's field.
      * `{ view: "CHEATS", cheat, setting, focus }` shows that cheat's row, and with `setting` opens its settings drawer;
      * `focus` (picked by keyboard) also focuses the row or the setting's field. It never runs the cheat.
      */
     openMenu: (target) => {
         appState.menuOpens++;
+        // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
+        tabRequest.val = target.tab ? { page: target.page, tab: target.tab } : null;
+        if (target.part) revealFound(() => findPart(target.page, target.part), Boolean(target.focus));
         if (target.view) {
             appState.activeTab = VIEWS[target.view].id;
+            // Settings still showing one cheat's rows only would hide what was picked.
+            if (target.view === "CONFIG" && target.tab) CheatService.clearForcedConfigPath();
             if (target.cheat) {
                 const setting = target.setting || "";
                 const focus = Boolean(target.focus);
@@ -479,8 +486,6 @@ const store = {
                 fill: target.fill || "",
                 n: appState.cheatFocus.n + 1,
             };
-        // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
-        tabRequest.val = target.tab ? { page: target.page, tab: target.tab } : null;
         appState.activeTab = VIEWS.PAGES.id;
     },
 

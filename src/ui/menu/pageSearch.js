@@ -17,6 +17,7 @@
  */
 
 import van from "../vendor/van-1.6.0.js";
+import { tabRequest } from "./pageRegistry.js";
 
 // The rows the search leaves on the open page, or null while it isn't searching. Set only when it changes, so a tray
 // line that redraws (and wakes the search) doesn't set it again.
@@ -32,6 +33,32 @@ const sameRows = (a, b) =>
     a === b || (a !== null && b !== null && a.size === b.size && [...a].every((row) => b.has(row)));
 
 const ROW = ".account-row:not(.account-row--head)";
+const paneOf = (pageId) =>
+    document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`);
+
+/**
+ * What the menu's search found on a page (a row, a heading, a button) by its text there. Null until it is on screen:
+ * the page may still load, and the tab it stands on is opened first.
+ */
+export const findPart = (pageId, part) => {
+    const pane = paneOf(pageId);
+    // The player went somewhere else meanwhile.
+    if (!pane?.offsetParent) return null;
+    const text = part.toLowerCase();
+    const found = [...pane.querySelectorAll("*")].filter(
+        (el) => !el.firstElementChild && el.textContent.trim().toLowerCase() === text
+    );
+    const shown = found.find((el) => el.offsetParent);
+    if (shown) return shown.closest(`${ROW}, button`) ?? shown;
+    const hidden = found[0]?.closest(".account-page-pane--hidden");
+    if (hidden) {
+        // The page's own tabs and pickers (Caverns) follow a request; a list inside it has only its tab to click.
+        tabRequest.val = { page: pageId, tab: hidden.dataset.tab };
+        document.getElementById(hidden.getAttribute("aria-labelledby"))?.click();
+    }
+    return null;
+};
+
 const MISS = "data-search-miss";
 const COUNT = "data-search-count";
 const normalize = (text) =>
@@ -180,9 +207,7 @@ export const createPageSearch = () => {
     const read = () => (kept ??= readPane(pane));
     const apply = () => {
         observer.disconnect();
-        const found = pageId
-            ? document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`)
-            : null;
+        const found = pageId ? paneOf(pageId) : null;
         if (found !== pane) kept = null;
         pane = found;
         hasRows.val = Boolean(pane?.querySelector(ROW));

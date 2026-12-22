@@ -16,7 +16,7 @@ import { configDescriptions } from "../../config/configDescriptions.js";
 import { Icons } from "../../assets/icons.js";
 import { Loader } from "../Loader.js";
 import { EmptyState } from "../EmptyState.js";
-import { settingLabel } from "../../menu/menuModel.js";
+import { injectorLabel, settingLabel } from "../../menu/menuModel.js";
 import { SettingRow } from "../config/SettingRow.js";
 import { StartupCheats } from "../config/StartupCheats.js";
 import { TabbedList, toolsPerTab } from "./account/tabShared.js";
@@ -76,9 +76,6 @@ const sections = (tabLabel, entries) => {
         return { node, entries: inGroup };
     });
 };
-
-/** An injector setting's plain name: its description up to its first stop ("Log verbosity level"). */
-export const injectorLabel = (key, description) => capital(description.split(/:\s|\.\s|\s\(/)[0].trim() || key);
 
 export const Config = () => {
     const config = van.state(store.app.config);
@@ -155,6 +152,7 @@ export const Config = () => {
         };
         const list = TabbedList({
             name: "Settings",
+            page: "settings",
             wrap: true,
             activeId,
             tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: content[tab.id] })),

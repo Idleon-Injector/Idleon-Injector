@@ -18,6 +18,7 @@
         "game-names:update": "node scripts/game-names.mjs update",
         "page-shots": "node scripts/page-shots/shoot.mjs",
         "config:generate": "node scripts/config-file.mjs",
+        "search:generate": "node scripts/page-parts.mjs",
         "validate:ui-imports": "node scripts/validate-ui-imports.mjs",
         "test:ui-imports": "node --test scripts/validate-ui-imports.test.mjs",
         "test:api-routes": "node --test scripts/api-routes.test.mjs",

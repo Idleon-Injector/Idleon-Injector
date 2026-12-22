@@ -1,6 +1,6 @@
 import van from "../vendor/van-1.6.0.js";
 import { fetchPageFiles } from "../services/api.js";
-import { buildMenuTree, searchEntries } from "./menuModel.js";
+import { buildMenuTree, menuEntries } from "./menuModel.js";
 
 /** The menu tree once the pages have loaded; null while loading. */
 export const menuTree = van.state(null);
@@ -9,7 +9,7 @@ export const menuError = van.state("");
 /** The tab a search hit asked a page to open on ({ page, tab }), or null; a page's TabbedList with that page opens it. */
 export const tabRequest = van.state(null);
 /** Flat search entries for the menu search. */
-export const menuSearchEntries = van.derive(() => (menuTree.val ? searchEntries(menuTree.val) : []));
+export const menuSearchEntries = van.derive(() => (menuTree.val ? menuEntries(menuTree.val) : []));
 
 /**
  * Load every page module the server lists, plus the stylesheets next to them.

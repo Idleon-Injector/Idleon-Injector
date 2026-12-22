@@ -23,6 +23,7 @@ import {
     commandHint,
     isDangerousCommand,
     optionSearchEntries,
+    primeSearch,
     searchMenu,
 } from "../menu/menuModel.js";
 import { createPageSearch, searchHits } from "../menu/pageSearch.js";
@@ -108,6 +109,10 @@ export const MenuSearch = () => {
             .catch(() => {})
             .finally(() => (optionsLoading = null));
     };
+    van.derive(() => {
+        const list = entries.val;
+        if (open.rawVal) setTimeout(() => primeSearch(list));
+    });
     // The open page (null off the pages), whose rows the bar filters. The Cheats area and Account Options are searched
     // like a page.
     const openPage = van.derive(
@@ -118,7 +123,7 @@ export const MenuSearch = () => {
     const pageSearch = createPageSearch();
     const pageName = () => openPage.val && (openPage.val.tab ?? openPage.val.system);
 
-    // What of the menu sits on the open page. A part of it (a tab, a cavern), a cheat of its Cheats panel, or a
+    // What of the menu sits on the open page. A part of it (a tab, a cavern, a heading, a button), a cheat of its Cheats panel, or a
     // setting of one of those cheats; the page itself is where the player already is.
     // Kept per page: whether an entry is on it never changes while the page is open.
     let hereOf = new WeakMap();
@@ -135,7 +140,7 @@ export const MenuSearch = () => {
         const page = openPage.rawVal;
         if (!page || !page.world) return false;
         const target = entry.target ?? {};
-        if (!entry.kind) return target.page === page.id && Boolean(target.tab);
+        if (!entry.kind) return target.page === page.id && Boolean(target.tab || target.part);
         if (entry.kind !== "Cheat" && entry.kind !== "Setting") return false;
         const row = pageRowOf(entry.kind === "Setting" ? target.cheat : entry.command);
         return Boolean(row) && row.key === `${page.world}:${page.system}` && (!row.tab || row.tab === page.tab);
@@ -212,20 +217,17 @@ export const MenuSearch = () => {
     // refreshes the results and the "more" count.
     let menuCache = new Map();
     let cachedFor = [];
-    // This page's cheat settings, looked up once per page instead of on every search.
-    let settingsHereAll = [];
     const menuMatches = (q) => {
         const list = entries.val;
         const page = openPage.val;
         if (cachedFor[0] !== list || cachedFor[1] !== page) {
             cachedFor = [list, page];
             menuCache = new Map();
-            settingsHereAll = list.filter((e) => e.kind === "Setting" && isHere(e));
         }
         if (!menuCache.has(q)) {
             const all = searchMenu(list, q);
             const parts = all.filter(isHere);
-            const settingsHere = searchMenu(settingsHereAll, q).filter(
+            const settingsHere = searchMenu(list, q, (e) => e.kind === "Setting" && isHere(e)).filter(
                 (hit) => !parts.some((p) => p.target?.setting && p.target.setting === hit.target.setting)
             );
             // A part of the page by its page's name; a cheat of its panel by the panel's own name.
@@ -245,11 +247,22 @@ export const MenuSearch = () => {
         }
         return menuCache.get(q);
     };
+    // Without what the page's own rows already say.
+    const offScreen = (hits) => {
+        const names = new Set(
+            [...(searchHits.val ?? [])].map((row) =>
+                row.querySelector(".account-row__name")?.textContent.trim().toLowerCase()
+            )
+        );
+        return hits.filter(
+            ({ label, target }) => !target.part || target.page !== openPage.val?.id || !names.has(label.toLowerCase())
+        );
+    };
     // "4 more in the menu": what the whole list adds to the rows the page already shows.
     const moreInMenu = van.derive(() => {
         if (command.val || !rowsPage() || !menuQuery.val.trim()) return 0;
         const { placesHere, cheatsHere, elsewhere } = menuMatches(menuQuery.val);
-        return placesHere.length + cheatsHere.length + elsewhere.length;
+        return offScreen(placesHere).length + cheatsHere.length + offScreen(elsewhere).length;
     });
     const showMore = () =>
         Boolean(open.val && query.val.trim() && rowsPage() && !listOpen.val && !command.val && moreInMenu.val);
@@ -263,7 +276,7 @@ export const MenuSearch = () => {
         // Names first: the page's parts, rows by name, its cheats and settings; rows found by their bonus last.
         const named = rows.filter((r) => r.byName).slice(0, ROWS_SHOWN);
         const byBonus = rows.filter((r) => !r.byName).slice(0, Math.max(0, ROWS_SHOWN - named.length));
-        const here = [...placesHere, ...named, ...cheatsHere, ...byBonus];
+        const here = [...offScreen(placesHere), ...named, ...cheatsHere, ...byBonus];
         const more = rows.length - named.length - byBonus.length;
         // "5 more" opens the tab that holds most of them, so the page shows them, not "Nothing here matches".
         if (more > 0) {
@@ -281,7 +294,7 @@ export const MenuSearch = () => {
                 note: "Shows them on the page",
             });
         }
-        return [...here, ...inGroups(elsewhere)];
+        return [...here, ...inGroups(offScreen(elsewhere))];
     };
     const results = van.derive(() => resultsFor(menuQuery.val));
     // The list as the keys see it: a key pressed before the pause searches the menu for the words typed so far at once,
@@ -423,6 +436,8 @@ export const MenuSearch = () => {
             // The list loads at start; if that failed, opening search tries again (a loaded list isn't reloaded).
             if (!store.data.cheats.length) store.loadCheats();
             loadOptionNames();
+            // Still loading: they are read ahead when they land (below), not twice.
+            if (!optionsLoading) primeSearch(entries.val);
         },
         onblur: close,
         onkeydown: (e) => {
