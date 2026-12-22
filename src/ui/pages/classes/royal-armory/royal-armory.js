@@ -46,6 +46,7 @@ import { AccountRow, RowTitles } from "../../../components/views/account/compone
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { GamePicture, loadPictures, pictureRow } from "../../../components/views/account/components/GamePicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import { MasterclassPage, UpgradesPart, plural } from "../../../components/views/account/masterclassParts.js";
@@ -99,7 +100,12 @@ const readNodes = async () => {
         .map((node) => ({ ...node, resourceName: names[node.resource] }));
 };
 
+// The resource as the game shows it (RGres<r>.png), on its line and on the lines of the nodes that give it.
+const ResourcePicture = (r, shown) =>
+    GamePicture({ kind: "royal", name: String(r), shown, box: 42, size: 33, most: 39 });
+
 const ResourcesTab = () => {
+    const pictures = van.state(false);
     const list = NumberList();
     return {
         content: list.node,
@@ -108,10 +114,13 @@ const ResourcesTab = () => {
             const owned = toIndexedArray(rawOwned ?? []);
             const nameOf = new Map(nodes.map((node) => [node.resource, node.resourceName]));
             const kinds = [...nameOf.keys()].sort((a, b) => a - b);
+            await loadPictures("royal", kinds.map(String), pictures);
             list.show(
                 kinds.map((r) => ({
                     key: String(r),
                     name: nameOf.get(r),
+                    leading: () => ResourcePicture(r, pictures),
+                    rowClass: () => `account-row--wide-controls ${pictureRow(pictures)}`,
                     section: `World ${Math.floor(r / 10) + 1}`,
                     path: `RoyalG[1][${r}]`,
                     value: toNum(owned[r], 0),
@@ -130,6 +139,7 @@ const collectedOf = (raw) => toInt(raw, { min: EMPTY, mode: "floor" });
 // `bulk` is the page's, so the nodes' tools and Set all never write at once.
 const NodesTab = ({ pending, reload, bulk }) => {
     const nodes = van.state([]);
+    const pictures = van.state(false);
     const states = new Map();
     const stateOf = (i, key) => getOrCreateState(states, `${i}:${key}`);
     const rowOf = new Map();
@@ -145,7 +155,7 @@ const NodesTab = ({ pending, reload, bulk }) => {
     const NodeRow = (node) => {
         const row = ValueTableRow({
             name: node.name,
-            info: RowTitles({ bonus: node.resourceName, name: node.name }),
+            info: [ResourcePicture(node.resource, pictures), RowTitles({ bonus: node.resourceName, name: node.name })],
             badge: () => (isEmpty(node) ? span("Empty") : ""),
             // Set all sets every node's grade; what was collected stays each node's own (Refill all, Empty all).
             setAll: "grade",
@@ -206,6 +216,7 @@ const NodesTab = ({ pending, reload, bulk }) => {
                 gga("RoyalG[4]"),
                 gga("RoyalG[5]"),
             ]);
+            await loadPictures("royal", [...new Set(found.map((node) => String(node.resource)))], pictures);
             const collected = toIndexedArray(rawCollected ?? []);
             const grades = toIndexedArray(rawGrades ?? []);
             const next = found.map((node) => ({

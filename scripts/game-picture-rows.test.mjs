@@ -1,0 +1,208 @@
+// The game's pictures on Stamps, Library and Royal Armory (GamePicture), on the fake game with stand-in pictures: no
+// game picture is ever in the repo or its tests.
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+
+const { router, game } = await createFakeApi();
+await loadUi(router);
+globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
+const { art } = await importRepo("src/ui/services/gamePictures.js");
+
+const text = (node) =>
+    typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
+const elements = (node, out = []) => {
+    if (node?.nodeType !== 1) return out;
+    out.push(node);
+    for (const child of node.childNodes) elements(child, out);
+    return out;
+};
+const value = (attr) => (typeof attr === "function" ? attr() : attr) ?? "";
+const byClass = (root, name) =>
+    elements(root).filter((node) => String(value(node.attributes?.class)).split(" ").includes(name));
+const button = (root, label) =>
+    elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
+const click = (node) => node.listeners.click({ preventDefault() {}, stopPropagation() {}, clientX: 0, clientY: 0 });
+
+const rowsOf = (root) => byClass(root, "account-row").filter((row) => byClass(row, "game-picture").length);
+const box = (row) => byClass(row, "game-picture")[0];
+const shows = (row) => !value(box(row).attributes.hidden);
+const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
+const rowNamed = (root, name) => rowsOf(root).find((row) => text(byClass(row, "account-row__info")[0]).includes(name));
+
+// The game's helper, wrapped so a test sees what was asked and (with `pictures`) answers with 10x10 stand-ins. A name
+// in `missing` has no picture; one in `blank` has a file with nothing painted. `gate` holds the answers back.
+const real = {
+    helper: game.page.getGamePictures,
+    create: globalThis.document.createElement,
+    image: globalThis.Image,
+    fetch: globalThis.fetch,
+};
+const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => {
+    const asked = [];
+    const strips = new Map();
+    game.page.getGamePictures = (kind, names) => {
+        asked.push([kind, ...names]);
+        if (!pictures) return null;
+        const png = `data:image/png;base64,${Buffer.from(`${kind}:${names.join(",")}`).toString("base64")}`;
+        strips.set(
+            png,
+            names.map((name) => `${kind}:${name}`)
+        );
+        return {
+            png,
+            pictures: names.map((name, i) => (missing.includes(name) ? null : { x: i * 10, width: 10, height: 10 })),
+        };
+    };
+    if (gate)
+        globalThis.fetch = async (url, options) => {
+            if (String(url).includes("/game/pictures")) await gate;
+            return real.fetch(url, options);
+        };
+    globalThis.Image = class {
+        decode() {
+            return Promise.resolve();
+        }
+    };
+    globalThis.document.createElement = (name) => {
+        const node = real.create(name);
+        if (name !== "canvas") return node;
+        node.getContext = () => ({
+            drawImage: (source, sx) => (node.thing = source.thing ?? strips.get(source.src)[sx / 10]),
+            getImageData: (x, y, w, h) => ({
+                data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing.split(":")[1]) ? 0 : 255),
+            }),
+            clearRect: () => {},
+        });
+        node.toDataURL = () => `painted:${node.thing}`;
+        return node;
+    };
+    return asked;
+};
+// The pictures stay in the menu's memory for its session: each test starts with none.
+afterEach(() => {
+    game.page.getGamePictures = real.helper;
+    globalThis.document.createElement = real.create;
+    globalThis.Image = real.image;
+    globalThis.fetch = real.fetch;
+    art.clear();
+});
+
+const open = async (file, tab) => {
+    const root = (await importRepo(file)).default.component();
+    if (tab) {
+        await until(() => button(root, tab), `the ${tab} tab`);
+        click(button(root, tab));
+    }
+    const ready = () =>
+        rowsOf(root).length > 0 &&
+        !byClass(root, "account-page-shell__body").some((n) =>
+            String(value(n.attributes.class)).includes("is-hidden-until-ready")
+        );
+    await until(ready, `${file} ${tab ?? ""} to load`);
+    return root;
+};
+
+const STAMPS = "src/ui/pages/world-1/stamps/stamps.js";
+const LIBRARY = "src/ui/pages/world-3/library/library.js";
+const ARMORY = "src/ui/pages/classes/royal-armory/royal-armory.js";
+const TABS = [
+    [STAMPS, undefined, "item"],
+    [LIBRARY, undefined, "talent"],
+    [ARMORY, "Resources", "royal"],
+    [ARMORY, "Nodes", "royal"],
+];
+
+for (const [file, tab, kind] of TABS) {
+    const page = `${file.split("/").pop()}${tab ? ` ${tab}` : ""}`;
+
+    test(`${page}: without pictures from the game no row shows a box, and one strip is all that's asked`, async () => {
+        const seen = askGame({ pictures: false });
+        const root = await open(file, tab);
+        assert.equal(rowsOf(root).filter(shows).length, 0);
+        assert.equal(seen.filter(([k]) => k === kind).length, 1);
+        assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));
+        assert.equal(byClass(root, "account-row--picture").length, 0, "the save mark stays where it was");
+    });
+
+    test(`${page}: every row shows its own picture; the first are in before the rows show`, async () => {
+        const asked = askGame({});
+        const root = await open(file, tab);
+        const rows = rowsOf(root);
+        assert.equal(rows.filter(shows).length, rows.length, "each row has its box from the start");
+        // A row of one value makes room for its save mark on a phone (account.css); a node's table row has its own.
+        const has = (row, name) => String(value(row.attributes.class)).split(" ").includes(name);
+        assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
+        await until(() => rows.every((row) => drawn(row).startsWith(`painted:${kind}:`)), "every picture");
+        assert.ok(asked.every((batch) => batch.length - 1 <= 40));
+        const names = asked.flatMap(([, ...batch]) => batch);
+        assert.equal(new Set(names).size, names.length, "each picture asked once");
+    });
+}
+
+test("each row's picture is its own: a stamp by its place, a talent by its number, a node by its resource", async () => {
+    askGame({});
+    const stamps = await open(STAMPS);
+    await until(() => rowsOf(stamps).every((row) => drawn(row).startsWith("painted:")), "the stamps");
+    assert.equal(drawn(rowNamed(stamps, "Heart Stamp")), "painted:item:StampA2");
+    assert.equal(value(box(rowNamed(stamps, "Heart Stamp")).attributes["aria-hidden"]), "true");
+    // 10x10 at the area of a 46.5 px square, in the 48 px box.
+    assert.match(
+        value(box(rowNamed(stamps, "Heart Stamp")).attributes.style),
+        /^--picture-box: 48px; --picture-w: 4[67]/
+    );
+
+    const nodes = await open(ARMORY, "Nodes");
+    const raw = game.gga.CustomLists.h.RoyalResources;
+    const wanted = raw.map((node) => Number(node[3])).filter((resource) => resource >= 0);
+    const shown = rowsOf(nodes)
+        .filter((row) => /^Node \d+$/.test(text(byClass(row, "account-row__name")[0])))
+        .map((row) => Number(drawn(row).split(":")[2]));
+    assert.deepEqual(shown, wanted);
+});
+
+test("a stamp the game has no picture of, or a blank one, shows no box; Refresh asks for the missing one only", async () => {
+    const asked = askGame({ missing: ["StampA3"], blank: ["StampA4"] });
+    // Another screen scale, so the stamps painted by the tests above are painted again.
+    globalThis.window.devicePixelRatio = 2;
+    const root = await open(STAMPS);
+    await until(() => rowsOf(root).every((row) => !shows(row) || drawn(row).startsWith("painted:")), "every picture");
+    const without = rowsOf(root).filter((row) => !shows(row));
+    assert.deepEqual(
+        without.map((row) => text(byClass(row, "account-row__name")[0])),
+        ["Mana Stamp", "Tomahawk Stamp"]
+    );
+
+    // While the game is asked again the row keeps its look; with the picture in, it gets its box.
+    let answer;
+    const before = asked.length;
+    const again = askGame({ gate: new Promise((resolve) => (answer = resolve)) });
+    click(button(root, "Refresh"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.ok(!shows(rowNamed(root, "Mana Stamp")), "no empty box while the answer is on its way");
+    answer();
+    await until(() => shows(rowNamed(root, "Mana Stamp")), "the picture");
+    assert.deepEqual([asked.length, again], [before, [["item", "StampA3"]]]);
+});
+
+test("Library: another class's talents bring their own pictures, and only the new ones are asked", async () => {
+    const asked = askGame({});
+    const root = await open(LIBRARY);
+    await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:")), "every picture");
+    const first = new Set(asked.flatMap(([, ...names]) => names));
+    const was = game.gga.CharacterClass;
+    asked.length = 0;
+    try {
+        game.gga.CharacterClass = was === 8 ? 20 : 8;
+        click(button(root, "Refresh"));
+        await until(() => asked.length > 0, "the new talents to be asked");
+        await until(
+            () => rowsOf(root).every((row) => shows(row) && drawn(row).startsWith("painted:")),
+            "every picture"
+        );
+        assert.ok(asked.flatMap(([, ...names]) => names).every((name) => !first.has(name)));
+    } finally {
+        game.gga.CharacterClass = was;
+    }
+});

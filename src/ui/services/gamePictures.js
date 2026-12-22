@@ -14,12 +14,6 @@ export const NOTHING = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAA
  * The game's pictures by "kind:name": { image, x, width, height } in a strip, null for none, undefined while asked.
  */
 export const art = new Map();
-/**
- * A page that loads again calls this for its own kinds, so a picture the game didn't have is asked again. Only its own:
- * another open page's rows hide their box by their null.
- */
-export const forgetMissing = (...kinds) =>
-    art.forEach((value, key) => value === null && kinds.includes(key.split(":")[0]) && art.delete(key));
 /** Ticks as pictures come in, so the rows paint them. */
 export const artReady = van.state(0);
 
@@ -43,19 +37,21 @@ const loadStrip = async (kind, batch) => {
 };
 
 /**
- * Asks the game for the pictures not asked yet, STRIP at a time; each strip shows as soon as it's in. Done once every
- * picture in `names` is in, the ones asked before too.
+ * Asks the game for the pictures it hasn't given yet, STRIP at a time; each strip shows as soon as it's in. One it
+ * didn't have is asked again, and stays null until the answer, so a row that hides its box for it doesn't flicker. Done
+ * once every picture in `names` is in, the ones on their way for another page too.
  */
 export const loadArt = async (kind, names) => {
-    const wanted = [...new Set(names)].filter((name) => !art.has(`${kind}:${name}`));
+    const keyOf = (name) => `${kind}:${name}`;
+    const wanted = [...new Set(names)].filter((name) => !art.get(keyOf(name)) && !onTheirWay.has(keyOf(name)));
     let strip = Promise.resolve();
     for (let at = 0; at < wanted.length; at += STRIP) {
         const batch = wanted.slice(at, at + STRIP);
         strip = strip.then(() => loadStrip(kind, batch));
         for (const name of batch) {
-            art.set(`${kind}:${name}`, undefined);
-            onTheirWay.set(`${kind}:${name}`, strip);
+            if (!art.has(keyOf(name))) art.set(keyOf(name), undefined);
+            onTheirWay.set(keyOf(name), strip);
         }
     }
-    await Promise.all(names.map((name) => onTheirWay.get(`${kind}:${name}`)));
+    await Promise.all(names.map((name) => onTheirWay.get(keyOf(name))));
 };

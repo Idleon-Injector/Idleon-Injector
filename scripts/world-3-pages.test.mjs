@@ -229,8 +229,8 @@ test("Hat Rack: a removal the Slab refuses says why on its switch, and the next 
 // (with `pictures`) answers with stand-ins: every hat is 20x10 with its hat in the middle 10x6, but hat 12 is a tall
 // 4x60 hat and the game has no picture of hat 3. A canvas's data URL names the hat drawn into it. The pictures stay in
 // the menu's memory for its session, so the test without pictures comes first.
-const hatBox = (row) => byClass(row, "hat-picture")[0];
-const hatArt = (row) => byClass(row, "hat-picture__art")[0];
+const hatBox = (row) => byClass(row, "game-picture")[0];
+const hatArt = (row) => byClass(row, "game-picture__art")[0];
 const value = (attr) => (typeof attr === "function" ? attr() : attr) ?? "";
 const shownHatBox = (row) => Boolean(hatBox(row)) && !value(hatBox(row).attributes.hidden);
 const titles = (row) => [byClass(row, "account-row__bonus")[0], byClass(row, "account-row__name")[0]].map(text);
@@ -332,9 +332,12 @@ test("Hat Rack: each hat is cut to its picture and drawn at an even size in the 
         assert.equal(value(hatArt(row).attributes.src), `painted:${hat(1)}`);
         assert.equal(hatArt(row).attributes.alt, "", "the name says it, so the picture stays quiet for readers");
         // The hat's 10x6 drawn with the area of a 40 px square: 40/sqrt(60) = 5.16 times, 52x31.
-        assert.equal(value(hatBox(row).attributes.style), "--hat-w: 52px; --hat-h: 31px");
+        assert.equal(value(hatBox(row).attributes.style), "--picture-box: 56px; --picture-w: 52px; --picture-h: 31px");
         // The tall hat (4x60) keeps to the 56 px box.
-        assert.equal(value(hatBox(rackRowFor(root, hat(12))).attributes.style), "--hat-w: 4px; --hat-h: 56px");
+        assert.equal(
+            value(hatBox(rackRowFor(root, hat(12))).attributes.style),
+            "--picture-box: 56px; --picture-w: 4px; --picture-h: 56px"
+        );
         assert.equal(asked.length, 1, "12 hats: one strip");
 
         // Refresh asks only for the picture the game didn't have.

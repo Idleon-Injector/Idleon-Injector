@@ -57,3 +57,17 @@
 .viewport .tabbed-list__tools .outpost-kind .account-setall-row__label {
     min-width: 6.5rem;
 }
+
+/* A resource is one line beside its picture: on a phone its mark and Undo stand at the end of the field's line, as on a
+   narrow window, so the name stays readable. */
+@media (max-width: 600px) {
+    .viewport .account-row--wide-controls.account-row--picture .save-state {
+        top: calc(100% - 28px);
+    }
+    /* As small as on a row of two lines (_account-pages.css), so it stays off the field's + on the narrowest phone. */
+    .viewport .account-row--wide-controls.account-row--picture .save-state__undo {
+        gap: 4px;
+        padding: 0 6px;
+        font-size: 0.75rem;
+    }
+}
