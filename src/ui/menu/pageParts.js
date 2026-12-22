@@ -246,8 +246,8 @@ export const PAGE_PARTS = {
     "w3.library": [["Max books", ""]],
     "w3.prayers": [["Unequip all", ""]],
     "w3.printer": [
-        ["Prints", ""],
         ["Samples", ""],
+        ["Printing", ""],
     ],
     "w3.refinery": [["Charge", ""]],
     "w3.traps": [
