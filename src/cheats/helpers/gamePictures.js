@@ -14,8 +14,8 @@ import { getMonsterStill } from "./petPictures.js";
 // the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]). World 1's and 2's, the same way
 // (game 146, checked 2026-12-22): statue by its tier's letter and its place from 1 (none, G gold, O onyx, Z zenith:
 // StatueG4 is StatueLevels[3] in gold), bubble by its cauldron's letter (O, G, P, Y) and number, liquid n_x1 (from 1,
-// CauldronInfo[6][n - 1]), sigil n (CauldronP2W[4][2n]), post office box n (PostOffUpgradeInfo[n]) and arcade upgrade n
-// (ArcadeShopInfo[n]).
+// CauldronInfo[6][n - 1]), sigil n (CauldronP2W[4][2n]), post office box n (PostOffUpgradeInfo[n]), arcade upgrade n
+// (ArcadeShopInfo[n]) and the Trash Island's garbage and bottle (island 0_x1 and 1_x1: garbage's icon as an item is blank).
 const FILES = {
     card: "Cards",
     "card-frame": "CardsBorder",
@@ -34,10 +34,11 @@ const FILES = {
     sigil: "aSiga",
     "post-box": "UIboxUpg",
     arcade: "PachiShopICON",
+    island: "Island",
 };
 // The kinds that are a square of a bigger file: the file and the square's place and size in it. The arcade's rarer balls
 // stand only beside their counts in its shop; a main bar's skin is a piece of the bar, right of its health and mana,
-// clear of its lines (UImain_a is WeeklySHOP[0][0], "default" the bar without a skin). Checked 2026-12-22 (game 146).
+// clear of its lines (UImain_a is WeeklySHOP[0][0]). Checked 2026-12-22 (game 146).
 const BALLS = new Map([
     ["normal", ["PachiBall0", 0, 0, 22]],
     ["gold", ["PachiShopBG", 80, 60, 16]],
@@ -46,7 +47,7 @@ const BALLS = new Map([
 ]);
 const PARTS = {
     "arcade-ball": (name) => BALLS.get(name),
-    "main-bar": (name) => [name === "default" ? "UImain" : `UImain_${name}`, 600, 4, 58],
+    "main-bar": (letter) => [`UImain_${letter}`, 600, 4, 58],
 };
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).

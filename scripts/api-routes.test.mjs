@@ -408,7 +408,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     const get = (url) => request(router, "GET", url);
     const forty = Array.from({ length: 40 }, (_, i) => `A${i}`).join(",");
     const worldFour = ["meal", "spice", "egg", "breeding-upgrade", "chip", "jewel", "mob"];
-    const worldsOneAndTwo = "statue bubble liquid sigil post-box arcade arcade-ball main-bar".split(" ");
+    const worldsOneAndTwo = "statue bubble liquid sigil post-box arcade island arcade-ball main-bar".split(" ");
     const answers = await Promise.all([
         get("/api/game/pictures?kind=card&names=A0,ZZ9"),
         get("/api/game/pictures?kind=card-frame&names=2,3"),
