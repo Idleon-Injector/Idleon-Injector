@@ -50,6 +50,11 @@ let title = "";
 let stopped = false;
 let endStop = null; // ends the stop screen's wait for a key with a choice, while it waits
 let handedOff = false;
+// The rows under the history, as the window shows them: the prompt's, or the command that is running. The cursor
+// stands in row `at` of them, at column `col`; `cursor`: whether it shows.
+const BLANK = { rows: [""], at: 0, col: 1, cursor: false };
+let live = BLANK;
+let drawing = null; // the prompt's next drawing, when it is due
 let listening = false;
 
 const cols = () => process.stdout.columns || 80;
@@ -180,15 +185,55 @@ function windowTitle(text) {
     write(`\x1b]0;${text}\x07`);
 }
 
-/** Rewrite the block's rows that changed, keeping the cursor where the prompt has it. */
-function drawBlock() {
-    if (mode !== "tty" || handedOff) return;
+/**
+ * One change of the window, in one write: the cursor hides while it is drawn, and a terminal that knows synchronized
+ * output (Windows Terminal) shows it only when it is complete; the old console skips those two codes.
+ */
+function send(out) {
+    if (out) write(`\x1b[?2026h\x1b[?25l${out}${live.cursor ? "\x1b[?25h" : ""}\x1b[?2026l`);
+}
+
+/** The block's rows that changed, written over the old ones; the cursor stays where the prompt has it. */
+function blockOut() {
     const rows = blockRows().slice(0, blockHeight);
     let out = "";
     rows.forEach((row, i) => row !== drawn[i] && (out += `\x1b[${i + 1};1H${row}`));
     drawn = rows;
-    if (out) write(`\x1b7${out}\x1b8`);
+    return out && `\x1b7${out}\x1b8`;
+}
+
+/** What stands under the history now: the open prompt as it is, or what stood there last. */
+const liveNow = () => (prompt?.frame && !prompt.state.submitted ? prompt.frame() : live);
+
+function drawBlock() {
+    if (mode !== "tty" || handedOff) return;
+    send(blockOut());
     windowTitle(`Idleon Injector · ${{ start: "Starting", ready: "Ready", stop: stopHead }[state]}`);
+}
+
+const move = (rows) => (rows ? `\x1b[${Math.abs(rows)}${rows < 0 ? "A" : "B"}` : "");
+/**
+ * Turns the live rows into `above` (lines that join the history) and `next` (the live rows from now on). A row is
+ * written over the old one and only its rest is cleared, so no row is ever empty in between; one that stays the same
+ * isn't written. Going down by line feeds makes the region scroll when it is full.
+ */
+function liveOut(above, next) {
+    const from = live;
+    const rows = [...above, ...next.rows];
+    const last = Math.max(rows.length, from.rows.length) - 1;
+    const at = above.length + next.at;
+    let out = `${move(-from.at)}\r`;
+    let changed = false;
+    for (let i = 0; i <= last; i++) {
+        if (i) out += "\r\n";
+        const row = rows[i] ?? "";
+        if (row === from.rows[i]) continue;
+        changed = true;
+        out += `${sgr()}${row}${sgr()}\x1b[K`;
+    }
+    live = next;
+    if (changed) return `${out}${move(at - last)}\x1b[${next.col}G`;
+    return at === from.at && next.col === from.col ? "" : `${move(at - from.at)}\x1b[${next.col}G`;
 }
 
 // Words onto lines of `width`; a word longer than a line (a file path) is cut where the line ends.
@@ -213,11 +258,10 @@ const pinnedRows = () =>
         .flatMap(([style, text]) => wrap(text, Math.max(20, cols() - 4)).map((l) => `   ${paint(style, l)}`))
         .slice(0, Math.max(0, screenRows() - stopRows()));
 
-function drawPinned() {
+function pinnedOut() {
     const rows = pinnedRows();
-    if (!rows.length) return;
     const first = screenRows() - rows.length + 1;
-    write(`\x1b7${rows.map((l, i) => `\x1b[${first + i};1H\x1b[2K${l}`).join("")}\x1b8`);
+    return rows.length ? `\x1b7${rows.map((l, i) => `\x1b[${first + i};1H\x1b[2K${l}`).join("")}\x1b8` : "";
 }
 
 /** Draw everything again: at the start and after a resize (the block may fold or unfold, and the region moves). */
@@ -229,25 +273,20 @@ function redraw() {
     blockHeight = Math.min(layout.rows, Math.max(0, rows - Math.max(6, stopRows()) - pinnedRows().length));
     const top = blockHeight ? blockHeight + 2 : 1; // no room for the block at all: the whole window scrolls
     drawn = [];
-    // The cursor shows once the cheat line opens (Enquirer shows it), not while the start runs or after a stop.
-    write(`\x1b[r${sgr()}\x1b[2J${state === "ready" ? "" : "\x1b[?25l"}`);
-    drawBlock();
-    write(`\x1b[${top};${rows}r\x1b[${top};1H`);
     const room = Math.max(0, rows - top + 1 - pinnedRows().length - (prompt ? 3 : 1));
-    if (room)
-        write(
-            history
-                .flatMap(rowsOf)
-                .slice(-room)
-                .map((l) => `${l}\n`)
-                .join("")
-        );
-    drawPinned();
-    if (prompt) {
-        prompt.state.buffer = "";
-        prompt.state.size = 0;
-        prompt.render();
-    }
+    const lines = room ? history.flatMap(rowsOf).slice(-room) : [];
+    const next = liveNow();
+    live = BLANK;
+    const out = [
+        `\x1b[r${sgr()}\x1b[2J`,
+        blockOut(),
+        `\x1b[${top};${rows}r\x1b[${top};1H`,
+        ...lines.map((line) => `${line}\r\n`),
+        pinnedOut(),
+        liveOut([], next),
+    ];
+    send(out.join(""));
+    drawBlock(); // the window's title
 }
 
 function onResize() {
@@ -300,6 +339,7 @@ function start({ isWeb = false } = {}) {
     parts = LABELS().map((label) => ({ label, st: "wait", word: "Waiting" }));
     state = "start";
     on = null;
+    live = BLANK;
     history = [];
     pinned = [];
     stopped = handedOff = false;
@@ -350,7 +390,6 @@ function ready() {
     if (mode === "off" || stopped) return;
     state = "ready";
     if (mode === "plain") return print("Ready");
-    write("\x1b[?25h");
     releaseKeys();
     drawBlock();
 }
@@ -364,11 +403,15 @@ function setUpdate(latest) {
     drawBlock();
 }
 
-/** Print a line under the block, above the cheat line: text, or a function giving its rows for the window's width. */
-function print(text = "") {
+/**
+ * Print a line under the block, above the cheat line: text, or a function giving its rows for the window's width.
+ * `next`: what stands under it from now on, by default what stands there now.
+ */
+function print(text = "", next = null) {
     if (mode === "off" || handedOff) return;
     history.push(text);
     if (history.length > 200) history.shift();
+    if (mode === "tty") return send(liveOut(rowsOf(text), next ?? liveNow()));
     // The cheat prompt moves below the line, plain lines too (NO_COLOR, TERM=dumb); redirected output gets no controls.
     const p = process.stdout.isTTY ? prompt : null;
     if (p) {
@@ -398,7 +441,7 @@ function result(command, text, ok = true) {
         print(`   › ${command.padEnd(width)}${lines[0]}`);
         return lines.slice(1).forEach((more) => print(" ".repeat(5 + width) + more));
     }
-    print(() => {
+    const rows = () => {
         const name = `   ${paint("f", "›")} `;
         const style = ok ? "m" : "e";
         // Beside the command, or under it when that leaves too little room.
@@ -408,7 +451,9 @@ function result(command, text, ok = true) {
             );
         const answer = lines.flatMap((line) => hanging("     ", 5, style, line));
         return [name + paint("body", clip(command, cols() - 6)), ...answer];
-    });
+    };
+    // It takes the place of the command, which stood there while it ran.
+    print(rows, live.running ? BLANK : null);
 }
 
 /**
@@ -448,6 +493,7 @@ function stop({ word, head, hint, error, logFile }) {
     releaseKeys();
     prompt?.stop?.();
     prompt = null;
+    live = BLANK;
     history = [
         () => hanging("   ", 3, "x,b", head),
         () => hanging("   ", 3, "m", hint),
@@ -506,15 +552,31 @@ function handoff() {
     clearTimeout(resizeTimer);
 }
 
+/**
+ * Let the board draw an Enquirer prompt: `frame` gives its rows, `answered` what stands there once it is answered.
+ * Enquirer may ask twice for one key, and a held key comes in faster than a window draws: all that is asked in one go is
+ * one drawing.
+ */
+function drawBy(p, frame, answered) {
+    p.frame = frame;
+    p.render = async function () {
+        Object.assign(this.state, { prompt: "", buffer: "", size: 0 }); // nothing of Enquirer's own on the screen
+        if (this.state.submitted) {
+            clearImmediate(drawing);
+            drawing = null;
+            return send(liveOut([], answered.call(this)));
+        }
+        drawing ??= setImmediate(() => {
+            drawing = null;
+            if (!this.state.submitted && !stopped && !handedOff) send(liveOut([], this.frame()));
+        });
+    };
+}
+
 /** Give the cheat prompt (an Enquirer autocomplete) the board's look; without the board it keeps Enquirer's. */
 function stylePrompt(p) {
     if (mode !== "tty") return;
-    p.render = async function () {
-        this.clear(this.state.size);
-        this.state.size = 0;
-        this.state.prompt = "";
-        // Submitted: the prompt leaves its rows, and the cheat's answer takes its place.
-        if (this.state.submitted) return void this.format();
+    const frame = function () {
         const input = this.input || "";
         const n = cols() - 1;
         const rows = [];
@@ -549,29 +611,35 @@ function stylePrompt(p) {
             if (!shown.length) rows.push(`     ${paint("f", "Press Enter to run it as typed.")}`);
             else if (more > 0) rows.push(`     ${paint("f", `${more} more. Keep typing to narrow it down.`)}`);
         }
-        const lead = history.length ? "\n" : "";
         // A long command stays on one row: the part around the cursor shows.
         const from = Math.max(0, this.state.cursor - (n - 5));
         const view = input.slice(from, from + n - 5);
         const line = `   ${paint("a", "›")} ${input ? paint("x", view) : paint("f", "Type a cheat")}`;
-        this.write(lead + line + (rows.length ? `\n\n${rows.join("\n")}` : ""));
-        const below = rows.length ? rows.length + 1 : 0;
-        this.state.size = below;
-        write(`${below ? `\x1b[${below}A` : ""}\x1b[${6 + this.state.cursor - from}G`);
+        const lead = history.length ? [""] : [];
+        return {
+            rows: [...lead, line, ...(rows.length ? ["", ...rows] : [])],
+            at: lead.length,
+            col: 6 + this.state.cursor - from,
+            cursor: true,
+        };
     };
+    // The command stays while it runs; its answer comes beside it.
+    drawBy(p, frame, function () {
+        this.format(); // Enquirer takes the picked choice as the value here
+        const command = `   ${paint("f", "›")} ${paint("body", clip(this.focused?.value ?? this.input, cols() - 6))}`;
+        return { ...BLANK, rows: [command], running: true };
+    });
 }
 
 /** Give a yes-or-no question (an Enquirer confirm) the board's look: the question, then what each key does. */
 function styleQuestion(p, { yes, no }) {
     if (mode !== "tty") return;
-    p.render = async function () {
-        this.clear(this.state.size);
-        this.state.size = 0;
-        this.state.prompt = "";
-        if (this.state.submitted) return;
+    const frame = function () {
         const keys = `   ${paint("x,b", "Y")}  ${paint("x", yes)}        ${paint("m", `N  ${no}`)}`;
-        this.write(`${history.length ? "\n" : ""}   ${paint("x,b", this.options.message)}\n\n${keys}`);
+        const rows = [...(history.length ? [""] : []), `   ${paint("x,b", this.options.message)}`, "", keys];
+        return { ...BLANK, rows, at: rows.length - 1 };
     };
+    drawBy(p, frame, () => BLANK);
 }
 
 module.exports = {

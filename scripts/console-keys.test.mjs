@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
+import { screenOf } from "./console-screen.mjs";
 import { loadCommonJs, until } from "./known-bugs/index.mjs";
 
 const Enquirer = createRequire(import.meta.url)("enquirer");
@@ -22,14 +23,17 @@ const CHOICES = [
 ];
 
 /** The cheat line, open on a pretend terminal: `type` sends keys, `ran` is what the game was told to run. */
-async function cheatLine(t, { run = async () => ({ ok: true, message: "Done." }), fakes = {} } = {}) {
+async function cheatLine(
+    t,
+    { run = async () => ({ ok: true, message: "Done." }), fakes = {}, rows = 30, choices = CHOICES } = {}
+) {
     const stdin = Object.assign(new PassThrough(), { isTTY: true, isRaw: false, setRawMode: () => stdin });
     const out = [];
     patch(t, process, "stdin", stdin);
     patch(t, process, "on", () => process);
     patch(t, process.stdout, "isTTY", true);
     patch(t, process.stdout, "columns", 110);
-    patch(t, process.stdout, "rows", 30);
+    patch(t, process.stdout, "rows", rows);
     // Bytes are the test runner's own reports, which go through the same stream.
     const report = process.stdout.write.bind(process.stdout);
     patch(t, process.stdout, "write", (data, ...rest) =>
@@ -62,7 +66,7 @@ async function cheatLine(t, { run = async () => ({ ok: true, message: "Done." })
     const Runtime = {
         evaluate: async ({ expression }) => {
             if (expression.startsWith("getAutoComplete"))
-                return { result: { type: "object", value: structuredClone(CHOICES) } };
+                return { result: { type: "object", value: structuredClone(choices) } };
             const command = JSON.parse(expression.match(/, ("(?:[^"\\]|\\.)*"),/)[1]);
             seen.ran.push(command);
             return { result: { type: "object", value: await run(command) } };
@@ -80,7 +84,7 @@ async function cheatLine(t, { run = async () => ({ ok: true, message: "Done." })
             // Ctrl+C closed its readline already
         }
     });
-    return { ...seen, out, opened, type: (keys) => stdin.write(keys), prompt: () => prompt };
+    return { ...seen, board, out, opened, type: (keys) => stdin.write(keys), prompt: () => prompt };
 }
 
 /** The line at the update question. */
@@ -127,4 +131,97 @@ test("Y at the update question updates", async (t) => {
     line.type("y");
     await until(() => line.updates.length, "the update");
     assert.deepEqual(line.errors, []);
+});
+
+const MANY = Array.from({ length: 40 }, (_, i) => ({
+    value: `reach ${String(i).padStart(2, "0")}`,
+    message: `row ${i}`,
+}));
+const settle = () => new Promise((done) => setTimeout(done, 20));
+/** What one key writes, and the window after it. */
+async function press(line, key, rows = 30) {
+    const from = line.out.length;
+    line.type(key);
+    await settle();
+    return { writes: line.out.slice(from), screen: screenOf(line.out, { columns: 110, rows }) };
+}
+const readable = (text) => text.replaceAll("\x1b", "ESC");
+/** The suggestions a window shows. */
+const listed = ({ lines }) => lines.filter((line) => /^ {5}(reach|automation|godlike|wide|drop)/.test(line)).length;
+
+test("one key is one write, and only the rows that changed are in it", async (t) => {
+    const line = await cheatLine(t, { choices: MANY });
+    await settle();
+    for (const key of ["r", "e", "\x1b[B", "\x1b[B", "\x7f", "\x1b[A"]) {
+        const { writes } = await press(line, key);
+        assert.equal(writes.length, 1, JSON.stringify(key));
+        const bytes = readable(writes[0]);
+        assert.match(bytes, /^ESC\[\?2026hESC\[\?25l.*ESC\[\?25hESC\[\?2026l$/s, "whole, with the cursor hidden");
+        assert.doesNotMatch(bytes, /ESC\[[012]?J|ESC\[[12]K/, "no row is emptied before its text");
+        for (const [, before] of bytes.matchAll(/(.{0,30})ESC\[K/gs))
+            assert.match(before, /48;2;11;11;12m$/, "the rest of a row is cleared in the window's black");
+    }
+    const { writes, screen } = await press(line, "\x1b[B"); // the mark goes one row down: two rows
+    assert.deepEqual(writes[0].match(/reach \d\d/g), ["reach 01", "reach 02"]);
+    assert.equal(listed(screen), 14);
+});
+
+test("a shorter list leaves nothing behind, and a key that changes nothing writes nothing of the list", async (t) => {
+    const line = await cheatLine(t, { choices: MANY });
+    await settle();
+    assert.equal(listed((await press(line, "reach")).screen), 14);
+    const { screen } = await press(line, " 07");
+    assert.equal(listed(screen), 1);
+    assert.doesNotMatch(screen.text, /more\./);
+    assert.equal(screen.lines.filter(Boolean).at(-1).trim(), "reach 07            row 7");
+    const { writes } = await press(line, "\x1b[D"); // the cursor goes left
+    assert.doesNotMatch(writes.join(""), /reach/);
+});
+
+test("keys that come in at once, as a held key's do, are one drawing", async (t) => {
+    const line = await cheatLine(t, { choices: MANY });
+    await settle();
+    await press(line, "reach");
+    const { writes, screen } = await press(line, "\x1b[B".repeat(5));
+    assert.equal(writes.length, 1);
+    assert.match(screen.text, /reach 05/);
+});
+
+test("near the window's bottom a longer list scrolls the lines above it, and the cursor stays in the line", async (t) => {
+    const rows = 20;
+    const line = await cheatLine(t, { choices: MANY, rows });
+    await settle();
+    for (let i = 0; i < 6; i++) line.board.log("warn", `Line ${i}`);
+    const { writes, screen } = await press(line, "reach", rows);
+    assert.equal(writes.length, 1);
+    const at = screen.lines.findIndex((row) => row.startsWith("   › reach"));
+    assert.deepEqual(screen.cursor, { row: at, col: 10 });
+    assert.match(screen.lines.at(-1), /more\. Keep typing/);
+    assert.match(screen.text, /! {2}Line 5\n\n {3}› reach\n\n {5}reach 00/);
+    const less = (await press(line, " 07", rows)).screen;
+    assert.equal(listed(less), 1);
+    assert.match(less.text, /! {2}Line 5\n\n {3}› reach 07\n\n {5}reach 07/);
+});
+
+test("a line printed above the cheat line is one write, and so is the running command's answer", async (t) => {
+    let answer;
+    const line = await cheatLine(t, {
+        run: () => new Promise((done) => (answer = () => done({ ok: true, message: "Done." }))),
+    });
+    await settle();
+    await press(line, "candy");
+    const from = line.out.length;
+    line.board.log("warn", "Something to know");
+    assert.equal(line.out.length, from + 1);
+    let { text } = screenOf(line.out, { columns: 110, rows: 30 });
+    assert.match(text, /! {2}Something to know\n\n {3}› candy\n\n {5}wide candy/);
+
+    ({ text } = (await press(line, "\r")).screen);
+    assert.match(text, /! {2}Something to know\n {3}› wide candy\n/, "the command stays while it runs");
+    assert.doesNotMatch(text, / {5}wide candy/);
+    answer();
+    await line.opened();
+    await settle();
+    ({ text } = screenOf(line.out, { columns: 110, rows: 30 }));
+    assert.match(text, /Something to know\n {3}› wide candy {6}Done\.\n\n {3}› Type a cheat/);
 });

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { screenOf } from "./console-screen.mjs";
 import { importRepo, loadCommonJs, loadGame, until } from "./known-bugs/index.mjs";
 
 const { version: VERSION } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -59,7 +60,11 @@ function fakeConsole(t, { tty = true, columns = 80, rows = 24, env = {} } = {}) 
     patch(t, stdin, "isTTY", tty);
     patch(t, stdout, "columns", columns);
     patch(t, stdout, "rows", rows);
-    patch(t, stdout, "write", (text) => out.push(String(text)));
+    // Bytes are the test runner's own reports, which go through the same stream.
+    const report = stdout.write.bind(stdout);
+    patch(t, stdout, "write", (data, ...rest) =>
+        typeof data === "string" ? out.push(data) > 0 : report(data, ...rest)
+    );
     patch(t, stdout, "on", () => stdout);
     for (const key of ["setRawMode", "on", "off", "resume", "pause"]) patch(t, stdin, key, () => stdin);
     patch(t, process, "on", () => process); // no exit or SIGINT handlers left behind
@@ -70,57 +75,6 @@ function fakeConsole(t, { tty = true, columns = 80, rows = 24, env = {} } = {}) 
         else delete process.env[key];
     }
     return out;
-}
-
-/**
- * What a window of `columns` x `rows` shows after the writes in `out`: its rows as text, and `at(row, text)`, the
- * colours of a text in a row (the last SGR it was written with). Follows only what the board writes: cursor moves,
- * erases, the scroll region and line feeds. A cell the console fills by itself gets the colours set at that moment.
- */
-function screenOf(out, { columns = 80, rows = 24 } = {}) {
-    let sgr = "0";
-    const blank = () => Array.from({ length: columns }, () => ({ c: " ", sgr }));
-    const grid = Array.from({ length: rows }, blank);
-    let [row, col, top, bottom, kept] = [0, 0, 0, rows - 1, [0, 0, "0"]];
-    const tokens = /\x1b\[(\??)([\d;]*)([A-Za-z])|\x1b([78])|\x1b\].*?\x07|(\n)|([^\x1b])/gsu; // eslint-disable-line no-control-regex
-    for (const [, priv, args, code, cursor, feed, c] of out.join("").matchAll(tokens)) {
-        const [a = 0, b = 0] = (args ?? "").split(";").map(Number);
-        if (cursor === "7") kept = [row, col, sgr];
-        else if (cursor === "8") [row, col, sgr] = kept;
-        else if (feed) {
-            col = 0;
-            if (row !== bottom) row = Math.min(row + 1, rows - 1);
-            else grid.splice(bottom, 0, blank()) && grid.splice(top, 1);
-        } else if (c) {
-            assert.ok(col < columns, `a row is wider than the window: ${grid[row].map((cell) => cell.c).join("")}`);
-            grid[row][col++] = { c, sgr };
-        } else if (priv) continue;
-        else if (code === "m") sgr = args || "0";
-        else if (code === "H") [row, col] = [(a || 1) - 1, (b || 1) - 1];
-        else if (code === "G") col = (a || 1) - 1;
-        else if (code === "A") row = Math.max(0, row - (a || 1));
-        else if (code === "r") [top, bottom, row, col] = [(a || 1) - 1, (b || rows) - 1, 0, 0];
-        else if (code === "K") grid[row] = blank();
-        else if (code === "J") grid.forEach((_, i) => (grid[i] = blank()));
-    }
-    const lines = grid.map((cells) =>
-        cells
-            .map((cell) => cell.c)
-            .join("")
-            .trimEnd()
-    );
-    const find = (text) => {
-        const y = lines.findIndex((line) => line.includes(text));
-        assert.notEqual(y, -1, `"${text}" is on the screen:\n${lines.join("\n")}`);
-        return { y, x: lines[y].indexOf(text) };
-    };
-    return {
-        lines,
-        text: lines.join("\n"),
-        find,
-        style: (text) => (({ y, x }) => grid[y][x].sgr)(find(text)),
-        cells: grid.flat(),
-    };
 }
 
 /** An Enquirer prompt as print() sees it: clearing and drawing are logged in `out`. */
@@ -148,7 +102,7 @@ test("redirected output gets the line alone, no prompt redraw", (t) => {
     assert.deepEqual(out, ["warning\n"]);
 });
 
-test("a smaller window keeps the picked cheat in view, so Enter runs what the player sees", (t) => {
+test("a smaller window keeps the picked cheat in view, so Enter runs what the player sees", async (t) => {
     fakeConsole(t, { columns: 80, rows: 24 }); // room for 8 choices under the block, not 15
     const board = loadCommonJs("src/modules/cli/board.js");
     board.start();
@@ -173,7 +127,8 @@ test("a smaller window keeps the picked cheat in view, so Enter runs what the pl
         write() {},
     };
     board.stylePrompt(prompt);
-    prompt.render();
+    await prompt.render();
+    await drawn();
     assert.equal(prompt.limit, 8);
     assert.equal(prompt.focused.value, "c14", "the same cheat stays picked");
     assert.ok(prompt.visible.includes(prompt.focused), "and it is on the screen");
@@ -182,36 +137,33 @@ test("a smaller window keeps the picked cheat in view, so Enter runs what the pl
 /** Escape codes readable for a regex (ESLint refuses control characters in one). */
 const esc = (text) => text.replaceAll("\x1b", "ESC");
 
-/** The cheat line with `input` typed and the cursor at `cursor`, as stylePrompt draws it; returns what it writes. */
-function drawCheatLine(board, input, cursor, choices = []) {
-    const lines = [];
+/** Draws the cheat line with `input` typed and the cursor at `cursor`, as stylePrompt does it. */
+async function drawCheatLine(board, input, cursor, choices = []) {
     const prompt = { state: { size: 0, cursor }, input, options: {}, choices, index: 0 };
     Object.defineProperty(prompt, "limit", { get: () => prompt.options.limit });
     Object.defineProperty(prompt, "visible", { get: () => choices.slice(0, prompt.options.limit) });
-    Object.assign(prompt, { clear() {}, write: (text) => lines.push(text) });
     board.stylePrompt(prompt);
-    prompt.render();
-    return lines[0];
+    await prompt.render();
+    await drawn();
 }
+/** The board draws a prompt once for all that is asked in one go: after it. */
+const drawn = () => new Promise((done) => setImmediate(done));
 
-test("a command longer than the window stays on one row, with the cursor where the typing is", (t) => {
+test("a command longer than the window stays on one row, with the cursor where the typing is", async (t) => {
     const out = fakeConsole(t, { columns: 80 });
     const board = loadCommonJs("src/modules/cli/board.js");
     board.start();
     board.ready();
     const input = `drop ${"x".repeat(84)}!`; // 90 characters
-    const row = (text) =>
-        esc(text)
-            .split("\n")[0]
-            .replace(/ESC\[[\d;]*m/g, "");
-    const column = () => Number(esc(out.at(-1)).match(/ESC\[(\d+)G$/)[1]);
+    const row = () => screenOf(out).lines.find((line) => line.includes("›"));
+    const column = () => screenOf(out).cursor.col + 1;
 
-    const atEnd = row(drawCheatLine(board, input, 90));
-    assert.ok(atEnd.length < 80 && atEnd.endsWith("x!"), "the end shows, on one row");
-    assert.equal(column(), atEnd.length + 1, "the cursor is right after it");
+    await drawCheatLine(board, input, 90);
+    assert.ok(row().length < 80 && row().endsWith("x!"), "the end shows, on one row");
+    assert.equal(column(), row().length + 1, "the cursor is right after it");
 
-    const atStart = row(drawCheatLine(board, input, 0));
-    assert.ok(atStart.length < 80 && atStart.startsWith("   › drop x"), "Home shows the start");
+    await drawCheatLine(board, input, 0);
+    assert.ok(row().length < 80 && row().startsWith("   › drop x"), "Home shows the start");
     assert.equal(column(), 6);
 });
 
@@ -374,7 +326,11 @@ test("a cheat or automation switched on or off shows right away, without moving 
     assert.match(screen().text, /zz new/);
     assert.match(screen().text, /Automations {2}1\n/);
     assert.doesNotMatch(screen().text, /Bubba|more/, "what went off is gone");
-    assert.match(esc(out.at(-1)), /^ESC7.*ESC8$/s, "the cursor stays where the player types");
+    assert.match(
+        esc(out.at(-1)),
+        /^ESC\[\?2026hESC\[\?25lESC7.*ESC8ESC\[\?2026l$/s,
+        "the cursor stays where the player types"
+    );
 
     out.length = 0;
     board.setOn(lists(`${CHEATS},zz new`, "Pets"));
@@ -433,28 +389,26 @@ test("names are shown whole or cut after a word, at every width", (t) => {
     }
 });
 
-test("60 columns and 15 rows: the parts, the cheats and three suggestions fit", (t) => {
+test("60 columns and 15 rows: the parts, the cheats and three suggestions fit", async (t) => {
     const size = { columns: 60, rows: 15 };
-    const { board, out, screen } = readyBoard(t, size);
+    const { board, screen } = readyBoard(t, size);
     assert.match(screen().lines[4], /Menu {4}http:\/\/localhost:8080 {6}wide mtx/);
     board.result("godlike reach", "Activated reach set to 666.");
     const choices = Array.from({ length: 15 }, (_, i) => ({
         value: `reach${i}`,
         displayMessage: "makes the reach longer",
     }));
-    out.push(drawCheatLine(board, "reach", 5, choices), "");
+    await drawCheatLine(board, "reach", 5, choices);
     const { text } = screen();
     for (const shown of ["Idleon Injector", "› reach", "reach0", "reach2", "12 more"])
         assert.ok(text.includes(shown), shown);
 });
 
-test("the picked suggestion is white and bold on its own row; a long description ends after a word", (t) => {
+test("the picked suggestion is white and bold on its own row; a long description ends after a word", async (t) => {
     const size = { columns: 80, rows: 24 };
-    const { board, out, screen } = readyBoard(t, size);
+    const { board, screen } = readyBoard(t, size);
     const about = "sets the reach of every character on this account to the number you give";
-    out.push(
-        drawCheatLine(board, "reach", 5, [{ value: "godlike reach", displayMessage: about }, { value: "reach b" }])
-    );
+    await drawCheatLine(board, "reach", 5, [{ value: "godlike reach", displayMessage: about }, { value: "reach b" }]);
     assert.equal(screen().style("godlike reach"), `0;${WHITE};48;2;30;30;33`);
     assert.equal(screen().style("sets the reach"), `0;${MUTED};48;2;30;30;33`);
     assert.match(screen().text, /sets the reach of every character on this account…\n/);
@@ -528,30 +482,29 @@ test("the stop screen: the failed part red, the lists gone, what to do and the l
     }
 });
 
-test("a question waits in the board's look, and leaves its rows when it is answered", (t) => {
+test("a question waits in the board's look, and leaves its rows when it is answered", async (t) => {
     const size = { columns: 80, rows: 24 };
-    const { board, out, screen } = readyBoard(t, size);
+    const { board, screen } = readyBoard(t, size);
     const prompt = { state: { size: 0 }, options: { message: "Update to 3.2.0? The injector closes for it." } };
-    Object.assign(prompt, { clear() {}, write: (text) => out.push(text) });
     board.styleQuestion(prompt, { yes: "Update", no: "Not now" });
-    prompt.render();
+    await prompt.render();
+    await drawn();
     assert.match(
         screen().text,
         / {3}Update to 3\.2\.0\? The injector closes for it\.\n\n {3}Y {2}Update {8}N {2}Not now/
     );
-    out.length = 0;
     prompt.state.submitted = true;
-    prompt.render();
-    assert.deepEqual(out, []);
+    await prompt.render();
+    assert.doesNotMatch(screen().text, /Update to|Not now/);
 });
 
-test("the whole window is painted: no cell keeps the player's own colours, whatever was printed or resized", (t) => {
+test("the whole window is painted: no cell keeps the player's own colours, whatever was printed or resized", async (t) => {
     const size = { columns: 90, rows: 20 };
     const { board, out } = readyBoard(t, size);
     for (let i = 0; i < 40; i++)
         board.result(`cheat ${i}`, "an answer that is longer than one row of this window. ".repeat(3), i % 2);
     board.log("error", "Something failed in the background");
-    out.push(drawCheatLine(board, "cheat", 5, [{ value: "cheat 1", displayMessage: "a cheat" }]));
+    await drawCheatLine(board, "cheat", 5, [{ value: "cheat 1", displayMessage: "a cheat" }]);
     for (const { sgr } of screenOf(out, size).cells) assert.match(sgr, /48;2;(11;11;12|17;17;19|30;30;33)$/);
 });
 
