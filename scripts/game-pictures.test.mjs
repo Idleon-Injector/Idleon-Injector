@@ -21,6 +21,12 @@ const files = {
     "assets/data/EquipmentNametagReplica10.png": picture("Nametag", 40, 20),
     "assets/data/UISkillIcon10.png": picture("Talent10", 40, 40),
     "assets/data/RGres3.png": picture("Royal3", 26, 24),
+    "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
+    "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
+    "assets/data/6bg.png": picture("World1", 1200, 674),
+    // Two sheets of frames the game's sprites have by number: 3 across and 2 down, and a single one.
+    "assets/graphics/1x/sprite-84-36.png": picture("Pablob", 90, 40),
+    "assets/graphics/1x/sprite-359-42.png": picture("Raft", 70, 64),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -37,8 +43,51 @@ const fonts = {
         },
     },
 };
+// Font 106, loaded: its letters "[" (an open place) and U+20B9 (an open town).
+const loadedFonts = {
+    106: {
+        font: {
+            _glyphs: { h: { 91: { tileID: 1 }, 8377: { tileID: 2 } } },
+            _tileset: {
+                __bitmapData: { image: { buffer: { __srcImage: { label: "font106" } } } },
+                __data: { 1: { x: 3, y: 94, width: 23, height: 18 }, 2: { x: 185, y: 4, width: 29, height: 24 } },
+            },
+        },
+    },
+};
+// A stand-in for the game's list of sprites, as its MbsSprite reads it: each sprite's animations at an address, by name.
+// Owl's sheet isn't loaded, Secret isn't one of the menu's, and Scenery3 is gone from this game.
+const animation = (id, name, across, down) => ({
+    getId: () => id,
+    getName: () => name,
+    getAcross: () => across,
+    getDown: () => down,
+});
+const sprites = {
+    840: [animation(35, "Secret", 1, 1), animation(36, "Postboy_Pablob", 3, 2)],
+    3590: [animation(42, "Raft", 1, 1), animation(85, "Owl", 3, 3)],
+};
+class MbsSprite {
+    setAddress(address) {
+        this.list = sprites[address];
+    }
+    getAnimations() {
+        let next = 0;
+        return { length: () => this.list.length, getNextObject: () => this.list[next++] };
+    }
+}
+let bytesOf = () => ({ b: Uint8Array.from([137, 80, 78, 71]) });
 globals.registerCommonVariables({
-    "com.stencyl.Data": { get: () => ({ resources: { get: (id) => fonts[id] } }) },
+    "com.stencyl.Data": {
+        get: () => ({
+            // Fonts the game has loaded are in the map; get would load one.
+            resources: { get: (id) => fonts[id], map: { h: loadedFonts } },
+            resourceNameLookup: { h: { Sprite_NPCs: 84, Sprite_Scenery2: 359 } },
+            resourceLookup: { h: { 84: 836, 359: 3586 } },
+            resourceListMbs: { readInt: (at) => at },
+        }),
+    },
+    "com.stencyl.io.mbs.actortype.MbsSprite": MbsSprite,
     "com.stencyl.Engine": {
         engine: {
             gameAttributes: {
@@ -62,6 +111,7 @@ globals.registerCommonVariables({
         exists: (path) => path in files,
         getLibrary: () => ({
             cachedImages: { h: Object.fromEntries(Object.entries(files).filter(([, image]) => image)) },
+            getBytes: (path) => bytesOf(path),
         }),
     },
 });
@@ -121,6 +171,26 @@ test("Death Note skulls are letters 0 to 7 of the game's font, cut from its shee
     }
 });
 
+test("the world map's place dots are letters of a font the game has loaded; asking never loads it", () => {
+    assert.deepEqual(getGamePictures("dot", ["open", "locked", "townopen", "toString", "["]), {
+        png: "data:image/png;52x24;font106[3,94]@0,0 font106[185,4]@23,0",
+        pictures: [
+            { x: 0, width: 23, height: 18 },
+            null, // a letter the font hasn't
+            { x: 23, width: 29, height: 24 },
+            null,
+            null,
+        ],
+    });
+    const font = loadedFonts[106];
+    delete loadedFonts[106];
+    try {
+        assert.equal(getGamePictures("dot", ["open"]), null, "a font the game hasn't loaded");
+    } finally {
+        loadedFonts[106] = font;
+    }
+});
+
 test("an item's own icon, by the item's id: any item, not only hats", () => {
     assert.deepEqual(getGamePictures("item", ["EquipmentHats38", "EquipmentHats1", "StampA1"]), {
         png: "data:image/png;66x36;Hats38@0,0 StampA1@36,0",
@@ -153,6 +223,67 @@ test("an item is only an id the game's item list has: no other file in assets/da
     // A card's file, a picture that is no item's icon, and names every object has.
     for (const name of ["CardsA0", "Secret", "toString", "constructor", "__proto__", "hasOwnProperty"])
         assert.equal(getGamePictures("item", [name]), null, name);
+});
+
+test("a page's own picture by file name, underscores too; only the listed ones, each null on its own", () => {
+    assert.deepEqual(getGamePictures("page", ["ClassIcons49", "BribeW", "DG_Gift0"]), {
+        png: "data:image/png;115x72;Saw@0,0 Gift@38,0",
+        pictures: [
+            { x: 0, width: 38, height: 36 },
+            null, // listed, but not in this game's files
+            { x: 38, width: 77, height: 72 },
+        ],
+    });
+    // Files the game has that aren't on the list, and a path.
+    assert.equal(getGamePictures("page", ["Secret", "StampA1", "6bg", "../data/DG_Gift0"]), null);
+});
+
+test("a town's picture is the first frame of its sheet, found by its name in the game's sprites", () => {
+    assert.deepEqual(getGamePictures("town", ["Postboy_Pablob", "Raft"]), {
+        png: "data:image/png;100x64;Pablob@0,0 Raft@30,0",
+        pictures: [
+            { x: 0, width: 30, height: 20 },
+            { x: 30, width: 70, height: 64 },
+        ],
+    });
+});
+
+test("a town picture that's gone, renamed, not loaded or not the menu's is null, and the others still come", () => {
+    // Owl: in the sprite, its sheet not loaded. Seal: no such animation. Whale: no such sprite. Secret: not on the list.
+    const { pictures } = getGamePictures("town", [
+        "Owl",
+        "Seal",
+        "Whale",
+        "Secret",
+        "Raft",
+        "toString",
+        "Anvil Furnace",
+    ]);
+    assert.deepEqual(pictures, [null, null, null, null, { x: 0, width: 70, height: 64 }, null, null]);
+    assert.equal(getGamePictures("town", ["Owl"]), null);
+});
+
+test("a world's background is the game's own file, one at a time, never drawn", () => {
+    assert.deepEqual(getGamePictures("background", ["6bg"]), {
+        png: "data:image/png;base64,iVBORw==",
+        pictures: [{ x: 0, width: 1200, height: 674 }],
+    });
+    assert.equal(getGamePictures("background", ["6bg", "6bg"]), null, "one at a time");
+    assert.equal(getGamePictures("background", []), null);
+    assert.equal(getGamePictures("background", ["14bg"]), null, "a background this game doesn't have");
+    assert.equal(getGamePictures("background", ["1bg"]), null, "not one of the menu's");
+    assert.equal(getGamePictures("background", ["ClassIcons49"]), null, "another file");
+    const had = bytesOf;
+    try {
+        bytesOf = () => null;
+        assert.equal(getGamePictures("background", ["6bg"]), null, "a game that keeps no file bytes");
+        bytesOf = () => {
+            throw new Error("gone");
+        };
+        assert.equal(getGamePictures("background", ["6bg"]), null, "a game that can't read them");
+    } finally {
+        bytesOf = had;
+    }
 });
 
 test("only a known kind and plain names: never a path, never more than 40", () => {

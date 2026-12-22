@@ -53,7 +53,7 @@ function readGamePicture(gameBridge, helper, args) {
 }
 
 // The kinds of picture the menu may ask the game for in one strip (getGamePictures knows each one's files).
-const PICTURE_KINDS = ["card", "card-frame", "item", "skull", "talent", "royal"];
+const PICTURE_KINDS = ["card", "card-frame", "item", "skull", "talent", "royal", "dot", "page", "town", "background"];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);
 
@@ -105,9 +105,7 @@ function setupGameRoutes(app, gameBridge) {
         const kind = queryOf(req, "kind");
         const names = (queryOf(req, "names") ?? "").split(",");
         const fits =
-            PICTURE_KINDS.includes(kind) &&
-            names.length <= 40 &&
-            names.every((name) => /^[A-Za-z0-9]{1,32}$/.test(name));
+            PICTURE_KINDS.includes(kind) && names.length <= 40 && names.every((name) => /^\w{1,32}$/.test(name));
         res.json(fits ? await readGamePicture(gameBridge, "getGamePictures", [kind, names]) : null);
     });
 
