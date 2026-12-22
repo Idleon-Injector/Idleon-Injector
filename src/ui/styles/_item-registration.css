@@ -4,7 +4,7 @@
     overflow-wrap: anywhere;
 }
 /* 1983 rows: only those near the window are laid out and painted. */
-.item-registration-item {
+.item-registration-row {
     content-visibility: auto;
-    contain-intrinsic-size: 64px;
+    contain-intrinsic-size: 46px;
 }

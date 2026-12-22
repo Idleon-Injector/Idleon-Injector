@@ -192,11 +192,9 @@ export const ItemRegistrationPart = ({ label, historyPath, pending, reload }) =>
         });
         state.row = row;
         // A row saving stays put while Missing only would hide it, so its ✓ and Undo can show.
-        const node = div(
-            { class: "item-registration-item", hidden: () => !isShown(itemId) && !state.write.status.val },
-            row
-        );
-        pictures.watch(node, itemId);
+        const node = div({ hidden: () => !isShown(itemId) && !state.write.status.val }, row);
+        // The row itself: the search hides it in its node, which then has no height but still counts as on screen.
+        pictures.watch(row, itemId);
         return node;
     };
 
