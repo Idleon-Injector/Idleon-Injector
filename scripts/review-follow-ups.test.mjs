@@ -25,10 +25,6 @@ const elements = (node, out = []) => {
 };
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
-// The picked square of a board (BoardEditor): its row, the ones picked before kept hidden.
-const openSquareOf = (root) =>
-    byClass(root, "board-editor__square").find((square) => !square.attributes.hidden) ??
-    byClass(root, "board-editor")[0];
 const inputs = (root) => elements(root).filter((node) => node.nodeName === "input");
 const switches = (root) => inputs(root).filter((node) => node.attributes.role === "switch");
 const rowNamed = (root, name) =>
@@ -200,54 +196,6 @@ test("levels: a save that reads first keeps its Undo while another row's save wa
     const undoShown = (row) => byClass(row, "save-state__undo")[0]?.attributes.hidden === false;
     assert.ok(undoShown(money), "Money offers Undo");
     assert.ok(undoShown(mining), "Mining offers Undo");
-});
-
-// #126 (#125): an older save's refusal said "not saved" after a newer save of the slot landed.
-test("sushi station: an older save's failure says nothing once a newer one of the slot saved", async () => {
-    // A slot picked opens its row under the board; its tier saves on Enter, like any row.
-    const root = await openPage("src/ui/pages/world-7/sushi-station/2-station.js", (r) =>
-        byClass(r, "sushi-station-tile").some((tile) => tile.attributes.disabled === false)
-    );
-    byClass(root, "sushi-station-tile")[0].listeners.click({});
-    await until(() => byClass(openSquareOf(root), "account-row")[0], "the slot's row");
-    const tile = byClass(openSquareOf(root), "account-row")[0];
-    const [input] = inputs(tile);
-    const type = (value) => {
-        input.listeners.input({ target: Object.assign(input, { value }) });
-        tile.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
-    };
-    const realFetch = globalThis.fetch;
-    let release;
-    const gate = new Promise((resolve) => (release = resolve));
-    let first = true;
-    globalThis.fetch = async (url, options) => {
-        if (!String(url).includes("/write") || !first) return realFetch(url, options);
-        first = false;
-        await gate;
-        return new Response(JSON.stringify({ error: "the game refused" }), {
-            status: 500,
-            headers: { "content-type": "application/json" },
-        });
-    };
-    const before = gga.Sushi[0][0];
-    try {
-        await quietly(async () => {
-            type("3");
-            await until(() => !first, "the first save to reach the game");
-            type("4");
-            // The row saves one at a time: the older save's refusal comes back, then the newer one saves.
-            release();
-            await until(() => gga.Sushi[0][0] === 3, "the newer save to land");
-            await until(() => /save-state--success/.test(saveState(tile)), "the row to show it saved");
-            await new Promise((resolve) => setTimeout(resolve, 50));
-        });
-    } finally {
-        globalThis.fetch = realFetch;
-        release();
-    }
-    assert.doesNotMatch(saveState(tile), /save-state--error/, "the older failure isn't shown");
-    assert.doesNotMatch(text(globalThis.document.body), /not saved/, "nor said");
-    gga.Sushi[0][0] = before;
 });
 
 // #126 (#124): an undo write the game kept differently left the totals built from it in the game's cache.

@@ -57,8 +57,10 @@ export const pagePartsSource = async () => {
         const path = join(pagesDir, file);
         const { default: page } = await import(pathToFileURL(path).href);
         const parts = partsOf(readFileSync(path, "utf8"));
-        // The page's own name and tabs are found already.
-        for (const name of [page.system, page.tab, ...(page.tabs ?? []).map((tab) => tab.label)]) parts.delete(name);
+        // The page's own name and tabs are found already. What stands only in a card the player opens (`inCards`, a
+        // sushi's Knowledge XP) isn't there to be lit: its tab is found by it instead, as by its keywords.
+        const tabs = (page.tabs ?? []).flatMap((tab) => [tab.label, ...(tab.inCards ?? [])]);
+        for (const name of [page.system, page.tab, ...tabs]) parts.delete(name);
         pages.push([page.id, parts]);
     }
     const seen = new Map();

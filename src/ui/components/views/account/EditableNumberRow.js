@@ -28,6 +28,8 @@ const { div, span } = van.tags;
  *   the value lives) lets many lines save in one write; without it each line saves through `write`. Only for a row
  *   whose `write` takes the value as the field shows it. `refuse(value)`, when given, names a value `write` can't take
  *   (Set all then writes nothing).
+ * - `failure`, a state, holds why the last save failed ("" when it didn't), for a page that says it where the row was
+ *   opened from, once the row is closed.
  * - `more: false` leaves out the touch screen's "…" (RowMore): the row then shows its own buttons while it is in use.
  */
 
@@ -90,6 +92,7 @@ export const EditableNumberRow = ({
     unset = null,
     setAll = null,
     more = true,
+    failure = null,
 }) => {
     const {
         onfocus: userOnfocus,
@@ -121,6 +124,8 @@ export const EditableNumberRow = ({
         whole: inputMode === "int",
         disabled: () => Boolean(resolveValue(disabled)) || Boolean(resolveValue(inputDisabled)),
     });
+
+    if (failure) van.derive(() => (failure.val = status.val === "error" ? reason.val : ""));
 
     // Buttons stay enabled while the row saves, so Tab onto one never loses focus; a click then saves after it.
     const renderBuiltInAction = (action, fallbackLabel, fallbackValue, variant = "quiet") => {

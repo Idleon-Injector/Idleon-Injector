@@ -76,6 +76,11 @@ const pictureNames = (src, list) => {
     return [...text.matchAll(/"([^"]*)"/g)].flatMap((m) => m[1].split(" ")).filter(Boolean);
 };
 const pageFiles = (src) => [...pictureNames(src, "PAGE_FILES"), ...pictureNames(src, "BACKGROUNDS")];
+// The Sushi Station's signs as "font letter", the letter as the code writes it ("472 \\u7b52").
+const sushiSigns = (src) =>
+    [...src("src/cheats/helpers/gamePictures.js").matchAll(/\[(\d+), "(\\u[0-9a-f]{4})"\]/g)].map(
+        (m) => `${m[1]} ${m[2]}`
+    );
 const placeNames = (src) =>
     [...src("src/ui/components/views/account/placeNames.js").matchAll(/"([^"]{2,})"/g)].map((m) => m[1]);
 
@@ -349,6 +354,21 @@ export const ASSUMPTIONS = [
         expected: 22,
     },
     {
+        where: "src/ui/pages/world-4/laboratory/chips.js (OPENS_AT)",
+        what: "chip slots a character has in the lab, and the lab level each one opens at",
+        actual: (game) =>
+            [
+                ...(game
+                    .replace(/\n/g, "")
+                    .match(/push\(-40\);this\._GenINFO\.push\(\[\]\);((?:this\._GenINFO\[\d+\]\.push\(\d+\);)+)/)?.[1]
+                    .matchAll(/push\((\d+)\)/g) ?? []),
+            ].map((m) => m[1]),
+        expected: (src) =>
+            src("src/ui/pages/world-4/laboratory/chips.js")
+                .match(/OPENS_AT = \[([^\]]*)\]/)[1]
+                .split(", "),
+    },
+    {
         where: "src/ui/pages/world-6/farming/farming.js (MARKET_SIZE)",
         what: "farming market upgrades, 2 markets of 8 (cList.MarketInfo)",
         actual: (game) => readList(game, "MarketInfo").length,
@@ -474,6 +494,19 @@ export const ASSUMPTIONS = [
             src("src/cheats/helpers/gamePictures.js").match(/\bDOT_FONT = (\d+)/)[1],
             ...pictureNames(src, "DOTS"),
         ],
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (SUSHI_SIGNS)",
+        what: "the fonts and letters of the Sushi Station's signs: Bucks, Fuel and a perfect sushi's",
+        actual: (game, src) => {
+            const code = game.replace(/\n/g, "");
+            // Each letter is written with its font set last before it.
+            return sushiSigns(src).filter((sign) => {
+                const [font, letter] = sign.split(" ");
+                return new RegExp(`getFont\\(${font}\\)(?:(?!getFont).){0,900}"\\${letter}"`).test(code);
+            });
+        },
+        expected: (src) => sushiSigns(src),
     },
     {
         where: "src/cheats/helpers/gamePictures.js (PAGE_FILES, BACKGROUNDS)",

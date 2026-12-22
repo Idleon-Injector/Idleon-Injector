@@ -34,8 +34,8 @@ exports.cheatConfig = {
         orionSaving: 10, // Automation: while Orion saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
         poppy: [], // Automation: Poppy upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
         poppySaving: 10, // Automation: while Poppy saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
-        tarpit: [], // Automation: Tar Pit upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
-        tarpitSaving: 10, // Automation: while the Tar Pit saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
+        poppyTarpit: [], // Automation: Tar Pit upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
+        poppyTarpitSaving: 10, // Automation: while the Tar Pit saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
         bubbles: [], // Automation: alchemy bubbles to raise, { id: "cauldron:bubble", on, stopAt, pay }; stopAt is the level it goes to, past the target % too; pay is "particles" or left out for materials.
         bubblesTarget: 90, // Automation: bubbles that have a max are raised to this % of it (0 to 99.9).
         bubblesLinearLevel: null, // Automation: bubbles without a max are raised to this level; null raises none. A bubble's own stopAt wins over this and the target %.

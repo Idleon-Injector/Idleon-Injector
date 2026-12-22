@@ -1,10 +1,11 @@
 /**
- * A clicker's tab on Account › Clickers › Automation (Orion, Poppy): each clicker's switch and how much it may spend
- * while saving, then its upgrades, each with what it does (the game's own line), its level, next cost, a stop-at level,
+ * A clicker's tab on Automation › Clickers (Orion, Poppy): its switch and how much it may spend while saving, then its
+ * upgrades, each with what it does (the game's own line), its level, next cost, a stop-at level,
  * "Save for it" and a switch. Locked upgrades say what unlocks them and can be switched on ahead.
  *
- * Reads readComputed("automation", key) ({ money, rate, upgrades }) and saves cheatConfig.automation[key] and
- * cheatConfig.automation[`${key}Saving`].
+ * Reads readComputed("automation", key) ({ money, rate, upgrades }) and saves cheatConfig.automation[list] and
+ * cheatConfig.automation[`${list}Saving`], `list` being the tab's id, plus the group's key for its second one (Poppy's
+ * "poppyTarpit").
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -32,11 +33,12 @@ export const CLICKER_COLUMNS = automationColumns({
     stopAt: "Stop at level",
 });
 
-// One clicker: `key` is its automation ("automation <key>"), `currency` names what it pays with.
-const ClickerGroup = ({ key, currency, lockedText, entry, afterSave }) => {
-    // Switching an upgrade on switches its automation on too (now and at start), in the same save.
-    const picks = createAutomationPicks(key, { cheat: `automation ${key}`, entry, afterSave });
-    const saving = createAutomationSetting(`${key}Saving`, { afterSave });
+// One list of upgrades: `key` is what the game reads it by, `list` the setting that holds its picks, `cheat` the tab's
+// automation, and `currency` names what it pays with.
+const ClickerGroup = ({ key, list, cheat, currency, lockedText, entry, afterSave }) => {
+    // Switching an upgrade on switches the automation on too (now and at start), in the same save.
+    const picks = createAutomationPicks(list, { cheat, entry, afterSave });
+    const saving = createAutomationSetting(`${list}Saving`, { afterSave });
     const data = van.state(null); // the game's read: { money, rate, upgrades }
     const ids = van.state([]);
     const upgrades = new Map(); // id -> state of the game's upgrade
@@ -44,8 +46,8 @@ const ClickerGroup = ({ key, currency, lockedText, entry, afterSave }) => {
     const reconcile = createStaticRowReconciler(listNode);
 
     const apply = (read, automation) => {
-        picks.sync(automation[key]);
-        saving.sync(automation[`${key}Saving`]);
+        picks.sync(automation[list]);
+        saving.sync(automation[`${list}Saving`]);
         reconcile(read.upgrades.map(({ id, name }) => `${id}:${name}`).join("|"), () =>
             read.upgrades.map(({ id, name }) => {
                 const upgrade = getOrCreateState(upgrades, id, {});
@@ -80,28 +82,32 @@ const ClickerGroup = ({ key, currency, lockedText, entry, afterSave }) => {
 };
 
 /**
- * One clicker's tab for the Automation page's TabbedList: `groups` are its automations, as { key, name, currency,
- * lockedText(upgrade) }; `words` names one and many of their upgrades for the tray. Enable all and Disable all cover
+ * One clicker's tab for the Automation page's TabbedList: `groups` are its lists of upgrades, as { key, name, currency,
+ * lockedText(upgrade) }, all bought by the one automation "automation <id>"; `words` names one and many of their upgrades for the tray. Enable all and Disable all cover
  * every upgrade on the tab; Disable all asks in the tray first. Returns the tab ({ id, label, columns, bulk, body }) with
  * what the page shows of it: `stats()` beside the title, `description`, `state`, `load`, `busy` and `notices`.
  */
 export const useClickerAutomation = ({ id, label, description, words, groups: specs }) => {
     const groups = [];
+    const cheat = `automation ${id}`;
     const tab = useAutomationTab({
         label: `${label} automation`,
-        cheats: specs.map(({ key }) => `automation ${key}`),
+        cheats: [cheat],
         switchColumn: CLICKER_COLUMNS.on,
         read: async (automation) => {
             const data = await Promise.all(groups.map(({ key }) => readComputed("automation", key)));
             groups.forEach((group, i) => group.apply(data[i], automation));
         },
     });
-    specs.forEach((spec, i) => groups.push(ClickerGroup({ ...spec, entry: tab.entries[i], afterSave: tab.afterSave })));
+    const [automation] = tab.entries;
+    for (const spec of specs) {
+        const list = spec.key === id ? id : id + spec.key[0].toUpperCase() + spec.key.slice(1);
+        groups.push(ClickerGroup({ ...spec, list, cheat, entry: automation, afterSave: tab.afterSave }));
+    }
     const bulk = usePicksBulk({
         targets: () => groups.map(({ picks, ids }) => [picks, ids.val]),
-        // With every upgrade on it still has work while an automation is off now or at start: switching it on.
-        done: (on, total) =>
-            on === total && specs.every(({ key }, i) => tab.entries[i].val?.on && tab.atStart(`automation ${key}`)),
+        // With every upgrade on it still has work while the automation is off now or at start: switching it on.
+        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(cheat),
         words,
         waiting: tab.waiting,
         loading: () => tab.loading.val,

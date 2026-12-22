@@ -97,33 +97,12 @@
 [data-fit]:not([data-fit="phone"]) .printer-slots--print::after {
     right: calc(var(--part-gap) / -2);
 }
-.printer-slots .item-slot:not(:hover):not(.is-open),
-.printer-slots .item-slot.is-closed:not(.is-open) {
-    background: none;
-}
-.printer-slots .item-slot:not(.is-filled):not(.is-closed)::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 6px;
-    height: 6px;
-    margin: -3px;
-    border-radius: 50%;
-    background: var(--c-border-strong);
-    transition: opacity var(--dur-hover) var(--ease-soft);
-}
 /* The larger places stand on the same line; their dots and padlocks do too. */
 [data-fit]:not([data-fit="phone"]) .printer-slots--print .item-slot.is-closed:not(.is-filled) .item-slot__glyph {
     transform: translateY(calc((var(--print) - var(--sample)) / 2));
 }
 [data-fit]:not([data-fit="phone"]) .printer-slots--print .item-slot::before {
     top: calc(100% - var(--sample) / 2);
-}
-.printer-slots .item-slot:hover::before,
-.printer-slots .item-slot:focus-visible::before,
-.printer-slots .item-slot.is-open::before {
-    opacity: 0;
 }
 .printer-slots .item-slot__amount {
     top: 100%;
@@ -156,11 +135,6 @@
 }
 .printer-slots .item-slot[data-failed="true"] .item-slot__amount {
     color: var(--c-danger-soft-text);
-}
-/* While the page's search runs, a place it leaves out stays, dimmed, so the others keep theirs. */
-.printer-slots .item-slot[data-search-miss] {
-    display: block !important;
-    opacity: 0.18;
 }
 
 /* ---- The open slot's row, under its character. ---- */

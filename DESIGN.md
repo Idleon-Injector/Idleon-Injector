@@ -266,8 +266,8 @@ game's.
 - **The search finds single lines too** (a stamp, a vial, a vault upgrade) by name and by what they give, "Drop Rate %"
   with "Vials · Shipinabottle" under it. A page gives its own lines (`lines` in `definePage`), read from the game once
   after the start; the answer opens the page on the line's tab and shows the line.
-- **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the pig), as a system's pages do
-  (`groups` in `menuModel.js`). Search and page titles know each by its own name.
+- **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the Sword Stamp), as a system's
+  pages do (`groups` in `menuModel.js`); Resource Fund has the pig. Search and page titles know each by its own name.
 - **Where you are in the sidebar** is a faint fill and white words.
 - **Home is what the player keeps close and what runs** (Lumi, 2026-12-22), top to bottom, in the pages' frame; its
   parts scroll together. No sentence that sums it up, no world buttons: the sidebar has them.
@@ -669,16 +669,15 @@ Every cheat that isn't on a system's page, in the same pieces (`views/Cheats.js`
 ### World 7 on the same pieces (decided 2026-11-26)
 
 World 7 uses the World 6 pieces and the Page standards (Lumi: yes to the direction and all fourteen drawings). The menu
-stays as it was (Lumi: keep the structure until she decides on on-page tabs): Spelunking, Research, Gallery, Coral Reef
-and Sushi Station keep their parts as sidebar entries; Jelly Operator and Menagerie keep theirs as tabs, now
-`TabbedList` tabs found by search. Menagerie's first tab is "Overview" (Lumi's pick).
+stays as it was (Lumi: keep the structure until she decides on on-page tabs): Spelunking, Research, Gallery and Coral
+Reef keep their parts as sidebar entries; Jelly Operator and Menagerie keep theirs as tabs, now `TabbedList` tabs found
+by search, and Sushi Station is one page like the game's (below). Menagerie's first tab is "Overview" (Lumi's pick).
 
 - **A board picks, a row edits** (the cog board's way, #251), built once for every board (`createBoardEditor`): the
-  Research grid and the Sushi station show the game's board, each square or slot with its value; picking one opens its
+  Research grid shows the game's board, each square with its value; picking one opens its
   row under the board in the same panel (the bonus first, the value up to its max). The same one again or Escape closes
   it, and Escape gives focus back to the square; a press from the keyboard takes focus into the row. On a phone the
-  grid's squares come down to the panel's width, so the whole board shows; the station, far wider than a phone, scrolls
-  in its own box, never the page. On a phone the row comes into view, as it opens below the screen there.
+  grid's squares come down to the panel's width, so the whole board shows. On a phone the row comes into view, as it opens below the screen there.
 - **The Fenceyard is the game's yard** (Lumi, 2026-12-22): 9 slots by 3, the mobs standing on
   the page's black with their name under them, the gene and power when pointed at, no tiles; an empty slot is a faint +. A slot opens its mob, gene and
   power under the yard, side by side. Every change writes the slot's four values as one, and a move writes both its
@@ -691,11 +690,11 @@ and Sushi Station keep their parts as sidebar entries; Jelly Operator and Menage
   3 doubled" sits on the upgrades' heading. On a phone the field, Max and the doubler share one line.
 - **A placeholder max is no max:** where the game writes 9,999 or 99,999 for "none" (Minehead, the Sushi and Spelunking
   shops, the Jelly Operator), the level shows alone, without a slash or Max (`realMax`), and the list has Set all.
-- **A sushi's state is a step picker** (Locked | Unlocked | Perfect) in its table column, with All to in the tray.
-- **A tool's own numbers sit in its tray**: Sushi Tools' tier and quantity, beside Add Knowledge XP; the tray's line says
-  what the last press added, or why it couldn't.
-- **A panel ends where its content ends** (`ListPanel`'s `short`): a page that is only its tools (Sushi Tools) or two
-  rows (The Button) keeps no empty room below.
+- **A sushi's state is a step picker** (Not made | Made | Perfect) on its card, with All to in the tray.
+- **A tool's number stands beside its button**: how many sushi the Knowledge XP is for, beside Add Knowledge XP; the
+  line under them says that it went in, or why it couldn't.
+- **A panel ends where its content ends** (`ListPanel`'s `short`): a page of two rows (The Button)
+  keeps no empty room below.
 - **An empty list says so and shows no tools** (`ListPanel`'s `empty`: "No lore chapters found"), never "All 0".
 - **Progress toward a goal is "3 of 20", muted under the name** (Menagerie's missions); the slash stays for a cap.
 - **In a folded table line a switch comes before its word,** so the switches line up whether the word shows or not.
@@ -751,6 +750,21 @@ and Wardrobe and the three Clickers stay sidebar entries.
   little darker with a faint line on both sides of the prints (her pick, 2026-12-22), an empty place is a dot. A press opens
   that slot's row under its character (item, amount, Print, and Stop or Clear); Print fills the first empty print, as in
   the game. On a phone a character's line folds to five, two and five.
+- **The Sushi Station is the game's own screen** (Lumi picked the layout "like the game", 2026-12-22): the slots on the
+  left on their plates and over their fires, each sushi with its tier under it, an empty slot a dot; on the right the
+  game's tabs with their button pictures, then Bucks, the shakers and Fuel, each saying in two words what it is for.
+  Station (what lies on the slots now) and Collection (every sushi ever made) are two things, and each tab's line under
+  the title says which it is. What is pressed opens as a card under the right side, so nothing on the page moves; where
+  the side stands over the slots instead, the card lies at the window's foot. Fires and plates can't be changed: the card
+  says what they do. Where fifteen columns would be narrower than a finger, the station is turned, a column to a line.
+  _test (sushi-page)_
+- **Chips shows the lab as the game's lab screen does** (Lumi picked "like the game", 2026-12-22): a column for each
+  character, however many the game has, their seven slots from top to bottom, and the chips the account owns under them in
+  the same columns, each with its amount. The slots stand on the page like the printer's. A press opens a slot: its line
+  (what the chip does, Take out) lies over the owned chips' head, so nothing moves, and pressing a chip puts it in. One the
+  character may only have once is dimmed. A slot of a higher lab level has a padlock and can still be filled. Names break
+  between their words, never cut. A lower window gets smaller slots; a narrower one a line per character, with the open
+  slot's line and the chips to pick right under it.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
   beside the menu, as dark as the page needs and melting into it, so nothing has a box. One line lies over its sky: the
   worlds as tabs, then who, Undo, Open all and Lock all. The game's dots are the places, yellow open and grey locked. The

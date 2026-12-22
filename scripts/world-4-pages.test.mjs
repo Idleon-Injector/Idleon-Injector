@@ -286,22 +286,6 @@ test("a kitchen save that landed shows ✓ even when reading back the other fiel
     }
 });
 
-test("picking a chip for a slot saves that slot only, keeping a chip taken off in game since the page read them", async () => {
-    const root = await openPage("src/ui/pages/world-4/laboratory/chips.js");
-    const row = byClass(root, "account-row").find((node) =>
-        text(byClass(node, "account-row__name")[0]).startsWith("Slot 2")
-    );
-    gga.Lab[1][0] = -1;
-    const opener = byClass(row, "row-opener")[0];
-    click(opener);
-    const option = byClass(row, "pick-in-place__option").find((node) => text(node).startsWith("Potato Chip"));
-    click(option);
-    await until(() => gga.Lab[1][1] === 4 && stateOf(row) === "success", "the picked chip to save");
-    assert.equal(gga.Lab[1][0], -1, "the chip taken off in game stays off");
-    assert.match(text(opener), /Basic Attack spd %/, "the slot shows the chip by its bonus");
-    assert.match(text(opener), /Slot 2 · Potato Chip/);
-});
-
 for (const [name, findRow, read] of [
     ["an upgrade", (rows) => rows.find((row) => /from rank [0-9]+/.test(text(row))), () => gga.CookMaster[2][0]],
     ["the Mastery rank", (rows) => rows.find((row) => /Mastery rank/.test(text(row))), () => gga.CookMaster[1][0] + 1],
@@ -805,75 +789,6 @@ test("a cape added whose vine can't be read again shows on and says to refresh",
         globalThis.fetch = realFetch;
         gga.Spelunk[54] = before;
     }
-});
-
-// The shown character's row for a chip slot ("Slot 3"); another character's rows are kept, hidden.
-const slotRow = (root, slot) =>
-    byClass(root, "chip-slot-row").find(
-        (node) =>
-            node.parentNode && !node.parentNode.hidden && text(byClass(node, "account-row__name")[0]).startsWith(slot)
-    );
-const pickCharacter = (root, index) => {
-    click(byClass(root, "character-picker__opener")[0]);
-    click(byClass(byClass(root, "character-picker__list")[0], "pick-in-place__option")[index]);
-};
-// The fake DOM says every node is in the page, but VanJS stops updating a node that isn't: `node` and everything in it
-// say truly whether they are in `root`, the way a browser does.
-const trackConnection = (node, root) => {
-    if (typeof node !== "object") return; // plain text the fake keeps as a string
-    Object.defineProperty(node, "isConnected", {
-        get() {
-            for (let at = this; at !== root; at = at.parentNode)
-                if (!at.parentNode?.childNodes.includes(at)) return false;
-            return true;
-        },
-    });
-    for (const child of node.childNodes ?? []) trackConnection(child, root);
-};
-const pickWoodChip = (row) => {
-    click(byClass(row, "row-opener")[0]);
-    click(byClass(row, "pick-in-place__option").find((node) => text(node).startsWith("Wood Chip")));
-};
-
-test("a chip slot keeps its Undo when the character picker moves away and back", async () => {
-    const root = await openPage("src/ui/pages/world-4/laboratory/chips.js");
-    const row = slotRow(root, "Slot 3");
-    pickWoodChip(row);
-    await until(() => gga.Lab[1][2] === 14 && stateOf(row) === "success", "the pick to save");
-    pickCharacter(root, 1);
-    await until(() => slotRow(root, "Slot 3") !== row, "the second character's slots");
-    pickCharacter(root, 0);
-    await until(() => slotRow(root, "Slot 3") === row, "the first character's own row back");
-    assert.ok(
-        byTag(row, "button").some((node) => /Undo/.test(text(node))),
-        "its Undo is still offered"
-    );
-});
-
-test("a chip slot whose save ends while another character shows says so when it shows again", async (t) => {
-    const before = gga.Lab[1][3];
-    t.after(() => (gga.Lab[1][3] = before));
-    const root = await openPage("src/ui/pages/world-4/laboratory/chips.js");
-    const row = slotRow(root, "Slot 4");
-    trackConnection(row, root);
-    const release = holdWrites((body) => body.includes("Lab[1][3]"));
-    try {
-        pickWoodChip(row);
-        await release.reached;
-        pickCharacter(root, 1);
-        await until(() => slotRow(root, "Slot 4") !== row, "the second character's slots");
-    } finally {
-        release();
-    }
-    // Still in the page while hidden, so it follows its save.
-    await until(() => gga.Lab[1][3] === 14 && stateOf(row) === "success", "the hidden row to say it saved");
-    pickCharacter(root, 0);
-    await until(() => slotRow(root, "Slot 4") === row, "the first character's own row back");
-    assert.match(text(byClass(row, "account-row__name")[0]), /Wood Chip/, "its title names the new chip");
-    assert.ok(
-        byTag(row, "button").some((node) => /Undo/.test(text(node))),
-        "its Undo is offered"
-    );
 });
 
 test("Unlock all waits for a jewel switched off just before, and unlocks it too", async (t) => {

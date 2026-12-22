@@ -39,9 +39,9 @@ export const configDescriptions = {
         'Automation: Poppy upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.poppySaving":
         "Automation: while Poppy saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
-    "cheatConfig.automation.tarpit":
+    "cheatConfig.automation.poppyTarpit":
         'Automation: Tar Pit upgrades to buy, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
-    "cheatConfig.automation.tarpitSaving":
+    "cheatConfig.automation.poppyTarpitSaving":
         "Automation: while the Tar Pit saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.bubbles":
         'Automation: alchemy bubbles to raise, { id: "cauldron:bubble", on, stopAt, pay }; stopAt is the level it goes to, past the target % too; pay is "particles" or left out for materials.',

@@ -172,15 +172,23 @@ const BONUS_NUMBER = /[+-]?\{%?\}?%?/g;
  * number's place goes, since the game works the number out with many multipliers, and only the sentence holding it
  * shows (the others are the game's jokes, before it or after it). A short bonus whose number leads or ends it as a
  * percent ends in "%": "Mining EXP gain %", "Boosts base STR".
+ *
+ * `number`: the one the game writes there, for a bonus that is always the same (a lab chip's): "+20% Mining EXP gain".
  */
-export const bonusText = (template = "") => {
+export const bonusText = (template = "", number = null) => {
     const sentences = String(template ?? "")
         .replace(/_/g, " ")
         .trim()
         .split(/(?<=[.!?:])\s+/);
-    const raw = (sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0])
+    const said = (sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0])
         // The Upgrade Vault's Drop Rate goes on "also known by the IdleOn community as DR".
         .replace(/,? also known (?:by|as)\b.*$/i, "");
+    if (number !== null) {
+        const filled = said.replace(/[{}]/, number).replace(/\s+/g, " ").trim().replace(/[.:]$/, "");
+        return filled.charAt(0).toUpperCase() + filled.slice(1);
+    }
+    // A multiplier half written before its place ("gives 1.{x more", "by +0.{x more") is one whole number that goes.
+    const raw = said.replace(/[+-]?\d+\.[{}]x\b/g, "}x");
     // A multiplier ("}x_Sushi_Bucks") leads with the number's closing mark.
     const lead = /^(?:[+-]?\{%?\}?%?|\}x)/;
     const tail = /(?:\s+by)?\s*[+-]?\{%?\}?%?\s*$/i;
@@ -279,8 +287,14 @@ export const renderAccountError = (message) => EmptyState({ failed: true, title:
  * With `still` ([{ path, value, undo }], what the page shows of the thing it edits, such as the cog in a spot), the game
  * writes only while it still holds all of that, checked as it writes; otherwise nothing is written and the error has
  * `changedSince`. Those marked `undo` are logged with the save, so its Undo checks them too.
+ * `undoUnless` ([{ path, value, reason }]) is for a thing only one place may hold: the save's Undo is refused with that
+ * `reason` once another place holds that value.
  */
-export const writeVerified = (path, value, { write = gga, character, still = null, readBack = write === gga } = {}) => {
+export const writeVerified = (
+    path,
+    value,
+    { write = gga, character, still = null, undoUnless = null, readBack = write === gga } = {}
+) => {
     if (character !== undefined) return writeManyVerified([{ path, value }], { character }).then(() => value);
     // Claimed now, while the caller's code runs, so the save joins the user action that made it. A custom writer
     // (a row handing the write to its page) saves through writeVerified itself, so only the game write logs.
@@ -304,6 +318,7 @@ export const writeVerified = (path, value, { write = gga, character, still = nul
             const checks = still?.filter((entry) => entry.undo && entry.path !== path);
             if (checks?.length)
                 before.entries[0].still = checks.map((entry) => ({ path: entry.path, value: entry.value }));
+            if (undoUnless?.length) before.entries[0].unless = undoUnless;
             await finishChange(before, [value]);
         }
         return value;

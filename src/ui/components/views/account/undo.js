@@ -130,6 +130,12 @@ export const undoAction = async (id) => {
     if (changed.length === 1 && todo.length === 1) throw new Error(`changed since: now ${shortValue(now[0].value)}`);
     if (changed.length) throw new Error(`${changed.length} of ${todo.length} changed since`);
 
+    // A thing only one place may hold (a chip) stays away while another place has it.
+    const unless = todo.flatMap((entry) => entry.unless ?? []);
+    const elsewhere = unless.length ? await readGgaMany(unless.map(({ path }) => path)) : [];
+    const taken = unless.find(({ value }, i) => elsewhere[i]?.ok && matchesVerifiedValue(value, elsewhere[i].value));
+    if (taken) throw new Error(taken.reason);
+
     // A value saved to both copies of the character in play goes back once, as the live copy had it: the game
     // keeps that one, so the saved copy's old value may be stale. Each write is refused in the game if the value
     // moved on from what was just checked (`expect`).
@@ -142,7 +148,11 @@ export const undoAction = async (id) => {
         else if (todo[i].live) write.value = before;
     });
     // A value of something that moves (a cog's stat, saved by its spot) goes back only while that thing is still there.
-    const still = stillWrites(todo.flatMap((entry) => entry.still ?? []));
+    // And only while the places just looked at hold what they did.
+    const still = stillWrites([
+        ...todo.flatMap((entry) => entry.still ?? []),
+        ...unless.flatMap(({ path }, i) => (elsewhere[i]?.ok ? [{ path, value: elsewhere[i].value }] : [])),
+    ]);
     // Values saved as one (a mob and the storage slot it left) go back as one too.
     if (still.length || todo.some((entry) => entry.together)) writes.forEach((write) => (write.together = true));
     try {
