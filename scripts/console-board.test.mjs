@@ -608,7 +608,10 @@ test("plain output names the parts and how many are on, without colours", (t) =>
 
 test("every cheat change reaches the console's lists, with no menu open and none started", async () => {
     const shown = [];
-    const states = { wide: { mtx: true, candy: false, buffs: true, buff: { a: true } }, automation: { pets: true } };
+    const states = {
+        wide: { mtx: true, candy: false, buffs: true, buff: { a: true }, autoboss: true },
+        automation: { pets: true, newone: true },
+    };
     let failing = false;
     const runtime = {
         evaluate: async ({ expression }) => {
@@ -617,6 +620,7 @@ test("every cheat change reaches the console's lists, with no menu open and none
                 { label: "Pets", cheat: "automation pets", on: true },
                 { label: "Cogs", cheat: "automation cogs", on: false },
                 { cheat: "wide autoboss", on: true },
+                { cheat: "automation newone", on: true },
             ];
             const value = /cheatStateList/.test(expression)
                 ? states
@@ -635,16 +639,17 @@ test("every cheat change reaches the console's lists, with no menu open and none
     ws.connectGame(runtime, "window.x");
     await ws.broadcastCheatStates();
     assert.deepEqual(shown, [
-        { cheats: ["wide buff", "wide buff a", "wide mtx"], automations: ["Pets", "wide autoboss"] },
+        { cheats: ["wide autoboss", "wide buff", "wide buff a", "wide mtx"], automations: ["newone", "Pets"] },
     ]);
     failing = true;
     await ws.broadcastCheatStates();
     assert.equal(shown.length, 1, "a game that doesn't answer leaves the lists as they are");
 });
 
-test("every automation the injector has, typed in the console, stands under Automations and never among the cheats", async () => {
+test("every automation the injector has, typed in the console, stands where the menu's Home shows it", async () => {
     const game = await loadGame();
     const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+    const { AUTOMATIONS } = await importRepo("src/ui/menu/automations.js"); // Home's "On" holds what is not in it
     let opened = null; // one that only starts in some places (Sushi Auto Play, at its board): on, as if it were there
     const runtime = {
         evaluate: async ({ expression }) => {
@@ -671,15 +676,22 @@ test("every automation the injector has, typed in the console, stands under Auto
 
     const all = getAutomations();
     assert.ok(all.length >= 29, "the injector's real list");
-    assert.ok(
-        all.some(({ label }) => !label),
-        "with automations that have no name in it"
+    assert.deepEqual(
+        all
+            .filter(({ cheat }) => !AUTOMATIONS[cheat])
+            .map(({ cheat }) => cheat)
+            .sort(),
+        ["w3 bookcap", "wide autoboss"],
+        "cheats to the player"
     );
     for (const { cheat, label } of all) {
         const { ok } = await game.cheat(cheat, true);
         if (!ok) opened = cheat;
         await ws.broadcastCheatStates();
-        assert.deepEqual(shown, { cheats: ["godlike reach"], automations: [label ?? cheat] }, cheat);
+        const home = AUTOMATIONS[cheat]
+            ? { cheats: ["godlike reach"], automations: [label] }
+            : { cheats: ["godlike reach", cheat].sort(), automations: [] };
+        assert.deepEqual(shown, home, cheat);
         opened = null;
         if (ok) await game.cheat(cheat, false);
     }
