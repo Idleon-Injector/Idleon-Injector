@@ -3,6 +3,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { captureGesture } from "../../../services/changeLog.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { loadArt } from "../../../services/gamePictures.js";
+import { searchHits } from "../../../menu/pageSearch.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { parseNumber } from "../../../utils/numberFormat.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -222,14 +223,21 @@ const PrinterTab = () => {
         state.dirty.val++;
     };
 
+    // The items whose pictures were asked for since the last load; a reread asks for the ones the game put in since.
+    const pictured = new Set();
     const syncSnapshot = (next, resetDrafts = false) => {
         snapshot.val = next;
+        const found = [];
         for (let character = 0; character < next.names.length; character++) {
             for (const { kind, slot } of IN_ORDER) {
                 const key = `${character}:${kind}:${slot}`;
                 const location = slotLocation(character, kind, slot);
                 const values = next[location.array];
                 const present = values[location.index] !== undefined && values[location.index + 1] !== undefined;
+                if (present && isItem(values[location.index]) && !pictured.has(values[location.index])) {
+                    pictured.add(values[location.index]);
+                    found.push(values[location.index]);
+                }
                 if (!rows.has(key)) {
                     const created = {
                         key,
@@ -265,6 +273,7 @@ const PrinterTab = () => {
                 );
             }
         }
+        if (found.length) void loadArt("item", found);
     };
 
     const readFresh = async () => {
@@ -296,7 +305,7 @@ const PrinterTab = () => {
 
     // A slot's save: nothing when the draft matches the game, the reason when it can't be saved.
     const prepareSlot = (state, drafts = draftsOf(state)) => {
-        if (cannotWrite() || !isDirty(state, drafts)) return { unchanged: true };
+        if (cannotWrite() || state.toAmount || !isDirty(state, drafts)) return { unchanged: true };
         const { item, rawQty } = drafts;
         const parsed = Math.round(parseNumber(rawQty));
         if (!isAllowedItem(item, state)) throw new Error("pick an item");
@@ -383,7 +392,11 @@ const PrinterTab = () => {
                         .map((slot) => rows.get(`${state.character}:print:${slot}`))
                         .find((slot) => !isLocked(slot) && !isItem(slot.saved.val.item));
                     if (!print) throw new Error("stop a print first");
-                    return writeSlot(print, item, qty, false, inAction, null, state);
+                    // What was started in that empty print and not saved gives way, with what was said about it. Typed
+                    // while this writes, it stays.
+                    const started = draftsOf(print);
+                    await writeSlot(print, item, qty, false, inAction, started, state);
+                    if (draftsOf(print).edits === started.edits) print.write.cancel();
                 })
             )
             .finally(() => (state.printing = false));
@@ -445,7 +458,10 @@ const PrinterTab = () => {
                 if (isBlank() && !parseNumber(draftsOf(state).rawQty)) {
                     requestAnimationFrame(() => {
                         const field = amount.querySelector("input");
+                        // Going there isn't leaving the row without an amount.
+                        state.toAmount = true;
                         field.focus();
+                        state.toAmount = false;
                         field.select();
                     });
                     return;
@@ -521,6 +537,16 @@ const PrinterTab = () => {
         while (slots[at] && !slots[at].offsetParent) at += by;
         slots[at]?.focus();
     };
+
+    // Tab needs a slot the page's search shows.
+    van.derive(() => {
+        const hits = searchHits.val;
+        requestAnimationFrame(() => {
+            if (!hits || !tabSlot || hits.has(tabSlot)) return;
+            const first = [...rows.values()].find(({ node }) => hits.has(node));
+            if (first) moveTab(first.node);
+        });
+    });
 
     const press = (state, name, holder, e) => {
         const { key, node } = state;
@@ -662,9 +688,9 @@ const PrinterTab = () => {
                 const others = identity !== accountIdentity;
                 if (others) rows.clear();
                 accountIdentity = identity;
+                pictured.clear();
                 syncSnapshot(next, discardDrafts);
                 if (others) showPeople(next.names);
-                void loadArt("item", [...rows.values()].map((state) => state.saved.val.item).filter(isItem));
             });
         } finally {
             busy.val--;

@@ -96,7 +96,10 @@
     background: var(--c-border-strong);
     transition: opacity var(--dur-hover) var(--ease-soft);
 }
-/* The larger places stand on the same line; their dots do too. */
+/* The larger places stand on the same line; their dots and padlocks do too. */
+[data-fit]:not([data-fit="phone"]) .printer-slots--print .item-slot.is-closed:not(.is-filled) .item-slot__glyph {
+    transform: translateY(calc((var(--print) - var(--sample)) / 2));
+}
 [data-fit]:not([data-fit="phone"]) .printer-slots--print .item-slot::before {
     top: calc(100% - var(--sample) / 2);
 }

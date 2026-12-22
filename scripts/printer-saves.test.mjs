@@ -527,6 +527,25 @@ test("Print takes the amount typed just before it, and never the old one while t
     assert.deepEqual([gga.Printer[samples + 1], gga.Printer[prints + 1]], [4000, 4000]);
 });
 
+test("A print that starts takes the place of what was started there and not saved, with its failure", async (t) => {
+    const [first] = items();
+    const { prints } = setPrinter(t, 0, {
+        prints: [EMPTY, EMPTY],
+        samples: [[first, 900], EMPTY, EMPTY, EMPTY, EMPTY],
+    });
+    const root = await openPrinter();
+    const empty = openSlot(root, "Print 1");
+    byClass(empty, "row-opener")[0].click = () => {}; // its item list, which an empty slot opens
+    const [amount] = inputs(empty);
+    type(amount, 5);
+    enter(empty, amount);
+    await until(() => slotNode(root, "Print 1").attributes["data-failed"] === "true", "the failure (no item)");
+    click(button(openSlot(root, "Sample 1"), "Print"));
+    await until(() => gga.Printer[prints] === first, "the print");
+    await until(() => slotNode(root, "Print 1").attributes["data-failed"] === "false", "its failure to go");
+    assert.match(slotNode(root, "Print 1").attributes["aria-label"], /900\/hr$/);
+});
+
 test("Stop empties a print and leaves its sample, and the slot shows what the game holds", async (t) => {
     const [first] = items();
     const { samples, prints } = setPrinter(t, 0, {
