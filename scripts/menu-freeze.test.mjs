@@ -11,7 +11,7 @@ const { router } = await createFakeApi();
 const { store } = await loadUi(router);
 const { default: vanX } = await importRepo("src/ui/vendor/van-x-0.6.3.js");
 const { PAGE_CHEATS, startupEntry } = await importRepo("src/ui/menu/pageCheats.js");
-const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
+const { SystemCheats, useCheatsConfig } = await importRepo("src/ui/components/SystemCheats.js");
 const { HomeLists } = await importRepo("src/ui/components/HomeLists.js");
 
 const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,7 +52,7 @@ const renderAll = () => {
         const [world, system] = key.split(":");
         SystemCheats({ world, system, id: key }, {});
     }
-    HomeLists();
+    HomeLists(useCheatsConfig());
 };
 
 test("the cheat list's items stay plain objects, not reactive states", async () => {

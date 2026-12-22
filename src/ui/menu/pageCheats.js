@@ -240,12 +240,12 @@ export const withNewNames = (list) =>
 /**
  * A startup entry as `{ command, value, cheat }`: `cheat` is the one of `cheats` (the cheat list) it runs, the longest
  * command it starts with, and the value is split off only for a cheat that takes one ("multiply damage 3" is
- * "multiply damage" with "3"). Settings › Startup and Home's Autostart read the list through this.
+ * "multiply damage" with "3"). Settings › Startup and every row's Autostart (menu/autostart.js) read the list through this.
  */
 export const startupEntry = (action, cheats) => {
     // A hand-edited config.custom.js can hold something else than a command: it shows as written.
     if (typeof action !== "string") return { command: JSON.stringify(action), value: null, cheat: null };
-    // Home asks this for every startup cheat on every Autostart box: a lookup per word, not a scan of the list.
+    // Every cheat row asks this for every startup cheat: a lookup per word, not a scan of the list.
     let cheat = cheatOf(cheats, action) ?? null;
     for (let space = action.lastIndexOf(" "); !cheat && space > 0; space = action.lastIndexOf(" ", space - 1))
         cheat = cheatOf(cheats, action.slice(0, space)) ?? null;

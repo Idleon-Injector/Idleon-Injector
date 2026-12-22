@@ -59,9 +59,10 @@ const openRow = van.state(null);
 /**
  * On a touch screen nothing can be pointed at, so what comes up beside a row's value (− and +, Max, Exalted) waits
  * behind this one: the field gets its − and +, the buttons a second line. CSS shows it there only (account-row, tabbed-list.css).
- * `info` is the row's account-row__info; `open()` is for the row's class.
+ * `info` is the row's account-row__info, or with `name` given anything that stands for the row alone; `open()` is for the
+ * row's class.
  */
-export const RowMore = (info) => {
+export const RowMore = (info, name = null) => {
     const open = () => openRow.val === info;
     return {
         open,
@@ -70,7 +71,7 @@ export const RowMore = (info) => {
                 type: "button",
                 class: "btn-quiet btn-icon row-more",
                 "aria-expanded": () => String(open()),
-                "aria-label": `More for ${info.querySelector(".account-row__name")?.textContent ?? "this row"}`,
+                "aria-label": `More for ${name ?? info.querySelector(".account-row__name")?.textContent ?? "this row"}`,
                 onclick: () => (openRow.val = open() ? null : info),
             },
             Icons.More()

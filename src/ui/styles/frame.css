@@ -263,9 +263,7 @@
         min-height: 0;
     }
     .viewport #home-tab .home-lists {
-        flex: 0 1 auto;
-        /* One under the other, each list keeps its height. */
-        grid-auto-rows: max-content;
+        flex: 1; /* to the window's end: an automation's card opens under the last entry */
         min-height: 0;
         overflow-y: auto;
         padding-bottom: 40px;
