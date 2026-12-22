@@ -253,7 +253,7 @@ Source: [Configuration manager](../src/modules/config/configManager.js).
 Decision: a page that keeps settings sends only the settings it changed, built from a read taken in its turn. It
 goes in one save, which writes `config.custom.js` first and then takes it into the session and the game, and the
 page shows the read after it. The
-menu's configuration reads and saves, the Config view's included, run one at a time in the order asked.
+menu's configuration reads and saves, Settings' included, run one at a time in the order asked.
 
 Why: pages that saved the whole configuration put back what another page changed in between, and a page that
 updated the session first had to take a failed file save back by hand, which erased a list another tab had saved.
@@ -424,7 +424,7 @@ Why: settings save on every change, so the file alone keeps no earlier version, 
 copies to compare read as "go back to this time", which players took for "undo this change" (Config copies, #463):
 changes with Undo, like History › Changes, say what happened and what Undo does. The file holds functions and
 patterns, so only its written text compares them truly. Going through the settings save keeps one way to change
-settings: the running game gets them, and the Settings page shows them.
+settings: the running game gets them, and the menu shows them.
 
 Trade-off: a setting a page added (no value before) can't be taken away (a save merges and never removes one), the
 steps inside a burst are not kept, and pruned days' changes merge into one.

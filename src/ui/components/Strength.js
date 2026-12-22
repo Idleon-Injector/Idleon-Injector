@@ -39,8 +39,9 @@ export const Strength = ({ command, config }) => {
     const stored = (key) => at(config.val, key);
     const fallback = (key) => at(config.val.defaultConfig, key);
     const write = async (key, value) => {
-        const { config: read } = await saveConfigPart(() => nest(key, value));
+        const { result, config: read } = await saveConfigPart(() => nest(key, value));
         config.val = read;
+        if (/kept its old settings/.test(result.message)) throw new Error("Saved. The game kept the old one.");
         if (!same(at(read, key), value)) throw new Error("Not saved");
     };
 

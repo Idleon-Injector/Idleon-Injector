@@ -545,7 +545,7 @@ const CompanionsTab = () => {
 
     const setCompanionCheat = (wanted) => executeCheatAction(COMPANION_CHEAT, wanted);
 
-    // The change is built after the re-read so a list saved from the Config tab, or a token picked in the game,
+    // The change is built after the re-read so a list saved from Raw settings, or a token picked in the game,
     // isn't overwritten. `recheck`, when given, is asked again on the tokens read after the save: a token the game
     // gave after the save's own read refuses the change then, and the tiers are saved again without it.
     const writeSelection = (getChange, recheck = null) => {
@@ -580,7 +580,7 @@ const CompanionsTab = () => {
                 const saveTiers = (change) =>
                     saveConfigPart(async (now) => {
                         // The tokens and the tiers from the config as they are in the save's turn, so a token the game
-                        // gave meanwhile is refused and a list saved meanwhile (the Config tab) isn't overwritten; the
+                        // gave meanwhile is refused and a list saved meanwhile (Raw settings) isn't overwritten; the
                         // change asked for again on them.
                         tokens.val = await readComputed("companions", "petTokens");
                         showSelection(now);

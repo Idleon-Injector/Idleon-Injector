@@ -11,7 +11,8 @@ before running an unfamiliar command.
 
 - [Cheats](../src/cheats/cheats/), each declared as a row with
   [`defineCheat`](../src/cheats/core/registration.js); copy [the example](../src/cheats/cheats/_example.js). A row's
-  settings end up in `config.js`: run `npm run config:generate` after changing them.
+  settings end up in `config.js`: run `npm run config:generate` after changing them, and give each one its words in
+  [strengthWords.js](../src/ui/config/strengthWords.js).
 - [Game globals](../src/cheats/core/globals.js) and [traversal utilities](../src/cheats/utils/traverse.js).
 - [Game hooks](../src/cheats/hooks/) declared with [`defineHook`](../src/cheats/core/hooks.js); copy
   [the example](../src/cheats/hooks/_example.js).

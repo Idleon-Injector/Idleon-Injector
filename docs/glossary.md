@@ -12,6 +12,8 @@ These terms distinguish concepts used throughout the project. Follow the linked 
 | Cheat command       | A named action in the command registry. It may perform an action or toggle an ongoing effect.                 |
 | Cheat state         | Whether a stateful cheat is enabled, distinct from its configured values.                                     |
 | Cheat configuration | Values that customize cheat effects.                                                                          |
+| Strength            | How strong a cheat is: its settings in plain words, set at the cheat (`strengthWords.js`).                    |
+| Raw settings        | Every setting as config.js has it, code included, in the Advanced section.                                    |
 | Startup cheats      | Commands selected to run when the cheat runtime starts.                                                       |
 | Cheat group         | One of the Cheats area's nine groups, named by a cheat row's `category`; Dangerous stands apart.              |
 | Page cheats         | A system's own cheats, shown in its page's cheats panel instead of the Cheats area (`pageCheats.js`).         |

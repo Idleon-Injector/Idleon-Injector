@@ -489,7 +489,7 @@ test("a card click does what the card shows, though the choice changed behind th
     await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: "all" } } } });
     const root = await open();
     await until(() => names.every((name) => pressed(root, name)), "every card on");
-    // The Config page turns the first outfit off; this page still shows it on.
+    // Raw settings turns the first outfit off; this page still shows it on.
     const rest = Array.from({ length: 7 }, (_, i) => `EquipmentGown${i + 2}`).join(",");
     await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: rest } } } });
     await flipCard(root, names[0]);
@@ -932,7 +932,7 @@ test("a stat update one character owes isn't cleared by another character's upda
 });
 
 // Review of #147: a click built its change from the choice it read before the save's turn, so a choice saved in
-// between (the Config page, another tab) was lost; it's now built from the config read in the save's turn.
+// between (Raw settings, another tab) was lost; it's now built from the config read in the save's turn.
 test("a card click keeps an outfit choice saved elsewhere between its read and its save", async (t) => {
     await saveToSession(router, { cheatConfig: { wide: { attire: { outfits: "EquipmentGown4" } } } });
     const root = await open();

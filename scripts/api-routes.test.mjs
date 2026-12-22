@@ -61,6 +61,18 @@ test("the stop it returns ends the save copy timer and waits for the copy the ga
     assert.equal(asked, 1, "and no other one is taken");
 });
 
+test("the app's info has its version and what it started with, whatever is saved since", async () => {
+    const router = new TinyRouter();
+    const config = { injectorConfig: { webPort: 8080, target: "steam" } };
+    setupApiRoutes(router, "window.fixture", Object.assign(new EventEmitter(), { Runtime: {} }), config);
+    config.injectorConfig.webPort = 9000;
+    let info;
+    router.routes.GET.get("/api/app-info")({}, { json: (data) => (info = data) });
+    assert.deepEqual(info.startedWith, { webPort: 8080, target: "steam" });
+    assert.match(info.version, /^\d+\.\d+/);
+    assert.ok(info.address === null || /^\d+(\.\d+){3}$/.test(info.address), String(info.address));
+});
+
 test("API setup retains every endpoint and does not evaluate the game during registration", () => {
     const router = new TinyRouter();
     setupApiRoutes(router, "window.fixture", Object.assign(new EventEmitter(), { Runtime: {} }), {});
