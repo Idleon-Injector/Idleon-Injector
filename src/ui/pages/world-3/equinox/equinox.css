@@ -18,6 +18,8 @@
         width: 100%;
     }
     .viewport .field-columns .equinox-action-row .account-row__controls > .capped-value {
+        order: -1;
+        width: auto;
         margin-right: auto;
     }
 }

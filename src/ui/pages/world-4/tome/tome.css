@@ -8,3 +8,15 @@
     text-align: center;
     color: var(--c-text-muted);
 }
+
+/* Under a finger the fields are compact, with their button (…) behind them (tabbed-list.css). */
+@media (hover: none) {
+    .viewport .tome-row .account-row__controls {
+        width: auto;
+        padding-right: 46px;
+    }
+
+    .viewport .tome-row__value {
+        width: 5.5rem;
+    }
+}

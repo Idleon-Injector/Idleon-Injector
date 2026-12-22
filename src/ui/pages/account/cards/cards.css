@@ -31,12 +31,14 @@
 }
 
 /* On a phone the amount and the tier share the line under the name: the amount takes what the tier leaves. */
-@media (max-width: 760px) {
+@media (max-width: 760px) and (hover: hover) {
     .viewport .card-row .account-row__controls .number-input-wrapper {
         flex: 1 1 auto;
         min-width: 6rem;
     }
+}
 
+@media (max-width: 760px) {
     .viewport .card-tier {
         width: auto;
     }

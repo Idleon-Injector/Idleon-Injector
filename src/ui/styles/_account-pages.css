@@ -828,32 +828,28 @@
 }
 @media (max-width: 600px) {
     .account-tab-header {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-areas:
-            "icon line actions"
-            "desc desc desc";
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
         gap: 8px 12px;
     }
     .account-tab-header__main {
         display: contents;
     }
-    .account-tab-header__icon {
-        grid-area: icon;
-    }
-    /* The title on its own (no amount beside it) takes the line's place too. */
+    /* The page's buttons stand on the title's line, or under it where they need more than it leaves. */
     .account-tab-header__line,
     .account-tab-header__main > .account-tab-header__title {
-        grid-area: line;
+        flex: 1 1 7rem;
         min-width: 0;
     }
     .account-tab-header > .account-header__actions {
-        grid-area: actions;
+        order: 1;
     }
     .account-tab-header__desc {
         position: relative;
         display: -webkit-box;
-        grid-area: desc;
+        flex: 0 0 100%;
+        order: 2;
         margin: 0;
         padding-right: 3.25rem;
         font-size: 0.875rem;

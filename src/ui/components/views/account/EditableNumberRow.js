@@ -216,7 +216,7 @@ export const EditableNumberRow = ({
             ...toNodes(renderBuiltInAction(resetAction, "Reset", 0, "danger")),
             ...extraActions
         ),
-        max || resetAction || extraActions.length ? more.button : null
+        more.button
     );
     if (setAll)
         registerSetAllLine(row, {

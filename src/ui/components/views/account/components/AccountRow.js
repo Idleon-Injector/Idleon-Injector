@@ -57,8 +57,8 @@ export const watchOneLine = (info) => {
 const openRow = van.state(null);
 
 /**
- * On a touch screen nothing can be pointed at, so the buttons that come up beside a row's value (Max, Exalted) wait
- * behind this one, which opens them on the row's second line. CSS shows it there only (account-row, tabbed-list.css).
+ * On a touch screen nothing can be pointed at, so what comes up beside a row's value (− and +, Max, Exalted) waits
+ * behind this one: the field gets its − and +, the buttons a second line. CSS shows it there only (account-row, tabbed-list.css).
  * `info` is the row's account-row__info; `open()` is for the row's class.
  */
 export const RowMore = (info) => {

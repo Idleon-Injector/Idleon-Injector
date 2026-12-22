@@ -17,11 +17,11 @@ const CLOSE_MESSAGE = "idleon-injector:close";
 const PING_MESSAGE = "idleon-injector:ping";
 
 /*
- * In the menu's own colours (src/ui/styles/_variables.css): the menu button is a small ink tab hanging from the top of
- * the game (--c-panel, --c-border-strong); pointed at, it takes a quiet button's hover (--c-btn-hover,
- * --c-btn-edge-hover). The game page doesn't load Fira Sans, so the menu's font stack falls back to the system's sans.
+ * In the menu's own colours (src/ui/styles/_variables.css), as solid greys because the game shows behind them: the menu
+ * button is a small dark tab hanging from the top of the game (--c-panel), lighter when pointed at. The game page
+ * doesn't load Geist, so the menu's font stack falls back to the system's sans.
  */
-const FONT = `"Fira Sans", "Segoe UI", system-ui, -apple-system, sans-serif`;
+const FONT = `Geist, "Segoe UI", system-ui, -apple-system, sans-serif`;
 const STYLES = `
 #cheat-ui-container {
     position: fixed;
@@ -36,7 +36,7 @@ const STYLES = `
     width: 100%;
     height: 100%;
     border: 0;
-    background: #08070e;
+    background: #0b0b0c;
     pointer-events: auto;
     transform: translateY(-100%);
     visibility: hidden;
@@ -62,31 +62,29 @@ html.cheat-ui-open body > :not(#cheat-ui-container) {
     align-items: center;
     box-sizing: border-box;
     margin: 0;
-    color: #e3e0f6;
-    font: 600 14px/1 ${FONT};
-    letter-spacing: 0.01em;
+    color: #f2f2f4;
+    font: 550 14px/1 ${FONT};
     text-transform: none;
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
     pointer-events: auto;
     -webkit-app-region: no-drag;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    transition: background-color 150ms ease, color 150ms ease;
 }
 #cheat-ui-container button svg {
     flex: none;
     transition: transform 180ms ease, color 150ms ease;
 }
 #cheat-ui-container button:hover {
-    border-color: #4a4480;
-    background: #282546;
+    background: #2a2a2e;
     color: #ffffff;
 }
 #cheat-ui-container button:focus {
     outline: none;
 }
 #cheat-ui-container button:focus-visible {
-    outline: 2px solid #b0a7ff;
+    outline: 2px solid #b9afff;
     outline-offset: 2px;
 }
 #cheat-ui-toggle {
@@ -95,17 +93,16 @@ html.cheat-ui-open body > :not(#cheat-ui-container) {
     gap: 5px;
     height: 32px;
     padding: 0 12px 0 16px;
-    border: 1px solid #36325a;
-    border-top: 0;
+    border: 0;
     border-radius: 0 0 12px 12px;
-    background: #161526;
+    background: #17171a;
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 10px 24px -10px rgba(0, 0, 0, 0.9);
     transform: translateX(-50%);
 }
 #cheat-ui-toggle svg {
     width: 16px;
     height: 16px;
-    color: #aaa6c8;
+    color: #9a9aa3;
 }
 #cheat-ui-toggle:hover svg {
     color: #ffffff;
@@ -123,11 +120,11 @@ html.cheat-ui-open body > :not(#cheat-ui-container) {
     top: 24px;
     right: 40px;
     gap: 6px;
-    height: 44px;
+    height: 46px;
     padding: 0 18px 0 13px;
-    border: 1px solid #34305a;
-    border-radius: 999px;
-    background: #1d1b33;
+    border: 0;
+    border-radius: 14px;
+    background: #17171a;
     font-size: 15px;
 }
 #cheat-ui-close svg {

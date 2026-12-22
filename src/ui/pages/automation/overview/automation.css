@@ -167,13 +167,18 @@
     }
 
     .viewport .automation-rows .automation-pick .account-row__info {
+        min-height: 28px;
         padding-right: 56px;
+    }
+
+    .viewport .automation-rows .automation-pick .value-cell.column--steps {
+        grid-column: 1 / -1;
     }
 
     .viewport .automation-rows .automation-pick .value-cells > .value-cell:last-child {
         position: absolute;
         top: 12px;
-        right: 14px;
+        right: var(--row-pad);
     }
 
     .viewport .automation-rows .automation-pick .value-cells > .value-cell:last-child > .toggle-switch {
@@ -252,7 +257,7 @@
     .viewport .automation-rows.value-table--wide .automation-pick .value-cells > .value-cell:last-child {
         position: absolute;
         top: 12px;
-        right: 14px;
+        right: var(--row-pad);
     }
 
     .viewport

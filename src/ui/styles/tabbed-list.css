@@ -434,7 +434,8 @@
     }
 }
 
-/* On a touch screen they wait behind the row's own button (RowMore), which opens them on a second line. */
+/* On a touch screen they wait behind the row's own button (RowMore), − and + too, so the name keeps its room: it gives
+   the field its − and + and opens the rest on a second line. A state word stands on a line of its own. */
 @media (hover: none) {
     .account-row--value {
         display: flex;
@@ -444,11 +445,25 @@
     .account-row--value > .account-row__info {
         flex: 1 1 0;
     }
-    .account-row--value > .account-row__controls {
+    .account-row--value > .account-row__controls:not(.account-row__controls--locked) {
         display: contents;
     }
-    .account-row--value > .account-row__controls > .number-input-wrapper {
+    .account-row--value > .account-row__controls > .number-input-wrapper.number-input-wrapper {
+        flex: none;
+        width: 5.5rem;
         min-height: 44px;
+    }
+    .account-row--value > .account-row__controls > .number-input-wrapper--capped.number-input-wrapper {
+        width: auto;
+        min-width: 5.5rem;
+        padding: 0 10px;
+    }
+    .account-row--value:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn {
+        display: none;
+    }
+    .account-row--value.is-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
+        width: 9.5rem;
+        padding: 0;
     }
     .account-row--value > .row-more.btn-quiet {
         display: inline-flex;
@@ -457,15 +472,22 @@
         margin-right: -6px;
         color: var(--c-text-muted);
     }
+    .account-row--value > .account-row__controls--locked + .row-more.btn-quiet {
+        display: none;
+    }
     .account-row--value.is-more {
         background: var(--c-white-05);
     }
     .account-row--value.is-more > .row-more.btn-quiet {
         color: var(--c-text-main);
     }
-    .account-row--value:not(.is-more) .number-input-wrapper ~ .account-btn,
-    .account-row--value:not(.is-more) .number-input-wrapper ~ .row-toggle .account-btn,
-    .account-row--value:not(.is-more) .number-input-wrapper ~ .state-switch {
+    .account-row--value > .account-row__badge:not(.dn-skull-slot) {
+        order: 3;
+        flex: 0 0 100%;
+        justify-self: auto;
+    }
+    .account-row--value:not(.is-more) .number-input-wrapper ~ *,
+    .account-row--value:not(.is-more) .number-input-wrapper ~ .row-toggle > * {
         display: none;
     }
     /* The second line starts here. */
@@ -475,9 +497,8 @@
         flex: 0 0 100%;
         height: 6px;
     }
-    .account-row--value.is-more .number-input-wrapper ~ .account-btn,
-    .account-row--value.is-more .number-input-wrapper ~ .row-toggle .account-btn,
-    .account-row--value.is-more .number-input-wrapper ~ .state-switch {
+    .account-row--value.is-more .number-input-wrapper ~ *,
+    .account-row--value.is-more .number-input-wrapper ~ .row-toggle > * {
         order: 4;
         min-height: 44px;
     }

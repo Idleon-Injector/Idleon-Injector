@@ -33,12 +33,20 @@
  */
 @media (max-width: 760px) {
     .viewport .sigils-tab .account-row {
+        position: relative;
         grid-template-columns: minmax(0, 1fr);
         row-gap: 10px;
     }
 
     .viewport .sigils-tab .account-row .account-row__controls {
         width: 100%;
+    }
+
+    /* How a save went stands at the end of the name's line, so the picker has the whole width. */
+    .viewport .sigils-tab .account-row .save-state {
+        position: absolute;
+        top: 12px;
+        right: var(--row-pad);
     }
 
     .viewport .sigil-tiers,
