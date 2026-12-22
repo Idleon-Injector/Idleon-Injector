@@ -111,7 +111,7 @@ const ChipsTab = () => {
         });
         const row = AccountRow({
             rowClass: () => `chip-slot-row ${saveStateClass(write.status.val, write.undo)}`,
-            rowProps: write.handlers,
+            // No write.handlers: only a pick saves. Leaving the row would save the last pick, or none, again.
             info: pick.opener,
             controls: SaveState(write),
         });
