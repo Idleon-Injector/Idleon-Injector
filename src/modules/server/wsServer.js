@@ -254,6 +254,26 @@ async function broadcastCheatStates() {
     log.debug(`Broadcasted states to ${uiClients.length} UI client(s)`);
 }
 
+let telling = false;
+let switchedAgain = false;
+/**
+ * The game says an automation went on or off (src/cheats/core/automations.js), also from a button inside the game.
+ * One broadcast at a time: switches while it waits for the game share the next one, so nothing piles up.
+ */
+async function automationSwitched() {
+    switchedAgain = true;
+    if (telling) return;
+    telling = true;
+    try {
+        while (switchedAgain) {
+            switchedAgain = false;
+            await broadcastCheatStates();
+        }
+    } finally {
+        telling = false;
+    }
+}
+
 /**
  * Broadcasts monitor state to all UI clients (each gets only its own list).
  */
@@ -293,6 +313,7 @@ module.exports = {
     connectGame,
     initWebSocket,
     broadcastCheatStates,
+    automationSwitched,
     setSaveBroken,
     gameClosed,
     getConnectedClients,

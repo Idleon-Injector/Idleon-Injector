@@ -205,8 +205,13 @@ function wrap(text, width) {
 const hanging = (lead, indent, style, text) =>
     wrap(text, Math.max(20, cols() - 1 - indent)).map((l, i) => (i ? " ".repeat(indent) : lead) + paint(style, l));
 const rowsOf = (line) => (typeof line === "function" ? line() : [line]);
+/** The rows the stop screen's own lines need (what happened, what to do, the keys), with one free on each side. */
+const stopRows = () => (stopped ? history.flatMap(rowsOf).length + 2 : 0);
+/** The rows at the window's foot, as many as fit under the stop screen's lines: the keys always show. */
 const pinnedRows = () =>
-    pinned.flatMap(([style, text]) => wrap(text, Math.max(20, cols() - 4)).map((l) => `   ${paint(style, l)}`));
+    pinned
+        .flatMap(([style, text]) => wrap(text, Math.max(20, cols() - 4)).map((l) => `   ${paint(style, l)}`))
+        .slice(0, Math.max(0, screenRows() - stopRows()));
 
 function drawPinned() {
     const rows = pinnedRows();
@@ -220,8 +225,8 @@ function redraw() {
     if (mode !== "tty" || handedOff) return;
     layout = plan();
     const rows = screenRows();
-    // Under the block at least five rows stay for the cheat line and its list, more for the stop screen's lines.
-    blockHeight = Math.min(layout.rows, Math.max(0, rows - 6 - pinnedRows().length));
+    // Under the block at least five rows stay for the cheat line and its list, or what the stop screen's lines need.
+    blockHeight = Math.min(layout.rows, Math.max(0, rows - Math.max(6, stopRows()) - pinnedRows().length));
     const top = blockHeight ? blockHeight + 2 : 1; // no room for the block at all: the whole window scrolls
     drawn = [];
     // The cursor shows once the cheat line opens (Enquirer shows it), not while the start runs or after a stop.
@@ -443,16 +448,17 @@ function stop({ word, head, hint, error, logFile }) {
     releaseKeys();
     prompt?.stop?.();
     prompt = null;
-    history = [];
+    history = [
+        () => hanging("   ", 3, "x,b", head),
+        () => hanging("   ", 3, "m", hint),
+        "",
+        `   ${paint("x,b", "Enter")}  ${paint("x", "Try again")}        ${paint("m", "Esc  Close")}`,
+    ];
     pinned = [
         ["m", support],
         ["f", error],
     ];
     redraw();
-    print(() => hanging("   ", 3, "x,b", head));
-    print(() => hanging("   ", 3, "m", hint));
-    print();
-    print(`   ${paint("x,b", "Enter")}  ${paint("x", "Try again")}        ${paint("m", "Esc  Close")}`);
     return new Promise((resolve) => {
         const onKey = (data) => {
             const key = String(data);

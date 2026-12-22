@@ -97,6 +97,11 @@ async function handleUpdateCommand(client, options) {
             setActivePrompt(this);
             board.styleQuestion(this, { yes: "Update", no: "Not now" });
         },
+        // Esc is a no. Ctrl+C, which a raw console sends as a key, closes the injector as at the cheat line.
+        cancel(char, key) {
+            if (key?.ctrl && key.name === "c") return exitAfterWrites(130);
+            return this.dispatch("n");
+        },
     });
 
     setActivePrompt(null);

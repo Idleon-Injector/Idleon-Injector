@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { importRepo, loadCommonJs, loadGame } from "./known-bugs/index.mjs";
+import { importRepo, loadCommonJs, loadGame, until } from "./known-bugs/index.mjs";
 
 const { version: VERSION } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -505,6 +505,8 @@ test("the stop screen: the failed part red, the lists gone, what to do and the l
         { columns: 112, rows: 30 },
         { columns: 80, rows: 24 },
         { columns: 60, rows: 15 },
+        { columns: 40, rows: 15 },
+        { columns: 40, rows: 10 },
     ]) {
         const { board, screen } = readyBoard(t, size);
         board.part(1, "work"); // as a start that hasn't got past the game
@@ -516,12 +518,13 @@ test("the stop screen: the failed part red, the lists gone, what to do and the l
             logFile: "logs/idleon-injector-2026-12-22.log",
         });
         const { text, style } = screen();
-        assert.equal(style("Didn't answer"), `0;${RED};1;${BLOCK}`);
+        if (size.columns > 40) assert.equal(style("Didn't answer"), `0;${RED};1;${BLOCK}`);
         assert.equal(style("Can't reach the game"), `0;${WHITE};${BLACK}`);
         assert.doesNotMatch(text, /Cheats on|Automations|Loaded|localhost/);
         assert.match(text, /Enter {2}Try again {8}Esc {2}Close/);
-        assert.match(text, /logs\/idleon-injector-2026-12-22\.log/);
-        assert.match(text, /starts it for\s+you\./, "the hint is there to its end");
+        assert.match(text, /starts it\s+for\s+you\./, "the hint is there to its end");
+        assert.match(text, /Still stuck\? Ask in #ask-lumbot/, "the support line from its start");
+        if (size.rows > 10) assert.match(text, /logs\/idleon-injector-2026-12-22\.log/);
     }
 });
 
@@ -697,4 +700,80 @@ test("every automation the injector has, typed in the console, stands where the 
     }
     await ws.broadcastCheatStates();
     assert.deepEqual(shown, { cheats: ["godlike reach"], automations: [] });
+});
+
+test("an automation switched with a button in the game shows in the console and in the open menu", async (t) => {
+    const game = await loadGame();
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+    let shown = [];
+    const quiet = { createLogger: () => ({ debug() {}, info() {}, warn() {}, error() {} }) };
+    const ws = loadCommonJs("src/modules/server/wsServer.js", {
+        "../cli/board": { on: () => true, setOn: (now) => shown.push(now) },
+        "../utils/logger": quiet,
+    });
+    // The injector's own listener, on the console of the pretend game.
+    let hear;
+    const domain = (own = {}) => new Proxy(own, { get: (it, key) => it[key] ?? (async () => {}) });
+    const { setupIntercept } = loadCommonJs("src/modules/game/cheatInjection.js", {
+        "chrome-remote-interface": async () =>
+            new Proxy(
+                { Runtime: domain({ consoleAPICalled: (listener) => (hear = listener) }) },
+                {
+                    get: (client, key) => (key === "then" ? undefined : (client[key] ?? domain())),
+                }
+            ),
+        "../server/wsServer": ws,
+        "../utils/logger": quiet,
+        fs: { promises: { readFile: async () => "" } },
+    });
+    await setupIntercept(undefined, { injectreg: "", interceptPattern: "" }, [], {}, 1);
+    patch(t, console, "log", (...words) => hear({ type: "log", args: words.map((value) => ({ value })) }));
+
+    // The game answers only while `open`; `asked` counts the questions for its states.
+    let open = Promise.resolve();
+    let asked = 0;
+    const evaluate = async (question) => {
+        if (/^cheatStateList/.test(question.expression)) asked++;
+        await open;
+        if (/^getAutomations\(/.test(question.expression))
+            return { result: { type: "object", value: getAutomations() } };
+        return game.runtime.evaluate(question);
+    };
+    // A menu that is open: a real page's connection.
+    const http = (await import("node:http")).createServer();
+    ws.initWebSocket(http, { evaluate }, "context", () => true);
+    await new Promise((done) => http.listen(0, "127.0.0.1", done));
+    const { WebSocket } = await import("ws");
+    const page = new WebSocket(`ws://127.0.0.1:${http.address().port}`);
+    t.after(() => {
+        page.terminate();
+        ws.closeWebSocket();
+        http.close();
+    });
+    let menu = [];
+    page.on("message", (data) => {
+        const { type, data: states } = JSON.parse(data);
+        if (type === "cheat-states") menu.push(states.automation.summonplay);
+    });
+    await until(() => menu.length, "the menu's first states");
+    [menu, shown, asked] = [[], [], 0];
+
+    assert.equal(runCheat("automation summonplay", {}).ok, true); // what the switch in the battle calls
+    await until(() => menu.length && shown.length, "both lists");
+    assert.deepEqual([menu, shown.map((now) => now.automations)], [[true], [["Summoning Autoplay"]]]);
+
+    runCheat("automation summonplay", {}, true); // on already
+    runCheat("godlike reach", {}, true); // the console and the menu tell of their own cheats
+    await new Promise((done) => setTimeout(done, 50));
+    assert.deepEqual([asked, menu.length, shown.length], [1, 1, 1], "nothing switched, nothing sent");
+
+    let answer;
+    open = new Promise((done) => (answer = done));
+    for (let i = 0; i < 9; i++) runCheat("automation summonplay", {});
+    await new Promise((done) => setTimeout(done, 50));
+    assert.equal(asked, 2, "one question while the game doesn't answer");
+    answer();
+    await until(() => menu.length === 3 && shown.length === 3, "the last state");
+    assert.deepEqual([menu.at(-1), shown.at(-1).automations, asked], [false, [], 3]);
 });
