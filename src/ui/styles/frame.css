@@ -25,6 +25,11 @@
     .viewport.pages-frame .menu-top {
         display: flex;
         flex-direction: column;
+        /* Its empty right side lies over the cheats, which start on this line. */
+        pointer-events: none;
+    }
+    .viewport.pages-frame .menu-top > * {
+        pointer-events: auto;
     }
     .viewport.pages-frame .syslist-bar:not([hidden]) {
         order: -1;
@@ -164,7 +169,9 @@
     /* A total too long for the bar stands over the description. */
     .viewport .account-tab-header[data-docked] .amount-left {
         display: block;
-        padding: 0 16px 4px 62px;
+        width: max-content;
+        max-width: calc(100% - 78px);
+        margin: 0 16px 4px 62px;
     }
     .viewport [data-strip] {
         flex: none;
@@ -298,6 +305,7 @@
         padding: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
+        scroll-padding-top: var(--stack-head, 0);
         scrollbar-color: auto;
         scrollbar-width: auto;
         border: 1px solid var(--c-border);
@@ -373,6 +381,9 @@
         border-radius: 0 10px 10px 0;
         box-shadow: inset 1px 0 0 var(--c-hairline);
     }
+    .viewport .tabbed-list__body .account-row[data-beside]:not(.account-row--head) {
+        align-self: start;
+    }
     /* Half the width each: a value keeps its seven digits and gives the rest to the name, so a bonus stays on one line. */
     .viewport .account-row--value[data-cell] {
         column-gap: 8px;
@@ -380,7 +391,7 @@
     .viewport .account-row--value[data-cell] .account-row__controls {
         gap: 8px;
     }
-    .viewport .account-row--value[data-cell] .number-input-wrapper:not(.number-input-wrapper--capped) {
+    .viewport [data-fields="narrow"] > .account-row--value .number-input-wrapper:not(.number-input-wrapper--capped) {
         width: 8.5rem;
     }
     .viewport .tabbed-list__body .account-row[data-shaded]:not(.account-row--head) {
@@ -410,9 +421,16 @@
     }
     .viewport #home-tab .home-lists {
         flex: 0 1 auto;
+        /* One under the other, each list keeps its height. */
+        grid-auto-rows: max-content;
         min-height: 0;
         overflow-y: auto;
         padding-bottom: 24px;
+    }
+    /* Value search in a short window: its results keep a few rows, and their column scrolls. */
+    .viewport .search-right-column {
+        grid-template-rows: max-content minmax(12rem, 1fr) minmax(10rem, 0.75fr);
+        overflow-y: auto;
     }
     .history-pane > [data-strip] {
         position: sticky;

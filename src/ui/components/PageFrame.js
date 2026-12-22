@@ -54,7 +54,7 @@ export const PageBar = (search, close) => {
     let docked = null;
     const putBack = () => {
         const { header, icon, words, actions } = docked;
-        if (lowered) raise();
+        raise();
         if (icon) header.prepend(icon);
         header.querySelector(".account-tab-header__main").prepend(...words);
         header.append(...actions);
@@ -80,23 +80,23 @@ export const PageBar = (search, close) => {
 
     // A long total ("5 of 8 slots building · ...") goes down to the description's line where it leaves the search too
     // little room to type, and comes back up once there is room for both.
+    // Looked up each time: a page's total can be another node after a read.
     const ROOM = 130;
-    let lowered = null;
+    const lowered = () => docked.header.querySelector(".account-tab-header__main > .amount-left");
     const raise = () => {
-        lead.querySelector(".account-tab-header__title").after(lowered);
-        lowered = null;
+        const total = lowered();
+        if (total) lead.querySelector(".account-tab-header__title").after(total);
     };
     const fit = () => {
         const room = () => row.querySelector(".menu-search-input").offsetWidth;
         // The key chip gives its room first.
         row.removeAttribute("data-tight");
         if (!docked) return;
-        if (lowered && room() > ROOM + lowered.offsetWidth + 12) raise();
+        if (room() > ROOM + (lowered()?.offsetWidth ?? 0) + 12) raise();
         if (room() < ROOM) row.setAttribute("data-tight", "");
         const total = lead.querySelector(".amount-left");
         if (room() < ROOM && total) {
             docked.header.querySelector(".account-tab-header__main").prepend(total);
-            lowered = total;
             row.removeAttribute("data-tight");
         }
     };
@@ -180,10 +180,15 @@ export const PageBar = (search, close) => {
         const stack = panels[0]?.closest(".account-list");
         if (stack && (panels.length > 1 || panels[0].parentElement !== stack)) {
             found.set(stack, { stack: "" });
+            let tallest = 0;
             for (const list of panels) {
-                const head = list.querySelector(":scope > .tabbed-list__head");
-                list.style.setProperty("--head-height", `${head ? head.offsetHeight : 0}px`);
+                const head = list.querySelector(":scope > .tabbed-list__head")?.offsetHeight ?? 0;
+                const names = [...list.querySelectorAll(".account-row--head")].find(shown)?.offsetHeight ?? 0;
+                list.style.setProperty("--head-height", `${head}px`);
+                tallest = Math.max(tallest, head + names);
             }
+            // What stays at the top never covers a row the keyboard reaches.
+            stack.style.setProperty("--stack-head", `${tallest}px`);
         }
         if (twoColumns && panels.length) markColumns(panels[panels.length - 1], found);
     };
@@ -193,17 +198,28 @@ export const PageBar = (search, close) => {
         const rows = [...list.querySelectorAll(".account-row")].filter(shown);
         if (rows.some((row) => row.matches(".account-row--head"))) return;
         const inRow = (row) => row.parentElement.closest(".account-row");
+        // Down a list the fields line up: they narrow only where none shows a max beside it, which needs the full width.
+        const pane = rows[0]?.closest('[role="tabpanel"]') ?? list;
+        const fields = pane.querySelector(".number-input-wrapper--capped") ? "full" : "narrow";
         for (const group of new Set(rows.filter((row) => !inRow(row)).map((row) => row.parentElement))) {
             const cells = [...group.children].filter(shown);
             if (cells.filter((node) => node.matches(".account-row")).length < 2) continue;
-            found.set(group, { columns: "2" });
+            found.set(group, { columns: "2", fields });
+            // A row whose neighbour opened (a skull pick, a cheat's settings) keeps its own height, its words in place.
+            const opened = (cell) => Boolean(cell.querySelector('[aria-expanded="true"]'));
             let n = 0;
+            let left = null;
             for (const cell of cells) {
                 if (!cell.matches(".account-row")) {
                     n = 0;
                     continue;
                 }
                 found.set(cell, { cell: n % 2 ? "right" : "left", ...(n % 4 > 1 ? { shaded: "" } : {}) });
+                if (n % 2) {
+                    if (opened(cell)) found.get(left).beside = "";
+                    if (opened(left)) found.get(cell).beside = "";
+                }
+                left = cell;
                 n++;
             }
         }

@@ -309,7 +309,7 @@ open page by itself, so no page has code for it. Under 1024 px nothing of it app
 - **The cheats start on the bar's line** beside the page. Where the window can't hold both, they fold to one line under
   the description.
 - **On a wide window** (from about 1840 px) a list's rows run in two columns, read across, the two on a line sharing its
-  shade. A table keeps one.
+  shade. A row that opens leaves the one beside it at its own height. A table keeps one.
 
 ## Page layout
 

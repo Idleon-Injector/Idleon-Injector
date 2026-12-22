@@ -341,6 +341,10 @@ export const TabbedList = ({
         tray?.drop(); // a question is about the tab it was asked on
         onTab?.(activeId.val);
         body.scrollTop = 0;
+        // Where the list scrolls with a panel over it (PageFrame.js), its first row comes back under the tabs.
+        const stack = body.closest("[data-stack]");
+        const past = stack ? stack.getBoundingClientRect().top - body.parentElement.getBoundingClientRect().top : 0;
+        if (past > 0) stack.scrollTop -= past;
         replay(body, "switched");
     });
 
