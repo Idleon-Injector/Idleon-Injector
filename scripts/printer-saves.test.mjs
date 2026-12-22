@@ -576,3 +576,34 @@ test("A character without a printer says so instead of twelve locks", async (t) 
     assert.ok(classes(second).includes("is-without"));
     assert.equal(byClass(second, "printer-person__none")[0].attributes.hidden, false);
 });
+
+test("the scrollbar a layout needs doesn't change the layout", async (t) => {
+    const Real = globalThis.ResizeObserver;
+    let resized;
+    globalThis.ResizeObserver = class {
+        constructor(changed) {
+            this.changed = changed;
+        }
+        observe(node) {
+            if (node.attributes.class === "printer-people") resized = this.changed;
+        }
+        disconnect() {}
+    };
+    globalThis.getComputedStyle = () => ({ overflowY: "auto" });
+    t.after(() => {
+        globalThis.ResizeObserver = Real;
+        delete globalThis.getComputedStyle;
+    });
+    const root = await openPrinter();
+    const [people] = byClass(root, "printer-people");
+    people.parentNode.style.setProperty = () => {};
+    const fits = async (inner, outer) => {
+        Object.assign(people, { clientWidth: inner, offsetWidth: outer });
+        resized([{ contentRect: { width: inner } }]);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return byClass(root, "account-list--tabbed")[0].attributes["data-fit"];
+    };
+    assert.equal(await fits(899, 899), "line");
+    assert.equal(await fits(904, 904), "wide");
+    assert.equal(await fits(896, 904), "wide", "the wide rows brought a scrollbar");
+});

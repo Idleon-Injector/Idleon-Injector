@@ -287,8 +287,14 @@ export const renderAccountError = (message) => EmptyState({ failed: true, title:
  * With `still` ([{ path, value, undo }], what the page shows of the thing it edits, such as the cog in a spot), the game
  * writes only while it still holds all of that, checked as it writes; otherwise nothing is written and the error has
  * `changedSince`. Those marked `undo` are logged with the save, so its Undo checks them too.
+ * `undoUnless` ([{ path, value, reason }]) is for a thing only one place may hold: the save's Undo is refused with that
+ * `reason` once another place holds that value.
  */
-export const writeVerified = (path, value, { write = gga, character, still = null, readBack = write === gga } = {}) => {
+export const writeVerified = (
+    path,
+    value,
+    { write = gga, character, still = null, undoUnless = null, readBack = write === gga } = {}
+) => {
     if (character !== undefined) return writeManyVerified([{ path, value }], { character }).then(() => value);
     // Claimed now, while the caller's code runs, so the save joins the user action that made it. A custom writer
     // (a row handing the write to its page) saves through writeVerified itself, so only the game write logs.
@@ -312,6 +318,7 @@ export const writeVerified = (path, value, { write = gga, character, still = nul
             const checks = still?.filter((entry) => entry.undo && entry.path !== path);
             if (checks?.length)
                 before.entries[0].still = checks.map((entry) => ({ path: entry.path, value: entry.value }));
+            if (undoUnless?.length) before.entries[0].unless = undoUnless;
             await finishChange(before, [value]);
         }
         return value;

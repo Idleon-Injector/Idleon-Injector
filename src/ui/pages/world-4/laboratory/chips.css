@@ -95,8 +95,8 @@
     row-gap: 4px;
     margin-top: 10px;
 }
-[data-fit="lab"][data-size="small"] .chip-tile .item-slot {
-    --slot: 44px;
+[data-fit="lab"][data-size="small"] .chip-tile {
+    --tile-slot: 44px;
 }
 
 /* ---- The open slot's line ---- */
@@ -139,6 +139,22 @@
     margin-top: 26px;
 }
 /* In the lab it lies over the owned chips' head, so nothing moves when a slot opens or closes. */
+/* What a slot said that went with its characters: where its line was, at the top of a narrow page. */
+.chip-said {
+    padding: 4px var(--row-pad);
+    font-size: var(--size-small);
+    color: var(--c-danger-soft-text);
+}
+.chip-said:empty {
+    display: none;
+}
+[data-fit="lab"] .chip-said {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    line-height: 36px;
+}
 [data-fit="lab"] .chip-open {
     position: absolute;
     z-index: 1;
@@ -192,7 +208,7 @@
     padding: 0;
 }
 .chip-tile .item-slot {
-    --slot: 56px;
+    --slot: var(--tile-slot, 56px);
 }
 /* The slot's own label says both; as text they are for the search and the menu's, which leads here by them. */
 .chip-tile .account-row__name,
@@ -236,6 +252,28 @@
     z-index: 1;
     top: 2px;
     right: 0;
+}
+/* Why an amount wasn't saved stays in its tile, over the foot of the picture: beside it is another chip, or the edge. */
+.chip-tile .save-state--said {
+    left: 0;
+    width: auto;
+    height: calc(var(--tile-slot, 56px) - 2px);
+    align-items: flex-start;
+    justify-content: flex-end;
+}
+.viewport .chip-tile .save-state--said .save-state__label {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    padding: 2px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+    transform: none;
+    -webkit-line-clamp: 3;
 }
 /* The page's search dims the chips it leaves out, as it does the slots, so the others keep their places. */
 .viewport .chip-tile.account-row[data-search-miss] {

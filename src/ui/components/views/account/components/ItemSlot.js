@@ -26,6 +26,19 @@ export const ListPicture = (item) => {
     return ItemPicture(item, { box: 28, size: 24 });
 };
 
+/**
+ * `node`'s width with the scrollbars it lies in counted: a layout chosen by it can't bring or take the scrollbar that
+ * changes it, and flip for ever.
+ */
+export const widthOf = (node) => {
+    let width = node.clientWidth;
+    for (let at = node; at; at = at.parentElement) {
+        const bar = at.offsetWidth - at.clientWidth;
+        if (bar > 0 && /auto|scroll/.test(getComputedStyle(at).overflowY)) width += bar;
+    }
+    return width;
+};
+
 /** The box that scrolls `node`: its list's own, or the page's on a small window; null when nothing scrolls. */
 export const scrollerOf = (node) => {
     for (let at = node.parentElement; at; at = at.parentElement)

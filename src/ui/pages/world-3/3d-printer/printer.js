@@ -30,6 +30,7 @@ import {
     ItemSlot,
     ListPicture,
     scrollerOf,
+    widthOf,
 } from "../../../components/views/account/components/ItemSlot.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 
@@ -703,7 +704,7 @@ const PrinterTab = () => {
     list.insertBefore(ColumnNames(), list.firstChild);
     new ResizeObserver(([{ contentRect }]) => {
         if (!contentRect.width) return;
-        fit.val = FITS.find(({ from }) => contentRect.width >= from);
+        fit.val = FITS.find(({ from }) => widthOf(people) >= from);
         list.style.setProperty("--people", `${contentRect.width}px`);
     }).observe(people);
     return PersistentAccountListPage({

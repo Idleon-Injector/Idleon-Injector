@@ -29,7 +29,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
-import { ItemSlot, scrollerOf } from "../../../components/views/account/components/ItemSlot.js";
+import { ItemSlot, scrollerOf, widthOf } from "../../../components/views/account/components/ItemSlot.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -94,6 +94,8 @@ const ChipsTab = () => {
     const tight = van.state(false); // columns so narrow that the names in them are a step smaller
     const open = van.state(""); // the slot being changed ("3:1"), "" for none
     const refused = van.state(false); // the chip pressed last is one this character already has, and may have only once
+    const said = van.state(""); // what a slot said that went with its characters
+    let lost = false; // a save was refused as the characters changed
     const states = new Map();
     const ownedOf = createIndexedStateGetter(0);
     let chips = new Map();
@@ -128,13 +130,24 @@ const ChipsTab = () => {
         const { character, slot } = state;
         try {
             const [rawNames, rawSlots] = await Promise.all([gga("GetPlayersUsernames"), gga(`Lab[${1 + character}]`)]);
-            if (String(toIndexedArray(rawNames)[character]) !== names[character])
-                throw new Error("the characters changed, refresh");
+            if (String(toIndexedArray(rawNames)[character]) !== names[character]) {
+                lost = true;
+                throw new Error("the characters changed");
+            }
             const held = slotsFrom(rawSlots);
             SLOTS.forEach((each) => (stateOf(character, each).chip.val = held[each]));
             if (chipOf(next)?.once && held.some((chip, each) => each !== slot && chip === next))
                 throw new Error("one per character");
-            if (held[slot] !== next) await inAction(() => writeVerified(slotPath(character, slot), next));
+            // Undo keeps to one per character as well.
+            const undoUnless = chipOf(held[slot])?.once
+                ? SLOTS.filter((each) => each !== slot).map((each) => ({
+                      path: slotPath(character, each),
+                      value: held[slot],
+                      reason: "one per character",
+                  }))
+                : null;
+            if (held[slot] !== next)
+                await inAction(() => writeVerified(slotPath(character, slot), next, { undoUnless }));
             state.chip.val = next;
             return next;
         } catch (caughtError) {
@@ -378,8 +391,11 @@ const ChipsTab = () => {
     const morePicks = div({ class: "chip-picks bare-slots", hidden: () => isLab() });
     const opened = div({ class: "chip-open", hidden: () => !open.val }, openRows, morePicks);
     const under = div({ class: "chip-under" }, opened, owned);
+    const saidLine = div({ class: "chip-said", role: "status" }, said);
     // Where it lies: over the owned chips' head, or under the open slot's character.
     const placeOpened = () => {
+        const top = isLab() ? under : people;
+        if (saidLine !== top.firstChild) top.insertBefore(saidLine, top.firstChild);
         const home = isLab() ? under : (people.querySelectorAll(".chip-person")[openState()?.character] ?? under);
         if (opened.parentElement === home) return;
         if (home === under) under.insertBefore(opened, owned);
@@ -393,6 +409,7 @@ const ChipsTab = () => {
         const before = node.getBoundingClientRect().top;
         hideTooltip(node);
         refused.val = false;
+        said.val = "";
         if (opening && !state.row) openRows.append((state.row = OpenRow(state)));
         open.val = opening ? key : "";
         placeOpened();
@@ -412,7 +429,8 @@ const ChipsTab = () => {
     // in a field it takes back what was typed.
     const onEscape = (e) => {
         if (e.key !== "Escape" || e.defaultPrevented || e.target.tagName === "INPUT" || !root.offsetParent) return;
-        if (e.target !== document.body && !root.contains(e.target)) return;
+        // The page's own cheats panel closes on its own Escape.
+        if (e.target !== document.body && (!root.contains(e.target) || e.target.closest(".system-cheats"))) return;
         openState().node.focus({ preventScroll: true });
         open.val = "";
     };
@@ -426,7 +444,8 @@ const ChipsTab = () => {
     let identity = "";
     const load = () => {
         // Not while something saves: the read could be the older one.
-        if (busy.val || rowSaving()) return;
+        // The first read always runs, or the page would wait for one for ever.
+        if (names.length && (busy.val || rowSaving())) return;
         return run(async () => {
             const [rawNames, rawLab, rawChips, inPlay, myLevels] = await Promise.all([
                 gga("GetPlayersUsernames"),
@@ -459,6 +478,8 @@ const ChipsTab = () => {
             const nextIdentity = JSON.stringify([nextNames, nextChips]);
             if (nextIdentity !== identity) {
                 identity = nextIdentity;
+                said.val = lost ? "Not saved, the characters changed" : "";
+                lost = false;
                 open.val = "";
                 placeOpened();
                 states.clear();
@@ -476,6 +497,7 @@ const ChipsTab = () => {
                 const first = states.get("0:0");
                 if (first) stopAt(first.node);
                 measure();
+                if (said.val) requestAnimationFrame(() => saidLine.scrollIntoView({ block: "nearest" }));
             }
             const ownedNow = toIndexedArray(lab[15] ?? []);
             nextChips.forEach(({ index }) => (ownedOf(index).val = toInt(ownedNow[index], { min: 0 })));
@@ -510,7 +532,13 @@ const ChipsTab = () => {
         rootClass: "tab-container scroll-container chips-page",
         title: "Chips",
         description: "Every character's chips, and the ones you own. Press a slot to change it.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy.val > 0 || rowSaving() }),
+        actions: RefreshButton({
+            onRefresh: () => {
+                said.val = "";
+                return load();
+            },
+            disabled: () => loading.val || busy.val > 0 || rowSaving(),
+        }),
         state: { loading, error },
         loadingText: "Reading the chips",
         errorTitle: "Couldn't read the chips",
@@ -518,7 +546,7 @@ const ChipsTab = () => {
         body,
     });
     const resized = new ResizeObserver(() => {
-        width = body.clientWidth;
+        width = body.clientWidth && widthOf(body);
         measure();
     });
     resized.observe(root);

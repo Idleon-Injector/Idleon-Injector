@@ -1,8 +1,9 @@
 // The Chips page on the fake game, driven through the listeners a player triggers: the lab's columns for however many
 // characters there are, a chip put in or taken out of a slot, and what happens when a save fails or the game moves on.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -406,6 +407,50 @@ test("Another account in the game: nothing is written, and the page reads the ne
     await until(() => byClass(root, "chip-person").at(-1).attributes["aria-label"] === "Else", "the new characters");
     assert.deepEqual(writes.sent, []);
     assert.equal(gga.Lab[2][0], -1);
+    // The slot's line went with its character, so the page says it, until a slot is pressed.
+    const said = () => text(byClass(root, "chip-said")[0]);
+    await quiet();
+    assert.equal(said(), "Not saved, the characters changed");
+    await openSlot(root, 0, 1);
+    assert.equal(said(), "");
+});
+
+test("Opened for the first time while a value on another page saves, it still reads the chips", async (t) => {
+    setLab(t, [[SOFTWARE, ...NONE.slice(1)]]);
+    const { useAutoSave, rowSaving } = await importRepo("src/ui/components/views/account/autoSave.js");
+    const held = gate();
+    const elsewhere = useAutoSave({ prepare: () => ({ write: () => held.promise }) }).save();
+    assert.ok(rowSaving());
+    const root = await openChips();
+    assert.match(labelOf(slotNode(root, 0, 1)), /Galvanic Software/);
+    held.open(1);
+    await elsewhere;
+    await until(() => !button(root, "Refresh").attributes.disabled, "Refresh");
+});
+
+test("Undo doesn't give a character a once-only chip twice, and says why", async (t) => {
+    setLab(t, [[POTATO, ...NONE.slice(1)], [...NONE]]);
+    const root = await openChips();
+    const row = await openSlot(root, 0, 1);
+    click(ownedPick(root, WOOD));
+    await saved(row);
+    const other = await openSlot(root, 0, 2);
+    click(ownedPick(root, POTATO));
+    await saved(other);
+    await openSlot(root, 0, 1);
+    click(undoOf(row));
+    await until(() => reasonOf(row) === "one per character", "the reason");
+    assert.deepEqual(gga.Lab[1].slice(0, 2), [WOOD, POTATO]);
+    // The same from History, which has no page to ask.
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { actions } = await fetchChanges();
+    const swap = actions.findLast(({ entries }) => entries.some((e) => e.unless.length && !e.undone));
+    await assert.rejects(undoAction(swap.id), /^Error: one per character$/);
+    // Out of slot 2 again, slot 1's Undo works.
+    gga.Lab[1][1] = PROCESSOR;
+    await undoAction(swap.id);
+    assert.deepEqual(gga.Lab[1].slice(0, 2), [POTATO, PROCESSOR]);
 });
 
 test("An Undo elsewhere while a slot saves waits for it, so it can't put the older chip back", async (t) => {
@@ -499,6 +544,14 @@ test("Escape closes the open slot and goes back to it, except in a field", async
     const isOpen = () => slotNode(root, 0, 1).attributes["aria-expanded"] === "true";
     escape({ tagName: "INPUT" });
     escape({ tagName: "BUTTON" }); // somewhere else in the menu
+    holdsControls();
+    const panel = globalThis.document.createElement("div"); // the page's cheats, folded under the title
+    panel.className = "system-cheats";
+    const inPanel = globalThis.document.createElement("button");
+    panel.append(inPanel);
+    root.append(panel);
+    escape(inPanel);
+    panel.remove();
     assert.ok(isOpen());
     globalThis.document.activeElement = globalThis.document.body;
     escape(globalThis.document.body); // where the focus is once an Undo is gone
@@ -554,4 +607,30 @@ test("The menu's search finds a chip by what it gives, with its number", async (
     assert.deepEqual(lines[POKER], ["Poker Chip", "Your weapon gives 1.25x more Weapon Power"]);
     assert.deepEqual(lines[PROCESSOR], ["Grounded Processor", "+60% Drop Rate if total is less than 5.00x"]);
     for (const [name, bonus] of lines) assert.ok(bonus && !/[{}*_]/.test(bonus), `${name}: ${bonus}`);
+});
+
+test("The scrollbar a layout needs doesn't change the layout", async (t) => {
+    setLab(t, [[...NONE], [...NONE]], { names: ["One", "Two"] });
+    const root = await openChips();
+    const [page] = byClass(root, "chips");
+    globalThis.getComputedStyle = () => ({ overflowY: "auto" });
+    t.after(() => delete globalThis.getComputedStyle);
+    page.getBoundingClientRect = () => ({ top: 0 });
+    const at = async (inner, outer) => {
+        Object.assign(page, { clientWidth: inner, offsetWidth: outer });
+        resize();
+        await quiet();
+        return page.attributes["data-fit"];
+    };
+    assert.equal(await at(724, 724), "lab");
+    assert.equal(await at(716, 724), "lab", "the columns brought a scrollbar");
+    assert.equal(await at(719, 719), "line");
+});
+
+test("Why an amount wasn't saved stays inside its chip's tile", () => {
+    const css = readFileSync(new URL("../src/ui/pages/world-4/laboratory/chips.css", import.meta.url), "utf8");
+    const rule = (selector) => css.split(`${selector} {`)[1].split("}")[0];
+    assert.match(rule(".chip-tile .save-state--said"), /left: 0;\s+width: auto;/);
+    const label = rule(".viewport .chip-tile .save-state--said .save-state__label");
+    assert.match(label, /right: 0;\s+bottom: 0;\s+left: 0;\s+width: auto;\s+max-width: none;/);
 });
