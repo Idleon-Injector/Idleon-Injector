@@ -74,7 +74,6 @@ export const PageBar = (search, close) => {
             const icon = header.querySelector(".account-tab-header__icon");
             const words = [...main.children].filter((node) => !node.classList.contains("account-tab-header__desc"));
             const actions = [...header.children].filter((node) => node !== icon && node !== main);
-            lead.style.setProperty("--world-color", getComputedStyle(header).getPropertyValue("--world-color"));
             lead.append(...(icon ? [icon] : []), ...words);
             tail.append(...actions);
             header.setAttribute("data-docked", "");
@@ -314,7 +313,10 @@ export const PageBar = (search, close) => {
 
 /** Rows that scroll under a stack's standing head end at it: it has no ground of its own, so a landscape shows behind it. */
 const endUnderHeads = ({ target }) => {
-    if (!target.matches?.("[data-stack]")) return;
+    if (!target.matches) return;
+    // A table's column names take a ground (tabbed-list.css).
+    target.toggleAttribute("data-scrolled", target.scrollTop > 0);
+    if (!target.matches("[data-stack]")) return;
     for (const list of target.querySelectorAll(".tabbed-list")) {
         const [head, body] = [".tabbed-list__head", ".tabbed-list__body"].map((part) =>
             list.querySelector(`:scope > ${part}`)

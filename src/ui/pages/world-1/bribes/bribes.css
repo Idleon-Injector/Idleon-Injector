@@ -6,6 +6,5 @@
 /* The one bribe the game doesn't sell says so where its switch would be, quietly. */
 .bribes-row__note {
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }

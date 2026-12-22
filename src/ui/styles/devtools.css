@@ -14,13 +14,13 @@
     min-height: 0;
 }
 
-/* The frame is a panel of the page: the panels' corners and hairline, DevTools' own light ground inside. */
-.viewport .devtools-frame {
+/* DevTools' own light ground, its corners as round as the menu's. */
+.devtools-frame {
     flex: 1;
     height: auto;
     min-height: 0;
-    border: 1px solid var(--c-border);
-    border-radius: 12px;
+    border: 0;
+    border-radius: 14px;
 }
 
 .devtools-body > .account-loader,

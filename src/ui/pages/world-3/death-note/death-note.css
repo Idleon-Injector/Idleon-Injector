@@ -4,14 +4,13 @@
  */
 .dn-mob-row__total {
     min-width: 3.6em;
-    font-family: var(--font-display);
     font-size: 1rem;
-    font-weight: 600;
+    font-weight: 550;
     font-variant-numeric: tabular-nums;
     text-align: right;
 }
 
-/* The Celestial Skulls sit in their own short panel over the tabs, a step apart, so the tray speaks only for the kills. */
+/* The Celestial Skulls sit in their own short list over the tabs, a step apart, so the tools speak only for the kills. */
 .viewport .tabbed-list.dn-skulls {
     flex: none;
     margin-bottom: 12px;
@@ -88,9 +87,8 @@
 }
 
 .dn-skull__word {
-    font-family: var(--font-display);
     font-size: 0.75rem;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-muted);
 }
 
@@ -109,7 +107,7 @@
     border-color: var(--c-text-faint);
 }
 
-/* The pick of skulls under the row (or the tray): each skull with its name and the kills it needs, in columns. */
+/* The pick of skulls under the row (or the tools): each skull with its name and the kills it needs, in columns. */
 .viewport .pick-in-place.dn-skull-pick .pick-in-place__option {
     display: flex;
     align-items: center;
@@ -126,7 +124,7 @@
     transform: none;
 }
 
-/* In the tray the pick takes a line of its own under the tools. */
+/* Among the tools the pick takes a line of its own under the tools. */
 .viewport .tabbed-list__tools .dn-skull-pick {
     flex: 1 1 100%;
     margin-top: 0;
@@ -135,7 +133,6 @@
 
 .viewport .tabbed-list__tools .dn-all .pick-in-place__opener {
     height: 36px;
-    border-radius: 0 10px 10px 0;
     background: none;
 }
 
@@ -160,9 +157,8 @@
 
 .dn-ask__question {
     flex: 1 1 14rem;
-    font-family: var(--font-display);
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-main);
 }
 
@@ -172,9 +168,7 @@
 }
 
 .viewport .tabbed-list .row-detail.dn-failed {
-    font-family: var(--font-display);
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-danger-soft-text);
 }
 

@@ -225,7 +225,7 @@ export const AccountOptionsTab = () => {
         actions: RefreshButton({ onRefresh: loadAccountOptions }),
         toolbar: [
             label(
-                { class: "toggle-switch account-toggle" },
+                { class: "toggle-switch" },
                 input({
                     type: "checkbox",
                     checked: hideAI,

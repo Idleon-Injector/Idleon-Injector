@@ -43,14 +43,9 @@
         right: 14px;
     }
 }
-/* Two columns of rows (frame.css): the number, the level's field and the switch's word take only the room they need (a
+/* Two columns of rows (frame.css): the level's field and the switch's word take only the room they need (a
    level of five digits, "Exalted"), so the name beside the picture keeps its line. */
 @media (min-width: 1024px) {
-    .viewport [data-columns="2"] > .stamp-row--picture .account-row__index {
-        width: 24px;
-        min-width: 0;
-        margin-right: -4px;
-    }
     .viewport [data-columns="2"] > .account-row--value.stamp-row--picture .account-row__controls .number-input-wrapper {
         width: 112px;
     }

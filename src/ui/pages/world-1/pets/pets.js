@@ -870,7 +870,7 @@ const CompanionsTab = () => {
         toolbar: [
             followerLine,
             label(
-                { class: "toggle-switch account-toggle pets-show-unavailable" },
+                { class: "toggle-switch pets-show-unavailable" },
                 input({
                     type: "checkbox",
                     checked: () => showUnavailable.val,

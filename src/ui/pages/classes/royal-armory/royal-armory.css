@@ -1,16 +1,9 @@
-/* An opened outpost reads as a band under its line, edge to edge, so its fields stay in the list's columns. */
+/* An opened outpost runs edge to edge under its line, so its fields stay in the list's columns. */
 .viewport .tabbed-list .account-row > .row-detail.outpost-detail {
-    margin-right: -16px;
-    margin-left: -16px;
-    border-radius: 0;
-}
-/* Every line in it sits on the band's ground, a hairline between them. */
-.viewport .tabbed-list .outpost-detail .account-row {
-    border-width: 0;
-    background: transparent;
-}
-.viewport .tabbed-list .outpost-detail .account-row + .account-row {
-    border-top: 1px solid var(--c-hairline);
+    margin-right: calc(-1 * var(--row-pad));
+    margin-left: calc(-1 * var(--row-pad));
+    padding-right: 0;
+    padding-left: 0;
 }
 
 /* A pick starts in the first column and may run across the others; a word saying why it can't be picked yet sits in
@@ -48,7 +41,7 @@
     white-space: nowrap;
 }
 
-/* Populate's fields in the tray: one label width, so the numbers line up when the tray stacks them on a phone. */
+/* Populate's fields: one label width, so the numbers line up when the tools stack them on a phone. */
 .viewport .tabbed-list__tools .outpost-kind .account-setall-row__label {
     min-width: 6.5rem;
 }

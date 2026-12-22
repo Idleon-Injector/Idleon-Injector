@@ -1,7 +1,6 @@
 /* Emperor: how many entries come back a day, small and muted under the row's name. */
 .emperor-daily {
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 

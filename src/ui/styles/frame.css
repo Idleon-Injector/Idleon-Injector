@@ -272,12 +272,6 @@
         grid-template-rows: max-content minmax(12rem, 1fr) minmax(10rem, 0.75fr);
         overflow-y: auto;
     }
-    .history-pane > [data-strip] {
-        position: sticky;
-        top: 0;
-        z-index: 5;
-        background: var(--c-void);
-    }
     .history-pane > [data-strip="last"] + [data-joined] {
         margin-top: -12px;
     }

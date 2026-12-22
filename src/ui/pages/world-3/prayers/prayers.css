@@ -8,7 +8,6 @@
 
 .viewport .prayer-row__curse {
     font-size: 0.8125rem;
-    font-weight: 500;
     line-height: 1.25;
     color: var(--c-text-muted);
 }

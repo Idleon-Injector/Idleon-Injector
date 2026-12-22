@@ -7,7 +7,7 @@ import store from "../../state/store.js";
 import { Icons } from "../../assets/icons.js";
 import { Loader } from "../Loader.js";
 import { menuTree, menuError } from "../../menu/pageRegistry.js";
-import { pageLeft, pageShown, worldClass } from "../../menu/menuModel.js";
+import { pageLeft, pageShown } from "../../menu/menuModel.js";
 import { VIEWS } from "../../state/constants.js";
 import { renderLazyPanes } from "./account/tabShared.js";
 import { frameSoon } from "../PageFrame.js";
@@ -45,7 +45,7 @@ const WorldFrame = (tree) => {
     // No tab rows: a world's systems and a system's pages are its list in the sidebar (MenuLevels.js); this view is
     // only the page.
     return div(
-        { class: () => `world-tab menu-world ${worldClass(worldNow(tree))}` },
+        { class: "world-tab menu-world" },
         () => {
             const world = worldNow(tree);
             return world.systems.length ? span({ hidden: true }) : NoPages(world);

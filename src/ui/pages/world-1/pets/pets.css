@@ -36,13 +36,12 @@
     gap: 2px;
     padding-left: 12px;
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 
 /* The pet that follows you says so under its Owned word, in the page's accent, like the pick it came from. */
 .pet-row__follows {
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-accent);
 }
 
@@ -62,8 +61,6 @@
     top: 0;
     z-index: 3;
     min-height: 48px;
-    border-width: 0 0 1px;
-    background: var(--c-void-soft);
 }
 
 .pet-head__label {
@@ -71,9 +68,8 @@
     flex-direction: column;
     gap: 1px;
     padding-left: 12px;
-    font-family: var(--font-display);
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-muted);
 }
 
@@ -83,12 +79,11 @@
 
 .pet-head__note {
     font-size: 0.75rem;
-    font-weight: 500;
     color: var(--c-text-faint, var(--c-text-muted));
 }
 
 .pet-empty {
-    padding: 28px 16px;
+    padding: 28px var(--row-pad);
     font-size: 0.9375rem;
     color: var(--c-text-muted);
 }

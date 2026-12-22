@@ -1,7 +1,7 @@
 /* Clouds with none showing: why, where their rows would be. */
 .equinox-empty {
     margin: 0;
-    padding: 20px 16px;
+    padding: 20px var(--row-pad);
     font-size: 0.9375rem;
     color: var(--c-text-muted);
 }

@@ -243,9 +243,6 @@ export const slugify = (name) =>
 
 export const findWorld = (id) => WORLDS.find((world) => world.id === id) || null;
 
-/** The CSS class that gives a world its accent colour (worlds 1-7 only). */
-export const worldClass = (world) => (typeof world.id === "number" ? `w${world.id}-world-tab` : "");
-
 const idPrefix = (world) => (typeof world.id === "number" ? `w${world.id}.` : `${world.id}.`);
 
 /** The folder (under src/ui/pages/) a page must live in. */

@@ -225,7 +225,7 @@
     background: none;
     color: var(--c-accent);
     font: inherit;
-    font-weight: 600;
+    font-weight: 550;
     text-transform: none;
     letter-spacing: 0;
     cursor: pointer;
@@ -242,9 +242,7 @@
 .menu-search-group__head {
     padding: 14px 18px 6px;
     font-family: var(--font-display);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    font-size: 0.8125rem;
     color: var(--c-text-muted);
 }
 
@@ -285,7 +283,7 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     font-size: 0.9375rem;
-    font-weight: 600;
+    font-weight: 550;
     line-height: 1.3;
     word-break: break-word;
 }
@@ -339,7 +337,7 @@
 
 .menu-command-hint__warning {
     font-size: 0.8rem;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-danger);
 }
 
@@ -497,17 +495,6 @@
     padding-top: 11px;
     padding-bottom: 11px;
 }
-.viewport .home-list .my-cheat + .my-cheat {
-    border-top: 1px solid var(--c-hairline);
-}
-/* One list, no stripes: the hairline parts the rows. */
-.viewport .home-list .tabbed-list__body .my-cheat.account-row:nth-child(n) {
-    background: transparent;
-}
-/* Pointed at, the row lights like a page's row; a click leaves no fill behind (focus alone doesn't light it). */
-.viewport .home-list .tabbed-list__body .my-cheat.account-row:hover {
-    background: var(--c-panel-hover);
-}
 .viewport .home-list .my-cheat > .account-row__info {
     grid-area: 1 / 1 / 3 / 2;
     min-width: 0;
@@ -528,9 +515,7 @@
     min-height: 22px;
     padding: 0;
     border-radius: 0;
-    font-family: var(--font-display);
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: 0.8125rem;
     color: var(--c-text-faint);
     white-space: nowrap;
     /* A touch lower (Lumi): off the switch, its word on the command's line. */
@@ -598,7 +583,7 @@
 .viewport .home-list .my-cheat.account-row > .row-detail {
     grid-area: 4 / 1 / 5 / 3;
     margin-bottom: -11px;
-    border-radius: 0 0 10px 10px;
+    border-radius: 0 0 14px 14px;
 }
 /* A cheat with settings: the whole text opens it, and its arrow follows the name's last word. */
 .viewport .home-list .my-cheat > .account-row__info .row-opener {
@@ -693,8 +678,7 @@
 
 /* An empty list: one plain line of what's missing, then how it fills. No empty box under it. */
 .home-list__empty {
-    padding: 14px 16px 16px;
-    font-family: var(--font-display);
+    padding: 6px var(--row-pad) 16px;
     font-size: 0.8125rem;
     line-height: 1.45;
     color: var(--c-text-muted);
@@ -705,7 +689,7 @@
 .home-list__empty p:first-child {
     margin-bottom: 2px;
     font-size: 0.875rem;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-body);
 }
 .home-list__empty .btn-quiet {
@@ -718,34 +702,25 @@
 }
 .viewport .home-list__line {
     margin: 0;
-    padding: 12px 16px 2px;
-    border-top: 1px solid var(--c-hairline);
-    font-family: var(--font-display);
-    font-size: 0.75rem;
-    font-weight: 600;
+    padding: 12px var(--row-pad) 2px;
+    font-size: 0.8125rem;
     color: var(--c-text-muted);
-}
-.viewport .home-list__part:first-child .home-list__line {
-    border-top: 0;
 }
 
 /* Pin a cheat: Pinned's last line, a quiet word with the pin; its search opens in place under it. */
 .home-pin-add {
-    padding: 6px 8px 8px;
-    border-top: 1px solid var(--c-hairline);
+    padding: 6px 0 8px;
 }
 .viewport .home-pin-add .home-pin-add__opener {
     display: inline-flex;
     align-items: center;
     width: auto;
     min-height: 32px;
-    padding: 0 10px 0 8px;
+    padding: 0 var(--row-pad);
     border: 0;
-    border-radius: 8px;
+    border-radius: 9px;
     background: transparent;
-    font-family: var(--font-display);
     font-size: 0.8125rem;
-    font-weight: 600;
     color: var(--c-text-muted);
     cursor: pointer;
     transition: color var(--dur-hover) var(--ease-soft);
@@ -795,7 +770,7 @@
     color: var(--c-text-main);
     font-family: var(--font-display);
     font-size: 0.9375rem;
-    font-weight: 600;
+    font-weight: 550;
     text-align: left;
     cursor: pointer;
     transition: background-color var(--dur-hover) var(--ease-soft);

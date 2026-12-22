@@ -477,15 +477,18 @@
     }
 }
 
-/* A table's column names: one quiet line at the top of the list. */
+/* A table's column names: one quiet line at the top of the list, with a ground only while rows run under it. */
 .account-row--head,
 .account-row--head:hover {
     min-height: 36px;
     padding-top: 4px;
     padding-bottom: 4px;
     border-radius: 0;
-    background: var(--c-void);
+    background: transparent;
     color: var(--c-text-muted);
+}
+[data-scrolled] .account-row--head {
+    background: var(--c-void);
 }
 
 /*

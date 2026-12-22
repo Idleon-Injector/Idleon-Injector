@@ -20,10 +20,20 @@ import { clearCaches } from "./account/undo.js";
 import { CHARACTER_CHANGED, NO_CHARACTER, cleanName, normalCase } from "./account/accountShared.js";
 import { keyName } from "./SaveCopies.js";
 
-const { div, span, button, a, kbd, pre, h4 } = van.tags;
+const { div, span, button, a, kbd, pre, h4, dl, dt, dd } = van.tags;
 
 export const ASK_LUMBOT_URL = "https://discord.com/channels/1474771518071378127/1510616432675782697";
 const COPIED_MS = 2500;
+
+/** The menu's keys (App.js). */
+const KEYS = [
+    ["Search the menu", "Ctrl K"],
+    ["Search this page", "/"],
+    ["Cheats", "1"],
+    ["Settings", "3"],
+    ["Value search", "4"],
+    ["DevTools", "5"],
+];
 
 /** Copy from a press that waited for the server: the old way first (it works in the game's frame), then the new one. */
 const copyText = async (text) => {
@@ -430,6 +440,12 @@ export const Support = () => {
                               { class: "support-report__wait", role: "status" },
                               building.val ? "Reading your save…" : "Couldn't make the report. Try again."
                           )
+                ),
+                dl(
+                    { class: "support-keys" },
+                    ...KEYS.map(([what, key]) =>
+                        div({ class: "support-keys__row" }, dt(what), dd(kbd({ class: "menu-bar__kbd support-kbd" }, key)))
+                    )
                 )
             )
         )

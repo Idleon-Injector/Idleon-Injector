@@ -30,7 +30,6 @@
 /* Under its picture, the name steps down to the muted line. */
 .viewport .bundle-picture:not([hidden]) + .account-row__name {
     font-size: 0.8125rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 
@@ -43,10 +42,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
     gap: 12px;
-    padding: 6px 10px 4px;
+    padding: 6px var(--row-pad) 4px;
 }
 
-.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card {
+.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -60,12 +59,12 @@
     padding: 10px 10px 8px;
     border: 0;
     border-radius: var(--radius-group);
-    background: var(--c-row-alt);
+    background: var(--c-white-05);
 }
 
-.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card:hover,
-.viewport.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card:focus-within {
-    background: var(--c-panel-hover);
+.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card:hover,
+.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card:focus-within {
+    background: var(--c-panel-dim);
 }
 
 /*

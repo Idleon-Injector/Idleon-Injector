@@ -10,12 +10,9 @@
 :root {
     /* -- BASE NEUTRALS -- */
     --c-white: #ffffff;
-    --c-black: #000000;
 
     /* -- SURFACES -- */
     --c-void: #0b0b0c; /* the page */
-    --c-void-soft: #131315; /* a ground that has to cover what is under it */
-    --c-tray: var(--c-void); /* the hairline cut between two parts of one control */
     --c-panel: #17171a; /* what floats over the page: a picker, a dialog, the search's list */
     --c-panel-hover: rgba(255, 255, 255, 0.055); /* the row under the pointer */
     --c-panel-dim: rgba(255, 255, 255, 0.07); /* a field, a picker's body */
@@ -33,8 +30,6 @@
     --c-accent-hover: #cfc8ff;
     --c-accent-dim: rgba(185, 175, 255, 0.12);
     --c-accent-dim-solid: #1c1b24;
-    --c-accent-glow: rgba(185, 175, 255, 0.3);
-    --c-accent-06: rgba(185, 175, 255, 0.06);
     --c-accent-20: rgba(185, 175, 255, 0.2);
     --c-accent-25: rgba(185, 175, 255, 0.25);
     --c-accent-40: rgba(185, 175, 255, 0.42);
@@ -45,17 +40,10 @@
     --c-success: #59f57d;
     --c-warning: #ffc24d;
     --c-danger: #ff8a80;
-    --c-success-10: rgba(89, 245, 125, 0.1);
     --c-success-20: rgba(89, 245, 125, 0.2);
-    --c-success-40: rgba(89, 245, 125, 0.4);
-    --c-danger-05: rgba(255, 133, 133, 0.05);
-    --c-danger-10: rgba(255, 133, 133, 0.1);
     --c-danger-20: rgba(255, 133, 133, 0.2);
-    --c-danger-40: rgba(255, 133, 133, 0.4);
     --c-warning-40: rgba(255, 183, 0, 0.4);
     /* Status fills: a breath of the status colour over the page. */
-    --c-success-tint: transparent;
-    --c-success-flash: rgba(255, 255, 255, 0.09);
     --c-danger-tint: rgba(255, 138, 128, 0.07);
     --c-danger-flash: rgba(255, 138, 128, 0.14);
     --c-warning-tint: rgba(255, 194, 77, 0.07);
@@ -68,92 +56,46 @@
     --c-text-faint: #85858e; /* indices, a field's cap */
     --c-nav-text: #b4b4bc; /* the sidebar's words at rest */
     --c-text-dim: var(--c-text-muted);
-    --c-text: var(--c-text-main);
     --c-text-disabled: rgba(242, 242, 244, 0.4); /* disabled: exempt from AA */
     --c-danger-soft-text: #ff9d94;
 
     /* -- NAMES THAT IDENTIFY A THING -- */
-    /* Tiers, signs, cauldrons, liquids, brews and the worlds keep their colour, lifted to AA on a row. */
+    /* Tiers, liquids and brews keep their colour, lifted to AA on a row. */
     --c-tier-stone: #8a9bb0;
     --c-tier-gold: #ffb700;
     --c-tier-onyx: #bf85ff;
     --c-tier-zenith: #00e5ff;
-    --c-sign-a: #4fc3f7;
-    --c-sign-b: #a5d6a7;
-    --c-sign-c: #ffb74d;
-    --c-sign-d: #ce93d8;
-    --c-sign-e: #ef9a9a;
-    --c-sign-f: #80cbc4;
-    --c-cauldron-orange: #e8841a;
-    --c-cauldron-green: #5cb85c;
-    --c-cauldron-purple: #b983f0;
-    --c-cauldron-yellow: #e6c319;
     --c-liquid-water: #5ba6d3;
     --c-liquid-nitrogen: #82d9f5;
     --c-liquid-seawater: #45b08f;
     --c-liquid-mercury: #c084fc;
-    --c-p2w-brew-power: #f87171;
-    --c-p2w-brew-quicc: #4ade80;
-    --c-p2w-brew-high-iq: #60a5fa;
-    --c-p2w-brew-kazam: #c084fc;
     --c-ui-blue: #60a5fa;
     --c-ui-blue-45: rgba(96, 165, 250, 0.45);
     --c-ui-green: #4ade80;
-    --c-ui-green-45: rgba(74, 222, 128, 0.45);
     --c-ui-red: #f87171;
     --c-ui-red-45: rgba(248, 113, 113, 0.45);
     --c-ui-purple: #c084fc;
     --c-ui-yellow: #facc15;
     --c-ui-yellow-45: rgba(250, 204, 21, 0.45);
-    --c-arcade-cosmic: #6aa4ff;
     --c-arcade-omega: #f566b0;
     --c-refinery-polymer: #a184e0;
-    --c-world-w1: #e8854a;
-    --c-world-w2: #d4a83a;
-    --c-world-w3: #6ec5e0;
-    /* W4 is a saturated orchid, away from the lavender accent (dE 27) and from W7 (dE 15); W5 is lifted to
-       AA on a row. */
-    --c-world-w4: #b787ff;
-    --c-world-w5: #f27a6e;
-    --c-world-w6: #59c46a;
-    --c-world-w7: #c580e0;
-    /* The same hues, calmer, for the icon rail's codes at rest: one lightness and one chroma (OKLCH 0.72 / 0.08), so
-       no world shouts louder than another. The full colour comes back on hover and where you are. */
-    --c-world-w1-rest: #ce9678;
-    --c-world-w2-rest: #bba169;
-    --c-world-w3-rest: #68b1c7;
-    --c-world-w4-rest: #ac99d0;
-    --c-world-w5-rest: #d29289;
-    --c-world-w6-rest: #83b387;
-    --c-world-w7-rest: #b895c7;
 
     /* -- OVERLAYS & EFFECTS -- */
-    --c-white-02: rgba(255, 255, 255, 0.02);
-    --c-white-03: rgba(255, 255, 255, 0.03);
-    --c-white-04: rgba(255, 255, 255, 0.04);
     --c-white-05: rgba(255, 255, 255, 0.05);
-    --c-white-10: rgba(255, 255, 255, 0.1);
-    --c-black-10: rgba(0, 0, 0, 0.1);
-    --c-black-20: rgba(0, 0, 0, 0.2);
-    --c-black-30: rgba(0, 0, 0, 0.3);
     --c-black-40: rgba(0, 0, 0, 0.4);
-    --c-black-45: rgba(0, 0, 0, 0.45);
     --c-black-50: rgba(0, 0, 0, 0.5);
     --c-black-80: rgba(0, 0, 0, 0.8);
     --c-sidebar-bg: #0e0e10;
     --c-panel-solid-row: #1f1f22; /* a hovered row's colour where it has to cover the words under it */
-    --c-control-border-strong: rgba(255, 255, 255, 0.3);
     --c-control-thumb: #d6d6dc;
     --c-scrollbar-thumb: rgba(255, 255, 255, 0.16);
     --c-border-faint: var(--c-white-05);
     --shadow-float: 0 24px 60px rgba(0, 0, 0, 0.6); /* under what floats over the page */
-    --field-steppers: 54px; /* the − / + at a field's end: a field's number centres in the room before them */
     --c-cogs-selected-ring: var(--c-accent);
 
     /* -- DIMENSIONS & FONTS -- */
     --nav-width: 252px;
     --radius-sm: 9px;
-    --radius-md: 10px;
     --font-display: "Geist", "Segoe UI", system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", monospace;
     --radius-group: 16px;
@@ -164,7 +106,6 @@
     --size-name: 0.9375rem;
     --size-body: 0.9375rem;
     --size-small: 0.8125rem;
-    --size-index: 0.75rem;
     --size-value: 1.0625rem; /* the value leads its row */
     --page-measure: 48rem; /* a list page; a table page takes 60rem */
     --page-pad: 40px;
