@@ -5,10 +5,6 @@ import { after, beforeEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
-// A page keeps its poll; the test's end doesn't wait for it.
-const setIntervalReal = globalThis.setInterval;
-globalThis.setInterval = (...args) => setIntervalReal(...args).unref();
-
 const { router, game } = await createFakeApi();
 await loadUi(router);
 globalThis.requestAnimationFrame = () => {};

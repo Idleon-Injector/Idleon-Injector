@@ -339,6 +339,13 @@ function containUi() {
  */
 export async function loadUi(router) {
     containUi();
+    // A page that reads the game again every few seconds (Farming's field) doesn't keep the test alive.
+    const setIntervalReal = globalThis.setInterval;
+    globalThis.setInterval = (...args) => {
+        const timer = setIntervalReal(...args);
+        timer?.unref?.();
+        return timer;
+    };
     // Re-renders swap the node in its parent, so a test can read what a page shows after a change.
     class Node {
         isConnected = true;
