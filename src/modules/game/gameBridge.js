@@ -18,11 +18,12 @@ function createGameBridge(runtime, context) {
         if (!exception && (!response?.result || typeof response.result !== "object")) {
             throw new Error("Game evaluation returned no result");
         }
+        if (!exception) return { value: response.result.value, error: null };
+        // CDP's own text is only "Uncaught"; the reason is the first line of the error's description, its stack below.
+        const details = exception.exception?.description ?? exception.text;
         return {
             value: response?.result?.value,
-            error: exception
-                ? { text: exception.text, details: exception.exception?.description ?? exception.text }
-                : null,
+            error: { text: details.split("\n")[0].replace(/^Error: /, ""), details },
         };
     };
 

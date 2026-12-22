@@ -132,6 +132,13 @@ function tick(automation) {
 }
 
 /**
+ * Tells the injector that an automation went on or off, wherever that was done: a button in the game, a page, a
+ * command. It hears the game's console (src/modules/game/cheatInjection.js), with the menu on or off, and sends the
+ * new lists to the console window and every open menu.
+ */
+const tellSwitched = ({ id, timer }) => console.log("[Automations] switched", id, timer === null ? "off" : "on");
+
+/**
  * Turn an automation on or off, or flip it when `on` is undefined.
  * @returns {{ok: boolean, message: string}}
  */
@@ -144,11 +151,13 @@ export function switchAutomation(id, on) {
         if (!on) {
             clearInterval(automation.timer);
             automation.timer = null;
+            tellSwitched(automation);
             return { ok: true, message: run(automation, () => automation.stop?.()) ?? `Stopped ${id}.` };
         }
         const message = run(automation, () => automation.start?.()) ?? `Started ${id}.`;
         automation.error = automation.tickFailed = null;
         automation.timer = setInterval(() => tick(automation), automation.interval);
+        tellSwitched(automation);
         return { ok: true, message };
     } catch (error) {
         return { ok: false, message: error?.message || String(error) };

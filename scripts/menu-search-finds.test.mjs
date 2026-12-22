@@ -176,3 +176,30 @@ test("a found part is its row on the open page, its tab opened first, and nothin
     pane.offsetParent = null;
     assert.equal(findPart("account.bubba", "Free levels"), null);
 });
+
+test("a line the game names is its own row, not a picture slot that holds it further up the page", (t) => {
+    const row = (kind, search) => {
+        const node = {
+            textContent: "Grounded Nanochip",
+            firstElementChild: null,
+            dataset: { search },
+            offsetParent: {},
+        };
+        node.matches = (what) => what === kind;
+        node.closest = () => node;
+        node.querySelector = () => null;
+        node.querySelectorAll = () => [node];
+        return node;
+    };
+    const slot = row(".item-slot", "1_Fiona Slot 1 +10% Total Defence · Grounded Nanochip");
+    const owned = row(".account-row", "Grounded Nanochip +10% Total Defence");
+    const pane = { offsetParent: {}, querySelectorAll: () => [slot, owned] };
+    globalThis.document = { querySelector: () => pane, createTreeWalker: () => ({ nextNode: () => null }) };
+    globalThis.NodeFilter = { SHOW_TEXT: 4 };
+    t.after(() => {
+        delete globalThis.document;
+        delete globalThis.NodeFilter;
+    });
+    const line = { bonus: "+10% Total Defence" };
+    assert.equal(findPart("w4.lab.chips", "Grounded Nanochip", line), owned);
+});
