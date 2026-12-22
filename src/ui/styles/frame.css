@@ -264,8 +264,6 @@
     }
     .viewport #home-tab .home-lists {
         flex: 0 1 auto;
-        /* One under the other, each list keeps its height. */
-        grid-auto-rows: max-content;
         min-height: 0;
         overflow-y: auto;
         padding-bottom: 40px;

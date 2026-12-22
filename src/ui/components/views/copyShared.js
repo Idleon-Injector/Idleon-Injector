@@ -24,7 +24,9 @@ export const ago = (at) => {
     const minutes = Math.floor((Date.now() - at) / MINUTE);
     if (minutes < 1) return "just now";
     if (minutes < 60) return `${minutes} min ago`;
-    return `${Math.floor(minutes / 60)} h ago`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
+    const days = Math.floor(minutes / 1440);
+    return days === 1 ? "1 day ago" : `${days} days ago`;
 };
 export const hhmm = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 /** How a restore names its copy: the time, and the day too once it isn't today's. */
