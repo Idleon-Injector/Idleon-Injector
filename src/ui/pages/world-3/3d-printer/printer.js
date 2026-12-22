@@ -676,7 +676,7 @@ const PrinterTab = () => {
     const list = ListPanel({ className: "printer-list field-columns", body: people });
     // The column names stand over the rows' scroll and as wide as the rows, so they need no ground: the world's picture
     // stays whole behind them.
-    list.prepend(ColumnNames());
+    list.insertBefore(ColumnNames(), list.firstChild);
     new ResizeObserver(([{ contentRect }]) => {
         if (!contentRect.width) return;
         fit.val = FITS.find(({ from }) => contentRect.width >= from);
