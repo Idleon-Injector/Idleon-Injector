@@ -106,6 +106,8 @@ const computed = {
         // The Day Market's caps, then the Night Market's.
         MarketMaxLV: (mode, i) => [20, 50, 60, 40, 25, 50, 30, 20][i] * (mode + 1),
         LandRank5thColumnMaxLV: 50,
+        // The crop a Day Market upgrade costs.
+        MarketCostType: (mode, i) => Number(MARKET[i][2]),
         ExoticBonusQTY: 12,
     },
     _customBlock_MenagerieStuff: { OrganicLabelOwned: 4, OmniJadeDailyLVs: 3 },

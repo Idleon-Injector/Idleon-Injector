@@ -3,6 +3,7 @@
  *
  * Data sources:
  *   gga.SaltLick[n]        - current level of upgrade n
+ *   cList.SaltLicks[n][0]  - the salt it costs, the picture on the game's own row
  *   cList.SaltLicks[n][1]  - the upgrade's bonus in the game's words
  *   cList.SaltLicks[n][4]  - max level for upgrade n
  *
@@ -20,6 +21,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -33,15 +35,16 @@ import {
     linesOf,
 } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+const { div, span } = van.tags;
 
-const SaltLickRow = ({ upgrade, levelState }) =>
+const SaltLickRow = ({ upgrade, levelState, pictures }) =>
     ClampedLevelRow({
         valueState: levelState,
         writePath: `SaltLick[${upgrade.index}]`,
         max: upgrade.maxLevel,
         integerMode: "trunc",
-        name: upgrade.name,
+        renderInfo: () => [pictures.of(upgrade.salt), span({ class: "account-row__name" }, upgrade.name)],
+        rowClass: pictures.rowClass,
     });
 
 const SaltLickTab = () => {
@@ -50,6 +53,7 @@ const SaltLickTab = () => {
     const getLevelState = createIndexedStateGetter();
     const rowList = div({ class: "account-page-pane" });
     const upgrades = van.state([]);
+    const pictures = rowPictures({ kind: "item" });
     const rowOf = new Map();
     const reconcileRows = createStaticRowReconciler(rowList);
     // After a read that failed, the levels shown may be old: the tools wait for one that works.
@@ -62,6 +66,7 @@ const SaltLickTab = () => {
                 definitionsPath: "SaltLicks",
                 mapEntry: ({ definition, rawLevel, index }) => ({
                     index,
+                    salt: String(definition[0] ?? ""),
                     name: bonusText(definition[1]) || `Salt Lick ${index + 1}`,
                     // The level the game holds, above the max too (the game counts it all): Max all lowers it.
                     level: Math.max(0, Math.trunc(toNum(rawLevel))),
@@ -69,9 +74,10 @@ const SaltLickTab = () => {
                 }),
             });
 
+            await pictures.load(next.map((upgrade) => upgrade.salt).filter(Boolean));
             reconcileRows(next.map((upgrade) => `${upgrade.index}:${upgrade.name}:${upgrade.maxLevel}`).join("|"), () =>
                 next.map((upgrade) => {
-                    const row = SaltLickRow({ upgrade, levelState: getLevelState(upgrade.index) });
+                    const row = SaltLickRow({ upgrade, levelState: getLevelState(upgrade.index), pictures });
                     rowOf.set(upgrade.index, row);
                     return row;
                 })
