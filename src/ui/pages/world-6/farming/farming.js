@@ -375,6 +375,7 @@ const FarmingTab = () => {
                 wrap: true,
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: parts.get(tab.id).content })),
                 tools: toolsPerTab({ plots: parts.get("plots").tools }),
+                toolsOn: (id) => id === "plots",
                 // A tab whose numbers include one without a max has Set all.
                 setAll: {
                     column,

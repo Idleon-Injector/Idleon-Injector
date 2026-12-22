@@ -4,19 +4,26 @@ import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
+import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
-const { router, game } = await createFakeApi();
+const fixture = fakeGameData();
+const { router, game } = await createFakeApi(fixture);
 await loadUi(router);
 globalThis.requestAnimationFrame = () => {};
 // The page's Escape and press outside are heard on the document.
 const heard = new Map();
 globalThis.document.addEventListener = (type, listener) => heard.set(type, [...(heard.get(type) ?? []), listener]);
 const gga = game.gga;
+const { fetchChanges } = await importRepo("src/ui/services/api.js");
+const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
 
 const first = JSON.stringify([gga.FarmPlot, gga.FarmRank, gga.Research[10]]);
 const realFetch = globalThis.fetch;
+const farming = fixture.computed._customBlock_FarmingStuffs;
+const usual = { ...farming };
 beforeEach(() => {
     globalThis.fetch = realFetch;
+    Object.assign(farming, usual);
     [gga.FarmPlot, gga.FarmRank, gga.Research[10]] = JSON.parse(first);
 });
 after(() => (globalThis.fetch = realFetch));
@@ -90,7 +97,9 @@ const picked = (card, n) =>
 const pickCrop = async (card, name) => {
     click(byClass(card, "field-card__crop")[0]);
     await until(() => byClass(card, "pick-in-place__option").length > 100, "the crops");
-    click(byClass(card, "pick-in-place__option").find((option) => text(option).trim() === name));
+    const option = byClass(card, "pick-in-place__option").find((option) => text(option).trim() === name);
+    assert.ok(option, `${name} among ${byClass(card, "pick-in-place__option").map((o) => text(o).trim())}`);
+    click(option);
 };
 
 /** Every write waits until release(), or fails. */
@@ -108,6 +117,14 @@ const hold = () => {
     const back = onWrite(() => (held++, gate));
     return { held: () => held, release: () => (back(), release()) };
 };
+
+/** The farming cheats as they come: plants need a fifth, and twice the crops hang on them. */
+const cheatsOn = () =>
+    Object.assign(farming, {
+        GrowthReq: (p) => usual.GrowthReq(p) / 5,
+        CropsOnVine: usual.CropsOnVine * 2,
+    });
+const newest = async () => (await fetchChanges()).actions[0];
 
 // ---- What the field shows ----------------------------------------------------------------------------------------
 
@@ -198,12 +215,116 @@ test("a step to ripe that can't be saved keeps the overgrowth for the next press
     assert.equal(gga.FarmPlot[0][5], 7);
 });
 
-test("a megacrop goes when its plant steps back or is cleared", async () => {
+test("a megacrop goes when its plant steps back, and is back when it's ripe again", async () => {
+    const root = await openField();
+    const card = await openCard(root, plot(root, 22));
+    const [seed, , , , , over] = gga.FarmPlot[21];
+    step(card, 3);
+    await until(() => gga.Research[10][21] === 0, "the megacrop to go");
+    await saved(head(card));
+    assert.equal(byClass(root, "plot__mega").length, 0);
+    step(card, 5);
+    await until(() => gga.Research[10][21] === 1, "the megacrop to be back");
+    await saved(head(card));
+    assert.deepEqual([gga.FarmPlot[21][0], gga.FarmPlot[21][5]], [seed, over]);
+    assert.equal(byClass(root, "plot__mega").length, 1);
+});
+
+test("another crop in between: a megacrop and overgrowth of the one before don't come back", async () => {
     const root = await openField();
     const card = await openCard(root, plot(root, 22));
     step(card, 3);
-    await until(() => gga.Research[10][21] === 0, "the megacrop to go");
-    assert.equal(byClass(root, "plot__mega").length, 0);
+    await saved(head(card));
+    await pickCrop(card, "Apple");
+    await until(() => gga.FarmPlot[21][0] === 0, "the apple");
+    step(card, 5);
+    await until(() => gga.FarmPlot[21][4] === 5, "its crops");
+    assert.deepEqual([gga.FarmPlot[21][5], gga.Research[10][21]], [0, 0]);
+});
+
+for (const cheats of [false, true])
+    test(`every change of a plant goes by the game's own numbers, farming cheats ${cheats ? "on" : "off"}`, async () => {
+        if (cheats) cheatsOn();
+        const [part, vine] = cheats ? [5, 10] : [1, 5];
+        const needs = (seed) => (seed === 6 ? 100800 : 14400 * 1.5 ** seed) / part;
+        // A ripe plant as the game leaves it: just past what it needs, and nothing ripe that isn't.
+        gga.FarmPlot.forEach((bed) => bed && bed[4] === 0 && (bed[1] /= part));
+        gga.FarmPlot[0] = [0, needs(0) + 20, 2, 0, vine, 3, needs(0) / 2];
+        const was = JSON.parse(JSON.stringify(gga.FarmPlot));
+        const root = await openField();
+        assert.match(says(plot(root, 1)), /Ready to harvest, 8× overgrown/);
+        assert.match(says(plot(root, 3)), /8[56]% grown/);
+
+        click(button(root, "Grow all"));
+        await until(() => gga.FarmPlot[2][4] === vine, "the plants to ripen");
+        assert.equal(gga.FarmPlot[2][1], needs(6));
+        assert.deepEqual(gga.FarmPlot[0], was[0], "a ripe one keeps its overgrowth");
+        await until(() => isOff(button(root, "Grow all")), "nothing left to grow");
+
+        const card = await openCard(root, plot(root, 1));
+        await picked(card, 5);
+        for (const stage of [4, 3, 2, 1, 0]) {
+            step(card, stage);
+            await until(() => gga.FarmPlot[0][1] === (stage && (stage / 5) * needs(0) + 1), `step ${stage}`);
+            await saved(head(card));
+            await picked(card, stage);
+            assert.deepEqual(gga.FarmPlot[0].slice(4), [0, 0, 0]);
+        }
+        step(card, 5);
+        await until(() => gga.FarmPlot[0][5] === 3, "its overgrowth");
+        await saved(head(card));
+        assert.deepEqual(gga.FarmPlot[0], [0, needs(0), 2, 0, vine, 3, 0]);
+
+        type(card, "Overgrowth", 64);
+        await until(() => gga.FarmPlot[0][5] === 6, "the overgrowth");
+        await saved(row(card, "Overgrowth"));
+
+        gga.FarmPlot[0][6] = needs(0) * 0.75;
+        await pickCrop(card, "Glassy Tomato");
+        await until(() => gga.FarmPlot[0][0] === 5, "the glassy one");
+        await saved(head(card));
+        const [, grown, , , held, over, ripeFor] = gga.FarmPlot[0];
+        assert.deepEqual([grown, held, over], [Math.ceil(needs(5)), vine, 6]);
+        assert.ok(Math.abs(ripeFor / needs(5) - 0.75) < 1e-9, "as near its next overgrowth as before");
+        await pickCrop(card, "Apple");
+        await until(() => gga.FarmPlot[0][0] === 0, "the apple");
+        await saved(head(card));
+        assert.ok(gga.FarmPlot[0][6] < needs(0), "a quicker seed doesn't roll several overgrowths at once");
+        await picked(card, 5);
+
+        click(button(card, "Clear"));
+        await until(() => gga.FarmPlot[0][0] === -1, "bare soil");
+        await saved(head(card));
+        await pickCrop(card, "Medal 1");
+        await until(() => gga.FarmPlot[0][0] === 6, "a new plant");
+        await saved(head(card));
+        assert.deepEqual(gga.FarmPlot[0], [6, 0, 0, 0, 0, 0, 0]);
+        step(card, 5);
+        await until(() => gga.FarmPlot[0][1] === needs(6), "it to ripen");
+        assert.deepEqual(gga.FarmPlot[0].slice(4), [vine, 0, 0], "nothing of the plant before it");
+    });
+
+test("a Medal plant goes by the farm's speed as it is when a change is made", async () => {
+    const root = await openField();
+    const card = await openCard(root, plot(root, 1));
+    // The farm got faster since: the Medal seed needs twice as much now.
+    farming.GrowthRate = 8;
+    step(card, 4);
+    await until(() => gga.FarmPlot[0][1] === 0.8 * 201600 + 1, "the step to go by the new number");
+    await saved(head(card));
+    step(card, 5);
+    await until(() => gga.FarmPlot[0][1] === 201600, "ripe by it too");
+    assert.equal(gga.FarmPlot[0][5], 7);
+});
+
+test("Grow all on plants that turned short of ripe keeps their crops, overgrowth and seconds", async () => {
+    farming.GrowthRate = 8;
+    gga.FarmPlot[0][6] = 40;
+    const root = await openField();
+    assert.match(says(plot(root, 1)), /50% grown/);
+    click(button(root, "Grow all"));
+    await until(() => gga.FarmPlot[0][1] === 201600, "it to be ripe");
+    assert.deepEqual(gga.FarmPlot[0], [6, 201600, 13, gga.FarmPlot[0][3], 4, 7, 40]);
 });
 
 test("steps pressed fast: the last one shows at once and is what the game ends with", async () => {
@@ -289,7 +410,7 @@ test("Keep this crop turns the game's lock on and off, also with every plot lock
     await until(() => gga.FarmPlot[2][1] === 100800, "a locked farm still grows");
 });
 
-test("harvested in the game meanwhile: nothing is written over it, the card says so and shows the new crop", async () => {
+test("harvested in the game meanwhile: nothing is written over it, and the card shows the new crop", async () => {
     const root = await openField();
     const card = await openCard(root, plot(root, 1));
     const gate = hold();
@@ -297,9 +418,76 @@ test("harvested in the game meanwhile: nothing is written over it, the card says
     await until(() => gate.held() === 1, "the save");
     gga.FarmPlot[0] = [6, 0, 13, 0, 0, 0, 0];
     gate.release();
-    await saved(row(card, "Overgrowth"), "error");
+    await until(() => /Just planted/.test(says(plot(root, 1))), "the new crop");
     assert.deepEqual(gga.FarmPlot[0], [6, 0, 13, 0, 0, 0, 0]);
-    assert.match(says(plot(root, 1)), /Just planted/);
+    // The row is off now, so nothing of what was typed for the plant before may stay in it.
+    const over = row(card, "Overgrowth");
+    await until(() => isOff(field(card, "Overgrowth")) && stateOf(over) !== "loading", "the row to be off");
+    assert.ok(!stateOf(over).includes("error"), stateOf(over));
+    assert.notEqual(field(card, "Overgrowth").value, "16");
+});
+
+test("harvested while an overgrowth is typed: the row turns off with nothing typed or failed in it", async (t) => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    const root = await openField();
+    byClass(root, "field")[0].offsetParent = {};
+    const card = await openCard(root, plot(root, 1));
+    type(card, "Overgrowth", "2b");
+    await saved(row(card, "Overgrowth"), "error");
+    gga.FarmPlot[0] = [6, 0, 13, 0, 0, 0, 0];
+    t.mock.timers.tick(5000);
+    await until(() => isOff(field(card, "Overgrowth")), "the row to be off");
+    await until(() => !stateOf(row(card, "Overgrowth")).includes("error"), "its failure to go");
+    assert.notEqual(field(card, "Overgrowth").value, "2b");
+});
+
+test("Undo puts a step back though the plant grew on, and a new crop on a growing plant", async () => {
+    const root = await openField();
+    const card = await openCard(root, plot(root, 3));
+    const was = [...gga.FarmPlot[2]];
+    step(card, 2);
+    await saved(head(card));
+    gga.FarmPlot[2][1] += 30;
+    await undoAction((await newest()).id);
+    assert.deepEqual(gga.FarmPlot[2], was);
+    await pickCrop(card, "Apple");
+    await until(() => gga.FarmPlot[2][0] === 0, "the apple");
+    await saved(head(card));
+    gga.FarmPlot[2][1] += 30;
+    await undoAction((await newest()).id);
+    assert.deepEqual(gga.FarmPlot[2], was);
+});
+
+test("Undo of Grow all is refused whole once a plant rolled an overgrowth, became a megacrop or was harvested", async () => {
+    const meanwhile = {
+        overgrown: () => (gga.FarmPlot[2][5] = 1),
+        mega: () => (gga.Research[10][2] = 1),
+        harvested: () => (gga.FarmPlot[2] = [6, 0, 9, 0, 0, 0, 0]),
+    };
+    for (const [what, happens] of Object.entries(meanwhile)) {
+        [gga.FarmPlot, , gga.Research[10]] = JSON.parse(first);
+        const root = await openField();
+        click(button(root, "Grow all"));
+        await until(() => gga.FarmPlot[32][4] === 5, "the plants");
+        await until(() => isOff(button(root, "Grow all")), "the field to show it");
+        const { id } = await newest();
+        happens();
+        const now = JSON.stringify([gga.FarmPlot, gga.Research[10]]);
+        await assert.rejects(undoAction(id), /changed since/, what);
+        assert.equal(JSON.stringify([gga.FarmPlot, gga.Research[10]]), now, `${what}: nothing half undone`);
+    }
+});
+
+test("Undo of Grow all takes the plants back though they've stood ripe for a while", async () => {
+    const was = JSON.parse(JSON.stringify(gga.FarmPlot));
+    const root = await openField();
+    click(button(root, "Grow all"));
+    await until(() => gga.FarmPlot[32][4] === 5, "the plants");
+    await until(() => isOff(button(root, "Grow all")), "the field to show it");
+    const { id } = await newest();
+    gga.FarmPlot[2][6] = 90;
+    await undoAction(id);
+    assert.deepEqual(gga.FarmPlot, was);
 });
 
 test("a failed save says so where it was made, and the next one clears it", async () => {
@@ -419,6 +607,10 @@ test("a tile's second press, Escape and a press outside close its card", async (
     const card = byClass(root, "field-card")[0];
     card.getClientRects = () => [{}];
     const isOpen = () => !isHidden(card);
+    const staysOpen = async (why) => {
+        await new Promise((done) => setTimeout(done, 20));
+        assert.ok(isOpen(), why);
+    };
     const settled = (open) => until(() => isOpen() === open, `the card to ${open ? "open" : "close"}`);
     click(plot(root, 1));
     await settled(true);
@@ -432,11 +624,70 @@ test("a tile's second press, Escape and a press outside close its card", async (
     await settled(true);
     const send = (type, e) => heard.get(type).forEach((listener) => listener(e));
     send("keydown", { ...keydown, defaultPrevented: true });
-    assert.ok(isOpen(), "an Escape something in the card took is not for the card");
+    await staysOpen("an Escape something in the card took is not for the card");
     send("keydown", { ...keydown, defaultPrevented: false });
     await settled(false);
     click(plot(root, 1));
     await settled(true);
+    const panel = { closest: (selector) => (selector === ".system-cheats" ? {} : null) };
+    send("keydown", { ...keydown, defaultPrevented: false, target: panel });
+    await staysOpen("the Cheats panel's Escape is its own");
     send("pointerdown", { target: root });
     await settled(false);
+});
+
+test("Refresh asks again for the pictures the game didn't answer for", async () => {
+    let asked = 0;
+    globalThis.fetch = async (url, options) => {
+        // Only the field asks for plants.
+        if (!String(url).includes("kind=farm-plant")) return realFetch(url, options);
+        asked++;
+        throw new Error("no answer");
+    };
+    const root = await openField();
+    await until(() => asked > 0, "the pictures to be asked for");
+    let before;
+    do {
+        before = asked;
+        await new Promise((done) => setTimeout(done, 50));
+    } while (asked !== before);
+    click(elements(root).find((node) => node.nodeName === "button" && /Refresh/.test(says(node) ?? text(node))));
+    await until(() => asked > before, "them to be asked for again");
+});
+
+test("a tab without tools shows no empty line for them", async () => {
+    const root = await openField();
+    const tools = byClass(root, "tabbed-list__tools")[0];
+    assert.ok(!isHidden(tools));
+    click(elements(root).find((node) => node.attributes.role === "tab" && text(node).startsWith("Market")));
+    await until(() => isHidden(tools), "the line to go");
+});
+
+test("a scrollbar that comes or goes changes no plot's size", async (t) => {
+    const Real = globalThis.ResizeObserver;
+    let resized;
+    globalThis.ResizeObserver = class {
+        constructor(changed) {
+            this.changed = changed;
+        }
+        observe(node) {
+            if (String(value(node.attributes.class)).split(" ").includes("field")) resized = this.changed;
+        }
+        disconnect() {}
+    };
+    globalThis.getComputedStyle = () => ({ overflowY: "auto" });
+    t.after(() => {
+        globalThis.ResizeObserver = Real;
+        delete globalThis.getComputedStyle;
+    });
+    const root = await openField();
+    const field = byClass(root, "field")[0];
+    const sizeAt = async (inner, outer) => {
+        Object.assign(field, { clientWidth: inner, offsetWidth: outer });
+        resized();
+        await new Promise((done) => setTimeout(done, 5));
+        return value(field.attributes.style);
+    };
+    for (let width = 360; width < 1500; width += 7)
+        assert.equal(await sizeAt(width - 10, width), await sizeAt(width, width), `at ${width}`);
 });

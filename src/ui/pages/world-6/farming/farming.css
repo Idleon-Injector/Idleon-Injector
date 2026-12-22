@@ -278,6 +278,47 @@
 .viewport .field-card .save-state {
     --save-state-bg: var(--c-panel);
 }
+/* A failure's words stay in the card: from its edge up to the row's first control, in as many lines as the row has. */
+.viewport .field-card .save-state--said .save-state__label {
+    max-width: calc(var(--card) - 44px);
+    padding: 2px 6px 2px 0;
+}
+.viewport .field-card .account-row__controls {
+    position: relative;
+}
+.viewport .field-card .account-row .save-state {
+    position: static;
+}
+.viewport .field-card .account-row .save-state--said .save-state__label {
+    max-width: calc(var(--card) - 30px - 100%);
+    padding: 0 4px 0 0;
+    font-size: 0.75rem;
+    line-height: 1.1;
+    -webkit-line-clamp: 3;
+}
+@media (hover: none), (max-width: 600px) {
+    /* The mark stands over the row's "...", with the field between it and its words. */
+    .viewport .field-card .account-row .save-state {
+        position: absolute;
+    }
+    .viewport .field-card .account-row .save-state--said .save-state__label {
+        right: calc(100% + 108px);
+        max-width: calc(var(--card) - 158px);
+    }
+}
+.viewport .field-card .state-switch.is-failed .state-switch__words {
+    display: -webkit-box;
+    max-width: calc(var(--card) - 78px);
+    padding-left: 6px;
+    overflow: hidden;
+    background: var(--c-panel);
+    font-size: 0.75rem;
+    line-height: 1.15;
+    text-align: right;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
 .field-card__view {
     position: relative;
 }

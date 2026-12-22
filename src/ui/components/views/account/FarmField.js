@@ -19,6 +19,7 @@ import { SimpleNumberRow } from "./SimpleNumberRow.js";
 import { AccountRow, RowTitles } from "./components/AccountRow.js";
 import { ActionButton } from "./components/ActionButton.js";
 import { GamePicture } from "./components/GamePicture.js";
+import { widthOf } from "./components/ItemSlot.js";
 import { PickInPlace } from "./components/PickInPlace.js";
 import { StateSwitch } from "./components/StateSwitch.js";
 import { StepPicker } from "./components/StepPicker.js";
@@ -38,9 +39,11 @@ import {
 import { SaveState, useAutoSave } from "./autoSave.js";
 import {
     MOST_TIMES,
+    OVER,
     PLOT_COUNT,
     RIPE,
     cleared,
+    needsOf,
     overOf,
     readBed,
     timesOf,
@@ -140,8 +143,8 @@ export const FarmField = ({ pictures: picturesOf }) => {
         return inTurn(task);
     };
 
-    // What the game says about its seeds; the plots are read with them.
-    const farm = { seeds: [], speed: 1 };
+    // What the game says about its seeds, and how much each has to grow now: the plots are read with them.
+    const farm = { seeds: [], needOf: () => 0 };
     const crops = van.state([]);
     const beds = Array.from({ length: PLOT_COUNT }, () => van.state(null));
     const times = beds.map((bed) => van.derive(() => timesOf(bed.val?.over ?? 0)));
@@ -188,14 +191,32 @@ export const FarmField = ({ pictures: picturesOf }) => {
     // ---- Reading and changing the plots ----------------------------------------------------------------------------
 
     const readPlots = async () => {
-        const [plots, mega] = await Promise.all([gga("FarmPlot"), gga("Research[10]")]);
-        return [toIndexedArray(plots ?? []), toIndexedArray(mega ?? [])];
+        const [rawPlots, mega, rate, reqs] = await Promise.all([
+            gga("FarmPlot"),
+            gga("Research[10]"),
+            readComputed("farming", "GrowthRate", [0, 0]),
+            readComputedMany(
+                "farming",
+                "GrowthReq",
+                beds.map((_, p) => [p, 0])
+            ),
+        ]);
+        const plots = toIndexedArray(rawPlots ?? []);
+        // A plot that isn't there yet has no answer.
+        const needOf = needsOf(
+            plots,
+            reqs.map((req) => (req?.ok ? Number(req.value) : NaN)),
+            Math.max(1, toNum(rate, 1))
+        );
+        return [plots, toIndexedArray(mega ?? []), needOf];
     };
-    const showPlots = ([plots, mega]) =>
+    const showPlots = ([plots, mega, needOf]) => {
+        farm.needOf = needOf;
         beds.forEach((bed, p) => {
             const next = readBed(plots[p], { ...farm, mega: mega[p] });
             if (JSON.stringify(next) !== JSON.stringify(bed.val)) bed.val = next;
         });
+    };
     const reread = async () => {
         showPlots(await readPlots());
         void loadPictures();
@@ -240,20 +261,22 @@ export const FarmField = ({ pictures: picturesOf }) => {
 
     const vineOf = (p) => readComputed("farming", "CropsOnVine", [p, 0]).then((n) => toInt(n, { min: 1 }));
 
-    // What a step back took off a plant, so stepping to ripe again puts it back: { crop, over } by plot.
+    // What a step back took off a plant, so stepping to ripe again puts it back: { crop, over, mega } by plot.
     const taken = new Map();
     const setStage = async (p, stage) => {
-        let over = 0;
         const result = await change([p], async (bed) => {
             if (bed.crop === null) throw new Error("nothing planted");
             if (bed.stage === stage) return null;
             if (stage !== RIPE) {
-                if (bed.over) taken.set(p, { crop: bed.crop, over: bed.over });
-                return withStage(bed, stage, farm);
+                const [over, mega] = [bed.row[OVER], bed.heldMega === 1];
+                if (over || mega) taken.set(p, { crop: bed.crop, over, mega });
+                return withStage(bed, stage);
             }
             const before = taken.get(p);
-            over = before?.crop === bed.crop ? before.over : 0;
-            return withStage(bed, stage, { ...farm, vine: await vineOf(p), over });
+            return withStage(bed, stage, {
+                vine: await vineOf(p),
+                lost: before?.crop === bed.crop ? before : {},
+            });
         });
         // Kept until it's really back: one that couldn't be saved can be pressed again.
         if (stage === RIPE) taken.delete(p);
@@ -285,7 +308,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
             const vine = new Map(vines);
             return change(list, (bed, p) => {
                 if (bed.crop === null || bed.stage === RIPE) return null;
-                return withStage(bed, RIPE, { ...farm, vine: vine.get(p) });
+                return withStage(bed, RIPE, { vine: vine.get(p) });
             });
         });
 
@@ -608,6 +631,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
                                 timesOf(overOf(resolveNumberInput(raw, { formatted: true, fallback: now })) + delta),
                             write: (next) => setTimes(p, next),
                             disabled: () => bed()?.stage !== RIPE,
+                            dropWhenOff: true,
                             inputProps: {
                                 formatter: timesText,
                                 parser: largeParser,
@@ -758,13 +782,16 @@ export const FarmField = ({ pictures: picturesOf }) => {
             card.classList.toggle("is-sheet", still);
             card.style.left = `${Math.round(still ? x : x - wrap.left)}px`;
             card.style.top = `${Math.round(still ? y : y - wrap.top)}px`;
+            // How far a failure's words may reach.
+            card.style.setProperty("--card", `${card.offsetWidth}px`);
             if (still) card.style.maxHeight = `${Math.floor(window.innerHeight - y - GAP)}px`;
         };
         const page = Math.max(0, node.closest(".tab-pane, #pages-tab")?.getBoundingClientRect().top ?? 0) + GAP;
 
         const rooms = { right: wrap.right - plant.right - GAP, left: plant.left - GAP - wrap.left };
         const side = rooms.right >= card.offsetWidth || rooms.right >= rooms.left ? "right" : "left";
-        const beside = rooms[side] >= LEAST_CARD;
+        // Land Rank's row holds Max too, so its card is never narrower.
+        const beside = rooms[side] >= (open.val.startsWith("plot:") ? LEAST_CARD : card.offsetWidth);
         if (beside) card.style.width = `${Math.floor(Math.min(card.offsetWidth, rooms[side]))}px`;
         const [width, height] = [card.offsetWidth, card.offsetHeight];
         if (beside) {
@@ -828,7 +855,9 @@ export const FarmField = ({ pictures: picturesOf }) => {
     );
     moveTab(tiles.get("plot:0").node);
 
-    new ResizeObserver(([{ contentRect }]) => contentRect.width && fitTo(contentRect.width)).observe(node);
+    // A scrollbar's room is always kept, so one that comes or goes changes no size.
+    const SCROLLBAR = 10;
+    new ResizeObserver(() => node.clientWidth && fitTo(widthOf(node) - SCROLLBAR)).observe(node);
     new ResizeObserver(place).observe(card);
     van.derive(() => {
         void fit.val;
@@ -851,6 +880,8 @@ export const FarmField = ({ pictures: picturesOf }) => {
     // Escape closes the card (a list open in it first, by itself) and goes back to its plant; a press outside closes it.
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || e.defaultPrevented || !open.val || !card.getClientRects().length) return;
+        // The Cheats panel closes what's open in it by its own Escape.
+        if (e.target?.closest?.(".system-cheats")) return;
         e.preventDefault();
         close(true);
     });
@@ -923,15 +954,13 @@ export const FarmField = ({ pictures: picturesOf }) => {
             ),
         load: async () => {
             await takeTurn(async () => {
-                const [seeds, speed, farmRank, plots] = await Promise.all([
+                const [seeds, farmRank, plots] = await Promise.all([
                     readSeeds(),
-                    readComputed("farming", "GrowthRate", [0, 0]),
                     gga("FarmRank"),
                     readPlots(),
                     readUpgrades(),
                 ]);
                 farm.seeds = seeds;
-                farm.speed = Math.max(1, toNum(speed, 1));
                 const next = cropsOf(seeds);
                 if (JSON.stringify(next) !== JSON.stringify(crops.val)) crops.val = next;
                 const [rank, exp, level] = toIndexedArray(farmRank ?? []).map((raw) => toIndexedArray(raw ?? []));
@@ -940,6 +969,8 @@ export const FarmField = ({ pictures: picturesOf }) => {
                 levels.forEach((state, n) => (state.val = toInt(level?.[n], { min: 0 })));
                 showPlots(plots);
             });
+            // Refresh asks again for pictures the game didn't answer for.
+            pictured = "";
             await loadPictures();
         },
     };

@@ -30,6 +30,8 @@ const { div, span } = van.tags;
  *   (Set all then writes nothing).
  * - `failure`, a state, holds why the last save failed ("" when it didn't), for a page that says it where the row was
  *   opened from, once the row is closed.
+ * - `dropWhenOff` puts the stored value back when `disabled` turns the row off, with what it said: what was typed was for
+ *   something that's gone, and a field that's off can't take it back itself.
  * - `more: false` leaves out the touch screen's "…" (RowMore): the row then shows its own buttons while it is in use.
  */
 
@@ -92,6 +94,7 @@ export const EditableNumberRow = ({
     disabled = null,
     unset = null,
     setAll = null,
+    dropWhenOff = false,
     more = true,
     failure = null,
 }) => {
@@ -117,15 +120,24 @@ export const EditableNumberRow = ({
             : typeof formatter === "function"
               ? formatter(value ?? 0)
               : String(value ?? 0);
-    const { inputValue, status, reason, undo, handlers, run, isDisabled, applyValue, focus, blur } = useNumericEditor({
-        valueState,
-        normalize,
-        write,
-        format: formatCommittedValue,
-        whole: inputMode === "int",
-        disabled: () => Boolean(resolveValue(disabled)) || Boolean(resolveValue(inputDisabled)),
-    });
+    const { inputValue, status, reason, undo, handlers, run, isDisabled, applyValue, focus, blur, cancel } =
+        useNumericEditor({
+            valueState,
+            normalize,
+            write,
+            format: formatCommittedValue,
+            whole: inputMode === "int",
+            disabled: () => Boolean(resolveValue(disabled)) || Boolean(resolveValue(inputDisabled)),
+        });
 
+    if (dropWhenOff) {
+        let off = false;
+        van.derive(() => {
+            const now = isDisabled();
+            if (now && !off) cancel();
+            off = now;
+        });
+    }
     if (failure) van.derive(() => (failure.val = status.val === "error" ? reason.val : ""));
 
     // Buttons stay enabled while the row saves, so Tab onto one never loses focus; a click then saves after it.

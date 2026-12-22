@@ -79,8 +79,14 @@ const base = () => ({
     cheatStates: { godlike: { reach: true, crit: true }, w1: { companion: true } },
 });
 
-export const fakeGameData = () =>
-    [shared, account, world1, world2, world3, world4, world5, world6, world7, classes].reduce(
-        (data, part) => merge(data, part()),
+export const fakeGameData = () => {
+    const data = [shared, account, world1, world2, world3, world4, world5, world6, world7, classes].reduce(
+        (all, part) => merge(all, part()),
         base()
     );
+    // What a plot's plant has to grow, by what stands there now.
+    const farm = data.computed._customBlock_FarmingStuffs;
+    farm.GrowthReq = (p) =>
+        data.gga.FarmPlot[p][0] === 6 ? 25200 * farm.GrowthRate : 14400 * 1.5 ** data.gga.FarmPlot[p][0];
+    return data;
+};

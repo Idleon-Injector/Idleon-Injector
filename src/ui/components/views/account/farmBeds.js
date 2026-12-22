@@ -17,7 +17,7 @@ export const PLOT_COUNT = 36;
 /** The last step of a plant's six pictures: ripe. */
 export const RIPE = 5;
 
-const [SEED, GROWN, CROP, KEEP, VINE, OVER, TIME] = [0, 1, 2, 3, 4, 5, 6];
+export const [SEED, GROWN, CROP, KEEP, VINE, OVER, TIME] = [0, 1, 2, 3, 4, 5, 6];
 
 // The game stops counting an overgrown plant's crops at a billion, which 30 doublings reach.
 export const MOST_TIMES = 1e9;
@@ -27,24 +27,39 @@ export const timesOf = (over) => Math.min(MOST_TIMES, 2 ** over);
 /** How many overgrowths give (about) `times` the crops. */
 export const overOf = (times) => Math.max(0, Math.min(MOST_OVER, Math.round(Math.log2(Math.max(1, times)))));
 
-/** How much a seed's plant has to grow, as "GrowthReq" works it out; the Medal seed's goes by the farm's speed. */
-const growthOf = (seed, speed) => (seed === 6 ? 25200 * speed : 14400 * 1.5 ** seed);
+/**
+ * How much each seed's plant has to grow, by its number, from what the game says for the plots (`reqs`, its "GrowthReq":
+ * the farming cheats change that, and the Medal seed's goes by the farm's speed now, `rate`). A seed no plot has goes by
+ * the game's own rule, changed as much as a plot's is.
+ */
+export const needsOf = (plots, reqs, rate) => {
+    const rule = (seed) => (seed === 6 ? 25200 * rate : 14400 * 1.5 ** seed);
+    const said = plots
+        .map((raw, p) => raw && { seed: toNum(toIndexedArray(raw)[SEED], -1), need: reqs[p] })
+        .filter((plot) => plot && Number.isFinite(plot.need));
+    const changed = said.length ? said[0].need / rule(said[0].seed) : 1;
+    return (seed) => said.find((plot) => plot.seed === seed)?.need ?? rule(seed) * changed;
+};
 
 /** The plot as the page shows it, from the game's row (null: not the player's yet). */
-export const readBed = (raw, { mega, seeds, speed }) => {
+export const readBed = (raw, { mega, seeds, needOf }) => {
     if (!raw) return null;
     const held = toIndexedArray(raw);
     const row = held.map((value) => toNum(value, 0));
+    const base = { held, row, heldMega: mega ?? null };
     const seed = seeds[row[SEED]] ? row[SEED] : -1;
-    if (seed < 0) return { held, seed, crop: null, stage: 0, part: 0, vine: 0, over: 0, keep: false, mega: false };
-    const part = Math.min(1, Math.max(0, row[GROWN] / growthOf(seed, speed)));
+    if (seed < 0)
+        return { ...base, seed, crop: null, stage: 0, part: 0, need: 0, vine: 0, over: 0, keep: false, mega: false };
+    const need = needOf(seed);
+    const part = need > 0 ? Math.min(1, Math.max(0, row[GROWN] / need)) : 1;
     const ripe = part >= 1;
     return {
-        held,
+        ...base,
         seed,
         crop: Math.min(seeds[seed].last, seeds[seed].first + row[CROP]),
         stage: Math.floor(part * RIPE),
         part,
+        need,
         vine: ripe ? row[VINE] : 0,
         over: ripe ? row[OVER] : 0,
         keep: row[KEEP] === 1,
@@ -52,21 +67,36 @@ export const readBed = (raw, { mega, seeds, speed }) => {
     };
 };
 
-// ---- What each change makes of a plot: { [field]: value }, and `mega` when the megacrop goes ----------------------
+// ---- What each change makes of a plot: { [field]: value }, and `mega` where it's about that too -------------------
 
-/** Another crop, as far grown as the plant that stands there. */
-export const withCrop = (bed, { id, seed }, { seeds, speed }) => ({
-    [SEED]: seed,
-    [CROP]: id - seeds[seed].first,
-    [GROWN]: bed.part >= 1 ? Math.ceil(growthOf(seed, speed)) : bed.part * growthOf(seed, speed),
-});
+/** Another crop, as far grown as the plant that stands there; its seconds ripe count for as much with its own seed. */
+export const withCrop = (bed, { id, seed }, { seeds, needOf }) => {
+    const crop = { [CROP]: id - seeds[seed].first };
+    if (seed === bed.seed) return crop;
+    const need = needOf(seed);
+    return {
+        ...crop,
+        [SEED]: seed,
+        [GROWN]: bed.part >= 1 ? Math.ceil(need) : bed.part * need,
+        [TIME]: bed.need > 0 ? (bed.row[TIME] / bed.need) * need : 0,
+    };
+};
 
-/** The plant at one of its six pictures. `vine`: how many crops the game hangs on it; `over`: its overgrowths. */
-export const withStage = (bed, stage, { speed, vine = 0, over = 0 }) => {
-    const whole = growthOf(bed.seed, speed);
-    if (stage === RIPE) return { [GROWN]: Math.ceil(whole), [VINE]: vine, [OVER]: over };
+/**
+ * The plant at one of its six pictures. Ripe, it gets the `vine` crops the game hangs on it, or keeps the ones it has
+ * with their overgrowths (`lost`: what a step back took off: { over, mega }).
+ */
+export const withStage = (bed, stage, { vine = 0, lost = {} } = {}) => {
+    if (stage === RIPE)
+        return {
+            [GROWN]: Math.max(bed.row[GROWN], Math.ceil(bed.need)),
+            [VINE]: bed.row[VINE] || vine,
+            [OVER]: lost.over ?? bed.row[OVER],
+            [TIME]: bed.row[TIME],
+            mega: lost.mega ? 1 : bed.heldMega,
+        };
     // A second past the picture's start, so rounding can't show the one before.
-    return { [GROWN]: stage && (stage / RIPE) * whole + 1, [VINE]: 0, [OVER]: 0, [TIME]: 0, mega: 0 };
+    return { [GROWN]: stage && (stage / RIPE) * bed.need + 1, [VINE]: 0, [OVER]: 0, [TIME]: 0, mega: 0 };
 };
 
 export const withOver = (over) => ({ [OVER]: over });
@@ -83,26 +113,27 @@ export const cleared = () => ({
     mega: 0,
 });
 
+// The two clocks (growth, seconds ripe) run on by themselves.
+const CLOCKS = [GROWN, TIME];
+
 /**
- * The writes that make plot `p` so: only what differs, and only while the game still holds the plant they were worked
- * out from (a harvest in between refuses all of them). The two clocks (growth, seconds ripe) run on meanwhile.
+ * The writes that make plot `p` so, only while the game still holds the plant they were worked out from (a harvest in
+ * between refuses all of them), and its Undo only while it still holds what they made: what `next` leaves as it is, and
+ * the seed and the crops on it, are written as they are to be checked too. Nothing to write when nothing changes.
  */
 export const writesOf = (p, bed, next) => {
-    const at = (field) => `FarmPlot[${p}][${field}]`;
-    const now = (field) => bed.held[field] ?? null;
     const { mega, ...fields } = next;
-    const writes = Object.entries(fields)
-        .filter(([field, value]) => now(field) !== value)
-        .map(([field, value]) => ({
-            path: at(field),
-            value,
-            together: true,
-            ...(Number(field) !== GROWN && Number(field) !== TIME && { expect: now(field) }),
-        }));
-    if (mega === 0 && bed.mega) writes.push({ path: `Research[10][${p}]`, value: 0, expect: 1, together: true });
-    if (!writes.length) return writes;
-    for (const field of [SEED, VINE])
-        if (!writes.some(({ path }) => path === at(field)))
-            writes.push({ path: at(field), value: now(field), expect: now(field), together: true });
+    const now = (field) => bed.held[field] ?? null;
+    const changes = Object.entries(fields).some(([field, value]) => now(field) !== value);
+    if (!changes && (mega === undefined || mega === bed.heldMega)) return [];
+    const writes = Object.entries({ [SEED]: now(SEED), [VINE]: now(VINE), ...fields }).map(([field, value]) => ({
+        path: `FarmPlot[${p}][${field}]`,
+        value,
+        together: true,
+        ...(CLOCKS.includes(Number(field)) ? { runs: true } : { expect: now(field) }),
+    }));
+    // A game from before megacrops has no list of them.
+    if (mega !== undefined && bed.heldMega !== null)
+        writes.push({ path: `Research[10][${p}]`, value: mega, expect: bed.heldMega, together: true });
     return writes;
 };
