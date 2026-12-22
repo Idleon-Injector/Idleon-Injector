@@ -227,6 +227,7 @@ const JadePart = ({ shown }) => {
 
 const CHARMS_PATH = "Ninja[107]";
 const CHARM_COUNT = 23;
+const CHARM_PICTURES = Array.from({ length: CHARM_COUNT }, (_, n) => String(n));
 
 const readCharms = async () => {
     const records = await Promise.all(
@@ -275,7 +276,7 @@ const CharmsPart = ({ pending, reload, shown: picturesShown }) => {
     };
 
     return {
-        pictures: () => pictures.load(charms.val.map((charm) => String(charm.n))),
+        pictures: () => pictures.load(CHARM_PICTURES),
         content: listNode,
         busy: () => bulk.status.val === "loading",
         load: async () => {

@@ -367,6 +367,34 @@ test("Farming, Sneaking and Summoning ask only for the open tab's pictures; the 
     }
 });
 
+test("a tab opened later keeps its place in the list when the page reads the game again", async () => {
+    for (const [file, tabs] of [
+        [FARMING, ["Crop Depot", "Market", "Exotic Market", "Land Rank", "Stickers"]],
+        [SNEAKING, ["Jade Emporium", "Charms"]],
+        [SUMMONING, ["Essence", "Battles"]],
+    ]) {
+        askGame({});
+        const root = await open(file, tabs[0]);
+        const list = byClass(root, "tabbed-list__body")[0];
+        for (const tab of tabs) {
+            click(
+                button(
+                    root,
+                    tabs.find((other) => other !== tab)
+                )
+            );
+            click(button(root, tab));
+            await until(() => openRows(root).length > 0, `${tab}'s rows`);
+            list.scrollTop = 500;
+            // The pictures are asked for again once the page has read everything.
+            art.clear();
+            click(button(root, "Refresh"));
+            await until(() => art.size > 0 && ![...art.values()].includes(undefined), `${tab} to be read again`);
+            assert.equal(list.scrollTop, 500, `${tab} jumped to its top`);
+        }
+    }
+});
+
 test("Farming: Plots asks for one crop, to know whether the game hands pictures over, and shows none", async () => {
     const asked = askGame({});
     const root = (await importRepo(FARMING)).default.component();
