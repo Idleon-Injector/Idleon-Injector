@@ -14,6 +14,7 @@ import { isFunction } from "../../utils/functionParser.js";
 import { revealFound } from "../../utils/index.js";
 import { Icons } from "../../assets/icons.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
+import { saveWarning } from "../config/SettingRow.js";
 import { useShownConfig, WithConfig } from "./Config.js";
 
 const { aside, button, code, div, h3, p, section, span, textarea } = van.tags;
@@ -155,15 +156,17 @@ export const RawSettings = () => {
             const typed = draft.rawVal;
             say("Saving…");
             try {
-                const { config: now } = await saveConfigPart(() => nest(key, value));
+                const { result, config: now } = await saveConfigPart(() => nest(key, value));
                 // What reads back, unless the player typed on meanwhile.
                 if (draft.rawVal === typed) {
                     drafts.delete(key);
                     draft.val = textOf(at(now, key));
                 }
                 config.val = now;
-                if (turn === saves)
-                    say(same(at(now, key), value) ? "Saved" : "Couldn't save. Try again.", !same(at(now, key), value));
+                if (turn !== saves) return;
+                const warning = saveWarning(result.message);
+                if (same(at(now, key), value)) say(warning || "Saved", Boolean(warning));
+                else say("Couldn't save. Try again.", true);
             } catch {
                 if (turn === saves) say("Couldn't save. Try again.", true);
             }

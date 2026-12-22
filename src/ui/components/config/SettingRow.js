@@ -28,7 +28,7 @@ const WORDS = {
 };
 
 /** The words a save's answer adds to its ✓: the file was saved, but something else didn't go as asked. */
-const saveWarning = (message = "") => {
+export const saveWarning = (message = "") => {
     if (/kept its old settings/.test(message)) return "Saved. The game kept the old one.";
     const kept = message.match(/kept as (\S+)/);
     return kept ? `Saved. The broken file was kept as ${kept[1]}` : "";

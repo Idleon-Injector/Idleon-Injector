@@ -22,6 +22,7 @@ import {
 } from "../config/strengthWords.js";
 import { FUNCTION_TYPES, generateFunctionString } from "../utils/functionParser.js";
 import { Icons } from "../assets/icons.js";
+import { saveWarning } from "./config/SettingRow.js";
 import { AccountRow, RowTitles } from "./views/account/components/AccountRow.js";
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
 import { EditableNumberRow } from "./views/account/EditableNumberRow.js";
@@ -41,8 +42,9 @@ export const Strength = ({ command, config }) => {
     const write = async (key, value) => {
         const { result, config: read } = await saveConfigPart(() => nest(key, value));
         config.val = read;
-        if (/kept its old settings/.test(result.message)) throw new Error("Saved. The game kept the old one.");
         if (!same(at(read, key), value)) throw new Error("Not saved");
+        const warning = saveWarning(result.message);
+        if (warning) throw new Error(warning);
     };
 
     /** On or off. A value that is code says "Boosted" or "Custom" before it (`state`), which opens its code. */
