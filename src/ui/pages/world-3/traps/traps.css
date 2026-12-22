@@ -4,7 +4,8 @@
 }
 
 .traps-list {
-    --value-columns: repeat(3, 8.5rem) 5.5rem;
+    /* Narrow enough for the critter and its picture to keep their words on one line. */
+    --value-columns: repeat(3, 7.25rem) 5rem;
 }
 
 /* How far the trap is: small and muted under the critter, like a row's name under its bonus. */
