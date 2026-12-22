@@ -114,6 +114,35 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/cheats/helpers/mapPlaces.js (FOLLOWS)",
+        what: "places the map window opens with another one",
+        actual: (game) =>
+            [
+                ...game
+                    .replace(/\n/g, "")
+                    .matchAll(/contains\(this\._MapsUnlocked,(\d+)\)&&this\._MapsUnlocked\.push\((\d+)\)/g),
+            ].map(([, open, follows]) => `${follows}: ${open}`),
+        expected: (src) => [src("src/cheats/helpers/mapPlaces.js").match(/FOLLOWS = \{ ([^}]*) \}/)[1]],
+    },
+    {
+        where: "src/cheats/helpers/mapPlaces.js (TOWN_OPENS)",
+        what: "maps whose first portal the game opens by itself",
+        actual: (game) =>
+            sorted(
+                new Set(
+                    [
+                        ...game
+                            .replace(/\n/g, "")
+                            .matchAll(/getGameAttribute\("KillsLeft2Advance"\)\[(\d+)\]\[0\]=\s*0/g),
+                    ].map((m) => m[1])
+                )
+            ),
+        expected: (src) => {
+            const text = src("src/cheats/helpers/mapPlaces.js").match(/TOWN_OPENS = \{([^}]*)\}/)[1];
+            return sorted([...text.matchAll(/(\d+): /g)].map((m) => m[1]));
+        },
+    },
+    {
         where: "src/ui/pages/world-7/menagerie/menagerie.js",
         what: "Menagerie missions (cList.Research[52])",
         actual: (game) => readList(game, "Research")[52].length,
