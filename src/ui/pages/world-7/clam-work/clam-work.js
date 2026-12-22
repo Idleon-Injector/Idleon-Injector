@@ -15,6 +15,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 
@@ -58,12 +59,13 @@ const scurgeBonus = (line) =>
             .replace(/\$/g, "{")
     );
 
-const ClamRow = ({ field, fieldState, onWrite }) =>
-    ClickerRow({ field, fieldState, onWrite, controlsClass: "account-row__controls--xl" });
+const ClamRow = (row) => ClickerRow({ ...row, controlsClass: "account-row__controls--xl" });
 
 const ClamTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Clam" });
     const fieldStates = new Map(ALL_FIELDS.map((field) => [field.index, van.state(undefined)]));
+    // The pearls the clams drop.
+    const pictures = rowPictures({ kind: "item", box: 48, size: 38 });
     const scurgeStates = new Map();
     const scurgeReady = van.state(false);
     const scurgeList = div();
@@ -79,6 +81,7 @@ const ClamTab = () => {
                 gga("Menagerie[0]"),
                 gga("Menagerie[5]"),
                 readCList("Spelunky[27]"),
+                pictures.load(["ClamPearl0"]),
             ]);
             const core = toIndexedArray(rawCore);
             const levels = toIndexedArray(rawLevels);
@@ -153,7 +156,12 @@ const ClamTab = () => {
                 body: [
                     AccountSection({
                         title: "Pearls",
-                        body: ClamRow({ field: PEARL_FIELD, fieldState: fieldStates.get(PEARL_FIELD.index), onWrite }),
+                        body: ClamRow({
+                            field: { ...PEARL_FIELD, leading: () => pictures.of("ClamPearl0") },
+                            fieldState: fieldStates.get(PEARL_FIELD.index),
+                            onWrite,
+                            rowClass: pictures.rowClass,
+                        }),
                     }),
                     AccountSection({
                         title: "Clamworks",

@@ -20,6 +20,7 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
@@ -34,6 +35,10 @@ const PlayerTab = () => {
     const current = van.state("");
     const message = van.state("");
     const values = new Map();
+    // The class beside the main level, the skill's icon beside its own.
+    const pictures = rowPictures({ kind: "class" });
+    const classPicture = van.state("");
+    const pictureOf = (index) => (index === 0 ? () => classPicture.val : String(41 + index));
     const moneyRows = div();
     const rows = div();
     const reconcileMoney = createStaticRowReconciler(moneyRows);
@@ -122,11 +127,14 @@ const PlayerTab = () => {
                 return Number.isFinite(next) && (money || Number.isSafeInteger(next)) ? next : null;
             },
             write: (next) => setValues(name, [[index, next]]),
-            renderInfo: () =>
+            renderInfo: () => [
+                money ? null : pictures.of(pictureOf(index)),
                 RowTitles({
                     name: title,
                     warning: index === 0 ? () => "Raising it gets you shadowbanned." : undefined,
                 }),
+            ],
+            rowClass: () => (money ? "" : pictures.rowClass()),
             inputMode: money ? "float" : "int",
             inputProps: { "aria-label": title, ...(money ? { formatter: largeFormatter, parser: largeParser } : {}) },
             adjustInput: money
@@ -160,18 +168,22 @@ const PlayerTab = () => {
                 throw new Error("This character name cannot be addressed by the game path editor.");
             let levels;
             let money;
+            let playerClass;
             if (name === active) {
-                [levels, money] = await Promise.all([gga("Lv0"), gga("Money")]);
+                [levels, money, playerClass] = await Promise.all([gga("Lv0"), gga("Money"), gga("CharacterClass")]);
             } else {
-                const entries = await readGgaEntries("PlayerDATABASE.h", [name], ["Lv0", "Money"]);
-                ({ Lv0: levels, Money: money } = unwrapH(entries[name]) ?? {});
+                const entries = await readGgaEntries("PlayerDATABASE.h", [name], ["Lv0", "Money", "CharacterClass"]);
+                ({ Lv0: levels, Money: money, CharacterClass: playerClass } = unwrapH(entries[name]) ?? {});
             }
             levels = toIndexedArray(levels);
             if (!levels.length || !Number.isFinite(money) || !levels.every(Number.isFinite)) {
                 throw new Error("Player data is incomplete. Refresh after entering the game.");
             }
+            const picture = Number.isFinite(playerClass) ? String(playerClass) : "";
+            await pictures.load([picture, ...levels.slice(1, 21).map((_, i) => String(42 + i))].filter(Boolean));
             await readCharacterInPlay(active);
             current.val = active;
+            classPicture.val = picture;
             const fields = [
                 { index: null, title: "Money", value: money },
                 { index: 0, title: "Main level", value: levels[0] },

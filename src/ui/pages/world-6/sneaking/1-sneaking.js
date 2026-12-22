@@ -14,6 +14,8 @@
  *   gga.Ninja[107][c]           - Pristine Charm c unlocked (1) or not; its record is gga.CustomMaps.h.NjEQ.h.NjTrP<c>:
  *                                 [2] name, [5] bonus
  *   gga.Menagerie[6][n], [7][n] - Omni Jade on Ninja Knowledge upgrade n (the first 17), and the bonus levels it earned
+ *
+ * Pictures: NjUpgI<n>, NjJupg<JadeUpg[n][3]>, NjTrP<c>.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -27,6 +29,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList, loadParts, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
@@ -60,7 +63,8 @@ const KNOWLEDGE_FIELDS = [
     { key: "omni", label: "Omni Jade levels", path: (n) => `Menagerie[7][${n}]`, quiet: true },
 ];
 
-const KnowledgePart = () => {
+const KnowledgePart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "ninja-upgrade" });
     const states = new Map();
     const stateOf = (n) => {
         if (!states.has(n)) states.set(n, { level: van.state(0), omni: van.state(0), on: van.state(0) });
@@ -107,7 +111,7 @@ const KnowledgePart = () => {
         );
         return ValueTableRow({
             name: upgrade.name,
-            info: RowTitles({ bonus: upgrade.bonus, name: upgrade.name }),
+            info: [pictures.of(String(upgrade.n)), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })],
             fields,
             read: async () => {
                 const live = fields.filter((field) => !field.blank);
@@ -144,6 +148,7 @@ const KnowledgePart = () => {
                     return { n, raw: String(def[4] ?? "").trim(), name: cleanName(def[4]), bonus: bonusText(def[6]) };
                 })
                 .filter((upgrade) => !isPlaceholder(upgrade.raw));
+            await pictures.load(upgrades.map((upgrade) => String(upgrade.n)));
             reconcileRows(upgrades.map((upgrade) => upgrade.raw).join("|"), () => upgrades.map(UpgradeRow));
             upgrades.forEach((upgrade) => {
                 const state = stateOf(upgrade.n);
@@ -159,7 +164,8 @@ const KnowledgePart = () => {
 
 const JADE_PATH = "Ninja[102][9]";
 
-const JadePart = () => {
+const JadePart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "jade-upgrade" });
     const bought = van.state("");
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
@@ -168,7 +174,8 @@ const JadePart = () => {
 
     const UpgradeRow = (upgrade) =>
         AccountToggleRow({
-            info: span({ class: "account-row__name" }, upgrade.name),
+            info: [pictures.of(upgrade.picture), span({ class: "account-row__name" }, upgrade.name)],
+            rowClass: pictures.rowClass,
             words: ["Bought", ""],
             name: upgrade.name,
             checked: () => bought.val.includes(upgrade.letter),
@@ -198,10 +205,12 @@ const JadePart = () => {
             const upgrades = toIndexedArray(rawOrder ?? [])
                 .map((raw) => {
                     const n = Number(raw);
-                    const name = String(toIndexedArray(info[n] ?? [])[0] ?? "").trim();
-                    return { n, raw: name, name: cleanName(name), letter: letters[n] };
+                    const def = toIndexedArray(info[n] ?? []);
+                    const name = String(def[0] ?? "").trim();
+                    return { n, raw: name, name: cleanName(name), letter: letters[n], picture: String(def[3] ?? "") };
                 })
                 .filter((upgrade) => Number.isInteger(upgrade.n) && upgrade.letter && !isPlaceholder(upgrade.raw));
+            await pictures.load(upgrades.map((upgrade) => upgrade.picture));
             reconcileRows(upgrades.map((upgrade) => `${upgrade.raw}:${upgrade.letter}`).join("|"), () =>
                 upgrades.map(UpgradeRow)
             );
@@ -225,7 +234,8 @@ const readCharms = async () => {
     });
 };
 
-const CharmsPart = ({ pending, reload }) => {
+const CharmsPart = ({ pending, reload, pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "charm" });
     const bulk = useWriteStatus();
     const getState = createIndexedStateGetter(0);
     const charms = van.state([]);
@@ -235,7 +245,8 @@ const CharmsPart = ({ pending, reload }) => {
 
     const CharmRow = (charm) =>
         AccountToggleRow({
-            info: RowTitles({ bonus: charm.bonus, name: charm.name }),
+            info: [pictures.of(String(charm.n)), RowTitles({ bonus: charm.bonus, name: charm.name })],
+            rowClass: pictures.rowClass,
             words: ["Unlocked", ""],
             name: charm.name,
             checked: () => getState(charm.n).val === 1,
@@ -265,6 +276,7 @@ const CharmsPart = ({ pending, reload }) => {
         load: async () => {
             const [rawUnlocked, next] = await Promise.all([gga(CHARMS_PATH), readCharms()]);
             const unlocked = toIndexedArray(rawUnlocked ?? []);
+            await pictures.load(next.map((charm) => String(charm.n)));
             reconcileRows(next.map((charm) => charm.name).join("|"), () =>
                 next.map((charm) => {
                     const row = CharmRow(charm);
@@ -332,9 +344,12 @@ const SneakingTab = () => {
     const { loading, error, run, reload, pending: reloadPending } = useAccountLoad({ label: "Sneaking", busy });
     // After a read that failed, what the tabs show may be old: their tools wait for one that works.
     const pending = () => loading.val || reloadPending.val || Boolean(error.val);
+    const activeId = van.state(TABS[0].id);
+    const picturesOf = tabPictures(activeId);
     const load = () => run(() => loadParts(parts));
     // A part's reload after a bulk write that landed in part waits for the writes still queued (#470).
-    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload }));
+    for (const tab of TABS)
+        parts.set(tab.id, tab.part({ pending, reload, pictures: (opts) => picturesOf(tab.id, opts) }));
 
     load();
 
@@ -352,6 +367,7 @@ const SneakingTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Sneaking",
+                activeId,
                 page: "w6.sneaking",
                 busy,
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: parts.get(tab.id).content })),

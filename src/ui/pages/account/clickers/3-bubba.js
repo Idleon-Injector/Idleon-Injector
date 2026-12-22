@@ -35,6 +35,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
@@ -63,6 +64,15 @@ const bubbaLine = (text) => {
     return bonusText(first).replace(/\s%(?=\s)/g, "");
 };
 const words = (name) => String(name).replace(/_/g, " ");
+
+// What a line shows of itself, from its value now: a smoked meat, the gift in a slot, the side a die fell on.
+const giftPicture = (value) => (value > 0 ? `Gift${value - 1}` : "");
+const diePicture = (value) => (value > 0 ? `Dice${value}` : "");
+const PICTURES = {
+    meat: Array.from({ length: 5 }, (_, i) => `Smokedmeat${i}`),
+    gifts: Array.from({ length: 6 }, (_, i) => giftPicture(i + 1)),
+    dice: Array.from({ length: 20 }, (_, i) => diePicture(i + 1)),
+};
 
 /** The page's numbers and picks, by tab and group, from the game's lists. */
 const createBubbaParts = (upgrades, traits, gifts, smokeBonuses) => {
@@ -112,9 +122,13 @@ const createBubbaParts = (upgrades, traits, gifts, smokeBonuses) => {
                 title: "Smoked Meat",
                 fields: [
                     ...smokeBonuses.map((bonus, index) =>
-                        field(5, index, `Smoked Meat ${index + 1}`, { formatted: true, note: `+${bonus}% per meat` })
+                        field(5, index, `Smoked Meat ${index + 1}`, {
+                            formatted: true,
+                            note: `+${bonus}% per meat`,
+                            picture: () => PICTURES.meat[index],
+                        })
                     ),
-                    field(0, 14, "Smoker age in seconds", { formatted: true, float: true }),
+                    field(0, 14, "Smoker age in seconds", { formatted: true, float: true, picture: () => "" }),
                 ],
             },
             {
@@ -141,12 +155,21 @@ const createBubbaParts = (upgrades, traits, gifts, smokeBonuses) => {
             {
                 title: "Gifts",
                 picks: [2, 3].map((index) =>
-                    field(0, index, `Gift slot ${index - 1}`, { choices: choices(gifts), gift: true })
+                    field(0, index, `Gift slot ${index - 1}`, {
+                        choices: choices(gifts),
+                        gift: true,
+                        picture: giftPicture,
+                    })
                 ),
             },
         ],
         dice: [
-            { title: "Dice", fields: Array.from({ length: 8 }, (_, i) => field(4, i, `Die ${i + 1}`, { max: 20 })) },
+            {
+                title: "Dice",
+                fields: Array.from({ length: 8 }, (_, i) =>
+                    field(4, i, `Die ${i + 1}`, { max: 20, picture: diePicture })
+                ),
+            },
         ],
     };
 };
@@ -188,6 +211,11 @@ const BubbaTab = () => {
     const setAllColumn = van.state("level");
     const noFreeLevels = new WeakSet();
     const activeTab = van.state(TABS[0].id);
+    const picturesOf = tabPictures(activeTab);
+    const pictures = Object.fromEntries(Object.keys(PICTURES).map((id) => [id, picturesOf(id, { kind: "bubba" })]));
+    const pictureOf = (tabId, field, valueState) =>
+        field.picture ? pictures[tabId].of(() => field.picture(Number(valueState.val))) : null;
+    const pictureClass = (tabId, field) => (field.picture ? pictures[tabId].rowClass() : "");
 
     // The tab's lines Max all fills (the ones with a max the top bar's search shows), and its rows' count.
     const capped = new Map(TABS.map((tab) => [tab.id, []]));
@@ -215,7 +243,8 @@ const BubbaTab = () => {
                     await writeVerified(field.path, value);
                     return value;
                 }),
-            renderInfo: () => RowTitles({ name: field.name, note: field.note }),
+            renderInfo: () => [pictureOf(tabId, field, valueState), RowTitles({ name: field.name, note: field.note })],
+            rowClass: () => pictureClass(tabId, field),
             cap: Number.isFinite(field.max) ? field.max : null,
             inputMode: field.float ? "float" : "int",
             inputProps: field.formatted ? { formatter: largeFormatter, parser: largeParser } : {},
@@ -261,19 +290,25 @@ const BubbaTab = () => {
             look: "row",
             label: picked,
             opener: RowTitles({ bonus: picked, name: field.name }),
-            options: () => field.choices,
+            options: () =>
+                field.picture
+                    ? field.choices.map((choice) => ({
+                          ...choice,
+                          art: () => pictures[tabId].of(field.picture(Number(choice.id))),
+                      }))
+                    : field.choices,
             picked: () => String(valueState.val),
             onPick: (id) => {
                 draft = Number(id);
                 void write.save();
             },
             disabled: () => loading.val || Boolean(error.val),
-            panelClass: "row-detail",
+            panelClass: field.picture ? "row-detail pick-in-place--pictures" : "row-detail",
         });
         const row = AccountRow({
-            rowClass: () => saveStateClass(write.status.val, write.undo),
+            rowClass: () => `${saveStateClass(write.status.val, write.undo)} ${pictureClass(tabId, field)}`,
             // No write.handlers: only a pick saves. Leaving the row would save the last pick, or none, again.
-            info: pick.opener,
+            info: [pictureOf(tabId, field, valueState), pick.opener],
             controls: SaveState(write),
         });
         row.append(pick.panel);
@@ -368,6 +403,7 @@ const BubbaTab = () => {
                     throw new Error("Bubba's save holds a value that isn't a number. Refresh.");
                 stateOf(path).val = value;
             }
+            await Promise.all(Object.entries(PICTURES).map(([id, names]) => pictures[id].load(names)));
             const signature = JSON.stringify(parts);
             for (const tab of TABS)
                 reconcilers.get(tab.id)(signature, () => {

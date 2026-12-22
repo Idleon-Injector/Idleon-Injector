@@ -33,6 +33,7 @@ import {
     createStaticRowReconciler,
     normalCase,
     oneAtATime,
+    resolveValue,
     useWriteStatus,
     writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
@@ -43,6 +44,7 @@ import { PickInPlace } from "../../../components/views/account/components/PickIn
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 
 const { div } = van.tags;
@@ -106,6 +108,8 @@ const AttireRackPage = () => {
     // Busy while an outfit choice saves, so assistive technology hears the list is updating.
     const cards = div({ class: "account-page-pane", "aria-busy": () => choiceSaving() });
     const rows = div({ class: "account-page-pane" });
+    const pictures = rowPictures({ kind: "item", size: 38 });
+    const pictureOf = (item) => pictures.of(() => (resolveValue(item) === NO_ATTIRE ? "" : resolveValue(item)));
     const reconcileCards = createStaticRowReconciler(cards);
     const reconcileRows = createStaticRowReconciler(rows);
 
@@ -215,11 +219,14 @@ const AttireRackPage = () => {
     // play wears it, and a switch that gives its bonus as if worn.
     const renderOutfit = (outfit) =>
         AccountRow({
-            rowClass: "attire-outfit-row",
-            info: RowTitles({
-                bonus: [statLine(outfit), ...outfit.bonuses.map(bonusLine)].filter(Boolean).join(" · "),
-                name: outfit.name,
-            }),
+            rowClass: () => `attire-outfit-row ${pictures.rowClass()}`,
+            info: [
+                pictureOf(outfit.id),
+                RowTitles({
+                    bonus: [statLine(outfit), ...outfit.bonuses.map(bonusLine)].filter(Boolean).join(" · "),
+                    name: outfit.name,
+                }),
+            ],
             badge: () => (wornNow() === outfit.id ? "Worn" : ""),
             controls: StateSwitch({
                 checked: () => isChosen(outfit.id),
@@ -285,10 +292,11 @@ const AttireRackPage = () => {
     // Two row saves can read at once: a read that answers after a newer one was shown is older, so it isn't shown.
     let statusReads = 0;
     let shownRead = 0;
-    const readStatus = async () => {
+    const readStatus = async (beforeShown = null) => {
         const mine = ++statusReads;
         const status = await readComputed("attire", "status");
         if (!status || !Array.isArray(status.outfits)) throw new Error("The game didn't send its outfits");
+        await beforeShown?.(status);
         if (mine > shownRead) {
             shownRead = mine;
             show(status);
@@ -383,6 +391,7 @@ const AttireRackPage = () => {
         { id: NO_ATTIRE, label: "No attire" },
         ...outfits.val.map((outfit) => ({ id: outfit.id, label: outfit.name })),
     ];
+    const withPictures = (choices) => choices.map((choice) => ({ ...choice, art: () => pictureOf(choice.id) }));
     // Attire the outfit list doesn't know (EquipmentGown0, say) is an unlisted outfit, and can't be picked again.
     const attireName = (item) =>
         item === NO_ATTIRE
@@ -412,7 +421,7 @@ const AttireRackPage = () => {
                         .filter(Boolean)
                         .join(" · "),
             }),
-            options: attireChoices,
+            options: () => withPictures(attireChoices()),
             picked: () => state.draft.val,
             onPick: (id) => {
                 state.draft.val = id;
@@ -420,12 +429,12 @@ const AttireRackPage = () => {
             },
             search: true,
             disabled: () => loading.val || !changeable(state.character.val),
-            panelClass: "row-detail",
+            panelClass: "row-detail pick-in-place--pictures",
         });
         const row = AccountRow({
-            rowClass: () => saveStateClass(state.write.status.val, state.write.undo),
+            rowClass: () => `${saveStateClass(state.write.status.val, state.write.undo)} ${pictures.rowClass()}`,
             rowProps: { ...state.write.handlers, "data-change-label": `${name} attire` },
-            info: pick.opener,
+            info: [pictureOf(state.draft), pick.opener],
             badge: () => (state.character.val.active ? "In play" : ""),
             controls: SaveState(state.write),
         });
@@ -542,7 +551,12 @@ const AttireRackPage = () => {
     // Refresh also runs the stat update the character in play still owes (Refresh is where a player tries again).
     const load = () =>
         runLoad(async () => {
-            const { current: inPlay } = await readStatus();
+            const { current: inPlay } = await readStatus(({ outfits, characters }) =>
+                pictures.load([
+                    ...outfits.map(({ id }) => id),
+                    ...characters.map(({ item }) => item).filter((item) => item !== NO_ATTIRE),
+                ])
+            );
             if (owed.has(inPlay)) await updateStats(inPlay).catch(() => {});
             await readChoice();
         });

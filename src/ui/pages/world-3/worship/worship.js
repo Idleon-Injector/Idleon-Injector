@@ -7,6 +7,7 @@
  *   gga.PlayerStuff[0]                               - active character live current worship charge
  *   readCharacterInPlay()                            - active character name; rejects at character select
  *   gga.TotemInfo[0][trialIndex]                     - max wave achieved for worship trialIndex
+ *   Soul<trialIndex + 1>                             - the soul the totem gives, the game's picture on its panel
  *
  * Important write rule:
  *   If the character in play equals the target character name, write to
@@ -23,6 +24,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -33,7 +35,7 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+const { div, span } = van.tags;
 
 const WORSHIP_TOTEM_NAMES = [
     "Goblin Gorefest",
@@ -64,14 +66,17 @@ const WorshipChargeRow = ({ playerName, chargeState, activeCharacterNameRef, wri
     });
 };
 
-const WorshipWaveRow = ({ index, name, waveState, writeWave }) =>
+const soulOf = (index) => `Soul${index + 1}`;
+
+const WorshipWaveRow = ({ index, name, waveState, writeWave, pictures }) =>
     ClampedLevelRow({
         valueState: waveState,
         max: Infinity,
         integerMode: "round",
         invalidFallback: 0,
         write: async (nextWave) => writeWave(index, nextWave),
-        name,
+        renderInfo: () => [pictures.of(soulOf(index)), span({ class: "account-row__name" }, name)],
+        rowClass: pictures.rowClass,
     });
 
 const WorshipTab = () => {
@@ -114,6 +119,7 @@ const WorshipTab = () => {
             )
         );
 
+    const pictures = rowPictures({ kind: "item" });
     const waveRowsNode = div(
         ...WORSHIP_TOTEM_NAMES.map((name, index) =>
             WorshipWaveRow({
@@ -121,6 +127,7 @@ const WorshipTab = () => {
                 name,
                 waveState: getWaveState(index),
                 writeWave,
+                pictures,
             })
         )
     );
@@ -139,6 +146,7 @@ const WorshipTab = () => {
                 readCharacterInPlay(),
                 gga("PlayerStuff[0]"),
                 gga("TotemInfo[0]"),
+                pictures.load(WORSHIP_TOTEM_NAMES.map((_, index) => soulOf(index))),
             ]);
 
             const nextActiveCharacterName = activeCharacterName;

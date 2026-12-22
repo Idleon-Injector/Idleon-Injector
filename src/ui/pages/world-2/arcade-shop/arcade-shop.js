@@ -29,6 +29,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -49,11 +50,11 @@ import {
 const { div, span } = van.tags;
 const ARCADE_LEVEL_MAX = 102;
 const BALL_FIELDS = [
-    { id: "normal", label: "Normal balls", optionIndex: 74 },
-    { id: "golden", label: "Golden balls", optionIndex: 75 },
-    { id: "cosmic", label: "Cosmic balls", optionIndex: 324 },
-    { id: "omega", label: "Omega balls", optionIndex: 625 },
-    { id: "omegaDropped", label: "Omega balls dropped", optionIndex: 626 },
+    { id: "normal", label: "Normal balls", optionIndex: 74, picture: "normal" },
+    { id: "golden", label: "Golden balls", optionIndex: 75, picture: "gold" },
+    { id: "cosmic", label: "Cosmic balls", optionIndex: 324, picture: "cosmic" },
+    { id: "omega", label: "Omega balls", optionIndex: 625, picture: "omega" },
+    { id: "omegaDropped", label: "Omega balls dropped", optionIndex: 626, picture: "omega" },
 ];
 // The levels "All to" sets: 0, the top normal level, then cosmic and omega.
 const ALL_TO = [
@@ -63,15 +64,20 @@ const ALL_TO = [
     { level: 102, label: "Omega", aim: "Omega" },
 ];
 
-const ArcadeRow = ({ entry }) =>
+// An upgrade's picture, by its number. The game's places for later upgrades ("Who knows") have an empty one.
+const upgradePicture = ({ index, name }) => (/who knows/i.test(name) ? "" : String(index));
+
+const ArcadeRow = ({ entry, pictures }) =>
     ClampedLevelRow({
         valueState: entry.levelState,
         writePath: `ArcadeUpg[${entry.index}]`,
         max: ARCADE_LEVEL_MAX,
         renderInfo: () => [
             span({ class: "account-row__index" }, `#${entry.index}`),
+            pictures.of(upgradePicture(entry)),
             span({ class: "account-row__name" }, entry.name),
         ],
+        rowClass: pictures.rowClass,
         // Level 101 is cosmic and 102 omega: the plain state word before the field.
         renderBadge: () => {
             const level = Number(entry.levelState.val ?? 0);
@@ -79,7 +85,7 @@ const ArcadeRow = ({ entry }) =>
         },
     });
 
-const ArcadeBallRow = ({ field, valueState }) =>
+const ArcadeBallRow = ({ field, valueState, pictures }) =>
     EditableNumberRow({
         valueState,
         normalize: (rawValue) => resolveFormattedIntInput(rawValue, null, { min: 0 }),
@@ -88,7 +94,8 @@ const ArcadeBallRow = ({ field, valueState }) =>
             await writeVerified(path, nextValue);
             return nextValue;
         },
-        renderInfo: () => span({ class: "account-row__name" }, field.label),
+        renderInfo: () => [pictures.of(field.picture), span({ class: "account-row__name" }, field.label)],
+        rowClass: pictures.rowClass,
         adjustInput: (rawValue, delta, currentValue) =>
             adjustFormattedIntInput(rawValue, delta, currentValue ?? 0, { min: 0 }),
         inputProps: {
@@ -107,6 +114,8 @@ const ArcadeTab = () => {
     const upgradeEntries = van.state([]);
     const upgradeList = div({ class: "account-page-pane" });
     const reconcileUpgrades = createStaticRowReconciler(upgradeList);
+    const ballPictures = rowPictures({ kind: "arcade-ball", box: 48, size: 28 });
+    const pictures = rowPictures({ kind: "arcade" });
 
     const load = async () =>
         run(async () => {
@@ -130,6 +139,11 @@ const ArcadeTab = () => {
                 ballStates.get(field.id).val = Number(rawOptions?.[String(field.optionIndex)] ?? 0);
             });
 
+            await Promise.all([
+                ballPictures.load(BALL_FIELDS.map((field) => field.picture)),
+                pictures.load(parsed.map(upgradePicture).filter(Boolean)),
+            ]);
+
             const existing = upgradeEntries.val;
             const sameShape =
                 existing.length === parsed.length &&
@@ -144,7 +158,7 @@ const ArcadeTab = () => {
                 levelState: van.state(item.level),
             }));
             reconcileUpgrades(entries.map((entry) => `${entry.index}:${entry.name}`).join("|"), () =>
-                entries.map((entry) => (entry.row = ArcadeRow({ entry })))
+                entries.map((entry) => (entry.row = ArcadeRow({ entry, pictures })))
             );
             upgradeEntries.val = entries;
         });
@@ -219,7 +233,7 @@ const ArcadeTab = () => {
                     AccountSection({
                         title: "Balls",
                         body: BALL_FIELDS.map((field) =>
-                            ArcadeBallRow({ field, valueState: ballStates.get(field.id) })
+                            ArcadeBallRow({ field, valueState: ballStates.get(field.id), pictures: ballPictures })
                         ),
                     }),
                     AccountSection({ title: "Upgrades", body: upgradeList }),

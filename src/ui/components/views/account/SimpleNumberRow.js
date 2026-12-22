@@ -41,8 +41,9 @@ export const SimpleNumberRow = ({ entry, valueState, renderExtraActions = null }
             return saved;
         },
         renderInfo: () => {
+            const leading = toNodes(typeof entry.leading === "function" ? entry.leading() : entry.leading);
             // A row with a bonus brings its own title (RowTitles: the bonus, the name under it).
-            if (entry.info) return entry.info;
+            if (entry.info) return [...leading, ...toNodes(entry.info)];
             const indexLabel =
                 entry.indexLabel ?? (entry.index === null || entry.index === undefined ? null : `#${entry.index}`);
             const info = [];
@@ -53,7 +54,7 @@ export const SimpleNumberRow = ({ entry, valueState, renderExtraActions = null }
             );
 
             if (entry.showIndex !== false && indexLabel) info.push(span({ class: "account-row__index" }, indexLabel));
-            info.push(...toNodes(typeof entry.leading === "function" ? entry.leading() : entry.leading));
+            info.push(...leading);
             info.push(nameGroup);
             return info;
         },

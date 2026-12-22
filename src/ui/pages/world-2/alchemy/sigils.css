@@ -20,6 +20,36 @@
     color: var(--c-ui-green);
 }
 
+/* A sigil in its tier's colour, as the game turns its blue one (createHueFilter 202, 150, 80 and 260, game 146). */
+.sigil-row--1 .game-picture__art {
+    filter: hue-rotate(202deg);
+}
+
+.sigil-row--2 .game-picture__art {
+    filter: hue-rotate(150deg);
+}
+
+.sigil-row--3 .game-picture__art {
+    filter: hue-rotate(80deg);
+}
+
+.sigil-row--4 .game-picture__art {
+    filter: hue-rotate(260deg);
+}
+
+/* One column: beside a name and its picture, six tiers need a row this wide. */
+.sigils-tab {
+    --page-measure: 66rem;
+}
+
+/* A row keeps the room its six tiers take once it's pointed at, so its name never wraps again and no row grows under the
+   pointer. */
+@media (min-width: 1100px) and (hover: hover) {
+    .viewport .sigils-tab .tabbed-list__body .account-row {
+        grid-template-columns: minmax(0, 1fr) 29.125rem;
+    }
+}
+
 /* Six tiers in one shape: each step as wide as its word. */
 .viewport .sigil-tiers .step-picker__step {
     flex: 1 1 auto;
@@ -27,11 +57,11 @@
 }
 
 /*
- * On a phone and in the narrow overlay the six tiers fold into one shape of two lines, three to a line: each row's
- * picker and the list's tier tool (without its "Tier for all" label) alike. A row's fold always shows, with a mouse
- * too, so nothing under the pointer grows and moves the rows below.
+ * On a touch screen and up to 1099px (the narrow overlay too) the six tiers fold into one shape of two lines, three to a
+ * line: each row's picker and the list's tier tool (without its "Tier for all" label) alike. A row's fold always shows,
+ * with a mouse too, so nothing under the pointer grows and moves the rows below.
  */
-@media (max-width: 760px) {
+@media (max-width: 1099px), (hover: none) {
     .viewport .sigils-tab .account-row {
         position: relative;
         grid-template-columns: minmax(0, 1fr);

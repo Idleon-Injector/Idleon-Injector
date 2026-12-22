@@ -1,7 +1,7 @@
 /** World 2: alchemy (bubbles, liquids, pay 2 win, vials, sigils), arcade, post office, killroy, weekly bosses, kangaroo. */
 import { fakeName, h, level, list } from "./helpers.mjs";
 import { MONSTERS } from "./shared.mjs";
-import { ARCADE, POST_OFFICE_BOXES, SIGILS, VIALS, WEEKLY_SKINS } from "./world-2-game.mjs";
+import { ARCADE, POST_OFFICE_BOXES, SIGILS, VIAL_ITEMS, VIALS, WEEKLY_SKINS } from "./world-2-game.mjs";
 
 // Bubbles stay invented: the Bubbles › Automation tab's tests are written against these (that tab gets its own pass).
 const BUBBLES = 30;
@@ -117,6 +117,7 @@ export default () => ({
                     ),
                     VIALS,
                 ],
+                AlchemyVialItems: VIAL_ITEMS,
                 SigilDesc: SIGILS,
                 ArcadeShopInfo: ARCADE,
                 PostOffUpgradeInfo: POST_OFFICE_BOXES,
