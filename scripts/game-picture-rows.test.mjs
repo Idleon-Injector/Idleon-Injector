@@ -2,6 +2,8 @@
 // in the repo or its tests.
 // The game's pictures on Stamps, Library, Royal Armory and Worlds 3, 4 and 6 (GamePicture), on the fake game with
 // stand-in pictures: no game picture is ever in the repo or its tests.
+// The game's pictures on Stamps, Library, Royal Armory and Worlds 1, 2 and 4 (GamePicture), on the fake game with stand-in pictures: no
+// game picture is ever in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -14,6 +16,7 @@ const { router, game } = await createFakeApi();
 await loadUi(router);
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 const { art } = await importRepo("src/ui/services/gamePictures.js");
+const { CUTOUTS } = await importRepo("src/ui/components/views/account/components/arcadeCutouts.js");
 
 const text = (node) =>
     typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
@@ -89,6 +92,7 @@ const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => 
             getImageData: (x, y, w, h) => ({
                 data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing.split(":")[1]) ? 0 : 255),
             }),
+            putImageData: () => {},
             clearRect: () => {},
         });
         node.toDataURL = () => `painted:${node.thing}`;
@@ -170,7 +174,14 @@ const TABS = [
     [SUMMONING, "Upgrades", "summon-upgrade"],
     [SUMMONING, "Essence", "essence"],
     ["src/ui/pages/world-6/beanstalk/beanstalk.js", undefined, "item"],
+    ["src/ui/pages/world-1/statues/statues.js", undefined, "statue"],
+    ["src/ui/pages/world-2/alchemy/3-vials.js", undefined, "item"],
+    ["src/ui/pages/world-2/alchemy/4-sigils.js", undefined, "sigil"],
+    ["src/ui/pages/world-2/post-office/post-office.js", undefined, "post-box"],
+    ["src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", undefined, "main-bar"],
 ];
+// Rows of steps or a switch: their save mark never stands over the words, so they need no room for it.
+const OWN_MARK = ["statues.js", "4-sigils.js", "weekly-bosses.js"];
 
 for (const [file, tab, kind] of TABS) {
     const page = `${file.split("/").pop()}${tab ? ` ${tab}` : ""}`;
@@ -195,7 +206,8 @@ for (const [file, tab, kind] of TABS) {
         assert.equal(rows.filter(shows).length, rows.length, "each row has its box from the start");
         // A row of one value makes room for its save mark on a phone (account.css); a node's table row has its own.
         const has = (row, name) => String(value(row.attributes.class)).split(" ").includes(name);
-        assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
+        if (!OWN_MARK.some((name) => file.endsWith(name)))
+            assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
         await until(() => rows.every((row) => drawn(row).startsWith(`painted:${kind}:`)), "every picture");
         assert.ok(asked.every((batch) => batch.length - 1 <= 40));
         const names = asked.flatMap(([of, ...batch]) => batch.map((name) => `${of}:${name}`));
@@ -554,4 +566,204 @@ test("Battles: without pictures from the game no opponent has a box", async () =
     await until(() => byClass(root, "account-row").length > 100, "the rows");
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(byClass(root, "monster-picture").length, 0);
+});
+
+const W1 = "src/ui/pages/world-1";
+const W2 = "src/ui/pages/world-2";
+
+test("Statues: the picture is the statue in its tier, and follows a picked tier", async () => {
+    const was = [...game.gga.StatueG];
+    try {
+        game.gga.StatueG.splice(0, 4, 0, 1, 2, 3);
+        const asked = askGame({});
+        const root = await open(`${W1}/statues/statues.js`);
+        await until(() => drawn(rowsOf(root)[3]).startsWith("painted:"), "the fourth statue");
+        assert.deepEqual(
+            rowsOf(root).slice(0, 4).map(drawn),
+            ["1", "G2", "O3", "Z4"].map((name) => `painted:statue:${name}`)
+        );
+        // Its other tiers come after, so a pick shows at once.
+        await until(() => asked.flatMap(([, ...names]) => names).includes("Z1"), "the other tiers");
+        click(button(rowsOf(root)[0], "Zenith"));
+        await until(() => drawn(rowsOf(root)[0]) === "painted:statue:Z1", "the picked tier");
+    } finally {
+        game.gga.StatueG.splice(0, was.length, ...was);
+    }
+});
+
+test("Ore Munchers: a tab asks for its own ores and muncher once it opens", async () => {
+    const asked = askGame({});
+    const root = await open(`${W1}/ore-munchers/ore-munchers.js`);
+    const ores = () => asked.filter(([kind]) => kind === "item").map(([, ...names]) => names);
+    await until(() => ores().length > 0, "Sparkie's ores");
+    assert.deepEqual(ores(), [["Ore1", "Ore2"]]);
+    click(button(root, "Lunarite"));
+    await until(() => ores().length > 1, "Lunarite's ores");
+    assert.deepEqual(ores()[1], ["Ore3", "Ore4"]);
+});
+
+test("Resource Fund: a row shows the resource its upgrade costs, the open tab's only", async () => {
+    const asked = askGame({});
+    const root = await open(`${W1}/resource-fund/resource-fund.js`);
+    const [mining, , , , classes] = game.gga.CustomLists.h.ResourceFund.map((rows) =>
+        rows.map((row) => String(row[1]))
+    );
+    const drawnNow = () => rowsOf(root).map((row) => drawn(row).split(":")[2]);
+    await until(() => drawnNow()[mining.length - 1], "the mining upgrades");
+    assert.deepEqual(drawnNow().slice(0, mining.length), mining);
+    const names = () => asked.filter(([kind]) => kind === "item").flatMap(([, ...batch]) => batch);
+    assert.ok(names().every((name) => mining.includes(name)));
+    click(button(root, "Class"));
+    await until(() => drawnNow().every(Boolean), "the class upgrades");
+    assert.deepEqual(drawnNow(), [...mining, ...classes]);
+});
+
+test("Bubbles and the Resource Fund without pictures from the game: no row shows a box", async () => {
+    for (const file of [`${W2}/alchemy/1-bubbles.js`, `${W1}/resource-fund/resource-fund.js`]) {
+        askGame({ pictures: false });
+        const root = await open(file);
+        assert.equal(rowsOf(root).filter(shows).length, 0);
+        assert.equal(byClass(root, "account-row--picture").length, 0);
+    }
+});
+
+test("Bubbles: only the open cauldron's are asked; the others when their tab opens", async () => {
+    const asked = askGame({});
+    const root = await open(`${W2}/alchemy/1-bubbles.js`);
+    const letters = () =>
+        new Set(asked.filter(([k]) => k === "bubble").flatMap(([, ...names]) => names.map((n) => n[0])));
+    await until(() => letters().has("O"), "the orange bubbles");
+    assert.deepEqual([...letters()], ["O"]);
+    click(button(root, "Purple"));
+    await until(() => letters().has("P"), "the purple bubbles");
+    assert.deepEqual([...letters()], ["O", "P"]);
+});
+
+test("Vials: a vial shows the item it's made of", async () => {
+    askGame({});
+    const root = await open(`${W2}/alchemy/3-vials.js`);
+    await until(() => drawn(rowNamed(root, "Copper Corona")).startsWith("painted:"), "the vials");
+    assert.equal(drawn(rowNamed(root, "Copper Corona")), "painted:item:Copper");
+    assert.equal(drawn(rowNamed(root, "Sippy Splinters")), "painted:item:OakTree");
+});
+
+test("Sigils: a row says its tier, for the game's colour of it", async () => {
+    askGame({});
+    const root = await open(`${W2}/alchemy/4-sigils.js`);
+    const tiers = game.gga.CauldronP2W[4].filter((_, i) => i % 2);
+    assert.deepEqual(
+        rowsOf(root).map((row) => value(row.attributes.class).match(/sigil-row--(-?\d)/)[1]),
+        tiers.map(String)
+    );
+});
+
+test("Arcade: balls and upgrades show their own; the game's unused places keep the room, with nothing in it", async () => {
+    const asked = askGame({});
+    const root = await open(`${W2}/arcade-shop/arcade-shop.js`);
+    await until(() => drawn(rowNamed(root, "Omega balls dropped")).startsWith("painted:"), "the balls");
+    assert.equal(drawn(rowNamed(root, "Golden balls")), "painted:arcade-ball:gold");
+    assert.equal(drawn(rowNamed(root, "Omega balls dropped")), "painted:arcade-ball:omega");
+    const unused = rowNamed(root, "who knows") ?? rowNamed(root, "Who knows");
+    assert.ok(shows(unused) && drawn(unused).startsWith("data:image/gif"));
+    const names = asked.filter(([kind]) => kind === "arcade").flatMap(([, ...batch]) => batch);
+    assert.equal(names[0], "0");
+    const place = game.gga.CustomLists.h.ArcadeShopInfo.findIndex(([name]) => /who_knows/.test(name));
+    assert.ok(!names.includes(String(place)));
+});
+
+// Review of #619: with the pictures asked again on each Refresh, the rows kept the last character's levels meanwhile.
+test("Post Office: a box shows the game's level before its picture is in", async () => {
+    askGame({ pictures: false });
+    const root = await open("src/ui/pages/world-2/post-office/post-office.js");
+    const [box] = game.gga.PostOfficeInfo[3];
+    const level = box[0];
+    const field = () => elements(rowsOf(root)[0]).find((node) => node.nodeName === "input");
+    let release;
+    try {
+        const asked = askGame({ gate: new Promise((resolve) => (release = resolve)) });
+        box[0] = level - 7;
+        click(button(root, "Refresh"));
+        await until(() => String(value(field().attributes.value)) === String(level - 7), "the new level");
+        assert.equal(asked.length, 0, "the pictures are still on their way");
+        release();
+        await until(() => asked.length === 1 && rowsOf(root).every(shows), "the pictures");
+    } finally {
+        release?.();
+        box[0] = level;
+    }
+});
+
+test("Weekly Bosses: a skin shows a piece of its own bar", async () => {
+    askGame({});
+    const root = await open(`${W2}/weekly-bosses/weekly-bosses.js`);
+    await until(() => drawn(rowNamed(root, "Hardwood UI")).startsWith("painted:"), "the skins");
+    assert.equal(drawn(rowNamed(root, "Galaxy UI")), "painted:main-bar:a");
+    assert.equal(drawn(rowNamed(root, "Hardwood UI")), "painted:main-bar:b");
+});
+
+test("Cauldrons and Islands: only the tab with pictures asks for them, once it opens; the rest keeps its rows", async () => {
+    for (const [file, tab, kind, names, without] of [
+        [`${W2}/alchemy/2-cauldrons.js`, "Liquids", "liquid", ["1_x1", "2_x1", "3_x1", "4_x1"], "Draconic cauldrons"],
+        [`${W2}/islands/islands.js`, "Trash", "island", ["0_x1", "1_x1"], "Emporium Bonus Bribe"],
+    ]) {
+        const asked = askGame({});
+        const root = (await importRepo(file)).default.component();
+        await until(() => rowsOf(root).length > 0, "the rows");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert.ok(!asked.some(([k, ...rest]) => k === kind && rest.length > 1), `${tab} isn't open yet`);
+        assert.equal(byClass(root, "account-row--picture").length, 0);
+        click(button(root, tab));
+        await until(() => asked.some(([k]) => k === kind), "its pictures to be asked");
+        assert.deepEqual(asked.find(([k, ...rest]) => k === kind && rest.length > 1).slice(1), names);
+        await until(() => shows(rowNamed(root, without)), "the room of the row without one");
+        assert.ok(drawn(rowNamed(root, without)).startsWith("data:image/gif"));
+    }
+});
+
+test("Killroy: the mobs' room is there from the start, their pictures come with Best kills", async () => {
+    const asked = askGame({});
+    const root = (await importRepo(`${W2}/killroy/killroy.js`)).default.component();
+    const mobs = () => asked.filter(([kind]) => kind === "mob").flatMap(([, ...names]) => names);
+    await until(() => byClass(root, "monster-picture").length > 1, "the mobs' rows");
+    assert.equal(mobs().length, 1, "one mob tells whether the game hands them over");
+    click(button(root, "Best kills"));
+    const count = byClass(root, "monster-picture").length;
+    await until(() => mobs().length === count, "every mob");
+    assert.equal(new Set(mobs()).size, count, "none is asked twice");
+
+    askGame({ pictures: false });
+    art.clear();
+    const plain = (await importRepo(`${W2}/killroy/killroy.js`)).default.component();
+    await until(() => byClass(plain, "account-row").length > count, "the rows");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(byClass(plain, "monster-picture").length, 0);
+});
+
+// A 10x10 picture: `ground` with a 4x4 block of `thing` in the middle.
+const onGround = (ground, thing) =>
+    Uint8ClampedArray.from({ length: 400 }, (_, i) => {
+        const [x, y] = [Math.floor(i / 4) % 10, Math.floor(i / 40)];
+        return (x > 2 && x < 7 && y > 2 && y < 7 ? thing : ground)[i % 4];
+    });
+const seen = (pixels) => [...pixels].filter((_, i) => i % 4 === 3 && pixels[i] > 0).length;
+
+test("Arcade: an upgrade loses its slate tile and a ball its panel, the thing itself stays whole", () => {
+    const upgrade = onGround([67, 73, 86, 255], [200, 30, 30, 255]);
+    CUTOUTS.arcade(upgrade, 10, 10);
+    assert.equal(seen(upgrade), 16);
+    // Slate inside the thing that the ground doesn't reach by colour (its dark outline) stays, unless it's the tile's own.
+    const empty = onGround([67, 73, 86, 255], [67, 73, 86, 255]);
+    CUTOUTS.arcade(empty, 10, 10);
+    assert.equal(seen(empty), 0);
+    const nothing = new Uint8ClampedArray(400);
+    CUTOUTS.arcade(nothing, 10, 10);
+    assert.equal(seen(nothing), 0);
+
+    const ball = onGround([107, 115, 130, 255], [240, 180, 40, 255]);
+    CUTOUTS["arcade-ball"](ball, 10, 10);
+    assert.equal(seen(ball), 16);
+    // The normal ball stands on nothing, its dark rim at the picture's edge: all of it stays.
+    const plain = onGround([10, 10, 12, 255], [90, 90, 90, 255]);
+    CUTOUTS["arcade-ball"](plain, 10, 10);
+    assert.equal(seen(plain), 100);
 });

@@ -2,6 +2,7 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { art, artReady, loadArt, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { resolveValue } from "../accountShared.js";
+import { CUTOUTS } from "./arcadeCutouts.js";
 
 const { img, span } = van.tags;
 
@@ -104,7 +105,12 @@ const paint = (kind, name, size, most) => {
     cell.height = pic.height;
     const pen = cell.getContext("2d");
     pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
-    const pixels = pen.getImageData(0, 0, pic.width, pic.height).data;
+    const shot = pen.getImageData(0, 0, pic.width, pic.height);
+    const pixels = shot.data;
+    if (CUTOUTS[kind]) {
+        CUTOUTS[kind](pixels, pic.width, pic.height);
+        pen.putImageData(shot, 0, 0);
+    }
     let [left, top, right, bottom] = [pic.width, pic.height, -1, -1];
     for (let y = 0; y < pic.height; y++) {
         for (let x = 0; x < pic.width; x++) {

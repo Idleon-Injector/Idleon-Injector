@@ -17,6 +17,7 @@ import { gga, readCList } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
@@ -49,7 +50,7 @@ const SIGIL_COUNT = 24;
 
 const tierLabel = (value) => (SIGIL_TIERS.find((tier) => tier.value === Number(value)) ?? SIGIL_TIERS[0]).label;
 
-const SigilRow = ({ index, tierState, nameState, bonusState }) => {
+const SigilRow = ({ index, tierState, nameState, bonusState, pictures }) => {
     const pickedTier = van.state(tierState.val);
     const path = `CauldronP2W[4][${2 * index + 1}]`;
     // Picking a tier saves it. The pick is taken when it's made: the derive below shows the game's tier once an earlier
@@ -79,10 +80,12 @@ const SigilRow = ({ index, tierState, nameState, bonusState }) => {
     van.derive(() => (pickedTier.val = Number(tierState.val)));
 
     return AccountRow({
-        rowClass: () => saveStateClass(status.val, undo),
+        // The game shows a sigil in its tier's colour (sigils.css).
+        rowClass: () => `sigil-row--${tierState.val} ${saveStateClass(status.val, undo)}`,
         rowProps: handlers,
         info: [
             span({ class: "account-row__index" }, `#${index}`),
+            pictures.of(String(index)),
             RowTitles({ bonus: () => bonusState.val, name: () => nameState.val }),
         ],
         controls: [
@@ -107,6 +110,7 @@ const SigilTab = () => {
     const sigilName = Array.from({ length: SIGIL_COUNT }, (_, index) => van.state(`Sigil ${index}`));
     const sigilBonus = Array.from({ length: SIGIL_COUNT }, () => van.state(""));
     const bulk = useWriteStatus();
+    const pictures = rowPictures({ kind: "sigil", box: 44, size: 36 });
 
     const load = async () =>
         run(async () => {
@@ -126,10 +130,11 @@ const SigilTab = () => {
                 sigilName[index].val = sigils[index]?.name ?? `Sigil ${index}`;
                 sigilBonus[index].val = sigils[index]?.bonus ?? "";
             }
+            await pictures.load(sigilTier.map((_, index) => String(index)));
         });
 
     const rows = sigilTier.map((tierState, index) =>
-        SigilRow({ index, tierState, nameState: sigilName[index], bonusState: sigilBonus[index] })
+        SigilRow({ index, tierState, nameState: sigilName[index], bonusState: sigilBonus[index], pictures })
     );
     // The sigils the tools act on: every one, or the ones the top bar's search shows.
     const shownIndices = () => rows.map((_, index) => index).filter((index) => shownBySearch(rows[index]));

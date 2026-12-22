@@ -4,6 +4,7 @@
  * Vial definitions: cList.AlchemyDescription[4]
  *   entry[0] = internal name key (for example "COPPER_CORONA")
  *   entry[9] = the bonus in the game's words ("Monsters_drop_+{%_more_money.")
+ * The item each vial is made of, which the game draws in it: cList.AlchemyVialItems[i]
  *
  * Levels stored in: CauldronInfo[4]
  * Level range: 0-13 (integer)
@@ -20,6 +21,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { SetAllTool } from "../../../components/views/account/BulkActionBar.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -38,7 +40,7 @@ const { div, span } = van.tags;
 
 const MAX_VIAL_LEVEL = 13;
 
-const VialRow = ({ vial, levelState }) =>
+const VialRow = ({ vial, levelState, pictures }) =>
     ClampedLevelRow({
         valueState: levelState,
         writePath: `CauldronInfo[4][${vial.index}]`,
@@ -46,8 +48,10 @@ const VialRow = ({ vial, levelState }) =>
         integerMode: "round",
         renderInfo: () => [
             span({ class: "account-row__index" }, `#${vial.index}`),
+            pictures.of(vial.item),
             RowTitles({ bonus: vial.bonus, name: vial.name }),
         ],
+        rowClass: pictures.rowClass,
     });
 
 const VialTab = () => {
@@ -59,29 +63,40 @@ const VialTab = () => {
     const reconcileRows = createStaticRowReconciler(listNode);
     // Each vial's row, so the tools act only on the vials the top bar's search shows.
     const rowOf = new Map();
+    const pictures = rowPictures({ kind: "item" });
 
     const load = async () =>
         run(async () => {
-            const nextVialDefs = await readLevelDefinitions({
-                levelsPath: "CauldronInfo",
-                definitionsPath: "AlchemyDescription",
-                selectLevels: (_, levels) => levels[4],
-                selectDefinitions: (_, definitions) => definitions[4],
-                mapEntry: ({ definition, rawLevel, index }) => {
-                    const name = normalCase(definition[0] ?? "");
-                    if (name.toUpperCase() === "VIAL" || name === "") return null;
-                    return { name, bonus: bonusText(definition[9]), index, level: toNum(rawLevel) };
-                },
-            });
+            const [nextVialDefs, rawItems] = await Promise.all([
+                readLevelDefinitions({
+                    levelsPath: "CauldronInfo",
+                    definitionsPath: "AlchemyDescription",
+                    selectLevels: (_, levels) => levels[4],
+                    selectDefinitions: (_, definitions) => definitions[4],
+                    mapEntry: ({ definition, rawLevel, index }) => {
+                        const name = normalCase(definition[0] ?? "");
+                        if (name.toUpperCase() === "VIAL" || name === "") return null;
+                        return { name, bonus: bonusText(definition[9]), index, level: toNum(rawLevel) };
+                    },
+                }),
+                readCList("AlchemyVialItems").catch(() => []),
+            ]);
+            const items = toIndexedArray(rawItems ?? []);
 
             nextVialDefs.forEach((vial) => {
                 getLevelState(vial.index).val = vial.level;
             });
 
-            vialDefs.val = nextVialDefs.map(({ name, bonus, index }) => ({ name, bonus, index }));
-            reconcileRows(vialDefs.val.map((vial) => `${vial.index}:${vial.name}:${vial.bonus}`).join("|"), () =>
+            vialDefs.val = nextVialDefs.map(({ name, bonus, index }) => ({
+                name,
+                bonus,
+                index,
+                item: String(items[index] ?? ""),
+            }));
+            await pictures.load(vialDefs.val.map((vial) => vial.item).filter(Boolean));
+            reconcileRows(vialDefs.val.map((vial) => Object.values(vial).join(":")).join("|"), () =>
                 vialDefs.val.map((vial) => {
-                    const row = VialRow({ vial, levelState: getLevelState(vial.index) });
+                    const row = VialRow({ vial, levelState: getLevelState(vial.index), pictures });
                     rowOf.set(vial.index, row);
                     return row;
                 })

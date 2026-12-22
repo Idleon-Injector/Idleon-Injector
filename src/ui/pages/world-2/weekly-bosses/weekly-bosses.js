@@ -23,6 +23,7 @@ import { PickInPlace } from "../../../components/views/account/components/PickIn
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { captureGesture } from "../../../services/changeLog.js";
 import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
@@ -51,6 +52,9 @@ const WeeklyBossTab = () => {
     const playerList = div({ class: "account-page-pane" });
     const reconcileSkins = createStaticRowReconciler(skinList);
     const reconcilePlayers = createStaticRowReconciler(playerList);
+    // A skin is the main bar's own picture: a piece of it, by the skin's letter (key UI_a is UImain_a).
+    const pictures = rowPictures({ kind: "main-bar" });
+    const skinPicture = (entry) => entry.key.slice("UI_".length);
     let cachedCatalog = null;
     // The skins, kept as a state too, so the tray's line and tools follow a load.
     let entries = [];
@@ -395,12 +399,15 @@ const WeeklyBossTab = () => {
         return AccountRow({
             status: state.write.status,
             // The skin, and its price in the shop under it (the switch unlocks it without spending trophies).
-            info: span(
-                { class: "account-row__titles" },
-                span({ class: "account-row__bonus" }, entry.name),
-                span({ class: "account-row__name" }, `${entry.cost} trophies`),
-                entry.description ? span({ class: "account-row__name" }, entry.description) : null
-            ),
+            info: [
+                pictures.of(skinPicture(entry)),
+                span(
+                    { class: "account-row__titles" },
+                    span({ class: "account-row__bonus" }, entry.name),
+                    span({ class: "account-row__name" }, `${entry.cost} trophies`),
+                    entry.description ? span({ class: "account-row__name" }, entry.description) : null
+                ),
+            ],
             controls: StateSwitch({
                 checked: () => state.unlocked.val,
                 // Only an unlocked skin says so; the switch already shows the rest are locked.
@@ -479,6 +486,8 @@ const WeeklyBossTab = () => {
         busy.val = true;
         return runLoad(async () => {
             const snapshot = await readSnapshot({ reloadCatalog: true });
+            // Before the values show: the page is locked until the load ends, so they and the lock's end come together.
+            await pictures.load(snapshot.entries.map(skinPicture));
             entries = snapshot.entries;
             entriesRead.val++;
             players = snapshot.players;
