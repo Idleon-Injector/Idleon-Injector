@@ -3,27 +3,33 @@
  * Inputs, selects, textareas, control bar, and search
  */
 
-/* --- INPUTS & CONTROLS --- */
+/* --- FIELDS: a faint fill, no edge --- */
 input,
 select,
 textarea {
-    background: var(--c-panel-dim);
-    border: 1px solid var(--c-border);
-    color: var(--c-text-main);
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    outline: none;
-    transition: 0.2s;
     width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 11px;
+    outline: none;
+    background: var(--c-panel-dim);
+    color: var(--c-text-main);
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    transition: background-color var(--dur-hover) var(--ease-soft);
 }
 
+input:hover,
+select:hover,
+textarea:hover,
 input:focus,
 select:focus,
 textarea:focus {
-    border-color: var(--c-border-strong);
-    background: var(--c-panel-dark-dim);
+    background: var(--c-well-hover);
+}
+/* A list's options open in the system's own box, which needs a solid ground. */
+option {
+    background: var(--c-panel);
 }
 
 /* A field reached with Tab shows a ring; a clicked one doesn't (App.js sets data-keyboard). A number field rings its
@@ -31,20 +37,12 @@ textarea:focus {
 [data-keyboard] input:focus,
 [data-keyboard] select:focus,
 [data-keyboard] textarea:focus,
-[data-keyboard] .number-input-wrapper:focus-within,
-[data-keyboard] .viewport .tabbed-list__tools .number-input-wrapper:focus-within {
+[data-keyboard] .number-input-wrapper:focus-within {
     outline: 2px solid var(--c-accent);
     outline-offset: 2px;
 }
 [data-keyboard] .number-input-wrapper input:focus {
     outline: none;
-}
-
-.control-bar {
-    align-items: center;
-    padding: 15px;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-md);
 }
 
 /* Search Box Styling */
@@ -67,11 +65,5 @@ textarea:focus {
 }
 
 .search-wrapper input {
-    padding-left: 30px;
-    border-color: var(--c-control-border-strong);
-}
-
-.viewport .global-search-input {
-    border-color: transparent !important;
-    border-radius: 10px;
+    padding-left: 34px;
 }

@@ -77,18 +77,18 @@ const LIGHTS = {
  * Each place's picture: its kind and name in the game (the game side's getGamePictures) and the light it throws. What a
  * picture still needs: `box`, the part to show (left, top, right, bottom); `half`, drawn at half its size (the game has it
  * doubled); `whole`, only its largest connected part, without the sparks around it; `rim`, a thin light edge where black
- * would be lost on the dark page; `tall`, a little more room; `at`, where a portal's oval starts (all seven are the
+ * would be lost on the dark page; `tall`, a little more room; `oval`, where a portal's oval starts (all seven are the
  * same oval, so World 7's, which stands free, cuts the others out).
  * ponytail: the lights are measured once from the pictures; a changed game picture keeps its old light.
  */
 const PICTURES = {
-    "World 1": { town: "green", light: "#74c95a", at: [7, 11] },
-    "World 2": { town: "orange", light: "#e9ad4e", at: [5, 0] },
-    "World 3": { town: "blue", light: "#86c8f2", at: [4, 3] },
-    "World 4": { town: "purple", light: "#a877f5", at: [6, 0] },
-    "World 5": { town: "red", light: "#f2683c", at: [0, 1] },
-    "World 6": { town: "w6", light: "#3fcf9f", at: [8, 4] },
-    "World 7": { town: "w7", light: "#4a86f0", at: [6, 13] },
+    "World 1": { town: "green", light: "#74c95a", oval: [7, 11] },
+    "World 2": { town: "orange", light: "#e9ad4e", oval: [5, 0] },
+    "World 3": { town: "blue", light: "#86c8f2", oval: [4, 3] },
+    "World 4": { town: "purple", light: "#a877f5", oval: [6, 0] },
+    "World 5": { town: "red", light: "#f2683c", oval: [0, 1] },
+    "World 6": { town: "w6", light: "#3fcf9f", oval: [8, 4] },
+    "World 7": { town: "w7", light: "#4a86f0", oval: [6, 13] },
     Account: { page: "ClassIcons1", light: "#65bfc2" },
     Classes: { page: "ClassSwap", light: "#51bdd6" },
     "Stamps & Bribes": { page: "Pigbank", light: "#bd746a", half: true },
@@ -256,7 +256,7 @@ const cuts = new Map();
 const cutOut = (name) => {
     if (cuts.get(name)) return cuts.get(name);
     const { image, x: from, width, height } = artOf(name);
-    const { box, half, whole, rim, outline, draw, keep, at } = PICTURES[name];
+    const { box, half, whole, rim, outline, draw, keep, oval } = PICTURES[name];
     const room = rim ? 1 : 0;
     const [left, top, right, bottom] = box ?? [0, 0, width, height];
     const scale = half ? 0.5 : 1;
@@ -272,12 +272,12 @@ const cutOut = (name) => {
         const own = makeCanvas(width, height);
         own.getContext("2d").drawImage(image, -from, 0);
         draw(pen, own);
-    } else if (at) {
+    } else if (oval) {
         const free = cutPortal();
         if (!free) return null;
         canvas.width = free.width;
         canvas.height = free.height;
-        pen.drawImage(image, from + at[0], at[1], free.width, free.height, 0, 0, free.width, free.height);
+        pen.drawImage(image, from + oval[0], oval[1], free.width, free.height, 0, 0, free.width, free.height);
         pen.globalCompositeOperation = "destination-in";
         pen.drawImage(free, 0, 0);
     } else {
@@ -326,8 +326,8 @@ const scaleTo = (name, pixels) => {
     const cut = cutOut(name);
     if (!cut) return null;
     const { canvas, solid } = cut;
-    const { tall, at } = PICTURES[name];
-    const side = tall || at || canvas.width < canvas.height * 0.6 ? pixels * 1.15 : pixels;
+    const { tall, oval } = PICTURES[name];
+    const side = tall || oval || canvas.width < canvas.height * 0.6 ? pixels * 1.15 : pixels;
     let scale = Math.min(side / Math.max(canvas.width, canvas.height), Math.sqrt((0.66 * pixels * pixels) / solid));
     if (scale >= 1 && scale < 1.35) scale = 1;
     let source = canvas;
@@ -396,7 +396,7 @@ const ask = async () => {
     const names = [...wanted];
     wanted.clear();
     // A portal is cut with World 7's.
-    if (names.some((name) => PICTURES[name].at)) names.push("World 7");
+    if (names.some((name) => PICTURES[name].oval)) names.push("World 7");
     const some = await load([...new Set(names)]);
     asking = null;
     if (wanted.size) return (asking = ask());

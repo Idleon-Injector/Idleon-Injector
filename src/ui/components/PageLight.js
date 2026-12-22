@@ -22,6 +22,13 @@ export const PageLight = () => {
         land.style.setProperty("--land-fade", `${(share * 100).toFixed(1)}%`);
     };
 
+    // The words over a landscape are a shade lighter than elsewhere (menu.css).
+    const lie = (onLand) => {
+        light.hidden = onLand;
+        land.hidden = !onLand;
+        land.closest(".viewport")?.classList.toggle("has-land", onLand);
+    };
+
     let shown = "";
     const show = async ({ world, light: colour, listTop }) => {
         fade(listTop);
@@ -30,20 +37,20 @@ export const PageLight = () => {
         light.style.setProperty("--light", colour || lightOf(`World ${world}`) || lightOf("Home"));
         if (place && place === shown) return;
         shown = place;
-        light.hidden = Boolean(place);
-        if (!place) return (land.hidden = true);
+        if (!place) return lie(false);
+        land.hidden = true;
+        light.hidden = true;
         const bitmap = await landscape(world, wide);
         if (shown !== place) return;
         if (!bitmap) {
             // Asked again the next time the page is framed.
             shown = "";
-            light.hidden = false;
-            return (land.hidden = true);
+            return lie(false);
         }
         land.width = bitmap.width;
         land.height = bitmap.height;
         land.getContext("2d").drawImage(bitmap, 0, 0);
-        land.hidden = false;
+        lie(true);
     };
     return { element: div({ class: "page-room" }, light, land), show };
 };

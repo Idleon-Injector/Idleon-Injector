@@ -10,32 +10,29 @@
 
 body {
     margin: 0;
-    background-color: var(--c-void);
+    background: var(--c-void);
     color: var(--c-text-main);
     font-family: var(--font-display);
     height: 100vh;
     overflow: hidden;
     line-height: 1.4;
-    background: var(--c-void);
+    -webkit-font-smoothing: antialiased;
 }
 
 /* --- SCROLLBARS --- */
 ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
 }
-
 ::-webkit-scrollbar-track {
-    background: var(--c-void);
+    background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
     background: var(--c-scrollbar-thumb);
-    border-radius: 3px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--c-accent);
+    background: rgba(255, 255, 255, 0.3);
 }
 
 /* Lumi (2026-11-22): a mouse click never leaves an outline; keyboard focus (Tab) still shows one. The Steam client's
@@ -45,6 +42,6 @@ body {
 }
 
 ::selection {
-    background: rgba(176, 167, 255, 0.35);
-    color: #ffffff;
+    background: rgba(185, 175, 255, 0.32);
+    color: var(--c-white);
 }

@@ -1,66 +1,114 @@
 /**
- * Menu frame
- * Sidebar groups (worlds and areas), the menu search above every view, Home, and the narrow overlay.
+ * What stands over every page: the room its light or landscape fills, the search with its results, Home's lists, and
+ * the line that stands in for the sidebar's list in a narrow window. The sidebar itself is sidebar.css.
  */
 
-/* --- SIDEBAR GROUPS --- */
-.menu-nav {
-    flex: 0 1 auto;
-    min-height: 0;
-    gap: 2px;
-    margin: 0 -4px;
-    padding: 0 4px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--c-border) transparent;
+/* --- THE ROOM --- */
+.page-room {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+/* The page's light: its own colour, weak, from the top left. The grain is under two shades strong: it mixes the few dark
+   steps, so no rings show. */
+.page-light {
+    --light-shape: radial-gradient(
+        90% 100% at 24% 0%,
+        rgba(0, 0, 0, 0.17),
+        rgba(0, 0, 0, 0.06) 45%,
+        rgba(0, 0, 0, 0) 78%
+    );
+    position: absolute;
+    inset: 0;
+    background-color: var(--light, transparent);
+    -webkit-mask-image: url("../assets/grain.png"), var(--light-shape);
+    mask-image: url("../assets/grain.png"), var(--light-shape);
+    -webkit-mask-size:
+        256px 256px,
+        100% min(560px, 80vh);
+    mask-size:
+        256px 256px,
+        100% min(560px, 80vh);
+    -webkit-mask-repeat: repeat, no-repeat;
+    mask-repeat: repeat, no-repeat;
+    transition: background-color 0.6s var(--ease-soft);
+}
+/* World 1 to 7: the world's own landscape in the evening (landscapeWorker.js), gone where the list starts. It keeps its
+   size, so a narrower page sees less of it. */
+.page-land {
+    --land-fade-shape: linear-gradient(
+        #000 38%,
+        rgba(0, 0, 0, 0.972) 43.2%,
+        rgba(0, 0, 0, 0.896) 48.4%,
+        rgba(0, 0, 0, 0.784) 53.6%,
+        rgba(0, 0, 0, 0.648) 58.8%,
+        rgba(0, 0, 0, 0.5) 64%,
+        rgba(0, 0, 0, 0.352) 69.2%,
+        rgba(0, 0, 0, 0.216) 74.4%,
+        rgba(0, 0, 0, 0.104) 79.6%,
+        rgba(0, 0, 0, 0.028) 84.8%,
+        rgba(0, 0, 0, 0) 90%
+    );
+    display: block;
+    height: 493px;
+    -webkit-mask: var(--land-fade-shape) 0 0 / 100% var(--land-fade, 100%) no-repeat;
+    mask: var(--land-fade-shape) 0 0 / 100% var(--land-fade, 100%) no-repeat;
+    animation: pageIn 0.4s var(--ease-soft);
+}
+.page-light[hidden],
+.page-land[hidden] {
+    display: none;
+}
+@media (min-width: 1921px) {
+    .page-land {
+        width: max(100%, 2308px);
+        object-fit: cover;
+        object-position: 0 0;
+    }
+}
+@media (max-width: 760px) {
+    .page-land {
+        height: 380px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .page-light {
+        transition: none;
+    }
+    .page-land {
+        animation: none;
+    }
+}
+/* Small grey words stand on hills here, so they are a shade lighter: 4.5:1 on the brightest of them. */
+.viewport.has-land {
+    --c-text-muted: #b8b8c1;
+    --c-text-faint: #9c9ca6;
+}
+/* The search and the page's buttons stand where the picture is brightest: dark ground behind them. */
+.viewport.has-land .page-bar .menu-search-input,
+.viewport.has-land .page-bar .btn-quiet {
+    background-color: rgba(10, 10, 12, 0.42);
+    background-image: linear-gradient(rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.075));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.viewport.has-land .page-bar .menu-search-input:hover,
+.viewport.has-land .page-bar .menu-search-input:focus,
+.viewport.has-land .page-bar .btn-quiet:hover:not(:disabled) {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.13));
+}
+.viewport.has-land .page-bar .menu-search-input:focus {
+    box-shadow: inset 0 0 0 1.5px var(--c-accent);
 }
 
-.menu-nav-btn {
-    flex-shrink: 0;
-    gap: 10px;
-    padding: 7px 12px;
-    font-size: 0.9rem;
-    white-space: nowrap;
+/* --- A PLACE'S PICTURE (PagePicture.js) --- */
+.page-picture {
+    display: contents;
 }
-
-.menu-nav-code {
-    display: inline-flex;
-    align-items: center;
-    min-width: 26px;
-    font-family: var(--font-mark);
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    color: var(--world-color, var(--c-text-faint));
-    justify-content: center;
-}
-
-.tab-button .menu-nav-code svg {
-    width: 18px;
-    height: 18px;
-    opacity: 1;
-    color: var(--c-text-faint);
-    transition: color 150ms var(--ease-soft);
-}
-
-.tab-button.active .menu-nav-code {
-    color: var(--world-color, var(--c-accent));
-}
-
-.menu-nav-sep {
-    flex-shrink: 0;
-    height: 1px;
-    margin: 8px 6px;
-    background: var(--c-border);
-}
-
-.sidebar-collapsed .menu-nav-btn {
-    padding: 8px 4px;
-}
-
-.sidebar-collapsed .menu-nav-code {
-    min-width: 0;
-    font-size: 0.9375rem;
+.page-picture canvas {
+    flex: none;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
 }
 
 /* --- MENU SEARCH (above every view) --- */
@@ -68,25 +116,53 @@
     position: relative;
     z-index: 1300;
     flex-shrink: 0;
-    padding: 0 30px;
+    padding: 0 var(--page-pad);
 }
 
 .menu-bar {
-    margin-bottom: 0;
+    position: relative;
 }
-
+.menu-bar .search-icon {
+    left: 16px;
+    color: var(--c-text-faint);
+}
+.menu-bar .search-icon svg {
+    width: 17px;
+    height: 17px;
+}
+/* The search: the one filled field of a page, on its title's line. */
+.menu-bar .menu-search-input {
+    height: 46px;
+    padding: 0 72px 0 44px;
+    border: 0;
+    border-radius: 14px;
+    background-color: rgba(255, 255, 255, 0.075);
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    transition: background-color var(--dur-hover) var(--ease-soft);
+}
+.menu-bar .menu-search-input::placeholder {
+    color: var(--c-text-muted);
+    opacity: 1;
+}
+.menu-bar .menu-search-input:hover {
+    background-color: rgba(255, 255, 255, 0.11);
+}
+.menu-bar .menu-search-input:focus {
+    background-color: rgba(255, 255, 255, 0.11);
+    box-shadow: inset 0 0 0 1.5px var(--c-accent);
+}
 .menu-bar__kbd {
-    flex-shrink: 0;
-    padding: 2px 6px;
-    border: 1px solid var(--c-border);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    transform: translateY(-50%);
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    font-weight: 450;
     color: var(--c-text-muted);
     white-space: nowrap;
-    /* "CTRL K" and the command box's "ENTER" take the same room, so the field doesn't jump. */
-    box-sizing: content-box;
-    min-width: 6ch;
-    text-align: center;
+    pointer-events: none;
 }
 
 /* The top bar's search of the open page (menu/pageSearch.js): a row or section without a match steps out of the page. */
@@ -118,9 +194,7 @@
     border: 1px solid var(--c-border);
     border-radius: var(--radius-group);
     background: var(--c-panel);
-    box-shadow:
-        0 1px 0 rgba(0, 0, 0, 0.5),
-        0 22px 44px -16px rgba(0, 0, 0, 0.95);
+    box-shadow: var(--shadow-float);
     animation: character-picker-in 180ms var(--ease-soft);
     /* Over the narrow screen's World/system bar too, which would paint over the list. */
     z-index: 2;
@@ -172,20 +246,13 @@
     margin-top: 8px;
 }
 
-/* A group's name sits on a band like a table's head, so Pages, Cheats and Settings read as sections. */
 .menu-search-group__head {
-    margin-bottom: 6px;
-    padding: 9px 18px 8px;
-    border-bottom: 1px solid var(--c-border);
-    background: var(--c-tray);
+    padding: 14px 18px 6px;
     font-family: var(--font-display);
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.02em;
     color: var(--c-text-muted);
-}
-.menu-search-group:first-child .menu-search-group__head {
-    border-radius: var(--radius-group) var(--radius-group) 0 0;
 }
 
 .menu-search-result {
@@ -215,8 +282,7 @@
    ring shows here. */
 .menu-search-result.is-hi {
     background: var(--c-here);
-    box-shadow: inset 0 0 0 1px var(--c-border);
-    color: #ffffff;
+    color: var(--c-text-main);
 }
 
 /* A name runs to two lines before it is cut; the line under it stays one. */
@@ -241,7 +307,7 @@
     white-space: nowrap;
 }
 
-/* A command typed or run (the command box's lines): the monospace the Active Cheats list gives commands. */
+/* A command typed or run (the command box's lines), in the code font. */
 .menu-search-result__label--command {
     font-family: var(--font-mono);
     font-size: 0.875rem;
@@ -254,30 +320,21 @@
 }
 
 /* The command box: the same field holding a command to run, marked like the Cheats page's command prompt. */
-.menu-bar.is-command .search-icon {
+.menu-bar.is-command .search-icon,
+.menu-bar.is-command .menu-bar__kbd {
     color: var(--c-accent);
 }
-
 .menu-bar.is-command .menu-search-input {
-    border-color: var(--c-accent-40);
-    background: var(--c-accent-06);
+    box-shadow: inset 0 0 0 1.5px var(--c-accent-40);
     color: var(--c-accent-hover);
     caret-color: var(--c-accent);
 }
-
-.menu-bar.is-command .menu-bar__kbd {
-    border-color: var(--c-accent-40);
-    color: var(--c-accent);
-}
-
 .menu-bar.is-armed .search-icon,
 .menu-bar.is-armed .menu-bar__kbd {
     color: var(--c-danger);
 }
-
-.menu-bar.is-armed .menu-search-input,
-.menu-bar.is-armed .menu-bar__kbd {
-    border-color: var(--c-danger);
+.menu-bar.is-armed .menu-search-input {
+    box-shadow: inset 0 0 0 1.5px var(--c-danger);
 }
 
 .menu-command-hint {
@@ -298,142 +355,6 @@
     font-family: var(--font-display);
     font-size: 0.9375rem;
     color: var(--c-text-muted);
-}
-
-#tab-content > .tab-pane:not(.drawer-open) {
-    padding-top: 16px;
-}
-
-/* --- NARROW: the in-game overlay --- */
-@media (max-width: 760px) {
-    /* The game's menu has no expand; its rail keeps Support at the bottom (#411). */
-    .sidebar-toggle {
-        display: none;
-    }
-
-    .menu-top {
-        padding: 0 12px;
-    }
-
-    .menu-bar {
-        padding: 8px;
-    }
-
-    .menu-bar__kbd {
-        display: none;
-    }
-
-    #tab-content > .tab-pane:not(.drawer-open) {
-        padding: 12px;
-    }
-
-    /* Tabs scroll sideways instead of stacking into a tall wall. */
-    .account-sub-nav {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: thin;
-        scrollbar-color: var(--c-border) transparent;
-    }
-
-    .account-sub-nav::-webkit-scrollbar {
-        height: 4px;
-    }
-
-    .account-sub-nav::-webkit-scrollbar-thumb {
-        background: var(--c-border);
-    }
-
-    /* No overlap below the row: a scrolling row would otherwise shift 1px when a tab takes focus. */
-    .account-sub-tab-btn {
-        flex-shrink: 0;
-        bottom: 0;
-        white-space: nowrap;
-    }
-}
-.menu-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-.menu-panel.is-leaving {
-    position: absolute;
-    top: 0;
-    left: 4px;
-    right: 4px;
-    pointer-events: none;
-}
-.menu-panel--enter-fwd {
-    animation: menu-list-in-fwd 200ms var(--ease-slide) both;
-}
-.menu-panel--enter-back {
-    animation: menu-list-in-back 200ms var(--ease-slide) both;
-}
-
-/* The old list is gone before the new one shows, so the two never sit on top of each other mid-slide. */
-.menu-panel--leave-fwd {
-    animation: menu-list-out-fwd 120ms var(--ease-slide) forwards;
-}
-.menu-panel--leave-back {
-    animation: menu-list-out-back 120ms var(--ease-slide) forwards;
-}
-@media (prefers-reduced-motion: reduce) {
-    .menu-panel--enter-fwd,
-    .menu-panel--enter-back {
-        animation: none;
-    }
-    .menu-panel.is-leaving {
-        display: none;
-    }
-}
-.menu-nav-more svg {
-    width: 16px;
-    height: 16px;
-}
-.tab-button.is-drill:hover .menu-nav-more,
-.tab-button.is-drill:focus-visible .menu-nav-more,
-.tab-button.is-drill.active .menu-nav-more {
-    opacity: 1;
-}
-.sidebar-collapsed .menu-nav-more {
-    display: none;
-}
-.menu-panel--level .drill-item {
-    scroll-margin-top: 96px;
-}
-.drill-back {
-    color: var(--c-text-muted);
-}
-.drill-title.tab-button,
-.drill-title.tab-button:hover {
-    background: transparent;
-    color: var(--c-text-main);
-    cursor: default;
-}
-
-/* A system's pages, or a long page's sections: the page's own words, a step in and a step quieter. */
-.drill-item--sub {
-    min-height: 0;
-    padding-top: 4px;
-    padding-bottom: 4px;
-    font-size: var(--size-small);
-    font-weight: 500;
-    letter-spacing: normal;
-    text-transform: none;
-    color: var(--c-text-muted);
-}
-
-/* Only a system is filled; its open page or section is marked by its words alone. */
-.drill-item--sub.active,
-.drill-item--sub.active:hover {
-    background: transparent !important;
-    color: var(--c-text-main);
-    font-weight: 600;
-}
-.drill-note {
-    padding: 7px 12px;
-    color: var(--c-text-muted);
-    font-size: var(--size-small);
 }
 
 /* -- In the icon rail the level folds into one line above the page that opens its list. -- */
@@ -474,137 +395,12 @@
     outline: 2px solid var(--c-accent);
     outline-offset: 2px;
 }
-.viewport .menu-bar {
-    position: relative;
-    padding: 0;
-    background: transparent;
-    border: 0;
-}
-
-/* -- Pages: a title, then rows. -- */
-.viewport #tab-content > .tab-pane:not(.drawer-open) {
-    padding-top: 0;
-}
-
-/* The page gutter. Fills (the search, a row's hover, a field) start on it; words start 12 px in. */
-.viewport #tab-content > .tab-pane {
-    padding-left: var(--page-pad);
-    padding-right: var(--page-pad);
-}
-
-/* One entry: the code or drawing in its column, then the words in quiet capitals. */
-.tab-button.menu-nav-btn {
-    min-height: 32px;
-    padding: 0 10px;
-    gap: 10px;
-    border: 0;
-    border-radius: 10px;
-    color: var(--c-nav-text);
-    font-family: var(--font-display);
-    font-size: 0.78125rem;
-    font-weight: 600;
-    letter-spacing: 0.075em;
-    transition:
-        background-color var(--dur-hover) var(--ease-soft),
-        color var(--dur-hover) var(--ease-soft);
-}
-.tab-button.menu-nav-btn:hover {
-    background: #19172b;
-    color: #ffffff;
-}
-.tab-button.menu-nav-btn:active {
-    background: #201d38;
-}
-.tab-button.menu-nav-btn.active {
-    background: var(--c-here);
-    color: #ffffff;
-}
-/* Where you are takes the panels' material: a faint edge and the soft drop (a sub-entry stays plain words). */
-.tab-button.menu-nav-btn.active:not(.drill-item--sub) {
-    box-shadow:
-        inset 0 0 0 1px var(--c-border),
-        0 1px 0 rgba(0, 0, 0, 0.45),
-        0 6px 14px -8px rgba(0, 0, 0, 0.8);
-}
-.tab-button.menu-nav-btn:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: -2px;
-}
-.tab-button.menu-nav-btn:hover .menu-nav-code svg {
-    color: var(--c-text-main);
-}
-.tab-button.menu-nav-btn.active .menu-nav-code svg {
-    color: var(--c-accent);
-}
-
-/* A row that opens a list shows a soft chevron when it is pointed at, focused, or where you are. */
-.menu-nav-more {
-    display: flex;
-    margin-left: auto;
-    opacity: 0;
-    transition: opacity 0.16s var(--ease-slide);
-    color: var(--c-text-faint);
-}
-
-/* The way back reads as a quiet row; the level's name under it is the heading of the list. */
-.drill-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    padding-bottom: 2px;
-    background-color: var(--c-sidebar-bg);
-    background-image: none;
-}
-.drill-back.tab-button.menu-nav-btn {
-    color: var(--c-text-muted);
-}
-.drill-back .menu-nav-code svg {
-    width: 16px;
-    height: 16px;
-}
-.drill-title.tab-button.menu-nav-btn,
-.drill-title.tab-button.menu-nav-btn:hover {
-    background: transparent;
-    color: #ffffff;
-    font-weight: 700;
-}
-
-/* A system's pages or a long page's sections: its own words, a step in, quieter, in normal case. */
-.drill-item--sub.tab-button.menu-nav-btn {
-    min-height: 30px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--c-text-muted);
-}
-.drill-item--sub .tab-label {
-    padding-left: 0;
-}
-.drill-item--sub.tab-button.menu-nav-btn:hover {
-    background: #1b1930;
-    color: #ffffff;
-}
-.drill-item--sub.tab-button.menu-nav-btn.active,
-.drill-item--sub.tab-button.menu-nav-btn.active:hover {
-    background: transparent !important;
-    color: #ffffff;
-    font-weight: 600;
-}
-/* No gap in the rail: the folded-away words kept 10 px beside the code, which pushed every code 5 px left of Home. */
-.sidebar-collapsed .tab-button.menu-nav-btn {
-    justify-content: center;
-    gap: 0;
-    padding: 0;
+/* The page gutter: a row's hover and a field start on it, words a row's padding further in. */
+#tab-content > .tab-pane {
+    padding: 0 var(--page-pad) 30px;
 }
 
 /* ============ THE PAGE ============ */
-.viewport .menu-top {
-    padding: 0 var(--page-pad);
-}
 
 /* The search's row: the search, and in the game Close at its end (App.js). The row is as wide as the search was alone,
    so the pair lines up with the page under it. */
@@ -622,8 +418,9 @@
 }
 /* Close is a quiet button the search's height, so the row reads as one line. */
 .viewport .menu-close.btn-quiet {
-    height: 44px;
+    height: 46px;
     padding: 0 18px 0 13px;
+    border-radius: 14px;
     font-size: 0.9375rem;
 }
 .viewport .menu-close svg {
@@ -632,7 +429,7 @@
 }
 @media (max-width: 760px) {
     .viewport .menu-close.btn-quiet {
-        width: 44px;
+        width: 46px;
         padding: 0;
     }
     /* Only the cross: the word stays for screen readers and comes back as the hover label. */
@@ -646,45 +443,19 @@
     }
 }
 
-/* The search: a surface with a hairline edge and a key chip, like every other surface here. */
-.viewport .menu-bar .search-icon {
-    left: 16px;
-    color: var(--c-text-faint);
-}
-.viewport .menu-bar .search-icon svg {
-    width: 17px;
-    height: 17px;
-}
-.viewport .menu-search-input {
-    padding-right: 72px;
-    color: var(--c-text-main);
-    height: 44px;
-    padding-left: 44px !important;
-    border: 1px solid var(--c-border) !important;
-    border-radius: 12px;
-    background: var(--c-void-soft) !important;
-    box-shadow: var(--shadow-panel);
-    font-family: var(--font-display);
-    font-size: 0.9375rem;
-    transition: border-color 150ms var(--ease-soft);
-}
-.viewport .menu-search-input::placeholder {
-    color: var(--c-text-faint);
-}
-.viewport .menu-search-input:hover {
-    border-color: var(--c-border-strong) !important;
-}
-.viewport .menu-search-input:focus {
-    border-color: var(--c-border-strong) !important;
-}
-
 /*
  * On a narrow screen the World/system bar sits right under the box, so the "4 more in the menu · Show" line goes inside
  * the box's right end: it covers nothing and nothing moves.
  */
 @media (max-width: 760px) {
-    .viewport .menu-bar.has-more .menu-search-input {
-        padding-right: 184px !important;
+    .menu-bar__kbd {
+        display: none;
+    }
+    .menu-bar .menu-search-input {
+        padding-right: 16px;
+    }
+    .menu-bar.has-more .menu-search-input {
+        padding-right: 184px;
     }
     .menu-search-more {
         top: 50%;
@@ -698,23 +469,6 @@
         animation: none;
     }
 }
-.viewport .menu-bar__kbd {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-    min-width: 0;
-    right: 12px;
-    padding: 3px 7px;
-    border: 1px solid var(--c-btn-edge);
-    border-radius: 6px;
-    background: var(--c-btn);
-    font-family: var(--font-display);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    color: var(--c-text-muted);
-}
-
 /* ============ HOME: the player's cheats as two lists, Active and Pinned (HomeLists.js) ============ */
 /* At the Cheats area's width, in the pages' frame (PageFrame.js); its lists scroll together. */
 #home-tab {
@@ -1041,26 +795,27 @@
     display: none;
 }
 
-/* ============ THE RAIL'S LINE (narrow): the level and the page, on the search's surface ============ */
+/* --- THE LIST'S LINE (folded or narrow): the level and the page, opening the list in place --- */
 .syslist-toggle {
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.05);
     color: var(--c-text-main);
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
     font-weight: 600;
     text-align: left;
     cursor: pointer;
-    min-height: 44px;
-    padding: 0 14px;
-    border: 1px solid var(--c-border);
-    border-radius: 12px;
-    background: var(--c-void-soft);
-    font-family: var(--font-display);
-    font-size: 0.9375rem;
+    transition: background-color var(--dur-hover) var(--ease-soft);
 }
 .syslist-toggle:hover {
-    border-color: var(--c-border-strong);
+    background: rgba(255, 255, 255, 0.09);
 }
 .syslist-toggle__world {
     font-weight: 500;
@@ -1073,50 +828,13 @@
     top: calc(100% + 6px);
     z-index: 30;
     max-height: 62vh;
-    overflow-y: auto;
     padding: 6px;
-    border: 1px solid var(--c-border-strong);
-    border-radius: 14px;
-    background: var(--c-void-soft);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    overflow-y: auto;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-group);
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
 }
-.syslist-panel .menu-nav-code {
-    display: inline-flex;
-}
-.syslist-panel .tab-button.active {
-    background: var(--c-here);
-}
-
-@keyframes menu-list-in-fwd {
-    from {
-        opacity: 0;
-        transform: translateX(48px);
-    }
-    40% {
-        opacity: 0;
-    }
-}
-
-@keyframes menu-list-in-back {
-    from {
-        opacity: 0;
-        transform: translateX(-48px);
-    }
-    40% {
-        opacity: 0;
-    }
-}
-
-@keyframes menu-list-out-fwd {
-    to {
-        opacity: 0;
-        transform: translateX(-48px);
-    }
-}
-
-@keyframes menu-list-out-back {
-    to {
-        opacity: 0;
-        transform: translateX(48px);
-    }
+.syslist-panel .menu-nav-btn:not(.drill-item--sub) {
+    height: 44px;
 }

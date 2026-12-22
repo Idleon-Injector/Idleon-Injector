@@ -1,514 +1,401 @@
 /**
- * Sidebar Component
- * Brand, navigation menu, tabs, system status
+ * The menu on the left: the name, Home, the list (worlds, areas, or one world's systems), then Discord, GitHub and the
+ * fold button. Folded, or in a narrow window, it is the rail: the pictures alone.
  */
 
-/* --- SIDEBAR --- */
 .sidebar {
+    display: flex;
+    flex-direction: column;
     width: var(--nav-width);
+    padding: 22px 12px 14px;
+    border-right: 1px solid var(--c-hairline);
     background: var(--c-sidebar-bg);
-    border-right: 1px solid var(--c-border);
-    display: flex;
-    flex-direction: column;
-    padding: 18px 14px 14px;
     z-index: 2000;
-    backdrop-filter: none;
     transition:
-        width 0.2s var(--ease-tech),
-        padding 0.2s var(--ease-tech);
-    overflow: visible;
+        width 0.2s var(--ease-soft),
+        padding 0.2s var(--ease-soft);
 }
 
-/* The rail (narrow overlay, or folded): the codes alone, centred. The last entry ends as far from the bottom as Home
-   starts from the top. */
-.sidebar-collapsed {
-    width: 60px;
-    padding: 14px 8px 17px;
-}
-
-/* Home's line has the separators' spacing: 10 px above, 10 px below. The folded words keep the brand 34 px high, a
-   pixel under Home, so 9 px reads as 10. */
-.sidebar-collapsed .brand {
-    justify-content: center;
-    gap: 0;
-    margin-bottom: 10px;
-    padding: 2px 0 9px;
-}
-
-.sidebar-collapsed .brand-main {
-    width: 100%;
-    justify-content: center;
-    gap: 0;
-}
-
-.sidebar-collapsed .tab-button,
-.sidebar-collapsed .system-status {
-    justify-content: center;
-    gap: 0;
-    padding: 12px;
-}
-
-.tab-button svg,
-.status-dot {
-    flex-shrink: 0;
-    display: block;
-}
-
-/* Sidebar elements smooth transition */
-.brand-text,
-.tab-label,
-#system-status-text {
-    transition:
-        opacity 0.2s var(--ease-tech),
-        max-width 0.2s var(--ease-tech),
-        margin 0.2s var(--ease-tech),
-        padding 0.2s var(--ease-tech);
-    opacity: 1;
-    max-width: 200px;
-    white-space: nowrap;
-    overflow: hidden;
-    display: inline-block;
-    vertical-align: middle;
-}
-
-.sidebar-collapsed .brand-text,
-.sidebar-collapsed .tab-label,
-.sidebar-collapsed #system-status-text {
-    opacity: 0;
-    max-width: 0;
-    margin: 0 !important;
-    padding: 0 !important;
-    pointer-events: none;
-}
-
-.brand-version {
-    transition:
-        opacity 0.2s var(--ease-tech),
-        max-height 0.2s var(--ease-tech),
-        margin 0.2s var(--ease-tech),
-        padding 0.2s var(--ease-tech);
-}
-
-.brand-version-hidden {
-    opacity: 0;
-    max-height: 0;
-    margin: 0 !important;
-    padding: 0 !important;
-    pointer-events: none;
-    overflow: hidden;
-}
-
-.sidebar-collapsed .brand-version {
-    opacity: 0;
-    max-height: 0;
-    margin: 0 !important;
-    padding: 0 !important;
-    pointer-events: none;
-    overflow: hidden;
-}
-
-/* Collapse: a quiet round button holding the chevron, at the right of the last line. In the rail it's an entry. */
-.sidebar-toggle {
-    margin-left: auto;
-}
-
-/* --- BRAND --- */
+/* --- THE NAME AND THE VERSION --- */
 .brand {
-    padding-bottom: 20px;
-    margin-bottom: 14px;
-    border-bottom: 1px solid var(--c-border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 6px 16px 0;
+    padding-bottom: 14px;
 }
-
-.brand-main {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-/* Home, where the logo was: a menu entry with only its code column, so its drawing sits on the entries' column and
-   its fill starts on their left edge. Where you are, it has their fill and its drawing turns lavender. */
-.brand .tab-button.menu-nav-btn.brand-home {
-    flex: none;
-    justify-content: center;
-    width: 46px;
-    height: 32px;
-    padding: 0;
-}
-.sidebar-collapsed .brand .tab-button.menu-nav-btn.brand-home {
-    width: 100%;
-}
-
 .brand-text {
-    font-size: 1.25rem;
-    font-weight: 700;
-    line-height: 1;
     display: flex;
-    flex-direction: column;
-    font-family: var(--font-mark);
-    letter-spacing: 0.04em;
-    color: #ffffff;
+    align-items: baseline;
+    padding: 0 0 18px 12px;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
 }
-
-.brand-text .highlight {
-    font-size: 0.8125rem;
-    color: var(--c-accent);
-    letter-spacing: 0.24em;
-    margin-top: 1px;
-}
-
 .brand-version {
-    margin-top: 5px;
+    margin: 0 10px 0 auto;
     font-size: 0.75rem;
-    color: var(--c-text-faint);
-    font-family: var(--font-display);
     font-weight: 500;
-    letter-spacing: 0.04em;
+    letter-spacing: 0;
+    color: var(--c-text-faint);
 }
-
+.brand-version-hidden {
+    visibility: hidden;
+}
 .brand-version-button {
-    appearance: none;
-    background: transparent;
-    border: 0;
-    color: inherit;
     display: inline-flex;
     align-items: center;
     gap: 7px;
     padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
     font: inherit;
-    letter-spacing: inherit;
-    text-transform: none;
     cursor: default;
 }
-
 .brand-version-button.has-update {
     cursor: pointer;
 }
-
 .brand-version-button.has-update:hover {
     color: var(--c-danger-soft-text);
 }
-
 .update-ready-dot {
+    flex: none;
     width: 7px;
     height: 7px;
     border-radius: 50%;
     background: var(--c-danger);
-    box-shadow: 0 0 8px var(--c-danger);
     animation: updateDotFlash 1s infinite;
-    flex: 0 0 auto;
 }
 
-/* --- NAVIGATION MENU --- */
-.nav-menu {
+/* --- ONE ENTRY: the place's picture, its name --- */
+.menu-nav-btn {
     display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.tab-button {
-    display: flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 12px;
-    padding: 12px 16px;
+    width: 100%;
+    height: 40px;
+    padding: 0 10px 0 12px;
+    border: 0;
+    border-radius: 11px;
     background: transparent;
-    border: 1px solid transparent;
-    color: var(--c-text-dim);
+    color: var(--c-nav-text);
     font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    cursor: pointer;
-    transition: all 0.2s var(--ease-tech);
-    border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    text-align: left;
     text-decoration: none;
-}
-
-.github-link:hover {
-    color: var(--c-white) !important;
-    background: var(--c-white-10) !important;
-}
-
-.tab-button svg {
-    width: 18px;
-    height: 18px;
-    opacity: 0.5;
-    transition: 0.2s;
-}
-
-.tab-button:hover {
-    color: var(--c-text-main);
-    background: var(--c-white-03);
-}
-
-.tab-button:hover svg {
-    opacity: 1;
-}
-
-/* Where you are: the row fill and main text, no side bar. A world's code keeps its own colour, so on a W4 page the
-   orchid code never sits beside the lavender accent. */
-.tab-button.active {
-    background: var(--c-panel);
-    color: var(--c-text-main);
-}
-
-.tab-button.active svg {
-    opacity: 1;
-}
-
-/* --- SYSTEM STATUS --- */
-.system-status {
-    margin-top: auto;
-    padding-top: 20px;
-    border-top: 1px solid var(--c-border);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.875rem;
-    color: var(--c-success);
-    font-family: var(--font-mono);
-    padding: 12px 6px 4px;
-}
-
-.system-actions {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.system-theme-picker {
-    width: 28px;
-    height: 28px;
-    padding: 2px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--c-border);
-    background: transparent;
-    color: var(--c-text-dim);
+    white-space: nowrap;
     cursor: pointer;
-    appearance: none;
-    -webkit-appearance: none;
     transition:
-        border-color 0.2s var(--ease-tech),
-        background 0.2s var(--ease-tech);
+        background-color var(--dur-hover) var(--ease-soft),
+        color var(--dur-hover) var(--ease-soft);
 }
-
-.system-theme-picker::-webkit-color-swatch-wrapper {
-    padding: 0;
+.menu-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--c-text-main);
 }
-
-.system-theme-picker::-webkit-color-swatch,
-.system-theme-picker::-moz-color-swatch {
-    border: none;
-    border-radius: 1px;
-}
-
-.system-theme-picker:hover {
-    border-color: var(--c-accent-25);
-    background: var(--c-accent-06);
-}
-
-.sidebar-collapsed .system-actions {
-    display: none;
-}
-
-/* The last line: GitHub, Discord, Keys (its key rows, the list on hover) and Support at the left (the GitHub mark under
-   the status dot), the collapse chevron at the right. Support is the line's one word (#411). */
-.sidebar-foot {
-    display: flex;
-    align-items: center;
-    margin-top: 10px;
-    padding: 0 0 0 6px;
-}
-
-.sidebar-foot .system-github-link {
-    margin-left: -6px;
-}
-
-/* Support: a quiet pill like the links around it; open, it takes the sidebar's where-you-are material. Its speech
-   bubble shows only in the rail. */
-.sidebar-foot .system-support-button {
-    margin-left: 4px;
-    text-transform: none;
-}
-.system-support-button__icon {
-    display: none;
-}
-/* The account check found a break in the save (#411): the update dot's colour, still, after the word; on the rail's
-   speech bubble, its corner. */
-.support-broken-dot {
-    width: 7px;
-    height: 7px;
-    margin-left: 6px;
-    border-radius: 50%;
-    background: var(--c-danger);
-    flex: 0 0 auto;
-}
-.sidebar-foot .system-support-button.is-on {
-    color: #ffffff;
+.menu-nav-btn.active {
     background: var(--c-here);
-    box-shadow:
-        inset 0 0 0 1px var(--c-border),
-        0 1px 0 rgba(0, 0, 0, 0.45),
-        0 6px 14px -8px rgba(0, 0, 0, 0.8);
+    font-weight: 600;
+    color: var(--c-text-main);
 }
-
-.sidebar-collapsed .system-shortcuts-button {
-    display: none;
+.menu-nav-btn:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
 }
-
-.status-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-}
-
-.status-dot.is-online {
-    background: var(--c-text-muted);
-    box-shadow: none;
-    animation: none;
-}
-
-.status-dot.is-offline {
-    background: var(--c-danger);
-    box-shadow: 0 0 6px var(--c-danger);
-    animation: none;
-}
-
-/* The status line: plain muted words and a small dot; only trouble takes a colour. */
-#system-status-text.is-online {
+.menu-nav-code {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
     color: var(--c-text-muted);
 }
-
-#system-status-text.is-offline {
-    color: var(--c-danger);
+.menu-nav-btn.active .menu-nav-code {
+    color: var(--c-accent);
 }
-/* The middle takes the room left between the logo and the bottom block, so the bottom block never moves when a
-   list is longer or shorter; a list longer than the room scrolls inside it. */
-.sidebar .menu-drill {
+.menu-nav-code svg {
+    width: 19px;
+    height: 19px;
+}
+/* The pictures wait a little dimmed and come up where you point and where you are. */
+.menu-nav-code canvas {
+    opacity: 0.82;
+    transition: opacity var(--dur-hover) var(--ease-soft);
+}
+.menu-nav-btn:hover canvas,
+.menu-nav-btn:focus-visible canvas,
+.menu-nav-btn.active canvas,
+.drill-title canvas {
+    opacity: 1;
+}
+/* An entry that opens a list shows a soft chevron when it is pointed at or focused. */
+.menu-nav-more {
+    display: flex;
+    margin-left: auto;
+    color: var(--c-text-faint);
+    opacity: 0;
+    transition: opacity var(--dur-hover) var(--ease-soft);
+}
+.menu-nav-more svg {
+    width: 16px;
+    height: 16px;
+}
+.menu-nav-btn:hover .menu-nav-more,
+.menu-nav-btn:focus-visible .menu-nav-more {
+    opacity: 1;
+}
+.menu-nav-sep {
+    flex: none;
+    height: 1px;
+    margin: 10px 12px;
+    background: var(--c-hairline);
+}
+
+/* --- THE LIST: it takes the room between Home and the bottom and scrolls there --- */
+.menu-drill {
     position: relative;
     flex: 1 1 0;
     min-height: 0;
+    margin: 0 -4px;
+    padding: 0 4px 32px;
     overflow-x: hidden;
     overflow-y: auto;
+    scroll-padding-bottom: 32px;
+    /* In a short window the list fades out over the bottom's entries: there is more to scroll to. */
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), rgba(0, 0, 0, 0) calc(100% - 4px));
+    mask-image: linear-gradient(#000 calc(100% - 36px), rgba(0, 0, 0, 0) calc(100% - 4px));
 }
-#system-status-text {
-    font-family: var(--font-display);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
+.menu-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
 }
-.sidebar-foot .btn-quiet {
+.menu-panel.is-leaving {
+    position: absolute;
+    top: 0;
+    left: 4px;
+    right: 4px;
+    pointer-events: none;
+}
+.menu-panel--enter-fwd {
+    animation: menu-list-in-fwd 200ms var(--ease-slide) both;
+}
+.menu-panel--enter-back {
+    animation: menu-list-in-back 200ms var(--ease-slide) both;
+}
+/* The old list is gone before the new one shows, so the two never sit on top of each other mid-slide. */
+.menu-panel--leave-fwd {
+    animation: menu-list-out-fwd 120ms var(--ease-slide) forwards;
+}
+.menu-panel--leave-back {
+    animation: menu-list-out-back 120ms var(--ease-slide) forwards;
+}
+@keyframes menu-list-in-fwd {
+    from {
+        opacity: 0;
+        transform: translateX(48px);
+    }
+    40% {
+        opacity: 0;
+    }
+}
+@keyframes menu-list-in-back {
+    from {
+        opacity: 0;
+        transform: translateX(-48px);
+    }
+    40% {
+        opacity: 0;
+    }
+}
+@keyframes menu-list-out-fwd {
+    to {
+        opacity: 0;
+        transform: translateX(-48px);
+    }
+}
+@keyframes menu-list-out-back {
+    to {
+        opacity: 0;
+        transform: translateX(48px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .menu-panel--enter-fwd,
+    .menu-panel--enter-back {
+        animation: none;
+    }
+    .menu-panel.is-leaving {
+        display: none;
+    }
+}
+
+/* One world's list: the way back and where you are stay at the top while the systems scroll under them. */
+.drill-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--c-sidebar-bg);
+}
+.menu-nav-btn.drill-back {
+    height: 34px;
+    font-size: 0.8125rem;
+    color: var(--c-text-muted);
+}
+.drill-back .menu-nav-code svg {
+    width: 16px;
+    height: 16px;
+}
+.menu-nav-btn.drill-title,
+.menu-nav-btn.drill-title:hover {
+    height: 46px;
+    background: transparent;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--c-text-main);
+    cursor: default;
+}
+.drill-item {
+    scroll-margin-top: 104px;
+}
+/* A system's pages, or a long page's sections: under its name, a step quieter; the open one by its words alone. */
+.menu-nav-btn.drill-item--sub {
+    height: 32px;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.menu-nav-btn.drill-item--sub:hover {
+    color: var(--c-text-main);
+}
+.menu-nav-btn.drill-item--sub.active {
+    background: transparent;
+    color: var(--c-accent);
+}
+.drill-note {
+    padding: 7px 12px;
+    font-size: var(--size-small);
     color: var(--c-text-muted);
 }
 
-/* --- THE ICON RAIL ---
-   One column on Home's centre line: Home, then the entries, each 32 px high with a 2 px gap, the groups split by
-   full-width hairlines with 10 px either side. */
-.sidebar-collapsed .menu-nav-sep {
-    margin: 8px 0;
-}
-
-/* A code takes its world's colour when pointed at or where you are; at rest it has the rail's (--rail-code). */
-.sidebar-collapsed .menu-nav-code {
-    color: var(--rail-code, var(--c-text-faint));
-    transition: color 150ms var(--ease-soft);
-}
-.sidebar-collapsed .menu-nav-btn:hover .menu-nav-code,
-.sidebar-collapsed .menu-nav-btn:focus-visible .menu-nav-code {
-    color: var(--world-color, var(--c-text-main));
-}
-.sidebar-collapsed .menu-nav-btn.active .menu-nav-code {
-    color: var(--world-color, var(--c-accent));
-}
-
-/* The bottom: the same hairline as the wide sidebar's, then the status only when something is wrong (a calm
-   "online" dot says nothing), then expand as one more entry. In the narrow overlay there is no expand. */
-.sidebar-collapsed .system-status {
-    margin-top: auto;
-    padding: 10px 0 0;
-    border-top: 1px solid var(--c-border);
-}
-.sidebar-collapsed .system-status.is-online {
-    display: none;
-}
-.sidebar-collapsed .system-status-main {
-    width: 100%;
-    height: 32px;
-    border-radius: 10px;
-    transition: background-color 150ms var(--ease-soft);
-}
-.sidebar-collapsed .system-status-main:not(:disabled):hover {
-    background: #19172b;
-}
-.sidebar-collapsed .sidebar-foot {
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 2px;
-    padding: 0;
-}
-/* Support in the rail: its speech bubble as one more entry, over expand; the word stays for screen readers. */
-.sidebar-collapsed .sidebar-foot .system-support-button {
-    justify-content: center;
-    width: 100%;
-    height: 32px;
-    margin: 0;
-    padding: 0;
-    border-radius: 10px;
-    transition:
-        background-color 150ms var(--ease-soft),
-        color 150ms var(--ease-soft);
-}
-.sidebar-collapsed .system-support-button__icon {
-    display: flex;
-    color: var(--c-text-faint);
-}
-.sidebar-collapsed .system-support-button__icon svg {
-    width: 18px;
-    height: 18px;
-}
-.sidebar-collapsed .sidebar-foot .system-support-button {
+/* --- THE BOTTOM: Discord and GitHub like entries, a touch quieter, the fold button at the end of GitHub's line --- */
+.sidebar-foot {
     position: relative;
+    flex: none;
 }
-.sidebar-collapsed .support-broken-dot {
-    position: absolute;
-    top: 6px;
-    right: calc(50% - 13px);
-    margin: 0;
-    box-shadow: 0 0 0 2px var(--c-sidebar-bg);
+.menu-nav-btn.foot-link {
+    width: calc(100% - 46px);
+    height: 38px;
+    color: var(--c-text-muted);
 }
-.sidebar-collapsed .system-support-button__word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-.sidebar-collapsed .sidebar-foot .system-support-button:hover {
-    background: #19172b;
-}
-.sidebar-collapsed .system-support-button:hover .system-support-button__icon {
+.menu-nav-btn.foot-link:hover {
     color: var(--c-text-main);
 }
-.sidebar-collapsed .system-support-button.is-on .system-support-button__icon {
-    color: var(--c-accent);
+.menu-nav-btn.foot-link.is-failed {
+    color: var(--c-danger);
 }
-.sidebar-collapsed .system-status.is-online + .sidebar-foot {
-    margin-top: auto;
-    padding-top: 10px;
-    border-top: 1px solid var(--c-border);
+.foot-link .menu-nav-code {
+    color: inherit;
 }
-.sidebar-collapsed .sidebar-toggle.btn-icon {
+.sidebar-toggle {
+    position: absolute;
+    right: -1px;
+    bottom: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--c-text-muted);
+    cursor: pointer;
+    transition:
+        background-color var(--dur-hover) var(--ease-soft),
+        color var(--dur-hover) var(--ease-soft);
+}
+.sidebar-toggle:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--c-text-main);
+}
+.sidebar-toggle:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+.sidebar-toggle svg {
+    width: 19px;
+    height: 19px;
+}
+
+/* The status line, only while something is off. It waits a moment: a menu that is just connecting says nothing. */
+.system-status {
+    flex: none;
+    padding: 0 12px;
+    animation: status-in 0.2s var(--ease-soft) 1.5s backwards;
+}
+.system-status.is-online {
+    display: none;
+}
+@keyframes status-in {
+    from {
+        opacity: 0;
+    }
+}
+.status-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin: 0 10px;
+    border-radius: 50%;
+    background: var(--c-text-muted);
+}
+#system-status-text {
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    font-weight: 450;
+    white-space: nowrap;
+    color: var(--c-text-muted);
+}
+
+/* --- THE RAIL --- */
+.sidebar-collapsed {
+    width: 60px;
+    padding: 14px 6px;
+}
+.sidebar-collapsed .brand-text,
+.sidebar-collapsed .tab-label,
+.sidebar-collapsed .menu-nav-more,
+.sidebar-collapsed #system-status-text {
+    display: none;
+}
+.sidebar-collapsed .menu-nav-btn,
+.sidebar-collapsed .menu-nav-btn.foot-link {
+    justify-content: center;
     width: 100%;
-    height: 32px;
-    margin: 0;
-    border-radius: 10px;
+    padding: 0;
 }
-.sidebar-collapsed .sidebar-toggle.btn-icon:hover {
-    background: #19172b;
-    color: #ffffff;
+.sidebar-collapsed .menu-nav-sep {
+    margin: 8px 12px;
+}
+.sidebar-collapsed .system-status {
+    padding: 0;
+}
+.sidebar-collapsed .system-status-main {
+    justify-content: center;
+}
+.sidebar-collapsed .sidebar-toggle {
+    position: static;
+    width: 100%;
+    height: 38px;
+}
+/* A narrow window is always the rail: nothing to fold. */
+@media (max-width: 760px) {
+    .sidebar-toggle {
+        display: none;
+    }
 }

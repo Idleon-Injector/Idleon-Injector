@@ -62,7 +62,7 @@
     }
 
     100% {
-        background-color: var(--c-panel);
+        background-color: transparent;
     }
 }
 
@@ -72,7 +72,7 @@
     }
 
     100% {
-        background-color: var(--c-panel);
+        background-color: transparent;
     }
 }
 
@@ -143,16 +143,12 @@
 }
 
 /* Animation for saving success/error on inputs */
-.option-item.account-row--success,
-.feature-card.account-row--success {
+.option-item.account-row--success {
     animation: flashGreen 1s ease-out;
-    border-color: var(--c-success);
 }
 
-.option-item.account-row--error,
-.feature-card.account-row--error {
+.option-item.account-row--error {
     animation: flashRed 1s ease-out;
-    border-color: var(--c-danger);
 }
 
 /* Where the menu search landed (a cheat row, a setting): one quiet accent wash that fades out. */

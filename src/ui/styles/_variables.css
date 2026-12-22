@@ -159,8 +159,8 @@
     --radius-group: 16px;
 
     /* -- TYPE SIZES & THE PAGE -- */
-    --size-title: 2.5rem;
-    --size-heading: 0.9375rem;
+    --size-title: 2.125rem;
+    --size-heading: 1.1875rem;
     --size-name: 0.9375rem;
     --size-body: 0.9375rem;
     --size-small: 0.8125rem;
@@ -168,6 +168,7 @@
     --size-value: 1.0625rem; /* the value leads its row */
     --page-measure: 48rem; /* a list page; a table page takes 60rem */
     --page-pad: 40px;
+    --row-pad: 14px; /* a row's words start this far in from its hover fill */
 
     /* -- TRANSITIONS -- */
     --ease-tech: cubic-bezier(0.2, 0.6, 0.3, 1);
@@ -179,6 +180,7 @@
 @media (max-width: 760px) {
     :root {
         --page-pad: 14px;
-        --size-title: 1.875rem;
+        --row-pad: 6px;
+        --size-title: 1.75rem;
     }
 }
