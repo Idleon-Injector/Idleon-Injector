@@ -203,3 +203,18 @@ test("a line the game names is its own row, not a picture slot that holds it fur
     const line = { bonus: "+10% Total Defence" };
     assert.equal(findPart("w4.lab.chips", "Grounded Nanochip", line), owned);
 });
+
+// Review of #632: these stand in the card of a slot or sushi, so lighting them on the page led nowhere.
+test("what stands only in a card is found as its tab, whose line says to press one", async () => {
+    const { default: page } = await importRepo("src/ui/pages/world-7/sushi-station/sushi.js");
+    const { PAGE_PARTS } = await importRepo("src/ui/menu/pageParts.js");
+    for (const [query, tab] of [
+        ["sushi empty", "Station"],
+        ["sushi state", "Collection"],
+        ["knowledge xp", "Collection"],
+        ["add knowledge xp", "Collection"],
+    ])
+        assert.equal(listed(query)[0], `World 7 › Sushi Station › ${tab}`, `${query}: ${listed(query).join("; ")}`);
+    for (const word of page.tabs.flatMap((tab) => tab.inCards))
+        assert.ok(!PAGE_PARTS[page.id].some(([name]) => name === word), word);
+});

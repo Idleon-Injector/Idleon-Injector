@@ -40,8 +40,9 @@ const normalize = (text) =>
         .toLowerCase()
         .replace(/[_\s]+/g, " ")
         .trim();
-// A cheat's strength open beside the page isn't the page's: the search leaves it as it is.
-const BESIDE = ".strength-pane";
+// A cheat's strength open beside the page isn't the page's, and a picked square's card is that square's: the search
+// leaves them as they are.
+const BESIDE = ".strength-pane, .board-card";
 const paneOf = (pageId) =>
     document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`);
 
@@ -139,7 +140,11 @@ const readPane = (pane) => {
         .map((box) => ({ box, rows: rowsIn(box) }))
         .filter(({ rows: inBox }) => inBox.length);
     const tabbed = [...pane.querySelectorAll(".tabbed-list:not(.no-tabs)")].map((list) => {
-        const panes = [...list.querySelectorAll(":scope > .tabbed-list__body > .account-page-pane")];
+        // Its own panes, wherever the page puts them (the Sushi Station's stand beside its tabs), not a list's inside it.
+        const inner = [...list.querySelectorAll(".tabbed-list")];
+        const panes = [...list.querySelectorAll(".tabbed-list__body > .account-page-pane")].filter(
+            (each) => !inner.some((other) => other.contains(each))
+        );
         return { tabs: [...list.querySelectorAll(".tabbed-list__tabs [role=tab]")], panes: panes.map(rowsIn) };
     });
     const lists = [
@@ -169,6 +174,10 @@ const filterPane = (pane, query, read) => {
             tab.setAttribute(COUNT, String((panes[i] ?? []).filter((row) => hits.has(row)).length))
         )
     );
+    // What it found beside the lists (the Sushi Station's Salt) stays on screen whichever tab is open: no list says
+    // "nothing" then.
+    const listed = new Set(boxes.flatMap(({ rows: inBox }) => inBox));
+    if ([...hits].some((row) => !listed.has(row) && !row.closest(".account-page-pane--hidden"))) return hits;
     boxes.forEach(({ box, rows: inBox }) => {
         if (anyHit(inBox)) return;
         // A list without tabs (a page's Gem shop) steps aside while another list has what the player looks for.

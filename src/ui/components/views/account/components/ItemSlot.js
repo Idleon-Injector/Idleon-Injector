@@ -49,12 +49,12 @@ export const scrollerOf = (node) => {
 /**
  * One of the game's item slots as a button: the item's picture with its amount over the corner, as the game draws it.
  * Without a picture (the game has none, or none runs) its name stands there, so a slot never looks empty. An empty
- * slot shows a + under the pointer, a closed one a padlock. The page asks for the pictures (loadArt "item"). In a box
+ * slot shows a + under the pointer, a closed one a padlock. The page asks for the pictures (loadArt). In a box
  * with `bare-slots` they stand on the page itself, with a dot where one is empty.
  *
  * @param {object} opts
  * @param {() => string} opts.item the item's ID, "" for none
- * @param {string} [opts.kind] the pictures' kind, for a slot that holds something else ("chip"); `item` is its name there
+ * @param {string} [opts.kind] the pictures' kind, for a slot that holds something else ("chip", "sushi"); `item` is its name there
  * @param {() => string} opts.name what the player calls it
  * @param {() => string} [opts.amount] the words over the corner, "" for none
  * @param {() => { box: number, size: number, most?: number }} opts.picture how big it's drawn (GamePicture)

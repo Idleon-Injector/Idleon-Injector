@@ -366,8 +366,16 @@ export async function loadUi(router) {
             this.nodeName = name;
         }
         append(...children) {
-            for (const child of children) if (typeof child === "object") child.parentNode = this;
+            for (const child of children) {
+                if (typeof child !== "object") continue;
+                child.remove?.(); // moved, as in a browser, never in two places
+                child.parentNode = this;
+            }
             this.childNodes.push(...children);
+        }
+        prepend(...children) {
+            const first = this.firstChild;
+            for (const child of children) this.insertBefore(child, first);
         }
         replaceChildren(...children) {
             this.childNodes = [];

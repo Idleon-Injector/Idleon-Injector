@@ -28,7 +28,7 @@ const NO_LINES = {
     "single numbers and settings, named in the code":
         /^(account\.(orion|poppy)|w4\.(rift|breeding\.arena)|w7\.button)$/,
     "rows named by their place (a kitchen, a printer, a yard slot)":
-        /^(w1\.(anvil|forge)|w3\.(printer|traps|worship)|w4\.(cooking\.tables|breeding\.(eggs|fenceyard|territory))|w7\.(research\.grid|sushistation\.(station|tools)))$/,
+        /^(w1\.(anvil|forge)|w3\.(printer|traps|worship)|w4\.(cooking\.tables|breeding\.(eggs|fenceyard|territory))|w7\.research\.grid)$/,
     "the same four cauldrons, or mobs Death Note has": /^w2\.(cauldrons|killroy)$/,
     "items, found by what drops them": /^w5\.slab$/,
 };
