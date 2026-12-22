@@ -453,10 +453,15 @@ export const SystemCheats = (page, content) => {
             )
         );
     });
-    // Opened from its name, which is gone now: the keyboard goes on from Back.
+    // Opened from its name, which is gone now: the keyboard goes on from Back. Not after a press in the menu's search,
+    // where the browser would ring it, as the player just typed.
+    let byPress = false;
     van.derive(() => {
         if (!openId.val) return;
+        const quiet = byPress;
+        byPress = false;
         setTimeout(() => {
+            if (quiet) return;
             if ([document.body, null].includes(document.activeElement) || panel.contains(document.activeElement))
                 pane.querySelector(".strength-pane__back")?.focus({ preventScroll: true });
         });
@@ -515,6 +520,7 @@ export const SystemCheats = (page, content) => {
             const row = rows.querySelector(`[data-cheat="${CSS.escape(cheat)}"]`);
             // A setting the search found opens its cheat's strength and shows it there.
             if (setting) {
+                byPress = !focus && openId.rawVal !== cheat;
                 openId.val = cheat;
                 return revealFound(() => pane.querySelector(`[data-setting="${CSS.escape(setting)}"]`), focus);
             }

@@ -335,7 +335,7 @@ const lines = async () => {
         "typeGen",
         "ID",
     ]);
-    return buildHatRackState([], hats).eligible.map((hat) => [hat.bonus || hat.name, hat.bonus && hat.name]);
+    return buildHatRackState([], hats).eligible.map((hat) => [hat.name, hat.bonus]);
 };
 
 export default definePage({
