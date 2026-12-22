@@ -87,7 +87,8 @@ const settingAnswer = ({ target, label, note }, { cheatRows }) => ({
 const optionAnswer = ({ target, label }) => ({
     key: `option:${label}`,
     name: label,
-    where: "Account Options",
+    // "12 more in Account Options" opens the page searched for the same words.
+    where: target.slot === undefined ? "Opens them there" : "Account Options",
     picture: () => PagePicture("Account Options", PICTURE),
     target,
 });
@@ -146,18 +147,20 @@ const answerOf = (entry, menu) => {
     return entry.target.bonus === undefined ? placeAnswer(entry, menu) : lineAnswer(entry, menu);
 };
 
-/** The best first, each once; ten lines called "Drop Rate" are one answer ten times, so after two they fall behind. */
+/** What was found, the best first, each once; ten lines called "Drop Rate" are one answer ten times, so after two they fall behind. */
 const inOrder = (found) => {
-    const seen = new Map();
-    const ranked = [...new Map(found.map((one) => [one.answer.key, one]).reverse()).values()]
-        .sort((x, y) => y.score - x.score)
-        .map(({ answer, score }) => {
-            const name = answer.name.toLowerCase().replace(/[^a-z0-9]+/g, "");
-            const before = seen.get(name) ?? 0;
-            seen.set(name, before + 1);
-            return { answer, score: score - Math.max(0, before - 1) * SAME_NAME };
-        });
-    return ranked.sort((x, y) => y.score - x.score).map(({ answer }) => answer);
+    const keys = new Set();
+    const names = new Map();
+    const once = [];
+    for (const { answer, score } of found) {
+        if (keys.has(answer.key)) continue;
+        keys.add(answer.key);
+        const name = answer.name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+        const before = names.get(name) ?? 0;
+        names.set(name, before + 1);
+        once.push({ answer, score: score - Math.max(0, before - 1) * SAME_NAME });
+    }
+    return once.sort((x, y) => y.score - x.score).map(({ answer }) => answer);
 };
 
 /** The field (bar), the answers under it (panel) and whether they are open, for the top bar and the page behind. */
@@ -176,8 +179,8 @@ export const MenuSearch = () => {
     // Account Options' slots by the names the page shows (the slot list it reads too), never by reading the game.
     const optionEntries = van.derive(() => optionSearchEntries(store.data.accountSchema));
     const entries = van.derive(() => [...placeEntries.val, ...cheatEntries.val, ...optionEntries.val]);
-    // The newest entries that were read ahead: what a search looks through.
-    const ready = van.state([]);
+    // The newest entries that were read ahead: what a search looks through; null before the first.
+    const ready = van.state(null);
     const used = van.state(false);
     van.derive(() => {
         const list = entries.val;
@@ -418,14 +421,14 @@ export const MenuSearch = () => {
         grid.replaceChildren();
         fill();
         heading.hidden = typed !== "";
-        const loading = !typed && !menuTree.rawVal;
+        const loading = !answers.length && !menuTree.rawVal;
         empty.replaceChildren(
             ...(loading ? [Loader({ text: "Loading the menu" })] : answers.length ? [] : [Nothing(typed)])
         );
         foot.hidden = !answers.length;
     };
     // Not read ahead yet: what stands there stays until it is.
-    const canSearch = (typed) => open.rawVal && (!typed || ready.rawVal.length > 0);
+    const canSearch = (typed) => open.rawVal && (!typed || ready.rawVal !== null);
     let queued = false;
     van.derive(() => {
         void [open.val, words.val, ready.val, menuTree.val, cheatEntries.val];
@@ -448,12 +451,10 @@ export const MenuSearch = () => {
     };
     /** Enter on a cheat uses it: its field takes the typing, its switch flips, its Run waits for one more Enter. */
     const useCheat = (row) => {
-        const [amount, control] = [
-            ".value-fields__amount, .system-cheats__value",
-            "[role=switch], .system-cheats__run",
-        ].map((part) => row.querySelector(part));
-        if (amount || !control?.matches("[role=switch]")) (amount ?? control)?.focus();
-        else control.click();
+        const flip = row.querySelector('[role="switch"]');
+        const amount = row.querySelector(".value-fields__amount, .system-cheats__value");
+        if (flip && !amount) flip.click();
+        else (amount ?? row.querySelector(".system-cheats__run"))?.focus();
     };
     /** The answers for what is typed now, not for the words before the pause. */
     const catchUp = () => {
@@ -505,7 +506,7 @@ export const MenuSearch = () => {
     // In a cheat's field Enter does what its switch or Run would.
     grid.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" || e.repeat || !e.target.matches("input[type=text]")) return;
-        e.target.closest(".answer").querySelector("[role=switch], .system-cheats__run")?.click();
+        e.target.closest(".answer").querySelector('[role="switch"], .system-cheats__run')?.click();
     });
 
     const wrapper = div(

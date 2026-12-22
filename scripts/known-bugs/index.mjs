@@ -377,6 +377,12 @@ export async function loadUi(router) {
             else this.childNodes.splice(index, 0, node);
             return node;
         }
+        // What holds the search's answers and a row's controls (MenuSearch.js).
+        closest(selector) {
+            const fits = (el) => el.parentNode?.querySelectorAll(selector).includes(el);
+            for (let at = this; at?.nodeType === 1; at = at.parentNode) if (fits(at)) return at;
+            return null;
+        }
         contains(node) {
             for (let at = node; at; at = at.parentNode) if (at === this) return true;
             return false;
@@ -430,10 +436,17 @@ export async function loadUi(router) {
         focus() {
             globalThis.document.activeElement = this;
         }
+        blur() {
+            globalThis.document.activeElement = body;
+        }
         // The selectors the sidebar asks for (".drill-item", '[data-key="2"]', ".a:not(.b) .c.d"): classes, an
-        // attribute's value and :not(.class), with spaces between ancestors.
+        // attribute's value and :not(.class), with spaces between ancestors and commas between selectors.
         // ponytail: no tag names, child combinators or other pseudo-classes; add them when a test needs one.
         querySelectorAll(selector) {
+            if (selector.includes(",")) {
+                const found = new Set(selector.split(",").flatMap((one) => this.querySelectorAll(one)));
+                return this.querySelectorAll("").filter((el) => found.has(el));
+            }
             const parts = selector.trim().split(/\s+/);
             const fits = (el, part) => {
                 const classes = String(el.className ?? el.attributes?.class ?? "").split(/\s+/);
@@ -475,6 +488,8 @@ export async function loadUi(router) {
     globalThis.requestAnimationFrame ??= () => 0;
     // A window listens too (the pins read the config again when it comes back); the fake game may have made a bare one.
     (globalThis.window ??= {}).addEventListener ??= () => {};
+    // The part of the window a phone's keyboard leaves free (MenuSearch.js).
+    globalThis.window.visualViewport ??= { addEventListener() {}, offsetTop: 0, height: 0 };
     globalThis.ResizeObserver ??= class {
         observe() {}
         disconnect() {}

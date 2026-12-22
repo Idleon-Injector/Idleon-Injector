@@ -1,0 +1,219 @@
+// The search's answers under the field: what players look for before a word is typed, then one list with the best first,
+// seven and "Show more", a cheat's own control in its line, and the keys that walk and use them.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { beforeEach, test } from "node:test";
+import { importRepo, loadUi } from "./known-bugs/index.mjs";
+
+const require = createRequire(import.meta.url);
+const TinyRouter = require("../src/modules/server/tinyRouter");
+const { setupCheatRoutes } = require("../src/modules/server/routes/cheats");
+
+const CHEATS = [
+    { value: "wide autoloot", message: "loot goes to your chest", category: "wide", toggle: true },
+    { value: "multiply drop", message: "multiply drop rate", category: "multiply", toggle: true, needsParam: true },
+    { value: "drop Copper", message: "Copper Ore", category: "drop", needsParam: true },
+    { value: "nomore Copper", message: "Copper Ore", category: "nomore" },
+    { value: "wipe inv", message: "wipes the inventory", category: "wipe", dangerous: true },
+];
+const ran = [];
+const router = new TinyRouter();
+setupCheatRoutes(router, {
+    callHelper: async () => ({ value: CHEATS }),
+    executeCheat: async (action) => {
+        ran.push(action);
+        return { value: { ok: true, message: "Done." } };
+    },
+});
+const { store } = await loadUi(router);
+store.app.config = { cheatConfig: {} };
+store.data.accountSchema = { 0: { name: "Unrelated" } };
+await store.loadCheats();
+
+const { menuTree, tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
+const { buildMenuTree } = await importRepo("src/ui/menu/menuModel.js");
+const { readLines } = await importRepo("src/ui/menu/pageLines.js");
+const page = (id, system, names) => ({
+    id,
+    world: 1,
+    system,
+    description: "x",
+    keywords: [],
+    lines: () => names,
+});
+menuTree.val = buildMenuTree([
+    page("w1.pets", "Pets", [["Dog", "+5% Drop Rate"]]),
+    page("w1.stamps", "Stamps", [
+        ["Clover Stamp", "Drop Rate %", "misc"],
+        ...Array.from({ length: 12 }, (_, i) => [`Copper Stamp ${i + 1}`]),
+    ]),
+    page("w1.statues", "Statues", [["Shipinabottle", "Drop Rate %"]]),
+    page("w1.forge", "Forge", [
+        ["Clover Shrine", "Drop Rate %"],
+        ["Dropper", "Drop Rate of all characters on the same map, which nobody reads"],
+    ]),
+]);
+globalThis.window.requestIdleCallback = (fn) => setImmediate(fn);
+await readLines();
+
+// What the search listens to on the page.
+const onPage = {};
+globalThis.document.addEventListener = (type, listener) => (onPage[type] ??= []).push(listener);
+globalThis.document.querySelector ??= () => null;
+globalThis.document.querySelectorAll ??= () => [];
+const { MenuSearch, MENU_WAIT_MS } = await importRepo("src/ui/components/MenuSearch.js");
+const { bar, panel, open } = MenuSearch();
+
+const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const field = bar.querySelector(".menu-search-input");
+const answers = () => panel.querySelectorAll(".answer");
+const names = () => answers().map((row) => text(row.querySelector(".account-row__bonus")));
+const wheres = () => answers().map((row) => text(row.querySelector(".account-row__name")));
+const line = (name) => answers()[names().indexOf(name)];
+const switchOf = (row) => row.querySelectorAll('[role="switch"]')[0];
+const picked = () => names()[answers().findIndex((row) => row.classList.contains("is-picked"))];
+const key = async (name, more) => {
+    field.listeners.keydown({ key: name, preventDefault() {}, ...more });
+    await settle();
+};
+const press = async (node, detail = 1) => {
+    const row = node.closest(".answer");
+    row.listeners.click({ target: node, detail });
+    await settle();
+};
+const type = async (value) => {
+    field.value = value;
+    field.listeners.input({ target: field });
+    await new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS + 40));
+};
+const more = () => panel.querySelector(".answers__more");
+const shownOften = () => !panel.querySelector(".answers__often").hidden;
+
+beforeEach(async () => {
+    for (const listener of onPage.keydown) listener({ key: "Escape", target: field, preventDefault() {} });
+    await settle();
+    ran.length = 0;
+    globalThis.document.activeElement = globalThis.document.body;
+    field.listeners.focus();
+    await settle();
+});
+
+test("before a word is typed it lists what players look for, the things that are there", () => {
+    assert.ok(shownOften());
+    assert.deepEqual(names(), ["Loot straight to chest", "Drop rate", "Pets", "Stamps"]);
+    assert.deepEqual(wheres(), ["wide autoloot", "multiply drop", "World 1", "World 1"]);
+    assert.ok(more().hidden);
+});
+
+test("one list, the cheat first, then the pages' lines by what they give, a third one of the same name behind", async () => {
+    await type("drop rate");
+    assert.equal(names()[0], "Drop rate");
+    assert.ok(wheres().includes("Stamps · Clover Stamp"), wheres().join(" | "));
+    const last = names().lastIndexOf("Drop Rate %");
+    assert.equal(names().filter((name) => name === "Drop Rate %").length, 3);
+    assert.ok(names().slice(0, last).includes("+5% Drop Rate"), names().join(" | "));
+    assert.equal(
+        wheres()[names().indexOf("Dropper")].startsWith("Forge · Drop Rate of all"),
+        true,
+        "a sentence stays small"
+    );
+});
+
+test("seven lines, then Show more adds the rest under them", async () => {
+    await type("copper");
+    assert.equal(answers().length, 7);
+    const first = answers();
+    more().listeners.click({ detail: 1 });
+    assert.ok(answers().length > 12);
+    assert.deepEqual(answers().slice(0, 7), first, "the ones that stood there stay");
+    assert.ok(more().hidden);
+});
+
+test("a cheat's switch works in its line and the search stays open; Enter flips it too", async () => {
+    await type("wide autoloot");
+    switchOf(answers()[0]).listeners.change({ target: { checked: true }, currentTarget: { checked: true } });
+    await settle();
+    assert.deepEqual(ran, ["wide autoloot"]);
+    assert.ok(open.val);
+    let clicks = 0;
+    switchOf(answers()[0]).click = () => clicks++;
+
+    await key("Enter");
+    await key("Enter", { repeat: true });
+    assert.equal(clicks, 1, "a key held down flips it once");
+});
+
+test("an item's name is picked already: only the amount is asked for", async () => {
+    await type("copper ore");
+    const drop = line("Drop Copper Ore");
+    assert.equal(drop.querySelector(".value-fields__choice"), null);
+    const amount = drop.querySelector(".value-fields__amount");
+    await key("Enter");
+    assert.equal(globalThis.document.activeElement, amount, "Enter goes to it");
+    amount.listeners.input({ target: { value: "5" } });
+    await drop
+        .querySelector(".system-cheats__run")
+        .listeners.click({ currentTarget: drop.querySelector(".system-cheats__run") });
+    assert.deepEqual(ran, ["drop Copper 5"]);
+    assert.ok(line("Stop Copper Ore dropping"), "what nomore does, in words");
+});
+
+test("a dangerous cheat's Run is not pressed by one Enter", async () => {
+    await type("wipe inv");
+    await key("Enter");
+    assert.deepEqual(ran, []);
+    assert.equal(globalThis.document.activeElement, answers()[0].querySelector(".system-cheats__run"));
+});
+
+test("a press on a line opens its page on its tab; a press on a cheat's controls stays", async () => {
+    await type("clover stamp");
+    await press(line("Drop Rate %").querySelector(".account-row__bonus"));
+    assert.equal(store.app.menuPage, "w1.stamps");
+    assert.equal(tabRequest.val.tab, "misc");
+    assert.equal(open.val, false);
+
+    field.listeners.focus();
+    await type("wide autoloot");
+    const opens = store.app.menuOpens;
+    await press(answers()[0].querySelector(".system-cheats__controls"));
+    assert.equal(store.app.menuOpens, opens);
+    await press(answers()[0].querySelector(".account-row__bonus"));
+    assert.equal(store.app.cheatFocus.cheat, "wide autoloot");
+    assert.equal(open.val, false);
+});
+
+test("the arrows walk the list and wrap; new words start at the best again", async () => {
+    await type("copper");
+    await key("ArrowDown");
+    assert.equal(picked(), names()[1]);
+    await key("ArrowUp");
+    await key("ArrowUp");
+    assert.equal(picked(), names()[6]);
+    await type("drop rate");
+    assert.equal(picked(), names()[0]);
+});
+
+test("Enter before the pause answers the words typed now", async () => {
+    await type("drop rate");
+    field.value = "statues";
+    field.listeners.input({ target: field });
+    await key("Enter");
+    assert.equal(store.app.menuPage, "w1.statues");
+});
+
+test("nothing found says so, with the ways to ask", async () => {
+    await type("zzqx");
+    assert.match(text(panel), /Nothing found for "zzqx"\..*Ask on Discord.*Open Support/);
+    await key("Enter");
+    assert.ok(open.val, "Enter has nothing to open");
+});
+
+test("a press or focus outside the search closes it; one inside doesn't", () => {
+    const at = (type, target) => onPage[type].forEach((listener) => listener({ target }));
+    at("pointerdown", more());
+    at("focusin", field);
+    assert.ok(open.val);
+    at("pointerdown", globalThis.document.body);
+    assert.equal(open.val, false);
+});

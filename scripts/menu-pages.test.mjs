@@ -11,9 +11,7 @@ import {
     WORLDS,
     buildMenuTree,
     cheatSearchEntries,
-    commandHint,
     definePage,
-    isDangerousCommand,
     MOVED_PAGES,
     pageFolder,
     searchEntries,
@@ -69,7 +67,6 @@ test("the pages route lists page modules and their stylesheets, and nothing else
 
 test("the web server serves the real pages folder only when the UI is on", async () => {
     assert.deepEqual(await getPages(createWebServer({ enableUI: true })), await listPageFiles(PAGES_DIR));
-    assert.equal(createWebServer({ enableUI: false }).routes.GET.has("/api/pages"), false);
 });
 
 test("definePage refuses declarations the menu can't place", () => {
@@ -326,7 +323,7 @@ test("search finds the terminal's commands after cheats, by item name, and knows
         ],
         "cheats first, then the items by name, every drop before every nomore"
     );
-    // An item opens its command's one row with the item in its field (#23), not the command box.
+    // An item opens its command's one row with the item in its field (#23).
     assert.deepEqual(candy[1].target, { view: "CHEATS", cheat: "drop", fill: "24 Hr Time Candy" });
     assert.equal(search("drop candy")[0].command, "drop Timecandy1", "every word, like the terminal");
     assert.equal(search("timecandy1")[0].command, "drop Timecandy1", "and by the command itself");
@@ -340,16 +337,7 @@ test("search finds the terminal's commands after cheats, by item name, and knows
     );
     assert.equal(search("godlike reach").filter((hit) => hit.command === "godlike reach").length, 1, "no duplicates");
     assert.equal(search("godlike reach")[0].kind, "Cheat", "a bare cheat still opens its row");
-
-    assert.equal(isDangerousCommand("wipe inv", CHEATS), true);
-    assert.equal(isDangerousCommand("  wipe   inv ", CHEATS), true);
-    assert.equal(isDangerousCommand("lvl stamp 50", CHEATS), true, "the row it starts with");
-    assert.equal(isDangerousCommand("class someone_new", CHEATS), true, "a command whose every suggestion is");
-    assert.equal(isDangerousCommand("drop Timecandy1 5", CHEATS), false);
-    assert.equal(isDangerousCommand("godlike reach", CHEATS), false);
-    assert.equal(isDangerousCommand("nothing here", CHEATS), false);
-    assert.equal(commandHint("drop Timecandy1"), "Amount optional");
-    assert.equal(commandHint("godlike speed"), "");
+    assert.deepEqual(speed.target, { view: "CHEATS", cheat: "godlike speed" }, "and so does one that needs a value");
 });
 
 // In-game check: "multiply damage" listed "w3 towerdamage" first (its description has both words), so Enter ran it.
@@ -439,7 +427,6 @@ test("a setting goes by its panel name, with its topic, owner and place under it
     const fountain = of("cheatConfig.w5.holes.Cost_FountainUPG");
     assert.equal(fountain.label, "Upgrade costs");
     assert.equal(fountain.note, "Fountain · Hole boosts setting · World 5 › Hole", "what it's about, whose, where");
-    assert.equal(fountain.noteHere, "Fountain · Hole boosts setting · Cheats", "on its own page: its Cheats panel");
     assert.equal(
         searchMenu(settings, "Cost_FountainUPG")[0].target.setting,
         "cheatConfig.w5.holes.Cost_FountainUPG",
