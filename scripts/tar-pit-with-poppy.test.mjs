@@ -193,6 +193,13 @@ test("a hand-edited file with something else in the lists still loads", (t) => {
     assert.equal(tar, null);
 });
 
+test("a start command the game refuses doesn't count as having run", (t) => {
+    const { fish, tar } = start(
+        install(t, { startup: [POPPY, `${TAR_PIT} `], automation: { poppy: FISH, tarpit: TAR } })
+    );
+    assert.deepEqual([fish, tar], [FISH, off(TAR)]);
+});
+
 test("a pinned Tar Pit is a pinned Poppy", (t) => {
     assert.deepEqual(start(install(t, { pins: ["drop", TAR_PIT] })).pins, ["drop", POPPY]);
 });

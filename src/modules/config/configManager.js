@@ -156,10 +156,9 @@ function migrateColliderStartup(list) {
     return [...new Set(renamed)];
 }
 
-const isTarPit = (command) => typeof command === "string" && /^automation tarpit(?= |$)/.test(command);
 /** A list of commands with the Tar Pit's automation as Poppy's, which it is part of now, each command once. */
 const tarPitAsPoppy = (list) => [
-    ...new Set(list.map((command) => (isTarPit(command) ? command.replace("tarpit", "poppy") : command))),
+    ...new Set(list.map((command) => (command === "automation tarpit" ? "automation poppy" : command))),
 ];
 
 /**
@@ -172,8 +171,9 @@ const tarPitAsPoppy = (list) => [
 function moveTarPitToPoppy(file) {
     const automation = file.cheatConfig?.automation;
     const startup = Array.isArray(file.startupCheats) ? file.startupCheats : [];
-    const poppyRan = startup.some((command) => /^automation poppy(?= |$)/.test(command));
-    const tarPitRan = startup.some(isTarPit);
+    // The exact commands: with anything after its name ("automation poppy 1") the game refuses a switch.
+    const poppyRan = startup.includes("automation poppy");
+    const tarPitRan = startup.includes("automation tarpit");
     const switchOff = (key) => {
         if (!Array.isArray(automation?.[key])) return;
         automation[key] = automation[key].map((item) => (item?.on ? { ...item, on: false } : item));
