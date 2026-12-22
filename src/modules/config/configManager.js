@@ -107,10 +107,14 @@ const REMOVED_SETTINGS = [
 // Settings that are switches now: the game takes 1 as yes and anything else as no.
 const SWITCH_SETTINGS = ["w5.divinity.Bonus_MAJOR", "w6.farming.OGunlocked", "w6.farming.AttemptMegacropGrowth"];
 
-/** Whether a saved formula gives the game a yes or no for both of its own answers. One that throws here is kept. */
+/**
+ * Whether a saved formula gives the game a yes or no for both of its own answers. One that also reads the game's
+ * arguments (hand-written: the menu's formulas take the value alone) can't be judged here, so it is kept.
+ */
 function answersYesOrNo(formula) {
+    if (formula.length > 1) return true;
     try {
-        return [0, 1].every((own) => [0, 1].includes(Number(formula(own, []))));
+        return [0, 1].every((own) => [0, 1].includes(Number(formula(own))));
     } catch {
         return true;
     }

@@ -70,7 +70,7 @@ test("a switch saved as a multiplier goes back to the game's own answer; one tha
 test("a hand-written yes-or-no formula stays as it is", (t) => {
     const { config } = load(
         t,
-        `{ w5: { divinity: { Bonus_MAJOR: (t, args) => (args[2] === 2 ? 1 : t) } },
+        `{ w5: { divinity: { Bonus_MAJOR: (t, args) => ({ Bonus_MAJOR: 1 })[args[0]] } },
            w6: { farming: { AttemptMegacropGrowth: () => (Math.random() < 0.5 ? 1 : 0), OGunlocked: (t, args) => args[9].x } } }`
     );
     assert.equal(config.w5.divinity.Bonus_MAJOR(0, ["Bonus_MAJOR", 0, 2]), 1);
