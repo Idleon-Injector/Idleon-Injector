@@ -94,6 +94,44 @@ test("a cheat that takes a value starts with the one in its field, keeps it, and
     assert.equal(find(again, (node) => /system-cheats__value/.test(classOf(node)))[0].value, "3", "its field shows it");
 });
 
+test("what is typed is never swapped for the value it started with before: a refused one says why", async () => {
+    await hold("multiply damage 3");
+    const row = rowFor("multiply damage", { hint: "number" });
+    const field = find(row, (node) => /system-cheats__value/.test(classOf(node)))[0];
+    press(row);
+    await until(async () => !(await startup()).length, "taken out");
+    field.value = "abc";
+    press(row);
+    await until(() => said(row) === "Not a number.", "the reason on the row");
+    assert.deepEqual(await startup(), []);
+});
+
+test("a command that takes its value from a list starts with several: only the one in its fields comes or goes", async () => {
+    await hold("drop item1 5", "drop item2 5");
+    const row = rowFor("drop");
+    const [choice, amount] = ["choice", "amount"].map(
+        (name) => find(row, (node) => classOf(node).includes(`value-fields__${name}`))[0]
+    );
+    const type = (chip, count) => {
+        choice.listeners.input({ target: { value: chip } });
+        amount.listeners.input({ target: { value: count } });
+    };
+    assert.equal(isOn(row), true);
+    press(row);
+    await until(() => said(row) === "Which one? Grand Drift 5, Tiny Spark 5", "asked which");
+    assert.equal((await startup()).length, 2, "nothing is taken out unasked");
+
+    type("item0", "5");
+    await until(() => !isOn(row), "the box to be about the typed one");
+    press(row);
+    await until(async () => (await startup()).length === 3, "added beside the others");
+    type("Grand Drift", "5");
+    await until(() => isOn(row), "the box to follow the fields");
+    press(row);
+    await until(async () => (await startup()).length === 2, "only that one taken out");
+    assert.deepEqual(await startup(), ["drop item2 5", "drop item0 5"]);
+});
+
 test("a group in the list starts every cheat of it, which only the group's own row changes", async () => {
     await hold("godlike");
     const row = rowFor(ON);

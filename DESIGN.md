@@ -253,8 +253,8 @@ game's.
       cheat that is on (no automation), its count at the end of its line. A to Z by command. The rows are the cheats
       panel's, with the picture of the cheat's page before the name; a cheat of no page keeps the room, so the names line
       up. A cheat that is off has its picture greyed, never its name. A Pinned row's pin, its way to unpin, shows only
-      while the row is pointed at. A row that loses its reason to be where it is stays while the pointer or focus is in
-      its list.
+      while the row is pointed at. A row that loses its reason to be where it is stays while the pointer is on
+      Home's lists or focus is in its own.
     - **Automations** that run, in three columns from 1600 px (two from 1024 px): picture, name, and in one line what it
       last did and when ("Bought Oil Barrel, 20 min ago"). One that did nothing yet says what it does ("Buys the upgrades
       you picked"), never "On". One that waits says so in the same grey; only one that fails now is red ("Problem: …").

@@ -127,7 +127,13 @@ const openCard = async (cheat) => {
 test("the card shows the last three things and what is in it; its switch turns it off and the entry stays", async () => {
     const did = ["one", "two", "three"].map((what, i) => ({ what, time: Date.now() - (i + 1) * HOUR }));
     await holds(
-        automation("automation shops", { did, picks: [{ what: "item", on: 2, total: 9 }] }),
+        automation("automation shops", {
+            did,
+            picks: [
+                { what: "item", on: 2, total: 9 },
+                { what: "switch", on: 1, total: 2 },
+            ],
+        }),
         automation("automation pets")
     );
     const card = await openCard("automation shops");
@@ -137,6 +143,7 @@ test("the card shows the last three things and what is in it; its switch turns i
         "three, 3 h ago",
     ]);
     assert.match(text(card), /2 of 9 items/);
+    assert.match(text(card), /1 of 2 switches/);
 
     const flip = (checked) =>
         find(card, (n) => n.attributes?.role === "switch")[0].listeners.change({ target: { checked } });

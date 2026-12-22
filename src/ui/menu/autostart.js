@@ -8,7 +8,7 @@ import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { fetchConfig, inConfigTurn, saveConfigPart, startupWith } from "../services/api.js";
 import { startupEntry, withNewNames } from "./pageCheats.js";
-import { valueCommandOf } from "./valueCommands.js";
+import { VALUE_COMMANDS, valueCommandOf } from "./valueCommands.js";
 
 /** The startup list as the presses have it; null until the file was read. */
 export const startup = van.state(null);
@@ -34,6 +34,8 @@ const rowOf = (action) => {
 const rows = () => (startup.val ?? []).map(rowOf);
 const groupOf = (cheat) => cheat.split(" ")[0];
 
+/** The list's entries of `cheat`, as written ("lvl smithing 50", "lvl mining 50"). */
+export const startsOf = (cheat) => (startup.val ?? []).filter((action) => rowOf(action).command === cheat);
 /** The value `cheat` starts with, "" for none. */
 export const startValueOf = (cheat) => rows().find((row) => row.command === cheat)?.value ?? "";
 /** The group that starts `cheat` ("w4" starts every W4 cheat), or "": only the group's own row can change that. */
@@ -44,12 +46,15 @@ export const startsWithGroup = (cheat) => {
 export const autostarts = (cheat) => rows().some((row) => row.command === cheat) || startsWithGroup(cheat) !== "";
 
 /**
- * Start `cheat` with the injector from now on, as `action` ("multiply damage 3"), or stop that (its entry goes with any
- * value). Resolves once saved; rejects when the save failed (the list is then the file's again).
+ * Start `cheat` with the injector from now on, as `action` ("multiply damage 3"), or stop that. It has one entry, which
+ * goes with any value; a command that takes its value from a list has one per value ("lvl mining 50"), and only `action`
+ * comes or goes. Resolves once saved; rejects when the save failed (the list is then the file's again).
  */
 export const setAutostart = (cheat, on, action = cheat) => {
     const changed = (list) => {
-        const others = list.filter((entry) => rowOf(entry).command !== cheat);
+        const others = list.filter((entry) =>
+            VALUE_COMMANDS[cheat] ? entry !== action : rowOf(entry).command !== cheat
+        );
         return on ? startupWith(others, action, true) : others;
     };
     startup.val = changed(startup.val ?? []);

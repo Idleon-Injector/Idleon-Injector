@@ -5,14 +5,15 @@
  * list of their own (HomeAutomations.js).
  *
  * Each row is a page's cheat row (`CheatRow`, SystemCheats.js) with the picture of its page before it. Each list is A to
- * Z by command. A row that loses its reason to be where it is stays in its place while the pointer or focus is in its
- * list: nothing moves under the player's hand.
+ * Z by command. A row that loses its reason to be where it is stays in its place while the pointer is on Home's lists or
+ * focus is in its own: nothing moves under the player's hand.
  */
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { PAGE_RUNS, pageRowOf } from "../menu/pageCheats.js";
 import { cheatOf, rowCommandsOf } from "../menu/cheatIndex.js";
+import { isDangerousCommand } from "../menu/menuModel.js";
 import { cheatName } from "../menu/cheatNames.js";
 import { startup } from "../menu/autostart.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
@@ -38,7 +39,8 @@ const rowOf = (command) => {
         cheat: command,
         label,
         ...(found?.needsParam && !VALUE_COMMANDS[command] && { hint: hint ?? "value" }),
-        ...(found?.dangerous && { dangerous: true }),
+        // Asked of the command: the list has some only by their values ("class Archer").
+        ...(isDangerousCommand(command, store.data.cheats) && { dangerous: true }),
     };
 };
 
@@ -62,18 +64,29 @@ const placeOf = (command) =>
 
 /**
  * One list. `wanted` gives the cheats it holds now; `pin` keeps the row's own pin (Pinned's unpin). A row that loses its
- * reason to be there (switched off, unpinned) stays in its place while the pointer or keyboard focus is in the list. The
- * list's `held` says which cheats it shows only because the player is in it.
+ * reason to be there (switched off, unpinned) stays in its place until the pointer has left all of Home's lists
+ * (`resting`: they stand one under the other, so a row that goes moves the ones below) and keyboard focus this one. The
+ * list's `held` says which cheats it shows only because of that.
  */
-const CheatList = ({ id, title, config, meta = null, wanted, pin = false, empty, top = null, foot = null }) => {
-    const inside = van.state(false); // the player (pointer or keyboard focus) is in the list
-    // The cheats that stay while the player works in the list; they go when the pointer (or focus) leaves, but not before
+const CheatList = ({
+    id,
+    title,
+    config,
+    meta = null,
+    wanted,
+    resting,
+    pin = false,
+    empty,
+    top = null,
+    foot = null,
+}) => {
+    // The cheats that stay while the player works on Home; they go when the pointer (or focus) leaves, but not before
     // the saves sent from their row answer (`saving`), so a failure is said on the row the player used.
     const lingering = van.state([]);
     const saving = new Map();
     const letGo = () => {
-        const kept = lingering.val.filter((cheat) => saving.has(cheat));
-        if (kept.length !== lingering.val.length) lingering.val = kept;
+        const kept = lingering.rawVal.filter((cheat) => saving.has(cheat));
+        if (kept.length !== lingering.rawVal.length) lingering.val = kept;
     };
     const linger = (cheat, save = null) => {
         if (!cheat) return;
@@ -84,7 +97,7 @@ const CheatList = ({ id, title, config, meta = null, wanted, pin = false, empty,
             const left = saving.get(cheat) - 1;
             if (left) return saving.set(cheat, left);
             saving.delete(cheat);
-            if (!inside.val) letGo();
+            if (resting.val && !keyboardIn()) letGo();
         };
         save.then(answered, answered);
     };
@@ -139,27 +152,15 @@ const CheatList = ({ id, title, config, meta = null, wanted, pin = false, empty,
             id,
             class: `system-cheats home-list ${id}`,
             "aria-label": title,
-            onpointerenter: () => (inside.val = true),
-            // Not while a control in it has keyboard focus: its row would go with the focus (focus-out lets it go).
-            onpointerleave: () => {
-                const keyboard = keyboardIn();
-                if (!keyboard) letGo();
-                inside.val = keyboard;
-            },
             // The row with focus keeps its part too: moved, it would drop the focus (#344).
-            onfocusin: (e) => {
-                inside.val = true;
-                linger(e.target.closest("[data-cheat]")?.dataset.cheat);
-            },
-            // A switch flipped here keeps its row in place until the player leaves the list (a pin pressed too: `onPin`).
+            onfocusin: (e) => linger(e.target.closest("[data-cheat]")?.dataset.cheat),
+            // A switch flipped here keeps its row in place until the player leaves (a pin pressed too: `onPin`).
             onchange: (e) =>
                 e.target.matches("[role=switch]") && linger(e.target.closest("[data-cheat]")?.dataset.cheat),
             // Focus moving out by keyboard. Not a click inside, and not the whole window losing focus (the player went to
             // the game).
             onfocusout: (e) => {
-                const stays = panel.matches(":hover") || panel.contains(e.relatedTarget);
-                inside.val = stays;
-                if (document.hasFocus() && !stays) letGo();
+                if (document.hasFocus() && resting.val && !panel.contains(e.relatedTarget)) letGo();
             },
         },
         div(
@@ -178,6 +179,10 @@ const CheatList = ({ id, title, config, meta = null, wanted, pin = false, empty,
             )
         )
     );
+    // Not while a control in it has keyboard focus: its row would go with the focus (focus-out lets it go).
+    van.derive(() => {
+        if (resting.val && !keyboardIn()) letGo();
+    });
     panel.held = () => lingering.val;
     return panel;
 };
@@ -211,12 +216,13 @@ const PinACheat = () => {
     return div({ class: "home-pin-add" }, pick.opener, Said({ said, className: "said--line" }), pick.panel);
 };
 
-/** Pinned, then On. `cheats` is Home's read of the config (`useCheatsConfig`). */
-export const HomeLists = ({ config, loadFailed, load }) => {
+/** Pinned, then On. `cheats` is Home's read of the config (`useCheatsConfig`), `resting` whether no pointer is on Home. */
+export const HomeLists = ({ config, loadFailed, load }, resting) => {
     const pinned = CheatList({
         id: "home-pinned",
         title: "Pinned",
         config,
+        resting,
         pin: true,
         wanted: () => pins.val,
         // Without the file, the pins aren't known: said here, as a page's cheats panel says it.
@@ -237,6 +243,7 @@ export const HomeLists = ({ config, loadFailed, load }) => {
         title: "On",
         config,
         meta: () => (onNow().length ? `${onNow().length} on` : ""),
+        resting,
         wanted: onNow,
         empty: [
             p(() =>

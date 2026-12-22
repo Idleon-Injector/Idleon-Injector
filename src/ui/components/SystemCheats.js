@@ -21,8 +21,8 @@ import { hasPicture } from "../services/pagePictures.js";
 import { parseFunction, generateFunctionString, FUNCTION_TYPES } from "../utils/functionParser.js";
 import { configDescriptions, configSwitches } from "../config/configDescriptions.js";
 import { cheatsOfPage } from "../menu/pageCheats.js";
-import { cheatOf } from "../menu/cheatIndex.js";
-import { VALUE_COMMANDS } from "../menu/valueCommands.js";
+import { cheatOf, entriesOf } from "../menu/cheatIndex.js";
+import { VALUE_COMMANDS, valuesOf } from "../menu/valueCommands.js";
 import { ValueFields, notANumber, withArticle } from "./ValueFields.js";
 import { settingLabel, whenShown } from "../menu/menuModel.js";
 import { revealFound } from "../utils/index.js";
@@ -35,7 +35,15 @@ import { Said, clickAgain, plainReason, replay, useSaid } from "./inPlace.js";
 import { PagePicture } from "./PagePicture.js";
 import { withTooltip } from "./Tooltip.js";
 import { isPinned, setPinned, takePins } from "../menu/pins.js";
-import { autostarts, setAutostart, startsWithGroup, startup, startValueOf, takeStartup } from "../menu/autostart.js";
+import {
+    autostarts,
+    setAutostart,
+    startsOf,
+    startsWithGroup,
+    startup,
+    startValueOf,
+    takeStartup,
+} from "../menu/autostart.js";
 
 const { aside, button, div, input, span } = van.tags;
 
@@ -196,17 +204,37 @@ export const AUTOSTART_FAILED = "Couldn't save. Try again.";
 /**
  * Autostart: whether the cheat turns on by itself when the injector starts (menu/autostart.js), a box with a tick and
  * the word. It shows like the pin, in room of its own; one that starts by itself but is off now stays in sight. `asked`
- * gives what a press of the cheat would run now ("multiply damage 3"), or why it can't yet, which `refuse` says.
+ * gives what a press of the cheat would run now ("multiply damage 3"), or why it can't yet, which `refuse` says. A
+ * command that takes its value from a list can start with several: it is about the one in the fields, once they're filled.
  */
 const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked, refuse }) => {
-    const isAuto = () => autostarts(cheat);
-    // What it last started with: off and on again starts it the same.
+    // An entry's value by the name its field takes ("Lucky Whisker 5").
+    const valueIn = (action) => {
+        const value = action.slice(cheat.length + 1);
+        const known = valuesOf(cheat, entriesOf(store.data.cheats, cheat)).find(({ code }) =>
+            `${value} `.startsWith(`${code} `)
+        );
+        return known ? value.replace(known.code, () => known.name) : value;
+    };
+    const many = Boolean(VALUE_COMMANDS[cheat]);
+    const isAuto = () => {
+        const { action } = many ? asked() : {};
+        return action ? startsOf(cheat).includes(action) : autostarts(cheat);
+    };
+    // What it last started with: off and on again, with nothing typed, starts it the same.
     let kept = "";
     const press = (e) => {
         const next = !isAuto();
-        kept = startValueOf(cheat) || kept;
-        const { action = kept && `${cheat} ${kept}`, ...refusal } = next ? asked() : {};
-        if (next && !action) return refuse(refusal);
+        const starts = startsOf(cheat);
+        const { action: typed, empty, ...refusal } = asked();
+        let action = typed;
+        if (!next && (empty || !many)) {
+            if (many && starts.length > 1)
+                return refuse({ ...refusal, reason: `Which one? ${starts.map(valueIn).join(", ")}` });
+            action = starts[0];
+        } else if (empty) action = kept;
+        if (!action) return refuse(refusal);
+        if (!next) kept = action;
         setAutostart(cheat, next, action).then(
             () => said.val?.text === AUTOSTART_FAILED && clear(),
             () => say("failed", AUTOSTART_FAILED)
@@ -264,16 +292,20 @@ export const CheatRow = (cheat, { openId, config, pin = true, onPin = null, rowC
         });
     }
 
-    // What a press runs now, with its value, or why it can't yet (the field to pulse and the reason).
+    // What a press runs now, with its value, or why it can't yet (the field to pulse, the reason, whether nothing is typed).
     const command = () => {
         if (field) {
             const number = NUMBERS.includes(cheat.hint);
             if (!value())
-                return { at: field, reason: `Needs ${withArticle(number ? "number" : cheat.hint.split(" ")[0])}` };
+                return {
+                    at: field,
+                    reason: `Needs ${withArticle(number ? "number" : cheat.hint.split(" ")[0])}`,
+                    empty: true,
+                };
             if (number && notANumber(value())) return { at: field, reason: notANumber(value()) };
         }
         const read = fields?.read();
-        if (read?.refuse) return { at: read.field, reason: read.refuse };
+        if (read?.refuse) return { at: read.field, reason: read.refuse, empty: read.empty };
         return { action: read?.action ?? (field ? `${cheat.cheat} ${value()}` : cheat.cheat) };
     };
     const refuse = ({ at, reason }) => {

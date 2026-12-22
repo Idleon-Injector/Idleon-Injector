@@ -74,7 +74,7 @@ export const Home = () => {
                     onpointerleave: () => (resting.val = true),
                 },
                 SaveProblems(resting),
-                ...HomeLists(cheats),
+                ...HomeLists(cheats, resting),
                 HomeAutomations(cheats)
             )
         )

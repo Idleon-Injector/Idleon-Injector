@@ -22,7 +22,7 @@ import {
 
 const { button, div, h3, li, p, section, span, ul } = van.tags;
 
-const some = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const some = (n, word) => `${n} ${word}${n === 1 ? "" : word.endsWith("ch") ? "es" : "s"}`;
 const entryOf = (settings, key, id) => (settings[key] ?? []).find((entry) => entry.id === id);
 const isSwitchedOn = (settings, key, id) => entryOf(settings, key, id)?.on ?? false;
 const COGS = { build: "build rate", flaggy: "flaggy rate", exp: "construction EXP" };
