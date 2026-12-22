@@ -144,8 +144,8 @@ const AttireRackPage = () => {
         chosen.val = chosenIn(config);
     };
 
-    // `next(chosen)`: the outfits to give, from the saved choice. Built after a fresh read, so a choice saved from the
-    // Config page meanwhile isn't overwritten. `write`: the status it runs under (the cards have their own). One runs
+    // `next(chosen)`: the outfits to give, from the saved choice. Built after a fresh read, so a choice saved from
+    // Raw settings meanwhile isn't overwritten. `write`: the status it runs under (the cards have their own). One runs
     // at a time, its cheat switch and read-back included: an older flip's late answer can't turn the cheat back or put
     // its older choice on the cards after a newer one.
     const writeChoice = (next, write = choiceWrite) =>

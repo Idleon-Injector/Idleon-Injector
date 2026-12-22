@@ -15,7 +15,7 @@
 @media (min-width: 1024px) {
     /* The page column, in the same place on every view (PageFrame sets --page-inset, --frame-width and --bar-width). */
     .viewport.pages-frame .menu-top,
-    .viewport.pages-frame #tab-content > .tab-pane:not(.drawer-open) {
+    .viewport.pages-frame #tab-content > .tab-pane {
         padding-left: calc(var(--page-pad) + var(--page-inset, 0px));
     }
     .viewport.pages-frame #tab-content > .tab-pane {
@@ -246,11 +246,6 @@
         width: 7.5rem;
     }
 
-    /* ---- The Config drawer: Cheats' bar and list give it their right side at once, and it stands the window's height. ---- */
-    .viewport #cheats-tab {
-        transition: none;
-    }
-
     /* ---- Views that scroll their own content: their top stands still over it. ---- */
     .viewport #home-tab.active {
         display: flex;
@@ -287,11 +282,5 @@
     }
     .page-bar .menu-search-input {
         padding-right: 14px;
-    }
-}
-
-@media (min-width: 1201px) {
-    .viewport #config-tab.drawer-open {
-        position: fixed;
     }
 }

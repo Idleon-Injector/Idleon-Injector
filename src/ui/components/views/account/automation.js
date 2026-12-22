@@ -264,9 +264,10 @@ export const switchAll = (on, entryOf = () => null, onLate = null, only = null) 
 /**
  * One row per automation: its name, what it is doing, and its switch. `entry` is a state holding the game's
  * entry; `onSwitched` reads it back after a switch (queue it: it then reads what the switch did). `what` ends the
- * switch's name for screen readers ("Refinery automation", "Ballot & Meritocracy bonuses").
+ * switch's name for screen readers ("Refinery automation", "Ballot & Meritocracy bonuses"). `art`: its picture, before
+ * its name.
  */
-export const AutomationRow = ({ entry, onSwitched = null, column = null, what = "automation" }) => {
+export const AutomationRow = ({ entry, onSwitched = null, column = null, what = "automation", art = null }) => {
     const { status, run } = useWriteStatus();
     const said = useSaid();
     // The notice while any of this row's clicks still waits for the game; then the newest outcome shows.
@@ -340,8 +341,8 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null, what = 
             span({ class: failed ? "is-failed" : "" }, `Last error: ${trouble}`)
         );
     };
-    return AccountRow({
-        rowClass: column === null ? "automation-row" : "value-row automation-row",
+    const row = AccountRow({
+        rowClass: joinClasses("automation-row", column !== null && "value-row", art && "has-art"),
         status,
         info: div(
             { class: "account-row__name-group" },
@@ -356,6 +357,8 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null, what = 
                 ? switchLabel(checkbox)
                 : div({ class: "value-cells" }, ...cellsBefore(column), Cell("On", "switch", switchLabel(checkbox))),
     });
+    if (art) row.insertBefore(art, row.children[0]);
+    return row;
 };
 
 // The setting at `path` in cheatConfig (["automation", "refinery"]), as a part of it to send, and as read from it.

@@ -28,6 +28,7 @@ const { div, span } = van.tags;
  *   the value lives) lets many lines save in one write; without it each line saves through `write`. Only for a row
  *   whose `write` takes the value as the field shows it. `refuse(value)`, when given, names a value `write` can't take
  *   (Set all then writes nothing).
+ * - `more: false` leaves out the touch screen's "…" (RowMore): the row then shows its own buttons while it is in use.
  */
 
 // The rows a Set all can act on, by row (see `setAll` above). `linesMade` goes up as rows are made, so a tray that
@@ -88,6 +89,7 @@ export const EditableNumberRow = ({
     disabled = null,
     unset = null,
     setAll = null,
+    more = true,
 }) => {
     const {
         onfocus: userOnfocus,
@@ -157,7 +159,7 @@ export const EditableNumberRow = ({
 
     const info = div({ class: "account-row__info" }, ...toNodes(renderInfo()));
     const oneLine = watchOneLine(info);
-    const more = RowMore(info);
+    const rowMore = more ? RowMore(info) : null;
     const row = div(
         {
             class: () =>
@@ -166,7 +168,7 @@ export const EditableNumberRow = ({
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     saveStateClass(status.val, undo),
                     oneLine.val && "account-row--one-line",
-                    more.open() ? "has-more is-more" : "has-more"
+                    rowMore && (rowMore.open() ? "has-more is-more" : "has-more")
                 ),
             ...handlers,
         },
@@ -216,7 +218,7 @@ export const EditableNumberRow = ({
             ...toNodes(renderBuiltInAction(resetAction, "Reset", 0, "danger")),
             ...extraActions
         ),
-        more.button
+        rowMore?.button ?? null
     );
     if (setAll)
         registerSetAllLine(row, {

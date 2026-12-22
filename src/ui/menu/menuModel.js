@@ -11,7 +11,9 @@ import { VALUE_COMMANDS, valueCommandOf, valueOf, valuesOf } from "./valueComman
 import { CHEAT_NAMES } from "./cheatNames.js";
 import { PAGE_PARTS } from "./pageParts.js";
 import { pageWords } from "./menuSearch.js";
-import { configDescriptions, configShortNames } from "../config/configDescriptions.js";
+import { configDescriptions } from "../config/configDescriptions.js";
+import { strengthRow } from "../config/strengthWords.js";
+import { INJECTOR_NAMES, placeOfSetting } from "./settingPlaces.js";
 
 export { primeSearch, searchMenu } from "./menuSearch.js";
 
@@ -202,12 +204,13 @@ export const MOVED_PAGES = {
 /** The areas next to the worlds. `view` names a key of VIEWS; `words` are the names search also knows. */
 export const AREAS = [
     { id: "cheats", code: "CHT", label: "Cheats", view: "CHEATS", words: ["Commands"] },
-    { id: "settings", code: "SET", label: "Settings", view: "CONFIG", words: ["Config", "Startup cheats"] },
+    { id: "settings", code: "SET", label: "Settings", view: "CONFIG", words: ["Config", "Phone", "Browser", "Steam"] },
     {
         id: "advanced",
         code: "ADV",
         label: "Advanced",
         tabs: [
+            { label: "Raw settings", view: "RAW", words: ["Config file", "Code", "Formula", "Settings as code"] },
             { label: "Account Options", view: "ACCOUNT_OPTIONS", words: ["Raw save values", "OptionsListAccount"] },
             { label: "Value search", view: "SEARCH", words: ["Search", "GGA search", "Scanner"] },
             { label: "DevTools", view: "DEVTOOLS", words: ["ChromeDebug"] },
@@ -426,7 +429,7 @@ export const searchEntries = (tree) => {
     out.push({
         label: "Home",
         where: "",
-        words: ["My cheats", "Pinned", "Autostart", "Running cheats"],
+        words: ["My cheats", "Pinned", "Autostart", "Startup cheats", "Running cheats"],
         target: { view: "HOME" },
     });
     return out;
@@ -452,43 +455,30 @@ const partEntries = (tree) =>
         )
     );
 
-// The cheat settings no cheat's panel has: the injector's own switches, on the Settings page's General tab.
-const OWN_SWITCH = /^cheatConfig\.\w+$/;
-/** An injector setting's plain name: its description up to its first stop ("Log verbosity level"). */
+/** An injector setting's name: the Settings page's, or for one only in Raw settings its description up to its first stop. */
 export const injectorLabel = (key, description) => {
+    if (INJECTOR_NAMES[key]) return INJECTOR_NAMES[key];
     const words = description.split(/:\s|\.\s|\s\(/)[0].trim() || key;
     return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-/** The Settings page's Startup tab and the injector's own settings, each opening its tab there. */
+/** What stands on the Settings page: the injector's own settings. */
 const settingsPageEntries = () => {
-    const at = (tab, part) => ({ view: "CONFIG", page: "settings", tab, ...(part && { part }) });
-    const out = [
-        {
-            label: "Startup",
-            where: "Settings",
-            words: ["Startup cheats", "Autostart", "Run at start"],
-            target: at("startup"),
-        },
-        { label: "Injector", where: "Settings", words: ["Injector settings"], target: at("injector") },
-    ];
+    const out = [];
     for (const [key, description] of Object.entries(configDescriptions)) {
+        if (!placeOfSetting(key)?.settings) continue;
         const name = key.split(".").pop();
-        const own = OWN_SWITCH.test(key);
-        if (!own && !key.startsWith("injectorConfig.")) continue;
-        // Neither has a row there: Home shows the pins, and the path is only for a config file of one's own.
-        if (name === "pinnedCheats" || name === "gameExePath") continue;
-        const label = own ? settingLabel(key, description) : injectorLabel(name, description);
-        const tab = own ? "general" : "injector";
         out.push({
             kind: "Setting",
-            label,
+            label: key.startsWith("injectorConfig.")
+                ? injectorLabel(name, description)
+                : settingLabel(key, description),
             words: [name],
             where: "Setting · Settings",
-            note: `Settings › ${own ? "General" : "Injector"}`,
+            note: "Settings",
             command: "",
             description,
-            target: { ...at(tab, label), cheat: "", setting: key },
+            target: { view: "CONFIG", page: "settings", cheat: "", setting: key },
         });
     }
     return out;
@@ -498,17 +488,28 @@ const settingsPageEntries = () => {
 export const menuEntries = (tree) => [...searchEntries(tree), ...partEntries(tree), ...settingsPageEntries()];
 
 /**
- * A setting's name in its cheat's panel: its short name (`short` in its cheat row), or its description cut down,
+ * A setting's name: the plain words of its row at the cheat (strengthWords.js), or its description cut down,
  * "Breeding: Egg incubation speed. (lower is better)" -> "Egg incubation speed".
  */
 export const settingLabel = (key, description) => {
-    if (configShortNames[key]) return configShortNames[key];
+    const name = strengthRow(key)?.name;
+    if (name) return name;
     const words = description
         .replace(/^[^:]{1,30}:\s*/, "")
         .split(/\.\s|\s\(|!/)[0]
         .replace(/\.$/, "")
         .trim();
     return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+// The groups whose settings' descriptions don't name them.
+const GROUP_NAMES = { wide: "Account-wide", godlike: "Godlike", unlock: "Unlocks" };
+/** The system a cheat setting is about, as its description names it ("Owl: ..."), or its group's name; "" for neither. */
+export const headingOf = (path, description) => {
+    const named = description.match(/^([A-Za-z][^:]{0,29}):\s/)?.[1];
+    if (named) return named;
+    if (GROUP_NAMES[path[0]]) return GROUP_NAMES[path[0]];
+    return path.length > 2 ? path[1].charAt(0).toUpperCase() + path[1].slice(1) : "";
 };
 
 /** A cheat category as a place name: "w1" -> "W1", "godlike" -> "Godlike". */
@@ -524,10 +525,10 @@ const categoryName = (category) =>
  * - A Command needs or takes words the player types (needsParam), or is a suggestion for a command the list
  *   hides ("drop Timecandy1": no bare "drop" row): picking it fills the search box to run from there.
  *   An item-style one is labelled by its name ("drop · 24 Hr Time Candy"), the command on its second line.
- * - A Setting belongs to the longest command its path starts with, the one whose gear shows it; settings no
- *   command owns (unban, ingameUI, ...) live on the Settings page and stay out. It goes by the name its cheat's panel
- *   gives it ("Fill speed of all three waters"), and is also found by its key; `note` says what it's about, whose
- *   setting it is and where that cheat sits, in words, never a config path (`noteHere` on the cheat's own page).
+ * - A Setting opens where it is set (settingPlaces.js): at its cheat, on the page that keeps it, else in Raw settings.
+ *   The Settings page's own stay out (settingsPageEntries). It goes by its name there ("Growth per mutation"), and is
+ *   also found by its key; `note` says what it's about, whose setting it is and where, in words, never a config path
+ *   (`noteHere` on the cheat's own page).
  */
 export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
     const values = new Set(cheats.map((cheat) => cheat.value));
@@ -627,41 +628,57 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         return { ...entryOf(cheat), ...(name && { name }) };
     });
     const byValue = new Map(cheats.map((cheat) => [cheat.value, cheat]));
+    const pageById = (id) =>
+        tree
+            ?.flatMap((world) =>
+                world.systems.flatMap((system) => system.pages.map((page) => ({ world, system, page })))
+            )
+            .find(({ page }) => page.id === id);
     for (const [key, description] of Object.entries(descriptions)) {
-        if (!key.startsWith("cheatConfig.")) continue;
+        const at = placeOfSetting(key);
+        if (!at || at.settings) continue;
         const path = key.split(".").slice(1);
-        let owner = "";
-        for (let i = path.length; i > 0 && !owner; i--) {
-            if (values.has(path.slice(0, i).join(" "))) owner = path.slice(0, i).join(" ");
-        }
-        if (!owner) continue;
+        const isInjector = key.startsWith("injectorConfig.");
         // A code-like description ("Map of ..., { 0: ... }", "...; t => t") is named up to its code.
-        const label =
-            settingLabel(key, description)
-                .split(/,\s*\{|;/)[0]
-                .trim() || path[path.length - 1];
-        const row = pageRowOf(owner);
-        const ownerName = row?.label ?? owner;
-        // A system's cheats panel shows on all its pages: "World 5 › Hole", not its first page's name.
+        const label = isInjector
+            ? injectorLabel(path[0], description)
+            : settingLabel(key, description)
+                  .split(/,\s*\{|;/)[0]
+                  .trim() || path[path.length - 1];
+        const onPage = at.page && pageById(at.page);
+        const row = at.cheat && pageRowOf(at.cheat);
+        // A system's cheats show on all its pages: "World 5 › Hole", not its first page's name.
         const [worldId, system] = row?.key.split(":") ?? [];
         const world = tree?.find((w) => String(w.id) === worldId);
-        const where = world
-            ? `${world.label} › ${system}`
-            : `Cheats › ${categoryName(byValue.get(owner)?.category || "general")}`;
+        const where = onPage
+            ? `${onPage.world.label} › ${pageTitle(onPage.page, onPage.system)}`
+            : world
+              ? `${world.label} › ${system}`
+              : at.cheat
+                ? `Cheats › ${categoryName(byValue.get(at.cheat)?.category || "general")}`
+                : "Advanced › Raw settings";
+        const onCheat = at.cheat && pageOf(at.cheat);
+        const target = onPage
+            ? { world: onPage.world.id, page: onPage.page.id }
+            : onCheat
+              ? { world: onCheat.world.id, page: onCheat.page.id }
+              : { view: at.cheat ? "CHEATS" : "RAW" };
         // "Fountain" says what it's about, unless the name or the place already does.
-        const topic = description.match(/^([^:]{1,30}):\s/)?.[1] ?? "";
+        const subject = description.match(/^([^:]{1,30}):\s/)?.[1] ?? "";
+        const topic = strengthRow(key)?.title || subject;
         const about = topic && !`${label} ${where}`.toLowerCase().includes(topic.toLowerCase()) ? topic : "";
+        const whose = at.cheat && `${row?.label ?? CHEAT_NAMES[at.cheat]?.label ?? at.cheat} setting`;
         out.push({
             kind: "Setting",
             group: groups.get(path[0]),
             label,
-            words: [path[path.length - 1]],
-            where: `Setting · ${owner}`,
-            note: [about, `${ownerName} setting`, where].filter(Boolean).join(" · "),
-            noteHere: [about, `${ownerName} setting`, "Cheats"].filter(Boolean).join(" · "),
+            words: [path[path.length - 1], subject].filter(Boolean),
+            where: `Setting · ${at.cheat || where}`,
+            note: [about, whose, where].filter(Boolean).join(" · "),
+            noteHere: [about, whose, "Cheats"].filter(Boolean).join(" · "),
             command: "",
             description,
-            target: { view: "CHEATS", cheat: owner, setting: key },
+            target: { ...target, cheat: at.cheat ?? "", setting: key },
         });
     }
     return out;

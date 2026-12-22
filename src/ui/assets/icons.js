@@ -259,6 +259,10 @@ const ELLIPSE = "M3 12a9 3.6 0 1 0 18 0 9 3.6 0 1 0-18 0z";
 const SYSTEM_ICONS = {
     // The raw values: code's two brackets. What changed: a clock turning back.
     Advanced: ["M8 7.5 3.5 12 8 16.5", "M16 7.5l4.5 4.5-4.5 4.5", "M13.6 5.5l-3.2 13"],
+    "Raw settings": [
+        "M9.5 4.5C7.4 4.5 7 5.6 7 7v2.2c0 1.5-.8 2.3-2.2 2.8C6.2 12.5 7 13.3 7 14.8V17c0 1.4.4 2.5 2.5 2.5",
+        "M14.5 4.5C16.6 4.5 17 5.6 17 7v2.2c0 1.5.8 2.3 2.2 2.8-1.4.5-2.2 1.3-2.2 2.8V17c0 1.4-.4 2.5-2.5 2.5",
+    ],
     History: ["M4.6 12a7.5 7.5 0 1 0 2.3-5.4", "M4.6 4.4v4.1h4.1", "M12 8v4.3l2.8 1.7"],
     // The groups' own marks where the game's pictures aren't there: a figure, an open book, a piggy bank.
     Account: [[12, 7, 3.6], "M5 20.5v-1.6a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1.6"],

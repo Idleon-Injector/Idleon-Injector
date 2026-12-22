@@ -668,7 +668,7 @@ test("pets: a pick keeps a Pets+ pick saved for a pet whose token the game dropp
     g.OptionsListAccount[606] = "2";
     const root = await openPage(PETS, (root) => petRow(root, 12));
     g.OptionsListAccount[606] = ""; // the game dropped pet 2's token
-    await updateSessionConfig({ cheatConfig: { w1: { companion: { companions: "2:1,5:0" } } } }); // the Config tab
+    await updateSessionConfig({ cheatConfig: { w1: { companion: { companions: "2:1,5:0" } } } }); // Raw settings
     try {
         await pickTier(root, 12, "Normal");
         const saved = (await fetchConfig()).cheatConfig.w1.companion.companions;

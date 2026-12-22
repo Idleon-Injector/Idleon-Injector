@@ -90,9 +90,11 @@ const prepareConfigForJson = (obj) => {
 /**
  * Helper function to parse config from JSON, converting function strings back to functions
  * @param {Object} obj - The configuration object to parse
+ * @param {Object} [options]
+ * @param {boolean} [options.strict] - Throw for code that doesn't parse, instead of keeping it as text
  * @returns {Object} Object with function strings converted back to functions
  */
-const parseConfigFromJson = (obj) => {
+const parseConfigFromJson = (obj, { strict = false } = {}) => {
     const result = {};
     for (const key in obj) {
         if (Object.hasOwnProperty.call(obj, key)) {
@@ -104,13 +106,14 @@ const parseConfigFromJson = (obj) => {
                     try {
                         value = new Function(`return (${trimmedValue})`)();
                     } catch (e) {
+                        if (strict) throw new Error(`The code has a mistake: ${e.message}`, { cause: e });
                         log.warn(
                             `Failed to convert arrow function string for key '${key}': ${e.message}. Keeping as string.`
                         );
                     }
                 }
             } else if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-                value = parseConfigFromJson(value);
+                value = parseConfigFromJson(value, { strict });
             }
             result[key] = value;
         }

@@ -522,3 +522,41 @@ test("the page says the game shows your own pets, and where to show the cheat's"
         )
     );
 });
+
+test("Show in the pet menus saves its setting, says what it costs, and goes back when it couldn't save", async () => {
+    const box = () => elements(one(root, "pets-show-in-game")).find((node) => node.nodeName === "input");
+    const note = () => text(one(root, "pets-show-in-game__note"));
+    const stored = async () => (await request(router, "GET", "/api/config")).body.cheatConfig.w1.companion.showInGame;
+    const flip = async (checked) => {
+        const target = { checked };
+        await box().listeners.change({ target });
+        return target.checked;
+    };
+    await openPage(true);
+    assert.equal(note(), "");
+    assert.equal(await flip(true), true);
+    assert.equal(await stored(), true);
+    await until(() => note() === "No free pet pulls while it's on.", "what it costs");
+    const routes = router.routes.POST;
+    const save = routes.get("/api/config/save");
+    routes.set("/api/config/save", async (req, res) => res.status(500).json({ error: "the disk is full" }));
+    try {
+        assert.equal(await flip(false), true, "still on");
+        await until(() => /Couldn't save\. Try again\./.test(text(root)), "the reason");
+    } finally {
+        routes.set("/api/config/save", save);
+    }
+    // The running game refused it, but the file has it: the switch says so.
+    const busy = "Configuration saved to config.custom.js. The running game kept its old settings (The game is busy)";
+    const stop = onSave(() => {}, busy);
+    try {
+        assert.equal(await flip(false), false, "off, as saved");
+        await until(() => /Saved\. The game kept the old one\./.test(text(root)), "the reason");
+    } finally {
+        stop();
+    }
+    assert.equal(await flip(true), true);
+    assert.equal(await flip(false), false);
+    assert.equal(await stored(), false);
+    await until(() => note() === "" && !/Couldn't save/.test(text(root)), "all calm again");
+});

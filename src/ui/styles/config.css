@@ -1,9 +1,9 @@
 /*
- * Settings (views/Config.js), and the Config drawer beside Cheats: the Cheats page's frame (cheats.css) with the
- * shared value rows (tabbed-list.css). The page top, then one list whose tabs are the groups; only the rows scroll.
+ * Settings (views/Config.js): one page, each group's name on the left and its rows on the right, a hairline between
+ * groups. The rows are the shared value rows (tabbed-list.css). Raw settings has its frame too (raw-settings.css).
  */
 #config-tab {
-    --page-measure: 60rem;
+    --page-measure: 66rem;
 }
 .settings-view,
 .settings-list {
@@ -18,188 +18,261 @@
 .settings-list > .tabbed-list {
     min-height: 0;
 }
-
-/*
- * A row: the name takes the line; the value's controls end at its right edge. Where the line has no room for both (the
- * drawer, a phone) the controls go under the name. A formula's controls keep the room they take when shown (its whole
- * pick, its field, Reset), so showing them never moves the row.
- */
-.account-row.settings-row {
+.settings-page.tabbed-list.no-tabs > .tabbed-list__body.tabbed-list__body {
+    padding: 42px 0 72px;
+}
+/* A read that failed: over the settings as last read, or in their place. */
+.settings-failed {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 14px;
+    padding: 10px var(--row-pad) 0;
+    font-size: 0.9375rem;
+    color: var(--c-danger-soft-text);
+}
+.settings-failed[hidden] {
+    display: none;
+}
+
+.settings-group {
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: baseline;
+    margin: 0;
+    padding: 22px 0;
+    border-top: 1px solid var(--c-hairline);
+}
+.settings-group:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+.settings-group__head {
+    padding: 0 var(--row-pad);
+}
+.settings-group__head > .account-section__title {
+    margin: 0;
+}
+
+/* A row: the name and its line take the room, what it holds ends the line. */
+.account-row.settings-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px 20px;
+    min-height: 68px;
+    padding: 12px var(--row-pad);
 }
 .settings-row > .account-row__info {
-    flex: 9999 1 14rem;
+    flex: 1 1 0;
 }
 .settings-row > .account-row__controls {
-    display: flex;
-    flex: 0 1 auto;
-    flex-wrap: wrap;
-    row-gap: 6px;
-    min-width: 0;
-    margin-left: auto;
+    gap: 14px;
 }
-.settings-row--formula > .account-row__controls {
-    min-width: min(38rem, 100%);
+.settings-row .account-row__name {
+    font-size: 1.0625rem;
+    line-height: 1.3;
 }
-/* A formula's pick takes the room its words need: "At least" is wider than "×". */
-.settings-row .step-picker__step {
-    flex: 0 0 auto;
-    min-width: 34px;
+.settings-row .account-row__bonus {
+    font-size: 1.0625rem;
 }
-/* The switch alone says on or off, as on the Cheats page; a failure is said by the row's save state. */
+.settings-row .account-row__note {
+    max-width: 58ch;
+    margin-top: 3px;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+}
+/* The switch alone says on or off; a failure is said by the row's save state. */
 .settings-row .state-switch__words {
     display: none;
+}
+/* A setting read once, at start, that was just changed. */
+.settings-row__restart {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--c-warning);
+}
+.settings-row__restart:empty {
+    display: none;
+}
+@media (min-width: 761px) {
+    .settings-row--long .settings-row__restart {
+        position: absolute;
+        bottom: 3px;
+        left: var(--row-pad);
+    }
 }
 /* Reset keeps its room on a setting at its default. */
 .settings-row .settings-row__reset.is-off {
     visibility: hidden;
 }
 
-/* A formula's number keeps its room while Off; as code, the code takes the row's own line under its name. */
-.settings-row__value {
-    display: flex;
-    flex: none;
-    order: 1;
-}
-.settings-row__value.is-off,
-.settings-row__value.is-code {
-    visibility: hidden;
-}
-.settings-row__code {
-    display: flex;
-    flex: 1 0 100%;
-    padding-top: 6px;
-}
-
-/* Words, lists and code sit in the number field's shape without − / +, a wider one, their text at its start in the code
-   font (a path, a pattern, a list of ids). */
-.account-row__controls .number-input-wrapper.settings-row__text {
-    width: 16rem;
-}
-.settings-row .number-input-wrapper.settings-row__text::after {
-    right: 10px;
-    left: 10px;
-}
-.number-input-wrapper.settings-row__text input {
-    flex: 1 1 auto;
-    padding: 0 10px;
-    text-align: left;
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-weight: 400;
-    letter-spacing: 0;
-    /* "=>" stays two characters: the code font would draw it as one arrow. */
-    font-variant-ligatures: none;
-}
-.settings-row__code .number-input-wrapper.settings-row__text {
-    width: 100%;
-    max-width: none;
-}
-
-/*
- * Too narrow to show a formula's pick in place (the drawer, a phone): it always shows, on its own line, as Sigils' tiers
- * do, its steps sharing the line; the field and Reset take the line under it, and code needs no room kept for a number.
- */
-#config-tab.drawer-open .settings-row--formula .step-picker,
-#config-tab.drawer-open .settings-row--formula:not(:hover):not(:focus-within) .step-picker {
-    order: -1;
-    flex: 1 1 100%;
+/* A question a new player answers: every answer shows, at rest too, the picked one lit. */
+.settings-row .step-picker.step-picker.step-picker {
+    gap: 2px;
+    box-sizing: border-box;
+    height: 42px;
+    padding: 3px;
+    border-radius: 13px;
     background: var(--c-panel-dim);
 }
-#config-tab.drawer-open .settings-row--formula .step-picker__step {
+.settings-row .step-picker .step-picker__step.step-picker__step.step-picker__step {
     display: block;
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 0 6px;
+    flex: none;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 10px;
+    font-size: 0.9375rem;
 }
-#config-tab.drawer-open .settings-row--formula .step-picker__step.is-picked {
-    background: var(--c-well-hover);
+.settings-row .step-picker .step-picker__step.step-picker__step.is-picked {
+    background: rgba(255, 255, 255, 0.14);
 }
-#config-tab.drawer-open .settings-row__value.is-code,
-#config-tab.drawer-open .settings-row .settings-row__reset.is-off {
-    display: none;
+
+/* A field shows it is one, so an empty path says what happens without it. */
+.settings-row .number-input-wrapper.number-input-wrapper {
+    height: 40px;
+    background: var(--c-panel-dim);
 }
-#config-tab.drawer-open .settings-list {
-    max-width: none;
+.account-row.settings-row .number-input-wrapper.number-input-wrapper::after {
+    content: none;
 }
+.settings-row .number-input-wrapper.settings-row__text {
+    width: 24rem;
+}
+.settings-row .settings-row__text input {
+    padding: 0 14px;
+    font-size: 0.9375rem;
+    font-weight: 450;
+    letter-spacing: 0;
+    text-align: left;
+}
+.settings-row__text input::placeholder {
+    color: var(--c-text-muted);
+    opacity: 1;
+}
+
+/* The line under the page's settings: the rest of them, and the way to every setting there is. */
+.settings-more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 0 14px;
+    border-top: 1px solid var(--c-hairline);
+}
+.settings-more > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 var(--row-pad);
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    font: 550 1rem var(--font-display);
+    color: var(--c-text-muted);
+    transition: color 150ms var(--ease-soft);
+}
+.settings-more > button:hover {
+    color: var(--c-text-main);
+}
+.settings-more > button:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+.settings-more svg {
+    width: 18px;
+    height: 18px;
+}
+.settings-more__toggle svg {
+    transition: transform 0.2s var(--ease-soft);
+}
+.settings-more__toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+/* A phone: the group's name over its rows; a pick or a text goes under its name. */
 @media (max-width: 760px) {
-    #config-tab .settings-row--formula .step-picker,
-    #config-tab .settings-row--formula:not(:hover):not(:focus-within) .step-picker {
-        order: -1;
-        flex: 1 1 100%;
-        background: var(--c-panel-dim);
+    .settings-page.tabbed-list.no-tabs > .tabbed-list__body.tabbed-list__body {
+        padding-top: 0;
     }
-    #config-tab .settings-row--formula .step-picker__step {
+    .settings-group {
         display: block;
-        flex: 1 1 auto;
-        min-width: 0;
-        padding: 0 4px;
-        font-size: 0.8125rem;
+        padding: 14px 0;
     }
-    #config-tab .settings-row--formula .step-picker__step.is-picked {
-        background: var(--c-well-hover);
+    .settings-group__head {
+        padding-top: 8px;
+        padding-bottom: 4px;
     }
-    .settings-row__value.is-code,
-    .settings-row .settings-row__reset.is-off {
-        display: none;
+    .account-row.settings-row {
+        flex-wrap: nowrap;
     }
-    /* The name takes what the switch leaves; a field goes under it. */
-    .settings-row > .account-row__info {
-        flex: 1 1 8rem;
+    .settings-row.settings-row--words,
+    .settings-row.settings-row--number,
+    .settings-row.settings-row--text {
+        flex-wrap: wrap;
     }
-    .settings-row--number > .account-row__controls,
-    .settings-row--text > .account-row__controls,
-    .settings-row--list > .account-row__controls,
-    .settings-row--formula > .account-row__controls {
+    .account-row.settings-row > .account-row__info {
+        flex: 1 1 0;
+    }
+    .account-row.settings-row--words > .account-row__info,
+    .account-row.settings-row--number > .account-row__info,
+    .account-row.settings-row--text > .account-row__info {
+        flex-basis: 100%;
+    }
+    .settings-row--words > .account-row__controls,
+    .settings-row--number > .account-row__controls.account-row__controls,
+    .settings-row--text > .account-row__controls.account-row__controls {
         flex: 1 1 100%;
-        justify-content: flex-start;
+        width: 100%;
+        margin: 0;
     }
-    .account-row__controls .number-input-wrapper.settings-row__text {
+    .settings-row .number-input-wrapper.settings-row__text {
         flex: 1 1 auto;
         width: auto;
         max-width: none;
+        order: 0;
     }
-}
-
-/* Lines set on the list: the Injector tab's restart note, and a tab with no rows yet. */
-.settings-rows > .settings-warning,
-.settings-startup > .settings-empty {
-    margin: 0;
-    padding: 4px var(--row-pad) 12px;
-}
-.settings-startup > .settings-empty {
-    color: var(--c-text-muted);
-}
-.settings-only {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding-left: var(--row-pad);
-    font-size: 0.9375rem;
-    color: var(--c-text-body);
-}
-.settings-only__command {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    color: var(--c-text-main);
-}
-
-/* Add cheat: its pick opens in place under the list's tools, across the line. */
-.tabbed-list__tools-row .settings-add__list {
-    flex: 1 1 100%;
-    min-width: 0;
-    margin-top: 0;
-}
-.settings-add__list .pick-in-place__option-label,
-.settings-add__list .pick-in-place__option-note {
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-.settings-add__list .pick-in-place__option {
-    padding-top: 5px;
-    padding-bottom: 5px;
+    .settings-row--words .step-picker.step-picker.step-picker,
+    .account-row.settings-row--number .number-input-wrapper.number-input-wrapper:not(.settings-row__text) {
+        flex: 1 1 auto;
+        width: auto;
+    }
+    .settings-row--words .step-picker .step-picker__step.step-picker__step.step-picker__step {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0 3px;
+        font-size: 0.875rem;
+    }
+    /* Beside a pick's name, or in the room under the row, so the row never grows. */
+    .settings-row .settings-row__restart {
+        position: absolute;
+        top: 12px;
+        right: var(--row-pad);
+    }
+    .settings-row:not(.settings-row--words) .settings-row__restart {
+        top: auto;
+        bottom: -10px;
+    }
+    /* The field shows it is in use; what is said under it stands clear of the row's own ground. */
+    .account-row.settings-row--long,
+    .account-row.settings-row--long:hover,
+    .account-row.settings-row--long:focus-within {
+        background: none;
+    }
+    .settings-row .settings-row__reset {
+        position: absolute;
+        top: 6px;
+        right: 4px;
+    }
+    /* The value says it was saved; a screen reader hears it. */
+    .settings-row .save-state--success {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
 }

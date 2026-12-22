@@ -2,11 +2,11 @@
  * Automation › Gaming: which Gaming upgrades the gaming automation buys with bits, by the shared rule ("Save for it",
  * saving %), each up to its stop-at, and whether it harvests a full garden and digs while Gaming is open; with the
  * Gaming Loop's switch, which presses Harvest All, the shovel, the squirrel and the sprinkler in turn while the garden is
- * open.
+ * open, and how long it pauses between presses.
  *
  * Reads readComputed("automation", "gaming") (bits, every upgrade with its level, next cost and lock) and saves
- * cheatConfig.automation.gaming, one { id, on, stopAt, save } per upgrade, gamingSaving, gamingAutoHarvest and
- * gamingAutoDig.
+ * cheatConfig.automation.gaming, one { id, on, stopAt, save } per upgrade, gamingSaving, gamingAutoHarvest,
+ * gamingAutoDig, and gamingLoopDelayMin and gamingLoopDelayMax (ms).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -45,6 +45,12 @@ const SWITCHES = [
     ["gamingAutoDig", "Dig when the shovel is ready", null],
 ];
 
+// The Gaming Loop's pause after a press, in ms. A longest below the shortest counts as the shortest.
+const PAUSES = [
+    ["gamingLoopDelayMin", "Shortest pause", "Milliseconds after a press"],
+    ["gamingLoopDelayMax", "Longest pause", "Milliseconds, now and then up to 1.5 s more"],
+];
+
 const GamingAutomationTab = () => {
     const ids = van.state([]);
     const bits = van.state(null);
@@ -60,6 +66,7 @@ const GamingAutomationTab = () => {
             const data = await readComputed("automation", "gaming");
             picks.sync(automation.gaming);
             saving.sync(automation.gamingSaving);
+            for (const [key, setting] of pauses) setting.sync(automation[key]);
             for (const [key, setting] of switches) setting.sync(automation[key]);
             bits.val = data.bits;
             reconcile(data.upgrades.map(({ id }) => id).join("|"), () =>
@@ -100,6 +107,8 @@ const GamingAutomationTab = () => {
     const switches = new Map(
         SWITCHES.map(([key]) => [key, createAutomationSetting(key, { afterSave: tab.afterSave })])
     );
+
+    const pauses = new Map(PAUSES.map(([key]) => [key, createAutomationSetting(key, { afterSave: tab.afterSave })]));
 
     const bulk = usePicksBulk({
         targets: () => [[picks, ids.val]],
@@ -146,6 +155,16 @@ const GamingAutomationTab = () => {
                             write: (next) => setting.set(null, next, tab.waiting.onLate),
                         });
                     }),
+                    ...PAUSES.map(([key, name, detail]) =>
+                        SettingRow({
+                            setting: pauses.get(key),
+                            name: `Gaming Loop: ${name.toLowerCase()}`,
+                            title: "ms",
+                            detail,
+                            max: 60_000,
+                            column: COLUMNS.stopAt,
+                        })
+                    ),
                     SettingRow({
                         setting: saving,
                         name: "While saving",
@@ -180,6 +199,8 @@ export default definePage({
         "Squirrel",
         "Shovel",
         "Nuggets",
+        "Pause",
+        "Delay",
         "Stop at",
         "Save for it",
     ],

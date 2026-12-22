@@ -1,6 +1,5 @@
-// Settings saves each setting on its own, to config.custom.js and the running game, and says so on the page: no Apply
-// or Save settings bar. A formula's pick saves at once; the save sends only that setting, never the read's gameRead
-// (#112).
+// Settings saves each setting on its own, to config.custom.js and the running game: no Apply or Save settings bar. A
+// pick saves at once; the save sends only that setting, never the read's gameRead (#112).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -24,17 +23,16 @@ const { Config } = await importRepo("src/ui/components/views/Config.js");
 store.app.activeTab = VIEWS.CONFIG.id;
 const root = Config();
 const row = (key) => elements(root).find((n) => n.attributes?.["data-config-key"] === key);
-await until(() => row("cheatConfig.w4.fasteggs"), "the settings");
+await until(() => row("injectorConfig.logLevel"), "the settings");
 
-test("Settings says a change saves to the file and the running game, and has no Apply or Save", () => {
-    assert.match(text(root), /A change saves to your config file and the running game\./);
+test("Settings has no Apply or Save", () => {
     const words = elements(root)
         .filter((n) => n.nodeName === "button")
         .map((n) => text(n).trim());
     assert.ok(!words.includes("Apply") && !words.includes("Save settings"), "no Apply or Save settings");
 });
 
-test("a formula's pick saves that setting alone, without the read's gameRead", async () => {
+test("a pick saves that setting alone, without the read's gameRead", async () => {
     const realFetch = globalThis.fetch;
     const sent = [];
     globalThis.fetch = (url, options) => {
@@ -42,15 +40,15 @@ test("a formula's pick saves that setting alone, without the read's gameRead", a
         return realFetch(url, options);
     };
     try {
-        const times = elements(row("cheatConfig.w4.fasteggs")).find(
-            (n) => n.attributes?.role === "radio" && text(n) === "×"
+        const problems = elements(row("injectorConfig.logLevel")).find(
+            (n) => n.attributes?.role === "radio" && text(n) === "Problems"
         );
-        times.listeners.click({ target: times });
+        problems.listeners.click({ target: problems });
         await until(() => sent.length === 1, "the save");
     } finally {
         globalThis.fetch = realFetch;
     }
-    assert.deepEqual(sent[0], { cheatConfig: { w4: { fasteggs: "(t) => t * 4" } } }, "÷ 4 became × 4, alone");
+    assert.deepEqual(sent[0], { injectorConfig: { logLevel: "warn" } });
     assert.equal("gameRead" in sent[0], false);
 });
 
@@ -77,9 +75,9 @@ const radio = (key, label) => elements(row(key)).find((n) => n.attributes?.role 
 test("a word picked back while the first pick saves is saved last", async () => {
     const before = arrived;
     const release = hold();
-    radio("injectorConfig.logLevel", "Debug").listeners.click({});
+    radio("injectorConfig.logLevel", "Everything").listeners.click({});
     await until(() => arrived > before, "the first save to arrive");
-    radio("injectorConfig.logLevel", "Info").listeners.click({});
+    radio("injectorConfig.logLevel", "Normal").listeners.click({});
     release();
     await until(() => arrived > before + 1, "the second pick to save");
     for (let i = 0; i < 100 && (await fetchConfig()).injectorConfig.logLevel !== "info"; i++)
@@ -88,7 +86,7 @@ test("a word picked back while the first pick saves is saved last", async () => 
 });
 
 test("a value typed while Reset waits its turn stays in the field", async () => {
-    const key = "cheatConfig.w4.fasteggs";
+    const key = "injectorConfig.webPort";
     const field = () => elements(row(key)).find((n) => n.nodeName === "input");
     const controls = elements(row(key)).find((n) => String(n.attributes.class).includes("account-row__controls"));
     const type = (value) => {
@@ -97,18 +95,22 @@ test("a value typed while Reset waits its turn stays in the field", async () => 
         input.listeners.input({ target: input });
         delete input.value;
     };
+    const enter = () => controls.listeners.keydown({ key: "Enter", target: field(), preventDefault() {} });
+    const reset = elements(row(key)).find((n) => String(n.attributes.class).includes("settings-row__reset"));
+    type("8090");
+    enter();
+    await until(() => !reset.attributes.class.includes("is-off"), "Reset to come up");
     const before = arrived;
     const release = hold();
     type("5");
-    controls.listeners.keydown({ key: "Enter", target: field(), preventDefault() {} });
+    enter();
     await until(() => arrived > before, "the typed value's save");
-    const reset = elements(row(key)).find((n) => String(n.attributes.class).includes("settings-row__reset"));
     reset.listeners.click({});
     type("6");
     release();
     await until(() => arrived > before + 1, "Reset's save");
     await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.equal(field().attributes.value, "6", "the newer typing is kept");
+    assert.equal(field().value ?? field().attributes.value, "6", "the newer typing is kept");
 });
 
 // Found live on 2026-11-30: leaving a switch after flipping it saved its text draft, so the game got "false" (words,
