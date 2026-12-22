@@ -91,7 +91,11 @@ const MapTab = () => {
         selector.setCharacters([ALL, ...answer.characters]);
         showPlaces(shown.map(({ id }) => id));
     };
-    const load = () => runLoad(() => inTurn(read));
+    const load = async () => {
+        await runLoad(() => inTurn(read));
+        // The game may not have been there yet when its pictures were asked for.
+        if (!error.val && settled.val === world.val && (painted.val !== world.val || !marks.val)) void showWorld();
+    };
 
     const dropUndo = () => {
         clearTimeout(undo.val?.timer);
@@ -167,7 +171,8 @@ const MapTab = () => {
         // What locking takes, before it does.
         const clears = sum(all, (one) => one.clears);
         return [
-            clears && `Locking clears ${count(clears, `${place.monsterName} kill`)} in Death Note`,
+            clears &&
+                `Locking clears ${count(clears, place.clearsOf.length === 1 ? `${place.clearsOf[0]} kill` : "kill")} in Death Note`,
             all.some(({ returns }) => returns) && "If you lock it, the game opens it again",
         ]
             .filter(Boolean)
@@ -326,6 +331,9 @@ const MapTab = () => {
                 stillUrl: mobPictureUrl(monster),
                 fetchFrames: () => fetchMobFrames(monster),
             });
+        // A quick second flip waits for the first one's save: by then another character may be picked.
+        const owner = who.val;
+        const changeIt = (word) => (who.val === owner ? changePlace(word, id) : { ok: false });
         const fixed = () => fixedLine(place.val);
         const locked = () => !fixed() && !isOpen(place.val);
         // A double click on the switch is no answer to the question that takes its place.
@@ -333,7 +341,7 @@ const MapTab = () => {
         const answer = (word) => () => {
             if (performance.now() - askedAt < 350) return;
             stopAsking(document.activeElement?.matches(":focus-visible"));
-            void changePlace(word, id);
+            void changeIt(word);
         };
         const light = () => (lit.val = waysOf(place.val));
         const dark = () => (lit.val = []);
@@ -377,7 +385,7 @@ const MapTab = () => {
                             name,
                             ownStatus: true,
                             onFlip: (on) => {
-                                if (!on || !waysOf(place.val).length) return changePlace(on ? "open" : "lock", id);
+                                if (!on || !waysOf(place.val).length) return changeIt(on ? "open" : "lock");
                                 askedAt = performance.now();
                                 asking.val = true;
                                 setTimeout(() => onlyThis.focus({ preventScroll: true }));
@@ -471,6 +479,7 @@ const MapTab = () => {
     const fit = () => {
         const view = body.offsetWidth && frame.closest(".viewport");
         if (!view) return;
+        if (watched !== view) sizes.observe((watched = view));
         const { left, width } = view.getBoundingClientRect();
         const density = window.devicePixelRatio || 1;
         const under = line.getBoundingClientRect().bottom;
@@ -520,7 +529,12 @@ const MapTab = () => {
     const inRerun = () => inPlayShown() && info.val.rerun;
     const shownPlaces = () =>
         ids.val.map((id) => places.get(id).val).filter((place) => !place.always && !place.follows);
-    const clearsAll = () => sum(shownPlaces(), (place) => sum(mine(place), (one) => one.clears));
+    // Lock all reaches the world's places without a dot too.
+    const clearsAll = () =>
+        sum(
+            info.val.places.filter(({ portal }) => portal),
+            (place) => sum(mine(place), (one) => one.clears)
+        );
     const lockAll = ActionButton({
         label: "Lock all",
         variant: "danger",
@@ -570,7 +584,10 @@ const MapTab = () => {
     );
 
     const body = div({ class: "map-body" }, frame);
-    new ResizeObserver(fit).observe(body);
+    // The body, once it is shown, and the window beside the menu, which folding the menu widens.
+    let watched = null;
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(body);
     window.addEventListener("resize", fit);
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || picked.val === null || !frame.offsetWidth) return;

@@ -107,7 +107,7 @@ test("a world shows its places on its map, each open or locked, for the characte
 test("a place with nothing locked before it opens and locks with its switch, and Undo takes it back", async () => {
     const root = await opened();
     await press(dot(root, 16));
-    assert.match(line(root), /^Locking clears [\d,]+ Slime kills in Death Note$/);
+    assert.match(line(root), /^Locking clears [\d,]+ Bored Bean kills in Death Note$/);
     const before = structuredClone(listOf(ME));
     await flip(root, false);
     await until(() => said(root, 16) === "Jungle Perimeter, locked", "the place to lock");
@@ -172,6 +172,34 @@ test("Lock all asks first, says what it clears, and forgets the question in anot
     await press(lock);
     await until(() => said(root, 16) === "Jungle Perimeter, locked", "World 1 to lock");
     assert.equal(said(root, 1), "Spore Meadows, open");
+});
+
+test("Lock all's question counts every kill the lock clears, also of places without a dot", async () => {
+    const root = await opened();
+    const lock = byClass(root, "map-lock")[0];
+    await press(lock);
+    const asked = lock.attributes["aria-label"].match(/([\d.]+M) Death Note/)[1];
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const { message } = await runCheat("map lockall 1");
+    const cleared = Number(message.match(/([\d,]+) Death Note kills cleared/)[1].replace(/,/g, ""));
+    assert.equal(asked, `${(cleared / 1e6).toFixed(1)}M`);
+});
+
+test("a second flip that waited for the first one's save never lands on another character", async () => {
+    const root = await opened();
+    await press(dot(root, 16));
+    await flip(root, false);
+    await until(() => said(root, 16) === "Jungle Perimeter, locked", "it to lock for the first character");
+    const box = elements(card(root)).find((node) => node.attributes.role === "switch");
+    const before = structuredClone(listOf(OTHER));
+    // On and off again before the first save is in, then another character, who has it open.
+    const saving = box.listeners.change({ target: { checked: true } });
+    void box.listeners.change({ target: { checked: false } });
+    await pickWho(root, OTHER);
+    await saving;
+    await until(() => said(root, 16) === "Jungle Perimeter, open", "the other character's place, still open");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(listOf(OTHER), before);
 });
 
 test("a place without a switch says why: always open, with another one, or for want of characters", async () => {

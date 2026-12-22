@@ -74,14 +74,12 @@ const maskOf = (world) => {
     return mask;
 };
 
-const AGAIN = 10_000;
 const maps = new Map();
 let last = Promise.resolve();
-/** A world's map, `{ picture, mask }` in the game's own pixels, or null without a game; asked again ten seconds later. */
+/** A world's map, `{ picture, mask }` in the game's own pixels, or null without a game: then the next call asks again. */
 export const worldMap = (world) => {
-    if (!maps.has(world) || maps.get(world).missed < Date.now() - AGAIN) {
-        const entry = {};
-        entry.made = last
+    if (!maps.has(world)) {
+        last = last
             .then(async () => {
                 const answer = await fetchGamePictures("background", [`UImap${world}`]);
                 if (!answer?.png) return null;
@@ -97,13 +95,12 @@ export const worldMap = (world) => {
             })
             .catch(() => null)
             .then((map) => {
-                if (!map) entry.missed = Date.now();
+                if (!map) maps.delete(world);
                 return map;
             });
-        maps.set(world, entry);
-        last = entry.made;
+        maps.set(world, last);
     }
-    return maps.get(world).made;
+    return maps.get(world);
 };
 
 /** Paint a map at `scale` screen pixels to one of its own. A whole number keeps every pixel a square. */
