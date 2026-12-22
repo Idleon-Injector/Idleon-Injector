@@ -623,11 +623,16 @@ for (const [kind, character] of PLACES) {
         const map = stats[4];
         removeSlotItem(kind, 4, seen(kind, 4, character), character);
         assert.deepEqual([order[4], quantity[4], stats[4].h], ["Blank", 0, {}]);
+        const { id, ...undo } = storageSlots(kind, character).undo;
+        assert.deepEqual([undo, id > 0], [{ slot: 4, item: "EquipmentRings13", amount: 1 }, true]);
+        const elsewhere = kind === "chests" ? ["bags"] : character ? ["bags", "Me"] : ["chests"];
+        assert.equal(storageSlots(...elsewhere).undo, null, "it's not another place's to put back");
         assert.deepEqual([order[5], quantity[5]], ["Copper", 60], "the slot beside it stays");
         const { name, slot } = undoRemove();
         assert.deepEqual([name, slot], ["Silver Stopwatch", 4]);
         assert.equal(stats[4], map, "the game's own map, so every stat is there");
         assert.equal(everything(), before, "and nothing else changed");
+        assert.equal(storageSlots(kind, character).undo, null);
         assert.throws(() => undoRemove(), { message: "Nothing to put back." });
         assert.equal(everything(), before, "a second undo makes no copy");
     });

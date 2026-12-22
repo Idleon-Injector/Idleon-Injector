@@ -511,6 +511,10 @@ function statsMark(map) {
     return mark.toString(36);
 }
 
+// What removeSlotItem took out last: the item, its amount and its own stats map, as the game had them. Gone with the
+// game's page, and once it's back. `id` tells it from the one before.
+let removed = null;
+
 const INVENTORY_SLOTS = 112;
 const CHEST_PAGE = 24;
 
@@ -521,7 +525,8 @@ const CHEST_PAGE = 24;
  * player's yet (a bag, chest or pack opens them): the rest of an inventory, and of the chest's last page or as far as
  * items wait there (see takeSlots). `locked`: the slots the player locked in the game. `limits`: the most one slot
  * holds, by item type (null: the game's own number is broken). `paths`: where the game keeps the slots' items, amounts
- * and locks. `owner` is whose inventory this is: the one asked for, or the one in play when it's gone.
+ * and locks. `owner` is whose inventory this is: the one asked for, or the one in play when it's gone. `undo`: what
+ * undoRemove would put back here ({ id, slot, item, amount }), or null, so a page whose answer got lost knows what was done.
  *
  * @param {"bags" | "chests"} kind
  * @param {string} [asked]
@@ -561,6 +566,10 @@ export function storageSlots(kind, asked) {
                       quantity: `${root}ItemQuantity`,
                       locks: from.locks.length ? `${root}LockedSlots` : null,
                   },
+        undo:
+            removed && removed.kind === kind && (kind === "chests" || removed.owner === owner)
+                ? { id: removed.id, slot: removed.slot, item: removed.item, amount: Number(removed.amount) || 0 }
+                : null,
     };
 }
 
@@ -575,10 +584,6 @@ function openHolder(kind, slot, character) {
     if (isLocked(at, slot)) throw new Error("Locked in the game. Unlock it there first.");
     return at;
 }
-
-// What removeSlotItem took out last: the item, its amount and its own stats map, as the game had them. Gone with the
-// game's page, and once it's back.
-let removed = null;
 
 /**
  * Empty one slot. Its stats map goes with the item and the slot gets a new one, as when the game moves an item away;
@@ -597,7 +602,8 @@ export function removeSlotItem(kind, slot, seen, character) {
     if (!isItem(item) || at.order[slot] !== item) throw new Error(MOVED);
     if (mark !== undefined && statsMark(at.map[slot]) !== mark) throw new Error(MOVED);
     const empty = () => new gameContext["haxe.ds.StringMap"]();
-    removed = { kind, owner: at.owner, slot, item, amount: at.quantity[slot], stats: at.map[slot] ?? empty() };
+    const [amount, stats] = [at.quantity[slot], at.map[slot] ?? empty()];
+    removed = { id: Date.now(), kind, owner: at.owner, slot, item, amount, stats };
     setSlot(at, slot, "Blank", 0, empty());
     return { name: described(item).name, where: at.where };
 }
