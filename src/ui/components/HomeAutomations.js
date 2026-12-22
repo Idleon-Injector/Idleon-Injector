@@ -320,7 +320,7 @@ export const HomeAutomations = ({ config, load }) => {
         const lowest = window.innerHeight - edge - height;
         const fits = under <= lowest || over >= highest;
         const top = under <= lowest ? under : fits ? over : Math.max(highest, lowest);
-        card.classList.toggle("is-over", !fits);
+        if (!fits) card.className += " is-over";
         const left = Math.max(edge, Math.min(at.left, window.innerWidth - edge - width, from.right - width));
         card.style.top = `${top - from.top}px`;
         card.style.left = `${left - from.left}px`;
