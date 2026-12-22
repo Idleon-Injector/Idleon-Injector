@@ -143,7 +143,8 @@ export const undoAction = async (id) => {
     });
     // A value of something that moves (a cog's stat, saved by its spot) goes back only while that thing is still there.
     const still = stillWrites(todo.flatMap((entry) => entry.still ?? []));
-    if (still.length) writes.forEach((write) => (write.together = true));
+    // Values saved as one (a mob and the storage slot it left) go back as one too.
+    if (still.length || todo.some((entry) => entry.together)) writes.forEach((write) => (write.together = true));
     try {
         // The game puts them back only while `active` is still the one in play, checked as it writes.
         await writeManyVerified([...still, ...writes], { log: false, character: active ?? undefined });

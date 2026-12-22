@@ -355,7 +355,33 @@ export const ASSUMPTIONS = [
         expected: 16,
     },
     {
-        where: "src/ui/pages/world-4/breeding/4-territory.js (TERRITORY_COUNT)",
+        where: "src/ui/pages/world-4/breeding/4-fenceyard.js (storageSize, YARD_SLOTS)",
+        what: "mob storage: slots a row and more a row for each GemItemsPurchased[124]; Fenceyard slots: the first ones and more for each GemItemsPurchased[125]",
+        actual: (game) => [
+            ...(
+                game.match(
+                    /Math\.round\((\d+)\+(\d+)\*\w\.asNumber\(\w\.engine\.getGameAttribute\("GemItemsPurchased"\)\[124\]\)\)/
+                ) ?? []
+            ).slice(1),
+            ...(
+                game.match(
+                    /"FenceYardSlots"==\w\)return Math\.round\((\d+)\+\([^;]*?\+(\d+)\*\w\.asNumber\(\w\.engine\.getGameAttribute\("GemItemsPurchased"\)\[125\]/
+                ) ?? []
+            ).slice(1),
+        ],
+        expected: ["12", "4", "5", "2"],
+    },
+    {
+        where: "src/ui/pages/world-4/breeding/4-fenceyard.js (BREEDER, SHINY)",
+        what: "genes 4 and 5 (cList.PetGenes)",
+        actual: (game) =>
+            readList(game, "PetGenes")
+                .slice(4, 6)
+                .map((row) => row[0]),
+        expected: ["Breeder", "Shiny"],
+    },
+    {
+        where: "src/ui/pages/world-4/breeding/5-territory.js (TERRITORY_COUNT)",
         what: "rows of cList.TerritoryInfo when TERRITORY_COUNT (26) was set",
         actual: (game) => readList(game, "TerritoryInfo").length,
         expected: 29,

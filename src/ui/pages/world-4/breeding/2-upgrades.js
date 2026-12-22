@@ -14,6 +14,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readCList, readComputedMany } from "../../../services/api.js";
+import { loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
@@ -21,6 +22,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { GamePicture, rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -38,6 +40,7 @@ const { div } = van.tags;
 
 const UPGRADES_PATH = "Breeding[2]";
 const DEAD_CELLS_PATH = "Breeding[3][8]";
+const DEAD_CELL = "PetDeadCell";
 
 // "Gene_Splicing_}_Helps_unlock_next_Mob_type": the upgrade's name is what comes before the game's number mark.
 const upgradeName = (raw, index) => cleanName(String(raw ?? "").split("}")[0], `Upgrade ${index}`);
@@ -87,16 +90,28 @@ const UpgradesTab = () => {
     const reconcileRows = createStaticRowReconciler(listNode);
     // After a read that failed, the levels shown may be old: the tools wait for one that works.
     const readPending = () => loading.val || Boolean(error.val);
-    const deadCellsRow = SimpleNumberRow({
-        entry: { name: "Dead cells", path: DEAD_CELLS_PATH, showIndex: false },
-        valueState: deadCellsState,
-    });
+    // The game draws upgrade n with its picture n - 1: its first one, the filler, has none.
+    const pictures = rowPictures({ kind: "breeding-upgrade", box: 56, size: 44 });
+    const pictureName = ({ index }) => (index ? String(index - 1) : "");
+
+    const DeadCellsRow = () =>
+        SimpleNumberRow({
+            entry: {
+                name: "Dead cells",
+                path: DEAD_CELLS_PATH,
+                showIndex: false,
+                leading: GamePicture({ kind: "page", name: DEAD_CELL, shown: pictures.shown, box: 56, size: 32 }),
+                rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
+            },
+            valueState: deadCellsState,
+        });
 
     const load = async () =>
         run(async () => {
             const [next, deadCells] = await Promise.all([readUpgrades(), gga(DEAD_CELLS_PATH)]);
+            await Promise.all([pictures.load(next.map(pictureName).filter(Boolean)), loadArt("page", [DEAD_CELL])]);
             reconcileRows(next.map((upgrade) => `${upgrade.index}:${upgrade.name}:${upgrade.max}`).join("|"), () => [
-                deadCellsRow,
+                DeadCellsRow(),
                 ...next.map((upgrade) => {
                     const row = ClampedLevelRow({
                         valueState: getLevelState(upgrade.index),
@@ -104,7 +119,11 @@ const UpgradesTab = () => {
                         max: upgrade.max,
                         integerMode: "trunc",
                         name: upgrade.name,
-                        renderInfo: () => RowTitles({ bonus: upgrade.bonus, name: upgrade.name }),
+                        renderInfo: () => [
+                            pictures.of(pictureName(upgrade)),
+                            RowTitles({ bonus: upgrade.bonus, name: upgrade.name }),
+                        ],
+                        rowClass: pictures.rowClass,
                     });
                     rowOf.set(upgrade.index, row);
                     return row;
