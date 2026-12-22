@@ -7,6 +7,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -23,14 +24,14 @@ const { div } = van.tags;
 
 const SUSHI_SHOP_PATH = "Sushi[2]";
 
-const ShopUpgradeRow = ({ entry, levelState, doublers }) =>
+const ShopUpgradeRow = ({ entry, levelState, doublers, pictures }) =>
     ClampedLevelRow({
         valueState: levelState,
         writePath: `${SUSHI_SHOP_PATH}[${entry.index}]`,
         max: entry.maxLevel,
         integerMode: "round",
-        renderInfo: () => RowTitles({ bonus: entry.bonus, name: entry.name }),
-        ...doublerRow(entry, doublers),
+        renderInfo: () => [pictures.of(`Upg${entry.index}`), RowTitles({ bonus: entry.bonus, name: entry.name })],
+        ...doublerRow(entry, doublers, pictures.rowClass),
     });
 
 const getOrderKey = (rawOrderEntry) => {
@@ -75,6 +76,7 @@ function SushiShopTab() {
     );
     const upgradeEntries = van.state([]);
     const levelStates = new Map();
+    const pictures = rowPictures({ kind: "sushi", box: 48, size: 40 });
     const shopListNode = div();
     const reconcileShopRows = createStaticRowReconciler(shopListNode);
 
@@ -84,6 +86,7 @@ function SushiShopTab() {
                 ShopUpgradeRow({
                     entry,
                     doublers,
+                    pictures,
                     levelState: getOrCreateState(levelStates, entry.index),
                 })
             )
@@ -98,6 +101,7 @@ function SushiShopTab() {
                 doublers.load(),
             ]);
             upgradeEntries.val = buildShopEntries(rawDefinitions, rawOrder);
+            await pictures.load(upgradeEntries.val.map((entry) => `Upg${entry.index}`));
             reconcileRows();
 
             const levels = toIndexedArray((await gga(SUSHI_SHOP_PATH)) ?? []);

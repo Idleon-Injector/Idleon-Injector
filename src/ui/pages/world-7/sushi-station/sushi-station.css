@@ -85,6 +85,6 @@
 /* General: a sushi's line is a table (its state, Knowledge XP and level), so the page takes the wider measure. */
 .sushi-general-tab {
     --page-measure: 60rem;
-    /* The state's three steps, then the XP and the level. */
-    --value-columns: 15rem repeat(2, 9.5rem);
+    /* The state's three steps, then the XP and the level, narrower beside the cheats: the pictures and names keep room. */
+    --value-columns: 15rem repeat(2, clamp(7.75rem, var(--page-measure) * 0.14 + 1.1rem, 9.5rem));
 }

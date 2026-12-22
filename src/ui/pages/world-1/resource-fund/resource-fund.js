@@ -19,6 +19,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -89,6 +90,7 @@ const readSnapshot = async () => {
                 row: index,
                 key: `${tab}:${index}`,
                 name: cleanName(name),
+                resource: String(resource),
                 bonus: bonusLine(line, Number(amount)),
                 // Ores are named "Copper Ore" as items; the note says the ore ("10 Copper"), as the names do.
                 cost: `${formatNumber(cost)} ${cleanName(unwrapH(items[resource])?.displayName, resource).replace(/ Ore$/, "")}`,
@@ -111,6 +113,9 @@ const ResourceFundTab = () => {
     const tabsNode = div();
     const reconcileTabs = createStaticRowReconciler(tabsNode);
     const activeTab = van.state("0");
+    // The resource an upgrade costs, as the game's menu shows it on the upgrade's line.
+    const picturesOf = tabPictures(activeTab);
+    const pictures = new Map(TABS.map((tab) => [tab, picturesOf(String(tab), { kind: "item" })]));
 
     const applySnapshot = ({ tabs, isOwned }) => {
         const keys = new Set(tabs.flatMap(({ entries }) => entries.map((entry) => entry.key)));
@@ -152,11 +157,14 @@ const ResourceFundTab = () => {
         const row = rows.get(key);
         row.node = AccountRow({
             rowClass: "resfund-row",
-            info: RowTitles({
-                bonus: () => row.entry.val.bonus,
-                name: () => row.entry.val.name,
-                note: () => row.entry.val.cost,
-            }),
+            info: [
+                pictures.get(row.entry.rawVal.tab).of(() => row.entry.val.resource),
+                RowTitles({
+                    bonus: () => row.entry.val.bonus,
+                    name: () => row.entry.val.name,
+                    note: () => row.entry.val.cost,
+                }),
+            ],
             controls: StateSwitch({
                 checked: () => row.owned.val,
                 // The word shows only when on: "Not owned" would repeat down the list.
@@ -175,7 +183,15 @@ const ResourceFundTab = () => {
         busy.val = true;
         ready.val = false;
         try {
-            await runLoad(async () => applySnapshot(await readSnapshot()));
+            await runLoad(async () => {
+                const snapshot = await readSnapshot();
+                applySnapshot(snapshot);
+                await Promise.all(
+                    snapshot.tabs.map(({ tab, entries }) =>
+                        pictures.get(tab).load(entries.map((entry) => entry.resource))
+                    )
+                );
+            });
         } finally {
             busy.val = false;
         }

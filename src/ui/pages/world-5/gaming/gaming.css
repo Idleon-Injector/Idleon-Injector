@@ -15,3 +15,13 @@
 .gaming-palette {
     --value-columns: 9.5rem 11rem;
 }
+/* A colour's own hexagon, as the game draws it, in the room the pictures take on the other tabs. */
+.gaming-palette__hex {
+    flex: none;
+    align-self: center;
+    width: 28px;
+    height: 32px;
+    margin: -2px 6px -2px 2px;
+    background: var(--hex);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}

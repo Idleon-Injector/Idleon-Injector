@@ -18,6 +18,7 @@ import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberR
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
@@ -50,14 +51,15 @@ const TABS = [
         id: "trash",
         label: "Trash",
         noun: "trash upgrade",
+        // `picture`: garbage's and a bottle's, as the game drops them on Trash Island.
         fields: [
-            { index: 161, name: "Garbage" },
-            { index: 162, name: "Bottles" },
-            { index: 170, name: "Docks Bottle Days" },
+            { index: 161, name: "Garbage", picture: "0_x1" },
+            { index: 162, name: "Bottles", picture: "1_x1" },
+            { index: 170, name: "Docks Bottle Days", picture: "1_x1" },
         ],
         upgrades: [
-            { index: 163, name: "Garbage %" },
-            { index: 164, name: "Bottles %" },
+            { index: 163, name: "Garbage %", picture: "0_x1" },
+            { index: 164, name: "Bottles %", picture: "1_x1" },
         ],
     },
     {
@@ -111,13 +113,15 @@ const IslandUnlockRow = ({ island, unlocksState, writeUnlocks }) =>
             writeUnlocks((current) => (enabled ? `${current}${island.token}` : current.replace(island.token, ""))),
     });
 
-const NumericRow = ({ field, valueState }) =>
+const NumericRow = ({ field, valueState, pictures }) =>
     SimpleNumberRow({
         entry: {
             ...field,
             path: `OptionsListAccount[${field.index}]`,
             min: 0,
             showIndex: false,
+            leading: field.picture && pictures.of(field.picture),
+            rowClass: () => `account-row--wide-controls ${field.picture ? pictures.rowClass() : ""}`,
         },
         valueState,
     });
@@ -142,6 +146,8 @@ const IslandsTab = () => {
     const valueStates = new Map();
     const unlocksState = van.state("");
     const bribeState = van.state(0);
+    const activeTab = van.state(TABS[0].id);
+    const pictures = tabPictures(activeTab)("trash", { kind: "island", box: 44, size: 32 });
 
     const getValueState = (index) => getOrCreateState(valueStates, index);
     // A bulk action waits for a read, and Refresh for a bulk action, so an older read can't land over a newer write.
@@ -157,6 +163,7 @@ const IslandsTab = () => {
             NUMBER_INDICES.forEach((index) => {
                 getValueState(index).val = Math.max(0, Math.round(Number(values[String(index)] ?? 0) || 0));
             });
+            await pictures.load(["0_x1", "1_x1"]);
         });
 
     // `next`: the new string, or a function from the string the game holds to the new one.
@@ -182,7 +189,7 @@ const IslandsTab = () => {
     // Each upgrade's row, so the tray's level acts only on the upgrades the top bar's search shows.
     const rowOf = new Map();
     const numericRow = (field) => {
-        const row = NumericRow({ field, valueState: getValueState(field.index) });
+        const row = NumericRow({ field, valueState: getValueState(field.index), pictures });
         rowOf.set(field.index, row);
         return row;
     };
@@ -287,7 +294,8 @@ const IslandsTab = () => {
             // The Emporium bribe is Trash Island's.
             tab.id === "trash"
                 ? AccountToggleRow({
-                      info: span({ class: "account-row__name" }, "Emporium Bonus Bribe"),
+                      // No picture of its own in the game: its name stays in line.
+                      info: [pictures.of(""), span({ class: "account-row__name" }, "Emporium Bonus Bribe")],
                       words: ["Owned", ""],
                       name: "Emporium Bonus Bribe",
                       checked: () => bribeState.val === 1,
@@ -317,6 +325,7 @@ const IslandsTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Islands",
+                activeId: activeTab,
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: tabContent(tab) })),
                 tools,
                 toolsLabel,

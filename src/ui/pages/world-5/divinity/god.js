@@ -18,6 +18,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -39,6 +40,7 @@ const DivinityTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Divinity" });
     const unlockedState = van.state(0);
     const getBlessingState = createIndexedStateGetter(0);
+    const pictures = rowPictures({ kind: "god", box: 48, size: 40 });
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
 
@@ -61,6 +63,7 @@ const DivinityTab = () => {
                     const god = toIndexedArray(raw ?? []);
                     return { index, name: cleanName(god[0], `God ${index + 1}`), bonus: bonusText(god[6]) };
                 });
+            await pictures.load(gods.map((god) => String(god.index)));
             reconcileRows(gods.map((god) => god.name).join("|"), () =>
                 gods.map((god) =>
                     ClampedLevelRow({
@@ -68,7 +71,11 @@ const DivinityTab = () => {
                         writePath: `Divinity[${BLESSING_START + god.index}]`,
                         integerMode: "trunc",
                         name: god.name,
-                        renderInfo: () => RowTitles({ bonus: god.bonus, name: god.name }),
+                        renderInfo: () => [
+                            pictures.of(String(god.index)),
+                            RowTitles({ bonus: god.bonus, name: god.name }),
+                        ],
+                        rowClass: pictures.rowClass,
                     })
                 )
             );

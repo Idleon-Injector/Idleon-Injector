@@ -37,6 +37,7 @@ import { PersistentAccountListPage } from "../../../components/views/account/com
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { registerSetAllLine } from "../../../components/views/account/EditableNumberRow.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
@@ -123,7 +124,7 @@ const parseTrapRows = (rawTraps) =>
         })
         .filter(Boolean);
 
-const TrappingRow = ({ playerName, trap, getValueState, onWriteField, finishTrap, column, picked }) => {
+const TrappingRow = ({ playerName, trap, getValueState, onWriteField, finishTrap, column, picked, pictures }) => {
     const qtyValue = getValueState(playerName, trap.trapIndex, "qty", toInt(trap.qty));
     const expValue = getValueState(playerName, trap.trapIndex, "exp", toInt(trap.exp));
     const rareValue = getValueState(playerName, trap.trapIndex, "rare", toInt(trap.rareChance));
@@ -157,11 +158,14 @@ const TrappingRow = ({ playerName, trap, getValueState, onWriteField, finishTrap
             );
         },
         // The critter, then how far the trap is, small and muted under it.
-        info: span(
-            { class: "account-row__titles" },
-            span({ class: "account-row__name" }, trap.critterName),
-            span({ class: "trap-row__progress" }, () => progressLabel(elapsedValue.val, completionValue.val))
-        ),
+        info: [
+            pictures.of(String(trap.critterId ?? "")),
+            span(
+                { class: "account-row__titles" },
+                span({ class: "account-row__name" }, trap.critterName),
+                span({ class: "trap-row__progress" }, () => progressLabel(elapsedValue.val, completionValue.val))
+            ),
+        ],
         rowClass: "trap-row value-row",
         renderControls: ({ draftStates, getDraftValue, setFieldFocused, resetDraft }) =>
             div(
@@ -257,6 +261,7 @@ const TrappingTab = () => {
     const finishAllSaid = useSaid();
     const valueStates = new Map();
     const critterNameById = new Map();
+    const pictures = rowPictures({ kind: "item" });
     const playersNode = div();
     const selected = van.state("");
     const column = van.state(COLUMNS[0].value);
@@ -318,6 +323,7 @@ const TrappingTab = () => {
                                       finishTrap,
                                       column,
                                       picked: selected,
+                                      pictures,
                                   });
                                   rowOf.set(`${player.playerName}:${trap.trapIndex}`, row);
                                   return row;
@@ -423,7 +429,7 @@ const TrappingTab = () => {
                         .filter(Boolean)
                 ),
             ];
-            await loadCritterNames(critterIds);
+            await Promise.all([loadCritterNames(critterIds), pictures.load(critterIds)]);
 
             reconcilePlayers({
                 currentPlayer,

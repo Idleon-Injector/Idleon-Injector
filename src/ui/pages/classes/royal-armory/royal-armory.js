@@ -46,7 +46,6 @@ import { AccountRow, RowTitles } from "../../../components/views/account/compone
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { GamePicture, loadPictures, pictureRow } from "../../../components/views/account/components/GamePicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import {
@@ -79,11 +78,12 @@ const worldOfMap = (m) => Math.floor(m / 50) + 1;
 // Some shelves add or remove map units (militia, Kingdom Sovereignty): the units are built again from the levels.
 const rebuildsUnits = (upgrades) => upgrades.some((upgrade) => UNIT_REBUILD_DISPLAY_SHELVES.has(upgrade.shelf));
 
-const UpgradesTab = ({ pending, reload, bulk }) =>
+const UpgradesTab = ({ pending, reload, bulk, pictures }) =>
     UpgradesPart({
         levelsPath: "RoyalG[2]",
         definitions: "ArmoryUpg",
         orderPath: "Research[43]",
+        pictures: pictures({ kind: "armory" }),
         words: ["upgrade", "upgrades"],
         // In the outposts' unit queue, so a rebuild and an outpost's unit change never interleave.
         afterSave: (upgrade) => (rebuildsUnits([upgrade]) ? unitWrites(resetRoyalGuardUnitsToVanilla) : null),
@@ -106,12 +106,11 @@ const readNodes = async () => {
 };
 
 // The resource as the game shows it (RGres<r>.png), on its line and on the lines of the nodes that give it.
-const ResourcePicture = (r, shown) =>
-    GamePicture({ kind: "royal", name: String(r), shown, box: 42, size: 33, most: 39 });
+const RESOURCE_PICTURES = { kind: "royal", box: 42, size: 33, most: 39 };
 
-const ResourcesTab = () => {
-    const pictures = van.state(false);
-    const list = NumberList();
+const ResourcesTab = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf(RESOURCE_PICTURES);
+    const list = NumberList({ pictures });
     return {
         content: list.node,
         load: async () => {
@@ -119,13 +118,12 @@ const ResourcesTab = () => {
             const owned = toIndexedArray(rawOwned ?? []);
             const nameOf = new Map(nodes.map((node) => [node.resource, node.resourceName]));
             const kinds = [...nameOf.keys()].sort((a, b) => a - b);
-            await loadPictures("royal", kinds.map(String), pictures);
+            await pictures.load(kinds.map(String));
             list.show(
                 kinds.map((r) => ({
                     key: String(r),
                     name: nameOf.get(r),
-                    leading: () => ResourcePicture(r, pictures),
-                    rowClass: () => `account-row--wide-controls ${pictureRow(pictures)}`,
+                    picture: String(r),
                     section: `World ${Math.floor(r / 10) + 1}`,
                     path: `RoyalG[1][${r}]`,
                     value: toNum(owned[r], 0),
@@ -142,9 +140,9 @@ const EMPTY = -1;
 const collectedOf = (raw) => toInt(raw, { min: EMPTY, mode: "floor" });
 
 // `bulk` is the page's, so the nodes' tools and Set all never write at once.
-const NodesTab = ({ pending, reload, bulk }) => {
+const NodesTab = ({ pending, reload, bulk, pictures: picturesOf }) => {
     const nodes = van.state([]);
-    const pictures = van.state(false);
+    const pictures = picturesOf(RESOURCE_PICTURES);
     const states = new Map();
     const stateOf = (i, key) => getOrCreateState(states, `${i}:${key}`);
     const rowOf = new Map();
@@ -160,7 +158,7 @@ const NodesTab = ({ pending, reload, bulk }) => {
     const NodeRow = (node) => {
         const row = ValueTableRow({
             name: node.name,
-            info: [ResourcePicture(node.resource, pictures), RowTitles({ bonus: node.resourceName, name: node.name })],
+            info: [pictures.of(String(node.resource)), RowTitles({ bonus: node.resourceName, name: node.name })],
             badge: () => (isEmpty(node) ? span("Empty") : ""),
             // Set all sets every node's grade; what was collected stays each node's own (Refill all, Empty all).
             setAll: "grade",
@@ -221,7 +219,7 @@ const NodesTab = ({ pending, reload, bulk }) => {
                 gga("RoyalG[4]"),
                 gga("RoyalG[5]"),
             ]);
-            await loadPictures("royal", [...new Set(found.map((node) => String(node.resource)))], pictures);
+            await pictures.load([...new Set(found.map((node) => String(node.resource)))]);
             const collected = toIndexedArray(rawCollected ?? []);
             const grades = toIndexedArray(rawGrades ?? []);
             const next = found.map((node) => ({
@@ -289,25 +287,28 @@ const statueName = (raw) => normalCase(String(raw ?? "").replace(/^.*千/, ""));
 // "4" to "7".
 const isStatueToCome = (raw) => /^\d+$/.test(String(raw ?? ""));
 
-const StatuesTab = () => {
-    const list = NumberList();
+const StatuesTab = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "royal-statue" });
+    const list = NumberList({ pictures });
     return {
         content: list.node,
         load: async () => {
             const [rawBonuses, rawLevels] = await Promise.all([readCList("Research[40]"), gga("RoyalG[0]")]);
             const levels = toIndexedArray(rawLevels ?? []);
+            const statues = toIndexedArray(rawBonuses ?? [])
+                .map((raw, s) => ({ s, raw: String(raw ?? "") }))
+                .filter(({ s, raw }) => !isStatueToCome(raw) && s < levels.length);
+            await pictures.load(statues.map(({ s }) => String(s)));
             list.show(
-                toIndexedArray(rawBonuses ?? [])
-                    .map((raw, s) => ({ s, raw: String(raw ?? "") }))
-                    .filter(({ s, raw }) => !isStatueToCome(raw) && s < levels.length)
-                    .map(({ s, raw }) => ({
-                        key: String(s),
-                        name: statueName(raw),
-                        path: `RoyalG[0][${s}]`,
-                        value: toInt(levels[s], { min: 0 }),
-                        formatted: false,
-                        badge: (level) => (Number(level) > 0 ? "" : "Locked"),
-                    }))
+                statues.map(({ s, raw }) => ({
+                    key: String(s),
+                    name: statueName(raw),
+                    picture: String(s),
+                    path: `RoyalG[0][${s}]`,
+                    value: toInt(levels[s], { min: 0 }),
+                    formatted: false,
+                    badge: (level) => (Number(level) > 0 ? "" : "Locked"),
+                }))
             );
         },
     };

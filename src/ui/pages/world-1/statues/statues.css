@@ -5,7 +5,7 @@
  */
 
 .statues-tab {
-    --page-measure: 60rem;
+    --page-measure: 64rem;
 }
 
 .viewport .statue-cells {
@@ -83,11 +83,11 @@
     font-size: inherit;
 }
 
-/* Where the four columns and a readable name don't fit side by side (the table needs about 1280px with the sidebar, and
+/* Where the four columns and a readable name don't fit side by side (the table needs about 1344px with the sidebar, and
    the overlay is narrower still), each statue folds onto three lines. Line 1: the bonus and name, Flair at its end.
    Line 2: Level and Deposited. Line 3: the tier. The head folds the same way and says Flair (with its switch), Level and
    Deposited once; the tier's words name themselves. The fields keep their names for screen readers. */
-@media (max-width: 1279px) {
+@media (max-width: 1343px) {
     .viewport .tabbed-list .statue-row,
     .viewport .tabbed-list .statue-head {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -181,7 +181,7 @@
 
 /* Where a folded statue has room to spare, Level and Deposited keep a field's width (9.5rem) under the name, so each
    name in the head stands over its numbers instead of over the middle of half the list. */
-@media (min-width: 520px) and (max-width: 1279px) {
+@media (min-width: 520px) and (max-width: 1343px) {
     .viewport .tabbed-list .statue-row,
     .viewport .tabbed-list .statue-head {
         grid-template-columns: minmax(0, 9.5rem) minmax(0, 9.5rem) minmax(7rem, 1fr);

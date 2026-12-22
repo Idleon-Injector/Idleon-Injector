@@ -15,6 +15,10 @@
  *                                  game's placeholders)
  *   gga.Spelunk[50]              - the Exotic Market upgrades with an Organic Label, by n
  *   gga.Research[9][s]           - how many of sticker s (cList.Research[23]; "Nonexistent_Sticker" is a placeholder)
+ *
+ * Pictures: FarmCrop<c>, RankUpg<n>, FarmStickerB<s>; a market upgrade shows the crop it costs, as its card in the game
+ * does: the Day Market's from _customBlock_FarmingStuffs("MarketCostType", 0, n), the Night Market's the Magic Bean, the
+ * Exotic Market's MarketExoticInfo[n][2].
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -29,6 +33,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList, loadParts } from "../../../components/views/account/tabShared.js";
@@ -142,29 +147,31 @@ const CROP_NAMES = [
     // Medal: numbers on the wiki too.
 ];
 
-const CropDepotPart = () => {
-    const list = NumberList();
+const CropDepotPart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "crop" });
+    const list = NumberList({ pictures });
     return {
         content: list.node,
         load: async () => {
             const [rawCrops, rawSeeds] = await Promise.all([gga("FarmCrop.h"), readCList("SeedInfo")]);
-            const crops = rawCrops ?? {};
-            list.show(
-                toIndexedArray(rawSeeds ?? []).flatMap((raw) => {
-                    const seed = toIndexedArray(raw ?? []);
-                    const name = normalCase(seed[0] ?? "Seed");
-                    const [first, last] = [toInt(seed[2], { min: 0 }), toInt(seed[3], { min: 0 })];
-                    return Array.from({ length: Math.max(0, last - first + 1) }, (_, n) => ({
-                        key: String(first + n),
-                        name: CROP_NAMES[first + n] ?? `${name} ${n + 1}`,
-                        subLabel: CROP_NAMES[first + n] ? `${name} ${n + 1}` : undefined,
-                        path: `FarmCrop.h[${first + n}]`,
-                        value: toNum(crops[first + n], 0),
-                        float: true,
-                        section: name,
-                    }));
-                })
-            );
+            const held = rawCrops ?? {};
+            const rows = toIndexedArray(rawSeeds ?? []).flatMap((raw) => {
+                const seed = toIndexedArray(raw ?? []);
+                const name = normalCase(seed[0] ?? "Seed");
+                const [first, last] = [toInt(seed[2], { min: 0 }), toInt(seed[3], { min: 0 })];
+                return Array.from({ length: Math.max(0, last - first + 1) }, (_, n) => ({
+                    key: String(first + n),
+                    picture: String(first + n),
+                    name: CROP_NAMES[first + n] ?? `${name} ${n + 1}`,
+                    subLabel: CROP_NAMES[first + n] ? `${name} ${n + 1}` : undefined,
+                    path: `FarmCrop.h[${first + n}]`,
+                    value: toNum(held[first + n], 0),
+                    float: true,
+                    section: name,
+                }));
+            });
+            await pictures.load(rows.map((row) => row.key));
+            list.show(rows);
         },
     };
 };
@@ -177,7 +184,11 @@ const MARKETS = [
     { name: "Night Market", mode: 1, first: 10 },
 ];
 
-const MarketPart = () => {
+// The crop every Night Market upgrade costs (FarmCropBean).
+const MAGIC_BEAN = "Bean";
+
+const MarketPart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "crop" });
     const getLevelState = createIndexedStateGetter(0);
     const nodes = MARKETS.map(() => div());
     const reconcilers = nodes.map(createStaticRowReconciler);
@@ -189,7 +200,8 @@ const MarketPart = () => {
             max: upgrade.max,
             integerMode: "round",
             name: upgrade.name,
-            renderInfo: () => RowTitles({ bonus: upgrade.bonus, name: upgrade.name }),
+            renderInfo: () => [pictures.of(upgrade.crop), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })],
+            rowClass: pictures.rowClass,
             maxAction: true,
         });
 
@@ -199,9 +211,14 @@ const MarketPart = () => {
             ...MARKETS.map((market, m) => AccountSection({ title: market.name, body: nodes[m] }))
         ),
         load: async () => {
-            const [rawLevels, rawInfo, ...maxes] = await Promise.all([
+            const [rawLevels, rawInfo, costs, ...maxes] = await Promise.all([
                 gga("FarmUpg"),
                 readCList("MarketInfo"),
+                readComputedMany(
+                    "farming",
+                    "MarketCostType",
+                    Array.from({ length: MARKET_SIZE }, (_, n) => [0, n])
+                ),
                 ...MARKETS.map((market) =>
                     readComputedMany(
                         "farming",
@@ -212,6 +229,9 @@ const MarketPart = () => {
             ]);
             const levels = toIndexedArray(rawLevels ?? []);
             const info = toIndexedArray(rawInfo ?? []);
+            // The Day Market's crops; Land Plots' changes with its level, so a Refresh reads it again.
+            const dayCrops = costs.map((cost) => (cost?.ok ? String(cost.value) : ""));
+            await pictures.load([...dayCrops, MAGIC_BEAN]);
             MARKETS.forEach((market, m) => {
                 const upgrades = Array.from({ length: MARKET_SIZE }, (_, n) => {
                     const result = maxes[m][n];
@@ -222,10 +242,12 @@ const MarketPart = () => {
                         name: farmName(def[0] ?? `Upgrade ${n + 1}`),
                         bonus: bonusText(def[1]),
                         max: toInt(result.value, { min: 0 }),
+                        crop: market.mode ? MAGIC_BEAN : dayCrops[n],
                     };
                 });
-                reconcilers[m](upgrades.map((upgrade) => `${upgrade.name}:${upgrade.max}`).join("|"), () =>
-                    upgrades.map(UpgradeRow)
+                reconcilers[m](
+                    upgrades.map((upgrade) => `${upgrade.name}:${upgrade.max}:${upgrade.crop}`).join("|"),
+                    () => upgrades.map(UpgradeRow)
                 );
                 upgrades.forEach(
                     (upgrade) => (getLevelState(upgrade.path).val = toInt(levels[upgrade.path], { min: 0 }))
@@ -240,7 +262,8 @@ const MarketPart = () => {
 const EXOTIC_FIRST = 20;
 const LABELS_PATH = "Spelunk[50]";
 
-const ExoticPart = () => {
+const ExoticPart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "crop" });
     const getLevelState = createIndexedStateGetter(0);
     const labelled = van.state([]);
     const owned = van.state(0);
@@ -304,7 +327,8 @@ const ExoticPart = () => {
                 name: upgrade.name,
                 path: `FarmUpg[${EXOTIC_FIRST + upgrade.n}]`,
                 formatted: false,
-                info: RowTitles({ bonus: upgrade.bonus, name: upgrade.name }),
+                info: [pictures.of(upgrade.crop), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })],
+                rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
             },
             valueState: getLevelState(upgrade.n),
             renderExtraActions: () => OrganicButton(upgrade),
@@ -330,10 +354,17 @@ const ExoticPart = () => {
             const upgrades = toIndexedArray(rawInfo ?? [])
                 .map((raw, n) => {
                     const def = toIndexedArray(raw ?? []);
-                    return { n, raw: String(def[0] ?? ""), name: farmName(def[0] ?? ""), bonus: bonusText(def[1]) };
+                    return {
+                        n,
+                        raw: String(def[0] ?? ""),
+                        name: farmName(def[0] ?? ""),
+                        bonus: bonusText(def[1]),
+                        crop: String(def[2] ?? ""),
+                    };
                 })
                 // The game's placeholders for upgrades still to come.
                 .filter((upgrade) => upgrade.raw && upgrade.raw !== "NAME_MAGNI");
+            await pictures.load(upgrades.map((upgrade) => upgrade.crop));
             reconcileRows(upgrades.map((upgrade) => upgrade.raw).join("|"), () => upgrades.map(UpgradeRow));
             upgrades.forEach(
                 (upgrade) => (getLevelState(upgrade.n).val = toInt(levels[EXOTIC_FIRST + upgrade.n], { min: 0 }))
@@ -350,16 +381,23 @@ const RANK_COUNT = 20;
 // line up down the list (+ stops at the max).
 const isFifthColumn = (n) => n % 5 === 4;
 
-const LandRankPart = () => {
+const LandRankPart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "land-rank" });
     const getLevelState = createIndexedStateGetter(0);
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
 
     const UpgradeRow = (upgrade) => {
-        const info = RowTitles({ bonus: upgrade.bonus, name: upgrade.name });
+        const info = [pictures.of(String(upgrade.n)), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })];
         if (upgrade.max === null)
             return SimpleNumberRow({
-                entry: { name: upgrade.name, path: `${RANK_PATH}[${upgrade.n}]`, formatted: false, info },
+                entry: {
+                    name: upgrade.name,
+                    path: `${RANK_PATH}[${upgrade.n}]`,
+                    formatted: false,
+                    info,
+                    rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
+                },
                 valueState: getLevelState(upgrade.n),
             });
         return ClampedLevelRow({
@@ -369,6 +407,7 @@ const LandRankPart = () => {
             integerMode: "round",
             name: upgrade.name,
             renderInfo: () => info,
+            rowClass: pictures.rowClass,
         });
     };
 
@@ -391,6 +430,7 @@ const LandRankPart = () => {
                 bonus: bonusText(bonuses[n]),
                 max: isFifthColumn(n) ? max : null,
             }));
+            await pictures.load(upgrades.map((upgrade) => String(upgrade.n)));
             reconcileRows(upgrades.map((upgrade) => `${upgrade.name}:${upgrade.max}`).join("|"), () =>
                 upgrades.map(UpgradeRow)
             );
@@ -401,26 +441,28 @@ const LandRankPart = () => {
 
 // ---- Stickers ----------------------------------------------------------------------------------------------------
 
-const StickersPart = () => {
-    const list = NumberList();
+const StickersPart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "sticker" });
+    const list = NumberList({ pictures });
     return {
         content: list.node,
         load: async () => {
             const [rawAmounts, rawNames] = await Promise.all([gga("Research[9]"), readCList("Research[23]")]);
             const amounts = toIndexedArray(rawAmounts ?? []);
-            list.show(
-                toIndexedArray(rawNames ?? [])
-                    .map((raw, n) => ({ n, raw: String(raw ?? "") }))
-                    // The game's placeholders for stickers still to come.
-                    .filter((sticker) => sticker.raw && sticker.raw !== "Nonexistent_Sticker")
-                    .map((sticker) => ({
-                        key: String(sticker.n),
-                        name: normalCase(sticker.raw),
-                        path: `Research[9][${sticker.n}]`,
-                        value: toInt(amounts[sticker.n], { min: 0 }),
-                        formatted: false,
-                    }))
-            );
+            const rows = toIndexedArray(rawNames ?? [])
+                .map((raw, n) => ({ n, raw: String(raw ?? "") }))
+                // The game's placeholders for stickers still to come.
+                .filter((sticker) => sticker.raw && sticker.raw !== "Nonexistent_Sticker")
+                .map((sticker) => ({
+                    key: String(sticker.n),
+                    picture: String(sticker.n),
+                    name: normalCase(sticker.raw),
+                    path: `Research[9][${sticker.n}]`,
+                    value: toInt(amounts[sticker.n], { min: 0 }),
+                    formatted: false,
+                }));
+            await pictures.load(rows.map((row) => row.key));
+            list.show(rows);
         },
     };
 };
@@ -445,8 +487,10 @@ const FarmingTab = () => {
     const parts = new Map();
     const busy = () => [...parts.values()].some((part) => part.busy?.());
     const { loading, error, run } = useAccountLoad({ label: "Farming", busy });
+    const activeId = van.state(TABS[0].id);
+    const picturesOf = tabPictures(activeId);
     const load = () => run(() => loadParts(parts));
-    for (const tab of TABS) parts.set(tab.id, tab.part());
+    for (const tab of TABS) parts.set(tab.id, tab.part({ pictures: (opts) => picturesOf(tab.id, opts) }));
 
     load();
 
@@ -463,6 +507,7 @@ const FarmingTab = () => {
             { class: "account-list account-list--tabbed" },
             TabbedList({
                 name: "Farming",
+                activeId,
                 page: "w6.farming",
                 // Six tabs: on a phone they take two rows instead of running off the side.
                 wrap: true,

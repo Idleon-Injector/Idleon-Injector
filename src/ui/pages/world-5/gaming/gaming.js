@@ -18,7 +18,7 @@
  *   gga.Gaming[12]                - unlocked superbits, a letter each (Number2Letter[n] for superbit n);
  *                                   cList.GamingUpg[n] [0] its bonus, [3] its name ("Bits_Per|Achievement")
  *   gga.Spelunk[9][n], [49][n]    - palette colour n's level and Black Stars (0-2); cList.GamingPalette[n] [3] its
- *                                   name, [10] its bonus. The game keeps the palette's bonuses in DNSM.h.PaletteBonz
+ *                                   name, [10] its bonus, [0] to [2] its red, green and blue (the game's hexagon). The game keeps the palette's bonuses in DNSM.h.PaletteBonz
  *                                   until it is rebuilt, so a star saved here clears it.
  */
 
@@ -36,6 +36,7 @@ import { AccountRow, RowTitles } from "../../../components/views/account/compone
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { TabbedList, toolsPerTab, loadParts } from "../../../components/views/account/tabShared.js";
@@ -69,9 +70,21 @@ const HELD = [
 const SPROUT_UPGRADES = [1, 2, 3];
 // The game draws its plants and names none in the garden, but its achievements call them "Chemical-type", "Voraci-type"
 // and "Bonsai-type" plants. These nine are the community wiki's names (idleon.wiki, Data:Gaming Notes, 2026-11-24), in
-// the Log Book's order (the plant a sprout mutates into, Fungi first). The wiki names no tenth plant, so Plant 10 keeps
-// its number. A named plant keeps its number under its name, so "Plant 3" still finds it.
-const PLANT_NAMES = ["Fungi", "Bonsai", "Cactus", "Blossom", "Voraci", "Berri Bush", "Evergreen", "Chemical", "Royale"];
+// the Log Book's order after its first: the plants a sprout mutates into, Fungi first, as the game's pictures of them
+// show (GamingPlantb is a mushroom, j a crown). The wiki doesn't name the first, the leafy plant every sprout starts
+// as, so Plant 1 keeps its number. A named plant keeps its number under its name, so "Plant 3" still finds it.
+const PLANT_NAMES = [
+    null,
+    "Fungi",
+    "Bonsai",
+    "Cactus",
+    "Blossom",
+    "Voraci",
+    "Berri Bush",
+    "Evergreen",
+    "Chemical",
+    "Royale",
+];
 const plantNumber = (plant) => `Plant ${plant + 1}`;
 const plantName = (plant) => PLANT_NAMES[plant] ?? plantNumber(plant);
 const PlantTitle = (plant) =>
@@ -81,7 +94,13 @@ const PlantTitle = (plant) =>
         PLANT_NAMES[plant] ? span({ class: "account-row__sub-label" }, plantNumber(plant)) : null
     );
 
-const GardenPart = () => {
+// A plant's picture is a letter of its own ("a" for the first) and its form, 0 to 9; a plant's row shows a grown one.
+const GROWN = 5;
+const plantPicture = (plant, form) => `${LETTERS[plant + 1]}${form}`;
+const GROWN_PLANTS = Array.from({ length: PLANTS }, (_, plant) => plantPicture(plant, GROWN));
+
+const GardenPart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "plant" });
     const getState = createIndexedStateGetter(0);
     const getFoundState = createIndexedStateGetter(0);
     const upgradeNames = SPROUT_UPGRADES.map((_, i) => van.state(`Sprout upgrade ${i + 1}`));
@@ -128,7 +147,8 @@ const GardenPart = () => {
             write: (found) => writeFound(plant, found),
             max: LETTERS.length - 1,
             integerMode: "trunc",
-            renderInfo: () => PlantTitle(plant),
+            renderInfo: () => [pictures.of(GROWN_PLANTS[plant]), PlantTitle(plant)],
+            rowClass: pictures.rowClass,
         })
     );
 
@@ -142,7 +162,11 @@ const GardenPart = () => {
         // A reload waits for the Log Book saves queued or running (#470).
         busy: bookTurn.busy,
         load: async () => {
-            const [rawGaming, rawUpgrades] = await Promise.all([gga("Gaming"), readCList("GamingUpgrades")]);
+            const [rawGaming, rawUpgrades] = await Promise.all([
+                gga("Gaming"),
+                readCList("GamingUpgrades"),
+                pictures.load(GROWN_PLANTS),
+            ]);
             const gaming = toIndexedArray(rawGaming ?? []);
             const upgrades = toIndexedArray(rawUpgrades ?? []);
             SPROUT_UPGRADES.forEach((key, i) => {
@@ -175,7 +199,11 @@ const FINDS = [
     { section: "Immortal Snail", values: [{ key: "mail", name: "Snail Mail", path: "Gaming[13]", index: 13 }] },
 ];
 
-const ImportsPart = () => {
+// Import 3's shell grows and has no picture of its own but one for each size it can have: this one.
+const importPicture = (index) => (index === 3 ? "3_9" : String(index));
+
+const ImportsPart = ({ pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "import" });
     const getLevelState = createIndexedStateGetter(0);
     const findStates = new Map(FINDS.flatMap((find) => find.values.map((value) => [value.key, van.state(0)])));
     const listNode = div();
@@ -205,6 +233,7 @@ const ImportsPart = () => {
             const imports = toIndexedArray(rawNames ?? [])
                 .map((raw, index) => ({ index, name: cleanName(raw) }))
                 .filter((item) => !FILLER.has(item.name));
+            await pictures.load(imports.map((item) => importPicture(item.index)));
             reconcileRows(imports.map((item) => item.name).join("|"), () =>
                 imports.map((item) =>
                     ClampedLevelRow({
@@ -212,6 +241,11 @@ const ImportsPart = () => {
                         writePath: `GamingSprout[${IMPORT_START + item.index}][0]`,
                         integerMode: "trunc",
                         name: item.name,
+                        renderInfo: () => [
+                            pictures.of(importPicture(item.index)),
+                            span({ class: "account-row__name" }, item.name),
+                        ],
+                        rowClass: pictures.rowClass,
                     })
                 )
             );
@@ -246,7 +280,8 @@ const KING_UPGRADES = [
 ];
 const formName = (form) => (form === "_" ? "Base form" : `Mutation ${FORMS.indexOf(form)}`);
 
-const RatKingPart = ({ pending, reload }) => {
+const RatKingPart = ({ pending, reload, pictures: picturesOf }) => {
+    const pictures = picturesOf({ kind: "plant" });
     const bulk = useWriteStatus();
     const tokensState = van.state(0);
     const upgradeStates = KING_UPGRADES.map(() => van.state(0));
@@ -277,10 +312,10 @@ const RatKingPart = ({ pending, reload }) => {
     const PlantRow = (plant) => {
         const name = plantName(plant);
         const isOpen = () => openPlant.val === plant;
-        const crownRows = FORMS.map((form) => {
+        const crownRows = FORMS.map((form, f) => {
             const id = `${plant}${form}`;
             return AccountToggleRow({
-                info: span({ class: "account-row__name" }, formName(form)),
+                info: [pictures.of(plantPicture(plant, f)), span({ class: "account-row__name" }, formName(form))],
                 words: ["Reclaimed", ""],
                 name: `${name} ${formName(form)} crown`,
                 checked: () => crowns.val.has(id),
@@ -288,15 +323,18 @@ const RatKingPart = ({ pending, reload }) => {
             });
         });
         const row = AccountRow({
-            info: button(
-                {
-                    type: "button",
-                    class: "row-opener",
-                    "aria-expanded": () => String(isOpen()),
-                    onclick: () => (openPlant.val = isOpen() ? -1 : plant),
-                },
-                PlantTitle(plant)
-            ),
+            info: [
+                pictures.of(GROWN_PLANTS[plant]),
+                button(
+                    {
+                        type: "button",
+                        class: "row-opener",
+                        "aria-expanded": () => String(isOpen()),
+                        onclick: () => (openPlant.val = isOpen() ? -1 : plant),
+                    },
+                    PlantTitle(plant)
+                ),
+            ],
             controls: [
                 span({ class: "rat-king-count" }, () => `${countOf(plant)} / ${FORMS.length}`),
                 // The quick path: on reclaims all ten crowns, off clears them.
@@ -356,6 +394,11 @@ const RatKingPart = ({ pending, reload }) => {
                 gga("Gaming[14]"),
                 gga("GamingSprout[33]"),
                 readCrowns(),
+                // The plants' own first, then every form for the crowns inside.
+                pictures.load([
+                    ...GROWN_PLANTS,
+                    ...GROWN_PLANTS.flatMap((_, plant) => FORMS.map((_form, f) => plantPicture(plant, f))),
+                ]),
             ]);
             tokensState.val = toNum(gaming, 0);
             const levels = toIndexedArray(sprout ?? []);
@@ -583,7 +626,10 @@ const PalettePart = ({ pending }) => {
         const at = (field) => `${field.path}[${colour.index}]`;
         const row = ValueTableRow({
             name: colour.name,
-            info: RowTitles({ bonus: colour.bonus, name: colour.name }),
+            info: [
+                span({ class: "gaming-palette__hex", "aria-hidden": "true", style: `--hex: ${colour.hex}` }),
+                RowTitles({ bonus: colour.bonus, name: colour.name }),
+            ],
             fields: PALETTE_FIELDS.map((field) => ({
                 ...field,
                 valueState: stateOf(colour.index)[field.key],
@@ -617,7 +663,12 @@ const PalettePart = ({ pending }) => {
             const stars = toIndexedArray(rawStars ?? []);
             const read = toIndexedArray(rawDefs ?? []).map((raw, index) => {
                 const def = toIndexedArray(raw ?? []);
-                return { index, name: cleanName(def[3], `Colour ${index + 1}`), bonus: paletteBonus(def[10]) };
+                return {
+                    index,
+                    name: cleanName(def[3], `Colour ${index + 1}`),
+                    bonus: paletteBonus(def[10]),
+                    hex: `rgb(${[0, 1, 2].map((part) => toInt(def[part], { min: 0 })).join(", ")})`,
+                };
             });
             reconcileRows(read.map((colour) => colour.name).join("|"), () => read.map(ColourRow));
             read.forEach((colour) => {
@@ -693,13 +744,16 @@ const TABS = [
 
 const GamingTab = () => {
     const parts = new Map();
+    const openTab = van.state(TABS[0].id);
+    const picturesOf = tabPictures(openTab);
     const busy = () => [...parts.values()].some((part) => part.busy?.());
     const { loading, error, run, reload, pending: reloadPending } = useAccountLoad({ label: "Gaming", busy });
     // After a read that failed, what the tabs show may be old: their tools wait for one that works.
     const pending = () => loading.val || reloadPending.val || Boolean(error.val);
     const load = () => run(() => loadParts(parts));
     // A part's reload after a bulk write that landed in part waits for the writes still queued (#470).
-    for (const tab of TABS) parts.set(tab.id, tab.part({ pending, reload }));
+    for (const tab of TABS)
+        parts.set(tab.id, tab.part({ pending, reload, pictures: (opts) => picturesOf(tab.id, opts) }));
     const partOf = (id) => parts.get(id);
 
     load();
@@ -719,6 +773,7 @@ const GamingTab = () => {
             TabbedList({
                 name: "Gaming",
                 page: "w5.gaming",
+                activeId: openTab,
                 // Five tabs: on a phone they take two rows instead of running off the side.
                 wrap: true,
                 busy,
@@ -750,7 +805,7 @@ const lines = async () => {
         readCList("GamingPalette"),
     ]);
     return [
-        ...PLANT_NAMES.map((name) => [name, "", "garden"]),
+        ...PLANT_NAMES.filter(Boolean).map((name) => [name, "", "garden"]),
         ...linesOf(sprouts, ([name], i) => i < SPROUT_UPGRADES.length && [cleanName(name)]),
         ...linesOf(imports, (_, i, name) => !FILLER.has(cleanName(name)) && [cleanName(name)]),
         ...linesOf(superbits, (bit) => [superbitName(bit[3]), superbitBonus(bit[0])]),

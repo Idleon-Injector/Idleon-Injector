@@ -33,6 +33,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 
 const { div, span, input } = van.tags;
@@ -243,10 +244,35 @@ const WardrobePage = () => {
         if (!ids.includes(selected.val)) selected.val = ids[0] ?? "";
     };
 
+    // What the loadout puts in a slot, on the slot's line. A slot it leaves as it is keeps the room.
+    const items = rowPictures({ kind: "item", size: 38 });
+    const pictures = {
+        ...Object.fromEntries(["gear", "tools", "food", "obols"].map((part) => [part, items])),
+        prayers: rowPictures({ kind: "prayer" }),
+        chips: rowPictures({ kind: "chip", size: 36 }),
+        cards: rowPictures({ kind: "card" }),
+    };
+    const loadPictures = (plan) =>
+        Promise.all(
+            [...new Set(Object.values(pictures))].map((own) =>
+                own.load(
+                    plan.sections
+                        .filter((section) => pictures[section.part] === own)
+                        .flatMap((section) => (section.pictures ?? []).filter(Boolean))
+                )
+            )
+        );
     const planFor = () =>
         readComputed("wardrobe", "preview", [
             { loadout: savedLoadout() ?? selected.val, goldenFood, parts: parts.val },
         ]);
+    // A plan to show, once its pictures are in. Equip's recheck reads the plan alone: it writes right after, so the
+    // game gets no time to change in between.
+    const planToShow = async () => {
+        const plan = await planFor();
+        await loadPictures(plan);
+        return plan;
+    };
 
     // A newer pick replaces the preview of an older one still on its way.
     let previewRun = 0;
@@ -257,7 +283,7 @@ const WardrobePage = () => {
         if (!selected.val) return;
         previewing.val = true;
         try {
-            const plan = await planFor();
+            const plan = await planToShow();
             if (run === previewRun) showPlan(plan, run);
         } catch (caught) {
             if (run === previewRun) loadoutSaid.say("failed", caught.message);
@@ -343,7 +369,7 @@ const WardrobePage = () => {
         const run = ++previewRun;
         try {
             await readStatus();
-            const plan = selected.val ? await planFor() : null;
+            const plan = selected.val ? await planToShow() : null;
             if (run === previewRun) showPlan(plan, run);
         } catch {
             // The failure is already said.
@@ -377,8 +403,10 @@ const WardrobePage = () => {
                 if (run !== previewRun || plan.fingerprint !== shown.fingerprint) {
                     // A newer preview of this loadout (a reload after an undo, say) shows its own plan; one that failed
                     // keeps its reason said.
-                    if (run === previewRun) showPlan(plan, run);
-                    else if (!preview.val && !previewing.val) return { cancelled: true };
+                    if (run === previewRun) {
+                        void loadPictures(plan);
+                        showPlan(plan, run);
+                    } else if (!preview.val && !previewing.val) return { cancelled: true };
                     loadoutSaid.say("refused", "The game changed. This is the new plan; equip again.");
                     return { cancelled: true };
                 }
@@ -571,10 +599,10 @@ const WardrobePage = () => {
     );
 
     // A slot and what the loadout puts there; one it leaves as it is is muted. A food stack's size follows its name.
-    const slotRow = (label, item, quantity) =>
+    const slotRow = (label, item, quantity, picture) =>
         AccountRow({
             rowClass: "wardrobe-slot",
-            info: span({ class: "account-row__name" }, label),
+            info: [picture, span({ class: "account-row__name" }, label)],
             controls: span(
                 { class: KEPT.test(item) ? "wardrobe-slot__item wardrobe-slot__item--kept" : "wardrobe-slot__item" },
                 KEPT.test(item) ? "Kept" : item,
@@ -653,7 +681,8 @@ const WardrobePage = () => {
                       slotRow(
                           section.labels?.[slot] ?? SLOT_NAMES[section.title]?.[slot] ?? `Slot ${slot + 1}`,
                           item,
-                          section.quantities?.[slot]
+                          section.quantities?.[slot],
+                          pictures[section.part]?.of(section.pictures?.[slot] ?? "")
                       )
                   ),
         });

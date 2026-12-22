@@ -219,6 +219,14 @@ const open = async () => {
     pages.push(root);
     return root;
 };
+const askedPictures = [];
+const { getGamePictures } = game.page;
+let picturesHeld = null;
+game.page.getGamePictures = async (kind, names) => {
+    askedPictures.push([kind, ...names]);
+    await picturesHeld;
+    return getGamePictures(kind, names);
+};
 const page = await open();
 
 test("the page shows who is in play, the loadouts for a mage, and what the first one would change", () => {
@@ -1255,5 +1263,38 @@ test("a part switch that worked clears an old failure from the tray's line", asy
     await until(() => /changes \d+ slots/.test(line()), "the plan said again");
     cards().listeners.change({ target: { checked: true } });
     await until(async () => (await wardrobeConfig()).parts?.cards === true, "the switch back on");
+    await settle();
+});
+
+test("each slot asks for the picture of what the loadout puts there, of its own kind; without pictures no box shows", () => {
+    const of = (wanted) => askedPictures.filter(([kind]) => kind === wanted).flatMap(([, ...names]) => names);
+    assert.ok(of("item").some((name) => name.startsWith("Equipment")));
+    assert.ok(of("item").some((name) => name.startsWith("Food")));
+    const prayers = of("prayer");
+    assert.ok(prayers.length > 0 && prayers.every((id) => gga.CustomLists.h.PrayerInfo[id]), prayers.join());
+    assert.ok(!of("item").includes("") && !of("item").includes("Blank"), "an empty slot asks for nothing");
+    const boxes = byClass(page, "game-picture");
+    assert.ok(boxes.length > 0);
+    assert.ok(boxes.every((box) => box.hidden || box.attributes.hidden));
+});
+
+test("Equip never waits for pictures between its last look at the game and its save", async () => {
+    await settle();
+    let release;
+    const before = gga.EquipmentOrder[0][1];
+    const writes = log.filter((entry) => entry === "write-many").length;
+    picturesHeld = new Promise((resolve) => (release = resolve));
+    try {
+        const apply = button(page, "Apply");
+        await click(apply);
+        click(apply);
+        await until(() => log.filter((entry) => entry === "write-many").length > writes, "the gear to be saved");
+        assert.notEqual(gga.EquipmentOrder[0][1], before);
+    } finally {
+        picturesHeld = null;
+        release();
+    }
+    await until(() => /Equipped .* on Lumi_Main/.test(text(page)), "the result to be said");
+    await undoAction((await fetchChanges()).actions[0].id);
     await settle();
 });

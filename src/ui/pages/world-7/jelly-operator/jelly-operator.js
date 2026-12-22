@@ -8,6 +8,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import {
     bonusText,
@@ -16,6 +17,7 @@ import {
     getOrCreateState,
     writeManyVerified,
     writeVerified,
+    joinClasses,
     linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
@@ -46,6 +48,8 @@ const LevelRow = ({
     write,
     locked = false,
     renderExtraActions = null,
+    picture,
+    pictures,
 }) =>
     EditableNumberRow({
         valueState,
@@ -54,13 +58,16 @@ const LevelRow = ({
             return validLevel(raw, max);
         },
         write,
-        renderInfo: () => (bonus ? RowTitles({ bonus, name }) : span({ class: "account-row__name" }, name)),
+        renderInfo: () => [
+            pictures.of(picture),
+            bonus ? RowTitles({ bonus, name }) : span({ class: "account-row__name" }, name),
+        ],
         renderBadge: () => ((typeof locked === "function" ? locked() : locked) ? "Locked" : ""),
         cap: displayMax ? max : null,
         adjustInput: (raw, delta, current) =>
             Math.max(0, Math.min(max, (validLevel(raw, max) ?? current ?? 0) + delta)),
         controlsClass: "account-row__controls--xl",
-        rowClass: renderExtraActions ? "doubler-row" : "",
+        rowClass: () => joinClasses(renderExtraActions ? "doubler-row" : "", pictures.rowClass()),
         renderExtraActions,
         // A line of its tab's Set all, saved through its own write (a cache to clear, a cell's XP to reset).
         setAll: { refuse: (value) => (value > max ? `max ${max}` : null) },
@@ -73,6 +80,10 @@ const JellyTab = () => {
         { path: "Spelunk[53]", ownedMethod: "JellyOpDoublersOwned", eligiblePath: "Research[61]" },
         loading
     );
+    const openTab = van.state(TABS[0].id);
+    const picturesOf = tabPictures(openTab);
+    const upgradePictures = picturesOf("upgrades", { kind: "jelly" });
+    const cellPictures = picturesOf("cells", { kind: "jelly" });
     const bloodcells = van.state(0);
     const operationsLeft = van.state(0);
     const upgradeStates = new Map();
@@ -137,12 +148,18 @@ const JellyTab = () => {
                     };
                 })
                 .filter(Boolean);
+            await Promise.all([
+                upgradePictures.load(entries.map((entry) => `Upg${entry.id}`)),
+                cellPictures.load(CELL_NAMES.map((_, id) => `Unit${id}`)),
+            ]);
             reconcileUpgrades(
                 entries.map((entry) => `${entry.id}:${entry.name}:${entry.max}:${entry.locked}`).join("|"),
                 () =>
                     entries.map((entry) =>
                         LevelRow({
                             ...entry,
+                            picture: `Upg${entry.id}`,
+                            pictures: upgradePictures,
                             valueState: getOrCreateState(upgradeStates, entry.id),
                             renderExtraActions: () =>
                                 UpgradeDoublerButton({
@@ -164,6 +181,8 @@ const JellyTab = () => {
                 CELL_NAMES.map((name, id) =>
                     LevelRow({
                         name,
+                        picture: `Unit${id}`,
+                        pictures: cellPictures,
                         // Locked until the upgrades own this many cells; nothing shows once it's unlocked.
                         locked: () =>
                             id >=
@@ -240,6 +259,7 @@ const JellyTab = () => {
             TabbedList({
                 name: "Jelly Operator",
                 page: "w7.jellyoperator",
+                activeId: openTab,
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: content[tab.id] })),
                 setAll: {
                     word: (n, tab) => (tab === "cells" ? (n === 1 ? "cell" : "cells") : n === 1 ? "line" : "lines"),

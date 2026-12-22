@@ -6,7 +6,8 @@
  *   Research[20][5m+k]   food k's level (no cap)
  *   readComputed("oreMunch", "foods")  each food's name, its line with the bonus filled in as the muncher menu
  *                        writes it (`_customBlock_OreMunch("UpgBonus", m, k)`), and the rank that unlocks it
- *                        ("RankREQ_forBonus": food 2 at rank 5, food 3 at 15, food 4 at 25)
+ *                        ("RankREQ_forBonus": food 2 at rank 5, food 3 at 15, food 4 at 25), and the ore it eats,
+ *                        whose picture the menu shows beside it
  *
  * Set all sets the open tab's food levels only (Lumi, 2026-12-13): the rank row isn't one of its lines.
  */
@@ -18,6 +19,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
@@ -35,17 +37,21 @@ const TABS = MUNCHERS.map((label, m) => ({ id: `muncher-${m}`, label, keywords: 
 const rankPath = (m) => `Research[19][${2 * m}]`;
 const foodPath = (m, k) => `Research[20][${5 * m + k}]`;
 
-const RankRow = ({ rank, m }) =>
+// A muncher as it stands in the mine: OreMunchA to OreMunchG.
+const muncherPicture = (m) => `OreMunch${"ABCDEFG"[m]}`;
+
+const RankRow = ({ rank, m, pictures }) =>
     EditableNumberRow({
         valueState: rank,
         normalize: (raw) => resolveNumberInput(raw, { min: 0, fallback: null, strict: true }),
         write: (next) => writeVerified(rankPath(m), next),
         adjustInput: (raw, delta, current) => Math.max(0, resolveNumberInput(raw, { fallback: current ?? 0 }) + delta),
-        renderInfo: () => span({ class: "account-row__name" }, "Rank"),
+        renderInfo: () => [pictures.of(muncherPicture(m)), span({ class: "account-row__name" }, "Rank")],
+        rowClass: pictures.rowClass,
         // No `setAll`: Set all never changes a rank.
     });
 
-const FoodRow = ({ food, rank, m, k, onSaved }) =>
+const FoodRow = ({ food, rank, m, k, onSaved, pictures }) =>
     ClampedLevelRow({
         valueState: food.level,
         writePath: foodPath(m, k),
@@ -57,12 +63,15 @@ const FoodRow = ({ food, rank, m, k, onSaved }) =>
             onSaved();
             return saved;
         },
-        renderInfo: () =>
+        renderInfo: () => [
+            pictures.of(() => food.ore.val),
             RowTitles({
                 bonus: () => food.text.val,
                 name: () => food.name.val,
                 note: () => (rank.val < food.rank.val ? `Rank ${food.rank.val}` : ""),
             }),
+        ],
+        rowClass: pictures.rowClass,
     });
 
 const OreMunchersPage = () => {
@@ -73,6 +82,7 @@ const OreMunchersPage = () => {
             name: van.state(""),
             text: van.state(""),
             rank: van.state(0),
+            ore: van.state(""),
             level: van.state(0),
         })),
     }));
@@ -89,11 +99,18 @@ const OreMunchersPage = () => {
                 food.name.val = line?.name ?? "";
                 food.text.val = line?.text ?? "";
                 food.rank.val = Number(line?.rank ?? 0);
+                food.ore.val = line?.ore ?? "";
             })
         );
     };
     // ponytail: a bonus that can't be read again after a save keeps its old line; Refresh reads it.
     const afterSave = () => readFoods().catch(() => {});
+
+    // A tab's pictures: its muncher and the ores its foods are.
+    const activeTab = van.state(TABS[0].id);
+    const picturesOf = tabPictures(activeTab);
+    const muncherPictures = TABS.map(({ id }) => picturesOf(id, { kind: "town" }));
+    const orePictures = TABS.map(({ id }) => picturesOf(id, { kind: "item" }));
 
     const load = () =>
         run(async () => {
@@ -104,6 +121,12 @@ const OreMunchersPage = () => {
                 rank.val = toInt(ranks[2 * m], { min: 0 });
                 foods.forEach((food, k) => (food.level.val = toInt(levels[5 * m + k], { min: 0 })));
             });
+            await Promise.all(
+                munchers.flatMap(({ foods }, m) => [
+                    muncherPictures[m].load([muncherPicture(m)]),
+                    orePictures[m].load(foods.map((food) => food.ore.val)),
+                ])
+            );
         });
 
     load();
@@ -122,15 +145,26 @@ const OreMunchersPage = () => {
             TabbedList({
                 name: "Ore Munchers",
                 page: "w1.oremunchers",
+                activeId: activeTab,
                 wrap: true,
                 tabs: TABS.map((tab, m) => ({
                     ...tab,
                     content: [
-                        AccountSection({ title: "Muncher", body: RankRow({ rank: munchers[m].rank, m }) }),
+                        AccountSection({
+                            title: "Muncher",
+                            body: RankRow({ rank: munchers[m].rank, m, pictures: muncherPictures[m] }),
+                        }),
                         AccountSection({
                             title: "Foods",
                             body: munchers[m].foods.map((food, k) =>
-                                FoodRow({ food, rank: munchers[m].rank, m, k, onSaved: afterSave })
+                                FoodRow({
+                                    food,
+                                    rank: munchers[m].rank,
+                                    m,
+                                    k,
+                                    onSaved: afterSave,
+                                    pictures: orePictures[m],
+                                })
                             ),
                         }),
                     ],

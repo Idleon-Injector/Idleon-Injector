@@ -23,6 +23,8 @@
  *                         [630 + n] Crystal Glunko upgrades (RandoListo2[11] names, [12] bonuses), [654 + s] shapes
  *                         (ItemDefinitionsGET.h.HoleGshape{s}), [666], [667] the shapes in focus, [604] bought
  *                         today, [668] Glunko kills
+ *
+ * Pictures (a row's `picture`): the game's "Hole" files, by the number of the thing in its own list.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -32,6 +34,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import {
@@ -133,6 +136,7 @@ const CAVERNS = [
         rows: (data) => [
             ...RESOURCES.map((name, n) => ({
                 key: `amount-${n}`,
+                picture: `WellFill${n + 1}`,
                 section: "Resources",
                 name,
                 path: `Holes[9][${n}]`,
@@ -141,6 +145,7 @@ const CAVERNS = [
             })),
             ...RESOURCES.map((name, n) => ({
                 key: `bars-${n}`,
+                picture: `WellFill${n + 1}`,
                 section: "Bars filled",
                 name,
                 path: `Holes[8][${n}]`,
@@ -187,6 +192,7 @@ const CAVERNS = [
         rows: (data) => [
             ...NOTES.map((name, n) => ({
                 key: `note-${n}`,
+                picture: `HarpNote${n}`,
                 section: "Notes",
                 name,
                 path: `Holes[9][${10 + n}]`,
@@ -228,6 +234,7 @@ const CAVERNS = [
                     return name
                         ? {
                               key: `wish-${n}`,
+                              picture: `LampUpg${n}`,
                               section: "Wishes",
                               name,
                               path: `Holes[21][${n}]`,
@@ -271,6 +278,7 @@ const CAVERNS = [
             },
             ...RUPIES.map((name, n) => ({
                 key: `rupie-${n}`,
+                picture: `JarR${n}`,
                 section: "Rupies",
                 name,
                 subLabel: `Rupie ${n + 1}`,
@@ -278,12 +286,13 @@ const CAVERNS = [
                 value: toNum(data.holes[9]?.[20 + n], 0),
                 float: true,
             })),
-            counter(data, 38, "White rupies found", { section: "Rupies" }),
-            counter(data, 39, "Black rupies found", { section: "Rupies" }),
+            counter(data, 38, "White rupies found", { section: "Rupies", picture: "JarR10" }),
+            counter(data, 39, "Black rupies found", { section: "Rupies", picture: "JarR11" }),
             ...data.collectibles.map((raw, n) => {
                 const [name, , , bonus] = String(raw ?? "").split("|");
                 return {
                     key: `collectible-${n}`,
+                    picture: `JarC${n}`,
                     section: "Collectibles",
                     name: normalCase(name || `Collectible ${n + 1}`),
                     bonus: bonusText(bonus),
@@ -292,7 +301,9 @@ const CAVERNS = [
                     formatted: false,
                 };
             }),
-            ...JARS.map((jar, n) => counter(data, 40 + n, `${jar} Jars`, { section: "Jars broken" })),
+            ...JARS.map((jar, n) =>
+                counter(data, 40 + n, `${jar} Jars`, { section: "Jars broken", picture: `Jar${n}` })
+            ),
         ],
     },
     {
@@ -334,6 +345,7 @@ const CAVERNS = [
         rows: (data) => [
             ...COINS.map((coin, c) => ({
                 key: `coin-${c}`,
+                picture: `FountainCoin${c}`,
                 section: "Coins",
                 name: `${coin} coins`,
                 path: `Holes[9][${30 + c}]`,
@@ -341,6 +353,7 @@ const CAVERNS = [
             })),
             ...COINS.map((coin, c) => ({
                 key: `lucky-${c}`,
+                picture: `FountainCoin${c}`,
                 section: "Lucky coins",
                 name: `Lucky ${coin} coin`,
                 path: `Holes[30][${c}]`,
@@ -379,6 +392,7 @@ const CAVERNS = [
                     const name = cleanName(def[0], `${water} Water upgrade ${n + 1}`);
                     return {
                         key: `upgrade-${w}-${n}`,
+                        picture: `FountainUpg${w}_${n}`,
                         section: `${water} Water upgrades`,
                         head: "Upgrade",
                         name,
@@ -427,6 +441,7 @@ const CAVERNS = [
                     .filter(Boolean),
                 ...Array.from({ length: SHAPES }, (_, s) => ({
                     key: `shape-${s}`,
+                    picture: `Gshape${s}`,
                     section: s < PER_COLOUR ? "Blue shapes" : "Purple shapes",
                     name: shapeName(s),
                     path: `OptionsListAccount[${COVE_SHAPES + s}]`,
@@ -513,12 +528,21 @@ const readCaverns = async () => {
 
 const CavernsTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Caverns" });
-    const lists = CAVERNS.map(() => NumberList());
+    const openTab = van.state(CAVERNS[0].id);
+    const picturesOf = tabPictures(openTab);
+    const pictures = CAVERNS.map(({ id }) => picturesOf(id, { kind: "hole" }));
+    const lists = pictures.map((own) => NumberList({ pictures: own }));
 
     const load = () =>
         run(async () => {
             const data = await readCaverns();
-            CAVERNS.forEach((cavern, i) => lists[i].show(cavern.rows(data)));
+            await Promise.all(
+                CAVERNS.map(async (cavern, i) => {
+                    const rows = cavern.rows(data);
+                    await pictures[i].load(rows.map((row) => row.picture));
+                    lists[i].show(rows);
+                })
+            );
         });
 
     load();
@@ -537,6 +561,7 @@ const CavernsTab = () => {
             TabbedList({
                 name: "Caverns",
                 page: "w5.hole.caverns",
+                activeId: openTab,
                 pick: "Cavern",
                 setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
                 tabs: CAVERNS.map((cavern, i) => ({

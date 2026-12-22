@@ -3,3 +3,8 @@
 .sneaking-tab {
     --page-measure: 60rem;
 }
+
+/* The columns give up the room an upgrade's picture takes, so its words wrap no more than without one. */
+.sneaking-knowledge {
+    --value-columns: repeat(2, 8.5rem) 7rem;
+}

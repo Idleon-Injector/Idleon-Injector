@@ -46,9 +46,12 @@ const openTab = (root, label) =>
 
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) => classes(node).includes("is-hidden-until-ready"));
+// Every page the tests opened. They share one place, so a save that fails makes each of them read the game again.
+const openings = [];
 const openPage = async (file, ready) => {
     const root = (await importRepo(file)).default.component();
     await until(() => pageRead(root) && ready(root), `${file} to load`);
+    openings.push(root);
     return root;
 };
 const rowNamed = (root, name) =>
@@ -1085,6 +1088,10 @@ test("liquid: an older opening's read tried again after a save doesn't hide a ne
     try {
         const first = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
             rowNamed(root, "Water Droplets")
+        );
+        await until(
+            () => openings.every((page) => notBusy(buttonNamed(page, "Refresh"))),
+            "the pages opened before to end their reads"
         );
         mode = "hold";
         click(buttonNamed(first, "Refresh"));

@@ -5,7 +5,8 @@
  *
  * Data sources:
  *   gga.Ninja[104][f]        - gold food f's level on the Beanstalk
- *   cList.NinjaInfo[29]      - the foods, three entries each, the item id last; names from ItemDefinitionsGET
+ *   cList.NinjaInfo[29]      - the foods, three entries each, the item id last; names from ItemDefinitionsGET, the
+ *                              item's picture as on the stalk
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -21,10 +22,11 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 
-const { div } = van.tags;
+const { div, span } = van.tags;
 
 const LEVELS_PATH = "Ninja[104]";
 const MAX_LEVEL = 3;
@@ -40,6 +42,7 @@ const BeanstalkTab = () => {
     const getLevelState = createIndexedStateGetter(0);
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
+    const pictures = rowPictures({ kind: "item" });
 
     const FoodRow = (food) =>
         ClampedLevelRow({
@@ -47,7 +50,8 @@ const BeanstalkTab = () => {
             writePath: `${LEVELS_PATH}[${food.n}]`,
             max: MAX_LEVEL,
             integerMode: "round",
-            name: food.name,
+            renderInfo: () => [pictures.of(food.id), span({ class: "account-row__name" }, food.name)],
+            rowClass: pictures.rowClass,
             maxAction: true,
         });
 
@@ -55,6 +59,7 @@ const BeanstalkTab = () => {
         run(async () => {
             const [rawLevels, foods] = await Promise.all([gga(LEVELS_PATH), readFoods()]);
             const levels = toIndexedArray(rawLevels ?? []);
+            await pictures.load(foods.map((food) => food.id));
             reconcileRows(foods.map((food) => food.id).join("|"), () => foods.map(FoodRow));
             foods.forEach(
                 (food) => (getLevelState(food.n).val = resolveNumberInput(levels[food.n], { min: 0, fallback: 0 }))

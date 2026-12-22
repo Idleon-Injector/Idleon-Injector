@@ -6,6 +6,11 @@
     min-width: 0;
 }
 
+/* Beside its picture (account.css), the words sit on the picture's middle. */
+.game-picture:not([hidden]) ~ .prayer-row__titles {
+    align-self: center;
+}
+
 .viewport .prayer-row__curse {
     font-size: 0.8125rem;
     line-height: 1.25;
@@ -21,6 +26,25 @@
 .prayer-row__equip-btn {
     min-width: 5.5rem;
     text-align: center;
+}
+
+/* Two rows side by side (PageFrame.js): Equipped and Locked stand under the words, so the words keep their width. */
+.viewport [data-columns] > .prayer-row {
+    row-gap: 0;
+}
+
+.viewport [data-columns] > .prayer-row > .account-row__badge {
+    grid-area: 2 / 1;
+    color: var(--c-text-body); /* not one more line of the curse */
+    justify-self: start;
+}
+
+.viewport [data-columns] > .prayer-row > .account-row__controls {
+    grid-row: 1 / span 2;
+}
+
+.viewport [data-columns] > .prayer-row.account-row--picture > .account-row__badge {
+    margin-left: 60px; /* the picture's room */
 }
 
 /* In the narrow overlay the field, Max and Equip share one line. */

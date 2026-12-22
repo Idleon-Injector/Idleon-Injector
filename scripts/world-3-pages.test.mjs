@@ -452,8 +452,10 @@ test("Smithy: a switch and Unlock all keep a set the game stored after the page 
     flip(smithyRowFor(root, "GOLD_SET"), false);
     await until(() => gga.OptionsListAccount[379] === "0,COPPER_SET,IRON_SET", "the set to come out");
 
-    gga.OptionsListAccount[379] += ",PLATINUM_SET";
+    // It waits for the read after the switch.
     const unlockAll = buttonIn(root, "Unlock all");
+    await until(() => !unlockAll.attributes.disabled, "Unlock all to be ready");
+    gga.OptionsListAccount[379] += ",PLATINUM_SET";
     click(unlockAll);
     await until(() => settledButton(unlockAll), "Unlock all to finish");
     for (const setKey of ["COPPER_SET", "IRON_SET", "PLATINUM_SET", "GOLD_SET", "AMAROK_SET"]) {

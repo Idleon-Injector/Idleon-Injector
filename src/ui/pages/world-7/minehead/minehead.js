@@ -8,6 +8,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -46,14 +47,14 @@ const MineheadStatRow = ({ stat, valueState }) => {
     });
 };
 
-const MineheadUpgradeRow = ({ entry, levelState, doublers }) =>
+const MineheadUpgradeRow = ({ entry, levelState, doublers, pictures }) =>
     ClampedLevelRow({
         valueState: levelState,
         writePath: `${MINEHEAD_UPGRADES_PATH}[${entry.index}]`,
         max: entry.maxLevel,
         integerMode: "round",
-        renderInfo: () => RowTitles({ bonus: entry.bonus, name: entry.name }),
-        ...doublerRow(entry, doublers),
+        renderInfo: () => [pictures.of(String(entry.index)), RowTitles({ bonus: entry.bonus, name: entry.name })],
+        ...doublerRow(entry, doublers, pictures.rowClass),
     });
 
 const MineheadTab = () => {
@@ -65,6 +66,7 @@ const MineheadTab = () => {
     const statStates = new Map(MINEHEAD_STATS.map((stat) => [stat.id, van.state(0)]));
     const upgradeEntries = van.state([]);
     const upgradeStates = new Map();
+    const pictures = rowPictures({ kind: "minehead", box: 48, size: 40 });
     const upgradeListNode = div();
     const reconcileRows = createStaticRowReconciler(upgradeListNode);
 
@@ -91,6 +93,7 @@ const MineheadTab = () => {
                 MineheadUpgradeRow({
                     entry,
                     doublers,
+                    pictures,
                     levelState: getOrCreateState(upgradeStates, entry.index),
                 })
             )
@@ -100,6 +103,7 @@ const MineheadTab = () => {
     const load = async () =>
         run(async () => {
             upgradeEntries.val = buildUpgradeEntries(await readCList("MineheadUPG"));
+            await pictures.load(upgradeEntries.val.map((entry) => String(entry.index)));
             reconcileUpgradeRows();
 
             const [rawStats, rawLevels] = await Promise.all([

@@ -387,6 +387,23 @@ export const ASSUMPTIONS = [
         expected: 29,
     },
     {
+        where: "src/ui/pages/world-5/sailing/sailing.js (CAPTAIN_LOOKS, BOAT_LOOKS), src/cheats/helpers/gamePictures.js (captainPicture)",
+        what: "Sailing's captain rarities and the frames from one to the next, and how many looks a boat has",
+        actual: (game) => [
+            ...(
+                game.match(
+                    /setAnimation\("Captain"\);\s*for\(\w=0;(\d+)>\w;\)\w=\w\+\+,this\.actor\.setCurrentFrame\((\d+)\*\w\)/
+                ) ?? []
+            ).slice(1),
+            ...(
+                game.match(
+                    /setAnimation\("CaptBoat"\);\s*for\(\w=0;(\d+)>\w;\)\w=\w\+\+,this\.actor\.setCurrentFrame\(\w\)/
+                ) ?? []
+            ).slice(1),
+        ],
+        expected: ["7", "18", "8"],
+    },
+    {
         where: "src/ui/pages/world-1/resource-fund/resource-fund.js (TABS), src/cheats/helpers/automation/resfund.js",
         what: "Resource Fund tabs and the size of the placeholder tabs Choppin, Fishing, Catching (cList.ResourceFund)",
         actual: (game) => {

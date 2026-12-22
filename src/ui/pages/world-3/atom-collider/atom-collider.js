@@ -4,6 +4,7 @@
  * Data sources:
  *   gga.Atoms[b]          - current level of atom b
  *   cList.AtomInfo[b][0]  - "Hydrogen_-_Stamp_Decreaser": the atom, then its bonus
+ *   Atom<b>               - its picture
  *
  * Max level is computed via:
  *   readComputedMany("atomCollider", "AtomMaxLv", [[b, 0], ...])
@@ -22,6 +23,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -43,12 +45,13 @@ const atomTitles = (raw, index) => {
     return { name, bonus: bonus ?? "" };
 };
 
-const AtomRow = ({ index, atom, levelState }) =>
+const AtomRow = ({ index, atom, levelState, pictures }) =>
     ClampedLevelRow({
         valueState: levelState,
         writePath: `Atoms[${index}]`,
         max: atom.maxLevel,
-        renderInfo: () => RowTitles({ bonus: atom.bonus, name: atom.name }),
+        renderInfo: () => [pictures.of(String(index)), RowTitles({ bonus: atom.bonus, name: atom.name })],
+        rowClass: pictures.rowClass,
     });
 
 const AtomColliderTab = () => {
@@ -60,6 +63,7 @@ const AtomColliderTab = () => {
     const getLevelState = createIndexedStateGetter();
     const rowList = div({ class: "account-page-pane" });
     const atoms = van.state([]);
+    const pictures = rowPictures({ kind: "atom" });
     const rowOf = new Map();
     const reconcileRows = createStaticRowReconciler(rowList);
     // After a read that failed, the levels shown may be old: the tools wait for one that works.
@@ -89,9 +93,10 @@ const AtomColliderTab = () => {
                 return { ...atom, index: i, maxLevel: toNum(item.value) };
             });
 
+            await pictures.load(next.map((atom) => String(atom.index)));
             reconcileRows(next.map((atom) => `${atom.name}:${atom.bonus}:${atom.maxLevel}`).join("|"), () =>
                 next.map((atom) => {
-                    const row = AtomRow({ index: atom.index, atom, levelState: getLevelState(atom.index) });
+                    const row = AtomRow({ index: atom.index, atom, levelState: getLevelState(atom.index), pictures });
                     rowOf.set(atom.index, row);
                     return row;
                 })

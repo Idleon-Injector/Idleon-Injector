@@ -7,6 +7,8 @@ const { button, div, span } = van.tags;
 // One observer for every row's words; a row the page drops goes with its entry (a WeakMap).
 let lineWatch = null;
 const oneLineOf = new WeakMap();
+// The words of a row that never take one line: a second line of them, also while it's hidden.
+const SECOND_LINE = ".account-row__titles > :nth-child(2), .account-row__desc, .account-row__note";
 
 /**
  * How far down a row's save mark (✓, Undo) goes to stand level with the small line under the row's name, so they never
@@ -38,16 +40,25 @@ export const watchOneLine = (info) => {
             row.toggleAttribute("data-mark-low", drops[i] !== null);
             row.style.setProperty("--mark-drop", drops[i] === null ? "" : `${drops[i]}px`);
         });
-        for (const { target } of entries) {
+        // Every row is measured before the first one changes, and the class goes on here, before the rows are painted: the
+        // state's own turn comes after that.
+        const lines = entries.map(({ target }) => {
             const height = target.getBoundingClientRect().height;
-            if (!height) continue; // hidden (another tab's): measured when it shows
-            oneLineOf.get(target).val =
+            if (!height) return null; // hidden (another tab's): measured when it shows
+            return (
                 height <= 26 &&
                 [...target.parentElement.children].every((part) => part.offsetTop < target.offsetTop + height) &&
-                !target.querySelector(".account-row__titles > :nth-child(2), .account-row__desc, .account-row__note");
-        }
+                !target.querySelector(SECOND_LINE)
+            );
+        });
+        entries.forEach(({ target }, i) => {
+            if (lines[i] === null) return;
+            target.parentElement.classList.toggle("account-row--one-line", lines[i]);
+            oneLineOf.get(target).val = lines[i];
+        });
     });
-    const oneLine = van.state(false);
+    // Most rows are one line by their make, and start so: a page's rows would open tall and then shrink.
+    const oneLine = van.state(!info.querySelector(`${SECOND_LINE}, .game-picture, .monster-picture`));
     oneLineOf.set(info, oneLine);
     lineWatch.observe(info);
     return oneLine;

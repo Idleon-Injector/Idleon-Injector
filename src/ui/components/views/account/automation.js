@@ -923,13 +923,14 @@ export const ValuesRow = ({ name, detail = null, values, action = null }) =>
  * doesn't (a kitchen's "Speed" under its kitchen's heading, say). A `stopAtTitle` of null leaves the stop-at out (a
  * list built with automationColumns' `stopAt: null`); `stopAtNamed` says it isn't the column's own name (the Gem shop's
  * "Per day" under "Amount"), so a folded row shows it; `verb` is what the switch does, for screen readers ("Buy"). A
- * null in `selects` leaves that pick's column empty, for an item without that pick.
+ * null in `selects` leaves that pick's column empty, for an item without that pick. `picture`: its picture (rowPictures).
  */
 export const PickRow = ({
     picks,
     id,
     name,
     label = name,
+    picture = null,
     bonus = null,
     detail = null,
     values = [],
@@ -1004,7 +1005,7 @@ export const PickRow = ({
 
     const row = AccountRow({
         rowClass: "value-row automation-pick",
-        info: nameWithDetail(name, detail, bonus),
+        info: [picture, nameWithDetail(name, detail, bonus)],
         controls: [
             QueuedSaveState(field),
             div(

@@ -10,6 +10,9 @@
  *                                                discoveries (up to 10)
  *   gga.Spelunk[6]                              - the destroyed objects discovered, by id ("Rock_0_1")
  *   cList.Spelunky[6], [14], SpelunkRocks       - the caves' names and descriptions, each cave's objects
+ *
+ * Pictures (the game's "Cave" files): Door<c> for cave c's way in, Rock<letter><i> for its object i, the letter its cave's
+ * (Number2Letter: "_" the first, then "a").
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -22,6 +25,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
@@ -54,6 +58,9 @@ const readMetric = (metric, raw) =>
         : metric.key === "discoveries"
           ? Math.min(10, toInt(raw, { min: 0 }))
           : toInt(raw, { min: 0 });
+
+const CAVE_LETTERS = "_abcdefghijklmn";
+const objectPicture = (object) => `Rock${CAVE_LETTERS[object.caveIndex]}${object.objectIndex}`;
 
 const normalizeStoredNames = (raw) =>
     toIndexedArray(raw ?? [])
@@ -88,10 +95,10 @@ const buildObjectCatalog = (rawRocksByCave, caveNames) =>
             .filter(Boolean)
     );
 
-const CaveRow = ({ row, metricStates }) =>
+const CaveRow = ({ row, metricStates, pictures }) =>
     ValueTableRow({
         name: row.name,
-        info: span({ class: "account-row__name" }, row.name),
+        info: [pictures.of(`Door${row.index}`), span({ class: "account-row__name" }, row.name)],
         fields: CAVE_METRICS.map((metric) => ({
             ...metric,
             valueState: getOrCreateState(metricStates[metric.key], row.index),
@@ -106,9 +113,12 @@ const CaveRow = ({ row, metricStates }) =>
     });
 
 // One object: its name, and a Discovered switch. A stored object the game's list doesn't know says so.
-const ObjectRow = ({ object, isOn, onFlip }) =>
+const ObjectRow = ({ object, isOn, onFlip, pictures }) =>
     AccountRow({
-        info: span({ class: "account-row__name" }, object.name),
+        info: [
+            object.known ? pictures.of(objectPicture(object)) : null,
+            span({ class: "account-row__name" }, object.name),
+        ],
         badge: object.known ? null : "Not a known object",
         controls: StateSwitch({
             checked: isOn,
@@ -124,6 +134,7 @@ function SpelunkingCavesTab() {
     const inTurn = oneAtATime();
     const { loading, error, run } = useAccountLoad({ label: "Spelunking Caves", busy: inTurn.busy });
     const metricStates = Object.fromEntries(CAVE_METRICS.map((metric) => [metric.key, new Map()]));
+    const pictures = rowPictures({ kind: "cave", box: 48, size: 38 });
     const caveRowsState = van.state([]);
     const discovered = van.state([]);
     const objects = van.state([]);
@@ -137,7 +148,7 @@ function SpelunkingCavesTab() {
 
     const reconcileCaves = () => {
         reconcileCaveRows(caveRowsState.val.map((row) => row.rawName).join("|"), () =>
-            caveRowsState.val.map((row) => CaveRow({ row, metricStates }))
+            caveRowsState.val.map((row) => CaveRow({ row, metricStates, pictures }))
         );
     };
 
@@ -162,6 +173,7 @@ function SpelunkingCavesTab() {
                     object.objectId,
                     ObjectRow({
                         object,
+                        pictures,
                         isOn: () => discovered.val.includes(object.objectId),
                         onFlip: (on) => (on ? addObjects([object.objectId]) : removeObject(object.objectId)),
                     })
@@ -195,6 +207,10 @@ function SpelunkingCavesTab() {
                     name: cleanName(rawName, `Cave ${index + 1}`),
                 }))
                 .filter((row) => isMeaningfulCaveDefinition(row.rawName, row.rawDescription));
+            await pictures.load([
+                ...caveRowsState.val.map((row) => `Door${row.index}`),
+                ...objectCatalogCache.map(objectPicture),
+            ]);
             reconcileCaves();
 
             const [rawMetrics, rawDestroyedObjects] = await Promise.all([

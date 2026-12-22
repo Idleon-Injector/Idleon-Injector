@@ -13,6 +13,7 @@ import { fetchCheatStates, readComputed } from "../../../services/api.js";
 import { Said } from "../../../components/inPlace.js";
 import { createStaticRowReconciler } from "../../../components/views/account/accountShared.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import {
     AutomationPage,
     AutomationRow,
@@ -34,16 +35,27 @@ const TABS = [
     { id: "meritocracy", label: "Meritocracy" },
 ];
 const COLUMNS = automationColumns({ stopAt: null });
+// "ballot4" has the Ballot's picture 4. The game has none for Meritocracy's first bonus: its row never gets a box.
+const pictureOf = (list, id) => (id === "meritocracy0" ? "" : id.slice(list.kind.length));
 
 const BallotMeritocracyPage = () => {
     // The cheat's switch, as its own row on top of each tab (like Shops' on each world). The cheat isn't an automation,
     // so its entry is the page's: what the cheat states say, read with the page.
     const main = van.state(null);
     const switchNodes = TABS.map(() => div());
+    const activeId = van.state(TABS[0].id);
+    const picturesOf = tabPictures(activeId);
     const texts = new Map(); // id -> the bonus's text, as the last read has it
     const lists = TABS.map(({ id: kind }) => {
         const node = div();
-        return { kind, node, reconcile: createStaticRowReconciler(node), ids: van.state([]), active: van.state(null) };
+        return {
+            kind,
+            node,
+            reconcile: createStaticRowReconciler(node),
+            pictures: picturesOf(kind, { kind }),
+            ids: van.state([]),
+            active: van.state(null),
+        };
     });
 
     const tab = useAutomationTab({
@@ -69,6 +81,9 @@ const BallotMeritocracyPage = () => {
                             what: "bonuses",
                         })
                     );
+            await Promise.all(
+                lists.map((list) => list.pictures.load(status[list.kind].bonuses.map(({ id }) => pictureOf(list, id))))
+            );
             for (const list of lists) list.ids.val = status[list.kind].bonuses.map(({ id }) => id);
             picks.sync(cheatConfig.wide.votebonus);
             for (const list of lists) {
@@ -83,6 +98,7 @@ const BallotMeritocracyPage = () => {
                         return PickRow({
                             picks,
                             id,
+                            picture: pictureOf(list, id) && list.pictures.of(pictureOf(list, id)),
                             name: () => text.val,
                             label: bonuses.find((bonus) => bonus.id === id).text,
                             verb: "Give",
@@ -139,6 +155,7 @@ const BallotMeritocracyPage = () => {
         page: "account.votebonus",
         description: DESCRIPTION,
         tabs,
+        activeId,
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
         busy,

@@ -6,6 +6,7 @@ import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelR
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -18,21 +19,23 @@ import {
 const { div } = van.tags;
 
 const CORAL_LEVELS_PATH = "Spelunk[13]";
+// The game letters its pictures of the corals Number2Letter[26 + index], from "z", and ends a grown one's in 1.
 const CORAL_FIELDS = [
-    { index: 0, name: "Brain Coral" },
-    { index: 1, name: "Carnation Coral" },
-    { index: 2, name: "Anemone Coral" },
-    { index: 3, name: "Pillar Coral" },
-    { index: 4, name: "Paragorgia Coral" },
+    { index: 0, name: "Brain Coral", picture: "z1" },
+    { index: 1, name: "Carnation Coral", picture: "A1" },
+    { index: 2, name: "Anemone Coral", picture: "B1" },
+    { index: 3, name: "Pillar Coral", picture: "C1" },
+    { index: 4, name: "Paragorgia Coral", picture: "D1" },
 ];
 
-const CoralRow = ({ entry, levelState }) =>
+const CoralRow = ({ entry, levelState, pictures }) =>
     ClampedLevelRow({
         valueState: levelState,
         writePath: `${CORAL_LEVELS_PATH}[${entry.index}]`,
         max: entry.maxLevel,
         integerMode: "round",
-        renderInfo: () => RowTitles({ bonus: entry.bonus, name: entry.name }),
+        renderInfo: () => [pictures.of(entry.picture), RowTitles({ bonus: entry.bonus, name: entry.name })],
+        rowClass: pictures.rowClass,
         maxAction: true,
     });
 
@@ -40,6 +43,7 @@ const CoralTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Coral Reef" });
     const entriesState = van.state([]);
     const levelStates = new Map();
+    const pictures = rowPictures({ kind: "reef", box: 48, size: 40 });
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
 
@@ -64,6 +68,7 @@ const CoralTab = () => {
             entriesState.val.map((entry) =>
                 CoralRow({
                     entry,
+                    pictures,
                     levelState: getOrCreateState(levelStates, entry.index),
                 })
             )
@@ -75,6 +80,7 @@ const CoralTab = () => {
             const [definitions, pillarUpgradeOwned] = await Promise.all([
                 readCList("CoralReef"),
                 readComputed("menagerie", "UnlockOwned", [9, 0]),
+                pictures.load(CORAL_FIELDS.map((field) => field.picture)),
             ]);
             entriesState.val = buildEntries(definitions, pillarUpgradeOwned);
             reconcileCoralRows();

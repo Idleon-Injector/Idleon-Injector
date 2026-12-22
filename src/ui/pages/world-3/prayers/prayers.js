@@ -13,6 +13,7 @@ import { EditableNumberRow } from "../../../components/views/account/EditableNum
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { askAtField } from "../../../components/inPlace.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -104,6 +105,8 @@ const PrayersTab = () => {
     const shownIds = () =>
         (snapshot.val?.definitions ?? []).map(({ id }) => id).filter((id) => shownBySearch(rowOf.get(id)));
     const reconcileRows = createStaticRowReconciler(rows);
+    // Prayer<id>, the picture on the game's prayer list.
+    const pictures = rowPictures({ kind: "prayer" });
     const characterSelector = createCharacterSelector({
         id: "prayers-character",
         selected,
@@ -208,7 +211,11 @@ const PrayersTab = () => {
         if (busy.val) return;
         busy.val = true;
         try {
-            await runLoad(async () => applySnapshot(await readSnapshot()));
+            await runLoad(async () => {
+                const next = await readSnapshot();
+                await pictures.load(next.definitions.map(({ id }) => String(id)));
+                applySnapshot(next);
+            });
         } finally {
             busy.val = false;
         }
@@ -399,16 +406,18 @@ const PrayersTab = () => {
             write: (next) => setLevel(id, next),
             // Not while a save runs: the field keeps focus, and `execute` refuses a save that overlaps.
             disabled: () => loading.val || Boolean(error.val) || !snapshot.val,
-            rowClass: "prayer-row",
+            rowClass: () => `prayer-row ${pictures.rowClass()}`,
             inputProps: { "aria-label": `${cleanName(metadata.val[0])} level` },
             maxAction: { label: "Max", value: () => Number(metadata.val[9]) },
             // The bonus first, then the name and the curse it brings, in the game's words.
-            renderInfo: () =>
+            renderInfo: () => [
+                pictures.of(String(id)),
                 span(
                     { class: "prayer-row__titles" },
                     RowTitles({ bonus: () => bonusText(metadata.val[1]), name: () => cleanName(metadata.val[0]) }),
                     span({ class: "prayer-row__curse" }, () => `Curse: ${bonusText(metadata.val[2])}`)
                 ),
+            ],
             cap: () => Number(metadata.val[9]),
             renderBadge: () => (level.val === 0 ? "Locked" : isEquipped() ? "Equipped" : ""),
             renderExtraActions: () =>

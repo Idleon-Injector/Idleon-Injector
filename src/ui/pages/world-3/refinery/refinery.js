@@ -4,7 +4,7 @@
  * Data sources:
  *   gga.Refinery[3..11][0]                    - current charge (salt stored)
  *   gga.Refinery[3..11][1]                    - level
- *   gga.ItemDefinitionsGET.h.Refinery1..9.h.displayName - salt names
+ *   gga.ItemDefinitionsGET.h.Refinery1..9.h.displayName - salt names; the item's picture is the salt's
  *
  * The refinery's three tabs as the game has them (Combustion, Synthesis, Polymerization, three salts each), one salt per
  * line with its Level and Charge in the table's columns. Polymerization needs the "Polymer Refinery" research.
@@ -16,6 +16,7 @@ import { gga, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
@@ -45,11 +46,11 @@ const saltValues = (raw, gameIndex) => {
 
 const SALT_KEYS = Array.from({ length: REFINERY_COUNT }, (_, i) => `Refinery${i + 1}`);
 
-const SaltRow = ({ refIndex, name, states }) => {
+const SaltRow = ({ refIndex, name, states, pictures }) => {
     const gameIndex = refIndex + REFINERY_OFFSET;
     return ValueTableRow({
         name,
-        info: span({ class: "account-row__name" }, name),
+        info: [pictures.of(SALT_KEYS[refIndex]), span({ class: "account-row__name" }, name)],
         fields: [
             { key: "level", label: "Level", valueState: states.level, paths: [`Refinery[${gameIndex}][1]`] },
             {
@@ -71,6 +72,7 @@ const RefineryTab = () => {
     const saltStates = Array.from({ length: REFINERY_COUNT }, () => ({ level: van.state(0), charge: van.state(0) }));
     const listNodes = TABS.map(() => div());
     const reconcilers = listNodes.map((node) => createStaticRowReconciler(node));
+    const pictures = rowPictures({ kind: "item" });
 
     const load = async () =>
         run(async () => {
@@ -86,11 +88,18 @@ const RefineryTab = () => {
                 }),
             });
 
+            // Nine in all, so the three tabs' come in one strip.
+            await pictures.load(SALT_KEYS);
             TABS.forEach((_, tab) => {
                 const salts = refineries.slice(tab * 3, tab * 3 + 3);
                 reconcilers[tab](salts.map((salt) => salt.name).join("|"), () =>
                     salts.map((salt, i) =>
-                        SaltRow({ refIndex: tab * 3 + i, name: salt.name, states: saltStates[tab * 3 + i] })
+                        SaltRow({
+                            refIndex: tab * 3 + i,
+                            name: salt.name,
+                            states: saltStates[tab * 3 + i],
+                            pictures,
+                        })
                     )
                 );
             });
