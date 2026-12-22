@@ -183,7 +183,7 @@ export const WORLDS = [
 ];
 
 /**
- * Page ids from before the automation pages moved into the Automation section (#249), so a remembered place and a
+ * Page ids from before a page moved (the automation pages into the Automation section, #249), so a remembered place and a
  * History entry still find their page.
  */
 export const MOVED_PAGES = {
@@ -198,6 +198,19 @@ export const MOVED_PAGES = {
     "classes.grimoire.automation": "automation.masterclasses",
     // The Grimoire's page became the Masterclasses page's first tab.
     "automation.grimoire": "automation.masterclasses",
+    // The Sushi Station's four pages became one, like the game's own screen.
+    "w7.sushistation.general": "w7.sushistation",
+    "w7.sushistation.station": "w7.sushistation",
+    "w7.sushistation.shop": "w7.sushistation",
+    "w7.sushistation.tools": "w7.sushistation",
+};
+
+/** The tab of the new page each old one became, where it became one. */
+export const MOVED_TABS = {
+    "w7.sushistation.general": "collection",
+    "w7.sushistation.station": "station",
+    "w7.sushistation.shop": "upgrades",
+    "w7.sushistation.tools": "collection",
 };
 
 /** The areas next to the worlds. `view` names a key of VIEWS; `words` are the names search also knows. */
@@ -247,6 +260,9 @@ export const slugify = (name) =>
 export const findWorld = (id) => WORLDS.find((world) => world.id === id) || null;
 
 const idPrefix = (world) => (typeof world.id === "number" ? `w${world.id}.` : `${world.id}.`);
+
+/** The world a page's id names. */
+export const worldOfPage = (id) => WORLDS.find((world) => id.startsWith(idPrefix(world)))?.id ?? null;
 
 /** The folder (under src/ui/pages/) a page must live in. */
 export const pageFolder = (page) => `${findWorld(page.world).folder}/${slugify(page.system)}`;

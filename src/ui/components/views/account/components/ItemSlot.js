@@ -10,8 +10,8 @@ const { button, span } = van.tags;
 const SHOWN = { val: true };
 
 /** An item's own picture in its box, with nothing kept for it when the game hands none over. */
-export const ItemPicture = (item, { box, size, most = box }) =>
-    GamePicture({ kind: "item", name: item, shown: SHOWN, box, size, most });
+export const ItemPicture = (item, { box, size, most = box }, kind = "item") =>
+    GamePicture({ kind, name: item, shown: SHOWN, box, size, most });
 
 // The pictures an item list asks for while it draws, fetched together once it's drawn.
 let wanted = new Set();
@@ -29,10 +29,11 @@ export const ListPicture = (item) => {
 /**
  * One of the game's item slots as a button: the item's picture with its amount over the corner, as the game draws it.
  * Without a picture (the game has none, or none runs) its name stands there, so a slot never looks empty. An empty
- * slot shows a + under the pointer, a closed one a padlock. The page asks for the pictures (loadArt "item").
+ * slot shows a + under the pointer, a closed one a padlock. The page asks for the pictures (loadArt).
  *
  * @param {object} opts
  * @param {() => string} opts.item the item's ID, "" for none
+ * @param {string} [opts.kind] what lies in the slots, when it isn't an item: a kind of getGamePictures ("sushi")
  * @param {() => string} opts.name what the player calls it
  * @param {() => string} opts.amount the words over the corner, "" for none
  * @param {() => { box: number, size: number, most?: number }} opts.picture how big it's drawn (GamePicture)
@@ -41,8 +42,17 @@ export const ListPicture = (item) => {
  * @param {() => boolean} [opts.selected] its card is open
  * @param {object} [opts.props] the button's own: aria-label, onclick, ...
  */
-export const ItemSlot = ({ item, name, amount, picture, state = () => "open", selected = () => false, props = {} }) => {
-    const nameless = () => (artReady.val, !item() || art.get(`item:${item()}`) !== null);
+export const ItemSlot = ({
+    item,
+    kind = "item",
+    name,
+    amount,
+    picture,
+    state = () => "open",
+    selected = () => false,
+    props = {},
+}) => {
+    const nameless = () => (artReady.val, !item() || art.get(`${kind}:${item()}`) !== null);
     return button(
         {
             type: "button",
@@ -56,7 +66,7 @@ export const ItemSlot = ({ item, name, amount, picture, state = () => "open", se
                 ),
         },
         () => {
-            if (item()) return ItemPicture(item(), picture());
+            if (item()) return ItemPicture(item(), picture(), kind);
             const glyph = { open: Icons.Plus, closed: Icons.Lock }[state()];
             return span({ class: "item-slot__glyph", "aria-hidden": "true" }, glyph ? glyph() : null);
         },

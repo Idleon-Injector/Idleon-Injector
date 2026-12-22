@@ -183,23 +183,6 @@ test("caves: an object switched on shows discovered when the read after its save
     assert.ok(isOn(box), "the switch shows what the write read back");
 });
 
-test("sushi general: a locked sushi shows Locked, and saving its XP leaves it locked", async () => {
-    const locked = gga.Sushi[5].findIndex((state) => state === -1);
-    const tierRows = (root) => byClass(root, "account-row").filter((row) => text(row).includes("Tier "));
-    const root = await openPage("src/ui/pages/world-7/sushi-station/1-general.js", (r) => tierRows(r).length > locked);
-    const row = tierRows(root)[locked];
-    const picked = () =>
-        elements(row).find((node) => node.attributes.role === "radio" && attrOf(node, "aria-checked") === "true");
-    await until(() => picked(), "the sushi's state to show");
-    assert.equal(text(picked()).trim(), "Locked");
-    const [xp] = inputs(row);
-    type(xp, 500);
-    enter(row, xp);
-    await until(() => settled(row), "the save to end");
-    assert.equal(gga.Sushi[6][locked], 500);
-    assert.equal(gga.Sushi[5][locked], -1, "it stays locked");
-});
-
 test("royal guard: a Reset counts the units of each kind it takes away, not the shorter list", async () => {
     const { vanillaUnitsRemoved } = await importRepo("src/ui/components/views/account/royalGuardDomain.js");
     // World 1's militia upgrade (60) at 2: a reset puts back two militia (type 4).

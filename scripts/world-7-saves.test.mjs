@@ -13,7 +13,7 @@ globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
 // Sushi Tools polls the game's status while it is open; that timer may not keep the test alive.
 const setIntervalReal = globalThis.setInterval;
 globalThis.setInterval = (...args) => setIntervalReal(...args).unref();
-const { Research, Spelunk, Sushi, Menagerie } = game.gga;
+const { Research, Spelunk, Menagerie } = game.gga;
 
 const text = (node) =>
     typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
@@ -72,13 +72,6 @@ const hold = (part) => {
         release();
     };
 };
-// The game keeps the old value whatever is written there.
-const refuseWrites = (list, index) => {
-    const kept = list[index];
-    Object.defineProperty(list, index, { get: () => kept, set() {}, configurable: true });
-    return () => Object.defineProperty(list, index, { value: kept, writable: true, configurable: true });
-};
-
 const OBSERVATIONS = "src/ui/pages/world-7/research/observations.js";
 // An observation's line: its Insight Lv and Insight EXP fields, then its Unlocked switch.
 const observationTiles = (root) =>
@@ -118,85 +111,6 @@ test("Observations: saving Insight Lv keeps the Insight EXP the game gained sinc
     assert.equal(Research[4][2], 3);
     assert.equal(Research[3][2], 99999, "the EXP the game gained stays");
     assert.equal(writesSince(start).length, 1, "only Insight Lv is written");
-});
-
-test("Sushi General: picking Perfect keeps the knowledge XP and level the game gained since the page read", async () => {
-    // The game keeps one value per tier here (src/cheats/cheats/sushi/knowledge.js).
-    Sushi[6] = Array.from({ length: 20 }, (_, i) => i * 100);
-    Sushi[7] = Array.from({ length: 20 }, (_, i) => i % 7);
-    const tierRows = (root) => byClass(root, "account-row").filter((row) => text(row).includes("Tier "));
-    const root = await openPage("src/ui/pages/world-7/sushi-station/1-general.js", (node) => tierRows(node).length > 3);
-    const row = tierRows(root)[2];
-    const step = (label) =>
-        elements(row).find((node) => node.attributes.role === "radio" && text(node).trim() === label);
-    const picked = () =>
-        elements(row).find((node) => node.attributes.role === "radio" && node.attributes["aria-checked"] === "true");
-    await until(() => picked(), "the sushi to show the game's state");
-    Sushi[6][2] = 987654;
-    Sushi[7][2] = 9;
-    const next = Sushi[5][2] === 1 ? 0 : 1;
-    step(next === 1 ? "Perfect" : "Unlocked").listeners.click({});
-    await settled(row);
-    assert.equal(stateOf(row), "success");
-    assert.equal(Sushi[5][2], next);
-    assert.equal(Sushi[6][2], 987654, "the XP the game gained stays");
-    assert.equal(Sushi[7][2], 9, "the level the game gained stays");
-});
-
-// Station: a slot picked opens its row under the board, its tier field there.
-const STATION = "src/ui/pages/world-7/sushi-station/2-station.js";
-const stationSlots = (root) => byClass(root, "sushi-station-tile");
-// Read once a slot can be picked: until then every slot is one not unlocked.
-const stationRead = (root) => stationSlots(root).some((slot) => slot.attributes.disabled === false);
-const openSlot = async (root, index) => {
-    stationSlots(root)[index].listeners.click({});
-    const row = () => byClass(openSquareOf(root), "account-row")[0];
-    await until(row, "the slot's row");
-    return row();
-};
-
-test("Sushi Station: a slot save the game refuses says why beside the field, and the game keeps its tier", async () => {
-    const root = await openPage(STATION, stationRead);
-    const row = await openSlot(root, 1);
-    const [field] = inputs(row);
-    const shown = String(Sushi[0][1] + 1);
-    await until(() => field.attributes.value === shown, "the field to show the slot's tier");
-    const restore = refuseWrites(Sushi[0], 1);
-    try {
-        focus(field);
-        type(field, Number(shown) + 1);
-        leave(row, field);
-        await settled(row);
-        assert.equal(stateOf(row), "error", "the row says it wasn't saved");
-        assert.notEqual(text(byClass(row, "save-state__label")[0]).trim(), "", "and why, beside the field");
-        assert.equal(String(Sushi[0][1] + 1), shown, "the game keeps its tier");
-    } finally {
-        restore();
-    }
-});
-
-// Review of #125: the earlier save, ending, put its tier over the one the player had typed since.
-test("Sushi Station: a tier typed while the last one saves stays in the field", async () => {
-    Sushi[0][2] = 1; // tier 2
-    const root = await openPage(STATION, stationRead);
-    const row = await openSlot(root, 2);
-    const [field] = inputs(row);
-    await until(() => field.attributes.value === "2", "the field to show tier 2");
-    const release = hold("/write");
-    try {
-        focus(field);
-        type(field, 1);
-        leave(row, field);
-        focus(field);
-        type(field, 2);
-    } finally {
-        release();
-    }
-    await until(() => Sushi[0][2] === 0, "tier 1 to save");
-    await tick();
-    assert.equal(field.attributes.value, "2", "the field keeps the tier typed since");
-    leave(row, field);
-    await until(() => Sushi[0][2] === 1, "the tier typed since to save on leaving");
 });
 
 test("Research Grid: Refresh while a level saves keeps the typed level, and leaving again writes nothing", async () => {

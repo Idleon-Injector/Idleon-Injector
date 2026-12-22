@@ -18,12 +18,17 @@ const onPhone = () => window.innerWidth <= 600;
  * @param {(index: number) => HTMLElement} opts.row its row, built the first time it's picked and kept in the page,
  *   hidden, while another is picked, so its save state and Undo stay with it (VanJS drops the bindings of a row taken out)
  * @param {(index: number) => *} [opts.tool] what the square's line has at its end (the Fenceyard's Move to storage)
+ * @param {boolean} [opts.titled] false when the row says its square itself: it then stands without a line over it
  * @returns {{picked: {val: number|null}, toggle: (index: number, event?: Event) => void, close: () => void,
- *   squareProps: (index: number) => object, wrap: (board: HTMLElement) => HTMLElement}}
+ *   squareProps: (index: number) => object, wrap: (board: HTMLElement) => HTMLElement, panel: HTMLElement,
+ *   closesOnEscape: (node: HTMLElement) => HTMLElement}} `panel` and `closesOnEscape` are for a page that puts the
+ *   row somewhere else than under the board (the Sushi Station); an index can then be any key
  */
-export const createBoardEditor = ({ id, title, row, tool = () => null }) => {
+export const createBoardEditor = ({ id, title, row, tool = () => null, titled = true }) => {
     const picked = van.state(null);
     const built = new Set();
+    // The square that opened the row, which Escape goes back to.
+    let opener = null;
     const editor = div({
         id,
         class: "board-editor",
@@ -35,13 +40,14 @@ export const createBoardEditor = ({ id, title, row, tool = () => null }) => {
     const close = () => (picked.val = null);
     const toggle = (index, event) => {
         if (picked.val === index) return close();
+        opener = event?.currentTarget ?? null;
         if (!built.has(index)) {
             built.add(index);
             van.add(
                 editor,
                 div(
                     { class: "board-editor__square", hidden: () => picked.val !== index },
-                    AccountSection({ title: title(index), meta: tool(index), body: row(index) })
+                    titled ? AccountSection({ title: title(index), meta: tool(index), body: row(index) }) : row(index)
                 )
             );
         }
@@ -50,10 +56,26 @@ export const createBoardEditor = ({ id, title, row, tool = () => null }) => {
         if (event?.detail === 0) setTimeout(() => editor.focus());
         else if (onPhone()) setTimeout(() => editor.scrollIntoView({ block: "nearest" }));
     };
+    const closesOnEscape = (node) => {
+        // The field's text as Escape reached the board, before its row put the game's value back.
+        let escapeFrom;
+        node.addEventListener("keydown", (e) => (escapeFrom = e.target.value), true);
+        node.addEventListener("keydown", (e) => {
+            if (e.key !== "Escape" || e.defaultPrevented || picked.val === null || e.target.value !== escapeFrom)
+                return;
+            e.preventDefault();
+            const square = opener ?? node.querySelector(`[data-square="${picked.val}"]`);
+            close();
+            square?.focus({ preventScroll: true });
+        });
+        return node;
+    };
     return {
         picked,
         toggle,
         close,
+        panel: editor,
+        closesOnEscape,
         squareProps: (index) => ({
             type: "button",
             "data-square": index,
@@ -61,20 +83,6 @@ export const createBoardEditor = ({ id, title, row, tool = () => null }) => {
             "aria-controls": id,
             onclick: (e) => toggle(index, e),
         }),
-        wrap: (board) => {
-            const node = div(board, editor);
-            // The field's text as Escape reached the board, before its row put the game's value back.
-            let escapeFrom;
-            node.addEventListener("keydown", (e) => (escapeFrom = e.target.value), true);
-            node.addEventListener("keydown", (e) => {
-                if (e.key !== "Escape" || e.defaultPrevented || picked.val === null || e.target.value !== escapeFrom)
-                    return;
-                e.preventDefault();
-                const square = node.querySelector(`[data-square="${picked.val}"]`);
-                close();
-                square?.focus({ preventScroll: true });
-            });
-            return node;
-        },
+        wrap: (board) => closesOnEscape(div(board, editor)),
     };
 };
