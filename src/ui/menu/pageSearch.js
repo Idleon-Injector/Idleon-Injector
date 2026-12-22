@@ -49,10 +49,13 @@ const paneOf = (pageId) =>
 const textsIn = (box, text) =>
     [...box.querySelectorAll("*")].filter((el) => !el.firstElementChild && normalize(el.textContent) === text);
 
-/** The rows of `pane` that say a line's name, the one that also gives its bonus first. */
+/** The rows of `pane` that say a line's name, the one that also gives its bonus first; a row before a picture slot. */
 const rowsOfLine = (pane, name, { bonus, tab }) => {
     const box = (tab && pane.querySelector(`.account-page-pane[data-tab="${tab}"]`)) || pane;
-    const rank = (row) => (textsIn(row, name).length ? 2 : 0) + (rowText(row).includes(normalize(bonus)) ? 1 : 0);
+    const rank = (row) =>
+        (textsIn(row, name).length ? 4 : 0) +
+        (rowText(row).includes(normalize(bonus)) ? 2 : 0) +
+        (row.matches(".account-row") ? 1 : 0);
     return [...box.querySelectorAll(ROW)]
         .filter((row) => rowText(row).includes(name))
         .map((row) => ({ row, rank: rank(row) }))

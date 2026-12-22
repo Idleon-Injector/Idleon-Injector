@@ -503,6 +503,7 @@ export async function loadUi(router) {
         createElementNS: (_, name) => new Element(name),
         // Page-wide keys (a tabbed list's Escape); no test presses one on the document.
         addEventListener() {},
+        removeEventListener() {},
     };
     // Every browser has it; nothing here is laid out, so no frame ever comes (a test that times frames sets its own).
     globalThis.requestAnimationFrame ??= () => 0;

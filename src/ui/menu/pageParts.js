@@ -293,10 +293,6 @@ export const PAGE_PARTS = {
         ["Fire", ""],
         ["Luck", ""],
     ],
-    "w4.lab.chips": [
-        ["Slots", ""],
-        ["Owned", ""],
-    ],
     "w4.rift": [["Rift levels completed", ""]],
     "w5.divinity": [
         ["Gods unlocked", ""],

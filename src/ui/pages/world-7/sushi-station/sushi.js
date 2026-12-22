@@ -421,7 +421,7 @@ function SushiStation() {
                             // Only the game's own no is sure. After no answer, or one that can't be read, the XP may
                             // be in: never "try again", which would add it twice.
                             if (caught.refused) throw caught;
-                            throw new Error("No clear answer. It may be added, so check the XP first.");
+                            throw new Error("No clear answer. Check the XP before adding more.");
                         } finally {
                             await rereadSushi().catch(() => {});
                         }
@@ -772,7 +772,7 @@ function SushiStation() {
             ]);
             // With none from the game, only the first ones were asked for: a slot says its sushi's name once it knows
             // there's no picture of it.
-            if (!shown.val) void loadArt("sushi", pictures);
+            if (!shown.val) await loadArt("sushi", pictures);
 
             sushi.val = next;
             upgrades.val = nextUpgrades;
@@ -804,7 +804,7 @@ function SushiStation() {
     const contents = { station: Station(), upgrades: upgradeRows, collection };
     const list = TabbedList({
         name: "Sushi Station",
-        className: "sushi-list",
+        className: "sushi-list bare-slots",
         page: "w7.sushistation",
         activeId,
         tabs: TABS.map((tab) => ({ ...tab, content: contents[tab.id] })),

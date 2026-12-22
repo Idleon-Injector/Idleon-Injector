@@ -2,6 +2,7 @@
 // the four old pages held, a slot or sushi pressed opens its card, saves run one at a time, and a save that fails says
 // so on the card and on the slot.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
@@ -404,6 +405,7 @@ const answerWith = (t, answer) => {
 };
 const reply = (body, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const UNSURE = "No clear answer. Check the XP before adding more.";
 const making = (root) => {
     const make = byClass(card(root), "sushi-card__make")[0];
     return {
@@ -444,7 +446,7 @@ test("Add Knowledge XP says why it failed beside its button, and takes it back w
     assert.equal(asked.length, 0, "nothing asked of the game");
     type(field, 1);
     click(add);
-    await until(() => said() === "Couldn't read Sushi's answer.", "the answer's failure");
+    await until(() => said() === UNSURE, "the answer's failure");
     works = true;
     click(add);
     await until(() => said().startsWith("Added"), "it to work");
@@ -501,4 +503,114 @@ test("old places of the four pages open the right tab of the new one", async () 
         assert.equal(MOVED_TABS[id], tab);
         assert.ok(page.tabs.some((each) => each.id === tab));
     }
+});
+
+// Review of #632: the game took over 10 seconds, added the XP, and the page said "Couldn't save. Try again."
+test("Add Knowledge XP with no answer never says to try again, and shows what the game has now", async (t) => {
+    answerWith(t, () => {
+        Sushi[7][0] = 81;
+        throw new Error("Couldn't save. Try again.");
+    });
+    const root = await open("collection");
+    await openCard(root, sushiOf(root, 0));
+    const { add, said } = making(root);
+    click(add);
+    await until(() => said(), "the failure");
+    assert.equal(said(), UNSURE);
+    assert.match(attrOf(sushiOf(root, 0), "aria-label"), /level 81/, "read again before it says so");
+});
+
+test("Add Knowledge XP the game itself refused says the game's reason", async (t) => {
+    answerWith(t, () => reply({ ok: false, message: "Disable Auto Play before adding Knowledge XP." }));
+    const root = await open("collection");
+    await openCard(root, sushiOf(root, 0));
+    const { add, said } = making(root);
+    click(add);
+    await until(() => said() === "Disable Auto Play before adding Knowledge XP.", "the reason");
+});
+
+test("the scrollbar a layout needs doesn't change the layout", async (t) => {
+    const Real = globalThis.ResizeObserver;
+    let resized;
+    globalThis.ResizeObserver = class {
+        constructor(changed) {
+            this.changed = changed;
+        }
+        observe(node) {
+            if (classes(node).includes("sushi-list")) resized = this.changed;
+        }
+        disconnect() {}
+    };
+    globalThis.getComputedStyle = () => ({ overflowY: "auto" });
+    t.after(() => {
+        globalThis.ResizeObserver = Real;
+        delete globalThis.getComputedStyle;
+    });
+    const root = await open();
+    const [list] = byClass(root, "sushi-list");
+    const lies = async (inner, outer) => {
+        Object.assign(list, { clientWidth: inner, offsetWidth: outer });
+        resized();
+        await tick();
+        return `${attrOf(list.parentNode, "data-fit")} ${attrOf(byClass(root, "sushi-board")[0], "style")}`;
+    };
+    for (const width of [312, 640, 1000]) {
+        const without = await lies(width, width);
+        assert.equal(await lies(width - 8, width), without, `${width} px, the slots brought a scrollbar`);
+    }
+    // On a phone the slots fit beside the bar too.
+    const [, across, cell] = (await lies(304, 312)).match(/--across: (\d+); --cell: (\d+)px/);
+    assert.ok(across * cell <= 304, `${across} x ${cell} px`);
+});
+
+test("without pictures from the game every sushi says its name, the ones after the first 40 too", async () => {
+    const root = await open("collection");
+    const names = () => byClass(byClass(root, "sushi-collection")[0], "item-slot__name");
+    await until(() => names().every((name) => !attrOf(name, "hidden")), "every name");
+    assert.equal(names().length, 64);
+    for (const name of names()) assert.notEqual(text(name).trim(), "");
+});
+
+test("the 2x that can't be read close only themselves: the tab says so, and Refresh brings them back", async (t) => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (url, options) =>
+        /menagerie|computed/.test(`${url} ${options?.body ?? ""}`)
+            ? Promise.resolve(reply({ error: "no answer" }, 500))
+            : realFetch(url, options);
+    t.after(() => (globalThis.fetch = realFetch));
+    const root = await open("upgrades");
+    const head = () => text(byClass(root, "tabbed-list__head")[0]);
+    assert.ok(attrOf(slotOf(root, 0), "aria-label"), "the station is there");
+    assert.match(head(), /couldn't read the 2×, Refresh tries again/);
+    const doubles = byClass(root, "field-columns")
+        .flatMap((list) => elements(list))
+        .filter((node) => node.nodeName === "button" && /2×/.test(text(node)));
+    assert.ok(doubles.length && doubles.every((node) => attrOf(node, "disabled")));
+    globalThis.fetch = realFetch;
+    click(button(root, "Refresh"));
+    await until(() => /\d+ of \d+ doubled/.test(head()), "the 2x");
+});
+
+test("a locked slot isn't seen, so no search finds it", async () => {
+    Sushi[1].fill(-1);
+    Sushi[1][0] = 0;
+    Sushi[0].fill(-1);
+    const root = await open();
+    assert.match(attrOf(slotOf(root, 0), "data-search"), /^Slot 1 Empty/);
+    assert.equal(attrOf(slotOf(root, 1), "data-search"), "");
+});
+
+const css = readFileSync(new URL("../src/ui/pages/world-7/sushi-station/sushi.css", import.meta.url), "utf8");
+const rule = (selector) => css.split(`${selector} {`)[1]?.split("}")[0] ?? "";
+
+test("a failed save shows on an empty slot and on a sushi never made, which have no number to turn red", () => {
+    const empty = '.sushi-list.bare-slots .item-slot[data-failed="true"]:not(.is-filled):not(.is-closed)::before';
+    const unmade = '.sushi-collection .item-slot[data-failed="true"][data-state="-1"]::after';
+    for (const mark of [empty, unmade]) assert.match(rule(mark), /background: var\(--c-danger-soft-text\);/, mark);
+});
+
+test("on a narrow window the longest reason a number's save can fail with has room", () => {
+    const label =
+        '.viewport .account-list:not([data-fit="wide"]) .sushi-resource .save-state .save-state__label.save-state__label';
+    assert.match(rule(label), /-webkit-line-clamp: 4;/);
 });

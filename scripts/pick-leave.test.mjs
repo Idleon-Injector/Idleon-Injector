@@ -62,16 +62,6 @@ const PAGES = [
         held: [2, 3],
         none: { label: "None", value: 0 },
     },
-    {
-        what: "a lab chip slot",
-        file: "src/ui/pages/world-4/laboratory/chips.js",
-        rows: "chip-slot-row",
-        slot: "Slot 3",
-        list: () => gga.Lab[1],
-        at: 2,
-        held: [3, 5],
-        none: { label: "Empty", value: -1 },
-    },
 ];
 
 for (const { what, file, rows, slot, list, at, held, none } of PAGES) {

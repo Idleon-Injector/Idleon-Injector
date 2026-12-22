@@ -1,0 +1,368 @@
+/*
+ * Chips: every character's chips as the game's lab screen shows them, a column each with its slots from top to bottom,
+ * and the chips the account owns under them. The slots stand on the page itself (item-slots.css, bare-slots). How it
+ * lies goes by the page's own width (data-fit, chips.js): the lab's columns, else a line for each character.
+ */
+.chips-page {
+    --page-measure: 74rem;
+}
+.chips {
+    --column: 105px;
+    --slot: 58px;
+}
+.chips .item-slot {
+    width: var(--slot);
+    padding-bottom: var(--slot);
+}
+.chip-person__name {
+    max-width: 100%;
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: 1.25;
+    letter-spacing: -0.012em;
+    /* Between its words first (chips.js, nameParts); a word wider than its column breaks where it has to. */
+    overflow-wrap: anywhere;
+    color: var(--c-text-main);
+    transition: color var(--dur-hover) var(--ease-soft);
+}
+.chip-person__name.is-other {
+    color: var(--c-text-muted);
+}
+.chips .item-slot.is-closed .item-slot__glyph svg {
+    width: 15px;
+    height: 15px;
+}
+/* A save that failed, once its slot is closed: a mark on the slot, the reason under the pointer. */
+.chips .item-slot[data-failed="true"]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c-danger-soft-text);
+}
+
+/* ---- The lab's columns ---- */
+[data-fit="lab"] .chip-people {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: auto repeat(7, var(--slot));
+    grid-template-columns: repeat(var(--columns), minmax(0, var(--column)));
+    justify-items: center;
+    row-gap: 8px;
+    padding: 4px var(--row-pad) 0;
+}
+[data-fit="lab"] .chip-person,
+[data-fit="lab"] .chip-person__slots,
+[data-fit="lab"] .chip-slot-names {
+    display: contents;
+}
+[data-fit="lab"] .chip-person__name {
+    align-self: end;
+    padding: 4px;
+    text-align: center;
+}
+[data-fit="lab"][data-tight="true"] .chip-person__name {
+    padding: 4px 3px;
+    font-size: 0.875rem;
+}
+.chip-slot-name {
+    justify-self: start;
+    font-size: var(--size-small);
+    line-height: var(--slot);
+    color: var(--c-text-muted);
+}
+
+/* A window too low for all of it at once: smaller, so an open slot and the chips to pick show together. */
+[data-fit="lab"][data-size="mid"] {
+    --slot: 52px;
+}
+[data-fit="lab"][data-size="small"] {
+    --slot: 44px;
+}
+[data-fit="lab"][data-size="mid"] .chip-people {
+    row-gap: 6px;
+}
+[data-fit="lab"][data-size="small"] .chip-people {
+    row-gap: 4px;
+}
+[data-fit="lab"][data-size="small"] .chip-under {
+    margin-top: 16px;
+}
+[data-fit="lab"][data-size="small"] .chip-tiles {
+    row-gap: 4px;
+    margin-top: 10px;
+}
+[data-fit="lab"][data-size="small"] .chip-tile {
+    --tile-slot: 44px;
+}
+
+/* ---- The open slot's line ---- */
+.viewport .chip-row {
+    background: var(--c-white-05);
+}
+.chip-row .account-row__controls {
+    gap: 10px;
+}
+/* The dot of an empty slot where its chip's picture will be. */
+.chip-row.is-empty .game-picture {
+    position: relative;
+}
+.chip-row.is-empty .game-picture::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+    border-radius: 50%;
+    background: var(--c-border-strong);
+}
+/* The line has room: the save mark stands level with the words and the button beside it. */
+.viewport .chip-row[data-mark-low] .save-state {
+    transform: none;
+}
+.chip-row__hint {
+    margin-right: 8px;
+    font-size: var(--size-small);
+    color: var(--c-text-muted);
+}
+.chip-row__out {
+    min-width: 5.5rem;
+    justify-content: center;
+}
+.chip-under {
+    position: relative;
+    margin-top: 26px;
+}
+/* In the lab it lies over the owned chips' head, so nothing moves when a slot opens or closes. */
+/* What a slot said that went with its characters: where its line was, at the top of a narrow page. */
+.chip-said {
+    padding: 4px var(--row-pad);
+    font-size: var(--size-small);
+    color: var(--c-danger-soft-text);
+}
+.chip-said:empty {
+    display: none;
+}
+[data-fit="lab"] .chip-said {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    line-height: 36px;
+}
+[data-fit="lab"] .chip-open {
+    position: absolute;
+    z-index: 1;
+    top: -8px;
+    right: 0;
+    left: 0;
+}
+[data-fit="lab"][data-open="true"] .chip-owned > .tabbed-list__head {
+    visibility: hidden;
+}
+
+/* ---- The chips the account owns: each one's picture, its amount under it ---- */
+.chip-owned.tabbed-list {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+}
+.chip-owned > .tabbed-list__head {
+    border: 0;
+}
+.chip-owned > .tabbed-list__body {
+    padding: 0;
+    overflow: visible;
+}
+.chip-tiles {
+    display: grid;
+    /* The lab's own columns, so the chips stand in line with the slots over them. */
+    grid-template-columns: repeat(11, minmax(0, min(var(--column), calc(100% / var(--tracks)))));
+    gap: 10px 0;
+    margin-top: 14px;
+    padding: 0 var(--row-pad);
+}
+.viewport .chip-tile.account-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-height: 0;
+    padding: 0;
+    background: none;
+}
+.chip-tile .account-row__info {
+    flex: none;
+    justify-content: center;
+}
+.chip-tile .account-row__controls {
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+}
+.chip-tile .item-slot {
+    --slot: var(--tile-slot, 56px);
+}
+/* The slot's own label says both; as text they are for the search and the menu's, which leads here by them. */
+.chip-tile .account-row__name,
+.chip-tile__bonus {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+/* One the open slot can't take. */
+.chips .item-slot[aria-disabled="true"] {
+    cursor: default;
+}
+.chips .item-slot[aria-disabled="true"] > * {
+    opacity: 0.28;
+}
+.chip-tile .number-input-wrapper {
+    width: 5.25rem;
+    max-width: 100%;
+    min-height: 28px;
+    margin: 0 auto;
+}
+.chip-tile .number-input-wrapper input {
+    font-size: 0.9375rem;
+    font-weight: 500;
+}
+.viewport .chip-tile.account-row--value .number-input-wrapper::after {
+    display: none;
+}
+/* An amount is a word until it's pointed at. */
+@media (hover: hover) {
+    .chip-tile:not(:hover):not(:focus-within) .number-input-wrapper,
+    .chip-tile:not(:hover):not(:focus-within) .number-input-wrapper input {
+        border-color: transparent;
+        color: var(--c-text-body);
+    }
+}
+.chip-tile .save-state {
+    position: absolute;
+    z-index: 1;
+    top: 2px;
+    right: 0;
+}
+/* Why an amount wasn't saved stays in its tile, over the foot of the picture: beside it is another chip, or the edge. */
+.chip-tile .save-state--said {
+    left: 0;
+    width: auto;
+    height: calc(var(--tile-slot, 56px) - 2px);
+    align-items: flex-start;
+    justify-content: flex-end;
+}
+.viewport .chip-tile .save-state--said .save-state__label {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    padding: 2px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: center;
+    transform: none;
+    -webkit-line-clamp: 3;
+}
+/* The page's search dims the chips it leaves out, as it does the slots, so the others keep their places. */
+.viewport .chip-tile.account-row[data-search-miss] {
+    display: flex !important;
+    opacity: 0.18;
+}
+.viewport .chip-owned.tabbed-list[data-search-miss] {
+    display: flex !important;
+}
+.viewport .chip-row.account-row[data-search-miss]:not([hidden]) {
+    display: grid !important;
+}
+
+/* ---- Narrower: a line for each character, the open slot's own line and the chips to pick right under it ---- */
+[data-fit="line"] .chip-slot-names,
+[data-fit="phone"] .chip-slot-names {
+    display: none;
+}
+[data-fit="line"] {
+    --slot: 50px;
+}
+[data-fit="line"] .chip-person {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 6px var(--row-pad);
+}
+[data-fit="line"] .chip-person__slots {
+    display: grid;
+    grid-template-columns: repeat(7, var(--slot));
+    gap: 8px;
+}
+.chip-person > .chip-open {
+    grid-column: 1 / -1;
+}
+[data-fit="line"] .chip-person > .chip-open {
+    margin: 0 calc(-1 * var(--row-pad));
+    padding: 8px 0 12px;
+}
+.chip-picks {
+    --slot: 48px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+    justify-items: center;
+    gap: 6px;
+    padding: 10px var(--row-pad) 4px;
+}
+[data-fit="line"] .chip-tiles,
+[data-fit="phone"] .chip-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    row-gap: 14px;
+}
+[data-fit="phone"] .chip-tiles {
+    padding: 0;
+}
+[data-fit="phone"] .chip-person {
+    padding: 0 6px 14px;
+}
+[data-fit="phone"] .chip-person__name {
+    padding: 4px 0;
+}
+[data-fit="phone"] .chip-person__slots {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+}
+[data-fit="phone"] .chip-person__slots .item-slot {
+    width: auto;
+    padding-bottom: 100%;
+}
+[data-fit="phone"] .chip-person > .chip-open {
+    margin: 0 -6px;
+    padding-top: 8px;
+}
+/* What the chip does over the whole line, what happened and Take out under it. */
+.viewport [data-fit="phone"] .chip-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+    padding: 10px 10px 8px 14px;
+}
+[data-fit="phone"] .chip-row .game-picture {
+    display: none;
+}
+[data-fit="phone"] .chip-row .account-row__controls {
+    justify-content: flex-start;
+    width: 100%;
+    padding: 0;
+}
+[data-fit="phone"] .chip-row__hint {
+    order: -1;
+    margin: 0 auto 0 0;
+}

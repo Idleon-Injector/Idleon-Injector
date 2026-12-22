@@ -266,8 +266,8 @@ game's.
 - **The search finds single lines too** (a stamp, a vial, a vault upgrade) by name and by what they give, "Drop Rate %"
   with "Vials · Shipinabottle" under it. A page gives its own lines (`lines` in `definePage`), read from the game once
   after the start; the answer opens the page on the line's tab and shows the line.
-- **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the pig), as a system's pages do
-  (`groups` in `menuModel.js`). Search and page titles know each by its own name.
+- **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the Sword Stamp), as a system's
+  pages do (`groups` in `menuModel.js`); Resource Fund has the pig. Search and page titles know each by its own name.
 - **Where you are in the sidebar** is a faint fill and white words.
 - **Home is what the player keeps close and what runs** (Lumi, 2026-12-22), top to bottom, in the pages' frame; its
   parts scroll together. No sentence that sums it up, no world buttons: the sidebar has them.
@@ -755,6 +755,13 @@ and Wardrobe and the three Clickers stay sidebar entries.
   the side stands over the slots instead, the card lies at the window's foot. Fires and plates can't be changed: the card
   says what they do. Where fifteen columns would be narrower than a finger, the station is turned, a column to a line.
   _test (sushi-page)_
+- **Chips shows the lab as the game's lab screen does** (Lumi picked "like the game", 2026-12-22): a column for each
+  character, however many the game has, their seven slots from top to bottom, and the chips the account owns under them in
+  the same columns, each with its amount. The slots stand on the page like the printer's. A press opens a slot: its line
+  (what the chip does, Take out) lies over the owned chips' head, so nothing moves, and pressing a chip puts it in. One the
+  character may only have once is dimmed. A slot of a higher lab level has a padlock and can still be filled. Names break
+  between their words, never cut. A lower window gets smaller slots; a narrower one a line per character, with the open
+  slot's line and the chips to pick right under it.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
   beside the menu, as dark as the page needs and melting into it, so nothing has a box. One line lies over its sky: the
   worlds as tabs, then who, Undo, Open all and Lock all. The game's dots are the places, yellow open and grey locked. The

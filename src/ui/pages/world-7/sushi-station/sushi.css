@@ -57,9 +57,6 @@
     height: calc(var(--picture) + 28px);
     padding: 0;
 }
-.sushi-list .item-slot:not(:hover):not(.is-open) {
-    background: none;
-}
 .sushi-list .item-slot.is-closed {
     visibility: hidden;
 }
@@ -78,22 +75,9 @@
     height: calc(var(--picture) + 6px);
     margin: 0;
 }
-.sushi-list .item-slot:not(.is-filled)::before {
-    content: "";
-    position: absolute;
+/* An empty slot's dot (item-slots.css, bare-slots) stands where its picture would. */
+.sushi-list.bare-slots .item-slot:not(.is-filled):not(.is-closed)::before {
     top: calc(5px + var(--picture) / 2);
-    left: 50%;
-    width: 6px;
-    height: 6px;
-    margin: -3px;
-    border-radius: 50%;
-    background: var(--c-border-strong);
-    transition: opacity var(--dur-hover) var(--ease-soft);
-}
-.sushi-list .item-slot:hover::before,
-.sushi-list .item-slot:focus-visible::before,
-.sushi-list .item-slot.is-open::before {
-    opacity: 0;
 }
 .sushi-list .item-slot__glyph {
     bottom: 18px;
@@ -120,7 +104,7 @@
 .sushi-list .item-slot[data-failed="true"] .item-slot__amount {
     color: var(--c-danger-soft-text);
 }
-.sushi-list .item-slot[data-failed="true"]:not(.is-filled)::before {
+.sushi-list.bare-slots .item-slot[data-failed="true"]:not(.is-filled):not(.is-closed)::before {
     width: 8px;
     height: 8px;
     margin: -4px;
@@ -137,16 +121,10 @@
     border-radius: 50%;
     background: var(--c-danger-soft-text);
 }
-/* While the page's search runs, what it leaves out stays, dimmed, so nothing takes another's place. */
-.sushi-list .item-slot[data-search-miss],
-.sushi-side .account-row[data-search-miss] {
-    opacity: 0.18;
-}
-.sushi-list .item-slot[data-search-miss] {
-    display: block !important;
-}
+/* While the page's search runs, what it leaves out stays, dimmed, as the slots do (bare-slots). */
 .sushi-side .account-row[data-search-miss] {
     display: grid !important;
+    opacity: 0.18;
 }
 
 /* Never made: there, but grey. */
@@ -687,9 +665,9 @@
 }
 .viewport .account-list:not([data-fit="wide"]) .sushi-resource .save-state .save-state__label.save-state__label {
     top: auto;
-    right: -6px;
+    right: -2px;
     bottom: 1px;
-    left: -6px;
+    left: -2px;
     justify-content: center;
     text-align: center;
     -webkit-line-clamp: 4;

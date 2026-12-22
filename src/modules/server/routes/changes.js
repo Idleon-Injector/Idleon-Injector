@@ -63,6 +63,8 @@ function setupChangeRoutes(app) {
                 undone: false,
                 // What the game must still hold for an Undo to put it back, beside the value itself ([{ path, value }]).
                 still: Array.isArray(entry.still) ? entry.still : [],
+                // What another place must not hold by then, with the reason Undo gives ([{ path, value, reason }]).
+                unless: Array.isArray(entry.unless) ? entry.unless : [],
                 // Saved as one with the action's others marked so: Undo puts all of them back, or none.
                 ...(entry.together === true && { together: true }),
             });
