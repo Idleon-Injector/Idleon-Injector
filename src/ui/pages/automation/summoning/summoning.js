@@ -2,12 +2,12 @@
  * Automation › Summoning: which summoning board upgrades the summoning automation buys. Each essence colour
  * has its own group in the list: what it owns and what it is doing while the automation runs, its saving %, and its
  * upgrades, each with a stop-at level, "Save for it" and a switch. Its Settings also hold Summoning Autoplay's switch
- * ("automation summonplay") and its Endless option.
+ * ("automation summonplay") and how it plays: Endless, where it places units, and bleeding.
  *
  * Reads readComputed("automation", "summoning") ({ waiting, essences, upgrades }) and saves
  * cheatConfig.automation.summoning (one { id, on, stopAt, save } per upgrade) and
  * cheatConfig.automation.summoningSaving (one % per colour, in the order below), and
- * cheatConfig.automation.summonPlayEndless (true or false).
+ * cheatConfig.automation.summonPlayEndless and summonPlayBleed (true or false) and summonPlayPlacement (PLACEMENTS).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -23,6 +23,7 @@ import {
 import {
     AutomationPage,
     PickRow,
+    PickSettingRow,
     SAVING_DETAIL,
     SettingRow,
     automationColumns,
@@ -41,6 +42,26 @@ const PLAY_CHEAT = "automation summonplay";
 // The game's essence colours in Summon[2] order, which is also the order of summoningSaving.
 const ESSENCES = ["white", "green", "yellow", "blue", "purple", "red", "cyan", "teal"];
 const title = (colour) => `${colour[0].toUpperCase()}${colour.slice(1)}`;
+// Where Autoplay places its units; Gambit is always played "On enemies".
+const PLACEMENTS = [
+    { value: "smart", label: "On enemies" },
+    { value: "board", label: "Every row" },
+    { value: "top", label: "Top row" },
+    { value: "bottom", label: "Bottom row" },
+];
+// Autoplay's switches: the setting, its name, and the line under it.
+const PLAY_SWITCHES = [
+    [
+        "summonPlayEndless",
+        "Keep playing Endless",
+        "Autoplay goes on until the attempts run out: the next wave after a win, the same one after a loss",
+    ],
+    [
+        "summonPlayBleed",
+        "Let Autoplay bleed first",
+        "Enemies may hit your base down to 1 HP, so Seeing Red raises the damage",
+    ],
+];
 const COLUMNS = automationColumns({ values: ["Level", "Next level"], save: true, stopAt: "Stop at level" });
 
 const lockedText = ({ lockedBy: { parent, lore } = {} }) =>
@@ -75,7 +96,8 @@ const SummoningAutomationTab = () => {
             const data = await readComputed("automation", "summoning");
             picks.sync(automation.summoning);
             saving.sync(automation.summoningSaving);
-            endless.sync(automation.summonPlayEndless);
+            placement.sync(automation.summonPlayPlacement);
+            for (const [key, setting] of switches) setting.sync(automation[key]);
             // The rows read these states as they are made, so they hold the game's entries first.
             for (const upgrade of data.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
             ESSENCES.forEach((_, colour) => {
@@ -112,8 +134,10 @@ const SummoningAutomationTab = () => {
     // for changes with every pick, so the tab reads the game again after every save.
     const picks = createAutomationPicks("summoning", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("summoningSaving", { afterSave: tab.afterSave });
-    const endless = createAutomationSetting("summonPlayEndless", { afterSave: tab.afterSave });
-    const endlessField = endless.get();
+    const placement = createAutomationSetting("summonPlayPlacement", { afterSave: tab.afterSave });
+    const switches = new Map(
+        PLAY_SWITCHES.map(([key]) => [key, createAutomationSetting(key, { afterSave: tab.afterSave })])
+    );
 
     // What colour i is doing while the automation runs: paused, nothing on, saving for its goal, or buying.
     const statusLine = (i) => {
@@ -155,19 +179,21 @@ const SummoningAutomationTab = () => {
                 title: "Settings",
                 body: [
                     tab.switches,
-                    AccountToggleRow({
-                        words: ["On", "Off"],
-                        info: div(
-                            { class: "account-row__name-group" },
-                            span({ class: "account-row__name" }, "Keep playing Endless"),
-                            div(
-                                { class: "automation-pick__detail" },
-                                "Autoplay goes on until the attempts run out: the next wave after a win, the same one after a loss"
-                            )
-                        ),
-                        name: "Keep playing Endless",
-                        checked: () => Boolean(endlessField.value.val),
-                        write: (next) => endless.set(null, next, tab.waiting.onLate),
+                    PickSettingRow({ setting: placement, name: "Autoplay places units", options: PLACEMENTS }),
+                    ...PLAY_SWITCHES.map(([key, name, detail]) => {
+                        const setting = switches.get(key);
+                        const field = setting.get();
+                        return AccountToggleRow({
+                            words: ["On", "Off"],
+                            info: div(
+                                { class: "account-row__name-group" },
+                                span({ class: "account-row__name" }, name),
+                                div({ class: "automation-pick__detail" }, detail)
+                            ),
+                            name,
+                            checked: () => Boolean(field.value.val),
+                            write: (next) => setting.set(null, next, tab.waiting.onLate),
+                        });
                     }),
                 ],
             }),
@@ -212,6 +238,9 @@ export default definePage({
         "Summoning Autoplay",
         "Autoplay",
         "Endless",
+        "Bleed",
+        "Seeing Red",
+        "Placement",
     ],
     component: SummoningAutomationTab,
 });

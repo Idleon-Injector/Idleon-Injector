@@ -1,6 +1,6 @@
 // History › Config history on the real page, routes and config module, in a temporary install. Done when the page shows
 // nothing while it reads and then what will show up, a failed read says so, each change reads in the menu's words
-// ("Pets: Pets+ on for 10 pets", "Startup: Pets+ turned on"), Undo all puts the Pets page's change back end to end
+// ("Pets: Pets+ on for 10 pets", "Autostart: Pets+ turned on"), Undo all puts the Pets page's change back end to end
 // (companions, the startup cheat and the running cheat), an undo is a line of its own that undoes too, one setting
 // undoes from the opened line, a setting changed since is named with its value now, a failed undo says so, and "Your
 // settings before 3.0" is put back whole.
@@ -166,7 +166,7 @@ test("the Pets page turning every pet to Pets+ reads in words; Undo all puts it 
     await until(() => lines().length === 1, "the change to list");
     const [line] = lines();
     assert.equal(title(line), "Pets: Pets+ on for 10 pets");
-    assert.equal(under(line), "Startup: Pets+ turned on");
+    assert.equal(under(line), "Autostart: Pets+ turned on");
     assert.match(time(line), /^\d\d:\d\d$/);
     assert.equal(text(undoButton(line)), "Undo all");
 
@@ -175,7 +175,7 @@ test("the Pets page turning every pet to Pets+ reads in words; Undo all puts it 
     assert.equal(String(byClass(line, "change-group__head")[0].attributes["aria-expanded"]), "true");
     assert.deepEqual(entries(line).map(text), [
         "Pets: Pets+ on for 10 petsall Pets+→10 Pets+Undo",
-        "Startup: Pets+ turned onOff→OnUndo",
+        "Autostart: Pets+ turned onOff→OnUndo",
     ]);
 
     await undoButton(line).listeners.click({});

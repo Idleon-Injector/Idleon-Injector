@@ -115,6 +115,7 @@ test("before a word is typed it lists what players look for, the things that are
 test("one list, the cheat first, then the pages' lines by what they give, a third one of the same name behind", async () => {
     await type("drop rate");
     assert.equal(names()[0], "Drop rate");
+    more().listeners.click({ detail: 1 });
     assert.ok(wheres().includes("Stamps · Clover Stamp"), wheres().join(" | "));
     const last = names().lastIndexOf("Drop Rate %");
     assert.equal(names().filter((name) => name === "Drop Rate %").length, 3);

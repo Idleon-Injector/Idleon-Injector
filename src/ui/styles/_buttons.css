@@ -57,7 +57,7 @@ button {
     background-color: var(--c-danger-flash);
     color: var(--c-danger-soft-text);
 }
-/* A toggle that's on (Watching, Saved, the Config drawer): the hover fill stays. */
+/* A toggle that's on (Watching, Saved): the hover fill stays. */
 .btn-quiet[aria-pressed="true"] {
     background-color: var(--c-btn-hover);
 }

@@ -73,7 +73,7 @@ Operational guidelines for AI coding agents working in the Idleon Injector repos
   Fix fixtures that omit guaranteed initialization rather than adding production guards to accommodate them.
 - **Companion data:** `w1.companion.companions` is a comma-separated string (e.g. `"0,1,2"`), not a function or array.
 - **Code simplicity:** Inline small 1–2 line logic at call sites rather than creating tiny single-use helpers. Use direct property access when types and shapes are guaranteed by the execution path.
-- **New cheats:** Add a file in `src/cheats/cheats/` that calls `defineCheat` (copy `cheats/_example.js`); the build finds it, so no list needs editing. Its settings go in the row's `config` with a default and a description; then run `npm run config:generate`.
+- **New cheats:** Add a file in `src/cheats/cheats/` that calls `defineCheat` (copy `cheats/_example.js`); the build finds it, so no list needs editing. Its settings go in the row's `config` with a default and a description; then run `npm run config:generate` and give each setting its plain words in `src/ui/config/strengthWords.js` (a test fails without them).
 - **New game hooks:** Add a file in `src/cheats/hooks/` that calls `defineHook` (copy `hooks/_example.js`); the build finds it, so no list needs editing. Its handler is base-first by default.
 - **Base-first hooks:** A method hook's handler gets the game method's result (`base`) after the game's method ran, so its side effects are kept:
     ```javascript

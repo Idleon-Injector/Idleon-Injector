@@ -29,33 +29,6 @@
     position: relative;
 }
 
-#cheats-tab {
-    transition: padding-right 0.25s var(--ease-tech);
-}
-
-/* The list keeps the room left of the Config drawer. */
-.viewport #tab-content > #cheats-tab.drawer-host-open {
-    padding-right: calc(clamp(360px, 42vw, 560px) + 24px);
-}
-
-#config-tab.drawer-open {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: clamp(360px, 42vw, 560px);
-    padding: 20px;
-    border-left: 1px solid var(--c-border);
-    background: var(--c-panel);
-    box-shadow: var(--shadow-float);
-    z-index: 1200;
-    animation: scaleIn 0.2s var(--ease-tech);
-}
-
-#config-tab.drawer-open .scroll-container {
-    padding-right: 4px;
-}
-
 .tab-pane {
     height: 100%;
     display: none;
@@ -72,19 +45,6 @@
     flex: 1;
     overflow-y: auto;
     min-height: 0;
-}
-
-@media (max-width: 1200px) {
-    .viewport #tab-content > #cheats-tab.drawer-host-open {
-        padding-right: var(--page-pad);
-    }
-
-    #config-tab.drawer-open {
-        width: 100%;
-        max-width: none;
-        border-left: none;
-        box-shadow: none;
-    }
 }
 
 .viewport :focus-visible {

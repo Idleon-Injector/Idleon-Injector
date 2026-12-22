@@ -242,7 +242,7 @@ test("search finds cheats and their settings after the menu's own places, and in
         stampcost.map((hit) => [hit.label, hit.where]),
         [
             ["w1 stampcost", "Cheat · Cheats › W1"],
-            ["Upgrade costs", "Setting · w1 stampcost"],
+            ["Upgrade prices", "Setting · w1 stampcost"],
         ]
     );
     assert.deepEqual(stampcost[1].target, {
@@ -253,7 +253,7 @@ test("search finds cheats and their settings after the menu's own places, and in
     assert.deepEqual(
         search("capacity").find((hit) => hit.kind === "Setting").target,
         { view: "CHEATS", cheat: "w1 forge", setting: "cheatConfig.w1.forge.capacity" },
-        "a setting opens the cheat whose gear shows it"
+        "a setting opens the cheat it belongs to"
     );
     assert.equal(search("invincible")[0].label, "godlike hp", "a cheat is found by its description words");
     assert.equal(search("invincible")[0].matched, "invincible");
@@ -419,13 +419,12 @@ test("a setting goes by its panel name, with its topic, owner and place under it
         // Code-like descriptions, named up to their code.
         "cheatConfig.w1.forge.list": "Forge: Ores to keep, { id: ore, on, stopAt }; stopAt is a level.",
         "cheatConfig.w1.forge.rule": "Forge: Ore rule; t => t keeps the game's own",
-        "cheatConfig.godlike.range": "Godlike: Hit range",
     };
     const settings = cheatSearchEntries(cheats, descriptions, tree).filter((entry) => entry.kind === "Setting");
     const of = (key) => settings.find((entry) => entry.target.setting === key);
 
     const fountain = of("cheatConfig.w5.holes.Cost_FountainUPG");
-    assert.equal(fountain.label, "Upgrade costs");
+    assert.equal(fountain.label, "Upgrade prices");
     assert.equal(fountain.note, "Fountain · Hole boosts setting · World 5 › Hole", "what it's about, whose, where");
     assert.equal(
         searchMenu(settings, "Cost_FountainUPG")[0].target.setting,
@@ -437,7 +436,18 @@ test("a setting goes by its panel name, with its topic, owner and place under it
         "Faster, bigger forge setting · World 1 › Forge",
         "no topic the place already says"
     );
-    assert.equal(of("cheatConfig.godlike.range").note, "godlike setting · Cheats › Godlike", "a cheat off the pages");
+    assert.equal(
+        of("cheatConfig.godlike.respawn").note,
+        "Instant mob respawn setting · Cheats › Godlike",
+        "a cheat off the pages"
+    );
+    // Only code stands in for it: found where the code is.
+    assert.equal(of("injectorConfig.injreg").note, "Advanced › Raw settings");
+    assert.deepEqual(of("injectorConfig.injreg").target, {
+        view: "RAW",
+        cheat: "",
+        setting: "injectorConfig.injreg",
+    });
     assert.equal(of("cheatConfig.w1.forge.list").label, "Ores to keep", "cut at its {");
     assert.equal(of("cheatConfig.w1.forge.rule").label, "Ore rule", "cut at its ;");
     for (const entry of settings) {

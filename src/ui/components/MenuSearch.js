@@ -43,6 +43,7 @@ const VIEW_PAGES = {
     [VIEWS.CHEATS.id]: { id: "cheats", system: "Cheats" },
     [VIEWS.ACCOUNT_OPTIONS.id]: SLOTS,
     [VIEWS.CONFIG.id]: { id: "settings", system: "Settings" },
+    [VIEWS.RAW.id]: { id: "raw", system: "Raw settings" },
 };
 /** How long the search waits for a pause in typing. */
 export const MENU_WAIT_MS = 90;

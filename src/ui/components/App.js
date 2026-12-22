@@ -14,6 +14,7 @@ import { Home } from "./views/Home.js";
 import { Pages } from "./views/Pages.js";
 import { Cheats } from "./views/Cheats.js";
 import { Config } from "./views/Config.js";
+import { RawSettings } from "./views/RawSettings.js";
 import { AccountOptions } from "./views/AccountOptions.js";
 import { DevTools } from "./views/DevTools.js";
 import { Search } from "./views/Search.js";
@@ -57,6 +58,7 @@ const viewFactories = {
     [VIEWS.PAGES.id]: Pages,
     [VIEWS.CHEATS.id]: Cheats,
     [VIEWS.CONFIG.id]: Config,
+    [VIEWS.RAW.id]: RawSettings,
     [VIEWS.ACCOUNT_OPTIONS.id]: AccountOptions,
     [VIEWS.DEVTOOLS.id]: DevTools,
     [VIEWS.SEARCH.id]: Search,
@@ -132,33 +134,11 @@ export const App = () => {
 
     van.derive(() => {
         const activeId = store.app.activeTab;
-        const isCheatsTab = activeId === VIEWS.CHEATS.id;
-
-        if (!isCheatsTab && store.app.configDrawerOpen) {
-            store.closeConfigDrawer();
+        if (!viewInstances[activeId] && viewFactories[activeId]) {
+            viewInstances[activeId] = viewFactories[activeId]();
+            van.add(tabContent, viewInstances[activeId]);
         }
-
-        const isDrawerVisible = isCheatsTab && store.app.configDrawerOpen;
-        const visibleViewIds = new Set([activeId]);
-        if (isDrawerVisible) visibleViewIds.add(VIEWS.CONFIG.id);
-
-        visibleViewIds.forEach((viewId) => {
-            if (!viewInstances[viewId] && viewFactories[viewId]) {
-                const instance = viewFactories[viewId]();
-                viewInstances[viewId] = instance;
-                van.add(tabContent, instance);
-            }
-        });
-
-        Object.entries(viewInstances).forEach(([id, domNode]) => {
-            const isConfigDrawerNode = id === VIEWS.CONFIG.id && isDrawerVisible;
-            const isActiveNode = visibleViewIds.has(id);
-
-            domNode.classList.toggle("active", isActiveNode);
-            domNode.classList.toggle("drawer-open", isConfigDrawerNode);
-
-            domNode.classList.toggle("drawer-host-open", id === VIEWS.CHEATS.id && isDrawerVisible);
-        });
+        for (const [id, node] of Object.entries(viewInstances)) node.classList.toggle("active", id === activeId);
     });
 
     return div(

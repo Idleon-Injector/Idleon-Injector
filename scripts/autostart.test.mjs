@@ -1,5 +1,5 @@
 // Autostart on a cheat row (menu/autostart.js, SystemCheats.js): every cheat row can have its cheat turned on each time
-// the injector starts. It changes the config file's startup list, the one Settings › Startup shows, and only its own
+// the injector starts. It changes the config file's startup list, and only its own
 // entry in it; one that starts by itself but is off now stays in sight; a dangerous cheat isn't offered it, but can be
 // taken out; and a save that fails is said on its row.
 import assert from "node:assert/strict";

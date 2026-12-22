@@ -522,7 +522,7 @@ test("a reload doesn't show the plan from before while it saves the golden stack
     }
 });
 
-test("a larger golden stack saved meanwhile (another tab, the Config page) is kept, not lowered", async () => {
+test("a larger golden stack saved meanwhile (another tab, Raw settings) is kept, not lowered", async () => {
     await settle();
     // Behind the page's back: 90,000 is saved; the page still remembers 25,000.
     await updateSessionConfig({ cheatConfig: { wide: { wardrobe: { goldenfood: { Lumi_Main: 90000 } } } } });

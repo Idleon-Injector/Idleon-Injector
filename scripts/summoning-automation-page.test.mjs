@@ -124,3 +124,23 @@ test("Settings: Keep playing Endless saves summonPlayEndless, on and off", async
     await until(() => sent("summonPlayEndless") === false, "the save");
     await until(() => kit.checkbox(row).attributes.checked === false, "the switch to go off");
 });
+
+test("Settings: Autoplay's placement and bleeding save to the game and the file", async () => {
+    const place = pick("Autoplay places units");
+    assert.equal(kit.selected(place), "On enemies", "the default");
+    await kit.choose(place, "Autoplay places units", 2);
+    assert.equal(sent("summonPlayPlacement"), "top");
+    assert.equal(kit.fileSent("summonPlayPlacement"), "top");
+    await until(() => kit.selected(place) === "Top row", "the pick as it reads back");
+    await kit.choose(place, "Autoplay places units", 0);
+    assert.equal(sent("summonPlayPlacement"), "smart");
+
+    const bleed = pick("Let Autoplay bleed first");
+    assert.equal(kit.checkbox(bleed).attributes.checked, true, "on by default");
+    kit.fake.refuseNextUpdates = 1;
+    await kit.flip(bleed, false);
+    await until(() => kit.checkbox(bleed).checked === true, "a refused flip goes back");
+    await kit.flip(bleed, false);
+    await until(() => sent("summonPlayBleed") === false, "the save");
+    await until(() => kit.checkbox(bleed).attributes.checked === false, "the switch to go off");
+});

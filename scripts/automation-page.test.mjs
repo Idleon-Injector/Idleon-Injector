@@ -280,6 +280,7 @@ await until(() => row(overview, "Shops"), "the overview to list Shops");
 test("the overview lists the automations with a label, each with its status", () => {
     assert.deepEqual(byClass(overview, "account-row__name").map(text), ALL_LABELS, "autoboss stays a cheat");
     assert.equal(text(byClass(row(overview, "Shops"), "automation-row__status")[0]), "Off");
+    assert.equal(byClass(overview, "row-art").length, ALL_LABELS.length, "each with its picture");
     assert.equal(button(overview, "Disable all"), undefined, "nothing runs, so nothing to disable");
 });
 

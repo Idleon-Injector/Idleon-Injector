@@ -257,7 +257,8 @@ export const NumberInput = ({
                 shownOnFocus = inputEl.value;
             } else liveRawByState.delete(value);
         };
-        show(value.val);
+        // rawVal: a field made inside a reactive child doesn't rebuild that child with every new value.
+        show(value.rawVal);
         focusedValueSetters.set(value, show);
 
         // Outside changes show only when the field isn't focused, so typing is never clobbered;

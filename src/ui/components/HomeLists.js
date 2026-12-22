@@ -11,6 +11,7 @@
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
+import { AUTOMATIONS } from "../menu/automations.js";
 import { PAGE_RUNS, pageRowOf } from "../menu/pageCheats.js";
 import { cheatOf, entriesOf, rowCommandsOf } from "../menu/cheatIndex.js";
 import { cheatName } from "../menu/cheatNames.js";
@@ -18,7 +19,6 @@ import { startup } from "../menu/autostart.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
 import { pins, isPinned, setPinned } from "../menu/pins.js";
 import { Icons } from "../assets/icons.js";
-import { AUTOMATIONS } from "./HomeAutomations.js";
 import { CheatRow, PIN_FAILED } from "./SystemCheats.js";
 import { Said, useSaid } from "./inPlace.js";
 import { PickInPlace } from "./views/account/components/PickInPlace.js";
@@ -187,7 +187,7 @@ const CheatList = ({
 };
 
 /**
- * Pinned's last line: Pin a cheat opens a search of every cheat in place (the pick Settings › Startup's Add cheat uses);
+ * Pinned's last line: Pin a cheat opens a search of every cheat in place;
  * a pick pins it. A pin that can't be saved is said under it, and the next pin that saves takes that away.
  */
 const PinACheat = () => {

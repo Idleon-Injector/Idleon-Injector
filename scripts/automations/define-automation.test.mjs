@@ -247,6 +247,9 @@ test("what one tick does to the same thing is one line, and many alike are one t
     assert.deepEqual(didOf("fixture.log").slice(0, 2), ["Claimed 2 full stacks", "Bought 3 upgrades"]);
     tickOf(() => logDone("Bought", "2_Hour_Lantern", { count: 8 }));
     assert.equal(didOf("fixture.log")[0], "Bought 8x 2 Hour Lantern");
+    // The game writes this name in lower case; the menu's own words ("full stacks") stay as they are.
+    tickOf(() => logDone("Bought", "fishy|discount", { to: 7, many: "upgrades" }));
+    assert.equal(didOf("fixture.log")[0], "Bought Fishy discount to 7");
 });
 
 test("a tick that throws keeps what it had done, says it failed until one works, and its error stays", () => {

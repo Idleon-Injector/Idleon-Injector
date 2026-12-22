@@ -1,7 +1,7 @@
 /**
  * The Cheats area: every cheat that isn't on a system's own page, in the page's own pieces. Its groups are the tabs
  * of one list (`TabbedList`), each row the one a page's cheats panel has (`CheatRow`): the cheat's short name with its
- * command small under it, then its value field and its switch or Run, and its settings in the row it opens. The top
+ * command small under it, then its value field and its switch or Run, and how strong it is in the row it opens. The top
  * bar searches this page like any other. Dangerous comes last, says what it can do, and its
  * commands ask "Click again" before they run.
  */
@@ -54,7 +54,7 @@ export const cheatGroups = (cheats) => {
 };
 
 export const Cheats = () => {
-    // The config holds the cheats' settings: read now, and again each time the area is shown (Settings may have
+    // The config holds how strong the cheats are: read now, and again each time the area is shown (Raw settings may have
     // changed it). Each save reads its own back.
     const { config, loadFailed, load } = useCheatsConfig();
     van.derive(() => {
@@ -112,30 +112,21 @@ export const Cheats = () => {
         const cheats = store.data.cheats;
         if (!n || n === shownFocus || !cheats.length) return;
         shownFocus = n;
-        // A page cheat's row is on its page, not here; its setting still opens in the drawer here, and is shown below.
-        if (!isPageCheat(value)) {
-            // A value command's row has no entry of its own in the list: its values carry its group.
-            const found = cheatOf(cheats, value) ?? entriesOf(cheats, value)[0];
-            activeId.val = found?.category || "general";
-            revealFound(() => {
-                const row = list.querySelector(`[data-cheat="${CSS.escape(value)}"]`);
-                const choice = fill && row?.querySelector(".value-fields__choice");
-                if (choice) {
-                    choice.value = fill;
-                    choice.dispatchEvent(new Event("input"));
-                    return choice;
-                }
-                return row;
-            }, focus && !setting);
-        }
-        if (setting) revealFound(() => document.querySelector(`[data-config-key="${CSS.escape(setting)}"]`), focus);
+        // A value command's row has no entry of its own in the list: its values carry its group.
+        const found = cheatOf(cheats, value) ?? entriesOf(cheats, value)[0];
+        activeId.val = found?.category || "general";
+        // A setting is in its cheat's strength, which opens under the row.
+        if (setting) openId.val = value;
+        revealFound(() => {
+            const row = list.querySelector(`[data-cheat="${CSS.escape(value)}"]`);
+            if (setting) return row?.querySelector(`[data-setting="${CSS.escape(setting)}"]`);
+            const choice = fill && row?.querySelector(".value-fields__choice");
+            if (!choice) return row;
+            choice.value = fill;
+            choice.dispatchEvent(new Event("input"));
+            return choice;
+        }, focus);
     });
-
-    const toggleConfig = () => {
-        store.clearForcedConfigPath();
-        if (store.app.configDrawerOpen) store.closeConfigDrawer();
-        else store.openConfigDrawer();
-    };
 
     return div(
         { id: "cheats-tab", class: "tab-pane", "data-page": "cheats" },
@@ -146,16 +137,6 @@ export const Cheats = () => {
                 AccountTabHeader({
                     title: "Cheats",
                     description: "Cheats not on a page, by kind. On until the injector restarts.",
-                    actions: button(
-                        {
-                            type: "button",
-                            class: () =>
-                                `btn-quiet btn-sm config-drawer-toggle ${store.app.configDrawerOpen ? "active" : ""}`,
-                            "aria-pressed": () => String(Boolean(store.app.configDrawerOpen)),
-                            onclick: toggleConfig,
-                        },
-                        "Config"
-                    ),
                 })
             ),
             // Without the config the settings aren't known: said here, with a way to read it again (a page's panel's way).

@@ -111,7 +111,7 @@ Which kind a button is:
 - **A list's tools** (Max all, Set all, All to) are plain words over the list, with the quiet fill only when pointed at.
 - **The − / + beside a value field** are quiet buttons holding the minus and plus icons, inside the field.
 - **Labels are in normal case,** like "Max all omega". Proper names keep theirs (Auto Play, Pets+).
-- **A quiet toggle that is on** (Watching, Saved, the Config drawer) keeps its hover fill.
+- **A quiet toggle that is on** (Watching, Saved) keeps its hover fill.
 - **"Click again"** (a risky press asking to be sure) lies over the button in the same shape, in the colours its kind has
   on hover, and its wash drains away. A list with tabs asks over the list instead (Lists with tabs, below).
 - Tabs, navigation, on/off switches and tiles aren't action buttons. An on/off state is a switch (see Page layout).
@@ -238,7 +238,8 @@ game's.
 - **The search is one list** (Lumi, 2026-12-22, from the clickable concept): it searches everything from any page, and
   its answers hang under the field, as wide as it is, on the menu's one floating surface, the best first with no groups.
   An answer is its page's picture, a name, and a small muted line that says where it is (a cheat: its command); a cheat
-  has its own switch, field or Run right there, and its name leads to its page. Seven answers, then **Show more**.
+  has its own switch, field or Run right there, and its name leads to its page. A setting leads to where it is set (the cheat, its page,
+  Settings, else Raw settings). Seven answers, then **Show more**.
   Before a word is typed it lists what players look for most. The foot has the ways to ask: Ask on Discord and Open
   Support. The page behind steps back to a fifth of its light. The picked line (pointer or arrow keys) takes a faint fill
   and its arrow; focus stays in the field, so no ring. Enter goes there, or uses the cheat.
@@ -271,7 +272,7 @@ game's.
   are always kept before the controls, and they show while the row is pointed at or has keyboard focus, so nothing
   moves. On a touch screen both wait behind the row's "…".
     - **Autostart** is a drawn box with its word: ticked in lavender, the cheat turns on each time the injector starts. It
-      is the config file's startup list, the one Settings › Startup shows. A cheat that starts by itself but is off now
+      is the config file's startup list. A cheat that starts by itself but is off now
       keeps its Autostart in sight. A cheat with a value starts with the one in its field. A dangerous cheat isn't offered
       it, but one already in the list can be taken out. Beside a page it stands at the end of the command's line, and a
       long command fades out before it. A save that fails says "Couldn't save. Try again." on the row.
@@ -396,8 +397,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   replaces the line when the row is touched, and the number doesn't move. A capped value ("40 / 600")
   centres with its cap as one unit (`NumberInput` sets `--chars`, the shown text's length). A number you can't change
   has no ground.
-- **A cheat's fixed sign** ("÷ 4" on a cheat's setting) is part of its value: the value's size, muted, right against
-  the number, no box.
+- **A cheat's strength reads as words** ("5× faster", "Free"), in the value's own field: see Settings.
 
 ### Tables (decided on Statues, 2026-11-21)
 
@@ -628,7 +628,7 @@ Every cheat that isn't on a system's page, in the same pieces (`views/Cheats.js`
   columns.
 - **A row is the cheats panel's row** (`CheatRow`): the short name, the command small under it, then its field and its
   switch or Run, which end as far from the list's right edge as the names start from its left. Every row is 56 px high.
-  A field stands on the row's own line where it fits, under the name on a phone or beside the Config drawer.
+  A field stands on the row's own line where it fits, under the name on a phone.
 - **A row's arrow is right beside its switch or Run,** as in the cheats panel.
 - **The switch alone says on or off:** no "On" beside it. Screen readers get the switch's state.
 - **A field's hint starts with a capital** ("Amount"), here and in the cheats panels. A field for a number refuses anything
@@ -718,28 +718,22 @@ and Wardrobe and the three Clickers stay sidebar entries.
   a card in front of another for Cards, a gift box for Bundles, a chest with its clasp for Storage, a board with
   two ticks for the Task Board and a torn ticket for the Event Shop.
 
-### Settings on the same pieces (draft, 2026-11-30)
+### Settings, and how strong a cheat is (decided 2026-12-22)
 
-Settings is the Cheats page's sibling (`views/Config.js`): the same top, frame and 60rem list, its rows the shared value
-rows. The old Apply and Save settings bar is gone.
-
+- **Settings is one page** (`views/Config.js`), only for the injector itself: The game, Phone, then what is seldom touched
+  under More, and the way to Raw settings. A group's name stands left, its rows right, with hairlines and no boxes.
+- **How strong a cheat is, is set at the cheat** (`Strength.js`), from the arrow on its name: beside a page it takes the
+  cheats list's place, with Back and the cheat's switch on top; on a phone it takes the page's place; in the Cheats
+  area and on Home it opens under the row. A row with no arrow has nothing to set.
+- **Its values are plain words** ("5× faster", "Free", "Normal"), all in `config/strengthWords.js`: a name of up to four
+  words, and one line only where the name can't say it. A test fails for a setting without words, or a reason to have
+  none. − and +, Free and Reset come up left of the value when the row is pointed at or has focus, in room that is
+  always kept; on a phone once the value is tapped. A value that isn't the injector's own is lavender.
+- **A value that is code** says Boosted, or Custom once somebody wrote it, with a switch. The word opens the code in
+  Advanced › **Raw settings**, the searchable list of every setting as the file has it; code is shown nowhere else.
 - **Each setting saves on its own,** on Enter or on leaving its field, a switch or a pick at once, to config.custom.js
-  and then the running game (`saveConfigPart`), and shows what reads back. A value that can't be saved is refused beside
-  its field ("Not a number", "Above 0"); Escape puts the saved one back.
-- **Its groups are the menu's places,** as tabs in one row: General, World 1 to 7, Automation, then Startup and
-  Injector. Inside a tab a system's settings sit under its name, the name their descriptions give ("Owl", "Lab Chip").
-  The top bar searches every tab, with each tab's count; the page has no search box of its own.
-- **A row is a cheat row's shape:** the setting's plain name (its description cut down, as the cheats panel names it),
-  its key small under it in the code font, then its value. On/off is the switch alone. Reset shows only on a setting
-  that differs from config.js, before the value, and keeps its room otherwise, so the values stand in one column.
-- **A formula on the game's value** is a pick of what it does, Off | × | ÷ | = | At least | At most | Code, and its
-  number. At rest the pick shows only its step ("÷ 4"); "Code" takes the row's own line under its name. Where the row
-  is too narrow to show the pick in place (the drawer, a phone) it always shows, on its own line, as Sigils' tiers do.
-- **Words and lists** sit in a wider field in the code font; a setting with a few known words (the log level, the
-  target) is a step pick.
-- **Startup** lists the cheats that run at each start: a cheat's name with its command under it, its value field when
-  it takes one, and Remove. Add cheat in the tray picks one in place, found by its name or command.
-- **Injector** says once, in amber, that its settings need a restart.
-- **The Config drawer** beside Cheats is the same view with a Close button; a cheat's "Settings in Config" opens it on
-  that cheat's settings only ("Settings of w4 mealspeed", Show all).
-- **Its drawing** is two sliders.
+  and then the running game (`saveConfigPart`), and shows what reads back. A value that can't be saved is refused at its
+  row; Escape puts the saved one back.
+- **"Restart to use this"** stands, in amber, only at a setting that isn't what the injector started with.
+- **An automation's settings are on its page** in the Automation section, in that page's rows.
+- **Settings' drawing** is two sliders, Raw settings' a pair of braces.

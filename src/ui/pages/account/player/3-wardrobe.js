@@ -210,7 +210,7 @@ const WardrobePage = () => {
     };
 
     // The largest golden food stack seen for a character, so a loadout's golden food keeps that size. A larger one
-    // saved meanwhile (another tab, the Config page) stays.
+    // saved meanwhile (another tab, Raw settings) stays.
     const rememberGolden = async (character, quantity) => {
         if (quantity <= (Number(goldenFood[character]) || 0)) return;
         try {

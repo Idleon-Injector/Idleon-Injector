@@ -7,8 +7,8 @@
  *
  * Built from the page's own pieces: the quiet group (`ListPanel` + the section header, like Stamps' "Gem shop"), a row
  * per cheat with its short label first and its command small under it (`RowTitles`), the one on/off switch
- * (`StateSwitch`), and a cheat's settings in the row it opens (`row-opener`, `row-detail`) as the shared value rows
- * (`EditableNumberRow`), an on/off setting with the same switch. A switch runs the cheat the way the Cheats area does
+ * (`StateSwitch`). The arrow on a cheat's name opens how strong it is (Strength.js) in the list's place, the way the
+ * menu on the left opens a world: "‹ Gaming boosts". A switch runs the cheat the way the Cheats area does
  * (`store.executeCheat`), so it is on until the injector restarts; the row's Autostart turns it on at every start. A
  * command (a reset, an unlock) gets a Run button instead, with a field when it takes a value.
  */
@@ -16,20 +16,20 @@
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
-import { fetchConfig, inConfigTurn, saveConfigPart } from "../services/api.js";
+import { fetchConfig, inConfigTurn } from "../services/api.js";
 import { hasPicture } from "../services/pagePictures.js";
-import { parseFunction, generateFunctionString, FUNCTION_TYPES } from "../utils/functionParser.js";
-import { configDescriptions, configSwitches } from "../config/configDescriptions.js";
+import { hasStrength } from "../config/strengthWords.js";
 import { cheatsOfPage } from "../menu/pageCheats.js";
 import { cheatOf, entriesOf } from "../menu/cheatIndex.js";
 import { VALUE_COMMANDS, valuesOf } from "../menu/valueCommands.js";
 import { ValueFields, notANumber, withArticle } from "./ValueFields.js";
-import { settingLabel, whenShown } from "../menu/menuModel.js";
+import { whenShown } from "../menu/menuModel.js";
+import { searchHits } from "../menu/pageSearch.js";
 import { revealFound } from "../utils/index.js";
 import { Icons } from "../assets/icons.js";
 import { AccountRow, RowMore, RowTitles } from "./views/account/components/AccountRow.js";
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
-import { EditableNumberRow } from "./views/account/EditableNumberRow.js";
+import { Strength } from "./Strength.js";
 import { joinClasses } from "./views/account/accountShared.js";
 import { Said, clickAgain, plainReason, replay, useSaid } from "./inPlace.js";
 import { PagePicture } from "./PagePicture.js";
@@ -46,106 +46,6 @@ import {
 } from "../menu/autostart.js";
 
 const { aside, button, div, input, span } = van.tags;
-
-const { MULTIPLY, DIVIDE, FIXED, PASSTHROUGH } = FUNCTION_TYPES;
-const SIGN = { [MULTIPLY]: "×", [DIVIDE]: "÷", [FIXED]: "=" };
-
-const at = (config, path) => path.reduce((node, key) => node?.[key], config.cheatConfig);
-const nest = (path, value) => path.reduceRight((inner, key) => ({ [key]: inner }), value);
-
-/**
- * A cheat's settings, from the setting descriptions: every setting under its command's path ("w3 buildspd" ->
- * cheatConfig.w3.buildspd, "w3 worshipspeed" -> cheatConfig.w3.WorshipSpeed). Each is `{ path, label, on }` for an
- * on/off one (true/false, or `on` in its cheat row: the value the game checks for), `{ path, label, op }` when the
- * panel edits its number (× ÷ =, or a plain number), or counted in `more` for the Config page (lists, words, formulas).
- * ponytail: matched by name, so a setting kept under another name than its command shows only on the Config page.
- */
-const settingsOf = (command, config) => {
-    const words = command.toLowerCase().split(" ");
-    const settings = [];
-    let more = 0;
-    for (const [key, description] of Object.entries(configDescriptions)) {
-        const path = key.split(".").slice(1);
-        if (!words.every((word, i) => path[i]?.toLowerCase() === word)) continue;
-        const value = at(config, path);
-        if (value === undefined) continue;
-        const on = typeof value === "boolean" ? true : configSwitches[key];
-        if (on !== undefined) {
-            settings.push({ path, label: settingLabel(key, description), on });
-            continue;
-        }
-        const parsed = typeof value === "number" ? null : parseFunction(value);
-        const lowerIsBetter = description.includes("lower is better");
-        const op =
-            typeof value === "number"
-                ? "number"
-                : parsed.type === PASSTHROUGH
-                  ? lowerIsBetter
-                      ? DIVIDE
-                      : MULTIPLY
-                  : [MULTIPLY, DIVIDE, FIXED].includes(parsed.type)
-                    ? parsed.type
-                    : null;
-        if (!op) {
-            more++;
-            continue;
-        }
-        settings.push({ path, label: settingLabel(key, description), op });
-    }
-    return { settings, more };
-};
-
-/** A setting's number as the panel shows it: what follows × ÷ =, or the number itself; 1 for "(t) => t". */
-const shownNumber = (value) => (typeof value === "number" ? value : (parseFunction(value).value ?? 1));
-
-/** One setting of a cheat: its number after × ÷ or =, saved to the config file on Enter or on leaving the field. */
-const SettingRow = (setting, valueState) =>
-    EditableNumberRow({
-        valueState,
-        inputMode: "float",
-        normalize: (raw) => {
-            const n = Number(raw);
-            if (!Number.isFinite(n)) return null;
-            if ((setting.op === MULTIPLY || setting.op === DIVIDE) && n <= 0) throw new Error("Above 0");
-            if (n < 0) throw new Error("0 or more");
-            return n;
-        },
-        write: async (next) => {
-            const value = setting.op === "number" ? next : generateFunctionString(setting.op, next);
-            const { config } = await saveConfigPart(() => ({ cheatConfig: nest(setting.path, value) }));
-            return shownNumber(at(config, setting.path));
-        },
-        renderInfo: () => span({ class: "account-row__name" }, setting.label),
-        renderBadge: () => SIGN[setting.op] ?? "",
-        rowClass: "system-cheats__setting",
-    });
-
-/** Whether an on/off setting is on: true, or `(t) => on`; the game's own value (`(t) => t`) is off. */
-const settingIsOn = (setting, value) => {
-    if (setting.on === true) return value === true;
-    const parsed = parseFunction(value);
-    return parsed.type === FIXED && parsed.value === setting.on;
-};
-
-/** An on/off setting: the panel's one switch, saved to the config file on flip and read back. */
-const SettingSwitch = (setting, onState) =>
-    AccountRow({
-        rowClass: "system-cheats__setting",
-        info: span({ class: "account-row__name" }, setting.label),
-        controls: StateSwitch({
-            checked: () => onState.val,
-            words: ["On", ""],
-            name: setting.label,
-            ownStatus: true,
-            onFlip: async (next) => {
-                const value =
-                    setting.on === true ? next : generateFunctionString(next ? FIXED : PASSTHROUGH, setting.on);
-                const { config } = await saveConfigPart(() => ({ cheatConfig: nest(setting.path, value) }));
-                onState.val = settingIsOn(setting, at(config, setting.path));
-                return onState.val === next ? { ok: true } : { ok: false, error: new Error("Not saved") };
-            },
-        }),
-    });
 
 /** "toggle" for an on/off cheat, "run" for a command, "" until the cheat list has loaded. */
 const kindOf = (command) => {
@@ -264,7 +164,8 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
 
 /**
  * A cheat: its label and its command, then what it takes: a switch for an on/off cheat, a Run button
- * for a command, and a field first when it takes a value. A cheat with settings opens them under it from its name.
+ * for a command, and a field first when it takes a value. A cheat with a strength opens it from its name: under the row
+ * in a list, or, beside a page (`drill`), in the list's place, so no other row moves.
  * What a press did, or why it couldn't, is said under the command. Before the controls come its Autostart and its pin,
  * on a touch screen behind the row's "…". Shared with the Cheats area (views/Cheats.js), where a `dangerous` cheat's Run
  * asks "Click again" first, and with Home's lists: On leaves out the pin (`pin`), Pinned hears its press (`onPin`), and
@@ -275,12 +176,11 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
  */
 export const CheatRow = (
     cheat,
-    { openId, config, pin = true, onPin = null, rowClass = () => "", art = null, answer = null }
+    { openId, config, pin = true, onPin = null, rowClass = () => "", art = null, drill = false, answer = null }
 ) => {
     const { said, say, clear } = useSaid();
     const isOpen = () => openId.val === cheat.cheat;
-    // Made again when the row learns it has settings (it then opens them), so the words never move between parents.
-    const titles = () => div({ class: "system-cheats__titles" }, RowTitles({ bonus: cheat.label, name: cheat.cheat }));
+    const titles = div({ class: "system-cheats__titles" }, RowTitles({ bonus: cheat.label, name: cheat.cheat }));
     const leads = () =>
         div(
             { class: () => `system-cheats__titles${said.val ? " is-said" : ""}` },
@@ -364,25 +264,9 @@ export const CheatRow = (
             },
         });
 
-    // The settings this cheat has, once the config is read; a row with none has no opener.
-    const found = () => (config.val ? settingsOf(cheat.cheat, config.val) : { settings: [], more: 0 });
-    // A state, so a new read of the config redraws the opener only when the row gains or loses settings.
-    const hasDetail = van.derive(() => found().settings.length > 0 || found().more > 0);
-    const values = new Map();
-    const valueOf = (setting) => {
-        const key = setting.path.join(".");
-        if (!values.has(key)) values.set(key, van.state(""));
-        const state = values.get(key);
-        const stored = at(config.rawVal, setting.path);
-        state.val = "on" in setting ? settingIsOn(setting, stored) : String(shownNumber(stored));
-        return state;
-    };
-    // The settings rows are made again only when which settings there are changes (#321): a new read of the config puts
-    // its numbers in the rows' states, so a focused field keeps its focus and its save state.
-    const shape = van.derive(() =>
-        JSON.stringify([found().settings.map(({ path, on, op }) => [path, on, op]), found().more])
-    );
-    van.derive(() => found().settings.forEach(valueOf));
+    // Whether its strength can be set: a row with none has no arrow.
+    const opens = hasStrength(cheat.cheat);
+    const ready = van.derive(() => Boolean(config.val));
 
     const line = Said({ said, className: "system-cheats__said" });
     line.setAttribute("data-command", cheat.cheat); // it stands beside the command where there is room (system-cheats.css)
@@ -405,18 +289,17 @@ export const CheatRow = (
         info: answer
             ? leads()
             : [
-                  () =>
-                      hasDetail.val
-                          ? button(
-                                {
-                                    type: "button",
-                                    class: "row-opener",
-                                    "aria-expanded": () => String(isOpen()),
-                                    onclick: () => (openId.val = isOpen() ? null : cheat.cheat),
-                                },
-                                titles()
-                            )
-                          : titles(),
+                  opens
+                      ? button(
+                            {
+                                type: "button",
+                                class: "row-opener",
+                                "aria-expanded": () => String(isOpen()),
+                                onclick: () => (openId.val = isOpen() ? null : cheat.cheat),
+                            },
+                            titles
+                        )
+                      : titles,
                   line,
                   AutostartButton(cheat, { said, say, clear, asked: command, refuse }),
               ],
@@ -444,38 +327,19 @@ export const CheatRow = (
     if (art !== null) row.insertBefore(span({ class: "row-art" }, hasPicture(art) ? PagePicture(art, 44) : null), info);
     if (pin) row.insertBefore(PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin), controls);
     if (buttons) row.append(buttons.button);
-    row.append(
-        div({ class: "row-detail", hidden: () => !isOpen() }, () => {
-            void shape.val;
-            const { settings, more } = config.rawVal
-                ? settingsOf(cheat.cheat, config.rawVal)
-                : { settings: [], more: 0 };
-            return div(
-                // Each carries its key, so a setting the menu search picked is found in its row.
-                ...settings.map((setting) => {
-                    const settingRow = ("on" in setting ? SettingSwitch : SettingRow)(setting, valueOf(setting));
-                    settingRow.setAttribute("data-setting", `cheatConfig.${setting.path.join(".")}`);
-                    return settingRow;
-                }),
-                more
-                    ? button(
-                          {
-                              type: "button",
-                              class: "system-cheats__more",
-                              onclick: () => store.navigateToCheatConfig(cheat.cheat),
-                          },
-                          settings.length ? "More settings in Config" : "Settings in Config",
-                          Icons.Arrow()
-                      )
-                    : null
-            );
-        })
-    );
+    if (opens && !drill && !answer)
+        row.append(
+            div({ class: "row-detail", hidden: () => !isOpen() }, () =>
+                isOpen() && ready.val ? Strength({ command: cheat.cheat, config }) : div()
+            )
+        );
     return row;
 };
 
 /** The cheats column beside a page: the gap before it and its narrowest and widest width, in px. */
 export const SIDE = { gap: 48, min: 280, max: 330 };
+/** A cheat's strength takes that column on to the window's edge (`edge` from it), up to `max`; under `narrow` its rows save room. */
+const DEEP = { edge: 14, max: 540, narrow: 430 };
 
 // The newest search hit a panel showed, so a panel made later for another tab doesn't show it again.
 let shownFocus = 0;
@@ -516,12 +380,19 @@ export const SystemCheats = (page, content) => {
     const side = van.state(false);
     const open = van.state(false);
     const openId = van.state(null);
-    // The config: the settings' numbers, read again each time the page is shown (the Config page may have changed
-    // them). Each save reads its own back.
+    const narrow = van.state(false);
+    // The config: how strong the cheats are, read again each time the page is shown (Raw settings may have changed it).
+    // Each save reads its own back.
     const { config, loadFailed, load } = useCheatsConfig();
     load();
     whenShown(page.id, load);
 
+    const LoadFailed = () =>
+        div(
+            { class: "system-cheats__failed", hidden: () => !loadFailed.val, role: "status" },
+            span("Couldn't read the settings."),
+            button({ type: "button", class: "btn-quiet btn-sm", onclick: load }, "Try again")
+        );
     const onCount = () => cheats.filter((cheat) => store.isCheatOn(cheat.cheat)).length;
     const headWords = () => [
         span({ class: "account-section__title" }, "Cheats"),
@@ -530,20 +401,76 @@ export const SystemCheats = (page, content) => {
     ];
     const rows = div(
         { class: "tabbed-list__body system-cheats__rows", hidden: () => !side.val && !open.val },
-        // Without the config the settings aren't known: said here, with a way to read it again.
-        div(
-            { class: "system-cheats__failed", hidden: () => !loadFailed.val, role: "status" },
-            span("Couldn't read the settings."),
-            button({ type: "button", class: "btn-quiet btn-sm", onclick: load }, "Try again")
-        ),
-        ...cheats.map((cheat) => CheatRow(cheat, { openId, config }))
+        // Without the config no strength can be shown: said here, with a way to read it again.
+        LoadFailed(),
+        ...cheats.map((cheat) => CheatRow(cheat, { openId, config, drill: true }))
     );
+
+    // A cheat's strength in the list's place, with its switch by its name. Back, or Escape, returns to its row.
+    const ready = van.derive(() => Boolean(config.val));
+    const back = () => {
+        const was = openId.val;
+        openId.val = null;
+        // Once the list shows again.
+        setTimeout(() =>
+            rows.querySelector(`[data-cheat="${CSS.escape(was)}"] .row-opener`)?.focus({ preventScroll: true })
+        );
+    };
+    const pane = div({ class: "strength-pane", hidden: () => !openId.val }, () => {
+        const cheat = cheats.find((row) => row.cheat === openId.val);
+        if (!cheat) return div();
+        return div(
+            { class: "strength-pane__in" },
+            div(
+                { class: "strength-pane__head" },
+                button(
+                    {
+                        type: "button",
+                        class: "strength-pane__back",
+                        "aria-label": `${cheat.label}, back to the cheats`,
+                        onclick: back,
+                    },
+                    Icons.Chevron({ dir: "left" }),
+                    span(cheat.label)
+                ),
+                // One that takes a value is switched in its row, beside its field.
+                kindOf(cheat.cheat) === "toggle" && !cheat.hint
+                    ? StateSwitch({
+                          checked: () => store.isCheatOn(cheat.cheat),
+                          words: ["", ""],
+                          name: cheat.label,
+                          ownStatus: true,
+                          onFlip: async (next) => {
+                              const { ok, message } = await store.executeCheat(cheat.cheat, next);
+                              if (!ok) throw new Error(plainReason(message));
+                              return { ok };
+                          },
+                      })
+                    : null
+            ),
+            div({ class: "strength-pane__body" }, LoadFailed(), () =>
+                ready.val ? Strength({ command: cheat.cheat, config }) : div()
+            )
+        );
+    });
+    // Opened from its name, which is gone now: the keyboard goes on from Back.
+    van.derive(() => {
+        if (!openId.val) return;
+        setTimeout(() => {
+            if ([document.body, null].includes(document.activeElement) || panel.contains(document.activeElement))
+                pane.querySelector(".strength-pane__back")?.focus({ preventScroll: true });
+        });
+    });
     const panel = aside(
         {
-            class: () => `system-cheats ${side.val ? "is-side" : "is-folded"}${open.val ? " is-open" : ""}`,
+            class: () =>
+                `system-cheats ${side.val ? "is-side" : "is-folded"}${open.val ? " is-open" : ""}${openId.val ? " is-deep" : ""}${narrow.val ? " is-narrow" : ""}`,
             "aria-label": `${page.tab ?? page.system} cheats`,
             onkeydown: (e) => {
-                if (e.key !== "Escape" || side.val || !open.val) return;
+                if (e.key !== "Escape") return;
+                // In a field Escape takes back what was typed.
+                if (openId.val) return e.target.matches("input[type=text]") ? undefined : back();
+                if (side.val || !open.val) return;
                 open.val = false;
                 panel.querySelector(".system-cheats__toggle")?.focus();
             },
@@ -564,7 +491,8 @@ export const SystemCheats = (page, content) => {
                           ...headWords()
                       ),
             rows
-        )
+        ),
+        pane
     );
 
     // A search hit that came before the panel was in the page; place() shows it once the panel is.
@@ -575,7 +503,6 @@ export const SystemCheats = (page, content) => {
         const hit = cheats.find((row) => row.cheat === cheat);
         // Every tab lists the system's cheats; only the hit's own tab shows it (search opens that tab), and only the page
         // the search opened, not another page of the system still kept hidden (#321).
-        // A page cheat's setting opens in the Cheats area's drawer, not on its page.
         const elsewhere =
             store.app.activeTab !== VIEWS.PAGES.id || (store.app.menuPage && store.app.menuPage !== page.id);
         if (!n || n === shownFocus || !hit || (hit.tab && hit.tab !== page.tab) || elsewhere) return;
@@ -586,16 +513,12 @@ export const SystemCheats = (page, content) => {
             if (!panel.isConnected) return (showWhenPlaced = show);
             open.val = true;
             const row = rows.querySelector(`[data-cheat="${CSS.escape(cheat)}"]`);
-            // A setting the search found opens its cheat's row and shows it there; one the panel doesn't list (Config
-            // only) shows the opened row with its "Settings in Config".
+            // A setting the search found opens its cheat's strength and shows it there.
             if (setting) {
                 openId.val = cheat;
-                revealFound(
-                    () => row?.querySelector(`[data-setting="${CSS.escape(setting)}"]`) ?? (config.rawVal ? row : null),
-                    focus
-                );
-                return;
+                return revealFound(() => pane.querySelector(`[data-setting="${CSS.escape(setting)}"]`), focus);
             }
+            openId.val = null;
             // A value the search found ("Copper Ore"): it waits in the row's field, to run.
             const choice = fill && row?.querySelector(".value-fields__choice");
             if (choice) {
@@ -623,25 +546,38 @@ export const SystemCheats = (page, content) => {
     // under the search, and stands still while the list scrolls.
     // Placed again when the window or the page's width changes.
     const watcher = new ResizeObserver(() => place());
+    // Open where the cheats fold, it stands in the page's place: the page behind it isn't seen, pressed or tabbed into.
+    van.derive(() => content.toggleAttribute("data-behind-cheat", !side.val && Boolean(openId.val)));
+    // A search of the page shows the page. A world's first page opens without naming it (menuPage is "").
+    van.derive(() => {
+        const elsewhere = store.app.menuPage && store.app.menuPage !== page.id;
+        if (searchHits.val && openId.rawVal && !side.rawVal && !elsewhere) openId.val = null;
+    });
     const place = () => {
-        const pane = content.parentElement;
+        const box = content.parentElement;
         const header = content.querySelector(".account-tab-header");
-        if (!pane || !header || !pane.clientWidth) return false;
-        watcher.observe(pane);
+        if (!box || !header || !box.clientWidth) return false;
+        watcher.observe(box);
         watcher.observe(header);
         // The column stands at the same place on every page, a narrower page's too (PageFrame).
-        const listEnd = pane.closest(".pages-frame")?.style.getPropertyValue("--list-end");
+        const listEnd = box.closest(".pages-frame")?.style.getPropertyValue("--list-end");
         const taken = Math.max(header.offsetWidth, parseFloat(listEnd) || 0);
-        const room = pane.clientWidth - taken - SIDE.gap;
+        const room = box.clientWidth - taken - SIDE.gap;
         side.val = room >= SIDE.min;
         if (side.val) {
-            if (panel.parentElement !== pane) pane.append(panel);
+            if (panel.parentElement !== box) box.append(panel);
             const top = document.querySelector(".menu-top__row")?.getBoundingClientRect().bottom ?? 0;
-            const left = pane.getBoundingClientRect().left + taken + SIDE.gap;
+            const left = box.getBoundingClientRect().left + taken + SIDE.gap;
             panel.style.setProperty("--cheats-left", `${left}px`);
             panel.style.setProperty("--cheats-top", `${top}px`);
             panel.style.setProperty("--cheats-width", `${Math.min(room, SIDE.max)}px`);
-        } else if (panel.previousElementSibling !== header) header.after(panel);
+            const deepWidth = Math.min(window.innerWidth - left - DEEP.edge, DEEP.max);
+            panel.style.setProperty("--deep-width", `${deepWidth}px`);
+            narrow.val = deepWidth < DEEP.narrow;
+        } else {
+            narrow.val = box.clientWidth < DEEP.narrow + 2 * DEEP.edge;
+            if (panel.previousElementSibling !== header) header.after(panel);
+        }
         if (showWhenPlaced && panel.isConnected) {
             const show = showWhenPlaced;
             showWhenPlaced = null;

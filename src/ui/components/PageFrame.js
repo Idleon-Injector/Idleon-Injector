@@ -29,7 +29,7 @@ const LIST = 48;
 const TABLE = 60;
 const TWO_COLUMNS = { min: 68, max: 76 };
 // Lists at a table page's width: their rows are plain, so a wide window gives them two columns as well.
-const LIST_VIEWS = [VIEWS.CHEATS.id, VIEWS.CONFIG.id, VIEWS.ACCOUNT_OPTIONS.id];
+const LIST_VIEWS = [VIEWS.CHEATS.id, VIEWS.ACCOUNT_OPTIONS.id];
 // Views that take the whole window beside the sidebar.
 const FULL_VIEWS = [VIEWS.SEARCH.id, VIEWS.DEVTOOLS.id];
 
@@ -39,7 +39,7 @@ export const titleOnBar = van.state(false);
 const shown = (node) => node.getClientRects().length > 0;
 // A notice with nothing to say stands there empty.
 const says = (node) => shown(node) && node.textContent.trim() !== "";
-const openView = () => document.querySelector("#tab-content > .tab-pane.active:not(.drawer-open)");
+const openView = () => document.querySelector("#tab-content > .tab-pane.active");
 
 /** Works the frame out again; set once the bar is made. */
 let relayout = () => {};
@@ -145,14 +145,12 @@ export const PageBar = ({ bar, panel }, close) => {
     const place = (viewport, view, page) => {
         const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         const pad = parseFloat(getComputedStyle(viewport).getPropertyValue("--page-pad")) || 0;
-        // The Config drawer takes the Cheats area's right side.
-        const drawer = view.id === VIEWS.CHEATS.id && store.app.configDrawerOpen;
-        const room = viewport.clientWidth - pad - (drawer ? parseFloat(getComputedStyle(view).paddingRight) : pad);
+        const room = viewport.clientWidth - 2 * pad;
         const own = FULL_VIEWS.includes(view.id) ? null : ownWidth(page);
         const beside = (width) => (room - width - SIDE.gap - SIDE.max) / 2;
         // Where a list page ends with its cheats beside it. The Cheats area has none, so its columns take that room.
         const listRoom = room - SIDE.gap - SIDE.max;
-        const beyond = view.id === VIEWS.CHEATS.id && !drawer ? room : listRoom;
+        const beyond = view.id === VIEWS.CHEATS.id ? room : listRoom;
         const twoColumns = Math.min(TWO_COLUMNS.max * rem, beyond);
         const wide = twoColumns >= TWO_COLUMNS.min * rem;
         const isList = (own === LIST && view.id === VIEWS.PAGES.id) || LIST_VIEWS.includes(view.id);
@@ -162,12 +160,14 @@ export const PageBar = ({ bar, panel }, close) => {
             width = isList ? twoColumns : own * rem;
             // Every page starts at the same place, whatever its width.
             inset = Math.max(0, beside(TWO_COLUMNS.max * rem));
-        } else if (own && !drawer && room >= LIST * rem + SIDE.gap + SIDE.min) {
+        } else if (own && room >= LIST * rem + SIDE.gap + SIDE.min) {
             inset = Math.max(0, beside(LIST * rem));
             width = Math.min(own * rem, room);
             if (page.hasAttribute("data-cheats"))
                 width = Math.max(LIST * rem, Math.min(width, room - inset - SIDE.gap - SIDE.max));
         } else if (own) width = Math.min(room, TABLE * rem);
+        // Raw settings keeps its editor beside its list, so it takes what the window has.
+        if (view.id === VIEWS.RAW.id) width = Math.min(room - inset, own * rem);
         // Where a list page's list ends, and with the cheats beside it the bar: the same on every page.
         const listsAreWide = listRoom >= TWO_COLUMNS.min * rem;
         const listEnd = Math.min(
@@ -178,12 +178,12 @@ export const PageBar = ({ bar, panel }, close) => {
         );
         const column = Math.min(room, listEnd + SIDE.gap + SIDE.max);
         // A page that takes the whole room starts further left than a list page: its bar is that much longer.
-        const listInset = drawer ? inset : Math.max(0, beside((listsAreWide ? TWO_COLUMNS.max : LIST) * rem));
+        const listInset = Math.max(0, beside((listsAreWide ? TWO_COLUMNS.max : LIST) * rem));
         const barWidth = listInset + column - inset;
         // Home's second list ends with the search over it.
         if (view.id === VIEWS.HOME.id && window.innerWidth >= 1440) width = Math.max(width, barWidth);
         // It starts before the list's end, so it is wide enough where no cheats stand beside the page.
-        const over = window.innerWidth >= 1720 ? 440 : window.innerWidth >= 1200 ? 276 : 226;
+        const over = window.innerWidth >= 1740 ? 440 : window.innerWidth >= 1200 ? 276 : 226;
         searchWidth = column - listEnd + over;
         viewport.style.setProperty("--list-end", `${listEnd}px`);
         viewport.style.setProperty("--bar-width", `${barWidth}px`);
@@ -330,7 +330,6 @@ export const PageBar = ({ bar, panel }, close) => {
         store.app.activeTab;
         store.app.menuPage;
         store.app.menuWorld;
-        store.app.configDrawerOpen;
         searchHits.val;
         soon();
     });
@@ -414,7 +413,7 @@ const scrollFromAnywhere = () => {
         (e) => {
             if (!desktop() || e.ctrlKey || e.shiftKey || !e.deltaY) return;
             const viewport = e.target.closest?.(".viewport");
-            if (!viewport || e.target.closest(".answers, .drawer-open")) return;
+            if (!viewport || e.target.closest(".answers")) return;
             const by = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1);
             // A box under the pointer that can still move that way (the cheats' own rows) takes it.
             for (let node = e.target; node !== viewport; node = node.parentElement) {
@@ -429,7 +428,7 @@ const scrollFromAnywhere = () => {
     document.addEventListener("keydown", (e) => {
         const to = KEYS[e.key];
         if (!to || !desktop() || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-        if (e.target.closest?.(FIELD) || e.target.closest?.(".drawer-open")) return;
+        if (e.target.closest?.(FIELD)) return;
         const box = pageScroll();
         if (!box) return;
         e.preventDefault();

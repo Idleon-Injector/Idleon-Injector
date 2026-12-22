@@ -9,6 +9,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage, whenShown } from "../../../menu/menuModel.js";
 import { fetchConfig } from "../../../services/api.js";
+import { AutomationPicture } from "../../../components/PagePicture.js";
 import { Said, announce, useSaid } from "../../../components/inPlace.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -56,7 +57,9 @@ const OverviewPage = () => {
         }));
         read.val = true;
         reconcile(automations.map(({ cheat }) => cheat).join("|"), () =>
-            automations.map(({ cheat }) => AutomationRow({ entry: entries.get(cheat), onSwitched: load }))
+            automations.map(({ cheat }) =>
+                AutomationRow({ entry: entries.get(cheat), onSwitched: load, art: AutomationPicture(cheat) })
+            )
         );
         error.val = null; // this read, the newest to run, worked: an older one's failure goes
     };
