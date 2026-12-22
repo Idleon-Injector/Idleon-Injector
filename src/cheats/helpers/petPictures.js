@@ -98,6 +98,20 @@ export function getMonsterPicture(key, idle = false) {
     return monsterPicture(() => monsterSprite(String(key)), idle);
 }
 
+/**
+ * A monster standing still, as a place on its frame 0 (cut as getMonsterPicture cuts it), for a strip of several
+ * (getGamePictures). Null for a key without a picture, or while the game hasn't loaded its monsters yet.
+ *
+ * @param {string} key - a key of MonsterDefinitionsGET
+ * @returns {{ source: HTMLCanvasElement, x: number, y: number, width: number, height: number } | null}
+ */
+export function getMonsterStill(key) {
+    const sprite = monsterSprite(key);
+    if (!sprite) return null;
+    const { left, top, right, bottom } = sprite.bounds;
+    return { source: sprite.canvases[0], x: left, y: top, width: right - left, height: bottom - top };
+}
+
 function monsterPicture(spriteOf, idle) {
     try {
         const pet = spriteOf();
