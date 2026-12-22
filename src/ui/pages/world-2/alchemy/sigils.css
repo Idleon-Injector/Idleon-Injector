@@ -37,6 +37,29 @@
     filter: hue-rotate(260deg);
 }
 
+/* One column: beside a name and its picture, six tiers need a row this wide. */
+.sigils-tab {
+    --page-measure: 64rem;
+}
+
+/* A row's place for its tier is the widest word's (Unlocked). Pointed at, the six open to the left from there, over the
+   end of a long name where the row is short, so the name never wraps again and no row grows under the pointer. */
+@media (min-width: 1024px) {
+    .viewport .sigils-tab .tabbed-list__body .account-row {
+        grid-template-columns: minmax(0, 1fr) 6.5rem;
+    }
+
+    .viewport .sigils-tab .tabbed-list__body .account-row__controls {
+        position: relative;
+        min-width: 0;
+    }
+
+    .viewport .sigils-tab .tabbed-list__body .account-row:hover .sigil-tiers,
+    .viewport .sigils-tab .tabbed-list__body .account-row:focus-within .sigil-tiers {
+        background: linear-gradient(var(--c-panel-dim), var(--c-panel-dim)), var(--c-panel-solid-row);
+    }
+}
+
 /* Six tiers in one shape: each step as wide as its word. */
 .viewport .sigil-tiers .step-picker__step {
     flex: 1 1 auto;
@@ -44,11 +67,11 @@
 }
 
 /*
- * On a phone and in the narrow overlay the six tiers fold into one shape of two lines, three to a line: each row's
- * picker and the list's tier tool (without its "Tier for all" label) alike. A row's fold always shows, with a mouse
- * too, so nothing under the pointer grows and moves the rows below.
+ * On a phone, in the narrow overlay and up to 1023px the six tiers fold into one shape of two lines, three to a line:
+ * each row's picker and the list's tier tool (without its "Tier for all" label) alike. A row's fold always shows, with a
+ * mouse too, so nothing under the pointer grows and moves the rows below.
  */
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
     .viewport .sigils-tab .account-row {
         position: relative;
         grid-template-columns: minmax(0, 1fr);
