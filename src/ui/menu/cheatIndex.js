@@ -12,13 +12,11 @@ const indexes = new WeakMap();
 const indexOf = (cheats) => {
     let index = indexes.get(cheats);
     if (index) return index;
-    index = { byCommand: new Map(), byFirstWord: new Map(), byValueCommand: new Map() };
+    index = { byCommand: new Map(), byValueCommand: new Map() };
     const add = (map, key, cheat) => (map.get(key) ?? map.set(key, []).get(key)).push(cheat);
     const rows = new Set();
     for (const cheat of cheats) {
         if (!index.byCommand.has(cheat.value)) index.byCommand.set(cheat.value, cheat);
-        const space = cheat.value.indexOf(" ");
-        if (space >= 0) add(index.byFirstWord, cheat.value.slice(0, space), cheat);
         const valueCommand = valueCommandOf(cheat.value);
         if (valueCommand) add(index.byValueCommand, valueCommand, cheat);
         rows.add(valueCommand || cheat.value);
@@ -30,9 +28,6 @@ const indexOf = (cheats) => {
 
 /** The cheat whose command is `command` ("w4 chips"), or undefined. */
 export const cheatOf = (cheats, command) => indexOf(cheats).byCommand.get(command);
-
-/** The cheats whose command is `word` and more ("class" -> "class mage", "class archer"), in the list's order. */
-export const familyOf = (cheats, word) => indexOf(cheats).byFirstWord.get(word) ?? [];
 
 /** A value command's entries in the list ("spawn" -> "spawn rift2", ...), in the list's order. */
 export const entriesOf = (cheats, command) => indexOf(cheats).byValueCommand.get(command) ?? [];

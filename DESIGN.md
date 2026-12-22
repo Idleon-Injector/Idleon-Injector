@@ -235,12 +235,16 @@ game's.
   cauldron's Pay 2 Win upgrades; Liquids holds the four liquids and their Pay 2 Win upgrades with the Draconic count;
   Vials and player holds the Pay 2 Win upgrades that belong to no cauldron. Each tab's tray has Max all; Liquids
   also has Set all for the liquids' amounts.
-- **Search results** drop over the page like the character picker's names (the panel, the menu's
-  shadow), in quiet groups, pages first: Pages, then Cheats, Settings and Commands in the order their best result
-  ranked. Each result is a name with a small muted line under it: a cheat by its command and what it
-  does, a setting by what it does with its cheat and key under it. Each group's name sits on a band like a table's
-  head. The picked row (pointer or arrow keys) takes the sidebar's where-you-are fill and its faint edge; focus stays in
-  the field, so no ring.
+- **The search is one list** (Lumi, 2026-12-22, from the clickable concept): it searches everything from any page, and
+  its answers hang under the field, as wide as it is, on the menu's one floating surface, the best first with no groups.
+  An answer is its page's picture, a name, and a small muted line that says where it is (a cheat: its command); a cheat
+  has its own switch, field or Run right there, and its name leads to its page. Seven answers, then **Show more**.
+  Before a word is typed it lists what players look for most. The foot has the ways to ask: Ask on Discord and Open
+  Support. The page behind steps back to a fifth of its light. The picked line (pointer or arrow keys) takes a faint fill
+  and its arrow; focus stays in the field, so no ring. Enter goes there, or uses the cheat.
+- **The search finds single lines too** (a stamp, a vial, a vault upgrade) by name and by what they give, "Drop Rate %"
+  with "Vials · Shipinabottle" under it. A page gives its own lines (`lines` in `definePage`), read from the game once
+  after the start; the answer opens the page on the line's tab and shows the line.
 - **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the pig), as a system's pages do
   (`groups` in `menuModel.js`). Search and page titles know each by its own name.
 - **Where you are in the sidebar** is a faint fill and white words.
@@ -284,8 +288,10 @@ game's.
 From 1024 px up the page stands still and its list holds the window (`PageFrame.js`, `styles/frame.css`). It works on the
 open page by itself, so no page has code for it. Under 1024 px nothing of it applies.
 
-- **One bar over every view:** the system's picture, the title, its total and its Automation link, the search, then the
-  page's buttons, on one line. Beside the title the search only says "Search". The description is one quiet line under it. A total too long for the bar goes down to that line.
+- **One bar over every view:** the system's picture, the title, its total and its Automation link, the page's
+  buttons, then the search, on one line. The search ends at the page's right edge, over the cheats beside it, and stands
+  in the same place on every page: it never moves or changes size while it is used. The description is one quiet line
+  under the bar. A total too long for the bar goes down to that line; a title and buttons still too long stand smaller.
 - **The list runs to the window's foot** and is the one thing that scrolls. The wheel moves it from anywhere on the page;
   Page Up, Page Down, Home and End do too, outside a field.
 - **A panel over the list** (an automation's Settings, a Gem shop) is one box with it and scrolls away with it; the
@@ -428,12 +434,10 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **Every list of picks has All to** (Lumi, 2026-11-23): a list where each line has its own pick gets the same "All
   to" in its tray, so switching every line is one press, never one row at a time: Alchemy Automation's "All to
   Materials | Particles", the palette's "All to None | ★ | ★★". Statues' and Sigils' "Tier for all" are this tool.
-- **Every page's search is the top bar,** with no code on the page (`src/ui/menu/pageSearch.js`). On any page with
-  shared rows (`.account-row`) the box says "Search <page> and the menu" (only "Search" on the desktop bar), and typing hides the rows whose name or bonus
-  doesn't match, with nothing over them. One slim line under the box (inside its right end on a phone and on the desktop bar) says "4 more
-  in the menu · Show" while the box has focus and the menu has more than the page; Show or Down opens the whole list,
-  "On this page" first, and Esc folds it back. A page without rows shows the list as the player types. Another page
-  starts fresh. A section left with no match hides with its heading; each tab shows how many of its rows match, as a
+- **This page only,** a small checkbox in the field's end while the search is used, on a page with shared rows
+  (`.account-row`), with no code on the page (`src/ui/menu/pageSearch.js`): the box says "Search <page>", and typing
+  hides the rows whose name or bonus doesn't match, with nothing over them. The cross, Escape or another page starts
+  fresh. A section left with no match hides with its heading; each tab shows how many of its rows match, as a
   small muted number after its name; a list with none says "Nothing here matches". A page adds no search box of its
   own. A column head row carries `account-row--head` so it stays.
 - **A page's filters** sit on the line under the title. A filter that hides odd rows starts off, and says what it shows:

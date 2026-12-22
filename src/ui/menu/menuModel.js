@@ -5,8 +5,7 @@
  * The server lists that folder (GET /api/pages); the menu imports every module and builds itself from them.
  */
 
-import { OLD_NAMES, isPageCheat, pageRowOf } from "./pageCheats.js";
-import { cheatOf, familyOf } from "./cheatIndex.js";
+import { OLD_NAMES, isPageCheat, pageOfCheat, pageRowOf } from "./pageCheats.js";
 import { VALUE_COMMANDS, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
 import { CHEAT_NAMES } from "./cheatNames.js";
 import { PAGE_PARTS } from "./pageParts.js";
@@ -525,12 +524,12 @@ const categoryName = (category) =>
  *
  * - A Cheat is a command that runs as it is ("godlike reach", "w1 stampcost"): picking it shows its row.
  * - A Command needs or takes words the player types (needsParam), or is a suggestion for a command the list
- *   hides ("drop Timecandy1": no bare "drop" row): picking it fills the search box to run from there.
- *   An item-style one is labelled by its name ("drop · 24 Hr Time Candy"), the command on its second line.
+ *   hides ("drop Timecandy1": no bare "drop" row). An item-style one is labelled by its name ("drop · 24 Hr Time Candy").
+ * - One a page runs itself (Storage's "bags on") has no row: its target is that page.
  * - A Setting belongs to the longest command its path starts with, the one whose gear shows it; settings no
  *   command owns (unban, ingameUI, ...) live on the Settings page and stay out. It goes by the name its cheat's panel
  *   gives it ("Fill speed of all three waters"), and is also found by its key; `note` says what it's about, whose
- *   setting it is and where that cheat sits, in words, never a config path (`noteHere` on the cheat's own page).
+ *   setting it is and where that cheat sits, in words, never a config path.
  */
 export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
     const values = new Set(cheats.map((cheat) => cheat.value));
@@ -544,6 +543,16 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         const own = system.pages.filter((p) => p.system === systemName);
         const page = own.find((p) => p.tab === row.tab) ?? own[0];
         return { world, page, place: `${world.label} › ${pageTitle(page, system)}` };
+    };
+    // The page that runs `value` itself.
+    const pageRun = (value) => {
+        if (!isPageCheat(value)) return null;
+        for (const world of tree ?? [])
+            for (const { pages } of world.systems) {
+                const page = pages.find(({ system }) => system === pageOfCheat(value));
+                if (page) return { world: world.id, page: page.id };
+            }
+        return null;
     };
     // Equal matches list by command, in the game's order: "candy" gives every candy to drop, then to nomore.
     const groups = new Map();
@@ -598,8 +607,12 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 target: { world: onPage.world.id, page: onPage.page.id, cheat: value },
             };
         }
-        // A cheat a page runs itself (an automation, a bundle) has no row anywhere: it runs from the command box.
-        if (!cheat.needsParam && !hiddenBase && !(tree && isPageCheat(value))) {
+        // A cheat a page runs itself (an automation, Storage's bags) has no row anywhere: its page is the place.
+        const runBy = onPage
+            ? { world: onPage.world.id, page: onPage.page.id, cheat: pageRowOf(value).cheat }
+            : pageRun(value);
+        const target = runBy ?? { view: "CHEATS", cheat: value };
+        if (!cheat.needsParam && !hiddenBase && !runBy) {
             return {
                 kind: "Cheat",
                 group: groups.get(base),
@@ -607,7 +620,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 where: `Cheat · ${place}`,
                 command: value,
                 description: message,
-                target: { view: "CHEATS", cheat: value },
+                target,
             };
         }
         const named = hiddenBase && message !== "";
@@ -619,7 +632,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             where: named ? `Command · ${value}` : `Command · ${place}`,
             command: value,
             description: named ? "" : message,
-            target: { command: value, message, needsParam: cheat.needsParam === true },
+            target,
         };
     };
     // `name` is what the menu calls the cheat ("Never lose HP"), beside the command it runs.
@@ -661,39 +674,12 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             words: [path[path.length - 1]],
             where: `Setting · ${owner}`,
             note: [about, `${ownerName} setting`, where].filter(Boolean).join(" · "),
-            noteHere: [about, `${ownerName} setting`, "Cheats"].filter(Boolean).join(" · "),
             command: "",
             description,
             target: { view: "CHEATS", cheat: owner, setting: key },
         });
     }
     return out;
-};
-
-/**
- * Whether running `text` from the command box needs a second Enter: the longest listed command it starts with
- * is dangerous ("wipe inv", "bulk MATERIAL 5"), or, for a command the list only has suggestions of
- * ("class foo"), every suggestion of it is.
- */
-export const isDangerousCommand = (text, cheats) => {
-    const words = text.trim().split(/\s+/);
-    for (let i = words.length; i > 0; i--) {
-        const row = cheatOf(cheats, words.slice(0, i).join(" "));
-        if (row) return row.dangerous === true;
-    }
-    const family = familyOf(cheats, words[0]);
-    return family.length > 0 && family.every((cheat) => cheat.dangerous === true);
-};
-
-/**
- * What the command box says under a command: amounts the item commands take (see their defineCheat rows).
- * ponytail: the three item-style commands by name; read it from the cheat rows if more need a hint.
- */
-export const commandHint = (command) => {
-    const base = command.split(" ")[0];
-    if (base === "drop" || base === "spawn") return "Amount optional";
-    if (base === "multiplestacks") return "Needs a stack count";
-    return "";
 };
 
 /** An Account Options slot's quiet note: what it does, an unchecked guess said as one, an unnamed slot as not mapped. */

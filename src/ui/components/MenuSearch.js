@@ -44,6 +44,8 @@ const VIEW_PAGES = {
 };
 /** How long the search waits for a pause in typing. */
 export const MENU_WAIT_MS = 90;
+/** How long after the menu and the game are there the pages' own lines are read, so the first search finds them. */
+const LINES_WAIT_MS = 2000;
 /** The answers shown at first, how many "Show more" adds, and the most one search gives. */
 const FIRST = 7;
 const MORE = 20;
@@ -88,20 +90,17 @@ const optionAnswer = ({ target, label }) => ({
     target,
 });
 
-const cheatAnswer = ({ target, command: typed }, { pages, cheatRows }) => {
+const cheatAnswer = ({ target, command: typed }, { cheatRows }) => {
     const command = target.cheat ?? typed;
     const picked = target.fill ?? "";
     const row = cheatRows.get(command) ?? ownRow(command);
-    // Without a row its name leads to the page that runs it.
-    const own = !cheatRows.has(command) && [...pages.values()].find(({ page }) => page.system === pageOfCheat(command));
-    const place = target.cheat ? target : { view: "CHEATS", cheat: command };
     return {
         key: `${command}:${picked}`,
         // The game writes "|" where a long item name breaks.
         name: picked ? VALUE_COMMANDS[command].says(picked.replace(/\|/g, " ")) : row.label,
         where: typed,
         picture: () => cheatPicture(command, "Cheats"),
-        target: own ? { world: own.world.id, page: own.page.id } : place,
+        target,
         // A command that takes its value from a list is a place to go to, until the words pick one.
         row: VALUE_COMMANDS[command] && !picked ? null : row,
         picked,
@@ -182,6 +181,9 @@ export const MenuSearch = () => {
         const list = entries.val;
         const isNewest = () => list === entries.rawVal;
         if (used.val) void primeSearch(list, isNewest).then(() => isNewest() && (ready.val = list));
+    });
+    van.derive(() => {
+        if (menuTree.val && store.data.cheats.length) setTimeout(readLines, LINES_WAIT_MS);
     });
     const pages = van.derive(
         () =>
