@@ -1,10 +1,11 @@
 /**
  * W6 - Farming
  *
- * One page, the game's farming screens as its tabs: Plots, Crop Depot, Market, Exotic Market, Land Rank, Stickers. One
- * read of the game fills every tab.
+ * One page, the game's farming screens as its tabs: Plots (the field with Land Rank beside it, FarmField.js), Crop Depot,
+ * Market, Exotic Market, Stickers. One read of the game fills every tab.
  *
  * Data sources:
+ *   gga.FarmPlot[p]              - what grows on plot p (farmBeds.js)
  *   gga.FarmRank[0][p], [1][p]   - plot p's rank and rank EXP (36 plots, the farm's rows bottom-left first)
  *   gga.FarmRank[2][n]           - Land Rank Database upgrade n's level (cList.NinjaInfo[34] names, [35] bonuses); its
  *                                  5th column is capped at _customBlock_FarmingStuffs("LandRank5thColumnMaxLV")
@@ -16,7 +17,7 @@
  *   gga.Spelunk[50]              - the Exotic Market upgrades with an Organic Label, by n
  *   gga.Research[9][s]           - how many of sticker s (cList.Research[23]; "Nonexistent_Sticker" is a placeholder)
  *
- * Pictures: FarmCrop<c>, RankUpg<n>, FarmStickerB<s>; a market upgrade shows the crop it costs, as its card in the game
+ * Pictures: FarmCrop<c>, FarmStickerB<s>, the field's (FarmField.js); a market upgrade shows the crop it costs, as its card in the game
  * does: the Day Market's from _customBlock_FarmingStuffs("MarketCostType", 0, n), the Night Market's the Magic Bean, the
  * Exotic Market's MarketExoticInfo[n][2].
  */
@@ -26,7 +27,6 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -36,7 +36,7 @@ import { ActionButton } from "../../../components/views/account/components/Actio
 import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { TabbedList, loadParts } from "../../../components/views/account/tabShared.js";
+import { TabbedList, loadParts, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
     bonusText,
     createIndexedStateGetter,
@@ -50,6 +50,8 @@ import {
     linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
+import { FarmField, UPGRADE_COUNT } from "../../../components/views/account/FarmField.js";
+import { CROP_NAMES, cropsOf, readSeeds } from "../../../components/views/account/farmCrops.js";
 
 const { div, span } = van.tags;
 
@@ -59,93 +61,7 @@ const farmName = (raw) =>
         .replace(/\bGmo\b/g, "GMO")
         .replace(/\bOg\b/g, "OG");
 
-// ---- Plots -------------------------------------------------------------------------------------------------------
-
-const PLOT_COUNT = 36;
-const PLOT_FIELDS = [
-    { key: "rank", label: "Rank", index: 0 },
-    { key: "exp", label: "Rank EXP", index: 1, formatted: true, quiet: true },
-];
-
-const PlotsPart = () => {
-    const states = new Map();
-    const stateOf = (plot) => {
-        if (!states.has(plot))
-            states.set(plot, Object.fromEntries(PLOT_FIELDS.map((field) => [field.key, van.state(0)])));
-        return states.get(plot);
-    };
-    const listNode = div();
-    const reconcileRows = createStaticRowReconciler(listNode);
-    const at = (plot, field) => `FarmRank[${field.index}][${plot}]`;
-    const valueOf = (field, raw) => (field.formatted ? toNum(raw, 0) : toInt(raw, { min: 0 }));
-
-    const PlotRow = (plot) => {
-        const name = `Plot ${plot + 1}`;
-        return ValueTableRow({
-            name,
-            info: span({ class: "account-row__name" }, name),
-            fields: PLOT_FIELDS.map((field) => ({
-                ...field,
-                valueState: stateOf(plot)[field.key],
-                paths: [at(plot, field)],
-            })),
-            read: async () => {
-                const values = await Promise.all(PLOT_FIELDS.map((field) => gga(at(plot, field))));
-                return Object.fromEntries(PLOT_FIELDS.map((field, i) => [field.key, valueOf(field, values[i])]));
-            },
-            // Set all sets every plot's rank (no max); its EXP stays each plot's own.
-            setAll: "rank",
-        });
-    };
-
-    return {
-        content: div(ValueTableHead({ name: "Plot", columns: PLOT_FIELDS.map((field) => field.label) }), listNode),
-        load: async () => {
-            const farmRank = toIndexedArray((await gga("FarmRank")) ?? []).map((raw) => toIndexedArray(raw ?? []));
-            reconcileRows(String(PLOT_COUNT), () => Array.from({ length: PLOT_COUNT }, (_, plot) => PlotRow(plot)));
-            for (let plot = 0; plot < PLOT_COUNT; plot++)
-                PLOT_FIELDS.forEach(
-                    (field) => (stateOf(plot)[field.key].val = valueOf(field, farmRank[field.index]?.[plot]))
-                );
-        },
-    };
-};
-
 // ---- Crop Depot --------------------------------------------------------------------------------------------------
-
-// The game names no crop (a crop is its picture), so these are the community wiki's names, by crop id: idleon.wiki,
-// Data:Farming Notes (2026-11-24), spelled as the wiki spells them. null: the wiki has only a number too, so the crop
-// keeps its seed and place ("Sushi 9"). A named crop keeps that under its name, so "Basic 3" still finds it.
-// prettier-ignore
-const GLASSY_FIRST = [
-    "Bananas", "Mango", "Mushroom", "Maki", "Broccoli", "Carrot", "Tomato", "Watermelon", "Shrimp", "Rose", "Lettuce",
-    "Onigiri", "Corn",
-];
-// prettier-ignore
-const GLASSY_KINDS = ["Bananas", "Mango", "Broccoli", "Carrot", "Tomato", "Watermelon", "Shrimp", "Rose", "Onigiri", "Corn"];
-// prettier-ignore
-const GLASSY_COLOURS = [
-    "Red", "Green", "White", "Rainbow", "Yellow", "Bright Blue", "Dark", "Bright Green", "Light", "Blue", "Orange",
-];
-// prettier-ignore
-const CROP_NAMES = [
-    "Apple", "Orange", "Lemon", "Pear", "Strawberry", "Bananas", "Blueberry", "Brown Grapes", "Red Pear", "Pineapple",
-    "Lime", "Raspberry", "Fig", "Peach", "Purple Grapes", "Yellow Pear", "Watermelon", "Green Grapes", "Dragon Fruit",
-    "Mango", "Gold Blueberry", "Carrot", "Potato", "Beat", "Tomato", "Artichoke", "Roma Tomato", "Butternut Squash",
-    "Avocado", "Red Pepper", "Broccoli", "Radish", "Coconut", "Sliced Tomato", "Cashew", "Turnip", "Coffee Bean",
-    "Pumpkin", "Sliced Cucumber", "Eggplant", "Lettuce", "Garlic", "Green Beans", "Bell Pepper", "Corn",
-    "Gold Sliced Tomato", "Daisy", "Flour", "Stargazer Lily", "Rose", "Sunflower", "Blue Daisy", "Red Rose", "Tulip",
-    "Pink Daisy", "Cauliflower", "Cape Marguerite Daisy", "Papua Black Orchid", "Muffin", "Black Rose", "Golden Tulip",
-    "Sake Maki", "Salmon Nigiri", "Temaki", "Hamaguri", "Onigiri", "Ama-ebi", "Cup Ramen", "Dalkon Maki", null, null,
-    "Ikura", null, null, null, "Abocado Maki", "Ebi Nigiri", null, null, "Tako Nigiri", "Soy Sauce", null, "Neko Rice",
-    "Shrimp",
-    // Mushie's 23 crops: the wiki numbers them too.
-    ...Array(23).fill(null),
-    // Glassy: 13 plain, then ten kinds in each colour, the colour first ("Red Glassy Corn").
-    ...GLASSY_FIRST.map((kind) => `Glassy ${kind}`),
-    ...GLASSY_COLOURS.flatMap((colour) => GLASSY_KINDS.map((kind) => `${colour} Glassy ${kind}`)),
-    // Medal: numbers on the wiki too.
-];
 
 const CropDepotPart = ({ pictures: picturesOf }) => {
     const pictures = picturesOf({ kind: "crop" });
@@ -153,23 +69,18 @@ const CropDepotPart = ({ pictures: picturesOf }) => {
     return {
         content: list.node,
         load: async () => {
-            const [rawCrops, rawSeeds] = await Promise.all([gga("FarmCrop.h"), readCList("SeedInfo")]);
+            const [rawCrops, seeds] = await Promise.all([gga("FarmCrop.h"), readSeeds()]);
             const held = rawCrops ?? {};
-            const rows = toIndexedArray(rawSeeds ?? []).flatMap((raw) => {
-                const seed = toIndexedArray(raw ?? []);
-                const name = normalCase(seed[0] ?? "Seed");
-                const [first, last] = [toInt(seed[2], { min: 0 }), toInt(seed[3], { min: 0 })];
-                return Array.from({ length: Math.max(0, last - first + 1) }, (_, n) => ({
-                    key: String(first + n),
-                    picture: String(first + n),
-                    name: CROP_NAMES[first + n] ?? `${name} ${n + 1}`,
-                    subLabel: CROP_NAMES[first + n] ? `${name} ${n + 1}` : undefined,
-                    path: `FarmCrop.h[${first + n}]`,
-                    value: toNum(held[first + n], 0),
-                    float: true,
-                    section: name,
-                }));
-            });
+            const rows = cropsOf(seeds).map(({ id, seed, name, place }) => ({
+                key: String(id),
+                picture: String(id),
+                name,
+                subLabel: name === place ? undefined : place,
+                path: `FarmCrop.h[${id}]`,
+                value: toNum(held[id], 0),
+                float: true,
+                section: seeds[seed].name,
+            }));
             await pictures.load(rows.map((row) => row.key));
             list.show(rows);
         },
@@ -373,72 +284,6 @@ const ExoticPart = ({ pictures: picturesOf }) => {
     };
 };
 
-// ---- Land Rank ---------------------------------------------------------------------------------------------------
-
-const RANK_PATH = "FarmRank[2]";
-const RANK_COUNT = 20;
-// The database is five columns wide; only the 5th column has a max level. No row has a Max button, so the values
-// line up down the list (+ stops at the max).
-const isFifthColumn = (n) => n % 5 === 4;
-
-const LandRankPart = ({ pictures: picturesOf }) => {
-    const pictures = picturesOf({ kind: "land-rank" });
-    const getLevelState = createIndexedStateGetter(0);
-    const listNode = div();
-    const reconcileRows = createStaticRowReconciler(listNode);
-
-    const UpgradeRow = (upgrade) => {
-        const info = [pictures.of(String(upgrade.n)), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })];
-        if (upgrade.max === null)
-            return SimpleNumberRow({
-                entry: {
-                    name: upgrade.name,
-                    path: `${RANK_PATH}[${upgrade.n}]`,
-                    formatted: false,
-                    info,
-                    rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
-                },
-                valueState: getLevelState(upgrade.n),
-            });
-        return ClampedLevelRow({
-            valueState: getLevelState(upgrade.n),
-            writePath: `${RANK_PATH}[${upgrade.n}]`,
-            max: upgrade.max,
-            integerMode: "round",
-            name: upgrade.name,
-            renderInfo: () => info,
-            rowClass: pictures.rowClass,
-        });
-    };
-
-    return {
-        content: div({ class: "field-columns" }, listNode),
-        load: async () => {
-            const [rawLevels, rawNames, rawBonuses, rawMax] = await Promise.all([
-                gga(RANK_PATH),
-                readCList("NinjaInfo[34]"),
-                readCList("NinjaInfo[35]"),
-                readComputed("farming", "LandRank5thColumnMaxLV", [0, 0]),
-            ]);
-            const levels = toIndexedArray(rawLevels ?? []);
-            const names = toIndexedArray(rawNames ?? []);
-            const bonuses = toIndexedArray(rawBonuses ?? []);
-            const max = toInt(rawMax, { min: 0 });
-            const upgrades = Array.from({ length: RANK_COUNT }, (_, n) => ({
-                n,
-                name: normalCase(names[n] ?? `Upgrade ${n + 1}`),
-                bonus: bonusText(bonuses[n]),
-                max: isFifthColumn(n) ? max : null,
-            }));
-            await pictures.load(upgrades.map((upgrade) => String(upgrade.n)));
-            reconcileRows(upgrades.map((upgrade) => `${upgrade.name}:${upgrade.max}`).join("|"), () =>
-                upgrades.map(UpgradeRow)
-            );
-            upgrades.forEach((upgrade) => (getLevelState(upgrade.n).val = toInt(levels[upgrade.n], { min: 0 })));
-        },
-    };
-};
-
 // ---- Stickers ----------------------------------------------------------------------------------------------------
 
 const StickersPart = ({ pictures: picturesOf }) => {
@@ -470,7 +315,12 @@ const StickersPart = ({ pictures: picturesOf }) => {
 // ---- The page ----------------------------------------------------------------------------------------------------
 
 const TABS = [
-    { id: "plots", label: "Plots", part: PlotsPart, keywords: ["Plot", "Land Plots", "Rank EXP"] },
+    {
+        id: "plots",
+        label: "Plots",
+        part: FarmField,
+        keywords: ["Plot", "Land Plots", "Field", "Overgrowth", "Rank", "Rank EXP", "Land Rank", "Land Rank Database"],
+    },
     { id: "depot", label: "Crop Depot", part: CropDepotPart, keywords: ["Depo", "Crops", "Seeds"] },
     {
         id: "market",
@@ -479,7 +329,6 @@ const TABS = [
         keywords: ["Markets", "Day Market", "Night Market", "Market Upgrades"],
     },
     { id: "exotic", label: "Exotic Market", part: ExoticPart, keywords: ["Exotic", "Organic Labels", "Organic"] },
-    { id: "rank", label: "Land Rank", part: LandRankPart, keywords: ["Rank", "Land Rank Database"] },
     { id: "stickers", label: "Stickers", part: StickersPart, keywords: ["Sticker"] },
 ];
 
@@ -490,6 +339,8 @@ const FarmingTab = () => {
     const activeId = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeId);
     const load = () => run(() => loadParts(parts));
+    // What Set all sets on the Plots tab: the plots' ranks, or Land Rank's levels.
+    const column = van.state("rank");
     for (const tab of TABS) parts.set(tab.id, tab.part({ pictures: (opts) => picturesOf(tab.id, opts) }));
 
     load();
@@ -497,25 +348,37 @@ const FarmingTab = () => {
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container farming-tab",
         title: "Farming",
-        description: "Plots, crops, the markets, Land Rank and stickers.",
+        description: "The field, Land Rank, crops, the markets and stickers.",
         actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy() }),
         state: { loading, error },
         loadingText: "Reading farming",
         errorTitle: "Couldn't read farming",
         initialWrapperClass: "account-list",
         body: div(
-            { class: "account-list account-list--tabbed" },
+            { class: "account-list account-list--tabbed", "data-open-tab": () => activeId.val },
             TabbedList({
                 name: "Farming",
                 activeId,
                 page: "w6.farming",
-                // Six tabs: on a phone they take two rows instead of running off the side.
+                // Five tabs: on a phone they take two rows instead of running off the side.
                 wrap: true,
                 tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: parts.get(tab.id).content })),
+                tools: toolsPerTab({ plots: parts.get("plots").tools }),
                 // A tab whose numbers include one without a max has Set all.
                 setAll: {
-                    word: (n, tab) => (tab === "plots" ? `plot${n === 1 ? "" : "s"}` : n === 1 ? "line" : "lines"),
-                    placeholder: (tab) => (tab === "plots" ? "Rank" : "Value"),
+                    column,
+                    columns: (tab) =>
+                        tab === "plots"
+                            ? [
+                                  { value: "rank", label: "Rank" },
+                                  { value: "level", label: "Land Rank" },
+                              ]
+                            : null,
+                    word: (n, tab) => {
+                        const word = tab !== "plots" ? "line" : column.val === "rank" ? "plot" : "upgrade";
+                        return n === 1 ? word : `${word}s`;
+                    },
+                    placeholder: "Value",
                 },
             })
         ),
@@ -542,7 +405,7 @@ const lines = async () => {
             exotic,
             (upgrade) => upgrade[0] !== "NAME_MAGNI" && [farmName(upgrade[0] ?? ""), bonusText(upgrade[1])]
         ),
-        ...linesOf(ranks, (_, i, name) => i < RANK_COUNT && [normalCase(name), bonusText(bonuses[i])]),
+        ...linesOf(ranks, (_, i, name) => i < UPGRADE_COUNT && [normalCase(name), bonusText(bonuses[i])]),
         ...linesOf(stickers, (_, i, name) => name !== "Nonexistent_Sticker" && [normalCase(name)]),
     ];
 };
@@ -551,7 +414,7 @@ export default definePage({
     id: "w6.farming",
     world: 6,
     system: "Farming",
-    description: "Plots, crops, the markets, Land Rank and stickers.",
+    description: "The field, Land Rank, crops, the markets and stickers.",
     // Each tab is found by its own name and words (tabs), and opens there.
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
     lines,
