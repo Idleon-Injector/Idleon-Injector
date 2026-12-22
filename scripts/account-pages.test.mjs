@@ -163,6 +163,22 @@ const allTo = (root, tier) => {
 const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
 const answer = (root) => byClass(root, "tabbed-list__yes")[0];
 
+test("card search: a card found in the menu's search opens its region, which has no tab to press", async () => {
+    const { tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
+    const root = await openPage(CARDS);
+    const paneOf = (region) => root.querySelector(`.account-page-pane[data-tab="${region}"]`);
+    const hidden = root.querySelectorAll(".account-page-pane--hidden")[0].attributes["data-tab"];
+    tabRequest.val = { page: "account.cards", tab: hidden };
+    await until(() => !paneOf(hidden).classList.contains("account-page-pane--hidden"), "the card's region to open");
+    // The open region is kept for the session: back to the first for the next test.
+    tabRequest.val = {
+        page: "account.cards",
+        tab: root.querySelectorAll(".account-page-pane")[0].attributes["data-tab"],
+    };
+    await until(() => paneOf(hidden).classList.contains("account-page-pane--hidden"), "the first region to open");
+    tabRequest.val = null;
+});
+
 test("card search: All to a tier that would lower cards asks in the tray, and lowers them on the answer", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 37;

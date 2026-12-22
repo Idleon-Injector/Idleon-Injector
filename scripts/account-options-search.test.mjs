@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, turns, until } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -80,9 +80,10 @@ store.app.config = { cheatConfig: {} };
 // The page's slot list, as the search's first use loads it (the fake server doesn't serve files).
 store.data.accountSchema = SCHEMA;
 const { MenuSearch, MENU_WAIT_MS } = await importRepo("src/ui/components/MenuSearch.js");
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+holdsControls();
+const settle = turns;
 // Typing, then the pause the menu's search waits for.
-const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS + 20));
+const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS)).then(turns);
 const find = (node, match) => (match(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, match)));
 const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
 const { bar, panel, open } = MenuSearch();

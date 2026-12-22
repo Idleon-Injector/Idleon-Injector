@@ -81,9 +81,9 @@ test("a hidden page's panel is placed and shows the search hit once the page sho
     content.parentElement = pane;
     pane.closest = () => null; // no search bar over it that is wider than the page
     pane.getBoundingClientRect = () => ({ left: 240, top: 84 });
-    // The bar over the page, which holds its title.
+    // The bar over the page, which holds its title and the search.
     globalThis.document.querySelector = (selector) =>
-        selector === ".menu-top__row" ? { getBoundingClientRect: () => ({ top: 24 }) } : null;
+        selector === ".menu-top__row" ? { getBoundingClientRect: () => ({ bottom: 66 }) } : null;
     pane.clientWidth = 0; // hidden
     const panel = SystemCheats(second.page, content);
     hit(second.cheat);
@@ -99,7 +99,7 @@ test("a hidden page's panel is placed and shows the search hit once the page sho
     watcher.callback();
     assert.equal(panel.parentNode, pane, "placed beside the page");
     assert.equal(styles["--cheats-left"], "888px", "48 px right of the page");
-    assert.equal(styles["--cheats-top"], "24px", "on the bar's line");
+    assert.equal(styles["--cheats-top"], "66px", "under the search");
     await until(() => String(panel.attributes.class).includes("is-open"), "the search hit opens the panel");
 });
 

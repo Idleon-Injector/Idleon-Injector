@@ -434,13 +434,15 @@ export const MenuSearch = () => {
         void [open.val, words.val, ready.val, menuTree.val, cheatEntries.val];
         if (queued) return;
         queued = true;
-        // The search and the list are a task each, so a key pressed meanwhile waits for one of them at most.
+        // The search and the list are a task each, so a key pressed meanwhile waits for one of them at most, and
+        // neither runs for words the player is typing on.
+        const isTyped = (typed) => canSearch(typed) && typed === query.rawVal.trim();
         setTimeout(() => {
             queued = false;
             const typed = words.rawVal.trim();
-            if (!canSearch(typed)) return;
+            if (!isTyped(typed)) return;
             const found = answersFor(typed);
-            setTimeout(() => canSearch(typed) && typed === words.rawVal.trim() && draw(typed, found));
+            setTimeout(() => isTyped(typed) && draw(typed, found));
         });
     });
 

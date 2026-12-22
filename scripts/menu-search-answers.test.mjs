@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { beforeEach, test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, turns } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -47,8 +47,12 @@ menuTree.val = buildMenuTree([
         ["Clover Stamp", "Drop Rate %", "misc"],
         ...Array.from({ length: 12 }, (_, i) => [`Copper Stamp ${i + 1}`]),
     ]),
-    page("w1.statues", "Statues", [["Shipinabottle", "Drop Rate %"]]),
+    page("w1.statues", "Statues", [
+        ["Shipinabottle", "Drop Rate %"],
+        ["Power", "Base Damage"],
+    ]),
     page("w1.forge", "Forge", [
+        ["Statue Bonanza", "More from the Power, Speed and Mining Statues"],
         ["Clover Shrine", "Drop Rate %"],
         ["Dropper", "Drop Rate of all characters on the same map, which nobody reads"],
     ]),
@@ -56,13 +60,7 @@ menuTree.val = buildMenuTree([
 globalThis.window.requestIdleCallback = (fn) => setImmediate(fn);
 await readLines();
 
-// The line around a control.
-Object.getPrototypeOf(globalThis.document.createElement("i")).closest = function (selector) {
-    const fits = (node) => node.parentNode?.querySelectorAll(selector).includes(node);
-    for (let at = this; at?.nodeType === 1; at = at.parentNode) if (fits(at)) return at;
-    return null;
-};
-
+holdsControls();
 // What the search listens to on the page.
 const onPage = {};
 globalThis.document.addEventListener = (type, listener) => (onPage[type] ??= []).push(listener);
@@ -72,7 +70,7 @@ const { MenuSearch, MENU_WAIT_MS } = await importRepo("src/ui/components/MenuSea
 const { bar, panel, open } = MenuSearch();
 
 const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const settle = turns;
 const field = bar.querySelector(".menu-search-input");
 const answers = () => panel.querySelectorAll(".answer");
 const names = () => answers().map((row) => text(row.querySelector(".account-row__bonus")));
@@ -92,7 +90,8 @@ const press = async (node, detail = 1) => {
 const type = async (value) => {
     field.value = value;
     field.listeners.input({ target: field });
-    await new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS + 40));
+    await new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS));
+    await settle();
 };
 const more = () => panel.querySelector(".answers__more");
 const shownOften = () => !panel.querySelector(".answers__often").hidden;
@@ -125,6 +124,20 @@ test("one list, the cheat first, then the pages' lines by what they give, a thir
         true,
         "a sentence stays small"
     );
+});
+
+test("a line is found by its name with its page's, before a line that only speaks of the two", async () => {
+    await type("power statue");
+    assert.deepEqual(wheres().slice(0, 2), [
+        "Statues · Power",
+        "Forge · More from the Power, Speed and Mining Statues",
+    ]);
+});
+
+test("one letter finds the pages and cheats it starts, not the thousands of lines", async () => {
+    await type("s");
+    for (const name of ["Stamps", "Statues"]) assert.ok(names().includes(name), name);
+    assert.ok(!wheres().some((where) => where.includes("Shipinabottle")));
 });
 
 test("seven lines, then Show more adds the rest under them", async () => {

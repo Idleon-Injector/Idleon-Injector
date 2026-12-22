@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, turns } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
@@ -94,8 +94,9 @@ const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
 const { VIEWS } = await importRepo("src/ui/state/constants.js");
 store.app.activeTab = VIEWS.CHEATS.id;
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS + 20));
+holdsControls();
+const settle = turns;
+const pause = () => new Promise((resolve) => setTimeout(resolve, MENU_WAIT_MS)).then(turns);
 const find = (node, match) => (match(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, match)));
 const { bar, open } = MenuSearch();
 const [field, box] = find(bar, (node) => node.nodeName === "input");

@@ -96,6 +96,20 @@ export function requireFresh(file) {
     return require(file);
 }
 
+/** Lets the fake elements say what they stand in, for a test whose keys and clicks ask for it (MenuSearch.js). */
+export const holdsControls = () => {
+    Object.getPrototypeOf(globalThis.document.createElement("i")).closest = function (selector) {
+        const fits = (node) => node.parentNode?.querySelectorAll(selector).includes(node);
+        for (let at = this; at?.nodeType === 1; at = at.parentNode) if (fits(at)) return at;
+        return null;
+    };
+};
+
+/** Lets work that takes turns (the search, then its list, then the page) come to its end. */
+export const turns = async () => {
+    for (let i = 0; i < 12; i++) await new Promise((resolve) => setTimeout(resolve, 2));
+};
+
 /**
  * Wait until `check()` holds, failing with `what` (a string, or a function that says it) after `ms`. The fake API
  * answers and VanJS renders within a few turns of the event loop, so the check runs again after each turn first;

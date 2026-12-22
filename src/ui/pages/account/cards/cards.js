@@ -310,6 +310,7 @@ const CardsTab = () => {
             TabbedList({
                 name: "Card regions",
                 pick: "Region",
+                page: "account.cards",
                 busy: () => bulk.status.val === "loading",
                 setAll: { word: cardWord, placeholder: "Amount" },
                 tabs: [

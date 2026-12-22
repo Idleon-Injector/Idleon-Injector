@@ -179,7 +179,7 @@ function* buildIndex(entries) {
         ])
             for (const text of texts) {
                 const words = wordsIn(text);
-                own.push({ text, words, weight, joined: words.join(" ") });
+                own.push({ text, words, weight, joined: words.join(" "), glued: words.join("") });
                 for (const word of words) {
                     put(word, weight);
                     if (!itemLike) known.add(word);
@@ -190,6 +190,11 @@ function* buildIndex(entries) {
                 // "deathnote" finds "Death Note".
                 if (!isValue && words.length > 1 && words.length < 4) put(words.join(""), weight * 0.97);
             }
+        // "power statue" is Power on the Statues page.
+        if (entry.target.bonus !== undefined) {
+            const words = wordsIn(`${entry.label} ${entry.where.split(" › ").pop()}`);
+            own.push({ text: entry.label, words, weight: NAME, joined: words.join(" "), glued: words.join("") });
+        }
         names.push(own);
         if (isValue) continue;
         if (entry.kind && entry.kind !== "Option")
@@ -274,11 +279,12 @@ const findWord = (index, typed, loose = false, meanings = SHORT.get(typed) ?? []
 /** What the typed words add when they are (the start of) one of the entry's names, or all of it. */
 const nameBonus = (own, typed) => {
     const text = typed.join(" ");
+    const glued = typed.join("");
     let best = 0;
-    for (const { words, weight, joined } of own) {
+    for (const { words, weight, joined, glued: name } of own) {
         if (!words.length) continue;
         let bonus = 0;
-        if (joined === text || words.join("") === typed.join("")) bonus = 60;
+        if (joined === text || name === glued) bonus = 60;
         else if (joined.startsWith(`${text} `)) bonus = 42;
         else if (words.length === typed.length && words.every((word) => typed.some((t) => closeness(t, word) > 0.9)))
             bonus = 50;
@@ -355,12 +361,13 @@ export const searchMenu = (entries, query, only = null, most = MAX_RESULTS) => {
     }
 
     const hits = [];
+    const oneLetter = needed.join("").length < 2;
     for (const [at, score] of scores) {
         const entry = entries[at];
         if (only && !only(entry)) continue;
+        // One letter starts thousands of names of items and lines: it finds the pages and cheats it starts.
+        if (oneLetter && (entry.target.fill || entry.target.bonus !== undefined)) continue;
         const own = index.names[at];
-        // One letter starts thousands of item names: the pages and cheats it starts come first anyway.
-        if (entry.target.fill && needed.join("").length < 2) continue;
         // Slots named for it, then slots that mention it, each in slot order.
         if (entry.kind === "Option") {
             hits.push({ at, entry, score: 100 * score + (nameBonus(own, needed) > 10 ? 30 : 0) });
