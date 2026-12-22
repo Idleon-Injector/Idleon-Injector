@@ -89,12 +89,12 @@ test("a startup entry still splits off the longest command it starts with", () =
     assert.deepEqual(startupEntry("multiply damage 3", list), {
         command: "multiply damage",
         value: "3",
-        cheat: list[1],
     });
-    assert.deepEqual(startupEntry("multiply", list), { command: "multiply", value: null, cheat: list[0] });
-    assert.equal(startupEntry("w4 chips", list).cheat, list[3], "of two equal commands the first wins");
-    assert.deepEqual(startupEntry("not a command", list), { command: "not a command", value: null, cheat: null });
-    assert.deepEqual(startupEntry({ odd: 1 }, list), { command: '{"odd":1}', value: null, cheat: null });
+    assert.deepEqual(startupEntry("multiply", list), { command: "multiply", value: null });
+    const chips = startupEntry("w4 chips 5", list);
+    assert.deepEqual(chips, { command: "w4 chips 5", value: null }, "of two equal commands the first wins");
+    assert.deepEqual(startupEntry("not a command", list), { command: "not a command", value: null });
+    assert.deepEqual(startupEntry({ odd: 1 }, list), { command: '{"odd":1}', value: null });
 });
 
 test("a cheat click works out the cheats that are on once, not once per row", async () => {
