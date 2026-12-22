@@ -159,6 +159,21 @@ test("with every line in it, the search still finds what players look for", asyn
         const { label } = lines.find(({ target }) => target.page === page);
         assert.equal(searchMenu(all, label)[0].label, label);
     }
+    // A place the Tesseract lists too is the Map's first.
+    assert.equal(
+        searchMenu(
+            [
+                ...all,
+                {
+                    label: "Jungle Perimeter",
+                    where: "Classes › Tesseract",
+                    target: { page: "classes.tesseract", part: "Jungle Perimeter", bonus: "" },
+                },
+            ],
+            "jungle perimeter"
+        )[0].target.page,
+        "account.map"
+    );
     // One page's lines fill the list only when asked for more.
     const stamps = (most) => searchMenu(all, "stamp", null, most).filter(({ target }) => target.page === "w1.stamps");
     assert.ok(stamps(8).length <= 4);

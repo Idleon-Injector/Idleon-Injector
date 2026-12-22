@@ -386,10 +386,8 @@ export const searchMenu = (entries, query, only = null, most = MAX_RESULTS) => {
         hits.push({ at, entry, score: 100 * score + bonus + helped + rankOf(entry) });
     }
     // Of two with the same score a page comes before a tab on another page (Automation's Overview, Menagerie's).
-    const byRank = (a, b) =>
-        b.score - a.score ||
-        (a.entry.group ?? 0) - (b.entry.group ?? 0) ||
-        Boolean(a.entry.target?.tab) - Boolean(b.entry.target?.tab);
+    const isTab = ({ entry: { target } }) => Boolean(target?.tab && !target.part);
+    const byRank = (a, b) => b.score - a.score || (a.entry.group ?? 0) - (b.entry.group ?? 0) || isTab(a) - isTab(b);
     hits.sort(byRank);
     // "killroy" finds its page, not a list of everything on it: the rest of that comes last, when there is room.
     const parts = new Map();
