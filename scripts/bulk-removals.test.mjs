@@ -87,9 +87,12 @@ const holdAnswers = (matches) => {
         },
     };
 };
+// When the last request went out.
+let lastSent = 0;
 const send = globalThis.fetch;
 globalThis.fetch = async (url, options = {}) => {
     const body = options.body ? JSON.parse(options.body) : {};
+    lastSent = Date.now();
     const hold = held;
     if (hold?.matches(url, body)) {
         held = null;
@@ -773,6 +776,9 @@ test("salt-lick.js: the reload after an undo and the read after a refused Max al
         const pressed = click(max());
         await until(() => write.reached, "the Max all write to be sent");
         await undoAction(action.id);
+        // The undo has the pages of the tests above read again too (with a request for the game's pictures, which the fake
+        // game has none of): they are done before the write lands.
+        await until(() => Date.now() - lastSent > 400, "the other pages' reads to end");
         const reads = holdAnswers((url, body) => url.endsWith("/game/gga/read") && body.path === "gga.SaltLick");
         write.release();
         await until(() => reads.count() > 0, "a read after the refused Max all");
