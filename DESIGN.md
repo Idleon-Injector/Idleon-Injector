@@ -656,8 +656,8 @@ and Sushi Station keep their parts as sidebar entries; Jelly Operator and Menage
   it, and Escape gives focus back to the square; a press from the keyboard takes focus into the row. On a phone the
   grid's squares come down to the panel's width, so the whole board shows; the station, far wider than a phone, scrolls
   in its own box, never the page. On a phone the row comes into view, as it opens below the screen there.
-- **The Fenceyard is the game's yard** (concept, 2026-12-22, Lumi hasn't looked yet): 9 slots by 3, the mobs standing on
-  the page's black with their gene under them, no tiles; an empty slot is a faint +. A slot opens its mob, gene and
+- **The Fenceyard is the game's yard** (Lumi, 2026-12-22): 9 slots by 3, the mobs standing on
+  the page's black with their name under them, the gene and power when pointed at, no tiles; an empty slot is a faint +. A slot opens its mob, gene and
   power under the yard, side by side. Every change writes the slot's four values as one, and a move writes both its
   places in one go or neither. _test (fenceyard-page)_
 - **Has or hasn't is a switch list** (the Hat Rack's way): Gallery's trophies ("In gallery") and Caves' destroyed
