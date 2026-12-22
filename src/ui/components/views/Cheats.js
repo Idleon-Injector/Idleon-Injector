@@ -15,7 +15,6 @@ import { EmptyState } from "../EmptyState.js";
 import { CheatRow, useCheatsConfig } from "../SystemCheats.js";
 import { TabbedList } from "./account/tabShared.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
-import { balanceFrame } from "./Pages.js";
 import { revealFound } from "../../utils/index.js";
 import { isPageCheat } from "../../menu/pageCheats.js";
 import { cheatOf, entriesOf } from "../../menu/cheatIndex.js";
@@ -138,7 +137,7 @@ export const Cheats = () => {
         else store.openConfigDrawer();
     };
 
-    const root = div(
+    return div(
         { id: "cheats-tab", class: "tab-pane", "data-page": "cheats" },
         div(
             { class: "cheats-view" },
@@ -169,6 +168,4 @@ export const Cheats = () => {
             list
         )
     );
-    balanceFrame(root);
-    return root;
 };

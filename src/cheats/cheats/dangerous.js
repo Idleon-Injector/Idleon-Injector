@@ -12,7 +12,7 @@
 
 import { defineCheat } from "../core/registration.js";
 import { itemDefs, cList, itemTypes, gga, events } from "../core/globals.js";
-import { dropOnChar } from "../helpers/dropOnChar.js";
+import { dropAmount, dropOnChar } from "../helpers/dropOnChar.js";
 import { alchemyTypes } from "../constants.js";
 import { cheatConfig, cheatState } from "../core/state.js";
 
@@ -288,7 +288,7 @@ defineCheat({
     needsParam: true,
     fn: (params) => {
         const type = params[0];
-        const amount = parseInt(params[1]) || 1;
+        const amount = dropAmount(params[1]);
 
         if (!type || !itemTypes.has(type)) {
             return `Invalid type. Valid types:\n${Array.from(itemTypes).sort().join(", ")}`;

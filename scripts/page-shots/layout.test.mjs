@@ -51,6 +51,18 @@ test("a line without Max's room breaks the fields' column", () => {
     );
 });
 
+test("rows in two columns line up within their own column", () => {
+    const pair = (off = 0) =>
+        list(
+            row("Heart Stamp", { column: "left", field: field(300, 464) }),
+            row("Mana Stamp", { column: "right", field: field(900, 1064) }),
+            row("Book Stamp", { column: "left", field: field(300, 464) }),
+            row("Fist Stamp", { column: "right", field: field(900 + off, 1064 + off) })
+        );
+    assert.deepEqual(layoutBreaks(pair(), pair()), []);
+    assert.ok(layoutBreaks(pair(40), pair(40)).some((b) => b.startsWith("the fields don't line up")));
+});
+
 test("− / + outside their field, and a field outside its column, are breaks", () => {
     const page = fine();
     page[0].rows[0].field = field(600, 764, [

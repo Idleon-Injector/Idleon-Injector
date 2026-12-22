@@ -153,9 +153,9 @@
     animation: pageIn 200ms var(--ease-soft) both;
 }
 
-/* A short window (the game's own, 1280x720): under the title a page's panel kept a two-row slot of its own scroll. Here
-   the page scrolls as one, its title, panels and every row, so a list gets the window. */
-@media (max-height: 820px) {
+/* A short, narrow window: under the title a page's panel kept a two-row slot of its own scroll. Here the page scrolls
+   as one, its title, panels and every row, so a list gets the window. (A desktop window's list holds it: frame.css.) */
+@media (max-height: 820px) and (max-width: 1023px) {
     .viewport .world-sub-pane > .tab-container {
         overflow-y: auto;
     }

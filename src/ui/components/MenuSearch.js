@@ -29,6 +29,7 @@ import { createPageSearch, searchHits } from "../menu/pageSearch.js";
 import { pageRowOf } from "../menu/pageCheats.js";
 import { revealFound } from "../utils/index.js";
 import { configDescriptions } from "../config/configDescriptions.js";
+import { titleOnBar } from "./PageFrame.js";
 import { Said, plainReason, useSaid } from "./inPlace.js";
 import { pageNow, worldNow } from "./views/Pages.js";
 import { pickedSlot } from "./views/account/AccountOptionsTab.js";
@@ -392,7 +393,11 @@ export const MenuSearch = () => {
     const field = input({
         type: "text",
         class: "menu-search-input",
-        placeholder: () => (pageSearch.hasRows.val ? `Search ${pageName()} and the menu` : "Search pages and cheats"),
+        // The page's name stands beside the field on a desktop window, so there the field says only what it does.
+        placeholder: () => {
+            if (!pageSearch.hasRows.val) return "Search pages and cheats";
+            return titleOnBar.val ? "Search" : `Search ${pageName()} and the menu`;
+        },
         autocomplete: "off",
         spellcheck: "false",
         role: "combobox",
