@@ -101,7 +101,7 @@ test("Observations: leaving Insight Lv or Insight EXP saves what was typed", asy
     focus(level);
     leave(tile, level);
     await until(() => Research[3][1] === 777, "the EXP to save");
-    assert.equal(exp.attributes.value, "777");
+    assert.equal(exp.value, "777");
 });
 
 test("Observations: saving Insight Lv keeps the Insight EXP the game gained since the page read", async () => {
