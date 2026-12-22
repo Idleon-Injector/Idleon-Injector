@@ -12,7 +12,7 @@
  * character's raised books reach the cloud once that character is played; till then this raises them again each start.
  */
 
-import { defineAutomation } from "../core/automations.js";
+import { defineAutomation, logDone } from "../core/automations.js";
 import { cList, events, gga } from "../core/globals.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
 
@@ -27,6 +27,7 @@ const classPages = (classId) => {
 };
 
 let status = "";
+let waiting = null; // why no book can be raised now
 
 defineAutomation({
     id: "w3.bookcap",
@@ -38,14 +39,15 @@ defineAutomation({
             active = characterInPlay();
         } catch {
             // Character select: the live values belong to no one yet.
-            status = "Waiting for a character in play";
+            status = waiting = "Waiting for a character in play";
             return;
         }
         const cap = Number(events(345)._customBlock_WorkbenchStuff("maxBookLv", 0, 0));
         if (!(cap > 0)) {
-            status = "No book cap yet";
+            status = waiting = "No book cap yet";
             return;
         }
+        waiting = null;
         const noBook = new Set(Array.from(cList.RANDOlist[16], Number));
         let raised = 0;
         for (const name of gga.GetPlayersUsernames) {
@@ -63,10 +65,15 @@ defineAutomation({
                 }
             }
         }
-        status = raised ? `Raised ${raised} book${raised === 1 ? "" : "s"} to ${cap}` : `Every book at ${cap}`;
+        const books = raised === 1 ? "1 book" : `${raised} books`;
+        if (raised) logDone("Raised", books, { to: cap });
+        status = raised ? `Raised ${books} to ${cap}` : `Every book at ${cap}`;
     },
     status: () => status || "Starting",
+    waiting: () => waiting,
+    picks: () => [],
     start() {
         status = "";
+        waiting = null;
     },
 });

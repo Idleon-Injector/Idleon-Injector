@@ -14,6 +14,7 @@
  * flags.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatState } from "../../core/state.js";
 import { inMap, notate } from "./engine.js";
@@ -68,6 +69,7 @@ export function runResfund() {
         left.set(entry.resource, have - entry.cost);
         bought++;
         last = { name: entry.name, time: Date.now() };
+        logDone("Bought", entry.name, { many: "upgrades" });
         any = true;
     }
     if (!any) return;
@@ -77,9 +79,14 @@ export function runResfund() {
     events(579)._customBlock_Stuff2("ResFund_BonTOT", -1, 0);
 }
 
-export function resfundStatus() {
+export function resfundWaiting() {
     if (!inMap()) return "Waiting for a character to be in game.";
-    if (menuOpen()) return "Waiting for Stamps to close.";
+    return menuOpen() ? "Waiting for Stamps to close." : null;
+}
+
+export function resfundStatus() {
+    const wait = resfundWaiting();
+    if (wait) return wait;
     const [next] = unowned();
     if (!next) return "Every upgrade is owned.";
     if (last) {

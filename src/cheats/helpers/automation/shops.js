@@ -8,9 +8,10 @@
  * chest holds.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
-import { buyCheapestFirst, inMap } from "./engine.js";
+import { buyCheapestFirst, countOn, inMap } from "./engine.js";
 
 let bought = 0; // items bought since the automation turned on
 
@@ -51,10 +52,20 @@ export function runShops() {
     if (inMap()) buyCheapestFirst(shopItems, () => gga.MoneyBANK);
 }
 
+export function shopsWaiting() {
+    if (!cheatConfig.automation.shops.some((entry) => entry.on)) return "No shop item is switched on";
+    return inMap() ? null : "Waiting for a character to be in game";
+}
+
+export const shopsPicks = () => {
+    const ids = cList.ShopNames.flatMap((items, shop) => items.map((item) => `${shop}:${item}`));
+    return [countOn("item", ids, cheatConfig.automation.shops)];
+};
+
 export function shopsStatus() {
+    const wait = shopsWaiting();
+    if (wait) return wait;
     const on = cheatConfig.automation.shops.filter((entry) => entry.on).length;
-    if (!on) return "No shop item is switched on";
-    if (!inMap()) return "Waiting for a character to be in game";
     const items = on === 1 ? "1 item" : `${on} items`;
     return bought ? `Buying ${items}; ${bought} bought since it started` : `Buying ${items}`;
 }
@@ -90,6 +101,7 @@ function shopItems() {
                     gga.ShopStock[shop][slot] -= amount;
                     giveToChest(item, amount);
                     bought += amount;
+                    logDone("Bought", itemDefs[item].h.displayName, { count: amount, many: "items" });
                 },
             },
         ];

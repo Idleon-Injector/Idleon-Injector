@@ -4,7 +4,12 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { dailyGiftsStatus, runDailyGifts } from "../helpers/automation/dailygifts.js";
+import {
+    dailyGiftsPicks,
+    dailyGiftsStatus,
+    dailyGiftsWaiting,
+    runDailyGifts,
+} from "../helpers/automation/dailygifts.js";
 
 defineAutomation({
     id: "account.automation.dailygifts",
@@ -13,4 +18,6 @@ defineAutomation({
     interval: 10000,
     tick: runDailyGifts,
     status: dailyGiftsStatus,
+    waiting: dailyGiftsWaiting,
+    picks: dailyGiftsPicks,
 });

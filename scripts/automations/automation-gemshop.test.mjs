@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -181,6 +182,8 @@ for (const [id, , , , icon, base, counter, max] of ITEM_ROWS) {
             assert.deepEqual(given, Array(max).fill([icon, 1, "YESputInChest8910nocap"]));
             assert.deepEqual(analytics, Array(max).fill(`GemsSpent_${icon}`), "one analytics event per buy");
             assert.equal(gga.gemshopCloudsave, 1);
+            assert.match(didOf("account.automation.gemshop")[0], max > 1 ? new RegExp("^Bought " + max) : /^Bought \D/);
+            assert.deepEqual(standsOf("account.automation.gemshop").picks, [{ what: "item", on: 1, total: 21 }]);
             tick();
             assert.equal(gga.GemItemsPurchased[counter], max, "the next tick buys nothing more today");
         });

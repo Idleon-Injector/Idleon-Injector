@@ -2,9 +2,13 @@
 // list, a tick that throws is reported without stopping anything, and a stopped one never ticks again.
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { mock, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { importRepo, loadGame, loadUi } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../../src/modules/server/tinyRouter");
@@ -13,7 +17,9 @@ const { setupApiRoutes } = require("../../src/modules/server/apiRoutes");
 mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 0 });
 const game = await loadGame();
 const { cheat, defineCheat, state } = game;
-const { defineAutomation, getAutomations, switchAutomation } = await importRepo("src/cheats/core/automations.js");
+const { defineAutomation, getAutomations, logDone, switchAutomation } = await importRepo(
+    "src/cheats/core/automations.js"
+);
 const { cheats } = await importRepo("src/cheats/core/registration.js");
 const errors = [];
 console.error = (...args) => errors.push(args.join(" "));
@@ -29,12 +35,31 @@ defineCheat({
         { name: "picky", message: "picky loop" },
     ],
 });
+defineCheat({ name: "fixturelog", message: "logging loop" });
+let go = () => {}; // what the logging loop does in its next tick
+let stands = { waiting: null, failed: null };
+defineAutomation({
+    id: "fixture.log",
+    cheat: "fixturelog",
+    interval: 100,
+    tick: () => go(),
+    status: () => "logging",
+    waiting: () => stands.waiting,
+    failed: () => stands.failed,
+    picks() {
+        if (!stands) throw new Error("no game yet");
+        return [];
+    },
+    stop: () => void logDone("Stopped", "it"),
+});
 defineAutomation({
     id: "fixture.steady",
     cheat: "fixture steady",
     interval: 100,
     tick: () => ticks.steady++,
     status: () => `ticked ${ticks.steady}`,
+    waiting: () => null,
+    picks: () => [{ what: "row", on: 1, total: 2 }],
 });
 defineAutomation({
     id: "fixture.flaky",
@@ -45,6 +70,8 @@ defineAutomation({
         throw new Error(`bad tick ${ticks.flaky}`);
     },
     status: () => "flaky",
+    waiting: () => null,
+    picks: () => [],
 });
 defineAutomation({
     id: "fixture.picky",
@@ -52,6 +79,8 @@ defineAutomation({
     interval: 100,
     tick() {},
     status: () => "picky",
+    waiting: () => null,
+    picks: () => [],
     start() {
         throw new Error("Open the picky menu first.");
     },
@@ -68,6 +97,8 @@ defineAutomation({
     interval: 100,
     tick: () => ticks.command++,
     status: () => "command",
+    waiting: () => null,
+    picks: () => [],
     start: () => "Command loop on.",
     stop: () => "Command loop off.",
 });
@@ -87,6 +118,10 @@ test("the toggle cheat starts and stops its automation, which ticks only while o
         on: true,
         error: null,
         status: "ticked 3",
+        did: [],
+        waiting: null,
+        failed: null,
+        picks: [{ what: "row", on: 1, total: 2 }],
     });
 
     assert.deepEqual(await cheat("fixture steady", false), { ok: true, message: "Deactivated steady loop." });
@@ -128,6 +163,7 @@ test("the toggle cheat starts and stops its automation, which ticks only while o
             ["classes.automation.tesseract", false],
             ["classes.automation.traps", false],
             ["account.automation.vault", false],
+            ["fixture.log", false],
             ["fixture.steady", true],
             ["fixture.flaky", true],
             ["fixture.picky", false],
@@ -175,6 +211,87 @@ test("a tick that throws is reported, and it and the other automations keep goin
     mock.timers.tick(1000);
     assert.equal(ticks.flaky, before.flaky + 3);
     assert.equal(ticks.steady, before.steady + 3);
+});
+
+const tickOf = (fn) => {
+    go = fn;
+    mock.timers.tick(100);
+};
+
+test("the last three things an automation did are kept, newest first, with their time", async () => {
+    game.gga.GetPlayersUsernames = ["Ann", "Bob"];
+    await cheat("fixturelog", true);
+    assert.deepEqual(didOf("fixture.log"), []);
+    tickOf(() => logDone("Bought", "Bettah_Tools", { to: 1048 }));
+    assert.deepEqual(automation("fixture.log").did, [{ what: "Bought Bettah Tools to 1,048", time: Date.now() }]);
+    tickOf(() => {});
+    tickOf(() => logDone("Claimed", "9 traps"));
+    tickOf(() => logDone("Won", "White 6"));
+    tickOf(() => logDone("Built", "3D_Printer製Prints_things", { to: 2 }));
+    assert.deepEqual(didOf("fixture.log"), ["Built 3D Printer to 2", "Won White 6", "Claimed 9 traps"]);
+    assert.deepEqual(didOf("fixture.steady"), [], "another automation's log is its own");
+});
+
+test("what one tick does to the same thing is one line, and many alike are one too", () => {
+    tickOf(() => {
+        logDone("Bought", "Peanut", { count: 30 });
+        logDone("Bought", "ROID_RAGIN_IV", { to: 5 });
+        logDone("Bought", "Peanut", { count: 1970 });
+        logDone("Bought", "ROID_RAGIN_IV", { to: 6 });
+    });
+    assert.deepEqual(didOf("fixture.log").slice(0, 2), ["Bought Roid Ragin IV to 6", "Bought 2,000 Peanut"]);
+    tickOf(() => {
+        for (const [i, name] of ["A", "B", "C", "A"].entries()) logDone("Bought", name, { to: i, many: "upgrades" });
+        logDone("Claimed", "2 full stacks");
+    });
+    assert.deepEqual(didOf("fixture.log").slice(0, 2), ["Claimed 2 full stacks", "Bought 3 upgrades"]);
+    tickOf(() => logDone("Bought", "2_Hour_Lantern", { count: 8 }));
+    assert.equal(didOf("fixture.log")[0], "Bought 8x 2 Hour Lantern");
+});
+
+test("a tick that throws keeps what it had done, says it failed until one works, and its error stays", () => {
+    tickOf(() => {
+        logDone("Bought", "Seed", { to: 1 });
+        throw new Error("the game broke");
+    });
+    assert.equal(didOf("fixture.log")[0], "Bought Seed to 1");
+    assert.equal(standsOf("fixture.log").failed, "the game broke");
+    tickOf(() => {});
+    assert.equal(standsOf("fixture.log").failed, null);
+    assert.equal(automation("fixture.log").error, "the game broke");
+    errors.length = 0;
+});
+
+test("waiting and its own failure are told only while it is on; what can't be asked yet is null", async () => {
+    stands = { waiting: "Waiting for the vault to close", failed: "It gave up" };
+    assert.deepEqual(standsOf("fixture.log"), { ...stands, picks: [] });
+    await cheat("fixturelog", false);
+    assert.deepEqual(standsOf("fixture.log"), { waiting: null, failed: null, picks: [] });
+    await cheat("fixturelog", true);
+    stands = null;
+    assert.deepEqual(standsOf("fixture.log"), { waiting: null, failed: null, picks: null });
+    stands = { waiting: null, failed: null };
+});
+
+test("the log stays when it's switched off and on, and goes with the account", async () => {
+    logDone("Bought", "by hand");
+    assert.notEqual(didOf("fixture.log")[0], "Bought by hand", "outside an automation nothing is noted");
+    await cheat("fixturelog", false);
+    assert.equal(didOf("fixture.log")[0], "Stopped it", "stopping can finish a line");
+    await cheat("fixturelog", true);
+    assert.equal(didOf("fixture.log").length, 3);
+    game.gga.GetPlayersUsernames = ["Cid"]; // signed out and in as someone else
+    tickOf(() => logDone("Won", "White 1"));
+    assert.deepEqual(didOf("fixture.log"), ["Won White 1"]);
+    game.gga.GetPlayersUsernames = ["Ann", "Bob"];
+    assert.deepEqual(didOf("fixture.log"), []);
+    await cheat("fixturelog", false);
+});
+
+test("what is switched on counts an id's last entry, as the automations read them", async () => {
+    const { countOn } = await importRepo("src/cheats/helpers/automation/engine.js");
+    const entries = [{ id: "0", on: true }, { id: 0, on: false }, { id: 1, on: true }, { id: 9, on: true }]; // prettier-ignore
+    assert.deepEqual(countOn("row", [0, 1, 2], entries), { what: "row", on: 1, total: 3 });
 });
 
 test("a running automation shows in the WebUI's active-cheats list, and a click there turns it off", async () => {
@@ -237,4 +354,15 @@ test("every automation's cheat is a command, and the folder holds the real ones"
             "account.automation.vault",
         ]
     );
+});
+
+test("each automation's tests say what it notes as done (did.mjs)", () => {
+    const scripts = fileURLToPath(new URL("..", import.meta.url));
+    const tests = readdirSync(scripts, { recursive: true }).filter((file) => file.endsWith(".test.mjs"));
+    const code = tests.map((file) => readFileSync(join(scripts, file), "utf8")).join("\n");
+    for (const { id } of getAutomations().filter(({ id }) => !id.startsWith("fixture")))
+        assert.ok(
+            code.includes(`didOf("${id}")`),
+            `No test says what ${id} did. Call logDone() in it once the game has taken what it does, and check the line in its test with didOf("${id}") from scripts/automations/did.mjs.`
+        );
 });

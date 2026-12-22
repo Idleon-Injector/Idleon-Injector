@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -96,6 +97,7 @@ test("any class claims every done trap of every character in one tick, without o
     assert.equal(gga.PlacedTraps[1][2], 100, "a running trap is left alone");
     assert.equal(menu._TRIGGEREDtext, "hef", "the menu's own text is put back");
     assert.equal(traps().status, "0 of 1 done · 2 claimed", "short: no autoloot note once nothing is due");
+    assert.deepEqual(didOf("classes.automation.traps"), ["Claimed 2 traps"]);
     tick();
     assert.equal(claims.length, 2, "nothing done is left");
     await turnOff();

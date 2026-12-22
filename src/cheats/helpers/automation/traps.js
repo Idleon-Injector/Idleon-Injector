@@ -12,6 +12,7 @@
  * cheatConfig.automation.trapsMinReady.
  */
 
+import { logDone } from "../../core/automations.js";
 import { events, gga } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
 import { inMap } from "./engine.js";
@@ -39,7 +40,7 @@ const canClaim = () =>
     gga.GetPlayersUsernames.some((name) => Number((saveOf(name) ?? gga).SkillLevels[EAGLE_EYE]) > 0);
 
 /** Why nothing can be claimed now, or null. */
-function blocker() {
+export function blocker() {
     if (!inMap()) return "Waiting for a character to be in game";
     if (!canClaim()) return "Waiting for the Trapper Drone or Eagle Eye";
     // Neither the drone nor Eagle Eye is in reach in a dungeon.
@@ -59,9 +60,11 @@ function claim(menu) {
     // as it was, so a menu the player has open keeps its mode.
     const deleteMode = menu._GenINFO[52];
     let count = 0;
+    const clicked = [];
     try {
         traps().forEach((trap, n) => {
             if (!done(trap)) return;
+            clicked.push(n);
             menu._GenINFO[52] = 0;
             menu._TRIGGEREDtext = `g${n}`;
             menu._customEvent_anotherThing();
@@ -70,6 +73,10 @@ function claim(menu) {
     } finally {
         menu._TRIGGEREDtext = text;
         menu._GenINFO[52] = deleteMode;
+        // A claimed trap starts again: one still done wasn't taken.
+        const now = traps();
+        const taken = clicked.filter((n) => !done(now[n])).length;
+        if (taken) logDone("Claimed", taken === 1 ? "1 trap" : `${taken} traps`);
     }
     return count;
 }

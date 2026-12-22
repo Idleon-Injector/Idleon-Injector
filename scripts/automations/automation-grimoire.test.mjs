@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -96,6 +97,8 @@ test("it buys switched-on upgrades cheapest first with their own bone, as the me
     assert.equal(gga.OptionsListAccount[480], 7 + 6, "the masterclass level counter counts each level");
     assert.equal("GrimoireTotLV" in gga.DNSM.h, false, "the cached total level is dropped");
     assert.equal(grimoire().status, "Buying 3 upgrades; 6 levels bought since it started");
+    assert.deepEqual(didOf("classes.automation.grimoire"), ["Bought 3 upgrades"]);
+    assert.deepEqual(standsOf("classes.automation.grimoire").picks, [{ what: "upgrade", on: 3, total: 4 }]);
 
     // Nothing more is affordable: the next tick buys nothing.
     mock.timers.tick(1000);

@@ -11,9 +11,10 @@
  * { id, on, stopAt } per statue.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, inMap } from "./engine.js";
+import { belowStopAt, countOn, inMap } from "./engine.js";
 import { reachable } from "./construction.js";
 import { bonusPart, masterclass } from "./masterclass.js";
 
@@ -78,6 +79,8 @@ export const armory = masterclass({
 let rolls = 0; // parchments rolled since the automation turned on
 let raised = 0; // statue levels those won
 
+// "}千_TOTAL_DAMAGE": the name comes after the 千.
+const statueName = (s) => String(cList.Research[40][s]).replace(/^.*千/, "");
 const statueIds = () => cList.Research[40].flatMap((line, s) => (/^\d+$/.test(String(line)) ? [] : [s]));
 
 /** The switched-on statues a parchment may roll now: unlocked, below their stop-at; the lowest level first. */
@@ -109,6 +112,7 @@ function rollStatues() {
     const cost = royal("Statue_Cost", 0, 0);
     let left = parchments();
     let rolled = 0;
+    let won = 0;
     for (; rolled < ROLLS_PER_TICK && left >= cost; rolled++) {
         const [s] = statuesToRoll();
         if (s === undefined) break;
@@ -119,10 +123,13 @@ function rollStatues() {
         if (Math.random() < royal("StatueUpgOdds", s, 0)) {
             gga.RoyalG[0][s] = Math.round(Number(gga.RoyalG[0][s]) + 1);
             raised++;
+            won++;
+            logDone("Raised", statueName(s), { to: gga.RoyalG[0][s], many: "statues" });
         }
     }
     if (!rolled) return;
     rolls += rolled;
+    if (!won) logDone("Rolled", rolled === 1 ? "a statue once" : `statues ${rolled} times`);
     storage()._TRIGGERtext = "z";
     gga.PixelHelperActor[5].shout("_customEvent_PostOfficeIMG");
 }
@@ -138,8 +145,14 @@ export function runArmory() {
     rollStatues();
 }
 
+const statuesOn = () => cheatConfig.automation.statues.filter((entry) => entry.on).length;
+
+export const armoryWaiting = () => (statuesOn() && inMap() ? null : armory.waiting());
+
+export const armoryPicks = () => [...armory.picks(), countOn("statue", statueIds(), cheatConfig.automation.statues)];
+
 export function armoryStatus() {
-    const statues = cheatConfig.automation.statues.filter((entry) => entry.on).length;
+    const statues = statuesOn();
     const upgrades = armory.status();
     if (!statues || !inMap()) return upgrades;
     const rolling = `${statues === 1 ? "1 statue" : `${statues} statues`}`;

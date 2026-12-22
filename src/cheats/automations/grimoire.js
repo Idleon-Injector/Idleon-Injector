@@ -13,5 +13,7 @@ defineAutomation({
     interval: 1000,
     tick: grimoire.run,
     status: () => grimoire.status(),
+    waiting: grimoire.waiting,
+    picks: grimoire.picks,
     start: grimoire.start,
 });

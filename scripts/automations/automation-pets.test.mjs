@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -180,12 +181,16 @@ test("with pet storage full it waits and says so; storage counts at least 120", 
 });
 
 test("in the pet room or before a character is in game, a ready pull waits", async () => {
-    for (const place of [{ map: 41 }, { scene: "PlayerSelect" }, { scene: "TitleScreen" }]) {
+    for (const place of [{ map: 41, scene: "Pet_Room" }, { scene: "PlayerSelect" }, { scene: "TitleScreen" }]) {
         await fresh(place);
         await turnOn();
         tick();
         assert.deepEqual(calls, [], JSON.stringify(place));
         assert.equal(status(), "Free pull ready.");
+        assert.equal(
+            standsOf("w1.automation.pets").waiting,
+            place.map ? "Waiting for you to leave the pet room" : "Waiting for a character to be in game"
+        );
         await turnOff();
     }
     // Leaving the pet room lets it go.
@@ -217,6 +222,8 @@ test("the pulled pet shows by name for an hour, then the next pull's time", asyn
     answer();
     tick();
     assert.equal(status(), "Pulled Baby Boa 0m ago.");
+    assert.equal(didOf("w1.automation.pets")[0], "Pulled the free pet");
+    assert.deepEqual(standsOf("w1.automation.pets").picks, [{ what: "switch", on: 1, total: 1 }]);
     assert.equal(gga.DNSM.h.CompanionBon.h[47], 5);
     later(25 * MINUTE);
     assert.equal(status(), "Pulled Baby Boa 25m ago.");

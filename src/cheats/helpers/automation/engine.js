@@ -34,6 +34,12 @@ export const belowStopAt = (level, stopAt) => level + 1 <= (stopAt ?? Infinity);
 /** A character is in its map; character select has no player, so nothing buys there. */
 export const inMap = () => bEngine.scene.name === cList.MapName[gga.CurrentMap];
 
+/** How many of a list's switches are on: `ids` is what it can hold, `entries` its saved { id, on }. */
+export function countOn(what, ids, entries) {
+    const on = new Map(entries.map((entry) => [String(entry.id), entry.on]));
+    return { what, on: ids.filter((id) => on.get(String(id))).length, total: ids.length };
+}
+
 /** What the system is saving for: the cheapest item with "Save for it" on. */
 export const nextGoal = (items) => cheapest(items.filter((item) => item.save));
 

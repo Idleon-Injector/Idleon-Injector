@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -217,6 +218,8 @@ test("automation shops buys switched-on items into the chest each second, cheape
     ]);
     assert.equal(gga.DummyText2, "done");
     assert.equal(shops().status, "Buying 2 items; 110 bought since it started");
+    assert.deepEqual(didOf("account.automation.shops"), ["Bought 50 Bread", "Bought 60 Copper Ore"]);
+    assert.deepEqual(standsOf("account.automation.shops").picks, [{ what: "item", on: 2, total: 4 }]);
 
     // Nothing left to buy: the chest holds the stop-at and Bread is sold out.
     assert.deepEqual(gga.ChestQuantity, [100, 0, 0, 55, 0]);
