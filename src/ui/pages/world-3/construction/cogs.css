@@ -209,6 +209,31 @@
     padding: 0 12px;
 }
 
+/* Pointed at, the kinds and gems need almost the whole row: its words keep to one line each instead of a letter a line. */
+.cogs-editor .account-row[data-stat="kind"] .account-row__titles > *,
+.cogs-editor .account-row[data-stat="gem"] .account-row__titles > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cogs-editor .cogs-kinds .step-picker__step,
+.cogs-editor .cogs-gems .step-picker__step {
+    padding: 0 9px;
+}
+@media (max-width: 930px) {
+    .cogs-editor .cogs-kinds .step-picker__step,
+    .cogs-editor .cogs-gems .step-picker__step {
+        padding: 0 6px;
+    }
+}
+@media (max-width: 820px) {
+    .cogs-editor .cogs-kinds .step-picker__step,
+    .cogs-editor .cogs-gems .step-picker__step {
+        padding: 0 4px;
+        font-size: 0.8125rem;
+    }
+}
+
 /* The reach's pick takes a stat field's width, so the fields and the pick line up down the group. */
 .cogs-editor .account-row__controls > .pick-in-place__opener,
 .cogs-value--word {
