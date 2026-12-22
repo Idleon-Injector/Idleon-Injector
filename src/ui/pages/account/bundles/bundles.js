@@ -486,6 +486,9 @@ const BundlesTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => (await fetchBundleCatalog()).map(({ name }) => [name]);
+
 export default definePage({
     id: "account.bundles",
     world: "account",
@@ -493,5 +496,6 @@ export default definePage({
     description: "Which bundles the account has received, and buying or unbuying them.",
     keywords: ["Gem shop", "Packs"],
     tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, keywords: tab.keywords })),
+    lines,
     component: BundlesTab,
 });

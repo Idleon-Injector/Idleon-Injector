@@ -326,11 +326,15 @@ const IslandsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = () => ISLANDS.map(({ label }) => [label]);
+
 export default definePage({
     id: "w2.islands",
     world: 2,
     system: "Islands",
     description: "Which fishing islands are unlocked, their currencies and upgrades.",
     keywords: ["Fishing Islands", "Trash", "Rando", "Shimmer", "Fractal"],
+    lines,
     component: IslandsTab,
 });

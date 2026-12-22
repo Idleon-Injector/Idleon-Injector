@@ -426,6 +426,22 @@ const TaskBoardTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [tasks, achievements, ordering, merits] = await Promise.all([
+        readCList("TaskDescriptions"),
+        readCList("RegAchieves"),
+        readCList("AchieveOrderingz"),
+        readCList("TaskShopDesc"),
+    ]);
+    const lines = (tab, world, entries) => entries.map(({ name }) => [name, "", tab, world]);
+    return WORLDS.flatMap(({ id }, w) => [
+        ...lines("tasks", id, buildTaskEntries(w, [], [], toIndexedArray(tasks ?? [])[w])),
+        ...lines("achievements", id, buildAchievementEntries(w, [], achievements, ordering)),
+        ...lines("merit-shop", id, buildMeritShopEntries(w, [], merits)),
+    ]);
+};
+
 export default definePage({
     id: "account.taskboard",
     world: "account",
@@ -433,5 +449,6 @@ export default definePage({
     description: "Each world's tasks, achievements and merit shop purchases.",
     keywords: ["Tasks", "Achievements", "Merits", "Merit Shop"],
     tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label })),
+    lines,
     component: TaskBoardTab,
 });

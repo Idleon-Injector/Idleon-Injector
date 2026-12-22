@@ -366,6 +366,15 @@ const MenagerieTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [unlocks, boosts] = await Promise.all([readCList("Research[56]"), readCList("Research[57]")]);
+    return [
+        ...toIndexedArray(unlocks ?? []).map((text) => [unlockText(text)]),
+        ...toIndexedArray(boosts ?? []).map((text) => [bonusText(description(text))]),
+    ];
+};
+
 export default definePage({
     id: "w7.menagerie",
     world: 7,
@@ -373,5 +382,6 @@ export default definePage({
     description: "Menagerie progress: unlocks, boosts, missions and side jellies.",
     keywords: ["Luminous Menagerie"],
     tabs: PANES,
+    lines,
     component: MenagerieTab,
 });

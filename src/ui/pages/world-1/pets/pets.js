@@ -130,6 +130,22 @@ const buildCompanionRows = (rawCompanionDb, rawMonsterDefs) =>
         })
         .filter(Boolean);
 
+// The game's pets and the names of their monsters.
+const readCompanions = async () => {
+    const rawCompanionDb = await readCList("CompanionDB");
+    const monsterKeys = [
+        ...new Set(
+            toIndexedArray(rawCompanionDb)
+                .map((entry) => toIndexedArray(entry)[0])
+                .filter(Boolean)
+        ),
+    ];
+    const monsterDefs = monsterKeys.length
+        ? await readGgaEntries("MonsterDefinitionsGET.h", monsterKeys, ["Name"])
+        : {};
+    return [rawCompanionDb, monsterDefs];
+};
+
 const buildSections = (pets, rawSetsInfo) => {
     const fallbackIds = pets.map((pet) => pet.id);
     const validIds = new Set(fallbackIds);
@@ -506,22 +522,8 @@ const CompanionsTab = () => {
 
     const load = () =>
         runLoad(async () => {
-            const [rawCompanionDb, rawSetsInfo] = await Promise.all([
-                readCList("CompanionDB"),
-                readCList("CompanionSetsInfo"),
-            ]);
-            const monsterKeys = [
-                ...new Set(
-                    toIndexedArray(rawCompanionDb)
-                        .map((entry) => toIndexedArray(entry)[0])
-                        .filter(Boolean)
-                ),
-            ];
-            const monsterDefs = monsterKeys.length
-                ? await readGgaEntries("MonsterDefinitionsGET.h", monsterKeys, ["Name"])
-                : {};
-
-            const nextCompanions = buildCompanionRows(rawCompanionDb, monsterDefs);
+            const [companionRows, rawSetsInfo] = await Promise.all([readCompanions(), readCList("CompanionSetsInfo")]);
+            const nextCompanions = buildCompanionRows(...companionRows);
 
             companions.val = nextCompanions;
             sections.val = buildSections(nextCompanions, rawSetsInfo);
@@ -888,11 +890,18 @@ const CompanionsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const pets = buildCompanionRows(...(await readCompanions()));
+    return pets.filter((pet) => !pet.isUnused).map((pet) => [pet.name, pet.effect]);
+};
+
 export default definePage({
     id: "w1.pets",
     world: 1,
     system: "Pets",
     description: "Owned pets, Pets+ and pet tokens.",
     keywords: ["Companions", "Pets+", "Pet tokens"],
+    lines,
     component: CompanionsTab,
 });

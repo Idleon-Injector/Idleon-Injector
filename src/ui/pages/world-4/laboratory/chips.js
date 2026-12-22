@@ -33,6 +33,7 @@ import {
     createStaticRowReconciler,
     toInt,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -41,6 +42,8 @@ const OWNED_PATH = "Lab[15]";
 const SLOT_COUNT = 7;
 const EMPTY = -1;
 const slotPath = (character, slot) => `Lab[${1 + character}][${slot}]`;
+
+const shortBonus = (bonus) => bonus.replace(/\s*\*[^*]*\*\s*/g, " ").trim();
 
 const ChipsTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Lab chips" });
@@ -160,7 +163,7 @@ const ChipsTab = () => {
                     if (!rawName) return null;
                     const bonus = bonusText(def[1]);
                     // "*Can Only Equip 1 per player*" stays in the pick's list, where it matters; the row keeps the bonus.
-                    const short = bonus.replace(/\s*\*[^*]*\*\s*/g, " ").trim();
+                    const short = shortBonus(bonus);
                     return { index, name: cleanName(rawName, `Chip ${index + 1}`), bonus, short };
                 })
                 .filter(Boolean);
@@ -216,6 +219,10 @@ const ChipsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(await readCList("ChipDesc"), (chip) => [cleanName(chip[0]), shortBonus(bonusText(chip[1]))]);
+
 export default definePage({
     id: "w4.lab.chips",
     world: 4,
@@ -223,5 +230,6 @@ export default definePage({
     tab: "Chips",
     description: "Lab chip amounts and the chips each character has equipped.",
     keywords: ["Lab", "Chip slots"],
+    lines,
     component: ChipsTab,
 });

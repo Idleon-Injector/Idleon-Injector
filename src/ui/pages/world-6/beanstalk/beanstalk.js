@@ -29,6 +29,12 @@ const { div } = van.tags;
 const LEVELS_PATH = "Ninja[104]";
 const MAX_LEVEL = 3;
 
+const readFoods = async () => {
+    const ids = toIndexedArray((await readCList("NinjaInfo[29]")) ?? []).filter((_, i) => i % 3 === 2);
+    const names = ids.length ? await readGgaEntries("ItemDefinitionsGET.h", ids, ["displayName"]) : {};
+    return ids.map((id, n) => ({ n, id, name: cleanName(names[id]?.displayName, id) }));
+};
+
 const BeanstalkTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Beanstalk" });
     const getLevelState = createIndexedStateGetter(0);
@@ -47,11 +53,8 @@ const BeanstalkTab = () => {
 
     const load = () =>
         run(async () => {
-            const [rawLevels, rawFoods] = await Promise.all([gga(LEVELS_PATH), readCList("NinjaInfo[29]")]);
-            const ids = toIndexedArray(rawFoods ?? []).filter((_, i) => i % 3 === 2);
-            const names = ids.length ? await readGgaEntries("ItemDefinitionsGET.h", ids, ["displayName"]) : {};
+            const [rawLevels, foods] = await Promise.all([gga(LEVELS_PATH), readFoods()]);
             const levels = toIndexedArray(rawLevels ?? []);
-            const foods = ids.map((id, n) => ({ n, id, name: cleanName(names[id]?.displayName, id) }));
             reconcileRows(foods.map((food) => food.id).join("|"), () => foods.map(FoodRow));
             foods.forEach(
                 (food) => (getLevelState(food.n).val = resolveNumberInput(levels[food.n], { min: 0, fallback: 0 }))
@@ -76,11 +79,15 @@ const BeanstalkTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => (await readFoods()).map(({ name }) => [name]);
+
 export default definePage({
     id: "w6.beanstalk",
     world: 6,
     system: "Beanstalk",
     description: "Gold foods added to the Beanstalk.",
     keywords: ["Beanstack", "Gold Food", "Golden Food"],
+    lines,
     component: BeanstalkTab,
 });

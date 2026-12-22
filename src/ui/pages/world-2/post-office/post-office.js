@@ -33,6 +33,7 @@ import {
     toInt,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
@@ -295,11 +296,15 @@ const PostOfficeTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => linesOf(await readCList("PostOffUpgradeInfo"), ([name]) => [cleanName(name)]);
+
 export default definePage({
     id: "w2.postoffice",
     world: 2,
     system: "Post Office",
     description: "Post Office box upgrades and the delivery points that pay for them.",
     keywords: ["Delivery boxes", "Points"],
+    lines,
     component: PostOfficeTab,
 });

@@ -259,6 +259,8 @@ export const pageFolder = (page) => `${findWorld(page.world).folder}/${slugify(p
  * @param {string[]} [page.keywords] - extra search words, including the injector's old names
  * @param {{id: string, label: string, keywords?: string[]}[]} [page.tabs] - the page's own tabs (Gaming's Garden,
  *   Imports, ...): search finds each by its name and words and opens the page on it
+ * @param {() => Array|Promise<Array>} [page.lines] - the page's own lines as [name, bonus, tab] (a stamp, a vial), read
+ *   from the game: search finds each and opens the page on it (services/pageLines.js)
  * @param {Function} page.component - VanJS component that renders the page
  */
 export const definePage = (page) => {
@@ -272,6 +274,8 @@ export const definePage = (page) => {
     if (typeof page.description !== "string" || !page.description.trim())
         throw new Error(`${where}: description is required`);
     if (typeof page.component !== "function") throw new Error(`${where}: component must be a function`);
+    if (page.lines !== undefined && typeof page.lines !== "function")
+        throw new Error(`${where}: lines must be a function`);
     if (page.tab !== undefined && (typeof page.tab !== "string" || !page.tab.trim()))
         throw new Error(`${where}: tab must be a non-empty string`);
     if (

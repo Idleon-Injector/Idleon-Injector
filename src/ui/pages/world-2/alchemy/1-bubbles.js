@@ -17,7 +17,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga } from "../../../services/api.js";
+import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { SetAllTool } from "../../../components/views/account/BulkActionBar.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
@@ -36,6 +36,7 @@ import {
     sortPrefixedNumericCodes,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
@@ -46,6 +47,11 @@ const CAULDRONS = [
     { id: "purple", label: "Purple", index: 2, prismaKey: "b" },
     { id: "yellow", label: "Yellow", index: 3, prismaKey: "c" },
 ];
+// A bubble's name and bonus; none for the game's empty places ("BUBBLE").
+const bubbleTitles = (bubble) => {
+    const name = normalCase(bubble[0] ?? "");
+    return name && name !== "Bubble" ? [name, bonusText(bubble[9])] : null;
+};
 const PRISMA_PATH = "OptionsListAccount[384]";
 
 function parsePrisma(str) {
@@ -144,15 +150,16 @@ const BubblesTab = () => {
                         return definition
                             .map((entry, at) => {
                                 const fields = toIndexedArray(entry ?? []);
+                                const [name, bonus] = bubbleTitles(fields) ?? [""];
                                 return {
                                     index: at,
-                                    name: normalCase(fields[0] ?? ""),
-                                    bonus: bonusText(fields[9]),
+                                    name,
+                                    bonus,
                                     isBigBubble: Number(fields[10] ?? 0) === 1,
                                     level: Number(levels[at] ?? 0),
                                 };
                             })
-                            .filter((b) => b.name !== "" && b.name.toUpperCase() !== "BUBBLE");
+                            .filter((b) => b.name);
                     },
                 }),
             ]);
@@ -282,6 +289,12 @@ const BubblesTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const cauldrons = toIndexedArray((await readCList("AlchemyDescription")) ?? []);
+    return CAULDRONS.flatMap(({ index }) => linesOf(cauldrons[index], bubbleTitles));
+};
+
 export default definePage({
     id: "w2.bubbles",
     world: 2,
@@ -289,5 +302,6 @@ export default definePage({
     tab: "Bubbles",
     description: "Bubble levels and prisma bubbles in all four cauldrons.",
     keywords: ["Alchemy", "Brewing", "Prisma", "Orange", "Green", "Purple", "Yellow"],
+    lines,
     component: BubblesTab,
 });

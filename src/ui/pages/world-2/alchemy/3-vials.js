@@ -14,6 +14,8 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { readCList } from "../../../services/api.js";
+import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { SetAllTool } from "../../../components/views/account/BulkActionBar.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
@@ -29,6 +31,7 @@ import {
     readLevelDefinitions,
     toNum,
     useWriteStatus,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
@@ -130,6 +133,13 @@ const VialTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(toIndexedArray((await readCList("AlchemyDescription")) ?? [])[4], (vial) => {
+        const name = normalCase(vial[0] ?? "");
+        return name !== "Vial" && [name, bonusText(vial[9])];
+    });
+
 export default definePage({
     id: "w2.vials",
     world: 2,
@@ -137,5 +147,6 @@ export default definePage({
     tab: "Vials",
     description: "Vial levels.",
     keywords: ["Alchemy"],
+    lines,
     component: VialTab,
 });

@@ -49,7 +49,12 @@ import { ActionButton } from "../../../components/views/account/components/Actio
 import { GamePicture, loadPictures, pictureRow } from "../../../components/views/account/components/GamePicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
-import { MasterclassPage, UpgradesPart, plural } from "../../../components/views/account/masterclassParts.js";
+import {
+    MasterclassPage,
+    UpgradesPart,
+    plural,
+    readUpgrades,
+} from "../../../components/views/account/masterclassParts.js";
 import {
     cleanName,
     createStaticRowReconciler,
@@ -280,6 +285,10 @@ const NodesTab = ({ pending, reload, bulk }) => {
 
 // ---- Royal Statues -----------------------------------------------------------------------------------------------
 
+const statueName = (raw) => normalCase(String(raw ?? "").replace(/^.*千/, ""));
+// "4" to "7".
+const isStatueToCome = (raw) => /^\d+$/.test(String(raw ?? ""));
+
 const StatuesTab = () => {
     const list = NumberList();
     return {
@@ -290,11 +299,10 @@ const StatuesTab = () => {
             list.show(
                 toIndexedArray(rawBonuses ?? [])
                     .map((raw, s) => ({ s, raw: String(raw ?? "") }))
-                    // "4" to "7": statues still to come.
-                    .filter(({ s, raw }) => !/^\d+$/.test(raw) && s < levels.length)
+                    .filter(({ s, raw }) => !isStatueToCome(raw) && s < levels.length)
                     .map(({ s, raw }) => ({
                         key: String(s),
-                        name: normalCase(raw.replace(/^.*千/, "")),
+                        name: statueName(raw),
                         path: `RoyalG[0][${s}]`,
                         value: toInt(levels[s], { min: 0 }),
                         formatted: false,
@@ -1122,6 +1130,18 @@ const TABS = [
     },
 ];
 
+// Its lines, for the menu's search.
+const lines = async () => [
+    ...(await readUpgrades({ definitions: "ArmoryUpg", orderPath: "Research[43]" })).map(({ name, bonus }) => [
+        name,
+        bonus,
+    ]),
+    ...toIndexedArray((await readCList("Research[40]")) ?? [])
+        .filter((name) => !isStatueToCome(name))
+        .map((name) => [statueName(name)]),
+    ...(await readUpgrades({ definitions: "OrbletMarket", maxAt: 3 })).map(({ name, bonus }) => [name, bonus]),
+];
+
 export default definePage({
     id: "classes.royalarmory",
     world: "classes",
@@ -1129,6 +1149,7 @@ export default definePage({
     description: "The Royal Guardian's armory, resources, statues and outposts.",
     keywords: ["Royal Guardian", "Royal Guard", "Masterclass"],
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: () =>
         MasterclassPage({
             name: "Royal Armory",

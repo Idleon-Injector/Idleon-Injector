@@ -9,6 +9,7 @@ import {
     oneAtATime,
     useWriteStatus,
     writeManyVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
@@ -327,11 +328,16 @@ const BribesTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(await readCList("BribeDescriptions"), ([name, bonus]) => [cleanName(name), cleanName(bonus)]);
+
 export default definePage({
     id: "w1.bribes",
     world: 1,
     system: "Bribes",
     description: "Which bribes are owned, and bribe expansions.",
     keywords: ["Expansions"],
+    lines,
     component: BribesTab,
 });

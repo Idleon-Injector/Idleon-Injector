@@ -133,6 +133,9 @@ function SushiShopTab() {
     });
 }
 
+// Its lines, for the menu's search.
+const lines = async () => buildShopEntries(await readCList("SushiUPG"), []).map(({ name, bonus }) => [name, bonus]);
+
 export default definePage({
     id: "w7.sushistation.shop",
     world: 7,
@@ -140,5 +143,6 @@ export default definePage({
     tab: "Shop",
     description: "Sushi shop upgrade levels, and which upgrades are doubled.",
     keywords: ["Sushi", "Sushi Upgrades"],
+    lines,
     component: SushiShopTab,
 });

@@ -25,7 +25,12 @@ import { NumberList } from "../../../components/views/account/components/NumberL
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { MasterclassPage, UpgradesPart, plural } from "../../../components/views/account/masterclassParts.js";
+import {
+    MasterclassPage,
+    UpgradesPart,
+    plural,
+    readUpgrades,
+} from "../../../components/views/account/masterclassParts.js";
 import {
     cleanName,
     createStaticRowReconciler,
@@ -108,6 +113,19 @@ const worldsOf = (ids, mapTargets) => {
         const map = mapTargets.indexOf(id);
         return map >= 0 ? Math.floor(map / 50) + 1 : null;
     });
+};
+
+const readMedallions = async () => {
+    const [rawList, rawTargets] = await Promise.all([
+        gga("CustomLists.h.RANDOlist[112]"),
+        gga("CustomLists.h.MapAFKtarget"),
+    ]);
+    const ids = toIndexedArray(rawList ?? []).map(String);
+    const worlds = worldsOf(ids, toIndexedArray(rawTargets ?? []).map(String));
+    const monsters = ids.length ? await readGgaEntries("MonsterDefinitionsGET.h", ids, ["Name"]) : {};
+    // The game's chests say their world ("Bronze_Chest(W1)"); here the heading says it.
+    const nameOf = (id) => cleanName(monsters[id]?.Name ?? monsters[id]?.h?.Name ?? id, id).replace(/\s*\(W\d+\)$/, "");
+    return ids.map((id, i) => ({ id, name: nameOf(id), world: worlds[i] }));
 };
 
 // One switch per medallion (Owned or not), under its world. Every change starts from the list the game holds then and
@@ -194,17 +212,7 @@ const MedallionsTab = ({ pending, bulk }) => {
         // A reload waits for the changes queued or running (#470).
         busy: () => bulk.status.val === "loading" || inTurn.busy(),
         load: async () => {
-            const [rawList, rawTargets] = await Promise.all([
-                gga("CustomLists.h.RANDOlist[112]"),
-                gga("CustomLists.h.MapAFKtarget"),
-            ]);
-            const ids = toIndexedArray(rawList ?? []).map(String);
-            const worlds = worldsOf(ids, toIndexedArray(rawTargets ?? []).map(String));
-            const monsters = ids.length ? await readGgaEntries("MonsterDefinitionsGET.h", ids, ["Name"]) : {};
-            // The game's chests say their world ("Bronze_Chest(W1)"); here the heading says it.
-            const nameOf = (id) =>
-                cleanName(monsters[id]?.Name ?? monsters[id]?.h?.Name ?? id, id).replace(/\s*\(W\d+\)$/, "");
-            const next = ids.map((id, i) => ({ id, name: nameOf(id), world: worlds[i] }));
+            const next = await readMedallions();
             groups.forEach((group) => {
                 const own = next.filter((medal) => medal.world === group.world);
                 group.reconcile(own.map((medal) => `${medal.id}:${medal.name}`).join("|"), () => own.map(MedalRow));
@@ -250,6 +258,12 @@ const TABS = [
     { id: "medallions", label: "Medallions", part: MedallionsTab, keywords: ["Medallion", "Tempest Medallions"] },
 ];
 
+// Its lines, for the menu's search.
+const lines = async () => [
+    ...(await readUpgrades({ definitions: "CompassUpg" })).map(({ name, bonus }) => [name, bonus]),
+    ...(await readMedallions()).map(({ name }) => [name]),
+];
+
 export default definePage({
     id: "classes.compass",
     world: "classes",
@@ -257,6 +271,7 @@ export default definePage({
     description: "The Wind Walker's Compass upgrades, dust and medallions.",
     keywords: ["Wind Walker", "Windwalker", "Tempest", "Masterclass"],
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: () =>
         MasterclassPage({
             name: "Compass",

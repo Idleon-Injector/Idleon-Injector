@@ -257,11 +257,15 @@ const EventShopTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => (await readSnapshot()).catalog.map(({ name, effect }) => [name, effect]);
+
 export default definePage({
     id: "account.eventshop",
     world: "account",
     system: "Event Shop",
     description: "Which Event Shop items are owned.",
     keywords: ["Eventshop", "Event points"],
+    lines,
     component: EventShopTab,
 });

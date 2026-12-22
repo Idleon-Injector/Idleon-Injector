@@ -27,6 +27,7 @@ import {
     createStaticRowReconciler,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, span } = van.tags;
@@ -159,6 +160,13 @@ const ObservationsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(
+        await readCList("Occurrences"),
+        ([name], i) => i < OBSERVATION_COUNT && isMeaningfulObservationName(name) && [cleanName(name)]
+    );
+
 export default definePage({
     id: "w7.research.observations",
     world: 7,
@@ -166,5 +174,6 @@ export default definePage({
     tab: "Observations",
     description: "Unlock, insight level and insight EXP of each observation.",
     keywords: ["Insight"],
+    lines,
     component: ObservationsTab,
 });

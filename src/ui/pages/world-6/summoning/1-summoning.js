@@ -38,6 +38,7 @@ import {
     writeVerified,
     toInt,
     toNum,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -144,6 +145,27 @@ const OFF_LADDER = /^(rift|Crystal|mini|Boss|baba)|^slimeB$/;
 // A win the game saves under another id.
 const WON_AS = { poopD: ["poopD", "poopSmall"] };
 
+// The opponents in the order they are fought.
+const opponentsOf = (rawEnemies) => {
+    const columns = toIndexedArray(rawEnemies ?? []).map((raw) => toIndexedArray(raw ?? []));
+    const [ids = [], names = [], bonusSlots = [], bonuses = [], ladder = []] = [0, 4, 5, 6, 8].map(
+        (column) => columns[column]
+    );
+    return ids
+        .map((id, i) => ({
+            id: String(id ?? ""),
+            raw: String(names[i] ?? ""),
+            name: cleanName(names[i]),
+            // The game's bonus for a win ("<x_Total_DMG"): "<x" is its multiplier's mark.
+            bonus: bonusText(String(bonuses[toInt(bonusSlots[i], { min: 1 }) - 1] ?? "").replace(/^</, "}")),
+            step: Number(ladder[i]),
+            i,
+        }))
+        .filter((opponent) => opponent.id && opponent.raw && opponent.raw !== "_" && Number.isFinite(opponent.step))
+        .filter((opponent) => !OFF_LADDER.test(opponent.id))
+        .sort((a, b) => a.step - b.step || a.i - b.i);
+};
+
 const BattlesPart = () => {
     const endless = NumberList();
     const won = van.state([]);
@@ -202,25 +224,7 @@ const BattlesPart = () => {
                 },
             ]);
             won.val = toIndexedArray(rawWon ?? []);
-            const columns = toIndexedArray(rawEnemies ?? []).map((raw) => toIndexedArray(raw ?? []));
-            const [ids = [], names = [], bonusSlots = [], bonuses = [], ladder = []] = [0, 4, 5, 6, 8].map(
-                (column) => columns[column]
-            );
-            const opponents = ids
-                .map((id, i) => ({
-                    id: String(id ?? ""),
-                    raw: String(names[i] ?? ""),
-                    name: cleanName(names[i]),
-                    // The game's bonus for a win ("<x_Total_DMG"): "<x" is its multiplier's mark.
-                    bonus: bonusText(String(bonuses[toInt(bonusSlots[i], { min: 1 }) - 1] ?? "").replace(/^</, "}")),
-                    step: Number(ladder[i]),
-                    i,
-                }))
-                .filter(
-                    (opponent) => opponent.id && opponent.raw && opponent.raw !== "_" && Number.isFinite(opponent.step)
-                )
-                .filter((opponent) => !OFF_LADDER.test(opponent.id))
-                .sort((a, b) => a.step - b.step || a.i - b.i);
+            const opponents = opponentsOf(rawEnemies);
             let first = 0;
             COLOURS.forEach((_, c) => {
                 const own = opponents.slice(first, first + COLOUR_SIZES[c]);
@@ -277,6 +281,15 @@ const SummoningTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [upgrades, enemies] = await Promise.all([readCList("SummonUPG"), readCList("SummonEnemies")]);
+    return [
+        ...linesOf(upgrades, (upgrade) => [cleanName(upgrade[3]), bonusText(upgrade[11])]),
+        ...opponentsOf(enemies).map(({ name, bonus }) => [name, bonus]),
+    ];
+};
+
 export default definePage({
     id: "w6.summoning",
     world: 6,
@@ -284,5 +297,6 @@ export default definePage({
     description: "The board's upgrades, essence and battles.",
     // Each tab is found by its own name and words (tabs), and opens there.
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: SummoningTab,
 });

@@ -21,7 +21,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga, readComputed } from "../../../services/api.js";
+import { gga, readComputed, readGgaEntries } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -38,6 +38,7 @@ import {
     unwrapH,
     useWriteStatus,
     writeVerified,
+    itemKeys,
 } from "../../../components/views/account/accountShared.js";
 import { toIndexedArray } from "../../../utils/index.js";
 
@@ -69,6 +70,20 @@ const readMilestones = async () => {
 
 // "EquipmentCape12" sorts after "EquipmentCape2": the game's own item order.
 const itemNumber = (itemId) => Number(/\d+$/.exec(itemId)?.[0] ?? 0);
+
+// The capes the vine takes, of the game's items.
+const capesOf = (defs) =>
+    Object.entries(defs)
+        .map(([itemId, raw]) => ({ itemId, def: unwrapH(raw) }))
+        .filter(
+            ({ itemId, def }) =>
+                itemId !== DEV_CAPE_ID && def?.typeGen === "aCape" && Number(def?.lvReqToCraft) !== 69420
+        )
+        .map(({ itemId, def }) => ({
+            itemId,
+            name: cleanName(def.displayName || itemId, "", { stripMarker: true }),
+        }))
+        .sort((a, b) => itemNumber(a.itemId) - itemNumber(b.itemId));
 
 const CapeVineTab = () => {
     // Changes run one at a time, each from the vine the game holds when its turn comes. A reload waits for them.
@@ -153,17 +168,7 @@ const CapeVineTab = () => {
         run(async () => {
             const defs = await gga(ITEM_DEFS_PATH);
             if (!defs || typeof defs !== "object") throw new Error("Couldn't read the capes. Refresh.");
-            const eligible = Object.entries(defs)
-                .map(([itemId, raw]) => ({ itemId, def: unwrapH(raw) }))
-                .filter(
-                    ({ itemId, def }) =>
-                        itemId !== DEV_CAPE_ID && def?.typeGen === "aCape" && Number(def?.lvReqToCraft) !== 69420
-                )
-                .map(({ itemId, def }) => ({
-                    itemId,
-                    name: cleanName(def.displayName || itemId, "", { stripMarker: true }),
-                }))
-                .sort((a, b) => itemNumber(a.itemId) - itemNumber(b.itemId));
+            const eligible = capesOf(defs);
 
             const [vine, milestones, owned] = await Promise.all([
                 readVine(),
@@ -252,11 +257,22 @@ const CapeVineTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const defs = await readGgaEntries(ITEM_DEFS_PATH, itemKeys("EquipmentCape"), [
+        "displayName",
+        "typeGen",
+        "lvReqToCraft",
+    ]);
+    return capesOf(defs).map(({ name }) => [name]);
+};
+
 export default definePage({
     id: "w4.capevine",
     world: 4,
     system: "Cape Vine",
     description: "Add or remove capes on the Cape Vine.",
     keywords: ["Cathie", "Golden Vine", "Capes"],
+    lines,
     component: CapeVineTab,
 });

@@ -171,6 +171,23 @@ const readVillage = async () => {
     };
 };
 
+// The Engineer's schematics in the game's order.
+const schematicsOf = (data) => {
+    const order = new Map(data.order.map((index, place) => [Number(index), place]));
+    return data.buildings
+        .map((raw, index) => {
+            const def = toIndexedArray(raw ?? []);
+            const name = cleanName(def[0]);
+            // Some lines lead with the number's unit ("/hr Bucket Fill Rate") or are only a multiplier ("X").
+            const bonus = bonusText(def[5])
+                .replace(/^\/hr\s+/, "")
+                .replace(/^X(\s+|$)/, "");
+            return name ? { index, name, bonus } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => (order.get(a.index) ?? a.index + 1e4) - (order.get(b.index) ?? b.index + 1e4));
+};
+
 const VillagersTab = () => {
     const bulk = useWriteStatus();
     // A switch's save and Lock all / Unlock all take turns, so neither lands on top of the other. A reload waits for
@@ -204,19 +221,7 @@ const VillagersTab = () => {
                 }),
         });
     const showSchematics = (data) => {
-        const order = new Map(data.order.map((index, place) => [Number(index), place]));
-        const next = data.buildings
-            .map((raw, index) => {
-                const def = toIndexedArray(raw ?? []);
-                const name = cleanName(def[0]);
-                // Some lines lead with the number's unit ("/hr Bucket Fill Rate") or are only a multiplier ("X").
-                const bonus = bonusText(def[5])
-                    .replace(/^\/hr\s+/, "")
-                    .replace(/^X(\s+|$)/, "");
-                return name ? { index, name, bonus } : null;
-            })
-            .filter(Boolean)
-            .sort((a, b) => (order.get(a.index) ?? a.index + 1e4) - (order.get(b.index) ?? b.index + 1e4));
+        const next = schematicsOf(data);
         reconcileSchematics(next.map((schematic) => `${schematic.index}:${schematic.name}`).join("|"), () =>
             next.map((schematic) => {
                 const row = SchematicRow(schematic);
@@ -330,6 +335,15 @@ const VillagersTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const data = await readVillage();
+    return [
+        ...TABS.flatMap(({ id, rows }) => (rows?.(data) ?? []).map(({ name, bonus }) => [name, bonus, id])),
+        ...schematicsOf(data).map(({ name, bonus }) => [name, bonus, "engineer"]),
+    ];
+};
+
 export default definePage({
     id: "w5.hole.villagers",
     world: 5,
@@ -351,5 +365,6 @@ export default definePage({
         "Measurements",
         "Studies",
     ],
+    lines,
     component: VillagersTab,
 });

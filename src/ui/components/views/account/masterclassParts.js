@@ -53,6 +53,30 @@ const upgradeBonus = (line) => {
 };
 
 /**
+ * A masterclass's upgrades (see UpgradesPart for the options), in the game's order, its placeholders left out.
+ */
+export const readUpgrades = async ({ definitions, maxAt = 4, orderPath = null, only = () => true }) => {
+    const [rawDefs, rawOrder] = await Promise.all([readCList(definitions), orderPath ? readCList(orderPath) : null]);
+    const defs = toIndexedArray(rawDefs ?? []).map((raw) => toIndexedArray(raw ?? []));
+    const order = rawOrder ? toIndexedArray(rawOrder).map(Number) : defs.map((_, n) => n);
+    return order
+        .map((n, position) => ({ n, position, def: defs[n] }))
+        .filter(({ def }) => def && def[0] && !PLACEHOLDERS.includes(def[def.length - 1]) && only(def))
+        .map(({ n, position, def }) => {
+            const max = toInt(def[maxAt], { min: 0 });
+            return {
+                n,
+                // The game's place for it: the Royal Armory's shelf.
+                shelf: position + 1,
+                raw: String(def[0]),
+                name: upgradeName(def[0]),
+                bonus: upgradeBonus(def[def.length - 1]),
+                max: max > 0 && max < NO_MAX ? max : null,
+            };
+        });
+};
+
+/**
  * One masterclass upgrade list, a tab's worth: the upgrades of `definitions` (a game list) whose levels live at
  * `levelsPath`, in the game's order (or `orderPath`'s), the game's placeholders left out. A level saves on Enter or on
  * leaving its field; an upgrade with a max shows it ("3 / 50") and + stops there. Max all fills the upgrades that have a
@@ -194,29 +218,11 @@ export const UpgradesPart = ({
         // A reload waits for the saves queued or running (#470).
         busy: () => bulk.status.val === "loading" || saves.busy(),
         load: async () => {
-            const [rawLevels, rawDefs, rawOrder] = await Promise.all([
+            const [rawLevels, next] = await Promise.all([
                 gga(levelsPath),
-                readCList(definitions),
-                orderPath ? readCList(orderPath) : null,
+                readUpgrades({ definitions, maxAt, orderPath, only }),
             ]);
             const levels = toIndexedArray(rawLevels ?? []);
-            const defs = toIndexedArray(rawDefs ?? []).map((raw) => toIndexedArray(raw ?? []));
-            const order = rawOrder ? toIndexedArray(rawOrder).map(Number) : defs.map((_, n) => n);
-            const next = order
-                .map((n, position) => ({ n, position, def: defs[n] }))
-                .filter(({ def }) => def && def[0] && !PLACEHOLDERS.includes(def[def.length - 1]) && only(def))
-                .map(({ n, position, def }) => {
-                    const max = toInt(def[maxAt], { min: 0 });
-                    return {
-                        n,
-                        // The game's place for it: the Royal Armory's shelf.
-                        shelf: position + 1,
-                        raw: String(def[0]),
-                        name: upgradeName(def[0]),
-                        bonus: upgradeBonus(def[def.length - 1]),
-                        max: max > 0 && max < NO_MAX ? max : null,
-                    };
-                });
             reconcileRows(next.map((upgrade) => `${upgrade.n}:${upgrade.raw}:${upgrade.max}`).join("|"), () =>
                 next.map(UpgradeRow)
             );

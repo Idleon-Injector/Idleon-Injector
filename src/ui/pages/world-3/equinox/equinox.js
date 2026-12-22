@@ -41,6 +41,7 @@ import {
     toNum,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div, p } = van.tags;
@@ -400,6 +401,15 @@ const EquinoxTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const { dreamUpgArr, dreamChallengeArr } = await buildStaticMeta();
+    return [
+        ...linesOf(dreamUpgArr, (upgrade) => [cleanName(upgrade[0]), firstSentence(upgrade[1])]),
+        ...linesOf(dreamChallengeArr, (cloud) => [cleanName(cloud[2]), bonusText(cloud[0])]),
+    ];
+};
+
 export default definePage({
     id: "w3.equinox",
     world: 3,
@@ -407,5 +417,6 @@ export default definePage({
     description: "Equinox bar, Pingy penguins, upgrade levels and cloud challenges.",
     // The penguins were a limited gem shop item, so search finds them by the shop's words too.
     keywords: ["Dream", "Clouds", "Pingy", "Pengy", "Penguin", "Penguins", "Limited", "Gem shop", "FOMO"],
+    lines,
     component: EquinoxTab,
 });

@@ -25,6 +25,7 @@ import {
     toInt,
     toNum,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { AmountLeft, RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
@@ -201,6 +202,9 @@ const MasteryTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => linesOf(await readCList("RandoListo2[9]"), (_, i, name) => [normalCase(cleanName(name))]);
+
 export default definePage({
     id: "w4.cooking.mastery",
     world: 4,
@@ -208,5 +212,6 @@ export default definePage({
     tab: "Mastery",
     description: "Cooking Mastery rank, EXP and upgrade levels.",
     keywords: ["Cooking Mastery", "Salty", "Spicy", "Sweet", "Smoky", "Sour", "Savory"],
+    lines,
     component: MasteryTab,
 });

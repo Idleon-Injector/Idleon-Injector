@@ -50,6 +50,7 @@ import {
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import {
     SaveState,
@@ -784,6 +785,12 @@ const SailingTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => [
+    ...ISLAND_NAMES.map((name) => [name]),
+    ...linesOf(await readCList("ArtifactInfo"), (artifact) => [cleanName(artifact[0]), bonusText(artifact[4])]),
+];
+
 export default definePage({
     id: "w5.sailing",
     world: 5,
@@ -791,5 +798,6 @@ export default definePage({
     description: "Boats, captains, islands, artifacts and the loot pile.",
     // Each tab is found by its own name and words (tabs), and opens there.
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: SailingTab,
 });

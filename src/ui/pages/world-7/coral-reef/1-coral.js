@@ -100,6 +100,12 @@ const CoralTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const corals = toIndexedArray((await readCList("CoralReef")) ?? []);
+    return CORAL_FIELDS.map(({ index, name }) => [name, bonusText(toIndexedArray(corals[index] ?? [])[0])]);
+};
+
 export default definePage({
     id: "w7.coralreef.coral",
     world: 7,
@@ -107,5 +113,6 @@ export default definePage({
     tab: "Coral",
     description: "Coral Reef levels, with max levels that include Menagerie upgrades.",
     keywords: ["Coral", "Reef"],
+    lines,
     component: CoralTab,
 });

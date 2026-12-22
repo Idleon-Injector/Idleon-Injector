@@ -148,6 +148,12 @@ const BallotMeritocracyPage = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const status = await readComputed("votebonus", "status");
+    return TABS.flatMap(({ id }) => status[id].bonuses.map(({ text }) => [text]));
+};
+
 export default definePage({
     id: "account.votebonus",
     world: "account",
@@ -155,5 +161,6 @@ export default definePage({
     description: DESCRIPTION,
     keywords: ["Ballot", "Meritocracy", "Vote", "Bonus Ballot", "Guild GP", "Shiny", "wide votebonus"],
     tabs: TABS,
+    lines,
     component: BallotMeritocracyPage,
 });

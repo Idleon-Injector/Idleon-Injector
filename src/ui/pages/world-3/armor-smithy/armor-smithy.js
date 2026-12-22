@@ -336,11 +336,24 @@ const SmithyTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [rawEquipSets, rawSetOrder] = await Promise.all([
+        readWithFallback(EQUIP_SETS_PATHS),
+        readWithFallback(SET_ORDER_PATHS),
+    ]);
+    return buildSmithyState({ rawEquipSets, rawSetOrder }).allSets.map(({ displayName, bonus }) => [
+        displayName,
+        bonus,
+    ]);
+};
+
 export default definePage({
     id: "w3.armorsmithy",
     world: 3,
     system: "Armor Smithy",
     description: "Armor sets unlocked in the Armor Smithy.",
     keywords: ["Smithy", "Armor sets"],
+    lines,
     component: SmithyTab,
 });

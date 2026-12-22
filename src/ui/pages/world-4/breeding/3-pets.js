@@ -33,6 +33,20 @@ const FIELDS = [
     { key: "shiny", label: "Shiny days", base: 22, formatted: true, quiet: true },
 ];
 
+// Each world's mobs, named.
+const readMobs = async () => {
+    const rawPetStats = await readCList("PetStats");
+    const worlds = WORLDS.map((_, w) =>
+        toIndexedArray(rawPetStats?.[w] ?? [])
+            .map((raw, index) => ({ index, id: String(toIndexedArray(raw ?? [])[0] ?? "").trim() }))
+            .filter((pet) => pet.id)
+    );
+    const ids = [...new Set(worlds.flat().map((pet) => pet.id))];
+    const monsters = ids.length ? await readGgaEntries("MonsterDefinitionsGET.h", ids, ["Name"]) : {};
+    const nameOf = (id) => cleanName(monsters[id]?.Name ?? monsters[id]?.h?.Name ?? id, id);
+    return worlds.map((pets) => pets.map((pet) => ({ ...pet, name: nameOf(pet.id) })));
+};
+
 const PetsTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Breeding mobs" });
     const states = new Map();
@@ -64,20 +78,12 @@ const PetsTab = () => {
 
     const load = async () =>
         run(async () => {
-            const [rawBreeding, rawPetStats] = await Promise.all([gga("Breeding"), readCList("PetStats")]);
+            const [rawBreeding, worlds] = await Promise.all([gga("Breeding"), readMobs()]);
             const breeding = toIndexedArray(rawBreeding ?? []);
-            const worlds = WORLDS.map((_, w) =>
-                toIndexedArray(rawPetStats?.[w] ?? [])
-                    .map((raw, index) => ({ index, id: String(toIndexedArray(raw ?? [])[0] ?? "").trim() }))
-                    .filter((pet) => pet.id)
-            );
-            const ids = [...new Set(worlds.flat().map((pet) => pet.id))];
-            const monsters = ids.length ? await readGgaEntries("MonsterDefinitionsGET.h", ids, ["Name"]) : {};
-            const nameOf = (id) => cleanName(monsters[id]?.Name ?? monsters[id]?.h?.Name ?? id, id);
 
             worlds.forEach((pets, w) => {
                 reconcilers[w](pets.map((pet) => `${pet.index}:${pet.id}`).join("|"), () =>
-                    pets.map((pet) => PetRow({ world: w, index: pet.index, name: nameOf(pet.id) }))
+                    pets.map((pet) => PetRow({ world: w, index: pet.index, name: pet.name }))
                 );
                 for (const pet of pets) {
                     const state = stateOf(`${w}:${pet.index}`);
@@ -118,6 +124,9 @@ const PetsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => (await readMobs()).flat().map(({ name }) => [name]);
+
 export default definePage({
     id: "w4.breeding.pets",
     world: 4,
@@ -125,5 +134,6 @@ export default definePage({
     tab: "Mobs",
     description: "Each mob's DNA level, breedability and shiny days.",
     keywords: ["Shiny mobs", "Breedability", "DNA"],
+    lines,
     component: PetsTab,
 });

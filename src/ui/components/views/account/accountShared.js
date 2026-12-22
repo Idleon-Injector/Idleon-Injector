@@ -243,6 +243,19 @@ export const readLevelDefinitions = async ({
         .filter(Boolean);
 };
 
+/**
+ * A game list as the menu search's lines (definePage's `lines`): `line(entry, index, raw)` gives its [name, bonus], or
+ * nothing.
+ */
+export const linesOf = (raw, line) =>
+    toIndexedArray(raw ?? [])
+        .map((entry, index) => line(toIndexedArray(entry ?? []), index, entry))
+        .filter((found) => found?.[0]);
+
+// ponytail: the game numbers a kind's items from 1 without saying how many; 400 is over twice the longest run (hats).
+/** The ids a kind of item can have ("EquipmentHats1", ...), for a read that skips those the game doesn't know. */
+export const itemKeys = (kind) => Array.from({ length: 400 }, (_, n) => `${kind}${n + 1}`);
+
 export const sortPrefixedNumericCodes = (a, b) => {
     const keyDelta = a.charCodeAt(0) - b.charCodeAt(0);
     if (keyDelta !== 0) return keyDelta;

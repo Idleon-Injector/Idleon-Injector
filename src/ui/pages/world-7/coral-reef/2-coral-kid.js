@@ -163,6 +163,9 @@ const CoralKidTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = () => [...CORAL_KID_FIELDS, ...SINGULARITY_FIELDS].map(({ name }) => [name]);
+
 export default definePage({
     id: "w7.coralreef.coralkid",
     world: 7,
@@ -170,5 +173,6 @@ export default definePage({
     tab: "Coral Kid",
     description: "Coral Kid unlocks and upgrade levels.",
     keywords: ["Coral Kid"],
+    lines,
     component: CoralKidTab,
 });

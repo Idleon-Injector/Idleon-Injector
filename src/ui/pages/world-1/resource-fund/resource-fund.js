@@ -291,6 +291,10 @@ const ResourceFundTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    (await readSnapshot()).tabs.flatMap(({ entries }) => entries.map(({ name, bonus }) => [name, bonus]));
+
 export default definePage({
     id: "w1.resourcefund",
     world: 1,
@@ -298,5 +302,6 @@ export default definePage({
     description: "Which Resource Fund upgrades are owned.",
     keywords: ["Mr Pigibank", "Stamps", "Pigibank"],
     tabs: TABS.map((tab) => ({ id: String(tab), label: TAB_NAMES[tab] })),
+    lines,
     component: ResourceFundTab,
 });

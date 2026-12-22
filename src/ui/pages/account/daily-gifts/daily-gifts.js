@@ -128,6 +128,9 @@ const DailyGiftsTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => (await readSnapshot()).map(({ gives, code }) => [gives, code]);
+
 export default definePage({
     id: "account.dailygifts",
     world: "account",
@@ -144,5 +147,6 @@ export default definePage({
         "GRIFFYBIT",
         "MERRYXMAS",
     ],
+    lines,
     component: DailyGiftsTab,
 });

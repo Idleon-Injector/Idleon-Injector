@@ -22,7 +22,12 @@ import { SetAllNumberControl, refuseSetAll } from "../../../components/views/acc
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
-import { MasterclassPage, UpgradesPart, plural } from "../../../components/views/account/masterclassParts.js";
+import {
+    MasterclassPage,
+    UpgradesPart,
+    plural,
+    readUpgrades,
+} from "../../../components/views/account/masterclassParts.js";
 import {
     cleanName,
     createStaticRowReconciler,
@@ -268,6 +273,13 @@ const TABS = [
     },
 ];
 
+// Its lines, for the menu's search.
+const lines = async () => [
+    ...(await readUpgrades({ definitions: "ArcaneUpg" })).map(({ name, bonus }) => [name, bonus]),
+    ...TACHYONS.map(([bonus, name]) => [name, bonus]),
+    ...toIndexedArray(await gga("CustomLists.h.MapDispName")).map((name) => [cleanName(name)]),
+];
+
 export default definePage({
     id: "classes.tesseract",
     world: "classes",
@@ -275,6 +287,7 @@ export default definePage({
     description: "The Arcane Cultist's Tesseract upgrades, tachyons and map bonuses.",
     keywords: ["Arcane Cultist", "Arcanist", "Masterclass"],
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: () =>
         MasterclassPage({
             name: "Tesseract",

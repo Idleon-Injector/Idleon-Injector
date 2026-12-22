@@ -61,11 +61,15 @@ const SpicesTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = () => SPICE_NAMES.map((name) => [name]);
+
 export default definePage({
     id: "w4.cooking.spices",
     world: 4,
     system: "Cooking",
     tab: "Spices",
     description: "Spice amounts.",
+    lines,
     component: SpicesTab,
 });

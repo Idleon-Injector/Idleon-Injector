@@ -13,7 +13,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga } from "../../../services/api.js";
+import { gga, readGgaEntries } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
@@ -27,6 +27,7 @@ import {
     unwrapH,
     useWriteStatus,
     writeVerified,
+    itemKeys,
 } from "../../../components/views/account/accountShared.js";
 import { toIndexedArray } from "../../../utils/index.js";
 
@@ -217,6 +218,12 @@ const TrophyTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const trophies = await readGgaEntries(ITEM_DEFS_PATH, itemKeys("Trophy"), ["displayName", "desc_line1"]);
+    return buildTrophyCatalog(trophies).map(({ name }) => [name]);
+};
+
 export default definePage({
     id: "w7.gallery.trophy",
     world: 7,
@@ -224,5 +231,6 @@ export default definePage({
     tab: "Trophy",
     description: "The trophies in your gallery slots.",
     keywords: ["Trophies"],
+    lines,
     component: TrophyTab,
 });

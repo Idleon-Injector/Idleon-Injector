@@ -14,7 +14,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga } from "../../../services/api.js";
+import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
@@ -30,6 +30,7 @@ import {
     runBulkSet,
     toNum,
     useWriteStatus,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -167,11 +168,15 @@ const SaltLickTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => linesOf(await readCList("SaltLicks"), (upgrade) => [bonusText(upgrade[1])]);
+
 export default definePage({
     id: "w3.saltlick",
     world: 3,
     system: "Salt Lick",
     description: "Salt Lick upgrade levels.",
     keywords: ["Saltlick", "Upgrades"],
+    lines,
     component: SaltLickTab,
 });

@@ -13,7 +13,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga } from "../../../services/api.js";
+import { gga, readCList } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -29,6 +29,7 @@ import {
     toNum,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
 
@@ -219,6 +220,9 @@ const SigilTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => linesOf(await readCList("SigilDesc"), (sigil) => [normalCase(sigil[0]), bonusText(sigil[6])]);
+
 export default definePage({
     id: "w2.sigils",
     world: 2,
@@ -226,5 +230,6 @@ export default definePage({
     tab: "Sigils",
     description: "Each sigil's tier, from locked to eclectic.",
     keywords: ["Alchemy", "Unlocked", "Boosted", "Ionized", "Ethereal", "Eclectic"],
+    lines,
     component: SigilTab,
 });

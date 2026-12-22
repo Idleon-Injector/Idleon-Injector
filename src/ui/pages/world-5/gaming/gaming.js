@@ -50,6 +50,7 @@ import {
     toNum,
     useWriteStatus,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { AllToTool } from "../../../components/views/account/BulkActionBar.js";
 
@@ -411,6 +412,13 @@ const BOARDS = [
     { label: "Zuperbits", start: 48, end: Infinity },
 ];
 // The game's own wording keeps its bits symbol and total line out: only the sentence with the bonus shows.
+const superbitName = (raw) => {
+    const words = cleanName(raw);
+    // The game writes some in lower case ("obol stat booster").
+    return words.charAt(0).toUpperCase() + words.slice(1);
+};
+// "#" marks a colour's number too ("+#%_Gold_Ball_gain").
+const paletteBonus = (raw) => bonusText(String(raw ?? "").replace(/#/g, "{"));
 const superbitBonus = (raw) =>
     bonusText(String(raw ?? "").replace(/₣/g, " bits"))
         .replace(/\s*\(\s*\)/g, "")
@@ -470,9 +478,7 @@ const SuperbitsPart = ({ pending, reload }) => {
             const next = toIndexedArray(rawDefs ?? [])
                 .map((raw, index) => {
                     const def = toIndexedArray(raw ?? []);
-                    const words = cleanName(def[3]);
-                    // The game writes some in lower case ("obol stat booster").
-                    const name = words.charAt(0).toUpperCase() + words.slice(1);
+                    const name = superbitName(def[3]);
                     return letters[index] && name
                         ? { index, letter: letters[index], name, bonus: superbitBonus(def[0]) }
                         : null;
@@ -611,9 +617,7 @@ const PalettePart = ({ pending }) => {
             const stars = toIndexedArray(rawStars ?? []);
             const read = toIndexedArray(rawDefs ?? []).map((raw, index) => {
                 const def = toIndexedArray(raw ?? []);
-                // "#" marks the bonus's number too ("+#%_Gold_Ball_gain").
-                const bonus = bonusText(String(def[10] ?? "").replace(/#/g, "{"));
-                return { index, name: cleanName(def[3], `Colour ${index + 1}`), bonus };
+                return { index, name: cleanName(def[3], `Colour ${index + 1}`), bonus: paletteBonus(def[10]) };
             });
             reconcileRows(read.map((colour) => colour.name).join("|"), () => read.map(ColourRow));
             read.forEach((colour) => {
@@ -737,6 +741,23 @@ const GamingTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () => {
+    const [sprouts, imports, superbits, palette] = await Promise.all([
+        readCList("GamingUpgrades"),
+        readCList("RandoListo2[1]"),
+        readCList("GamingUpg"),
+        readCList("GamingPalette"),
+    ]);
+    return [
+        ...PLANT_NAMES.map((name) => [name, "", "garden"]),
+        ...linesOf(sprouts, ([name], i) => i < SPROUT_UPGRADES.length && [cleanName(name)]),
+        ...linesOf(imports, (_, i, name) => !FILLER.has(cleanName(name)) && [cleanName(name)]),
+        ...linesOf(superbits, (bit) => [superbitName(bit[3]), superbitBonus(bit[0])]),
+        ...linesOf(palette, (colour) => [cleanName(colour[3]), paletteBonus(colour[10])]),
+    ];
+};
+
 export default definePage({
     id: "w5.gaming",
     world: 5,
@@ -744,5 +765,6 @@ export default definePage({
     description: "The garden, imports, the Rat King, superbits and the palette.",
     // Each tab is found by its own name and words (tabs), and opens there.
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: GamingTab,
 });

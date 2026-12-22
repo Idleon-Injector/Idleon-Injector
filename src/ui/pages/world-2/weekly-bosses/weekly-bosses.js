@@ -15,6 +15,7 @@ import {
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
@@ -611,11 +612,19 @@ const WeeklyBossTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(unwrapH(await readCList("WeeklySHOP[0]")), (skin) => [
+        cleanName(skin[0]),
+        skin[3] === "filler" ? "" : cleanName(skin[3]),
+    ]);
+
 export default definePage({
     id: "w2.weeklybosses",
     world: 2,
     system: "Weekly Bosses",
     description: "Weekly Boss trophies, cosmetic unlocks and each character's main-bar skin.",
     keywords: ["Weekly Boss"],
+    lines,
     component: WeeklyBossTab,
 });

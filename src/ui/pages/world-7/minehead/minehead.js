@@ -17,6 +17,7 @@ import {
     getOrCreateState,
     realMax,
     toInt,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 import { doublerRow, useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
 
@@ -153,11 +154,16 @@ const MineheadTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(await readCList("MineheadUPG"), (upgrade) => [cleanName(upgrade[0]), bonusText(upgrade[5])]);
+
 export default definePage({
     id: "w7.minehead",
     world: 7,
     system: "Minehead",
     description: "Minehead stats and upgrade levels, and which upgrades are doubled.",
     keywords: ["Mine Head"],
+    lines,
     component: MineheadTab,
 });

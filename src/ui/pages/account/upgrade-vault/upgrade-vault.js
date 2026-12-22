@@ -17,7 +17,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { readComputedMany } from "../../../services/api.js";
+import { readComputedMany, readCList } from "../../../services/api.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
@@ -35,6 +35,7 @@ import {
     runBulkSet,
     toNum,
     useWriteStatus,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
 const { div } = van.tags;
@@ -158,11 +159,19 @@ const UpgradeVaultTab = () => {
     });
 };
 
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(
+        await readCList("UpgradeVault"),
+        (upgrade) => toNum(upgrade[4]) > 0 && [cleanName(upgrade[0], "", { stripMarker: true }), bonusText(upgrade[9])]
+    );
+
 export default definePage({
     id: "account.upgradevault",
     world: "account",
     system: "Upgrade Vault",
     description: "Upgrade Vault upgrade levels, up to their real max.",
     keywords: ["Vault"],
+    lines,
     component: UpgradeVaultTab,
 });
