@@ -5,7 +5,7 @@
  * code, so it keeps the code font, small and muted, and everything a player reads is in Fira Sans.
  */
 
-/* Nothing stands beside Value search, so it takes the whole width (Pages.js): a path, its value and its buttons share
+/* Nothing stands beside Value search, so it takes the whole width (PageFrame.js): a path, its value and its buttons share
    one line. */
 #search-tab {
     --page-measure: none;
@@ -31,9 +31,9 @@
     overflow: hidden;
 }
 
-/* A short window (the game's own, 1280x720) left the results a sliver: there the page scrolls, and the panel stands as
+/* A short, narrow window left the results a sliver: there the page scrolls, and the panel stands as
    tall as the room under the search row, so the results get their own height. */
-@media (max-height: 820px) and (min-width: 761px) {
+@media (max-height: 820px) and (min-width: 761px) and (max-width: 1023px) {
     #search-tab.active {
         overflow-y: auto;
     }

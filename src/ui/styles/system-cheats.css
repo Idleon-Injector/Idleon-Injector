@@ -1,7 +1,7 @@
 /*
  * A system's own cheats (#23; SystemCheats.js). The same quiet group as a page's "Gem shop": the panel's
  * surface and edge, a quiet line naming it, rows with what each cheat does first and its command under it, a switch at
- * the end. Beside the page it stands in the room on the right, its top on the title's line; folded (the overlay, a
+ * the end. Beside the page it stands in the room on the right, its top on the bar's line; folded (the overlay, a
  * phone) it is one line under the title that opens the same rows in place.
  */
 .viewport .system-cheats,
@@ -45,13 +45,14 @@
     white-space: nowrap;
 }
 
-/* Beside the page: placed by SystemCheats.js in the room right of the page; only its rows scroll. */
+/* Beside the page: placed by SystemCheats.js in the room right of the page, from the top bar's line down, so it stands
+   above the page's own box; only its rows scroll. */
 .viewport .system-cheats.is-side {
-    position: absolute;
+    position: fixed;
     top: var(--cheats-top, 0);
     left: var(--cheats-left, 0);
     width: var(--cheats-width, 20rem);
-    max-height: calc(100% - var(--cheats-top, 0px) - 24px);
+    max-height: calc(100vh - var(--cheats-top, 0px) - 24px);
 }
 .viewport .system-cheats.is-side {
     display: flex;
@@ -297,22 +298,6 @@
 .viewport .system-cheats__more:focus-visible {
     outline: 2px solid var(--c-accent);
     outline-offset: -2px;
-}
-
-/*
- * The page and its cheats column, one layout (Pages.js): where the window holds both, the pair is balanced in it, the
- * page column in the same place on every page, and the search above spans both columns.
- */
-.viewport.pages-frame .menu-top,
-.viewport.pages-frame #tab-content > #pages-tab,
-.viewport.pages-frame #tab-content > #home-tab,
-.viewport.pages-frame #tab-content > #cheats-tab,
-.viewport.pages-frame #tab-content > #config-tab,
-.viewport.pages-frame #tab-content > #search-tab {
-    padding-left: calc(var(--page-pad) + var(--page-inset, 0px));
-}
-.viewport.pages-frame .menu-top__row {
-    max-width: var(--frame-width, var(--page-measure));
 }
 
 /* The config didn't load: one line at the top of the rows, in the failure colour, with Try again. */

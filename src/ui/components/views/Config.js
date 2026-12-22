@@ -22,7 +22,6 @@ import { StartupCheats } from "../config/StartupCheats.js";
 import { TabbedList, toolsPerTab } from "./account/tabShared.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { AccountSection } from "./account/components/AccountSection.js";
-import { balanceFrame } from "./Pages.js";
 
 const { button, div, p, span } = van.tags;
 
@@ -192,7 +191,7 @@ export const Config = () => {
         store.clearForcedConfigPath();
     };
 
-    const root = div(
+    return div(
         { id: "config-tab", class: "tab-pane", "data-page": "settings" },
         div(
             { class: "settings-view" },
@@ -235,7 +234,4 @@ export const Config = () => {
             list
         )
     );
-    // Where it stands: as the Cheats page does, beside nothing.
-    balanceFrame(root);
-    return root;
 };

@@ -5,9 +5,10 @@
     --page-measure: 60rem;
 }
 
-/* Meals: Level, Amount, Ribbon and Mastery, four full-width columns; a closer gap keeps them inside the table. */
+/* Meals: Level, Amount, Ribbon and Mastery, four full-width columns; a closer gap keeps them inside the table, and beside
+   the cheats, where the page is narrower, they give some of their width to the meals' names. */
 .meals-table {
-    --value-columns: repeat(4, 9.5rem);
+    --value-columns: repeat(4, clamp(7.5rem, var(--page-measure) * 0.16, 9.5rem));
 }
 .viewport .meals-table .value-cells {
     gap: 6px;
