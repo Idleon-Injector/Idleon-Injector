@@ -24,8 +24,6 @@ const inputs = (row) => elements(row).filter((node) => node.nodeName === "input"
 const click = (node) => node.listeners.click({ preventDefault() {}, currentTarget: node, target: node });
 const button = (root, label) =>
     elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
-const findRow = (root, label) =>
-    byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
@@ -70,14 +68,26 @@ function holdWrites({ reads = false } = {}) {
 }
 
 const openPrinter = () =>
-    openPage("src/ui/pages/world-3/3d-printer/printer.js", (r) => byClass(r, "printer-row").length > 0);
+    openPage("src/ui/pages/world-3/3d-printer/printer.js", (r) => byClass(r, "item-slot").length > 0);
+/** A character's slot (the first one's, "Sample 1"), pressed so its row is open; the row. */
+const slotNode = (root, label, character = 0) => {
+    const [kind, number] = label.split(" ");
+    const [part, at] = kind === "Print" ? [1, number - 1] : number > 5 ? [2, number - 6] : [0, number - 1];
+    const person = byClass(root, "printer-person")[character];
+    return byClass(byClass(person, "printer-slots")[part], "item-slot")[at];
+};
+const openSlot = (root, label, character = 0) => {
+    slotNode(root, label, character).listeners.click({ currentTarget: null, detail: 1, preventDefault() {} });
+    const person = byClass(root, "printer-person")[character];
+    return byClass(person, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
+};
 const printerSlot = (sample) => 5 + 2 * (sample - 1); // the selected character's sample, as Printer[item, qty]
 
 test("Printer keeps a quantity typed while that slot saves, and the next Enter saves it", async (t) => {
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const row = findRow(root, "Sample 1");
+    const row = openSlot(root, "Sample 1");
     const input = inputs(row)[0];
     const hold = holdWrites();
     t.after(hold.release);
@@ -99,7 +109,7 @@ test("Printer keeps a quantity typed while that slot saves, until its own Enter"
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const row = findRow(root, "Sample 1");
+    const row = openSlot(root, "Sample 1");
     const input = inputs(row)[0];
     const hold = holdWrites();
     t.after(hold.release);
@@ -120,7 +130,7 @@ test("Printer saves a slot's Enter pressed while another slot saves", async (t) 
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const [first, second] = [findRow(root, "Sample 3"), findRow(root, "Sample 4")];
+    const [first, second] = [openSlot(root, "Sample 3"), openSlot(root, "Sample 4")];
     const hold = holdWrites();
     t.after(hold.release);
 
@@ -140,7 +150,7 @@ test("Printer keeps each slot's Undo when a second slot's Enter lands while the 
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const [first, second] = [findRow(root, "Sample 3"), findRow(root, "Sample 4")];
+    const [first, second] = [openSlot(root, "Sample 3"), openSlot(root, "Sample 4")];
     const hold = holdWrites({ reads: true });
     t.after(hold.release);
 
@@ -160,7 +170,7 @@ test("Printer keeps each slot's Undo when Clear is pressed while another slot's 
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const [draftRow, clearRow] = [findRow(root, "Sample 3"), findRow(root, "Sample 4")];
+    const [draftRow, clearRow] = [openSlot(root, "Sample 3"), openSlot(root, "Sample 4")];
     const clear = button(clearRow, "Clear");
     const hold = holdWrites({ reads: true });
     t.after(hold.release);
@@ -181,7 +191,7 @@ test("Printer's Clear saves at once, and the press also saves another slot's dra
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const [draftRow, clearRow] = [findRow(root, "Sample 3"), findRow(root, "Sample 4")];
+    const [draftRow, clearRow] = [openSlot(root, "Sample 3"), openSlot(root, "Sample 4")];
     const clear = button(clearRow, "Clear");
     assert.ok(clear, "Sample 4 holds something to clear");
 
@@ -202,7 +212,7 @@ test("Printer keeps an item picked while Clear runs, and shows it once saved", a
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const row = findRow(root, "Sample 4");
+    const row = openSlot(root, "Sample 4");
     const quantity = gga.Printer[printerSlot(4) + 1];
     const opener = byClass(row, "row-opener")[0];
     const nameOf = (id) => String(gga.ItemDefinitionsGET.h[id]?.h?.displayName ?? "").replace(/_/g, " ");
@@ -232,7 +242,7 @@ test("Printer's Clear leaves the row cleared when the game's quantity changed be
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const row = findRow(root, "Sample 4");
+    const row = openSlot(root, "Sample 4");
     const opener = byClass(row, "row-opener")[0];
     assert.notEqual(gga.Printer[printerSlot(4)], "Blank");
     gga.Printer[printerSlot(4) + 1] += 10; // the game's newer quantity; the row still shows the old one
@@ -253,7 +263,7 @@ test("Printer's Clear shows the slot empty when an edit made while it wrote was 
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const row = findRow(root, "Sample 4");
+    const row = openSlot(root, "Sample 4");
     const input = inputs(row)[0];
     assert.notEqual(gga.Printer[printerSlot(4)], "Blank");
     const hold = holdWrites();
@@ -277,7 +287,7 @@ test("Printer saves nothing while an Undo's reload waits, then keeps the picked 
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const root = await openPrinter();
-    const [undone, other] = [findRow(root, "Sample 1"), findRow(root, "Sample 3")];
+    const [undone, other] = [openSlot(root, "Sample 1"), openSlot(root, "Sample 3")];
     // The slot's title opens its items in place; an item there is picked by its name.
     const opener = byClass(undone, "row-opener")[0];
     const nameOf = (id) => String(gga.ItemDefinitionsGET.h[id]?.h?.displayName ?? "").replace(/_/g, " ");
@@ -314,7 +324,7 @@ test("Printer's reload after an Undo waits for a slot write still running", asyn
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const root = await openPrinter();
-    const row = findRow(root, "Sample 2");
+    const row = openSlot(root, "Sample 2");
     const realFetch = globalThis.fetch;
     const gates = [0, 1].map(() => {
         let open;
@@ -365,7 +375,7 @@ test("Printer keeps the old quantity typed back while the slot saves, until its 
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const row = findRow(root, "Sample 1");
+    const row = openSlot(root, "Sample 1");
     const input = inputs(row)[0];
     const old = gga.Printer[printerSlot(1) + 1];
     const hold = holdWrites();
@@ -389,7 +399,7 @@ test("Printer keeps the old quantity typed back while the save reads the game, a
     const before = gga.Printer.slice();
     t.after(() => gga.Printer.splice(0, before.length, ...before));
     const root = await openPrinter();
-    const [row, other] = [findRow(root, "Sample 1"), findRow(root, "Sample 2")];
+    const [row, other] = [openSlot(root, "Sample 1"), openSlot(root, "Sample 2")];
     const input = inputs(row)[0];
     const old = gga.Printer[printerSlot(1) + 1];
     const hold = holdWrites({ reads: true });
@@ -412,4 +422,157 @@ test("Printer keeps the old quantity typed back while the save reads the game, a
     );
     enter(row, input);
     await until(() => gga.Printer[printerSlot(1) + 1] === old, "the typed quantity to be saved");
+});
+
+// Each test's own prints and samples: the first character's two prints and five samples, then the second's.
+const setPrinter = (t, character, { prints, samples }) => {
+    const before = gga.Printer.slice();
+    t.after(() => gga.Printer.splice(0, before.length, ...before));
+    const at = 5 + 14 * character;
+    gga.Printer.splice(at, 14, ...[...samples, ...prints].flat());
+    return { samples: at, prints: at + 10 };
+};
+const EMPTY = ["Blank", 0];
+const items = () => {
+    const ids = Object.keys(gga.ItemDefinitionsGET.h);
+    return ["OakTree", "Copper", "Fish1"]
+        .filter((id) => ids.includes(id))
+        .concat(ids)
+        .slice(0, 3);
+};
+const reasonOf = (row) => text(byClass(row, "save-state__label")[0]);
+
+test("The printer shows every character at once, each with ten samples and two prints", async () => {
+    const root = await openPrinter();
+    const people = byClass(root, "printer-person");
+    assert.deepEqual(
+        people.map((person) => person.attributes["data-printer-character"]),
+        gga.GetPlayersUsernames
+    );
+    for (const person of people)
+        assert.deepEqual(
+            byClass(person, "printer-slots").map((part) => byClass(part, "item-slot").length),
+            [5, 2, 5]
+        );
+});
+
+test("Print puts another character's sample into the first empty print, once per press", async (t) => {
+    const [first, second] = items();
+    const { prints } = setPrinter(t, 1, {
+        prints: [EMPTY, EMPTY],
+        samples: [[first, 700], [second, 900], EMPTY, EMPTY, EMPTY],
+    });
+    const mine = gga.Printer.slice(5, 19);
+    const root = await openPrinter();
+    const row = openSlot(root, "Sample 2", 1);
+    const hold = holdWrites();
+    t.after(hold.release);
+    const print = button(row, "Print");
+    click(print);
+    click(print); // still running: the same press
+    await until(() => hold.held() === 1, "the print to reach the game");
+    hold.release();
+    await until(() => saved(row), "the print to end");
+    assert.deepEqual(gga.Printer.slice(prints, prints + 4), [second, 900, ...EMPTY]);
+    assert.deepEqual(gga.Printer.slice(5, 19), mine, "the first character's printer is untouched");
+    assert.ok(undoOffered(row), "with Undo");
+
+    click(print);
+    await until(() => gga.Printer[prints + 2] === second, "a second press to fill the other print");
+});
+
+test("Print says so when no print is free, and changes nothing", async (t) => {
+    const [first, second] = items();
+    const { prints } = setPrinter(t, 0, {
+        prints: [
+            [first, 1],
+            [first, 1],
+        ],
+        samples: [[second, 900], EMPTY, EMPTY, EMPTY, EMPTY],
+    });
+    const root = await openPrinter();
+    const row = openSlot(root, "Sample 1");
+    click(button(row, "Print"));
+    await until(() => /save-state--error/.test(saveState(row)), "the refusal");
+    assert.equal(reasonOf(row), "stop a print first");
+    assert.deepEqual(gga.Printer.slice(prints, prints + 4), [first, 1, first, 1]);
+
+    // Safe to try again: a print stopped meanwhile in the game makes room.
+    gga.Printer.splice(prints + 2, 2, ...EMPTY);
+    click(button(row, "Print"));
+    await until(() => gga.Printer[prints + 2] === second, "the print");
+    await until(() => /save-state--success/.test(saveState(row)), "the ✓ in place of the refusal");
+});
+
+test("Print takes the amount typed just before it, and never the old one while the typed one can't be saved", async (t) => {
+    const [first] = items();
+    const { samples, prints } = setPrinter(t, 0, {
+        prints: [EMPTY, EMPTY],
+        samples: [[first, 900], EMPTY, EMPTY, EMPTY, EMPTY],
+    });
+    const root = await openPrinter();
+    const row = openSlot(root, "Sample 1");
+    const [input] = inputs(row);
+    const print = button(row, "Print");
+    const leaveFor = () => row.listeners.focusout({ target: input, relatedTarget: print, currentTarget: row });
+    type(input, "abc");
+    leaveFor();
+    click(print);
+    await until(() => /amount first/.test(reasonOf(row)), "the refusal");
+    assert.deepEqual(gga.Printer.slice(prints, prints + 2), EMPTY);
+    type(input, 4000);
+    leaveFor();
+    click(print);
+    await until(() => gga.Printer[prints] === first, "the print");
+    assert.deepEqual([gga.Printer[samples + 1], gga.Printer[prints + 1]], [4000, 4000]);
+});
+
+test("A print that starts takes the place of what was started there and not saved, with its failure", async (t) => {
+    const [first] = items();
+    const { prints } = setPrinter(t, 0, {
+        prints: [EMPTY, EMPTY],
+        samples: [[first, 900], EMPTY, EMPTY, EMPTY, EMPTY],
+    });
+    const root = await openPrinter();
+    const empty = openSlot(root, "Print 1");
+    byClass(empty, "row-opener")[0].click = () => {}; // its item list, which an empty slot opens
+    const [amount] = inputs(empty);
+    type(amount, 5);
+    enter(empty, amount);
+    await until(() => slotNode(root, "Print 1").attributes["data-failed"] === "true", "the failure (no item)");
+    click(button(openSlot(root, "Sample 1"), "Print"));
+    await until(() => gga.Printer[prints] === first, "the print");
+    await until(() => slotNode(root, "Print 1").attributes["data-failed"] === "false", "its failure to go");
+    assert.match(slotNode(root, "Print 1").attributes["aria-label"], /900\/hr$/);
+});
+
+test("Stop empties a print and leaves its sample, and the slot shows what the game holds", async (t) => {
+    const [first] = items();
+    const { samples, prints } = setPrinter(t, 0, {
+        prints: [[first, 900], EMPTY],
+        samples: [[first, 900], EMPTY, EMPTY, EMPTY, EMPTY],
+    });
+    const root = await openPrinter();
+    const row = openSlot(root, "Print 1");
+    assert.match(slotNode(root, "Print 1").attributes["aria-label"], /Print 1, .*900\/hr/);
+    click(button(row, "Stop"));
+    await until(() => saved(row), "Stop to end");
+    assert.deepEqual(gga.Printer.slice(prints, prints + 2), EMPTY);
+    assert.deepEqual(gga.Printer.slice(samples, samples + 2), [first, 900]);
+    await until(() => /Print 1, Empty/.test(slotNode(root, "Print 1").attributes["aria-label"]), "the slot to empty");
+});
+
+test("A character without a printer says so instead of twelve locks", async (t) => {
+    const tower = gga.TowerInfo[0];
+    t.after(() => (gga.TowerInfo[0] = tower));
+    setPrinter(t, 1, { prints: [EMPTY, EMPTY], samples: Array(5).fill(EMPTY) });
+    const extra = gga.PrinterXtra.slice();
+    t.after(() => gga.PrinterXtra.splice(0, extra.length, ...extra));
+    gga.PrinterXtra.splice(10, 10, ...Array(5).fill(EMPTY).flat());
+    gga.TowerInfo[0] = 1;
+    const root = await openPrinter();
+    const [first, second] = byClass(root, "printer-person");
+    assert.ok(!classes(first).includes("is-without"));
+    assert.ok(classes(second).includes("is-without"));
+    assert.equal(byClass(second, "printer-person__none")[0].attributes.hidden, false);
 });
