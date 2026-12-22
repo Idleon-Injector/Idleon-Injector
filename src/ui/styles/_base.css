@@ -38,6 +38,13 @@ body {
 ::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.3);
 }
+/* A finger scrolls the page itself: the bar would only take room from the rows. */
+@media (hover: none) {
+    ::-webkit-scrollbar {
+        width: 0;
+        height: 0;
+    }
+}
 
 /* Lumi (2026-11-22): a mouse click never leaves an outline; keyboard focus (Tab) still shows one. The Steam client's
    Chromium 87 draws its own ring on :focus, so this also turns that off for clicks. */

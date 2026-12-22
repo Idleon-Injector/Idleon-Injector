@@ -164,14 +164,22 @@
     position: relative;
     flex: 1 1 0;
     min-height: 0;
-    margin: 0 -4px;
-    padding: 0 4px 32px;
+    /* Its slim bar stands in the sidebar's edge and keeps that room, so the entries never move for it. */
+    margin: 0 -12px;
+    padding: 0 2px 32px 12px;
     overflow-x: hidden;
-    overflow-y: auto;
+    overflow-y: scroll;
     scroll-padding-bottom: 32px;
     /* In a short window the list fades out over the bottom's entries: there is more to scroll to. */
     -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), rgba(0, 0, 0, 0) calc(100% - 4px));
     mask-image: linear-gradient(#000 calc(100% - 36px), rgba(0, 0, 0, 0) calc(100% - 4px));
+}
+.menu-drill::-webkit-scrollbar {
+    width: 10px;
+}
+.menu-drill::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    background-clip: padding-box;
 }
 .menu-panel {
     display: flex;
@@ -181,8 +189,8 @@
 .menu-panel.is-leaving {
     position: absolute;
     top: 0;
-    left: 4px;
-    right: 4px;
+    left: 12px;
+    right: 2px;
     pointer-events: none;
 }
 .menu-panel--enter-fwd {
@@ -374,6 +382,21 @@
 .sidebar-collapsed {
     width: 60px;
     padding: 14px 6px;
+}
+.sidebar-collapsed .menu-drill {
+    margin: 0 -6px;
+    padding-right: 0;
+    padding-left: 6px;
+}
+.sidebar-collapsed .menu-drill::-webkit-scrollbar {
+    width: 6px;
+}
+.sidebar-collapsed .menu-drill::-webkit-scrollbar-thumb {
+    border-width: 1px;
+}
+.sidebar-collapsed .menu-panel.is-leaving {
+    left: 6px;
+    right: 0;
 }
 .sidebar-collapsed .brand-text,
 .sidebar-collapsed .tab-label,
