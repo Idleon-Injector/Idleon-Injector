@@ -31,9 +31,11 @@ function addChoices(choices, source, formatter) {
 
 /**
  * Get autocomplete suggestions for the CLI/WebUI.
- * @returns {Array<{value: string, message: string, category: string, needsParam?: boolean, toggle?: boolean, dangerous?: boolean}>}
+ * @returns {Array<{value: string, message: string, category: string, needsParam?: boolean, toggle?: boolean, dangerous?: boolean}> | null}
+ *   null while the game hasn't loaded its data yet (asked again later)
  */
 export function getAutoCompleteSuggestions() {
+    if (!gga) return null;
     const choices = [];
     const pendingProviders = new Map(Object.entries(cheats).filter(([, definition]) => definition.suggestions));
     const addCommandSuggestions = (name) => {
