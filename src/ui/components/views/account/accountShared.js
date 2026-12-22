@@ -398,12 +398,16 @@ const writeManyLogged = async (writes, change, character) => {
         throw error;
     });
     result.results.forEach((entry, i) => (entry.ok ? countSave : countFail)(writes[i].path));
-    if (change)
+    if (change) {
+        // A `together` write is logged as one, so its Undo puts all of it back or none.
+        const logged = await change;
+        logged?.entries.forEach((entry, i) => writes[i].together && (entry.together = true));
         await finishChange(
-            await change,
+            logged,
             writes.map((entry) => entry.value),
             result.results.map((entry) => entry.ok)
         );
+    }
     const failed = result.results.find((entry) => !entry.ok);
     if (!failed) return result;
 

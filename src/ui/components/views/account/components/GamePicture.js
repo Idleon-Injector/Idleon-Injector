@@ -1,10 +1,11 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { art, artReady, loadArt, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
+import { resolveValue } from "../accountShared.js";
 
 const { img, span } = van.tags;
 
-// The pictures the game puts in one strip (see getGamePictures), so the first strip is what the page shows first.
+// The most pictures the game puts in one strip (see getGamePictures), so the first strip is what the page shows first.
 const STRIP = 40;
 
 /**
@@ -12,7 +13,7 @@ const STRIP = 40;
  * later and moves; the rest follow a strip at a time. `shown` is whether the game hands any over (no game yet, or
  * images it won't share: none): without pictures the rows are as they always were.
  *
- * @param {string} kind "item", "talent" or "royal"
+ * @param {string} kind a kind of getGamePictures ("item", "meal", "mob")
  * @param {string[]} names in the order the page shows them
  * @param {{ val: boolean }} shown the page's state, for its GamePictures
  */
@@ -24,6 +25,31 @@ export const loadPictures = async (kind, names, shown) => {
 
 /** The class of a value row with a picture (in its `rowClass` function), while the page shows pictures (account.css). */
 export const pictureRow = (shown) => (shown.val ? "account-row--picture" : "");
+
+/**
+ * One list's pictures, one before each row's name: the three things a page needs, under one name.
+ *
+ *     const pictures = rowPictures({ kind: "meal", box: 48, size: 40 });
+ *     // in the page's load, before its rows are made, so no row moves when they come in:
+ *     await pictures.load(meals.map((meal) => String(meal.index)));
+ *     // in a row:
+ *     info: [pictures.of(String(meal.index)), RowTitles({ bonus, name })], rowClass: pictures.rowClass
+ *
+ * With tabs, `load` gets the open tab's names, and the next tab's once it opens (its boxes are there already). A row
+ * whose thing changes (an egg's rarity) gives `of` a function; an empty name (no egg there) keeps the picture's room, so
+ * the names stay in line. A row of another kind in the list (Dead cells) makes its own GamePicture with `shown`.
+ *
+ * @param {{ kind: string, box?: number, size?: number, most?: number }} opts as GamePicture takes them
+ */
+export const rowPictures = ({ kind, box = 48, size = 40, most }) => {
+    const shown = van.state(false);
+    return {
+        shown,
+        load: (names) => loadPictures(kind, names, shown),
+        of: (name) => GamePicture({ kind, name, shown, box, size, most }),
+        rowClass: () => pictureRow(shown),
+    };
+};
 
 const painted = new Map();
 /**
@@ -75,15 +101,19 @@ const paint = (kind, name, size, most) => {
  * (account.css). With no pictures from the game (or none for this name) the box goes and the row is as it always was.
  *
  * @param {object} opts
- * @param {string} opts.kind "item", "talent" or "royal"
- * @param {string} opts.name
+ * @param {string} opts.kind a kind of getGamePictures ("item", "meal", "mob")
+ * @param {string|(() => string)} opts.name "" for nothing there now: the box keeps its room, with no picture
  * @param {{ val: boolean }} opts.shown whether the game hands the page's pictures over (loadPictures)
  * @param {number} opts.box the box's side in px, the same on every row so the names line up
  * @param {number} opts.size how big it looks: drawn with the area of a square this wide. A dial set by eye
  * @param {number} [opts.most] its longest side in px
  */
 export const GamePicture = ({ kind, name, shown, box, size, most = box }) => {
-    const picture = () => (artReady.val, paint(kind, name, size, most));
+    const picture = () => {
+        void artReady.val;
+        const now = resolveValue(name);
+        return now === "" ? undefined : paint(kind, now, size, most);
+    };
     return span(
         {
             class: "game-picture",

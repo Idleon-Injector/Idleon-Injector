@@ -429,6 +429,10 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   smaller and muted.
 - **− and +** are a close pair at the field's end, with room before its edge.
 - **Names the game writes in capitals** (THICC_SKIN) show in normal case: "Thicc Skin". EXP stays in capitals.
+- **A row starts with its own picture** where the game draws one for it (Lumi: "every row gets its own picture, the list
+  stays, like on Stamps"; `rowPictures`). Which picture belongs to which row comes from the game's code, never a guess;
+  a row without one keeps the names in line. A game that gives no pictures leaves no room for them, and the pictures
+  are in before the rows show, so nothing jumps. _test (game-picture-rows)_
 - **A thing with a bonus shows the bonus first** (`RowTitles`): players know stamps and statues by what they do, so the
   bonus is the row's main line ("Base HP", "Move Speed %") and the name sits under it, small and muted ("Heart
   Stamp"). Only the game's words show, never a number the page works out: the game's own numbers come from many
@@ -646,12 +650,16 @@ stays as it was (Lumi: keep the structure until she decides on on-page tabs): Sp
 and Sushi Station keep their parts as sidebar entries; Jelly Operator and Menagerie keep theirs as tabs, now
 `TabbedList` tabs found by search. Menagerie's first tab is "Overview" (Lumi's pick).
 
-- **A board picks, a row edits** (the cog board's way, #251), built once for both boards (`createBoardEditor`): the
+- **A board picks, a row edits** (the cog board's way, #251), built once for every board (`createBoardEditor`): the
   Research grid and the Sushi station show the game's board, each square or slot with its value; picking one opens its
   row under the board in the same panel (the bonus first, the value up to its max). The same one again or Escape closes
   it, and Escape gives focus back to the square; a press from the keyboard takes focus into the row. On a phone the
   grid's squares come down to the panel's width, so the whole board shows; the station, far wider than a phone, scrolls
-  in its own box, never the page.
+  in its own box, never the page. On a phone the row comes into view, as it opens below the screen there.
+- **The Fenceyard is the game's yard** (Lumi, 2026-12-22): 9 slots by 3, the mobs standing on
+  the page's black with their name under them, the gene and power when pointed at, no tiles; an empty slot is a faint +. A slot opens its mob, gene and
+  power under the yard, side by side. Every change writes the slot's four values as one, and a move writes both its
+  places in one go or neither. _test (fenceyard-page)_
 - **Has or hasn't is a switch list** (the Hat Rack's way): Gallery's trophies ("In gallery") and Caves' destroyed
   objects ("Discovered", grouped by cave), with Add all in the tray, instead of a dropdown and Remove buttons. The word
   beside a switch stays (Lumi).

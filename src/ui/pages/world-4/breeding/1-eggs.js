@@ -17,6 +17,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
@@ -28,10 +29,12 @@ import {
     useWriteStatus,
 } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+const { div, span } = van.tags;
 
 const EGGS_PATH = "Breeding[0]";
 const EGG_MAX_RARITY = 11;
+
+const eggPicture = (rarity) => (rarity > 0 && rarity <= EGG_MAX_RARITY ? String(rarity) : "");
 
 const EggsTab = () => {
     const bulk = useWriteStatus();
@@ -42,6 +45,8 @@ const EggsTab = () => {
     const getRarityState = createIndexedStateGetter(0);
     const eggCount = van.state(0);
     const rowOf = new Map();
+    // Each egg as it lies in the game's incubator, by its rarity; rarity 0 is an empty slot.
+    const pictures = rowPictures({ kind: "egg", box: 48, size: 34 });
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
     // After a read that failed, the rarities shown may be old: the tools wait for one that works.
@@ -55,6 +60,7 @@ const EggsTab = () => {
             ]);
             const eggs = toIndexedArray(rawEggs ?? []);
             const count = toInt(capacity, { min: 0 });
+            await pictures.load(Array.from({ length: EGG_MAX_RARITY }, (_, i) => String(i + 1)));
             reconcileRows(String(count), () =>
                 Array.from({ length: count }, (_, index) => {
                     const row = ClampedLevelRow({
@@ -63,6 +69,11 @@ const EggsTab = () => {
                         max: EGG_MAX_RARITY,
                         integerMode: "trunc",
                         name: `Egg ${index + 1}`,
+                        renderInfo: () => [
+                            pictures.of(() => eggPicture(getRarityState(index).val)),
+                            span({ class: "account-row__name" }, `Egg ${index + 1}`),
+                        ],
+                        rowClass: pictures.rowClass,
                     });
                     rowOf.set(index, row);
                     return row;

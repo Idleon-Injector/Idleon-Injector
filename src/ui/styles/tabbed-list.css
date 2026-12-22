@@ -1028,6 +1028,30 @@
         padding: 6px 8px 6px 24px;
     }
 }
+/* Options of two lines, with a picture or without: room above and below, the picture and the words on one middle line.
+   The picked one's dot stands after its words, so every picture keeps its place (as the Death Note's skulls). */
+.pick-in-place--notes .pick-in-place__option,
+.pick-in-place--pictures .pick-in-place__option {
+    flex: none;
+    min-height: 48px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+.pick-in-place--pictures .pick-in-place__option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-left: 10px;
+}
+.pick-in-place--pictures .pick-in-place__option.is-picked::before {
+    position: static;
+    order: 1;
+    flex: none;
+    margin: 0;
+}
+.pick-in-place--pictures .game-picture {
+    margin-block: 0;
+}
 .pick-in-place__option-text {
     display: flex;
     flex-direction: column;
@@ -1039,6 +1063,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+/* A gene says what it does in the game's own sentence: all of it. */
+.pick-in-place--notes .pick-in-place__option-note {
+    white-space: normal;
+    line-height: 1.35;
 }
 .pick-in-place__option-label {
     color: var(--c-text-main);

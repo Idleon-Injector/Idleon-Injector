@@ -103,7 +103,7 @@ export const PAGE_CHEATS = {
         { cheat: "w4 petrng", label: "Strongest mobs for their level", tab: "Eggs" },
         { cheat: "w4 genes", label: "Free gene upgrades", tab: "Upgrades" },
         { cheat: "w4 petupgrades", label: "Cheaper mob upgrades", tab: "Upgrades" },
-        { cheat: "w4 fenceyard", label: "All Fenceyard slots", tab: "Mobs" },
+        { cheat: "w4 fenceyard", label: "All Fenceyard slots", tab: "Fenceyard" },
         { cheat: "w4 battleslots", label: "All 6 battle slots", tab: "Territory" },
         { cheat: "w4 fastforaging", label: "Faster foraging", tab: "Territory" },
         { cheat: "w4 arena", label: "Unlimited arena entries", tab: "Arena" },
