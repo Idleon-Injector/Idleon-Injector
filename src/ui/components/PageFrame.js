@@ -110,8 +110,8 @@ export const PageBar = ({ bar, panel }, close) => {
         if (lowered() && !pushed() && free >= lowered().offsetWidth + 16) raise();
         const total = lead.querySelector(".amount-left");
         if (pushed() && total) docked.header.querySelector(".account-tab-header__main").prepend(total);
-        // A title and buttons too long even so stand smaller.
-        row.toggleAttribute("data-tight", pushed());
+        // A title and buttons too long even so stand smaller, then without the page's picture, which the sidebar has too.
+        for (const tight of ["", "most"]) if (pushed()) row.setAttribute("data-tight", tight);
     };
 
     // What the frame says about the page's nodes, taken off again once it no longer holds.
@@ -184,9 +184,13 @@ export const PageBar = ({ bar, panel }, close) => {
         if (view.id === VIEWS.HOME.id && window.innerWidth >= 1440) width = Math.max(width, barWidth);
         // It starts before the list's end, so it is wide enough where no cheats stand beside the page.
         const over = window.innerWidth >= 1780 ? 440 : window.innerWidth >= 1200 ? 276 : 226;
-        searchWidth = column - listEnd + over;
+        const side = column - listEnd + over;
+        // In the game Close stands at the end of it, so the search starts at the same place there; a small window's has
+        // no width to give.
+        searchWidth = side - (close && window.innerWidth >= 1200 ? close.offsetWidth + 10 : 0);
         viewport.style.setProperty("--list-end", `${listEnd}px`);
         viewport.style.setProperty("--bar-width", `${barWidth}px`);
+        viewport.style.setProperty("--side-width", `${side}px`);
         viewport.style.setProperty("--search-width", `${searchWidth}px`);
         viewport.style.setProperty("--page-inset", `${inset}px`);
         viewport.style.setProperty("--frame-width", `${width}px`);

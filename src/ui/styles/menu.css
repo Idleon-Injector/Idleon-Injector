@@ -308,7 +308,7 @@
     width: 20px;
     height: 20px;
 }
-@media (max-width: 760px) {
+@media (max-width: 1199px) {
     .viewport .menu-close.btn-quiet {
         width: 46px;
         padding: 0;
@@ -394,7 +394,7 @@
     }
     .home-list__rows,
     .home-autos {
-        grid-template-columns: minmax(0, 1fr) var(--search-width);
+        grid-template-columns: minmax(0, 1fr) var(--side-width);
     }
 }
 @media (min-width: 1600px) {

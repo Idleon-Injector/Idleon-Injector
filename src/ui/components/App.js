@@ -50,7 +50,7 @@ const CloseMenu = () =>
         ),
         "Close",
         "bottom",
-        () => window.matchMedia("(max-width: 760px)").matches
+        () => window.matchMedia("(max-width: 1199px)").matches
     );
 
 const viewFactories = {

@@ -13,7 +13,7 @@
 }
 
 @media (min-width: 1024px) {
-    /* The page column, in the same place on every view (PageFrame sets --page-inset, --frame-width, --bar-width and --search-width). */
+    /* The page column, in the same place on every view (PageFrame sets --page-inset, --frame-width, --bar-width, --side-width and --search-width). */
     .viewport.pages-frame .menu-top,
     .viewport.pages-frame #tab-content > .tab-pane {
         padding-left: calc(var(--page-pad) + var(--page-inset, 0px));
@@ -81,6 +81,9 @@
     }
     .page-bar[data-tight] .account-tab-header__title {
         font-size: 1.5rem;
+    }
+    .page-bar[data-tight="most"] .account-tab-header__icon {
+        display: none;
     }
     .page-bar[data-tight] .page-bar__tail .btn-quiet {
         padding: 0 12px;
