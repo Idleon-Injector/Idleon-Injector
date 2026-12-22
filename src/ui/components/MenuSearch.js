@@ -36,10 +36,12 @@ import { RowTitles } from "./views/account/components/AccountRow.js";
 
 const { a, button, div, input, kbd, label, p, span } = van.tags;
 
+/** Account Options, whose slots are answers too. */
+const SLOTS = { id: "account-options", system: "Account Options" };
 /** Views outside the menu's pages whose rows "This page only" filters, by tab; each pane carries its id as data-page. */
 const VIEW_PAGES = {
     [VIEWS.CHEATS.id]: { id: "cheats", system: "Cheats" },
-    [VIEWS.ACCOUNT_OPTIONS.id]: { id: "account-options", system: "Account Options" },
+    [VIEWS.ACCOUNT_OPTIONS.id]: SLOTS,
     [VIEWS.CONFIG.id]: { id: "settings", system: "Settings" },
 };
 /** How long the search waits for a pause in typing. */
@@ -263,11 +265,9 @@ export const MenuSearch = () => {
     let searchNext = null;
     const go = ({ target }, byKeyboard = false) => {
         close();
-        if (target.view === "ACCOUNT_OPTIONS" && target.query) {
-            // A picked slot shows even when Hide AI guesses would hide it.
-            pickedSlot.val = target.slot ?? null;
-            searchNext = target.query;
-        }
+        searchNext = (target.view === "ACCOUNT_OPTIONS" && target.query) || null;
+        // A picked slot shows even when Hide AI guesses would hide it.
+        if (searchNext) pickedSlot.val = target.slot ?? null;
         store.openMenu({ ...target, focus: byKeyboard });
     };
     const setOnlyPage = (next) => {
@@ -288,9 +288,11 @@ export const MenuSearch = () => {
         pageSearch.follow(openPage.val?.id ?? "");
         if (first) return;
         open.val = false;
-        query.val = searchNext ?? "";
-        onlyPage.val = searchNext !== null;
-        searchNext = null;
+        // The view changes a moment before the page it holds: the words wait for the slots' own.
+        const landed = searchNext !== null && openPage.val === SLOTS;
+        query.val = landed ? searchNext : "";
+        onlyPage.val = landed;
+        if (landed) searchNext = null;
     });
     van.derive(() => pageSearch.search(onlyPage.val ? query.val : ""));
     let pause = 0;

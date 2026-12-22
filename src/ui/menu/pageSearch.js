@@ -161,7 +161,13 @@ const filterPane = (pane, query, read) => {
             tab.setAttribute(COUNT, String((panes[i] ?? []).filter((row) => hits.has(row)).length))
         )
     );
-    boxes.forEach(({ box, rows: inBox }) => anyHit(inBox) || box.append(noteFor(query)));
+    boxes.forEach(({ box, rows: inBox }) => {
+        if (anyHit(inBox)) return;
+        // A list without tabs (a page's Gem shop) steps aside while another list has what the player looks for.
+        const list = hits.size > 0 && box.closest(".tabbed-list.no-tabs");
+        if (list) list.setAttribute(MISS, "");
+        else box.append(noteFor(query));
+    });
     return hits;
 };
 

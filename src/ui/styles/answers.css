@@ -126,6 +126,7 @@
 }
 .answer .system-cheats__titles {
     position: relative;
+    flex: 1;
 }
 .answer .system-cheats__titles.is-said .account-row__name {
     visibility: hidden;
@@ -253,6 +254,16 @@
     .answer .system-cheats__value,
     .answer .value-fields .value-fields__amount {
         width: 4.25rem;
+    }
+    .answers__more {
+        margin-left: 52px;
+    }
+    .answers__foot {
+        gap: 0;
+        padding: 0 8px 0 16px;
+    }
+    .answers__help {
+        padding: 10px 7px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
