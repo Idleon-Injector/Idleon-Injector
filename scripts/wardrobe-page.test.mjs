@@ -221,8 +221,10 @@ const open = async () => {
 };
 const askedPictures = [];
 const { getGamePictures } = game.page;
-game.page.getGamePictures = (kind, names) => {
+let picturesHeld = null;
+game.page.getGamePictures = async (kind, names) => {
     askedPictures.push([kind, ...names]);
+    await picturesHeld;
     return getGamePictures(kind, names);
 };
 const page = await open();
@@ -1272,4 +1274,25 @@ test("each slot asks for the picture of what the loadout puts there, of its own 
     const boxes = byClass(page, "game-picture");
     assert.ok(boxes.length > 0);
     assert.ok(boxes.every((box) => box.hidden || box.attributes.hidden));
+});
+
+test("Equip never waits for pictures between its last look at the game and its save", async () => {
+    await settle();
+    let release;
+    const before = gga.EquipmentOrder[0][1];
+    const writes = log.filter((entry) => entry === "write-many").length;
+    picturesHeld = new Promise((resolve) => (release = resolve));
+    try {
+        const apply = button(page, "Apply");
+        await click(apply);
+        click(apply);
+        await until(() => log.filter((entry) => entry === "write-many").length > writes, "the gear to be saved");
+        assert.notEqual(gga.EquipmentOrder[0][1], before);
+    } finally {
+        picturesHeld = null;
+        release();
+    }
+    await until(() => /Equipped .* on Lumi_Main/.test(text(page)), "the result to be said");
+    await undoAction((await fetchChanges()).actions[0].id);
+    await settle();
 });

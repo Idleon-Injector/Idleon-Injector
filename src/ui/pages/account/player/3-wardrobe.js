@@ -262,10 +262,14 @@ const WardrobePage = () => {
                 )
             )
         );
-    const planFor = async () => {
-        const plan = await readComputed("wardrobe", "preview", [
+    const planFor = () =>
+        readComputed("wardrobe", "preview", [
             { loadout: savedLoadout() ?? selected.val, goldenFood, parts: parts.val },
         ]);
+    // A plan to show, once its pictures are in. Equip's recheck reads the plan alone: it writes right after, so the
+    // game gets no time to change in between.
+    const planToShow = async () => {
+        const plan = await planFor();
         await loadPictures(plan);
         return plan;
     };
@@ -279,7 +283,7 @@ const WardrobePage = () => {
         if (!selected.val) return;
         previewing.val = true;
         try {
-            const plan = await planFor();
+            const plan = await planToShow();
             if (run === previewRun) showPlan(plan, run);
         } catch (caught) {
             if (run === previewRun) loadoutSaid.say("failed", caught.message);
@@ -365,7 +369,7 @@ const WardrobePage = () => {
         const run = ++previewRun;
         try {
             await readStatus();
-            const plan = selected.val ? await planFor() : null;
+            const plan = selected.val ? await planToShow() : null;
             if (run === previewRun) showPlan(plan, run);
         } catch {
             // The failure is already said.
@@ -399,8 +403,10 @@ const WardrobePage = () => {
                 if (run !== previewRun || plan.fingerprint !== shown.fingerprint) {
                     // A newer preview of this loadout (a reload after an undo, say) shows its own plan; one that failed
                     // keeps its reason said.
-                    if (run === previewRun) showPlan(plan, run);
-                    else if (!preview.val && !previewing.val) return { cancelled: true };
+                    if (run === previewRun) {
+                        void loadPictures(plan);
+                        showPlan(plan, run);
+                    } else if (!preview.val && !previewing.val) return { cancelled: true };
                     loadoutSaid.say("refused", "The game changed. This is the new plan; equip again.");
                     return { cancelled: true };
                 }
