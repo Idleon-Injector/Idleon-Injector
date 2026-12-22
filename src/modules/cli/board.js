@@ -8,6 +8,7 @@
  * Without a console that can do it (output piped or redirected, no keyboard, TERM=dumb, NO_COLOR) it prints plain
  * lines instead: one per part as it settles, plus warnings, errors and cheat results.
  */
+const { PassThrough } = require("stream");
 const { version } = require("../../../package.json");
 
 // The menu's palette (DESIGN.md) as 24-bit colours: text, a command, muted, faint, accent, warning, danger, and what
@@ -55,7 +56,7 @@ let handedOff = false;
 const BLANK = { rows: [""], at: 0, col: 1, cursor: false };
 let live = BLANK;
 let drawing = null; // the prompt's next drawing, when it is due
-let listening = false;
+let keys = null; // the typed keys on their way to the prompts, while the board reads them (holdKeys)
 
 const cols = () => process.stdout.columns || 80;
 const screenRows = () => process.stdout.rows || 24;
@@ -349,23 +350,24 @@ function restoreTerminal() {
 // shutdown.js loads the logger, which loads this file.
 const closeByCtrlC = () => require("../shutdown").exitAfterWrites(130);
 
-// Before the cheat line opens, keys are swallowed (the console would echo them into the board), and Ctrl+C, which a
-// raw console sends as a key, closes the injector.
-function swallowKey(data) {
-    if (String(data).includes("\x03")) closeByCtrlC();
+// The board reads the keys itself for as long as it runs, so the console never writes them into the window, and keeps
+// raw mode on: switching it off and on between two prompts lost keys on Windows (checked 2026-12-20 in Windows Terminal:
+// 1 batch in 5 lost). The prompts read `keys`: what is typed while none is open waits in it for the next one. During the
+// start keys go nowhere. With no prompt open, Ctrl+C, which a raw console sends as a key, closes the injector here.
+function onKeys(data) {
+    if (!prompt && String(data).includes("\x03")) closeByCtrlC();
+    else if (state === "ready") keys.write(data);
 }
 function holdKeys() {
-    if (listening) return;
-    listening = true;
+    if (keys) return;
+    keys = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => keys });
     process.stdin.setRawMode(true);
-    process.stdin.on("data", swallowKey).resume();
+    process.stdin.on("data", onKeys).resume();
 }
-// Raw mode stays on: switching it off here, just before Enquirer's prompt turns it on, lost the keys typed into the
-// second prompt on Windows (checked 2026-12-20 in Windows Terminal: 1 batch in 5 lost; none with raw mode kept).
 function releaseKeys() {
-    if (!listening) return;
-    listening = false;
-    process.stdin.off("data", swallowKey);
+    if (!keys) return;
+    keys = null;
+    process.stdin.off("data", onKeys);
     process.stdin.pause();
 }
 
@@ -426,7 +428,6 @@ function ready() {
     if (mode === "off" || stopped) return;
     state = "ready";
     if (mode === "plain") return print("Ready");
-    releaseKeys();
     drawBlock();
 }
 
@@ -527,10 +528,10 @@ function stop({ word, head, hint, error, logFile }) {
         });
     }
 
-    releaseKeys();
     prompt?.stop?.();
     prompt = null;
     live = BLANK;
+    releaseKeys();
     history = [
         () => hanging("   ", 3, "x,b", head),
         () => hanging("   ", 3, "m", hint),
@@ -701,4 +702,6 @@ module.exports = {
     stylePrompt,
     styleQuestion,
     setPrompt: (p) => (prompt = p),
+    /** Where a prompt reads its keys; undefined without the board: the console's own input. */
+    keys: () => keys ?? undefined,
 };

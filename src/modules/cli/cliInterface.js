@@ -65,6 +65,40 @@ function navigateHistory(direction) {
 }
 
 /**
+ * Make an Enquirer autocomplete follow the typing: Enquirer puts the matches in a step after the key and compares
+ * thousands of cheats with each other for it, so an Enter typed right behind the text ran a row of an older list.
+ */
+function followTyping(prompt, stdin) {
+    prompt.complete = function () {
+        this.state.choices = this.options.suggest(this.input, this.state._choices);
+        this.state.limit = undefined;
+        this.index = Math.min(Math.max(this.visible.length - 1, 0), this.index);
+        return this.render();
+    };
+    // Enquirer's own puts an older list back when it is done drawing. The board brings its own (stylePrompt).
+    prompt.render = Object.getPrototypeOf(Object.getPrototypeOf(prompt)).render;
+    prompt.append = function (char) {
+        // Esc and a letter within half a second arrive as one key without a character: the letter counts.
+        const { sequence } = this.state.keypress ?? {};
+        const typed = char ?? (sequence?.length === 2 && sequence[0] === "\x1b" ? sequence[1] : undefined);
+        // Another key without one (F5, Ctrl+G) types nothing.
+        if (!typed || typed < " " || typed === "\x7f") return;
+        const { cursor, input } = this.state;
+        this.input = input.slice(0, cursor) + typed + input.slice(cursor);
+        this.moveCursor(typed.length);
+        return this.complete();
+    };
+    // Keys that came in right behind the Enter are for the next line.
+    const later = [];
+    const keypress = prompt.keypress;
+    prompt.keypress = function (char, key) {
+        if (!this.answered) return keypress.call(this, char, key);
+        later.push(key?.sequence ?? char);
+    };
+    prompt.once("submit", () => later.length && stdin.unshift(later.join("")));
+}
+
+/**
  * Handle the "update" CLI command: check for updates, prompt, download, and apply.
  * @param {Object} client - CDP client instance
  * @param {Object} options - CLI options (injectorConfig, cdpPort, etc.)
@@ -89,9 +123,13 @@ async function handleUpdateCommand(client, options) {
     }
 
     log.info(`Update available: v${updateInfo.latestVersion}`);
+    // Keys typed before the question shows don't answer it.
+    const stdin = board.keys();
+    stdin?.read();
     const { proceed } = await new Enquirer().prompt({
         type: "confirm",
         name: "proceed",
+        stdin,
         message: `Update to ${updateInfo.latestVersion}? The injector closes for it.`,
         onRun() {
             setActivePrompt(this);
@@ -156,6 +194,7 @@ async function startCliInterface(context, client, options = {}) {
         try {
             let valueChosen = false;
             const enquirer = new Enquirer();
+            const stdin = board.keys();
 
             historyIndex = -1;
 
@@ -163,6 +202,7 @@ async function startCliInterface(context, client, options = {}) {
                 name: "action",
                 message: "Action",
                 type: "autocomplete",
+                stdin,
                 initial: 0,
                 limit: 15,
                 choices: choices,
@@ -184,8 +224,10 @@ async function startCliInterface(context, client, options = {}) {
                     });
                 },
                 // Custom submit logic to handle confirmation for cheats that need parameters
-                onSubmit: function (name, value, prompt) {
-                    value = this.focused ? this.focused.value : value;
+                onSubmit: async function (name, value, prompt) {
+                    // Nothing typed, so nothing runs.
+                    if (!this.input) return new Promise(function () {});
+                    value = this.focused ? this.focused.value : this.input;
                     const choiceNeedsParam = this.focused?.needsParam === true;
 
                     // If parameter input needed and not yet given, re-render with the chosen value requiring a second Enter press
@@ -197,12 +239,14 @@ async function startCliInterface(context, client, options = {}) {
                         valueChosen = true;
                         return new Promise(function () {});
                     } else {
-                        this.addChoice({ name: value, value: value }, this.choices.length + 1);
+                        this.answered = true;
+                        await this.addChoice({ name: value, value: value }, this.choices.length + 1);
                         return true;
                     }
                 },
                 onRun: async function () {
                     setActivePrompt(this);
+                    followTyping(this, stdin ?? process.stdin);
                     board.stylePrompt(this);
                     const prompt = this;
                     this.on("keypress", (char, key) => {
@@ -212,13 +256,9 @@ async function startCliInterface(context, client, options = {}) {
                         if (!key?.ctrl || (key.name !== "up" && key.name !== "down")) return;
                         const historyValue = navigateHistory(key.name);
                         if (historyValue === null) return;
-                        // Use setImmediate to set input after Enquirer's default handler
-                        setImmediate(async () => {
-                            prompt.input = historyValue;
-                            prompt.cursor = historyValue.length;
-                            await prompt.complete();
-                            prompt.render();
-                        });
+                        prompt.input = historyValue;
+                        prompt.cursor = historyValue.length;
+                        prompt.complete();
                     });
                     await this.complete();
                 },

@@ -27,7 +27,16 @@ async function cheatLine(
     t,
     { run = async () => ({ ok: true, message: "Done." }), fakes = {}, rows = 30, columns = 110, choices = CHOICES } = {}
 ) {
-    const stdin = Object.assign(new PassThrough(), { isTTY: true, isRaw: false, setRawMode: () => stdin });
+    const raw = []; // off, the console itself writes what is typed, at its cursor
+    const stdin = Object.assign(new PassThrough(), {
+        isTTY: true,
+        isRaw: false,
+        setRawMode(on) {
+            raw.push(on);
+            stdin.isRaw = on;
+            return stdin;
+        },
+    });
     const out = [];
     patch(t, process, "stdin", stdin);
     patch(t, process, "on", () => process);
@@ -44,15 +53,16 @@ async function cheatLine(
     patch(t, process.stdout, "write", (data, ...rest) =>
         typeof data === "string" ? out.push(data) > 0 : report(data, ...rest)
     );
-    const board = loadCommonJs("src/modules/cli/board.js");
     const seen = { ran: [], replies: [], errors: [], exits: [] };
+    const shutdown = { exitAfterWrites: (code) => seen.exits.push(code) };
+    const board = loadCommonJs("src/modules/cli/board.js", { "../shutdown": shutdown });
     const result = board.result;
     board.result = (command, text, ok) => (seen.replies.push([command, text]), result(command, text, ok));
     let prompt = null;
     const { startCliInterface } = loadCommonJs("src/modules/cli/cliInterface.js", {
         enquirer: Enquirer,
         "./board": board,
-        "../shutdown": { exitAfterWrites: (code) => seen.exits.push(code) },
+        "../shutdown": shutdown,
         "../server/wsServer": { broadcastCheatStates: async () => {} },
         "../config/configManager": {
             getInjectorConfig: () => ({}),
@@ -98,11 +108,11 @@ async function cheatLine(
         await until(() => out.length > from, "the window is drawn again");
         return from;
     };
-    return { ...seen, board, out, size, resize, opened, type: (keys) => stdin.write(keys), prompt: () => prompt };
+    return { ...seen, board, raw, out, size, resize, opened, type: (keys) => stdin.write(keys), prompt: () => prompt };
 }
 
 /** The line at the update question. */
-async function updateQuestion(t, columns) {
+async function updateQuestion(t, { columns, keys = "update\r" } = {}) {
     patch(t, process, "pkg", {});
     const updates = [];
     const line = await cheatLine(t, {
@@ -117,9 +127,7 @@ async function updateQuestion(t, columns) {
         },
     });
     const before = line.prompt();
-    line.type("update");
-    await until(() => before.input === "update", "the text is in");
-    line.type("\r");
+    line.type(keys);
     await until(() => line.prompt() && line.prompt() !== before && line.prompt().stop, "the question opens");
     return { ...line, updates };
 }
@@ -255,7 +263,7 @@ test("in a narrow window the hints and the question fit, and nothing stays behin
 });
 
 test("in a narrow window the update question wraps, whole", async (t) => {
-    const line = await updateQuestion(t, 40);
+    const line = await updateQuestion(t, { columns: 40 });
     await settle();
     const { text } = screenOf(line.out, line.size);
     assert.match(text, / {3}Update to 9\.9\.9\? The injector closes\n {3}for it\.\n\n {3}Y {2}Update/);
@@ -271,7 +279,7 @@ test("typed characters that take two columns stay on one row, with the cursor be
     const line = await cheatLine(t, { columns: 60 });
     await settle();
     const empty = screenOf(line.out, line.size).text;
-    for (const typed of ["漢", "あ"]) {
+    for (const typed of ["漢", "あ", "😀"]) {
         for (let i = 1; i <= 40; i++) {
             const { screen } = await press(line, typed);
             assert.equal(screen.text.match(/›/g).length, 1, `${i} of ${typed}`);
@@ -322,4 +330,78 @@ test("a line and an answer with characters of two columns wrap whole", async (t)
     ])
         assert.equal(text.split(c).length - 1, times, c);
     assert.match(text, / {3}› 漢字 {12}漢/);
+});
+
+// Each batch comes in at once, as keys do that were typed while the console was busy.
+for (const [what, keys, expected] of [
+    ["the whole text", "reach\r", ["godlike reach"]],
+    ["a text corrected on the way", "reacx\x7fh\r", ["godlike reach"]],
+    ["a text with no match, as typed", "fail 0\r", ["fail 0"]],
+    ["a row picked with the arrows", "a\x1b[B\x1b[B\r", ["wide candy"]],
+    ["the last command again", "candy\r\x1b[1;5A\r", ["wide candy", "wide candy"]],
+    ["two commands", "candy\rreach\r", ["wide candy", "godlike reach"]],
+])
+    test(`fast typing and Enter runs what the list shows for ${what}`, async (t) => {
+        const line = await cheatLine(t);
+        line.type(keys);
+        await until(() => line.ran.length === expected.length, "the commands run");
+        assert.deepEqual([line.ran, line.errors], [expected, []]);
+    });
+
+test("Enter with nothing typed runs nothing: no list shows", async (t) => {
+    const line = await cheatLine(t);
+    line.type("\r");
+    await new Promise((done) => setTimeout(done, 30));
+    line.type("candy\r");
+    await until(() => line.ran.length, "the next command");
+    assert.deepEqual(line.ran, ["wide candy"]);
+});
+
+test("Esc and then a letter types the letter; keys without a character type nothing", async (t) => {
+    const line = await cheatLine(t);
+    line.type("\x1bc"); // Esc and c within half a second: the terminal's Alt+C
+    line.type("a\x1b[15~\x1b[2~\x07ndy"); // F5, Insert, Ctrl+G
+    await until(() => /y$/.test(line.prompt().input), "the text is in");
+    assert.equal(line.prompt().input, "candy");
+});
+
+test("keys typed while a cheat runs wait for the next line, and Ctrl+C still closes", async (t) => {
+    let answer;
+    const line = await cheatLine(t, {
+        run: () => new Promise((done) => (answer = () => done({ ok: true, message: "Done." }))),
+    });
+    const first = line.prompt();
+    line.type("candy\r");
+    await until(() => answer, "the cheat runs");
+    line.type("rea");
+    line.type("ch");
+    await new Promise((done) => setTimeout(done, 30));
+    assert.ok(!line.raw.includes(false), "the console never writes the keys itself");
+    answer();
+    await until(() => line.prompt() && line.prompt() !== first && line.prompt().input === "reach", "the keys are in");
+    line.type("\r");
+    await until(() => line.ran.length === 2, "the second cheat");
+    assert.deepEqual(line.ran, ["wide candy", "godlike reach"]);
+    line.type("\x03");
+    await until(() => line.exits.length, "Ctrl+C while the cheat runs");
+    assert.deepEqual([line.exits, line.errors], [[130], []]);
+});
+
+test("keys typed ahead never answer the update question", async (t) => {
+    const line = await updateQuestion(t, { keys: "update\ry" });
+    await new Promise((done) => setTimeout(done, 30));
+    assert.deepEqual([line.updates, line.replies], [[], []]);
+    line.type("y");
+    await until(() => line.updates.length, "a Y at the question");
+});
+
+test("the last command, brought back, is one drawing", async (t) => {
+    const line = await cheatLine(t);
+    line.type("candy\r");
+    await until(() => line.ran.length, "the command");
+    await line.opened();
+    await settle();
+    const { writes, screen } = await press(line, "\x1b[1;5A");
+    assert.equal(writes.length, 1);
+    assert.match(screen.text, / {3}› wide candy\n\n {5}wide candy/);
 });
