@@ -196,26 +196,6 @@ const systemProblems = () => {
             ],
         });
     }
-    // Support is where a broken save is explained and repaired (#477).
-    if (store.app.saveBroken)
-        problems.push({
-            short: "Check your save",
-            title: "Your save has broken values",
-            body: (close) => [
-                p("Support lists them and can repair them."),
-                button(
-                    {
-                        type: "button",
-                        class: "btn-quiet btn-sm status-details__go",
-                        onclick: () => {
-                            close();
-                            store.openMenu({ view: "SUPPORT" });
-                        },
-                    },
-                    "Open Support"
-                ),
-            ],
-        });
     if (menuError.val)
         problems.push({
             short: "Pages failed",
@@ -276,7 +256,7 @@ const SystemStatus = () => {
                     div(
                         { class: "status-details__problem" },
                         p({ class: "status-details__title" }, problem.title),
-                        ...problem.body(() => (open.val = false))
+                        ...problem.body()
                     )
                 )
             )
