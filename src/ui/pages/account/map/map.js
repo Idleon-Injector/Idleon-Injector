@@ -130,7 +130,10 @@ const MapTab = () => {
     const changePlace = async (word, id) => {
         trouble.val = null;
         try {
+            const returns = word === "lock" && mine(places.get(id).val).some((one) => one.returns);
             await change(`map ${word} ${id} ${who.val}`);
+            // The game may have opened it again by then (it does so in the town it's about).
+            if (returns) setTimeout(() => void load(), 1500);
             return { ok: true };
         } catch (caught) {
             if (picked.val === id) trouble.val = reasonOf(caught);
