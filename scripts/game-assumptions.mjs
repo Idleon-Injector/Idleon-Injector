@@ -349,6 +349,21 @@ export const ASSUMPTIONS = [
         expected: 22,
     },
     {
+        where: "src/ui/pages/world-4/laboratory/chips.js (OPENS_AT)",
+        what: "chip slots a character has in the lab, and the lab level each one opens at",
+        actual: (game) =>
+            [
+                ...(game
+                    .replace(/\n/g, "")
+                    .match(/push\(-40\);this\._GenINFO\.push\(\[\]\);((?:this\._GenINFO\[\d+\]\.push\(\d+\);)+)/)?.[1]
+                    .matchAll(/push\((\d+)\)/g) ?? []),
+            ].map((m) => m[1]),
+        expected: (src) =>
+            src("src/ui/pages/world-4/laboratory/chips.js")
+                .match(/OPENS_AT = \[([^\]]*)\]/)[1]
+                .split(", "),
+    },
+    {
         where: "src/ui/pages/world-6/farming/farming.js (MARKET_SIZE)",
         what: "farming market upgrades, 2 markets of 8 (cList.MarketInfo)",
         actual: (game) => readList(game, "MarketInfo").length,

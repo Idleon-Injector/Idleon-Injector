@@ -728,6 +728,13 @@ and Wardrobe and the three Clickers stay sidebar entries.
   little darker with a faint line on both sides of the prints (her pick, 2026-12-22), an empty place is a dot. A press opens
   that slot's row under its character (item, amount, Print, and Stop or Clear); Print fills the first empty print, as in
   the game. On a phone a character's line folds to five, two and five.
+- **Chips shows the lab as the game's lab screen does** (Lumi picked "like the game", 2026-12-22): a column for each
+  character, however many the game has, their seven slots from top to bottom, and the chips the account owns under them in
+  the same columns, each with its amount. The slots stand on the page like the printer's. A press opens a slot: its line
+  (what the chip does, Take out) lies over the owned chips' head, so nothing moves, and pressing a chip puts it in. One the
+  character may only have once is dimmed. A slot of a higher lab level has a padlock and can still be filled. Names break
+  between their words, never cut. A lower window gets smaller slots; a narrower one a line per character, with the open
+  slot's line and the chips to pick right under it.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
   beside the menu, as dark as the page needs and melting into it, so nothing has a box. One line lies over its sky: the
   worlds as tabs, then who, Undo, Open all and Lock all. The game's dots are the places, yellow open and grey locked. The

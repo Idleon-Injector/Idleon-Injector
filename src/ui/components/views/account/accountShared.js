@@ -172,15 +172,23 @@ const BONUS_NUMBER = /[+-]?\{%?\}?%?/g;
  * number's place goes, since the game works the number out with many multipliers, and only the sentence holding it
  * shows (the others are the game's jokes, before it or after it). A short bonus whose number leads or ends it as a
  * percent ends in "%": "Mining EXP gain %", "Boosts base STR".
+ *
+ * `number`: the one the game writes there, for a bonus that is always the same (a lab chip's): "+20% Mining EXP gain".
  */
-export const bonusText = (template = "") => {
+export const bonusText = (template = "", number = null) => {
     const sentences = String(template ?? "")
         .replace(/_/g, " ")
         .trim()
         .split(/(?<=[.!?:])\s+/);
-    const raw = (sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0])
+    const said = (sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0])
         // The Upgrade Vault's Drop Rate goes on "also known by the IdleOn community as DR".
         .replace(/,? also known (?:by|as)\b.*$/i, "");
+    if (number !== null) {
+        const filled = said.replace(/[{}]/, number).replace(/\s+/g, " ").trim().replace(/[.:]$/, "");
+        return filled.charAt(0).toUpperCase() + filled.slice(1);
+    }
+    // A multiplier half written before its place ("gives 1.{x more", "by +0.{x more") is one whole number that goes.
+    const raw = said.replace(/[+-]?\d+\.[{}]x\b/g, "}x");
     // A multiplier ("}x_Sushi_Bucks") leads with the number's closing mark.
     const lead = /^(?:[+-]?\{%?\}?%?|\}x)/;
     const tail = /(?:\s+by)?\s*[+-]?\{%?\}?%?\s*$/i;
