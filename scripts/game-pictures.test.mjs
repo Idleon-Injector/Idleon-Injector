@@ -27,12 +27,28 @@ const files = {
     "assets/data/PetUpg11.png": picture("Upgrade11", 133, 96),
     "assets/data/ConsoleChip21.png": picture("Chip21", 42, 42),
     "assets/data/ConsoleJwl20.png": picture("Jewel20", 66, 66),
+    "assets/data/VaultUpg89.png": picture("VaultUpg89", 51, 56),
+    "assets/data/EventShopBuy72.png": picture("EventShopBuy72", 40, 40),
+    "assets/data/VoteBon34.png": picture("VoteBon34", 26, 26),
+    "assets/data/MeritBon27.png": picture("MeritBon27", 26, 26),
+    "assets/data/TaskAchA1.png": picture("TaskAchA1", 43, 43),
+    "assets/data/ClassIcons42.png": picture("ClassIcons42", 38, 36),
+    "assets/data/BubbaSmokedmeat4.png": picture("BubbaSmokedmeat4", 16, 60),
+    "assets/data/RooReset4.png": picture("RooReset4", 46, 40),
+    "assets/data/GrimoireUpg51.png": picture("GrimoireUpg51", 43, 43),
+    "assets/data/Bone0_x1.png": picture("Bone0_x1", 36, 36),
+    "assets/data/CompassUpg119.png": picture("CompassUpg119", 57, 57),
+    "assets/data/Dust4_x1.png": picture("Dust4_x1", 36, 36),
+    "assets/data/ArcaneUpg58.png": picture("ArcaneUpg58", 43, 43),
+    "assets/data/Tach5_x1.png": picture("Tach5_x1", 36, 36),
+    "assets/data/RAupg82.png": picture("RAupg82", 48, 48),
     "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
     "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
     "assets/data/6bg.png": picture("World1", 1200, 674),
     // Two sheets of frames the game's sprites have by number: 3 across and 2 down, and a single one.
     "assets/graphics/1x/sprite-84-36.png": picture("Pablob", 90, 40),
     "assets/graphics/1x/sprite-359-42.png": picture("Raft", 70, 64),
+    "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -62,7 +78,7 @@ const loadedFonts = {
     },
 };
 // A stand-in for the game's list of sprites, as its MbsSprite reads it: each sprite's animations at an address, by name.
-// Owl's sheet isn't loaded, Secret isn't one of the menu's, and Scenery3 is gone from this game.
+// Owl's sheet isn't loaded, Secret isn't one of the menu's, and Portal is gone from this game.
 const animation = (id, name, across, down) => ({
     getId: () => id,
     getName: () => name,
@@ -72,6 +88,7 @@ const animation = (id, name, across, down) => ({
 const sprites = {
     840: [animation(35, "Secret", 1, 1), animation(36, "Postboy_Pablob", 3, 2)],
     3590: [animation(42, "Raft", 1, 1), animation(85, "Owl", 3, 3)],
+    6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3)],
 };
 class MbsSprite {
     setAddress(address) {
@@ -93,8 +110,8 @@ globals.registerCommonVariables({
         get: () => ({
             // Fonts the game has loaded are in the map; get would load one.
             resources: { get: (id) => (id === 2 ? monsterSprite : fonts[id]), map: { h: loadedFonts } },
-            resourceNameLookup: { h: { Sprite_NPCs: 84, Sprite_Scenery2: 359 } },
-            resourceLookup: { h: { 84: 836, 359: 3586 } },
+            resourceNameLookup: { h: { Sprite_NPCs: 84, Sprite_Scenery2: 359, Sprite_Scenery3: 673 } },
+            resourceLookup: { h: { 84: 836, 359: 3586, 673: 6726 } },
             resourceListMbs: { readInt: (at) => at },
         }),
     },
@@ -224,6 +241,38 @@ test("World 4's pictures: a meal, a spice, an egg by its rarity, a breeding upgr
     assert.equal(getGamePictures("egg", ["0"]), null, "an empty egg slot");
 });
 
+test("the Account's and the Classes' pictures, each kind's own files", () => {
+    for (const [kind, name, label, width, height] of [
+        ["vault", "89", "VaultUpg89", 51, 56],
+        ["event-shop", "72", "EventShopBuy72", 40, 40],
+        ["ballot", "34", "VoteBon34", 26, 26],
+        ["meritocracy", "27", "MeritBon27", 26, 26],
+        ["task", "AchA1", "TaskAchA1", 43, 43],
+        ["class", "42", "ClassIcons42", 38, 36],
+        ["bubba", "Smokedmeat4", "BubbaSmokedmeat4", 16, 60],
+        ["poppy", "Reset4", "RooReset4", 46, 40],
+        ["grimoire", "51", "GrimoireUpg51", 43, 43],
+        ["bone", "0_x1", "Bone0_x1", 36, 36],
+        ["compass", "119", "CompassUpg119", 57, 57],
+        ["dust", "4_x1", "Dust4_x1", 36, 36],
+        ["tesseract", "58", "ArcaneUpg58", 43, 43],
+        ["tachyon", "5_x1", "Tach5_x1", 36, 36],
+        ["armory", "82", "RAupg82", 48, 48],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("a Royal Statue is its own frame of the statues' sheet", () => {
+    assert.deepEqual(getGamePictures("royal-statue", ["0", "4", "9", "10", "x"]), {
+        png: "data:image/png;260x170;Statues@0,0 Statues[130,170]@130,0",
+        pictures: [{ x: 0, width: 130, height: 170 }, { x: 130, width: 130, height: 170 }, null, null, null],
+    });
+});
+
 test("mobs stand still in one strip, cut to the mob; none before the game has loaded its monsters", () => {
     assert.equal(
         getGamePictures("mob", ["frogG"]),
@@ -304,11 +353,11 @@ test("a town's picture is the first frame of its sheet, found by its name in the
 });
 
 test("a town picture that's gone, renamed, not loaded or not the menu's is null, and the others still come", () => {
-    // Owl: in the sprite, its sheet not loaded. Seal: no such animation. Whale: no such sprite. Secret: not on the list.
+    // Owl: in the sprite, its sheet not loaded. Seal: no such animation. green: no such sprite. Secret: not on the list.
     const { pictures } = getGamePictures("town", [
         "Owl",
         "Seal",
-        "Whale",
+        "green",
         "Secret",
         "Raft",
         "toString",

@@ -71,6 +71,22 @@ const PICTURE_KINDS = [
     "chip",
     "jewel",
     "mob",
+    "vault",
+    "event-shop",
+    "ballot",
+    "meritocracy",
+    "task",
+    "class",
+    "bubba",
+    "poppy",
+    "grimoire",
+    "bone",
+    "compass",
+    "dust",
+    "tesseract",
+    "tachyon",
+    "armory",
+    "royal-statue",
 ];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);

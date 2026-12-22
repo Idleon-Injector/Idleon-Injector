@@ -491,6 +491,14 @@ test("the preview says which picks aren't available, and keeps the current item 
     const equipment = plan.sections.find((section) => section.title === "Equipment & specials");
     assert.equal(equipment.items[0], "Keep current item");
     assert.equal(equipment.items[1], "Diabolical Wand", "the mage's weapon");
+    // Each section names its items' pictures, slot by slot: none for one kept or empty.
+    assert.equal(equipment.pictures[0], "");
+    assert.equal(
+        gga.ItemDefinitionsGET.h[equipment.pictures[1]].h.displayName.replace(/[_|]/g, " "),
+        "Diabolical Wand"
+    );
+    for (const { kept, items, pictures, title } of plan.sections)
+        if (!kept) assert.equal(pictures.length, items.length, title);
     assert.equal(
         plan.sections.find((section) => section.title === "Tools").items[6],
         "No eligible tool at your current skill level"
