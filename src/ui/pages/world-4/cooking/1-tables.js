@@ -14,6 +14,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import { createStaticRowReconciler, toInt } from "../../../components/views/account/accountShared.js";
@@ -34,25 +35,38 @@ const kitchenValues = (raw) => {
     return Object.fromEntries(FIELDS.map((field) => [field.key, toInt(kitchen[field.index], { min: 0 })]));
 };
 
+// What a kitchen cooks: a meal's number while the game has it cooking (its state is 2), "" otherwise.
+const mealOf = (raw) => {
+    const [state, meal] = toIndexedArray(raw ?? []);
+    return Number(state) === 2 && Number(meal) >= 0 ? String(meal) : "";
+};
+
 const TablesTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Cooking tables" });
     const states = [];
     const column = van.state(FIELDS[0].key);
+    // The meal each kitchen cooks, as the game draws it at that kitchen; "" while it cooks none.
+    const meals = [];
+    const pictures = rowPictures({ kind: "meal", box: 56, size: 40 });
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
 
     const load = async () =>
         run(async () => {
-            const kitchens = toIndexedArray((await gga("Cooking")) ?? []).map(kitchenValues);
+            const rawKitchens = toIndexedArray((await gga("Cooking")) ?? []);
+            const kitchens = rawKitchens.map(kitchenValues);
+            const cooked = rawKitchens.map(mealOf);
+            await pictures.load(cooked.filter(Boolean));
             while (states.length < kitchens.length) {
                 states.push(Object.fromEntries(FIELDS.map((field) => [field.key, van.state(0)])));
+                meals.push(van.state(""));
             }
             reconcileRows(String(kitchens.length), () =>
                 kitchens.map((_, k) => {
                     const name = `Kitchen ${k + 1}`;
                     return ValueTableRow({
                         name,
-                        info: span({ class: "account-row__name" }, name),
+                        info: [pictures.of(() => meals[k].val), span({ class: "account-row__name" }, name)],
                         fields: FIELDS.map((field) => ({
                             key: field.key,
                             label: field.label,
@@ -64,6 +78,7 @@ const TablesTab = () => {
                     });
                 })
             );
+            cooked.forEach((meal, k) => (meals[k].val = meal));
             kitchens.forEach((values, k) => FIELDS.forEach((field) => (states[k][field.key].val = values[field.key])));
         });
 

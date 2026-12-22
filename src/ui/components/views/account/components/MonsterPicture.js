@@ -73,14 +73,23 @@ const trimmedSize = (image) => {
  *
  * @param {object} opts
  * @param {string} opts.key - its idle frames' key (see loadMonsterFrames)
- * @param {string} opts.stillUrl - frame 0 as a PNG, a 404 without one
+ * @param {string | (() => string|null|undefined)} opts.stillUrl - frame 0 as a PNG, a 404 without one. As a function
+ *   (MobPicture): null for no picture, undefined while it's on its way, which leaves the box blank until `retry`
  * @param {() => Promise<object|null>} opts.fetchFrames
+ * @param {number} [opts.size] - how big it looks, for a page whose box isn't a row's (the Fenceyard's)
  * @returns {{ box: HTMLElement, play: () => void, stop: () => void, retry: () => void }}
  */
-export const MonsterPicture = ({ key, stillUrl, fetchFrames }) => {
+export const MonsterPicture = ({ key, stillUrl, fetchFrames, size = MONSTER_SIZE }) => {
     const box = span({ class: "monster-picture", "aria-hidden": "true" });
     // Loads frame 0 lazily; once it's in, the canvas takes its place.
-    const still = img({ class: "monster-picture__art", src: stillUrl, alt: "", loading: "lazy" });
+    const still = img({ class: "monster-picture__art", alt: "", loading: "lazy" });
+    let asked = false;
+    const ask = () => {
+        const url = typeof stillUrl === "function" ? stillUrl() : stillUrl;
+        box.hidden = url === null;
+        asked = Boolean(url);
+        if (url) still.src = url;
+    };
     const canvas = van.tags.canvas({ class: "monster-picture__art" });
     // The idle frames, each painted once at the monster's size, after the first hover.
     let painted = null;
@@ -93,10 +102,7 @@ export const MonsterPicture = ({ key, stillUrl, fetchFrames }) => {
         // The box's side comes from the style (read from it: a tab switched away mid-load has no layout). The picture
         // holds every idle frame, so it's what has to fit; frame 0's trimmed monster sets the size.
         const side = parseFloat(getComputedStyle(box).width);
-        const scale = Math.min(
-            MONSTER_SIZE / Math.sqrt(monster.width * monster.height),
-            side / Math.max(width, height)
-        );
+        const scale = Math.min(size / Math.sqrt(monster.width * monster.height), side / Math.max(width, height));
         const ratio = window.devicePixelRatio || 1;
         canvas.width = Math.max(1, Math.round(width * scale * ratio));
         canvas.height = Math.max(1, Math.round(height * scale * ratio));
@@ -107,10 +113,9 @@ export const MonsterPicture = ({ key, stillUrl, fetchFrames }) => {
     };
     still.onerror = () => (box.hidden = true);
     box.append(still);
+    ask();
     const retry = () => {
-        if (!box.hidden) return;
-        box.hidden = false;
-        still.src = stillUrl;
+        if (box.hidden || !asked) ask();
     };
 
     const show = (frame) => {

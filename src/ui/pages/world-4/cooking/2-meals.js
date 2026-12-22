@@ -22,6 +22,7 @@ import { ValueTableHead, ValueTableRow } from "../../../components/views/account
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { AmountLeft, RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
@@ -53,6 +54,8 @@ const MealsTab = () => {
         if (!states.has(index)) states.set(index, Object.fromEntries(FIELDS.map((key) => [key, van.state(0)])));
         return states.get(index);
     };
+    // Each meal as the game serves it.
+    const pictures = rowPictures({ kind: "meal", box: 56, size: 40 });
     const listNode = div();
     const reconcileRows = createStaticRowReconciler(listNode);
     const pointsState = van.state(0);
@@ -79,7 +82,7 @@ const MealsTab = () => {
         const state = stateOf(meal.index);
         return ValueTableRow({
             name: meal.name,
-            info: RowTitles({ bonus: meal.bonus, name: meal.name }),
+            info: [pictures.of(String(meal.index)), RowTitles({ bonus: meal.bonus, name: meal.name })],
             fields: [
                 { key: "level", label: "Level", valueState: state.level, paths: [at.level] },
                 {
@@ -131,6 +134,7 @@ const MealsTab = () => {
                 })
                 .filter(Boolean);
 
+            await pictures.load(meals.map((meal) => String(meal.index)));
             reconcileRows(meals.map((meal) => `${meal.index}:${meal.name}`).join("|"), () => meals.map(MealRow));
             for (const { index } of meals) {
                 const state = stateOf(index);

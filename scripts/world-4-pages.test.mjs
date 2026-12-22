@@ -681,10 +681,10 @@ test("Jewels: a switch unlocks one jewel; Lock all asks first", async (t) => {
 for (const [file, name, read, value] of [
     ["src/ui/pages/world-4/rift/rift.js", "Rift levels completed", () => gga.Rift[0], 31],
     ["src/ui/pages/world-4/cooking/4-spices.js", "Jungle Spice", () => gga.Meals[3][1], 500],
-    ["src/ui/pages/world-4/breeding/4-territory.js", "Territories unlocked", () => gga.OptionsListAccount[85], 20],
+    ["src/ui/pages/world-4/breeding/5-territory.js", "Territories unlocked", () => gga.OptionsListAccount[85], 20],
     ["src/ui/pages/world-4/breeding/2-upgrades.js", "Dead cells", () => gga.Breeding[3][8], 60000],
-    ["src/ui/pages/world-4/breeding/5-arena.js", "Best round", () => gga.OptionsListAccount[89], 80],
-    ["src/ui/pages/world-4/breeding/5-arena.js", "Best Crucible round", () => gga.OptionsListAccount[628], 15],
+    ["src/ui/pages/world-4/breeding/6-arena.js", "Best round", () => gga.OptionsListAccount[89], 80],
+    ["src/ui/pages/world-4/breeding/6-arena.js", "Best Crucible round", () => gga.OptionsListAccount[628], 15],
 ]) {
     test(`${name} saves on Enter`, async () => {
         const root = await openPage(file);
@@ -697,7 +697,7 @@ for (const [file, name, read, value] of [
 }
 
 test("Territories unlocked refuses a count over the game's 26", async () => {
-    const root = await openPage("src/ui/pages/world-4/breeding/4-territory.js");
+    const root = await openPage("src/ui/pages/world-4/breeding/5-territory.js");
     const row = rowNamed(root, "Territories unlocked");
     const before = gga.OptionsListAccount[85];
     typeAndEnter(row, byTag(row, "input")[0], 30);
@@ -740,9 +740,9 @@ const failRequests = (match) => {
 };
 
 for (const [file, path, what] of [
-    ["src/ui/pages/world-4/breeding/4-territory.js", 85, "the territories unlocked"],
-    ["src/ui/pages/world-4/breeding/5-arena.js", 89, "the best round"],
-    ["src/ui/pages/world-4/breeding/5-arena.js", 628, "the best crucible round"],
+    ["src/ui/pages/world-4/breeding/5-territory.js", 85, "the territories unlocked"],
+    ["src/ui/pages/world-4/breeding/6-arena.js", 89, "the best round"],
+    ["src/ui/pages/world-4/breeding/6-arena.js", 628, "the best crucible round"],
 ]) {
     test(`a value for ${what} that isn't a count is refused, not shown as an editable 0`, async (t) => {
         const before = gga.OptionsListAccount[path];

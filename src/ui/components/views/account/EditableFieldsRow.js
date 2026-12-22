@@ -83,6 +83,7 @@ export const EditableFieldsRow = ({
     controlsClass = "",
     renderControls,
     renderExtraActions = null,
+    rowProps = {},
 }) => {
     const editor = useFieldEditor({ fields, normalize, write });
     const { status, reason, undo, handlers } = editor;
@@ -98,7 +99,7 @@ export const EditableFieldsRow = ({
             joinClasses(typeof rowClass === "function" ? rowClass() : rowClass, saveStateClass(status.val, undo)),
         badgeClass,
         controlsClass,
-        rowProps: handlers,
+        rowProps: { ...rowProps, ...handlers },
         controls: [SaveState({ status, reason, undo }), ...toNodes(renderControls(actions)), ...extraActions],
     });
 };
@@ -171,6 +172,7 @@ export const columnKind = (column) =>
  *   `{ applyValue }`, so a button that puts a value in the fields (Royal Armory's Clear) saves it as the line's save.
  * A `blank` field (`{ key, blank: true }`) keeps its column empty on a line that hasn't that value, so the columns after
  * it stay in line.
+ * @param {object} [opts.rowProps] the line's own attributes (a mob's picture plays while the line is pointed at)
  * @param {string|{val: string}} [opts.setAll] the key of the column its list's Set all sets (Farming's plot Rank), or
  *   the state of the column picked in the tray (Cooking's Speed, Fire, Luck): the line then counts as one of that
  *   list's lines, and saves there like a typed value, through writeManyVerified
@@ -185,6 +187,7 @@ export const ValueTableRow = ({
     afterWrite = null,
     runWrite = (task) => task(),
     action = null,
+    rowProps = {},
     setAll = null,
 }) => {
     const fields = allFields.filter((field) => !field.blank);
@@ -254,6 +257,7 @@ export const ValueTableRow = ({
         },
         write,
         rowClass: "value-row",
+        rowProps,
         info,
         badge,
         renderControls: ({ draftStates, getDraftValue, setFieldFocused, applyValue }) =>
