@@ -20,6 +20,8 @@ import {
     cleanName,
     createStaticRowReconciler,
     getOrCreateState,
+    largeFormatter,
+    largeParser,
     resolveNumberInput,
     runBulkSet,
     toInt,
@@ -143,6 +145,9 @@ const CardPicture = (card, valueState, pictures) => {
     );
 };
 
+// A big amount is shortened (3.48T), so it leaves the name its room; below 100,000 every card counts.
+const amountText = (raw) => (Number(raw) < 1e5 ? String(raw) : largeFormatter(raw));
+
 // A card: its picture, its name, how far the next tier is, its amount, and its tier as a step picker that sets the
 // amount.
 const CardRow = ({ card, valueState, pictures }) =>
@@ -171,7 +176,7 @@ const CardRow = ({ card, valueState, pictures }) =>
                   )
             : null,
         rowClass: "card-row",
-        inputProps: { "aria-label": `${card.name} amount` },
+        inputProps: { formatter: amountText, parser: largeParser, "aria-label": `${card.name} amount` },
         setAll: { min: 0, path: card.path },
     });
 
