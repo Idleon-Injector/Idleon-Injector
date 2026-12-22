@@ -21,6 +21,12 @@ const files = {
     "assets/data/EquipmentNametagReplica10.png": picture("Nametag", 40, 20),
     "assets/data/UISkillIcon10.png": picture("Talent10", 40, 40),
     "assets/data/RGres3.png": picture("Royal3", 26, 24),
+    "assets/data/CookingMB73.png": picture("Meal73", 82, 56),
+    "assets/data/CookingSpice0.png": picture("Spice0", 36, 36),
+    "assets/data/PetEgg11.png": picture("Egg11", 38, 43),
+    "assets/data/PetUpg11.png": picture("Upgrade11", 133, 96),
+    "assets/data/ConsoleChip21.png": picture("Chip21", 42, 42),
+    "assets/data/ConsoleJwl20.png": picture("Jewel20", 66, 66),
     "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
     "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
     "assets/data/6bg.png": picture("World1", 1200, 674),
@@ -76,12 +82,17 @@ class MbsSprite {
         return { length: () => this.list.length, getNextObject: () => this.list[next++] };
     }
 }
+// The game's sprite of every monster, once it has loaded it: frogG fills 20x10 of its 30x20 frames, from 5,8.
+const frogFrame = { image: { buffer: { __srcCanvas: { label: "frogG", width: 30, height: 20 } } }, readable: true };
+const monsterSprite = {
+    animations: { h: { 0: { animName: "frogG", frames: [frogFrame, frogFrame], durations: [100, 100] } } },
+};
 let bytesOf = () => ({ b: Uint8Array.from([137, 80, 78, 71]) });
 globals.registerCommonVariables({
     "com.stencyl.Data": {
         get: () => ({
             // Fonts the game has loaded are in the map; get would load one.
-            resources: { get: (id) => fonts[id], map: { h: loadedFonts } },
+            resources: { get: (id) => (id === 2 ? monsterSprite : fonts[id]), map: { h: loadedFonts } },
             resourceNameLookup: { h: { Sprite_NPCs: 84, Sprite_Scenery2: 359 } },
             resourceLookup: { h: { 84: 836, 359: 3586 } },
             resourceListMbs: { readInt: (at) => at },
@@ -101,7 +112,7 @@ globals.registerCommonVariables({
                             EquipmentHats1: { h: {} },
                         },
                     },
-                    MonsterDefinitionsGET: { h: {} },
+                    MonsterDefinitionsGET: { h: { frogG: { h: { MovingFrame: 2 } }, mushG: { h: {} } } },
                     CustomLists: { h: {} },
                 },
             },
@@ -127,6 +138,11 @@ globalThis.document = {
             getContext: () => ({
                 drawImage: (image, sx, sy, width, height, x, y) =>
                     drawn.push(`${image.label}${sx || sy ? `[${sx},${sy}]` : ""}@${x},${y}`),
+                getImageData: (x, y, width, height) => ({
+                    data: Uint32Array.from({ length: width * height }, (_, i) =>
+                        i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
+                    ),
+                }),
             }),
             toDataURL(type) {
                 if (taint) throw new Error("SecurityError: tainted canvas");
@@ -188,6 +204,45 @@ test("the world map's place dots are letters of a font the game has loaded; aski
         assert.equal(getGamePictures("dot", ["open"]), null, "a font the game hasn't loaded");
     } finally {
         loadedFonts[106] = font;
+    }
+});
+
+test("World 4's pictures: a meal, a spice, an egg by its rarity, a breeding upgrade, a chip and a jewel", () => {
+    for (const [kind, name, label, width, height] of [
+        ["meal", "73", "Meal73", 82, 56],
+        ["spice", "0", "Spice0", 36, 36],
+        ["egg", "11", "Egg11", 38, 43],
+        ["breeding-upgrade", "11", "Upgrade11", 133, 96],
+        ["chip", "21", "Chip21", 42, 42],
+        ["jewel", "20", "Jewel20", 66, 66],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "99"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+    assert.equal(getGamePictures("egg", ["0"]), null, "an empty egg slot");
+});
+
+test("mobs stand still in one strip, cut to the mob; none before the game has loaded its monsters", () => {
+    assert.equal(
+        getGamePictures("mob", ["frogG"]),
+        null,
+        "asked too early, and loading them here would stall the game"
+    );
+    loadedFonts[2] = {};
+    try {
+        assert.deepEqual(getGamePictures("mob", ["frogG", "mushG", "none", "frogG"]), {
+            png: "data:image/png;40x10;frogG[5,8]@0,0 frogG[5,8]@20,0",
+            pictures: [
+                { x: 0, width: 20, height: 10 },
+                null, // a monster the sprite has no animation of
+                null, // an empty slot of the fence yard
+                { x: 20, width: 20, height: 10 },
+            ],
+        });
+    } finally {
+        delete loadedFonts[2];
     }
 });
 

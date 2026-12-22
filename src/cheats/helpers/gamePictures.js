@@ -4,12 +4,27 @@
  */
 
 import { gameContext, itemDefs } from "../core/globals.js";
+import { getMonsterStill } from "./petPictures.js";
 
 // The kinds of picture that are files, each a file name start in the game's assets/data. A name is the rest of the file
 // name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3, item
 // EquipmentHats38 the item's own icon, as the inventory shows it, talent 10 UISkillIcon10, royal 3 the Royal Armory's
-// resource RGres3).
-const FILES = { card: "Cards", "card-frame": "CardsBorder", item: "", talent: "UISkillIcon", royal: "RGres" };
+// resource RGres3). World 4's, each by the number its own screen draws it with (game 146, checked 2026-12-22): meal n
+// (Meals[0][n]), spice n (Meals[3][n]), egg by rarity (Breeding[0][slot], from 1), breeding upgrade n (Breeding[2][n + 1]:
+// the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]).
+const FILES = {
+    card: "Cards",
+    "card-frame": "CardsBorder",
+    item: "",
+    talent: "UISkillIcon",
+    royal: "RGres",
+    meal: "CookingMB",
+    spice: "CookingSpice",
+    egg: "PetEgg",
+    "breeding-upgrade": "PetUpg",
+    chip: "ConsoleChip",
+    jewel: "ConsoleJwl",
+};
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).
 const SKULL_FONT = 474;
@@ -24,7 +39,7 @@ const PAGE_FILES = (
     "ClassIcons1 ClassIcons2 ClassIcons14 ClassIcons16 ClassIcons29 ClassIcons40 ClassIcons48 ClassIcons49 " +
     "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
-    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB"
+    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell"
 ).split(" ");
 const TOWN = {
     Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
@@ -124,15 +139,15 @@ const dotPicture = (name) =>
  * Null when the kind is unknown, no name has a picture, or the browser won't read the images back.
  *
  * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
- * above, so those kinds are no way to any other file.
+ * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
  *
- * @param {string} kind - a key of FILES, "skull", "dot", "page", "town" or "background"
+ * @param {string} kind - a key of FILES, "mob", "skull", "dot", "page", "town" or "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function getGamePictures(kind, names) {
     const known =
-        ["skull", "dot", "page", "town", "background"].includes(kind) ||
+        ["mob", "skull", "dot", "page", "town", "background"].includes(kind) ||
         Object.prototype.hasOwnProperty.call(FILES, kind);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
     try {
@@ -140,6 +155,7 @@ export function getGamePictures(kind, names) {
         const images = names.map((name) => {
             if (typeof name !== "string" || !NAME.test(name)) return null;
             if (kind === "item" && !Object.prototype.hasOwnProperty.call(itemDefs, name)) return null;
+            if (kind === "mob") return getMonsterStill(name);
             if (kind === "skull") return skullPicture(name);
             if (kind === "dot") return dotPicture(name);
             if (kind === "town") return townPicture(name);
