@@ -68,10 +68,6 @@ defineCheat({
             OwlCost: { default: (t) => t / 2, description: "Owl: Upgrade costs. (lower is better)" },
             OwlFeatherRate: { default: (t) => t * 2, description: "Owl: Feather gain rate" },
             OwlBonuses: { default: (t) => t * 2, description: "Owl: All owl-related bonuses" },
-            OwlFeatherShinyGe: {
-                default: (t) => t,
-                description: "Owl: Shiny feather generation (unknown effect). No change until you set it",
-            },
             OwlMegafeather: { example: (t) => t },
             OwlNextUpgReq: { example: (t) => t },
         },
@@ -103,7 +99,7 @@ defineCheat({
     config: {
         roo: {
             RooCost: { default: (t) => t / 2, description: "Roo: Upgrade costs. (lower is better)" },
-            RooShinyMulti: { default: (t) => t * 2, description: "Roo: Shiny catch rates" },
+            RooShinyMulti: { default: (t) => t * 2, description: "Roo: Fish bonus from your shiny catches" },
             RooCatchRate: { default: (t) => t * 2, description: "Roo: Standard catch rates" },
             RooCatchREQ: { default: (t) => t / 2, description: "Roo: Catch requirements. (lower is better)" },
             RooCatchFishQTY: { default: (t) => t * 2, description: "Roo: Quantity of fish caught" },
@@ -148,8 +144,8 @@ defineCheat({
             },
             LiquidCap: { default: (t) => t * 2, description: "Alchemy: Liquid storage capacity" },
             LiquidHRrate: { default: (t) => t * 4, description: "Alchemy: Liquid generation speed" },
-            sigilspeed: { default: (t) => t * 10, description: "Alchemy: Sigil research speed" },
         },
+        sigilspeed: { default: (t) => t * 10, description: "Alchemy: Sigil research speed" },
         arcadespeed: {
             default: 5,
             short: "Arcade speed",
@@ -203,11 +199,6 @@ defineCheat({
         },
         trapping: { default: (t) => t * 10, description: "Trapping: Trap timer speed" },
         collider: {
-            AtomsUnlocked: {
-                default: (t) => t,
-                short: "Atoms unlocked",
-                description: "Collider: Number of unlocked atoms (max 10). No change until you set it",
-            },
             AtomCost: {
                 default: (t) => 0,
                 short: "Atom upgrade cost",
@@ -379,7 +370,10 @@ defineCheat({
             105: { default: (t) => Math.max(t, 100), description: "Mainframe: Breeding XP gain bonus percentage" },
             106: { default: (t) => Math.max(t, 10), description: "Mainframe: Kitchen level up per day bonus" },
             107: { default: (t) => Math.max(t, 2), description: "Mainframe: Adds to bonus 3 (multi-bubble discovery)" },
-            108: { default: (t) => Math.max(t, 50), description: "Mainframe: Food non-consume chance percentage" },
+            108: {
+                default: (t) => Math.max(t, 50),
+                description: "Mainframe: Multiplier for your chance to not use up food",
+            },
             109: {
                 default: (t) => Math.max(t, 145),
                 description: "Mainframe: Connection range for bonuses and jewels",
@@ -415,7 +409,7 @@ defineCheat({
             key1: { default: (t) => 1, on: 1, description: "Lab Chip: Double first keychain bonuses (1 = yes)" },
             troph: { default: (t) => 1, on: 1, description: "Lab Chip: Double trophy bonuses (1 = yes)" },
             def: { default: (t) => Math.max(t, 10), description: "Lab Chip: Defense bonus percentage" },
-            weappow: { default: (t) => Math.max(t, 100), description: "Lab Chip: Weapon power bonus percentage" },
+            weppow: { default: (t) => Math.max(t, 100), description: "Lab Chip: Weapon power bonus percentage" },
             dr: { default: (t) => Math.max(t, 60), description: "Lab Chip: Drop rarity bonus percentage" },
             toteff: { default: (t) => Math.max(t, 40), description: "Lab Chip: Skilling efficiency bonus percentage" },
             eff: { default: (t) => Math.max(t, 1200), description: "Lab Chip: Base skilling efficiency bonus" },
@@ -567,10 +561,6 @@ defineCheat({
                 default: (t) => t / 5,
                 description: "Sailing: Minimum travel time in minutes. (lower is better)",
             },
-            BoatUpgCostType: {
-                default: (t) => t,
-                description: "Sailing: Loot type ID for boat upgrades. No change until you set it",
-            },
             BoatUpgCostQty: {
                 default: (t) => t / 2,
                 description: "Sailing: Loot quantity for upgrades. (lower is better)",
@@ -580,27 +570,27 @@ defineCheat({
             CloudDiscoverBonus: { default: (t) => t * 2, description: "Sailing: Cloud discovery bonuses" },
             ArtifactRarity: {
                 default: (t) => t / 5,
-                description: "Sailing: Artifact discovery chance. (lower is better)",
+                description: "Sailing: Chests per artifact. (lower is better)",
             },
             AncientChances: {
                 default: (t) => t / 5,
-                description: "Sailing: Ancient artifact chance. (lower is better)",
+                description: "Sailing: Chests per ancient artifact. (lower is better)",
             },
             EldritchChances: {
                 default: (t) => t / 5,
-                description: "Sailing: Eldritch artifact chance. (lower is better)",
+                description: "Sailing: Chests per eldritch artifact. (lower is better)",
             },
             SovereignChances: {
                 default: (t) => t / 5,
-                description: "Sailing: Sovereign artifact chance. (lower is better)",
+                description: "Sailing: Chests per sovereign artifact. (lower is better)",
             },
             OmnipotentChances: {
                 default: (t) => t / 5,
-                description: "Sailing: Omnipotent artifact chance. (lower is better)",
+                description: "Sailing: Chests per omnipotent artifact. (lower is better)",
             },
             TranscendentChances: {
                 default: (t) => t / 5,
-                description: "Sailing: Transcendent artifact chance. (lower is better)",
+                description: "Sailing: Chests per transcendent artifact. (lower is better)",
             },
             NewCaptBoatSlot: {
                 default: (t) => 0,
@@ -690,7 +680,13 @@ defineCheat({
                 description: "Divinity: Base divinity XP gained per hour",
             },
             BlesssBonus: { default: (t) => t * 2, description: "Divinity: God blessing bonuses" },
-            Bonus_MAJOR: { default: (t) => t, description: "Divinity: Major god bonuses. No change until you set it" },
+            Bonus_MAJOR: {
+                default: (t) => t,
+                on: 1,
+                short: "All major god bonuses",
+                description:
+                    "Divinity: Every character gets every major god bonus (1 = yes). No change until you set it",
+            },
             Bonus_Minor: { default: (t) => t * 2, description: "Divinity: Minor god bonuses" },
             OfferingCost: { default: (t) => 0, description: "Divinity: Offering costs. (lower is better)" },
             OfferingOdds: {
@@ -700,30 +696,30 @@ defineCheat({
             },
         },
         holes: {
-            VillagerExpPerHour: { default: (t) => t * 2, description: "Sneaking: Villager XP gain speed" },
-            BuildCost: { default: (t) => t / 2, description: "Sneaking: Building upgrade costs. (lower is better)" },
-            BucketFillRate: { default: (t) => t * 2, description: "Sneaking: Bucket fill speed" },
-            AmpMulti: { default: (t) => t * 2, description: "Sneaking: Amplifier effects" },
+            VillagerExpPerHour: { default: (t) => t * 2, description: "Hole: Villager XP gain speed" },
+            BuildCost: { default: (t) => t / 2, description: "Hole: Building upgrade costs. (lower is better)" },
+            BucketFillRate: { default: (t) => t * 2, description: "Hole: Bucket fill speed" },
+            AmpMulti: { default: (t) => t * 2, description: "Hole: Amplifier effects" },
             MeasurementCost: {
                 default: (t) => t / 2,
                 short: "Measurement cost",
-                description: "Sneaking: Measurement upgrade costs. (lower is better)",
+                description: "Hole: Measurement upgrade costs. (lower is better)",
             },
             MeasurementBaseBonus: {
                 default: (t) => t * 2,
                 short: "Measurement bonus",
-                description: "Sneaking: Measurement base bonuses",
+                description: "Hole: Measurement base bonuses",
             },
             MotherlodeEffBase: {
                 default: (t) => t / 2,
-                short: "Motherlode efficiency",
-                description: "Sneaking: Base efficiency for the motherlode. (lower is better)",
+                short: "Efficiency needed",
+                description: "Hole: Efficiency needed at the Motherlode, Hive, Evertree and Trench. (lower is better)",
             },
-            MonumentRewardMulti: { default: (t) => t * 2, description: "Sneaking: Monument rewards" },
+            MonumentRewardMulti: { default: (t) => t * 2, description: "Hole: Monument rewards" },
             MonumentROGbonuses: {
                 default: (t) => t * 2,
                 short: "Right monument bonus",
-                description: "Sneaking: Right-side monument rewards",
+                description: "Hole: Right-side monument rewards",
             },
             MonumentHRbonuses: { example: (t) => t * 2 },
             Bravery_MinDMG: {
@@ -748,22 +744,22 @@ defineCheat({
                 default: (t) => t,
                 description: "Bravery: Blue chest chance (higher is better). No change until you set it",
             },
-            BellCosts: { default: (t) => t / 2, description: "Sneaking: Bell improvement costs. (lower is better)" },
-            BellBonuss: { default: (t) => t * 2, description: "Sneaking: Bell bonuses" },
-            BellExpPerHR: { default: (t) => t * 2, description: "Sneaking: Bell XP gain speed" },
-            BellEXPreq: { default: (t) => t / 2, description: "Sneaking: Bell XP requirements. (lower is better)" },
+            BellCosts: { default: (t) => t / 2, description: "Hole: Bell improvement costs. (lower is better)" },
+            BellBonuss: { default: (t) => t * 2, description: "Hole: Bell bonuses" },
+            BellExpPerHR: { default: (t) => t * 2, description: "Hole: Bell XP gain speed" },
+            BellEXPreq: { default: (t) => t / 2, description: "Hole: Bell XP requirements. (lower is better)" },
             HarpNewNote_Cost: {
                 default: (t) => t / 2,
-                description: "Sneaking: New harp note costs. (lower is better)",
+                description: "Hole: New harp note costs. (lower is better)",
             },
-            HarpNoteProduced: { default: (t) => t * 2, description: "Sneaking: Harp note production" },
-            HarpPOWperHR: { default: (t) => t * 10, description: "Sneaking: Harp power gain speed" },
-            LampWishCost: { default: (t) => t / 2, description: "Sneaking: Lamp wish costs. (lower is better)" },
-            LampWishPerDay: { default: (t) => t * 2, description: "Sneaking: Daily lamp wish limit" },
+            HarpNoteProduced: { default: (t) => t * 2, description: "Hole: Harp note production" },
+            HarpPOWperHR: { default: (t) => t * 10, description: "Hole: Harp power gain speed" },
+            LampWishCost: { default: (t) => t / 2, description: "Hole: Lamp wish costs. (lower is better)" },
+            LampWishPerDay: { default: (t) => t * 2, description: "Hole: Daily lamp wish limit" },
             MushKillsLeft: {
                 default: (t) => 0,
                 short: "Mushroom kills left",
-                description: "Sneaking: Remaining mushroom kills required for boss. (lower is better)",
+                description: "Hole: Remaining mushroom kills required for boss. (lower is better)",
             },
             J_StartCoins: { default: (t) => t * 5, description: "Justice: Starting coins" },
             J_Happiness: { default: (t) => t * 5, description: "Justice: Starting happiness" },
@@ -772,21 +768,21 @@ defineCheat({
             Justice_BlueChestChanceDEC: {
                 default: (t) => 0.5,
                 short: "Blue chest chance",
-                description: "Justice: Probability of blue chest spawn. (lower is better)",
+                description: "Justice: Blue chest chance, in Wisdom too (higher is better)",
             },
-            BolaiaStudyRate: { default: (t) => t * 2, description: "Sneaking: Bolaia study speed" },
-            JarProductionPerHR: { default: (t) => t * 2, description: "Sneaking: Jar production speed" },
-            TempleTorchCost: { default: (t) => t / 2, description: "Sneaking: Temple torch costs. (lower is better)" },
-            JarCollectibleBonus: { default: (t) => t * 2, description: "Sneaking: Jar collectible bonuses" },
+            BolaiaStudyRate: { default: (t) => t * 2, description: "Hole: Bolaia study speed" },
+            JarProductionPerHR: { default: (t) => t * 2, description: "Hole: Jar production speed" },
+            TempleTorchCost: { default: (t) => t / 2, description: "Hole: Temple torch costs. (lower is better)" },
+            JarCollectibleBonus: { default: (t) => t * 2, description: "Hole: Jar collectible bonuses" },
             JarEnchantChance: {
                 default: (t) => t * 2,
                 short: "Jar enchant chance",
-                description: "Sneaking: Jar enchantment success chance",
+                description: "Hole: Jar enchantment success chance",
             },
             JarNewCollectibleChance: {
                 default: (t) => t * 2,
                 short: "New collectible chance",
-                description: "Sneaking: New jar collectible discovery chance",
+                description: "Hole: New jar collectible discovery chance",
             },
             Cost_FountainUPG: { default: (t) => t / 2, description: "Fountain: Upgrade costs. (lower is better)" },
             Fount_RoyalChance: { default: (t) => t * 2, description: "Fountain: Royal stack chance" },
@@ -908,8 +904,9 @@ defineCheat({
             GrowthReq: { default: (t) => t / 5, description: "Farming: Plant growth time. (lower is better)" },
             OGunlocked: {
                 default: (t) => t,
-                description:
-                    "Farming: Overgrowth shop unlock state (0 = locked, 1 = unlocked). No change until you set it",
+                on: 1,
+                short: "Overgrowth unlocked",
+                description: "Farming: Unlocks overgrowth (1 = yes). No change until you set it",
             },
             NextOGchance: { default: (t) => t * 5, description: "Farming: Next overgrowth discovery chance" },
             OGmulti: {
@@ -917,10 +914,6 @@ defineCheat({
                 description: "Farming: Overgrowth bonuses (the game stops at 1e9)",
             },
             PlotOwned: { default: (t) => Math.min(36, t + 2), description: "Farming: Number of plots owned (max 36)" },
-            MarketCostType: {
-                default: (t) => t,
-                description: "Farming: Plant type ID for market upgrades. No change until you set it",
-            },
             MarketCostQTY: {
                 default: (t) => Math.floor(t / 5),
                 description: "Farming: Plant quantity for upgrades. (lower is better)",
@@ -941,11 +934,18 @@ defineCheat({
                 default: (t) => t,
                 description: "Farming: Sticker damage multiplier. No change until you set it",
             },
-            StickersPerRow: { default: (t) => t, description: "Farming: Stickers per row. No change until you set it" },
-            StickerOdds: { default: (t) => t, description: "Farming: Sticker find chance. No change until you set it" },
+            StickerOdds: {
+                default: (t) => t,
+                short: "Megacrop chance",
+                description:
+                    "Farming: Chance that an overgrown plant becomes a megacrop, which gives a sticker. No change until you set it",
+            },
             AttemptMegacropGrowth: {
                 default: (t) => t,
-                description: "Farming: Megacrop growth roll (1 = it grows). No change until you set it",
+                on: 1,
+                short: "Always a megacrop",
+                description:
+                    "Farming: Every overgrowth makes a megacrop, which gives a sticker (1 = yes). No change until you set it",
             },
             StickerBonus: { default: (t) => t, description: "Farming: Sticker bonuses. No change until you set it" },
             StickerOddsMulti: { example: (t) => t },
@@ -958,7 +958,10 @@ defineCheat({
             ActionSpd: { default: (t) => t * 2, description: "Ninja: Action speed" },
             Stealth: { default: (t) => t * 2, description: "Ninja: Stealth rating" },
             DetectionDEC: { default: (t) => t / 5, description: "Ninja: Detection rate. (lower is better)" },
-            DoorMaxHP: { default: (t) => t, description: "Ninja: Door max HP. No change until you set it" },
+            DoorMaxHP: {
+                default: (t) => t,
+                description: "Ninja: Door max HP. (lower is better). No change until you set it",
+            },
             JadeUpgCost: {
                 default: (t) => t,
                 description: "Ninja: Jade upgrade costs. (lower is better). No change until you set it",
@@ -1010,7 +1013,7 @@ defineCheat({
             EnemySpd: {
                 default: (t) => t,
                 short: "Enemy speed",
-                description: "Summoning: Enemy unit movement speed. No change until you set it",
+                description: "Summoning: Enemy unit movement speed. (lower is better). No change until you set it",
             },
         },
         grimoire: {
@@ -1064,8 +1067,8 @@ defineCheat({
             },
             PortalCostQTY: {
                 default: (t) => 1,
-                short: "Portal item cost",
-                description: "Windwalker: Items required for portal access. (lower is better)",
+                short: "Portal dust cost",
+                description: "Windwalker: Dust needed to open a portal. (lower is better)",
             },
             PortalCostType: { example: (t) => t },
             CompassBonus: { example: (t) => t },
@@ -1099,14 +1102,12 @@ defineCheat({
         },
         arcane: {
             ArcaneUpgCost: { default: (t) => t / 2, description: "Arcane: Arcane upgrade costs. (lower is better)" },
-            Arcane_HP: { default: (t) => t * 2, description: "Arcane: HP" },
             Arcane_DMG: { default: (t) => t * 2, description: "Arcane: Damage" },
             Arcane_ACC: { default: (t) => t * 2, description: "Arcane: Accuracy" },
             Arcane_DEF: { default: (t) => t * 2, description: "Arcane: Defense" },
             Arcane_CRITPCT: { default: (t) => t * 2, description: "Arcane: Crit Chance" },
             Arcane_CRITDMG: { default: (t) => t * 2, description: "Arcane: Crit Damage" },
             Arcane_AttackSpdPCT: { default: (t) => t * 2, description: "Arcane: Attack Speed" },
-            ArcaneMultishotPCT: { default: (t) => t * 2, description: "Arcane: Arcane multishot chance" },
             TenteyeclePCT: { default: (t) => Math.max(t, 100), description: "Arcane: Tenteyecle proc chance" },
             PrismaBubDropChance: {
                 default: (t) => t * 2,
@@ -1123,7 +1124,8 @@ defineCheat({
             RingDropQuality: { example: (t) => t },
             DoubleItemDropz: {
                 default: (t) => Math.max(t, 100),
-                description: "Arcane: Probability of double item drops",
+                short: "Double statues & food",
+                description: "Arcane: Chance for double statue and golden food drops",
             },
             ExtraTachyon: { default: (t) => t * 2, description: "Arcane: Extra tachyon gain" },
             ExtraTachyonMulti: { default: (t) => t * 2, description: "Arcane: Extra tachyon bonuses" },
@@ -1167,7 +1169,12 @@ defineCheat({
         },
         royal: {
             StatueUpgOdds: { default: (t) => t * 2, description: "Royal Guardian: Statue upgrade odds" },
-            Statue_CanAfford: { default: (t) => 1, on: 1, description: "Royal Guardian: Statue affordability check" },
+            Statue_CanAfford: {
+                default: (t) => 1,
+                on: 1,
+                short: "Statues always buyable",
+                description: "Royal Guardian: Upgrade statues without enough materials (1 = yes)",
+            },
             StatueBon: { default: (t) => t * 2, description: "Royal Guardian: Statue bonus multiplier" },
             ArmoryUpgCost: {
                 default: (t) => t / 2,
@@ -1294,8 +1301,8 @@ defineCheat({
             },
             PinkJellyCosts: {
                 default: (t) => t / 2,
-                short: "Jellyfish cost",
-                description: "Menagerie: Purple Jellyfish purchase costs",
+                short: "Pink Jellyfish cost",
+                description: "Menagerie: Pink Jellyfish purchase costs",
             },
             SilverJellyCosts: { default: (t) => t / 2, description: "Menagerie: Silver Jelly Costs" },
             ScurgeEXP_Req: { default: (t) => t / 2, description: "Menagerie: Scurge EXP Req" },
@@ -1333,7 +1340,7 @@ defineCheat({
             CK_NonDivHourTime: { example: (t) => t, description: "Menagerie: CK Non Div Hour Time" },
             NightmarinerTotLV: { example: (t) => t, description: "Menagerie: Nightmariner Tot LV" },
             NightmarinerBon: { example: (t) => t, description: "Menagerie: Nightmariner Bon" },
-            PinkJellyBonus: { example: (t) => t, description: "Menagerie: Purple Jellyfish Lumi bonus" },
+            PinkJellyBonus: { example: (t) => t, description: "Menagerie: Pink Jellyfish Lumi bonus" },
             RedJellyReadingMulti: { example: (t) => t, description: "Menagerie: Red Jellyfish reading multiplier" },
             ObolMISCmulti: { example: (t) => t, description: "Menagerie: Obol MISCmulti" },
             ObolAutoTrashRate: { example: (t) => t, description: "Menagerie: Obol Auto Trash Rate" },
@@ -1617,16 +1624,6 @@ defineCheat({
                 short: "Hat Rack bonus",
                 description: "Gallery: Premium Hat Rack bonus multiplier",
             },
-            InitializeTrophyBonuses: {
-                default: (t) => t,
-                short: "Trophy bonuses",
-                description: "Gallery: Logic for initializing trophy bonuses. No change until you set it",
-            },
-            InitializeNametagBonuses: {
-                default: (t) => t,
-                short: "Nametag bonuses",
-                description: "Gallery: Logic for initializing nametag bonuses. No change until you set it",
-            },
             PodiumsOwned: { example: (t) => t },
             PodiumsOwned_Lv2: { example: (t) => t },
             PodiumsOwned_Lv3: { example: (t) => t },
@@ -1825,7 +1822,7 @@ defineCheat({
             ObservationInsightExpRate: { default: (t) => t * 2, description: "Research: Insight EXP rate" },
             Kalei_MultiBase: { default: (t) => t * 2, description: "Research: Kaleidoscope base multi" },
             TinyCogsPerDay: { default: (t) => t * 2, description: "Research: Tiny cogs per day" },
-            MSA_BonusRewards: { default: (t) => t * 2, description: "Research: MSA bonus rewards" },
+            MSA_BonusRewards: { default: (t) => t * 2, description: "Research: Multiplier for Worship XP and souls" },
             SmallCogBonus: { default: (t) => t * 2, description: "Research: Small cog bonuses" },
             SmallCogBonusTOTAL: { default: (t) => t * 2, description: "Research: Total small cog bonuses" },
             TotalOccurrencesFound: { example: (t) => t },

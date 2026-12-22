@@ -19,20 +19,24 @@ import { configLookup } from "../utils/configLookup.js";
 import { cheatTier } from "../helpers/companionTiers.js";
 import { voteAmount, votePicked } from "../helpers/voteBonus.js";
 
+const summoningLookup = configLookup([
+    { state: "w1.owl" },
+    { state: "w2.roo" },
+    { state: "w6.endless", fixedKey: "EndlessModifierID", value: 1 },
+    { state: "w6.summoning" },
+    { state: "w6.sumunit" },
+    { state: "w6.grimoire" },
+]);
 defineHook(
     {
         id: "w1.owl, w2.roo, w6.endless, w6.summoning, w6.sumunit, w6.grimoire",
         target: () => events(579),
         method: "_customBlock_Summoning",
     },
-    configLookup([
-        { state: "w1.owl" },
-        { state: "w2.roo" },
-        { state: "w6.endless", fixedKey: "EndlessModifierID", value: 1 },
-        { state: "w6.summoning" },
-        { state: "w6.sumunit" },
-        { state: "w6.grimoire" },
-    ])
+    // RooShinyMulti from 0 on is one shiny's part of the total (below 0), which the game multiplies from all six: a
+    // setting on the parts too would make 2x into 128x.
+    (base, key, index, ...rest) =>
+        key === "RooShinyMulti" && index >= 0 ? base : summoningLookup(base, key, index, ...rest)
 );
 
 // The Ballot's bonuses are Summoning("VotingBonusz", index), Meritocracy's Summoning2("MeritocBonusz", index): the game
