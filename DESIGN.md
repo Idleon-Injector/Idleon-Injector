@@ -266,8 +266,9 @@ game's.
   label. Nothing is grouped by lines there but Automation.
 - **The sidebar's foot** (Lumi, 2026-12-22): Discord and GitHub by name, like entries, and the fold button (a sidebar
   drawing) at the end of GitHub's line. Support is an entry of the list, under History. The version stands under the
-  name at the top. A line over the foot says what is wrong ("Not connected to the game", "Hook failed", "Check your
-  save", which opens Support), in the rail as a dot, and is not there when nothing is. The keys are on the Support page.
+  name at the top. A line over the foot says what is wrong ("Not connected to the game", "Hook failed"), in the
+  rail as a dot, and is not there when nothing is. A broken save is never said there, but on Home and Support (Lumi,
+  2026-12-22). The keys are on the Support page.
 - **Support** (#411) is a page in the normal frame: "Something broke? lumbot can look at it." and three numbered steps
   (Copy report, the page's one main button; Open Discord to #ask-lumbot; paste in your lumbot thread). The report is
   folded away under one small "See what's in it" line, closed by default, because shown in full it scares a new player.
