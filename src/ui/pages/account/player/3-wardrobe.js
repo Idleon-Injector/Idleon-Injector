@@ -451,6 +451,7 @@ const WardrobePage = () => {
         plans.clear();
         // What the right side keeps is about the goals there were.
         side.forget();
+        places.clear();
         ownFor = "";
         const skill = ({ group }) => group === "Skilling";
         const isOf = (ending) => (goal) => skill(goal) && goal.id.endsWith(ending);
@@ -656,14 +657,15 @@ const WardrobePage = () => {
                 const mine = round.rawVal;
                 const plan = await readComputed("wardrobe", "preview", [argsOf(goal)]);
                 if (plan.character !== shown.plan.character) {
-                    say(goal.id, "refused", `${plan.character} is in play now. Equip again.`);
-                    void load();
+                    sayFailed(goal.id, new Error(CHARACTER_CHANGED));
                     return { cancelled: true };
                 }
                 // A read started during the recheck (a reload after an undo, say) is newer than it: the recheck may have
                 // read the game before that change, though its plan matches the one shown.
                 if (mine !== round.rawVal || plan.fingerprint !== shown.plan.fingerprint) {
                     if (mine === round.rawVal) void readAgain();
+                    // The newer read failed: that is said, and there is no new plan.
+                    if (!planOf(goal.id).rawVal.plan) return { cancelled: true };
                     say(goal.id, "refused", "The game changed. This is the new plan; equip again.");
                     return { cancelled: true };
                 }
@@ -987,6 +989,8 @@ const WardrobePage = () => {
     const doingHere = (id) => {
         const here = div({ class: "wardrobe-doing" });
         places.set(id, here);
+        // Made while it is open: the side is new since the goals are others.
+        if (id === press.open.rawVal) here.append(doing);
         return here;
     };
 
@@ -1181,6 +1185,8 @@ const WardrobePage = () => {
         return view;
     };
 
+    // The buttons wait here while nothing is pressed.
+    const parked = div({ class: "wardrobe-doing", hidden: true }, doing);
     const hasGoals = () => goals.val.length > 0;
     const rest = div(
         { class: "wardrobe-goal wardrobe-rest" },
@@ -1200,8 +1206,7 @@ const WardrobePage = () => {
                 )
             )
         ),
-        // The buttons wait here while nothing is pressed.
-        div({ class: "wardrobe-doing", hidden: true }, doing)
+        parked
     );
     const list = div(
         { class: "tabbed-list no-tabs has-tools" },
@@ -1218,7 +1223,7 @@ const WardrobePage = () => {
         const here = goals.val && places.get(id);
         tray.drop();
         if (id === null) every.val = false;
-        (here ?? rest.lastElementChild).append(doing);
+        (here ?? parked).append(doing);
         const goal = goals.rawVal.find((each) => each.id === id);
         if (goal && !loading.rawVal && planOf(id).rawVal?.round !== round.rawVal)
             void Promise.resolve().then(() => readGoal(goal));
