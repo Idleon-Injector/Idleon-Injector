@@ -396,10 +396,10 @@ const clearBar = (pen, { x, width, height }) => {
 };
 
 /**
- * Pictures of one kind side by side in one PNG, read from the game's loaded pictures (checked 2026-12-21 at character
- * select), as a data URL with each name's place in it (null for a name the game has no picture of). Only a known kind,
+ * Pictures of one kind side by side on one canvas, read from the game's loaded pictures (checked 2026-12-21 at character
+ * select), with each name's place on it (null for a name the game has no picture of). Only a known kind,
  * and names its own files or font have: never a free path.
- * Null when the kind is unknown, no name has a picture, or the browser won't read the images back.
+ * Null when the kind is unknown or no name has a picture.
  *
  * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
  * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
@@ -407,9 +407,9 @@ const clearBar = (pen, { x, width, height }) => {
  * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat",
  * "clicker" or "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
- * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
+ * @returns {{ strip?: HTMLCanvasElement, png?: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
-export function getGamePictures(kind, names) {
+export function drawGamePictures(kind, names) {
     const known =
         ["mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat", "clicker", "background"].includes(
             kind
@@ -460,10 +460,20 @@ export function getGamePictures(kind, names) {
                     SHINY_BAR.widths.forEach((width, row) => pen.clearRect(place.x, SHINY_BAR.from + row, width, 1));
             });
         if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
-        return { png: strip.toDataURL("image/png"), pictures };
+        return { strip, pictures };
     } catch {
-        // A disposed or tainted image (Steam's file:// page, if it ever taints one), or a font not loaded the way it
-        // was: the rows show no pictures.
+        // A disposed image, or a font not loaded the way it was: no pictures.
         return null;
+    }
+}
+
+/** The same as a PNG, for the menu's rows: `{ png, pictures }`. */
+export function getGamePictures(kind, names) {
+    const drawn = drawGamePictures(kind, names);
+    if (!drawn?.strip) return drawn; // none, or a background, which is a file
+    try {
+        return { png: drawn.strip.toDataURL("image/png"), pictures: drawn.pictures };
+    } catch {
+        return null; // tainted (Steam's file:// page, if it ever taints one): the rows show no pictures
     }
 }

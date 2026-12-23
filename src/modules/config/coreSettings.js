@@ -22,6 +22,19 @@ module.exports = {
         },
         fastQuestList: { default: true, description: "Sorts the quest list without a freeze on map changes" },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
+        barPlace: {
+            default: "middle",
+            description: "Where the Cheats button sits in the game's top bar: left, middle or right",
+        },
+        barPins: {
+            default: "",
+            description:
+                "How many pinned cheats the top bar shows; the rest are behind +N. Empty: as many as look good",
+        },
+        barColor: {
+            default: "black",
+            description: "The top bar's color: black, game (the game's own), lavender, red, brown or blue",
+        },
         smallSave: {
             default: true,
             description: "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",

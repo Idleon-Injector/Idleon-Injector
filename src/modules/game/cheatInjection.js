@@ -12,7 +12,7 @@ const { getRuntimePath } = require("../utils/runtimePaths");
 const { objToString } = require("../utils/helpers");
 const { gameKey, automationSwitched } = require("../server/wsServer");
 const { createLogger } = require("../utils/logger");
-const { noteGameError } = require("../supportReport");
+const { noteCommand, noteGameError } = require("../supportReport");
 
 const log = createLogger("Injection");
 
@@ -49,6 +49,7 @@ async function intercept(client, config, startupCheats, cheatConfig) {
         `let startupCheats = ${JSON.stringify(startupCheats)};\n` +
         `let cheatConfig = ${objToString(cheatConfig)};\n` +
         `let webPort = ${config.webPort};\n` +
+        `let pinnedCheats = ${JSON.stringify(config.pinnedCheats ?? [])};\n` +
         `let webKey = ${JSON.stringify(gameKey)};\n` +
         `${cheats}`;
 
@@ -76,6 +77,11 @@ async function intercept(client, config, startupCheats, cheatConfig) {
         if (entry.args.some((arg) => arg.objectId)) letGo();
         log.debug(entry.args.map((arg) => arg.value).join(" "));
         if (entry.args[0]?.value === "[Automations] switched") void automationSwitched();
+        // A pin pressed in the game's own bar (src/cheats/ui/strip.js).
+        if (entry.args[0]?.value === "[Cheats] pressed") {
+            noteCommand(entry.args[1]?.value, entry.args[2]?.value);
+            void automationSwitched();
+        }
         if (entry.type === "error")
             noteGameError(
                 entry.args.map((arg) => arg.value ?? arg.description ?? arg.type).join(" "),

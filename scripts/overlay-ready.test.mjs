@@ -37,8 +37,10 @@ const element = (name) => ({
     addEventListener(type, listener) {
         this.listeners[type] = listener;
     },
+    remove() {},
     focus() {},
     blur() {},
+    style: { setProperty() {}, removeProperty() {} },
 });
 
 const html = element("html");
@@ -60,13 +62,22 @@ const { injectWebUI, onMenuMessage } = await importRepo("src/cheats/ui/overlay.j
 setWebPort(8080, "key");
 injectWebUI();
 const container = globalThis.document.body.children[0];
-const frame = container.children.find((node) => node.nodeName === "iframe");
+const find = (node, wanted) => (wanted(node) ? node : node.children.map((child) => find(child, wanted)).find(Boolean));
+const frame = find(container, (node) => node.nodeName === "iframe");
 const ready = () => container.classes.has("is-ready");
 // The menu's page in the frame: a started one answers the game page's ping with its ready message; a failed one doesn't.
 const menu = (started) => {
     for (const data of frame.contentWindow.posted.splice(0))
         if (started && data !== READY) onMenuMessage({ source: frame.contentWindow, data: READY });
 };
+
+test("where the strip can't be drawn, the plain button still opens the menu", () => {
+    const button = find(container, (node) => node.id === "cheat-ui-toggle" && node.className === "cheat-plain");
+    assert.equal(button.innerHTML, "Cheats");
+    button.onclick();
+    assert.equal(container.classes.has("is-open"), true);
+    assert.equal(frame.src, "http://localhost:8080");
+});
 
 test("the stand-in Close hides once the menu has started, and comes back when a reload of the frame fails", () => {
     frame.listeners.load?.();
