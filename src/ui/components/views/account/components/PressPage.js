@@ -105,6 +105,8 @@ export const usePress = ({ want = () => {} } = {}) => {
     const sizes = van.state(SIZES);
     /** The list's room in px, for a page that sizes its tiles to fit. */
     const room = van.state({ width: 0, height: 0 });
+    /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
+    const narrow = van.state(false);
     const tiles = new Map(); // id -> { node, picture, near }
     /** Goes up as tiles are made. */
     const made = van.state(0);
@@ -136,6 +138,7 @@ export const usePress = ({ want = () => {} } = {}) => {
         sheet,
         sizes,
         room,
+        narrow,
         tiles,
         made,
         close,
@@ -507,8 +510,9 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const body = list.querySelector(".tabbed-list__body");
         const room = { width: body.clientWidth, height: body.clientHeight };
         if (room.width !== press.room.rawVal.width || room.height !== press.room.rawVal.height) press.room.val = room;
-        // Tiles narrower than a long name in its full size take a smaller one, on two lines.
-        list.toggleAttribute("data-narrow-tiles", (room.width - 42) / 8 < 122);
+        // Narrow tiles take a smaller name, on up to three lines.
+        press.narrow.val = (room.width - 42) / 8 < 122;
+        list.toggleAttribute("data-narrow-tiles", press.narrow.rawVal);
     };
     const sized = new ResizeObserver(measure);
     const start = () => {

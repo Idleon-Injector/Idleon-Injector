@@ -53,6 +53,7 @@ const WIDTH = 51;
 const HEIGHT = 56;
 const TILE = 1.5;
 const bigScale = (big) => Math.max(2, big - 2);
+const stackScale = (big) => Math.max(TILE, big - 3);
 
 /** An upgrade's name: some end in "$", where the game writes a live count ("Mining Payday - 12M ores mined"). */
 const nameOf = (definition) => cleanName(definition[0], "", { stripMarker: true }).replace(/\$$/, "");
@@ -229,7 +230,7 @@ const UpgradeVaultTab = () => {
         });
     const firstArt = (i) => {
         const upgrade = shown()[i];
-        return upgrade ? picture(upgrade, TILE) : NOTHING;
+        return upgrade ? picture(upgrade, stackScale(press.sizes.val.big)) : NOTHING;
     };
     const tray = ToolsTray({
         activeId: van.state(""),

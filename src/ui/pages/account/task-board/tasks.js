@@ -181,6 +181,7 @@ const FRAME_AT = 4;
 const FRAMED = 54;
 const ICON_AT = { x: 9, y: 10 };
 const TILE = 1.5;
+const NARROW_TILE = 68 / FRAMED;
 /** How big one is on the right, from what the right side gives a small picture. */
 const bigScale = (big) => Math.max(2, big - 2);
 const achievementAt = ({ picture, frame }, scale) => {
@@ -376,7 +377,7 @@ const TaskBoardTab = () => {
                 return `${count(stateOf(item).val)} / ${count(entry.needed)}`;
             },
             picture: entry.picture,
-            art: () => achievementAt(entry, TILE),
+            art: () => achievementAt(entry, press.narrow.val ? NARROW_TILE : TILE),
             search: `${entry.asks} ${entry.gives}`,
             failed: () => (failureOf(item).val ? "Not saved" : ""),
             bare: () => !isDone(item),
@@ -583,10 +584,7 @@ const TaskBoardTab = () => {
                     joinClasses("press-values press-values--all", !(art.length && shown(tabId).length) && "is-plain"),
                 hidden: () => activeId.val !== tabId,
             },
-            div(
-                { class: "press-head__art press-stack", "aria-hidden": "true" },
-                ...(art.length ? art : [img({ alt: "", src: NOTHING })])
-            ),
+            div({ class: "press-head__art press-stack", "aria-hidden": "true" }, ...art),
             div({ class: "press-values__where" }, () => {
                 const items = shown(tabId);
                 return items.length
@@ -606,6 +604,7 @@ const TaskBoardTab = () => {
         return n ? `All ${n} ${what}` : `No ${what}`;
     };
     const rest = div(
+        { class: "task-board-rest" },
         restOf("achievements", {
             label: () => {
                 const items = shown("achievements").length;

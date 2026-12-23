@@ -10,20 +10,30 @@
 .task-board .press-head__art {
     --art-scale: max(2, var(--press-big) - 2);
     --art-stack: 28;
-} /* Room between two long names beside each other. */
+}
+/* Room between two long names beside each other. */
 .task-board .press-tile__name {
     max-width: calc(100% - 4px);
     margin-right: 0;
     margin-left: 0;
 }
-/* Things without a picture to stand for all of them: the words start where a picture would, and the room stays. */
+/* Eight to a narrow line: smaller, so the ring round a pressed one stays clear of its frame. */
+.task-board [data-narrow-tiles] .press-tile {
+    --art-scale: 68 / 54;
+}
+.task-board [data-narrow-tiles] .press-tile__name {
+    max-width: 100%;
+}
+/* Things without a picture to stand for all of them: words, and the button right under them. */
 .task-board .press-values--all.is-plain {
-    grid-template-rows: auto auto auto 1fr auto;
     column-gap: 0;
 }
 .task-board .is-plain .press-stack {
-    width: 0;
-    overflow: hidden;
+    display: none;
+}
+/* The cheats stay where they are from one tab, world or achievement to the next (all but a few long ones). */
+.press-page:not([data-press-sheet]) .task-board-rest {
+    min-height: 325px;
 }
 
 /* Done, or done at once: no number, and one button where it stood. */
