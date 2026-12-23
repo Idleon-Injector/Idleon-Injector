@@ -23,6 +23,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import {
     CHARACTER_CHANGED,
     adjustFormattedIntInput,
+    buildNodes,
     joinClasses,
     oneAtATime,
     resolveNumberInput,
@@ -612,13 +613,15 @@ const createHolder = ({ kind, inTurn }) => {
         }
         const adds = !was && !item && state === "open";
         card.replaceChildren(
-            was
-                ? RemovedView(slot, was)
-                : state !== "open"
-                  ? StillView(slot, item, state)
-                  : item
-                    ? ItemView(slot, item)
-                    : AddView(slot)
+            ...buildNodes(() =>
+                was
+                    ? RemovedView(slot, was)
+                    : state !== "open"
+                      ? StillView(slot, item, state)
+                      : item
+                        ? ItemView(slot, item)
+                        : AddView(slot)
+            )
         );
         card.dataset.changeLabel = itemOf(was?.item ?? item).name;
         card.classList.toggle("is-list", adds);

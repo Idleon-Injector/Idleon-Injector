@@ -46,6 +46,24 @@ test("a row kept from an earlier build goes on following, whatever happened to t
     assert.equal(kept.className ?? kept.attributes.class, "level-2");
 });
 
+test("a box that every build returns again doesn't keep the rows built beside it", async () => {
+    const level = van.state(1);
+    const list = div();
+    const reconcile = createStaticRowReconciler(list);
+    const box = div();
+    let drawn = 0;
+    for (let i = 0; i < 5; i++) {
+        const old = list.childNodes.filter((node) => node !== box);
+        reconcile(String(i), () => [div({ class: () => (drawn++, `level-${level.val}`) }), box]);
+        // The first build made the box, so its row goes on as long as the box; no later one does.
+        for (const node of old) node.isConnected = false;
+    }
+    drawn = 0;
+    level.val = 2;
+    await settle();
+    assert.equal(drawn, 2);
+});
+
 test("a state the build reads itself never builds the rows again, and a build that fails says why", async () => {
     const level = van.state(1);
     const list = div();

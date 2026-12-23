@@ -12,7 +12,12 @@ import { tabRequest } from "../../../menu/pageRegistry.js";
 import { executeCheatAction, fetchMobFrames, mobPictureUrl, readComputed } from "../../../services/api.js";
 import { FRAME, HIGH, WIDE, mapMarks, paintMap, worldMap } from "../../../services/mapPictures.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { createStaticRowReconciler, joinClasses, oneAtATime } from "../../../components/views/account/accountShared.js";
+import {
+    buildNodes,
+    createStaticRowReconciler,
+    joinClasses,
+    oneAtATime,
+} from "../../../components/views/account/accountShared.js";
 import { UNDO_MS, saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { PLACE_NAMES } from "../../../components/views/account/placeNames.js";
 import { SlidingTabs } from "../../../components/views/account/tabShared.js";
@@ -418,7 +423,7 @@ const MapTab = () => {
         close();
         picked.val = id;
         near.val = null;
-        card = Card(id);
+        [card] = buildNodes(() => Card(id));
         frame.append(card);
         // Its words are in once VanJS has shown them.
         setTimeout(() => {
