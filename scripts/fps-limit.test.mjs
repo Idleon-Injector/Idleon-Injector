@@ -66,7 +66,7 @@ beforeEach(() => {
     fail = null;
     cheatConfig.fpsLimit = true;
     cheatConfig.restMinimized = true;
-    window.outerHeight = 720;
+    Object.assign(window, { outerHeight: 720, innerHeight: 572 });
 });
 
 test("its hooks install", () => {
@@ -187,5 +187,15 @@ test("minimized with resting off in config, and a page that doesn't know its win
     for (const height of [0, undefined, 60, 300]) {
         window.outerHeight = height;
         assert.equal(run(60, 1).drawn, 60, `height ${height}`);
+    }
+});
+
+test("a visible window dragged to a thin strip is drawn as always", () => {
+    for (const [outerHeight, innerHeight] of [
+        [59, 59], // the Steam window has no title bar
+        [59, 28],
+    ]) {
+        Object.assign(window, { outerHeight, innerHeight });
+        assert.equal(run(60, 1).drawn, 60, `${outerHeight} outside, ${innerHeight} inside`);
     }
 });

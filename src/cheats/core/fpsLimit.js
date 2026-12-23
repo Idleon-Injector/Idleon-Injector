@@ -29,9 +29,10 @@ function draws(now) {
     return true;
 }
 
-// Windows leaves a minimized window only the height of its title bar. The page's own size doesn't change, and it isn't
-// told in any other way, because the game asks the browser to keep going in the background.
-const minimized = () => window.outerHeight > 0 && window.outerHeight < 60;
+// Windows leaves a minimized window only the height of its title bar, while the page in it keeps its size; a visible one
+// is never smaller than its page. The page isn't told in any other way, because the game asks the browser to keep going
+// in the background.
+const minimized = () => window.outerHeight > 0 && window.outerHeight < 60 && window.innerHeight > window.outerHeight;
 
 let skipping = false;
 let kept = null; // the stage and its renderer, set aside for a refresh that doesn't draw
