@@ -264,8 +264,14 @@ const askGame = ({ pictures }) => {
         globalThis.document.createElement = (name) => {
             const node = realCreate(name);
             if (name !== "canvas") return node;
+            // Which hat stands where on it, by its left edge: a strip is painted on one sheet, then cut up (paintUrls).
+            const hats = {};
             node.getContext = () => ({
-                drawImage: (source, sx) => (node.hat = source.hat ?? hatStrips.get(source.src)[sx / 100]),
+                drawImage: (source, x, ...rest) => {
+                    node.hat = source.hat ?? hatStrips.get(source.src)[x / 100];
+                    hats[rest.length === 3 ? x : 0] = node.hat;
+                },
+                putImageData: (pixels, x) => (node.hat = pixels.hats[-x]),
                 // The tall hat fills its picture; the others fill the middle 10x6 of theirs.
                 getImageData: (x, y, w, h) => {
                     const data = new Uint8ClampedArray(w * h * 4);
@@ -273,7 +279,7 @@ const askGame = ({ pictures }) => {
                     for (let py = 0; py < h; py++)
                         for (let px = 0; px < w; px++)
                             if (full || (px >= 5 && px < 15 && py >= 2 && py < 8)) data[(py * w + px) * 4 + 3] = 255;
-                    return { data };
+                    return { data, hats };
                 },
                 clearRect: () => {},
             });
