@@ -217,6 +217,11 @@
 .viewport .sushi-resource .number-input-wrapper {
     width: 8rem;
 }
+@media (hover: none) {
+    .viewport .sushi-resource .number-input-wrapper:not(:focus-within) {
+        background: transparent;
+    }
+}
 .viewport .sushi-resource .number-input-wrapper input {
     padding: 0;
     font-size: 0.9375rem;

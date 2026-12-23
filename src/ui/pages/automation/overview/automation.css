@@ -71,10 +71,10 @@
     padding-left: 6px;
 }
 
-/* "No limit" is the absence of a number: as quiet as a field's cap, not a value. */
+/* "No limit" is the absence of a number: a step smaller than one, but never muted, because it can be changed. */
 .viewport .automation-rows .number-input-wrapper input::placeholder {
     font-size: 0.875rem;
-    color: var(--c-text-faint);
+    color: var(--c-text-body);
     opacity: 1;
 }
 

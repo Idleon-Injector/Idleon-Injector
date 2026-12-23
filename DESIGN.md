@@ -20,7 +20,8 @@ when the pointer or the keyboard is on its row.
 - **Quiet until touched.** At rest a row is its name and its value. Max, Reset, − and + come up on hover or keyboard focus
   in room that is always kept, so nothing moves. The row under the pointer gets a faint fill.
 - **On a touch screen** there is no hover: a tap on the number gives its field a − and +, and the other buttons wait
-  behind the row's "…" (`RowMore`), on a second line. While the field is open its + stands over the "…".
+  behind the row's "…" (`RowMore`), on a second line. While the field is open its + stands over the "…". A row of
+  a list with no other buttons has no "…".
 - **Tabs are words.** The open one is white, the others muted; on a page wider than its tabs they scroll sideways and fade
   out at the end.
 - **The game's pictures are the signs.** A world is its own portal, Account the white figure, Classes the blue talent
@@ -365,8 +366,9 @@ switches, picking the first option each time.
   Unlocked / Locked, On / Off. It saves on flip; the row shows saving and the ✓ like any save, with no Undo (flipping
   again undoes it), and the switch goes back if the game refuses. The words keep one width, so the switches in a list
   line up. A switch is reachable and flips from the keyboard; it has no glow.
-- **On a touch screen and up to 600 px** a value row shows its name, its field and "…", which opens − and + and the row's
-  buttons on a second line (`has-more`, `RowMore`). What is on stands on that line all the time.
+- **On a touch screen and up to 600 px** a value row shows its name, its number and "…", which opens the row's buttons on
+  a second line (`has-more`, `RowMore`); the number's own tap gives it its − and +. What is on stands on that line all the
+  time.
 - **A search with no results** shows the shared empty state (`EmptyState`), and a save's error shows next to its field.
 
 Not switches, on purpose: picks with a limit or an order (the 2× doublers, Organic labels, palette stars, the cape
@@ -450,7 +452,9 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **A column's digits end on one straight line, and its name ends over them** (Lumi, 2026-12-23; before, they stood in
   the middle). A max beside a number ("5 / 6") has room of its own after that line, as wide as the longest max on the
   open tab (`--cap-room`, counted by `NumberInput`), so neither "/ 6" nor "/ 1,000,000" pushes the digits off it. Over
-  its max a number has the warning colour. A read-only number ends on the same line. A name column (Statue, Kitchen), a
+  its max a number has the warning colour. A long number in a table is written smaller, down to 11px, without its −, and
+  runs out to the left, never over the line. A table folded two to a line (a phone) has one line for each of the two.
+  A read-only number ends on the same line. A name column (Statue, Kitchen), a
   pick (Tier) and a switch column (Save for it, On) keep their name and words at the left, 12px in. Flair stays left
   too, because its head also holds the unlock switch. Each column says its kind in the code (`columnKind`: a
   `ValueTableHead` column as a string is a field, `{ label, column: "number" | "steps" | "switch" }` otherwise, or a

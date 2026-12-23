@@ -9,7 +9,7 @@ const { router } = await createFakeApi();
 await loadUi(router);
 
 const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
-const { NumberInput } = await importRepo("src/ui/components/NumberInput.js");
+const { NumberInput, CappedValue } = await importRepo("src/ui/components/NumberInput.js");
 
 // VanJS draws a changed state in a microtask; this waits for it.
 const drawn = () => new Promise((resolve) => setImmediate(resolve));
@@ -63,4 +63,10 @@ test("both kinds of field say how long their text is, so a narrow one keeps − 
             assert.equal(signs(field), says, `${shown}, ${more.formatter ? "formatted" : "plain"}`);
         }
     }
+});
+
+test("a read-only number says when it has no cap, so its cap's room stays free", () => {
+    const classes = (cap) => String(CappedValue({ value: 5, cap }).attributes.class);
+    assert.ok(classes(null).includes("capped-value--no-cap"));
+    assert.ok(!classes(10).includes("capped-value--no-cap"));
 });

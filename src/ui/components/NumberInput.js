@@ -38,7 +38,11 @@ const overCap = (value, cap) => {
 const capsChanged = new Set();
 const countCaps = () => {
     const lists = new Set(
-        [...capsChanged].map((node) => node.closest(".account-page-pane, .tabbed-list__body")).filter(Boolean)
+        [...capsChanged]
+            .map(
+                (node) => node.closest(".tabbed-list__body > .account-page-pane") ?? node.closest(".tabbed-list__body")
+            )
+            .filter(Boolean)
     );
     capsChanged.clear();
     for (const list of lists) {
@@ -104,7 +108,12 @@ export const CappedValue = ({ value, cap, formatter = null }) => {
     const over = () => overCap(current(), cap);
     return span(
         {
-            class: () => (over() ? "capped-value capped-value--over-max" : "capped-value"),
+            class: () =>
+                over()
+                    ? "capped-value capped-value--over-max"
+                    : text()
+                      ? "capped-value"
+                      : "capped-value capped-value--no-cap",
             title: () => (over() ? "over max" : ""),
         },
         span(shown),

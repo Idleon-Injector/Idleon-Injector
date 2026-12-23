@@ -172,40 +172,58 @@ input[type="number"] {
  * on for a table's columns). The columns' names stand over the digits by the same room.
  */
 .tabbed-list__body,
-.tabbed-list__body .account-page-pane {
-    --cap-room: calc(var(--cap-0, 0) * 0.53rem);
+.tabbed-list__body > .account-page-pane {
+    --cap-room: calc(var(--cap-0, 0) * 0.47rem);
 }
 .value-cells > :nth-child(1),
 .statue-cells > :nth-child(1) {
-    --cap-room: calc(var(--cap-1, 0) * 0.53rem);
+    --cap-room: calc(var(--cap-1, 0) * 0.47rem);
 }
 .value-cells > :nth-child(2),
 .statue-cells > :nth-child(2) {
-    --cap-room: calc(var(--cap-2, 0) * 0.53rem);
+    --cap-room: calc(var(--cap-2, 0) * 0.47rem);
 }
 .value-cells > :nth-child(3) {
-    --cap-room: calc(var(--cap-3, 0) * 0.53rem);
+    --cap-room: calc(var(--cap-3, 0) * 0.47rem);
 }
 .value-cells > :nth-child(4) {
-    --cap-room: calc(var(--cap-4, 0) * 0.53rem);
+    --cap-room: calc(var(--cap-4, 0) * 0.47rem);
 }
 .value-cells > :nth-child(5) {
-    --cap-room: calc(var(--cap-5, 0) * 0.53rem);
+    --cap-room: calc(var(--cap-5, 0) * 0.47rem);
 }
 .value-cells > :nth-child(6) {
-    --cap-room: calc(var(--cap-6, 0) * 0.53rem);
+    --cap-room: calc(var(--cap-6, 0) * 0.47rem);
+}
+/* Folded two to a line, a row's columns stand under each other: one line for all of them. */
+@media (max-width: 1023px) {
+    .value-cells.value-cells > *,
+    .statue-cells.statue-cells > * {
+        --cap-room: calc(
+            max(var(--cap-1, 0), var(--cap-2, 0), var(--cap-3, 0), var(--cap-4, 0), var(--cap-5, 0), var(--cap-6, 0)) *
+                0.47rem
+        );
+    }
+}
+@media (max-width: 1279px) {
+    .value-table--wide .value-cells.value-cells > * {
+        --cap-room: calc(
+            max(var(--cap-1, 0), var(--cap-2, 0), var(--cap-3, 0), var(--cap-4, 0), var(--cap-5, 0), var(--cap-6, 0)) *
+                0.47rem
+        );
+    }
 }
 .tabbed-list__body .account-row,
 .value-cells > *,
 .statue-cells > * {
     --after: calc(32px + var(--cap-room));
 }
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input-wrapper {
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .number-input-wrapper {
     isolation: isolate;
     justify-content: flex-end;
     background: transparent;
 }
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input-wrapper > input {
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .number-input-wrapper > input {
     position: relative;
     z-index: 1;
     flex: 0 1 auto;
@@ -215,36 +233,65 @@ input[type="number"] {
     font-weight: 500;
     text-align: right;
 }
+/* A long number in a table's column shows whole (tabbed-list.css). */
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .value-cells
+    .number-input-wrapper[data-signs="most"]
+    > input,
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .statue-cells
+    .number-input-wrapper[data-signs="most"]
+    > input {
+    flex-shrink: 0;
+}
+/* A field for words has no − and +. */
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-wrapper
+    > input:only-child {
+    margin-right: calc(30px + var(--cap-room));
+}
 /* "No limit": the words of an empty field, in full. */
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input-wrapper > input:placeholder-shown {
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-wrapper
+    > input:placeholder-shown {
     width: 5.5rem;
 }
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input__cap {
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .number-input__cap {
     position: relative;
     z-index: 1;
     box-sizing: border-box;
     min-width: var(--cap-room);
     margin-right: 0;
+    text-align: left;
 }
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input-btn {
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .number-input-btn {
     z-index: 1;
     transition: opacity 150ms var(--ease-soft);
 }
 .tabbed-list__body
-    .account-row:not(.strength__row):not(.settings-row)
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
     .number-input-wrapper:not(.number-input-wrapper--capped)
     > .number-input-btn:last-child:not(:first-child) {
     margin-left: calc(3px + var(--cap-room));
 }
 /* The field's ground comes and goes with the −, from its edge to the field's end. */
-.viewport .tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input-btn:first-child {
+.viewport
+    .tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-btn:first-child {
     position: relative;
     z-index: auto;
     align-self: stretch;
     height: auto;
     overflow: visible;
 }
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input-btn:first-child::before {
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-btn:first-child::before {
     content: "";
     position: absolute;
     top: 0;
@@ -256,31 +303,55 @@ input[type="number"] {
     background: var(--c-here);
     pointer-events: none;
 }
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input-btn:first-child svg {
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-btn:first-child
+    svg {
     position: relative;
 }
 /* A number that can't be changed. */
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .capped-value {
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .capped-value {
     font-weight: 450;
     color: var(--c-text-muted);
 }
-.tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .capped-value .number-input__cap {
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .capped-value
+    .number-input__cap {
     min-width: var(--cap-room);
 }
-.field-columns .tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .capped-value {
+/* Without a cap its room stays, so the digits keep their line. */
+.tabbed-list__body .capped-value--no-cap > span:first-child {
+    margin-right: var(--cap-room);
+}
+.field-columns .tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .capped-value {
     box-sizing: border-box;
     padding-right: 32px;
 }
 /* Under a finger nothing is pointed at: the tapped number alone gets its field. */
 @media (hover: none) {
+    .number-fits.account-row .number-input-wrapper:not(:focus-within),
+    .number-fits .account-row .number-input-wrapper:not(:focus-within) {
+        background: transparent;
+    }
     .tabbed-list__body
-        .account-row:not(.strength__row):not(.settings-row)
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
         .number-input-wrapper:not(:focus-within)
         > .number-input-btn {
         opacity: 0;
         pointer-events: none;
     }
-    .tabbed-list__body .account-row:not(.strength__row):not(.settings-row) .number-input-wrapper > input {
+    .tabbed-list__body
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+        .number-input-wrapper
+        > input {
         min-width: 48px;
+    }
+    /* A tap on the cap counts as one on the number, so with a cap a narrow column keeps its − inside. */
+    .tabbed-list__body
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+        .number-input-wrapper--capped.number-input-wrapper--capped
+        > input {
+        min-width: 30px;
     }
 }

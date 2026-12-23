@@ -528,25 +528,49 @@
     }
     .has-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         flex: none;
-        width: auto;
-        min-width: 5.5rem;
+        width: 5.5rem;
         min-height: 44px;
     }
-    /* Tapped, the number has its field: the − in the room kept before it, the + over the row's button. */
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper {
+    .has-more > .account-row__controls > .number-input-wrapper--capped.number-input-wrapper {
+        width: auto;
+        min-width: 5.5rem;
+        padding: 0 10px;
+    }
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn {
+        display: none;
+    }
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper.number-input-wrapper {
+        width: auto;
+        min-width: 5rem;
+        padding: 0;
+    }
+    /* Tapped, the number has its field: the − in the gap after the name, the + over the row's button. */
+    .viewport .tabbed-list__body .has-more:not(.number-fits) > .account-row__controls > .number-input-wrapper {
         overflow: visible;
     }
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > input {
+    .viewport .tabbed-list__body .has-more:not(.number-fits) > .account-row__controls > .number-input-wrapper > input {
         flex: 1 0 auto;
-        padding-left: 34px;
+        width: calc(max(var(--chars, 1), 2) * 1ch + 20px);
+        padding-left: 16px;
     }
-    .has-more:not(.is-more)
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
         > .account-row__controls
         > .number-input-wrapper:not(.number-input-wrapper--capped)
         > input {
         margin-right: var(--cap-room);
     }
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn {
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper
+        > .number-input-btn {
         display: none;
         position: absolute;
         top: 0;
@@ -555,37 +579,66 @@
         height: auto;
         margin: 0;
     }
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper:focus-within > .number-input-btn {
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper:focus-within
+        > .number-input-btn {
         display: inline-flex;
     }
-    .viewport .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn:first-child {
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper
+        > .number-input-btn:first-child {
         position: absolute;
-        left: -5px;
+        left: -10px;
         z-index: 2;
     }
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn:first-child::before {
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper
+        > .number-input-btn:first-child::before {
         content: none;
     }
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn:last-child {
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper
+        > .number-input-btn:last-child {
         right: -41px;
         width: 34px;
     }
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper:focus-within::before {
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper:focus-within::before {
         content: "";
         position: absolute;
         top: 0;
         right: -42px;
         bottom: 0;
-        left: -8px;
+        left: -9px;
         z-index: -1;
         border-radius: 11px;
         background: var(--c-here);
     }
-    .has-more:not(.is-more) > .account-row__controls:focus-within + .row-more.btn-quiet {
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls:focus-within
+        + .row-more.btn-quiet {
         visibility: hidden;
     }
     .has-more.is-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         width: 9.5rem;
+        padding: 0;
     }
     /* What the row opens (a list to pick from) goes under the whole row, never into its line. */
     .has-more > .row-detail {
@@ -598,6 +651,10 @@
         height: 44px;
         margin-right: -6px;
         color: var(--c-text-muted);
+    }
+    /* Nothing waits behind it: the number's own tap gives it its − and +. Its room stays, for the +. */
+    .tabbed-list__body .has-more--field:not(.number-fits) > .row-more.btn-quiet {
+        visibility: hidden;
     }
     .has-more > .account-row__controls--locked + .row-more.btn-quiet,
     .has-more > .account-row__controls--said + .row-more.btn-quiet {
@@ -732,6 +789,24 @@
     padding-left: 0;
     text-align: right;
 }
+/* A name or a read-only number too long for its column runs out to the left, and a number's cap stands in the room after
+   its digits. */
+.value-head__label.column--field,
+.value-head__label.column--number,
+.column--number > .automation-value {
+    display: flex;
+    justify-content: flex-end;
+}
+.column--number > .automation-value > .capped-value {
+    flex: none;
+    margin-right: calc(-1 * var(--cap-room));
+}
+/* On the second place of a folded line a name has room before it. */
+@media (max-width: 1023px) {
+    .value-head .value-head__label:nth-child(even) {
+        white-space: nowrap;
+    }
+}
 /* A pick in a table column (ValueTableRow's `steps`): its words start where the column's name starts. */
 .value-cell--steps {
     display: flex;
@@ -753,7 +828,8 @@
     min-width: 0;
     max-width: none;
 }
-/* The column keeps its width: a number of more than eight signs takes the room of its − and + and is written smaller, down to 11px. */
+/* The column keeps its width: a number of more than eight signs has no −, is written smaller, down to 11px, and may start
+   before its column, in the room after the digits before it. */
 .viewport .value-cells .number-input-wrapper input,
 .viewport .statue-cells .number-input-wrapper input {
     min-width: 0;
@@ -762,16 +838,32 @@
         min(var(--cell-text, var(--size-value)), calc((9.2rem - var(--cap-room) * 1.6) / var(--chars, 1)))
     );
 }
+.viewport .value-cells .number-input-wrapper[data-signs="most"],
+.viewport .statue-cells .number-input-wrapper[data-signs="most"] {
+    overflow: visible;
+}
 .viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child,
 .viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child {
-    width: 0;
-    margin: 0 0 0 3px;
-    padding: 0;
-    pointer-events: none;
-}
-.value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn:first-child svg,
-.statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn:first-child svg {
     display: none;
+}
+.value-cells .number-input-wrapper[data-signs="most"]::before,
+.statue-cells .number-input-wrapper[data-signs="most"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: -14px;
+    z-index: -1;
+    border-radius: 11px;
+    background: var(--c-here);
+    opacity: 0;
+}
+.value-row:hover .number-input-wrapper[data-signs="most"]::before,
+.statue-row:hover .number-input-wrapper[data-signs="most"]::before,
+.value-row:focus-within .number-input-wrapper[data-signs="most"]::before,
+.statue-row:focus-within .number-input-wrapper[data-signs="most"]::before {
+    opacity: 1;
 }
 .value-head__label {
     font-size: 0.8125rem;

@@ -102,7 +102,7 @@ export function collectLayout(doc) {
                         ? [...cellsNode.children].filter(shows).map((cell) => {
                               const wrapper = is(cell, "number-input-wrapper")
                                   ? cell
-                                  : first(cell, "number-input-wrapper");
+                                  : (first(cell, "number-input-wrapper") ?? first(cell, "capped-value"));
                               return { ...box(cell), field: wrapper ? field(wrapper) : null };
                           })
                         : [],
