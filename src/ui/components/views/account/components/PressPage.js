@@ -176,7 +176,7 @@ export const usePress = ({ want = () => {} } = {}) => {
  * @param {() => string} opts.art
  * @param {() => string} [opts.failed] what is wrong with it in two or three words ("Not saved"), "" for nothing: said in
  *   the note's place, so a save that failed after another thing was pressed isn't lost. The page takes it back once the
- *   tools for everything saved it, or a Refresh read it
+ *   tools for everything saved it, or on the player's own Refresh (not on every read: an undo reads too)
  * @param {() => boolean} [opts.bare] whether there is nothing on it (no attire): its picture stands back
  */
 export const PressTile = ({

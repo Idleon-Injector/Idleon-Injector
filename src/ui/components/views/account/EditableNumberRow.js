@@ -140,7 +140,8 @@ export const EditableNumberRow = ({
         });
     }
     if (failure) {
-        van.derive(() => (failure.val = status.val === "error" ? reason.val : ""));
+        // A refused undo isn't one: the value was saved, and the row says why it stays.
+        van.derive(() => (failure.val = status.val === "error" && !undo.refused.val ? reason.val : ""));
         // The page took it back (All to saved it, a Refresh read it): the row lets go of it too.
         van.derive(() => failure.val === "" && status.rawVal === "error" && cancel());
     }
