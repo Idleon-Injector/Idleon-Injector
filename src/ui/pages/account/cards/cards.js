@@ -19,7 +19,6 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import {
     adjustFormattedIntInput,
     cleanName,
-    createStaticRowReconciler,
     getOrCreateState,
     largeFormatter,
     largeParser,
@@ -34,6 +33,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { rowsInSlices } from "../../../components/views/account/rowSlices.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 
 const { div, span, img } = van.tags;
@@ -263,10 +263,12 @@ const CardsTab = () => {
     const parts = van.state([]);
     // Whether the game hands card pictures over; without them (no game yet, an image it won't share) rows show no box.
     const pictures = van.state(false);
+    const openRegion = van.state(CARD_REGIONS[0].key);
+    const rowsOf = rowsInSlices(openRegion);
     // A pane per part, kept: its rows keep their saves and Undo across a refresh.
     const panes = [...CARD_REGIONS, OTHER].map(({ key }) => {
         const node = div({ class: "account-page-pane" });
-        return { key, node, reconcile: createStaticRowReconciler(node), cards: [] };
+        return { key, node, reconcile: rowsOf(key, node), cards: [] };
     });
     const paneOf = (key) => panes.find((pane) => pane.key === key);
 
@@ -291,11 +293,12 @@ const CardsTab = () => {
                     part.cards.map((card) => [card.monsterId, card.name, card.baseRequirement, card.picture])
                 );
                 pane.reconcile(signature, () => {
-                    pane.cards = part.cards.map((card) => ({
-                        card,
-                        row: CardRow({ card, valueState: getOrCreateState(amountStates, card.monsterId), pictures }),
-                    }));
-                    return pane.cards.map(({ row }) => row);
+                    pane.cards = part.cards.map((card) => ({ card, row: null }));
+                    return pane.cards.map((entry) => () => {
+                        const { card } = entry;
+                        const valueState = getOrCreateState(amountStates, card.monsterId);
+                        return (entry.row = CardRow({ card, valueState, pictures }));
+                    });
                 });
             }
             parts.val = read;
@@ -325,6 +328,7 @@ const CardsTab = () => {
                 name: "Card regions",
                 pick: "Region",
                 page: "account.cards",
+                activeId: openRegion,
                 busy: () => bulk.status.val === "loading",
                 setAll: { word: cardWord, placeholder: "Amount" },
                 tabs: [

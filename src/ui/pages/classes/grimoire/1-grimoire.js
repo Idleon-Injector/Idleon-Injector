@@ -27,11 +27,13 @@ const forgetTotal = () => deleteGga("DNSM.h.GrimoireTotLV");
 
 // ---- Upgrades ----------------------------------------------------------------------------------------------------
 
-const UpgradesTab = ({ pending, reload, bulk, pictures }) =>
+const UpgradesTab = ({ pending, reload, bulk, pictures, rowsOf, share }) =>
     UpgradesPart({
         levelsPath: "Grimoire",
         definitions: "GrimoireUpg",
         pictures: pictures({ kind: "grimoire" }),
+        rowsOf,
+        share,
         words: ["upgrade", "upgrades"],
         afterSave: forgetTotal,
         afterBulk: forgetTotal,

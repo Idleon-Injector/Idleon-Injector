@@ -42,11 +42,13 @@ const { div, span } = van.tags;
 
 // ---- Upgrades ----------------------------------------------------------------------------------------------------
 
-const UpgradesTab = ({ pending, reload, bulk, pictures }) =>
+const UpgradesTab = ({ pending, reload, bulk, pictures, rowsOf, share }) =>
     UpgradesPart({
         levelsPath: "Arcane",
         definitions: "ArcaneUpg",
         pictures: pictures({ kind: "tesseract" }),
+        rowsOf,
+        share,
         words: ["upgrade", "upgrades"],
         pending,
         reload,

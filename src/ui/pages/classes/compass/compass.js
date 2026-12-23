@@ -60,13 +60,15 @@ const PATHS = [
 
 const pathTab = (path, p) => ({
     ...path,
-    part: ({ pending, reload, bulk, pictures }) =>
+    part: ({ pending, reload, bulk, pictures, rowsOf, share }) =>
         UpgradesPart({
             levelsPath: "Compass[0]",
             definitions: "CompassUpg",
             only: (def) => Number(def[10]) === p,
             pictures: pictures({ kind: "compass" }),
             pictureNames: readCompassPictures,
+            rowsOf,
+            share,
             words: path.words ?? [`${path.label} upgrade`, `${path.label} upgrades`],
             pending,
             reload,

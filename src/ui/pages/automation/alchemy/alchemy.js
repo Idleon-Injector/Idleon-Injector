@@ -18,11 +18,7 @@ import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
-import {
-    cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
-} from "../../../components/views/account/accountShared.js";
+import { cleanName, getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
     AutomationPage,
     AutomationStats,
@@ -35,6 +31,7 @@ import {
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { rowsInSlices } from "../../../components/views/account/rowSlices.js";
 
 const { div, span } = van.tags;
 
@@ -77,7 +74,9 @@ const BubblesAutomationPage = () => {
     const bubbles = new Map(); // "cauldron:bubble" -> state of what the game read
     const particles = van.state(null);
     const panes = CAULDRONS.map(() => div());
-    const reconcilers = panes.map((pane) => createStaticRowReconciler(pane));
+    const activeId = van.state(CAULDRONS[0].id);
+    const rowsOf = rowsInSlices(activeId);
+    const reconcilers = panes.map((pane, i) => rowsOf(CAULDRONS[i].id, pane));
 
     const BubbleRow = ({ id, name }) => {
         const item = picks.get(id);
@@ -127,7 +126,11 @@ const BubblesAutomationPage = () => {
             for (const bubble of all) setIfChanged(getOrCreateState(bubbles, bubble.id, {}), bubble);
             data.cauldrons.forEach(({ bubbles: list }, i) =>
                 reconcilers[i](list.map(({ id }) => id).join("|"), () =>
-                    list.map(({ id, name }) => BubbleRow({ id, name: cleanName(name) }))
+                    list.map(
+                        ({ id, name }) =>
+                            () =>
+                                BubbleRow({ id, name: cleanName(name) })
+                    )
                 )
             );
             setIfChanged(
@@ -207,6 +210,7 @@ const BubblesAutomationPage = () => {
                 ],
             }),
         ],
+        activeId,
         tabs: CAULDRONS.map(({ id, label }, i) => ({
             id,
             label,

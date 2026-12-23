@@ -37,6 +37,7 @@ import {
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
+import { rowsInSlices } from "../../../components/views/account/rowSlices.js";
 import { readCompassPictures } from "../../../components/views/account/masterclassParts.js";
 
 const { div, span } = van.tags;
@@ -97,6 +98,7 @@ const STATUE_COLUMNS = automationColumns({ values: ["Level", "Odds"], stopAt: "S
 const MasterclassesPage = () => {
     const activeTab = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeTab);
+    const rowsOf = rowsInSlices(activeTab);
     // Each tab shows its own automation's switch, made once the first read found it.
     const switchNodes = TABS.map(() => div());
     const tab = useAutomationTab({
@@ -128,7 +130,7 @@ const MasterclassesPage = () => {
         if (seen.has(id)) void inTurn(() => tab.afterSave());
     });
     const parts = TABS.map((spec, i) =>
-        MasterclassPart({ spec, tab, entry: tab.entries[i], switchNode: switchNodes[i], picturesOf })
+        MasterclassPart({ spec, tab, entry: tab.entries[i], switchNode: switchNodes[i], picturesOf, rowsOf })
     );
     const busy = () => tab.loading.val || parts.some((part) => part.bulk.busy());
     const open = () => parts[TABS.findIndex(({ id }) => id === activeTab.val)];
@@ -160,7 +162,7 @@ const MasterclassesPage = () => {
  * One masterclass's tab: its automation's switch, a line per currency it buys with, the saving %, then its upgrades
  * (and on the Royal Armory, its statues). `sync(saved)` takes what the config holds, `show(data)` a read of the game.
  */
-const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf }) => {
+const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf, rowsOf }) => {
     const pictures = picturesOf(spec.id, { kind: spec.id });
     let pictureOf = String;
     const upgrades = new Map(); // id -> state of the upgrade as the game last read it
@@ -168,7 +170,7 @@ const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf }) => {
     const ids = van.state([]);
     const currencies = van.state([]); // [{ name, owned, goal }]
     const listNode = div();
-    const reconcile = createStaticRowReconciler(listNode);
+    const reconcile = rowsOf(spec.id, listNode);
     const currencyNode = div();
     const reconcileCurrencies = createStaticRowReconciler(currencyNode);
 
@@ -300,7 +302,13 @@ const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf }) => {
             reconcileCurrencies(data.currencies.map(({ name }) => name).join("|"), () =>
                 data.currencies.map(({ name }) => CurrencyRow(name))
             );
-            reconcile(data.upgrades.map(({ id }) => id).join("|"), () => data.upgrades.map(({ id }) => UpgradeRow(id)));
+            reconcile(data.upgrades.map(({ id }) => id).join("|"), () =>
+                data.upgrades.map(
+                    ({ id }) =>
+                        () =>
+                            UpgradeRow(id)
+                )
+            );
             setIfChanged(
                 ids,
                 data.upgrades.map(({ id }) => String(id))
