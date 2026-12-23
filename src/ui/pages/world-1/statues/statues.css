@@ -37,10 +37,6 @@
     width: 100%;
     min-width: 0;
 }
-.viewport .statue-cells .number-input-wrapper input {
-    min-width: 0;
-}
-
 .statue-head .statue-cells > .statue-head__label:not(.column--field) {
     padding-left: 12px;
 }
@@ -48,7 +44,7 @@
 /* Deposited is progress toward the next level, so it reads a step quieter than the level: one main number a row. */
 .viewport .statue-cell--quiet .number-input-wrapper input,
 .viewport .tabbed-list__body .account-row .account-row__controls .statue-cell--quiet .number-input-wrapper input {
-    font-size: 0.9375rem;
+    --cell-text: 0.9375rem;
     color: var(--c-text-muted);
 }
 

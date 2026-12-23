@@ -62,6 +62,7 @@ export function collectLayout(doc) {
                     head: is(row, "account-row--head"),
                     // On a wide window a list's rows run in two columns (PageFrame.js), each its own list down.
                     column: row.dataset?.cell ?? "",
+                    at: box(row),
                     // The row's name and its state word: its own text, which nothing may lie over.
                     words: [...row.children]
                         .filter((c) => shows(c) && (is(c, "account-row__info") || is(c, "account-row__badge")))
@@ -122,7 +123,12 @@ const overlap = (a, b) =>
 function listBreaks(list, state) {
     const at = list.where ? `${list.where}: ` : "";
     const breaks = [];
-    const rows = list.rows.filter((row) => !row.head);
+    // Tiles (chips) stand side by side: each of their columns is a list down too.
+    const tiles = (row) =>
+        list.rows.some((r) => r !== row && r.at && r.at.top === row.at.top && r.at.left !== row.at.left);
+    const rows = list.rows
+        .filter((row) => !row.head)
+        .map((row) => (!row.column && row.at && tiles(row) ? { ...row, column: `x${row.at.left}` } : row));
     // Down a list, the same thing sits in the same place: `pick` gives a row's box for it, `edge` the side that counts.
     const lineUp = (what, pick, edges, column) => {
         const having = rows
@@ -130,9 +136,12 @@ function listBreaks(list, state) {
             .map((row) => ({ row, b: pick(row) }))
             .filter(({ b }) => b);
         if (having.length < 2) return;
+        const wide = usual(having.map(({ b }) => b.right - b.left));
         for (const edge of edges) {
             const want = usual(having.map(({ b }) => b[edge]));
-            const off = having.filter(({ b }) => Math.abs(b[edge] - want) > SLACK);
+            // A long number makes its field wider (number-input.css): it grows to the left, its end stays in line.
+            const grown = (b) => edge === "left" && b.left < want && b.right - b.left > wide + SLACK;
+            const off = having.filter(({ b }) => Math.abs(b[edge] - want) > SLACK && !grown(b));
             if (off.length)
                 breaks.push(
                     `${at}${what} don't line up: "${off[0].row.name}" ${edge === "left" ? "starts" : "ends"} at ${off[0].b[edge]}px, ` +
@@ -180,15 +189,16 @@ function listBreaks(list, state) {
 
 /**
  * What breaks the layout rules, in plain words. `quiet` is the page at rest; `shown` the same page with every row's
- * controls showing (touch, or the row under the pointer). Nothing may move between the two.
+ * controls showing (touch). `pointed` is a list again with the mouse on one of its rows (`{ list, now }`): nothing in it
+ * may move.
  */
-export function layoutBreaks(quiet, shown) {
+export function layoutBreaks(quiet, shown, pointed = []) {
     const breaks = [
         ...quiet.flatMap((list) => listBreaks(list, "at rest")),
         ...shown.flatMap((list) => listBreaks(list, "controls showing")),
     ];
-    quiet.forEach((list, l) => {
-        const other = shown[l];
+    pointed.forEach(({ list: l, now: other }) => {
+        const list = quiet[l];
         if (!other || other.rows.length !== list.rows.length) return;
         const at = list.where ? `${list.where}: ` : "";
         list.rows.forEach((row, r) => {

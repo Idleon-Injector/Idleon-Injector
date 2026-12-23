@@ -322,8 +322,14 @@ export const NumberInput = ({
         ...restInputProps,
     });
 
+    const chars = () => Math.max(String(value.val ?? "").length, 1);
     return div(
-        { class: capped.wrapperClass, style: () => `--chars: ${Math.max(String(value.val ?? "").length, 1)}` },
+        {
+            class: capped.wrapperClass,
+            style: () => `--chars: ${chars()}`,
+            // A field that can't grow gives a long number the room of − and + (number-input.css, tabbed-list.css).
+            "data-signs": () => (chars() > 8 ? "most" : chars() > 3 ? "many" : "few"),
+        },
         Step("Lower", onDecrement, restInputProps.disabled),
         inputEl,
         capped.node,

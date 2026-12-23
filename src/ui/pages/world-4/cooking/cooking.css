@@ -9,8 +9,9 @@
    the cheats, where the page is narrower, they give some of their width to the meals' pictures and names. */
 .meals-table {
     --meals-column: clamp(6.5rem, var(--page-measure) * 0.26 - 6.1rem, 9.5rem);
-    /* An amount runs to "1.00E30". */
-    --value-columns: var(--meals-column) max(var(--meals-column), 7.75rem) var(--meals-column) var(--meals-column);
+    /* An amount runs to "1.00E30", a ribbon to "25 / 25". */
+    --value-columns: var(--meals-column) max(var(--meals-column), 7.75rem) max(var(--meals-column), 7rem)
+        var(--meals-column);
 }
 .viewport .meals-table .value-cells {
     gap: 6px;

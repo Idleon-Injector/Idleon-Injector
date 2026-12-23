@@ -295,7 +295,7 @@
 }
 
 .cogs-add .pick-in-place {
-    flex: 1 0 100%;
+    flex: 1 0 calc(100% - 8px);
     margin: 0 4px 8px;
 }
 

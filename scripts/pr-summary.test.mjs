@@ -9,6 +9,7 @@ import {
     LIMITS,
     MARKER,
     hookChanges,
+    isSharedUi,
     layoutGate,
     layoutOf,
     pageIds,
@@ -132,6 +133,7 @@ test("the summary from a fixture diff", () => {
             { id: "w3.saltlick", on: "2", change: "new" },
         ],
         names: ["gga:GemsOwned", "method:_customBlock_Labb"],
+        shared: false,
     });
     const rules = { kind: "a page and game-side code mixed", problems: ["Split it."] };
     const body = renderComment({ data, rules, check: "success", runUrl: RUN.html_url, shotsUrl: "https://x/shots" });
@@ -350,4 +352,30 @@ test("the layout gate fails on a break, and when touched pages went unmeasured",
         message: "The touched pages' layout wasn't measured: the page shots didn't finish.",
     });
     assert.equal(layoutGate({ pages: ["w1.anvil"] }).pass, false);
+});
+
+test("a shared piece of the menu has every page's layout checked", () => {
+    for (const path of ["src/ui/components/NumberInput.js", "src/ui/styles/number-input.css"])
+        assert.equal(isSharedUi(path), true, path);
+    for (const path of [
+        "src/ui/pages/world-1/anvil/anvil.js",
+        "src/ui/vendor/van.js",
+        "src/cheats/core/hooks.js",
+        undefined,
+    ])
+        assert.equal(isSharedUi(path), false, path);
+    assert.equal(layoutGate({ pages: [], shared: true, layout: null }).pass, false);
+    assert.equal(layoutGate({ pages: [], shared: true, layout: [] }).pass, true);
+    const broken = layoutGate({
+        pages: [],
+        shared: true,
+        layout: ["1440/account/storage/items/chest: Remove lies over +"],
+    });
+    assert.match(broken.message, /^The pages break[^]+Remove lies over/);
+    const data = { pr: 41, headSha: SHA, pages: [], hooks: [], names: [], shared: true, layout: [] };
+    const rules = { kind: "internal", problems: [] };
+    assert.match(
+        renderComment({ data, rules, check: "success", runUrl: RUN.html_url, shotsUrl: null }),
+        /Layout of every page \(it changes a shared piece\): follows the page standards\./
+    );
 });

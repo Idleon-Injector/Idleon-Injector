@@ -5,8 +5,9 @@
  *       Stage 1 (the summary job in check.yml: the PR's code, a read-only token). Compares HEAD with its merge base
  *       with REF (default HEAD^1, which is master in a pull_request merge commit) and writes DIR/summary.json: the
  *       pages, hooks and game names the PR touches. --shots also screenshots the touched pages into DIR/shots and
- *       adds the layout rules they break (DESIGN.md's Page standards, page-shots/layout.mjs). PR_NUMBER and HEAD_SHA
- *       name the PR.
+ *       adds the layout rules they break (DESIGN.md's Page standards, page-shots/layout.mjs and boxes.mjs). A PR that
+ *       changes a shared piece of the menu has every page measured, since the break can be on any. PR_NUMBER and
+ *       HEAD_SHA name the PR.
  *   node scripts/pr-summary.mjs gate DIR
  *       Stage 1, after the artifacts are uploaded: fails when a touched page breaks a layout rule, naming each break.
  *   node scripts/pr-summary.mjs post DIR
@@ -15,7 +16,7 @@
  *       the artifact. Posts the comment, or updates the one it posted before.
  */
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -50,6 +51,9 @@ export function parseNameStatus(z) {
 
 // src/ui/pages/<world>/<page>/... -> "src/ui/pages/<world>/<page>".
 export const pageFolder = (p) => p?.match(/^(src\/ui\/pages\/[^/]+\/[^/]+)\//)?.[1] ?? null;
+
+// A shared piece of the menu: a component or a style no page owns.
+export const isSharedUi = (p) => /^src\/ui\/(?!pages\/|vendor\/|config\/|assets\/).+\.(js|css)$/.test(p ?? "");
 
 // The text of each define<Kind>( call, up to the next one. ponytail: an id that isn't a string literal isn't seen.
 const calls = (text, fn) => text.split(new RegExp(`\\b${fn}\\(`)).slice(1);
@@ -112,6 +116,7 @@ export function summaryData({ pr, headSha, files, head, base, pageTexts, namesHe
             pages: pages.slice(0, LIMITS.pages),
             hooks: hooks.slice(0, LIMITS.hooks),
             names: names.slice(0, LIMITS.names),
+            shared: files.some((f) => isSharedUi(f.path) || isSharedUi(f.previousPath)),
         },
     };
 }
@@ -162,6 +167,7 @@ export function validateSummary(text, run) {
         pages: [...d.pages],
         hooks: d.hooks.map(({ id, on, change }) => ({ id, on, change })),
         names: [...d.names],
+        shared: d.shared === true,
         layout: d.layout ? d.layout.map((b) => b.replace(/`/g, "'")) : null,
     };
 }
@@ -215,22 +221,24 @@ export function renderComment({ data, rules, check, runUrl, shotsUrl, release = 
         `- Hooks it adds, changes or removes: ${items(data.hooks, (h) => `\`${h.id}\`${h.on ? ` on \`${h.on}\`` : ""} (${h.change})`)}.`,
         `- Game names it newly uses: ${items(data.names)}.`,
     ];
-    if (data.pages.length) {
+    if (data.pages.length || data.shared) {
         const layout = data.layout;
+        const where = data.shared ? "every page (it changes a shared piece)" : "the touched pages";
         const count = `${layout?.length === LIMITS.layout ? "at least " : ""}${layout?.length}`;
-        if (!layout) lines.push("- Layout of the touched pages: not measured, see the run.");
-        else if (!layout.length) lines.push("- Layout of the touched pages: follows the page standards.");
+        if (!layout) lines.push(`- Layout of ${where}: not measured, see the run.`);
+        else if (!layout.length) lines.push(`- Layout of ${where}: follows the page standards.`);
         else
             lines.push(
-                `- Layout of the touched pages: ${count} break${layout.length === 1 ? "" : "s"} of the page standards:`,
+                `- Layout of ${where}: ${count} break${layout.length === 1 ? "" : "s"} of the page standards:`,
                 ...layout.map((b) => `  - \`${b}\``)
             );
+    }
+    if (data.pages.length)
         lines.push(
             shotsUrl
                 ? `- Screenshots of the touched pages: [page-shots](${shotsUrl}) (a zip; GitHub asks you to sign in).`
                 : "- Screenshots of the touched pages: none were made, see the run."
         );
-    }
     lines.push("", `For commit ${data.headSha.slice(0, 7)}, from [this run](${runUrl}).`);
     return lines.join("\n");
 }
@@ -266,22 +274,25 @@ export async function post({ dir, run, repo, github, core }) {
 }
 
 /**
- * Stage 1's verdict on the touched pages' layout (summary.json's pages and layout): it passes with no touched page or
- * a measure without breaks, and fails on a break or when touched pages went unmeasured (the shots didn't finish).
+ * Stage 1's verdict on the layout of the touched pages, or of every page when a shared piece changed (summary.json's
+ * pages, shared and layout): it passes with nothing touched or a measure without breaks, and fails on a break or when
+ * pages went unmeasured (the shots didn't finish).
  */
-export function layoutGate({ pages = [], layout = null }) {
-    if (!pages.length) return { pass: true, message: "No page touched, so no layout to check." };
-    if (!layout)
-        return { pass: false, message: "The touched pages' layout wasn't measured: the page shots didn't finish." };
+export function layoutGate({ pages = [], shared = false, layout = null }) {
+    if (!pages.length && !shared) return { pass: true, message: "No page touched, so no layout to check." };
+    const which = shared ? "The pages" : "The touched pages";
+    if (!layout) return { pass: false, message: `${which}' layout wasn't measured: the page shots didn't finish.` };
     if (layout.length)
         return {
             pass: false,
-            message: `The touched pages break the page standards' layout rules (DESIGN.md):\n${layout.join("\n")}`,
+            message: `${which} break the page standards' layout rules (DESIGN.md):\n${layout.join("\n")}`,
         };
-    return { pass: true, message: "The touched pages follow the layout rules." };
+    return { pass: true, message: `${which} follow the layout rules.` };
 }
 
-function collect({ base: baseRef, out, shots }) {
+const MEASURERS = 4;
+
+async function collect({ base: baseRef, out, shots }) {
     const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
     const base = git("merge-base", baseRef, "HEAD").trim();
     const files = parseNameStatus(git("diff", "--name-status", "-z", "-M", base, "HEAD"));
@@ -309,17 +320,26 @@ function collect({ base: baseRef, out, shots }) {
         });
         // The touched pages' shots, and the layout rules they break. A flagged run still leaves its report; one that
         // didn't finish leaves none, and the layout stays unmeasured (null).
-        data.layout = null;
-        if (shots && data.pages.length) {
-            const dir = path.join(out, "shots");
-            const shoot = path.join(root, "scripts/page-shots/shoot.mjs");
+        const shootInto = async (dir, ...options) => {
             const report = path.join(dir, "report.json");
             // An old report from an earlier run here would pass for this one if this one fails before writing its own.
             fs.rmSync(report, { force: true });
-            spawnSync(process.execPath, [shoot, `--pages=${data.pages.join(",")}`, `--out=${dir}`], {
-                stdio: "inherit",
+            const shoot = [path.join(root, "scripts/page-shots/shoot.mjs"), ...options, `--out=${dir}`];
+            await new Promise((done) => {
+                spawn(process.execPath, shoot, { stdio: "inherit" }).on("exit", done).on("error", done);
             });
-            if (fs.existsSync(report)) data.layout = layoutOf(JSON.parse(fs.readFileSync(report, "utf8")));
+            return fs.existsSync(report) ? layoutOf(JSON.parse(fs.readFileSync(report, "utf8"))) : null;
+        };
+        data.layout = null;
+        if (shots && data.pages.length)
+            data.layout = await shootInto(path.join(out, "shots"), `--pages=${data.pages.join(",")}`);
+        // Every page, in as many browsers as the runner has cores: one takes a quarter of an hour.
+        if (shots && data.shared) {
+            const parts = Array.from({ length: MEASURERS }, (_, i) => `${i + 1}/${MEASURERS}`);
+            const layouts = await Promise.all(
+                parts.map((part, i) => shootInto(path.join(out, `measured-${i + 1}`), "--measure", `--part=${part}`))
+            );
+            data.layout = layouts.includes(null) ? null : layouts.flat().slice(0, LIMITS.layout);
         }
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, "summary.json"), JSON.stringify(data, null, 2));
@@ -339,7 +359,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         },
     });
     const [command, dir] = positionals;
-    if (command === "collect") collect(values);
+    if (command === "collect") await collect(values);
     else if (command === "gate") {
         const { pass, message } = layoutGate(JSON.parse(fs.readFileSync(path.join(dir, "summary.json"), "utf8")));
         (pass ? console.log : console.error)(message);
