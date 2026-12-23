@@ -191,6 +191,17 @@ export const inConfigTurn = (task) => {
     return run;
 };
 
+let configRead = null;
+/** The config, read in its turn; askers share the read that's on its way, unless a save was asked for after it. */
+export const readConfigInTurn = () => {
+    if (configRead?.turn === configTurn) return configRead.run;
+    const run = inConfigTurn(fetchConfig);
+    const read = (configRead = { run, turn: configTurn });
+    const done = () => read === configRead && (configRead = null);
+    run.then(done, done);
+    return run;
+};
+
 /**
  * Save the part of the config a page changed, in its turn. `change(config)` gets the config as it is now and returns
  * (or resolves to) only what changes, like `{ cheatConfig: { w7: { sushitools } }, startupCheats }`: the server

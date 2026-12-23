@@ -20,10 +20,11 @@ import { menuTree } from "../menu/pageRegistry.js";
 import { placeEntries, readLines } from "../menu/pageLines.js";
 import { cheatSearchEntries, optionSearchEntries, primeSearch, searchMenu } from "../menu/menuModel.js";
 import { createPageSearch } from "../menu/pageSearch.js";
-import { PAGE_CHEATS, pageOfCheat } from "../menu/pageCheats.js";
+import { PAGE_CHEATS } from "../menu/pageCheats.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
 import { cheatOf } from "../menu/cheatIndex.js";
 import { cheatName } from "../menu/cheatNames.js";
+import { cheatPicture } from "../menu/cheatPictures.js";
 import { configDescriptions } from "../config/configDescriptions.js";
 import { Loader } from "./Loader.js";
 import { PagePicture } from "./PagePicture.js";
@@ -68,7 +69,11 @@ const NONE = van.state(null);
 const isAutomation = (entry) => /^automation /.test(entry.command ?? "");
 /** A page's picture, as its title has it: a clicker by itself, any other page by its system. */
 const pictureOf = (page) => PagePicture(page.system === "Clickers" ? page.tab : page.system, PICTURE, page.system);
-const cheatPicture = (command, drawing) => PagePicture(pageOfCheat(command) || drawing, PICTURE);
+/** A cheat's own picture, a setting of no cheat's the Settings page's. */
+const pictureOfCheat = (command) => {
+    const { picture, drawing } = cheatPicture(command);
+    return PagePicture(picture, PICTURE, drawing);
+};
 
 /** A cheat no page or area has a row for (Storage's "bags on"): what it does, and a field when it takes words. */
 const ownRow = (command) => {
@@ -81,7 +86,7 @@ const settingAnswer = ({ target, label, note }, { cheatRows }) => ({
     key: `setting:${target.setting}`,
     name: label,
     where: `Setting · ${target.cheat ? (cheatRows.get(target.cheat)?.label ?? target.cheat) : note}`,
-    picture: () => cheatPicture(target.cheat ?? "", "Settings"),
+    picture: () => (target.cheat ? pictureOfCheat(target.cheat) : PagePicture("Settings", PICTURE)),
     target,
 });
 
@@ -103,7 +108,7 @@ const cheatAnswer = ({ target, command: typed }, { cheatRows }) => {
         // The game writes "|" where a long item name breaks.
         name: picked ? VALUE_COMMANDS[command].says(picked.replace(/\|/g, " ")) : row.label,
         where: typed,
-        picture: () => cheatPicture(command, "Cheats"),
+        picture: () => pictureOfCheat(command),
         target,
         // A command that takes its value from a list is a place to go to, until the words pick one.
         row: VALUE_COMMANDS[command] && !picked ? null : row,

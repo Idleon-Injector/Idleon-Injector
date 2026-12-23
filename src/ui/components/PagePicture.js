@@ -12,13 +12,15 @@ const { span } = van.tags;
 export const PagePicture = (name, size, drawing = name) => {
     wantPicture(name);
     return span({ class: "page-picture", "aria-hidden": "true" }, () => {
+        const picture = pagePicture(name, size);
+        if (picture) return picture; // it's in: the ones that come after it don't draw it again
         void picturesReady.val;
-        return pagePicture(name, size) ?? Icons.System({ name: drawing }) ?? Icons.Waypoint();
+        return Icons.System({ name: drawing }) ?? Icons.Waypoint();
     });
 };
 
-/** An automation's picture, as wide as a row's (Home, Automation › Overview). */
-export const AutomationPicture = (cheat) => {
-    const { place, size = 44 } = aboutOf(cheat);
-    return span({ class: "row-art" }, PagePicture(place, size));
+/** An automation's picture in a box `box` points wide: a row's (Automation › Overview), Home's larger one. */
+export const AutomationPicture = (cheat, box = 44) => {
+    const { place, picture = place, drawing = place, size = 44 } = aboutOf(cheat);
+    return span({ class: "row-art" }, PagePicture(picture, (size * box) / 44, drawing));
 };

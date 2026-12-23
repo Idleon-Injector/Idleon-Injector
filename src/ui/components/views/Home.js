@@ -1,16 +1,17 @@
 /**
- * Home, from top to bottom: the save's problems while there are any, the pinned cheats, the ones that are on
- * (HomeLists.js) and the automations that run (HomeAutomations.js). The sidebar lists every world and page, so Home
+ * Home, from top to bottom: the save's problems while there are any, the automations that run (HomeAutomations.js), the
+ * cheats that are on and the pinned ones (HomeLists.js). The sidebar lists every world and page, so Home
  * doesn't. It stands in the pages' frame (PageFrame.js); its parts scroll together.
  */
 
 import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
-import { fetchAccountCheck } from "../../services/api.js";
+import { fetchAccountCheck, readConfigInTurn } from "../../services/api.js";
 import { Icons } from "../../assets/icons.js";
 import { HomeAutomations } from "../HomeAutomations.js";
 import { HomeLists } from "../HomeLists.js";
+import { askAgain } from "../../services/pagePictures.js";
 import { useCheatsConfig } from "../SystemCheats.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 
@@ -25,14 +26,32 @@ const SaveProblems = (resting) => {
         if (resting.val) shown.val = store.app.heartbeat ? found.val : 0;
     });
     let reads = 0;
-    van.derive(() => {
-        void store.app.saveBroken; // news of the check from elsewhere (at start, Support's fix)
-        if (store.app.activeTab !== VIEWS.HOME.id || !store.app.heartbeat) return;
+    let asking = false;
+    let news = false; // a word of the check that came while Home asked
+    const ask = async () => {
         const read = ++reads;
-        fetchAccountCheck().then(
-            ({ check }) => read === reads && (found.val = check.problems.length),
-            () => {} // Support says why; Home keeps what it knew
-        );
+        [asking, news] = [true, false];
+        try {
+            const { check } = await fetchAccountCheck();
+            if (read === reads) found.val = check.problems.length;
+        } catch {
+            // Support says why; Home keeps what it knew
+        }
+        if (read !== reads) return;
+        asking = false;
+        if (news && isNews()) ask();
+    };
+    const isNews = () => store.app.saveBroken !== found.rawVal > 0;
+    let here = false;
+    van.derive(() => {
+        // The check's own word (at start, after Support's fix): asked again only when it isn't what Home knows.
+        void store.app.saveBroken;
+        const wasHere = here;
+        here = store.app.activeTab === VIEWS.HOME.id && store.app.heartbeat;
+        if (!here) return;
+        if (!wasHere) return void ask();
+        if (asking) news = true;
+        else if (isNews()) ask();
     });
     return div(
         { class: "home-save", hidden: () => !shown.val, role: "status" },
@@ -51,17 +70,32 @@ const SaveProblems = (resting) => {
 };
 
 export const Home = () => {
-    const cheats = useCheatsConfig();
+    const cheats = useCheatsConfig(readConfigInTurn);
     // Read now, and again when the player comes back to Home or to the window: a page, Settings or the other window may
-    // have changed the file. Again when the cheat list comes in: opened while the game loaded, the settings the game's
-    // cheats set weren't in yet.
+    // have changed the file.
     van.derive(() => {
-        void store.data.cheats;
         if (store.app.activeTab === VIEWS.HOME.id) cheats.load();
+    });
+    // Opened while the game loaded, the cheat list comes late, and the settings the game's cheats set weren't in before it.
+    let asked = false;
+    let late = false;
+    van.derive(() => {
+        void store.app.cheatsError;
+        const { length } = store.data.cheats;
+        if (length && late) cheats.load();
+        late = asked && !length;
+        asked = true;
     });
     window.addEventListener("focus", cheats.load);
 
+    // Pinned rows made without a game get their pictures once there is one.
+    van.derive(() => {
+        if (store.app.heartbeat) askAgain();
+    });
+
     const resting = van.state(true);
+    // The lists under the automations wait for their first answer (home.css), so nothing jumps down as it comes.
+    const settled = van.state(false);
     return div(
         { id: "home-tab", class: "tab-pane" },
         div(
@@ -69,13 +103,13 @@ export const Home = () => {
             AccountTabHeader({ title: "Home" }),
             div(
                 {
-                    class: "home-lists",
+                    class: () => `home-lists${settled.val ? "" : " is-waiting"}`,
                     onpointerenter: () => (resting.val = false),
                     onpointerleave: () => (resting.val = true),
                 },
                 SaveProblems(resting),
-                ...HomeLists(cheats, resting),
-                HomeAutomations(cheats)
+                HomeAutomations({ load: cheats.load, settled }),
+                ...HomeLists(cheats, resting)
             )
         )
     );

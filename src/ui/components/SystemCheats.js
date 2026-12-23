@@ -17,7 +17,6 @@ import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
 import { fetchConfig, inConfigTurn } from "../services/api.js";
-import { hasPicture } from "../services/pagePictures.js";
 import { hasStrength } from "../config/strengthWords.js";
 import { cheatsOfPage } from "../menu/pageCheats.js";
 import { cheatOf, entriesOf } from "../menu/cheatIndex.js";
@@ -169,8 +168,7 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
  * What a press did, or why it couldn't, is said under the command. Before the controls come its Autostart and its pin,
  * on a touch screen behind the row's "…". Shared with the Cheats area (views/Cheats.js), where a `dangerous` cheat's Run
  * asks "Click again" first, and with Home's lists: On leaves out the pin (`pin`), Pinned hears its press (`onPin`), and
- * both add their own classes (`rowClass`) and the picture of the cheat's page (`art`, "" for one without: its room
- * stays, so the names line up). As an `answer` of the menu's search it has its control alone: its name is a button that
+ * both add their own classes (`rowClass`) and the cheat's picture (`art`, from menu/cheatPictures.js). As an `answer` of the menu's search it has its control alone: its name is a button that
  * leads to the cheat (the answer hears the press), the line under it says where it is (`where`) and gives way to what a
  * press did, and a value the words named is `picked` already.
  */
@@ -289,7 +287,7 @@ export const CheatRow = (
                 buttons && "has-more",
                 fields && "system-cheats__row--value",
                 field && "system-cheats__row--field",
-                art !== null && "has-art",
+                said.val && "is-said",
                 isOpen() && "is-open",
                 // Starts by itself but is off now: its Autostart stays in sight.
                 autostarts(cheat.cheat) && !store.isCheatOn(cheat.cheat) && "is-waiting",
@@ -335,8 +333,13 @@ export const CheatRow = (
             ),
     });
     const [info, controls] = row.children;
-    if (art !== null) row.insertBefore(span({ class: "row-art" }, hasPicture(art) ? PagePicture(art, 44) : null), info);
-    if (pin) row.insertBefore(PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin), controls);
+    if (art) row.insertBefore(span({ class: "row-art" }, PagePicture(art.picture, 42, art.drawing)), info);
+    // With a picture (Home) it stands beside Autostart, in the words' column.
+    if (pin)
+        (art ? info : row).insertBefore(
+            PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin),
+            art ? null : controls
+        );
     if (buttons) row.append(buttons.button);
     if (opens && !drill && !answer)
         row.append(
@@ -358,15 +361,15 @@ let shownFocus = 0;
 /**
  * The cheats' config, read on `load()`, with the pins and the startup list it holds; a failed read sets `loadFailed` until
  * one works. It waits for the saves asked for before it. Only the newest read's answer counts, so an older one that ends
- * last can't put back old numbers or a failure that no longer holds.
+ * last can't put back old numbers or a failure that no longer holds. `ask` reads the file: Home shares the pins' read.
  */
-export const useCheatsConfig = () => {
+export const useCheatsConfig = (ask = () => inConfigTurn(fetchConfig)) => {
     const config = van.state(null);
     const loadFailed = van.state(false);
     let reads = 0;
     const load = () => {
         const read = ++reads;
-        return inConfigTurn(fetchConfig).then(
+        return ask().then(
             (file) => {
                 if (read !== reads) return;
                 config.val = file;

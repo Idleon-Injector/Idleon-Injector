@@ -37,6 +37,8 @@ const rowsOf = (root) => {
     const closed = new Set(byClass(root, "account-page-pane--hidden").flatMap((pane) => byClass(pane, "account-row")));
     return allRowsOf(root).filter((row) => !closed.has(row));
 };
+// The items beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
+const MENU = new Set(["StampA1", "Quest91", "Quest89", "Quest52", "PremiumGem", "PureWater", "Quest57"]);
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
@@ -50,9 +52,10 @@ const real = {
     image: globalThis.Image,
     fetch: globalThis.fetch,
 };
+// The strips given out, for all tests: the menu's own pictures may be cut while the next test runs.
+const strips = new Map();
 const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => {
     const asked = [];
-    const strips = new Map();
     game.page.getGamePictures = (kind, names) => {
         if (kind === "page" || kind === "town") return null; // the pages' own pictures, beside their titles
         asked.push([kind, ...names]);
@@ -182,8 +185,9 @@ for (const [file, tab, kind] of TABS) {
         const seen = askGame({ pictures: false });
         const root = await open(file, tab);
         assert.equal(rowsOf(root).filter(shows).length, 0);
-        // Stamps' own picture, beside its title, is a stamp too, asked on its own.
-        const strips = () => seen.filter(([k, ...names]) => k === kind && names.length > 1).length;
+        // The menu's own pictures (Stamps' is a stamp, Bundles' an item) are asked beside it, and again while missing.
+        const strips = () =>
+            seen.filter(([k, ...names]) => k === kind && !names.every((name) => MENU.has(name))).length;
         await until(() => strips() > 0, "the strip");
         assert.equal(strips(), 1);
         assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));

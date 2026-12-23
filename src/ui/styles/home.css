@@ -1,0 +1,481 @@
+/*
+ * Home (views/Home.js): the save's problems, the automations that run (HomeAutomations.js), then the cheats that are on
+ * and the pinned ones (HomeLists.js), one under the other and scrolling together. All three stand in the same columns, as
+ * many as fit, and every switch and Run ends its column, so they share one line down the page.
+ */
+.viewport #home-tab.active {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 32px;
+}
+.home-lists {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding-top: 6px;
+}
+.home-lists > * {
+    flex: none;
+}
+.home-lists [hidden] {
+    display: none;
+}
+.home-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+/* The lists wait for the automations over them, or they would jump down as those come in; not for long without a game. */
+.home-lists.is-waiting > .home-list {
+    animation: home-wait 2s step-end;
+}
+@keyframes home-wait {
+    from {
+        visibility: hidden;
+    }
+}
+
+/* A part's name, and right after it how many are on. */
+.home-lists .account-section__header {
+    align-items: center;
+    gap: 0 12px;
+    padding-bottom: 8px;
+}
+.home-lists .account-section__meta {
+    margin-left: 0;
+}
+.home-list .tabbed-list__body {
+    padding: 0;
+}
+/* What opens in a list floats over the ones around it. */
+.home-list,
+.home-list > .tabbed-list,
+.home-list .tabbed-list__body {
+    overflow: visible;
+}
+
+/* The save's problems: one quiet line over everything, there only while there are any. */
+.home-save {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: -14px;
+    padding: 0 var(--row-pad);
+    font-size: var(--size-body);
+    color: var(--c-text-body);
+}
+.home-save svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--c-warning);
+}
+.home-save .btn-quiet {
+    margin-left: 6px;
+}
+
+/* An empty part: one plain line of what's missing, and how it fills. It waits a moment, so it doesn't flash by while the
+   game is still being read. */
+.home-list__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 2px var(--row-pad) 6px;
+    font-size: var(--size-body);
+    color: var(--c-text-muted);
+    animation: home-empty 0.2s 0.6s ease-out backwards;
+}
+.home-list__empty p {
+    margin: 0;
+}
+@keyframes home-empty {
+    from {
+        opacity: 0;
+    }
+}
+
+/* ---- An automation: its picture, its name with the switch level with it, and under both what it did. ---- */
+/* Room for two lines and the time, so what it says next moves nothing. */
+.home-auto {
+    position: relative;
+    display: grid;
+    grid-template-columns: 75px minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    gap: 0 9px;
+    min-height: 106px;
+    box-sizing: border-box;
+    padding: 12px var(--row-pad) 10px;
+    border-radius: 14px;
+    transition: background-color var(--dur-hover) var(--ease-soft);
+}
+.home-auto:hover {
+    background: var(--c-panel-hover);
+}
+.home-auto .row-art {
+    grid-row: 1 / 3;
+    width: 75px;
+    height: 76px;
+}
+.home-auto .row-art svg {
+    width: 52px;
+    height: 52px;
+    stroke-width: 1.1;
+}
+/* The whole entry leads to the automation's page; only its switch lies over that. */
+.home-auto__name {
+    align-self: start;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 600 1.0625rem/1.3 var(--font-display);
+    letter-spacing: -0.018em;
+    text-align: left;
+    overflow-wrap: anywhere;
+    color: var(--c-text-main);
+    cursor: pointer;
+}
+.home-auto__name::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+}
+.home-auto__name:focus-visible {
+    outline: none;
+}
+.home-auto__name:focus-visible::after {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+.home-auto .state-switch {
+    z-index: 1;
+    align-self: start;
+}
+.home-auto .state-switch__words {
+    display: none;
+}
+.home-auto__line,
+.home-auto__said {
+    grid-area: 2 / 2 / auto / -1;
+    align-self: start;
+    margin-top: 4px;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    color: var(--c-text-muted);
+}
+.home-auto__when {
+    display: block;
+    margin-top: 1px;
+    font-size: var(--size-small);
+}
+.home-auto.is-did .home-auto__text {
+    color: var(--c-text-body);
+}
+.home-auto.is-failed .home-auto__line {
+    color: var(--c-danger);
+}
+.home-auto.is-said .home-auto__line,
+.home-auto__said.said--empty {
+    display: none;
+}
+.home-auto__said .said__text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+/* The mark stands at its first line. */
+.home-lists .said__body {
+    align-items: flex-start;
+}
+.home-lists .said__mark {
+    margin-top: 0.2em;
+}
+/* Off: the picture steps back; the switch says the rest. */
+.home-auto.is-off .page-picture {
+    opacity: 0.42;
+    filter: grayscale(0.55);
+}
+.home-auto.is-off .home-auto__name {
+    color: var(--c-text-muted);
+}
+.home-auto.is-off .home-auto__line {
+    color: var(--c-text-faint);
+}
+
+/* ---- A cheat: a page's cheat row (system-cheats.css), small, its command under its name. ---- */
+/* The first line is as high as two lines of a name and its command, so the switches of a line of rows stand level. */
+.home-list .account-row.my-cheat {
+    --row-line: 58px;
+    position: relative;
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    grid-template-rows: minmax(var(--row-line), auto);
+    align-content: start;
+    align-items: start;
+    gap: 0 10px;
+    min-height: 64px;
+    padding: 3px var(--row-pad);
+}
+.home-list .my-cheat .row-art {
+    width: 42px;
+    height: var(--row-line);
+}
+.home-list .my-cheat > .account-row__info {
+    display: grid;
+    grid-area: 1 / 2;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: center;
+    gap: 0;
+}
+.home-list .my-cheat > .account-row__info > .row-opener {
+    width: 100%;
+}
+.home-list .my-cheat > .account-row__info .account-row__titles,
+.home-list .my-cheat > .account-row__info .account-row__bonus {
+    font-size: var(--size-body);
+    font-weight: 600;
+    line-height: 1.3;
+}
+/* No word alone on a second line, where the browser knows how. */
+.home-list .my-cheat > .account-row__info .account-row__titles,
+.home-auto__line,
+.home-lists .said__text {
+    text-wrap: balance;
+}
+.home-list .my-cheat > .account-row__info .account-row__name {
+    width: 100%;
+    font-size: var(--size-small);
+    line-height: 1.35;
+}
+.home-list .my-cheat > .account-row__controls,
+.home-list .my-cheat > .account-row__controls .system-cheats__controls {
+    display: contents;
+}
+.home-list .my-cheat > .account-row__controls .state-switch {
+    grid-area: 1 / 3;
+    height: var(--row-line);
+    align-items: center;
+}
+.home-list .my-cheat > .account-row__controls .system-cheats__run {
+    grid-area: 1 / 3;
+    margin-top: 13px;
+}
+/* A value goes under the words, so the switch or Run stays on the line of the others. */
+.home-list .my-cheat > .account-row__controls .system-cheats__value,
+.home-list .my-cheat > .account-row__controls .value-fields {
+    grid-area: 2 / 2 / auto / -1;
+    width: auto;
+    min-width: 0;
+    margin: 2px 0 8px;
+}
+/* Off: the picture steps back a little; the switch says the rest. */
+.my-cheat.is-off .page-picture {
+    opacity: 0.75;
+    filter: grayscale(0.3);
+}
+.home-list .my-cheat.is-arriving > .account-row__info .account-row__bonus {
+    animation: name-arrive 1.4s ease-out;
+}
+@keyframes name-arrive {
+    from {
+        color: var(--c-accent);
+    }
+}
+
+/* What a press said stands in the command's place. */
+.home-list .my-cheat.is-said > .account-row__info .account-row__name {
+    visibility: hidden;
+}
+.home-list .my-cheat .system-cheats__said {
+    grid-column: 1;
+    margin-top: -1.35em;
+}
+/* Autostart, and Pinned's pin after it, come up at the end of the command's line, which fades out before them. */
+.home-list .my-cheat .auto-start,
+.home-list .my-cheat .cheat-pin {
+    grid-area: 1 / 1;
+    align-self: end;
+    justify-self: end;
+    height: 24px;
+    margin: 0 -4px -3px 0;
+}
+.home-pinned .my-cheat .auto-start {
+    margin-right: 22px;
+}
+.home-pinned .my-cheat .cheat-pin {
+    width: 24px;
+}
+/* The row's pin is how it's unpinned, so it shows like any other pin, only when asked for. */
+.home-pinned .my-cheat:not(:hover):not(:focus-within) .cheat-pin.is-pinned {
+    opacity: 0;
+}
+@media (hover: hover) and (min-width: 601px) {
+    .home-list .my-cheat {
+        --row-tools: 88px;
+    }
+    .home-pinned .my-cheat {
+        --row-tools: 114px;
+    }
+    .home-list .my-cheat:hover > .account-row__info .account-row__name,
+    .home-list .my-cheat:focus-within > .account-row__info .account-row__name,
+    .home-list .my-cheat.is-waiting > .account-row__info .account-row__name,
+    .home-list .my-cheat.is-said:hover > .account-row__info .account-row__titles,
+    .home-list .my-cheat.is-said:focus-within > .account-row__info .account-row__titles {
+        -webkit-mask-image: linear-gradient(
+            90deg,
+            #000 calc(100% - var(--row-tools) - 20px),
+            transparent calc(100% - var(--row-tools))
+        );
+        mask-image: linear-gradient(
+            90deg,
+            #000 calc(100% - var(--row-tools) - 20px),
+            transparent calc(100% - var(--row-tools))
+        );
+    }
+    /* While a press's answer stands there, they come up at the end of the name's line. */
+    .home-list .my-cheat.is-said .auto-start,
+    .home-list .my-cheat.is-said .cheat-pin {
+        align-self: start;
+        margin-top: -2px;
+        margin-bottom: 0;
+    }
+}
+
+/* A cheat's settings float at its row: nothing moves. */
+.home-list .my-cheat.is-open {
+    z-index: 6;
+}
+.home-list .my-cheat > .row-detail {
+    position: absolute;
+    grid-column: auto;
+    z-index: -1; /* its shadow falls under the row's own words */
+    top: calc(100% + 4px);
+    left: 0;
+    width: max(100%, 370px);
+    max-width: calc(100vw - 88px); /* a phone's page */
+    box-sizing: border-box;
+    margin: 0;
+    padding: 6px 0;
+    border-radius: 16px;
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
+}
+.home-list .my-cheat > .row-detail.is-above {
+    top: auto;
+    bottom: calc(100% + 4px);
+}
+.home-list .my-cheat > .row-detail.is-end {
+    right: 0;
+    left: auto;
+}
+
+/* On a touch screen, and in a window as narrow as a phone, both wait behind the row's "…", which stands before the switch. */
+@media (hover: none), (max-width: 600px) {
+    .home-list .account-row.my-cheat {
+        grid-template-columns: 42px minmax(0, 1fr) auto auto;
+    }
+    .home-list .my-cheat::after {
+        content: none;
+    }
+    .home-list .my-cheat > .account-row__info {
+        grid-template-columns: auto auto minmax(0, 1fr);
+    }
+    .home-list .my-cheat > .account-row__info > :first-child,
+    .home-list .my-cheat .system-cheats__said {
+        grid-column: 1 / -1;
+    }
+    .home-list .my-cheat > .row-more.btn-quiet {
+        grid-area: 1 / 3;
+        margin: 7px 0 0;
+    }
+    .home-list .my-cheat > .account-row__controls .state-switch,
+    .home-list .my-cheat > .account-row__controls .system-cheats__run {
+        grid-column: 4;
+    }
+    .home-list .my-cheat > .account-row__controls .system-cheats__run {
+        height: 44px;
+        margin-top: 7px;
+    }
+    .home-list .my-cheat .auto-start,
+    .home-list .my-cheat .cheat-pin {
+        grid-area: 3 / 1;
+        align-self: center;
+        justify-self: start;
+        width: auto;
+        height: 44px;
+        margin: 0 0 0 -12px;
+        opacity: 1;
+    }
+    .home-list .my-cheat .cheat-pin {
+        grid-column: 2;
+        margin: 0;
+    }
+    .home-list .my-cheat:not(.is-more) .cheat-pin {
+        display: none;
+    }
+}
+
+/* ---- Pin a cheat, at the end of Pinned's title; its search floats at it. ---- */
+.home-pin-add {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: -8px calc(0px - var(--row-pad)) -8px auto;
+}
+.viewport .home-pin-add .home-pin-add__opener {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    min-height: 38px;
+    padding: 0 var(--row-pad);
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--c-text-muted);
+    cursor: pointer;
+    transition:
+        color var(--dur-hover) var(--ease-soft),
+        background-color var(--dur-hover) var(--ease-soft);
+}
+.viewport .home-pin-add .home-pin-add__opener::after {
+    display: none;
+}
+.viewport .home-pin-add .home-pin-add__opener:hover,
+.viewport .home-pin-add .home-pin-add__opener[aria-expanded="true"] {
+    background: var(--c-panel-hover);
+    color: var(--c-text-main);
+}
+.viewport .home-pin-add .home-pin-add__opener:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+.home-pin-add__words {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+.home-pin-add__words svg {
+    width: 16px;
+    height: 16px;
+}
+.viewport .home-pin-add .home-pin-add__list {
+    position: absolute;
+    z-index: 7;
+    top: calc(100% + 4px);
+    right: 0;
+    width: min(400px, calc(100vw - 88px));
+    max-width: none;
+    margin: 0;
+    border-radius: 16px;
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
+}
+.viewport .home-pin-add .home-pin-add__list.is-above {
+    top: auto;
+    bottom: calc(100% + 4px);
+}
