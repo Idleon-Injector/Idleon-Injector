@@ -753,8 +753,8 @@ by search, and Sushi Station is one page like the game's (below). Menagerie's fi
 The Account pages use the World 7 pieces and the Page standards. The menu stays as it was: Player's Levels, Attire Rack
 and Wardrobe and the three Clickers stay sidebar entries.
 
-- **A second way a page is split sits under the title, like a character:** the Task Board's worlds, each its portal in a
-  row of pictures (`PictureRow`), and the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
+- **A second way a page is split sits under the title, like a character:** the Task Board's worlds in a row of
+  pictures (`PictureRow`), each its own task keeper at the game's size, feet on one line, and the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
 - **A quiet fact sits under a row's name** (`RowTitles`' `note`): muted, the name's size, wrapping rather than cut off.
   The Event Shop's "Reenter town to see the 12 new storage slots".
 - **A number the list's Set all must not touch** (a character's money) sits in its own short panel above the list. Main
