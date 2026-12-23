@@ -3,11 +3,12 @@
 // waits for a read: it goes out at once.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
 await loadUi(router);
+holdsControls(); // the numbers look for the list they stand in
 globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
 const { turnLimit } = await importRepo("src/ui/services/changeLog.js");
 const { gga } = game;
