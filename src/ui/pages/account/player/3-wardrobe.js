@@ -283,16 +283,18 @@ const WardrobePage = () => {
         said.say(kind, text);
         if (kind !== "done") announce(text);
     };
-    // The game refused another character than the one shown before it did anything; the page turns to that one.
+    // The game refused another character than the one shown before it did anything: the page turns to that one by
+    // itself, so there is nothing to refresh, unless that failed too.
     const sayFailed = async (id, caught, then) => {
-        say(id, "failed", caught.message);
-        if (caught.message !== CHARACTER_CHANGED) return then?.();
+        if (caught.message !== CHARACTER_CHANGED) {
+            say(id, "failed", caught.message);
+            return then?.();
+        }
         await load();
         // A set that isn't one of the new character's closed: said where nothing is pressed.
-        if (press.open.rawVal === null && saidOn === id) {
-            saidOn = null;
-            said.say("failed", caught.message);
-        }
+        const on = press.open.rawVal === null ? null : id;
+        if (error.rawVal) say(on, "failed", caught.message);
+        else say(on, "refused", `Now showing ${who()}. Nothing changed.`);
     };
     const saving = () =>
         [equipWrite, deleteWrite, saveWrite, perfectWrite].some(({ status: state }) => state.val === "loading");
@@ -674,8 +676,8 @@ const WardrobePage = () => {
                         throw caught;
                     });
                 await updateStats();
-                // Food kept as worn keeps its stacks too.
-                if (plan.parts?.food !== false) {
+                // Food kept as worn keeps its stacks too, and an own set brought its own.
+                if (plan.parts?.food !== false && !plan.ownFood) {
                     const food = await foodFor(plan.character, plan.name, () =>
                         readComputed("wardrobe", "food", [
                             { goldenMaximum: plan.foodLimits.golden, character: plan.character },
@@ -747,12 +749,32 @@ const WardrobePage = () => {
     // with that name for the same character replaces that entry, by its id, so the file gets one copy. Two loadouts may
     // share a name, so only that attempt's entry is replaced.
     let unsaved = null;
-    const saveCurrent = () => {
+    /** `ask`: the tray's question; `from`: what was pressed. A name one of these sets has already is asked about. */
+    const saveCurrent = (ask, from) => {
         const label = name.val.trim();
         if (busy()) return;
         said.clear();
         if (!label) return say(SAVE, "refused", "Give the set a name first.");
         if (label.length > 80) return say(SAVE, "refused", "A name has 80 characters at most.");
+        const retry = unsaved?.label === label && unsaved.character === who();
+        // Two old sets may share a name: the one saved before the rolls were kept is the one to bring up to date.
+        const named = goals.rawVal.filter((goal) => goal.saved && goal.name === label);
+        const old = retry ? null : (named.find(({ saved: set }) => !set.rolls) ?? named[named.length - 1]);
+        if (!old) return save(label, retry ? unsaved.id : null);
+        const askIt = () =>
+            ask({
+                question: `Replaces your set ${label}.`,
+                confirmLabel: "Replace it",
+                from,
+                lowers: () => [who(), name.rawVal.trim(), goalOf(old.id)?.id],
+                again: () => saveCurrent(ask, from),
+                onConfirm: () => save(label, old.id),
+                other: { label: "Keep both", onConfirm: () => save(label, null) },
+            });
+        return askIt();
+    };
+    /** Saves what is worn as `label`, over the set `id` if one is given. */
+    const save = (label, id) => {
         const typed = name.val;
         return saveWrite.run(
             async () => {
@@ -760,8 +782,8 @@ const WardrobePage = () => {
                     ...(await readComputed("wardrobe", "capture", [{ character: who() }])),
                     name: label,
                 };
-                const mine = unsaved?.label === label && unsaved.character === who();
-                if (mine) loadout.id = unsaved.id;
+                if (id) loadout.id = id;
+                const isUpdate = id && id !== unsaved?.id;
                 // Counted again on the list just read: another tab may have saved meanwhile.
                 const full = `${MAX_SAVED} sets saved. Delete one first.`;
                 try {
@@ -784,7 +806,7 @@ const WardrobePage = () => {
                 // A name typed while it saved is the next one; it stays.
                 if (name.val === typed) name.val = "";
                 await readStatus();
-                say(SAVE, "done", "Saved under Your sets.");
+                say(SAVE, "done", isUpdate ? `${label} is up to date.` : "Saved under Your sets.");
             },
             { onError: (caught) => sayFailed(SAVE, caught) }
         );
@@ -799,23 +821,25 @@ const WardrobePage = () => {
                 // The character the question named; another one in play is refused before anything is written.
                 const character = who();
                 const plan = await readComputed("wardrobe", "perfect", [{ character }]);
-                if (!plan.writes.length) {
-                    say(PERFECT, "refused", "Nothing worn can be rebuilt.");
-                    return { cancelled: true };
+                if (plan.writes.length) {
+                    await writeManyVerified(plan.writes, { character });
+                    await updateStats();
                 }
-                await writeManyVerified(plan.writes, { character });
-                await updateStats();
                 const food = await foodFor(character, "The new upgrades", () =>
                     readComputed("wardrobe", "perfectFood", [{ character }])
                 );
                 if (food.length) await saveFood(food, character, "The new upgrades");
+                if (!plan.writes.length && !food.length) {
+                    say(PERFECT, "refused", "Everything worn is perfect already.");
+                    return { cancelled: true };
+                }
                 await readStatus();
                 await readAgain();
                 say(
                     PERFECT,
                     "done",
                     [
-                        `Rebuilt ${counted(plan.writes.length, "item")} for ${plan.primaryStat}.`,
+                        plan.writes.length && `Rebuilt ${counted(plan.writes.length, "item")} for ${plan.primaryStat}.`,
                         food.length && `${counted(food.length, "food stack")} raised.`,
                         plan.skipped.length && `${plan.skipped.length} skipped.`,
                     ]
@@ -950,7 +974,7 @@ const WardrobePage = () => {
                 value: name,
                 oninput: (e) => (name.val = e.target.value),
                 onkeydown: (e) => {
-                    if (e.key === "Enter") void saveCurrent();
+                    if (e.key === "Enter") void saveCurrent(ask, e.currentTarget);
                 },
             }),
             ActionButton({
@@ -961,7 +985,7 @@ const WardrobePage = () => {
                 buttonProps: { hidden: () => press.open.val !== SAVE },
                 onClick: (e) => {
                     e.preventDefault();
-                    return saveCurrent();
+                    return saveCurrent(ask, e.currentTarget);
                 },
             }),
             span({ class: "wardrobe-undo", "data-undo-line": "" }),
@@ -1198,7 +1222,8 @@ const WardrobePage = () => {
     // The buttons wait here while nothing is pressed.
     const parked = div({ class: "wardrobe-doing", hidden: true }, doing);
     const hasGoals = () => goals.val.length > 0;
-    const saidHere = () => said.said.val?.kind === "failed" && saidOn === null;
+    // Read before `saidOn`, which no line follows by itself.
+    const saidHere = () => (said.said.val && saidOn === null ? said.said.val : null);
     const rest = div(
         { class: "wardrobe-goal wardrobe-rest" },
         div(
@@ -1212,12 +1237,14 @@ const WardrobePage = () => {
                 h2({ class: "press-head__name" }, () =>
                     hasGoals() ? `What should ${who()} be good at?` : `What ${who()} wears`
                 ),
-                p({ class: () => `press-head__line is-quiet${saidHere() ? " is-failed" : ""}` }, () =>
-                    saidHere()
-                        ? upper(saveFailureReason(said.said.val.text))
-                        : hasGoals()
-                          ? "Press a goal to see what gets better."
-                          : "Make it perfect, or save it as a set."
+                p(
+                    { class: () => `press-head__line is-quiet${saidHere()?.kind === "failed" ? " is-failed" : ""}` },
+                    () =>
+                        saidHere()
+                            ? upper(saveFailureReason(said.said.val.text))
+                            : hasGoals()
+                              ? "Press a goal to see what gets better."
+                              : "Make it perfect, or save it as a set."
                 )
             )
         ),

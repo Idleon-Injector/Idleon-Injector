@@ -263,6 +263,16 @@ const save = async (name, root = page) => {
     await click(root, /^Save it$/);
     await settle();
 };
+/** The second answer of a question: "Keep both". */
+const keepBoth = async (root = page) => {
+    byClass(doing(root), "tabbed-list__other")[0].listeners.click({});
+    await settle();
+};
+/** The own sets as a version before 3.1 saved them: without the items' rolls and the food's amounts. */
+const asOldSets = async () => {
+    const { loadouts } = await wardrobeConfig();
+    await setWardrobe({ loadouts: loadouts.map(({ rolls, amounts, ...old }) => (assert.ok(rolls && amounts), old)) });
+};
 const equip = async (root = page) => {
     await click(root, EQUIP);
     if (asking(root)) answer(root);
@@ -586,7 +596,7 @@ test("a loadout never lands on another character than the one shown", async () =
     gga.UserInfo[0] = "Lumi_Alt";
     try {
         await equip();
-        await until(() => /Character changed\. Refresh\./.test(line(page)), "the refusal");
+        await until(() => line(page) === "Now showing Lumi_Alt. Nothing changed.", "the refusal");
         assert.deepEqual(after(since, "write"), []);
         assert.equal(JSON.stringify(gga.EquipmentOrder), kept);
         // The page turns to the one in play now: its name stands wherever the old one did.
@@ -613,7 +623,7 @@ test("Make it perfect and Save as a set refuse another character than the one sh
         try {
             await click(page, words);
             if (asking(page)) answer(page);
-            await until(() => /Character changed\. Refresh\./.test(line(page)), tile);
+            await until(() => /^Now showing Lumi_(Alt|Main)\. Nothing changed\.$/.test(line(page)), tile);
             assert.deepEqual(after(since, "write"), []);
             assert.equal(((await wardrobeConfig()).loadouts ?? []).length, 0);
             await settle();
@@ -655,7 +665,7 @@ test("a player who switches characters as Equip or Make it perfect writes gets n
         switchAtNextWrite();
         await click(page, words);
         answer(page);
-        await until(() => /Character changed\. Refresh\./.test(line(page)), tile);
+        await until(() => /^Now showing Lumi_(Alt|Main)\. Nothing changed\.$/.test(line(page)), tile);
         await settle();
     }
     assert.equal(gga.EquipmentOrder[0][1], "EquipmentSword5");
@@ -698,6 +708,7 @@ const failNextStats = () => {
 // CodeRabbit on #328: the gear landed, so the loadout matches what's worn; Equip still sets the food stacks.
 test("an Equip whose food stacks weren't set finishes them on the next Equip, without asking again", async () => {
     await save("Worn");
+    await asOldSets();
     for (const [step, fail, said] of [
         ["food save", () => switchAtNextWrite(1), /^Worn landed on Lumi_Main, but its food stacks weren't set/],
         ["stats update", failNextStats, /didn't answer/i],
@@ -730,6 +741,7 @@ test("an Equip whose food stacks weren't set finishes them on the next Equip, wi
 test("a question goes when another set is pressed", async () => {
     await save("Farm");
     await save("Farm");
+    await keepBoth();
     gga.EquipmentOrder[0][0] = "Blank";
     try {
         await refreshed();
@@ -1178,7 +1190,7 @@ test("a set that closes as another character comes into play says so where nothi
         await settle();
         assert.equal(tileOf(page, "Drop farm"), undefined);
         const rest = byClass(page, "wardrobe-rest")[0];
-        assert.match(text(byClass(rest, "press-head__line")[0]), /^Character changed\. Refresh\.$/);
+        assert.match(text(byClass(rest, "press-head__line")[0]), /^Now showing Lumi_\w+\. Nothing changed\.$/);
     } finally {
         gga.UserInfo[0] = "Lumi_Main";
         gga.CharacterClass = CharacterClass;
@@ -1200,6 +1212,8 @@ test("a set saved again on another character is a second one, though the first s
         gga.UserInfo[0] = "Lumi_Alt";
         await refreshed();
         await save("Bossing");
+        assert.ok(asking(page), "the first one was saved after all");
+        await keepBoth();
         assert.equal(line(page), "Saved under Your sets.");
         assert.deepEqual(
             (await wardrobeConfig()).loadouts.map((loadout) => loadout.name),
@@ -1284,4 +1298,54 @@ test("a part whose save failed is said, though another part pressed right after 
         await setWardrobe({ loadouts: [], parts: {} });
         await refreshed();
     }
+});
+
+// The live test of 2026-12-23.
+test("an own set comes back with its rolls and leaves the food as it is; the same name brings an old one up to date", async () => {
+    const kept = structuredClone([gga.EquipmentMap, gga.EquipmentOrder, gga.EquipmentQuantity]);
+    try {
+        gga.EquipmentMap[0][9].h = { UQ1txt: "%_ALL_STATS", UQ1val: 10 };
+        await refreshed();
+        await save("Mine");
+        assert.equal(line(page), "Saved under Your sets.");
+        await asOldSets();
+        const [{ id }] = (await wardrobeConfig()).loadouts;
+        await refreshed();
+        await save("Mine");
+        assert.match(text(byClass(doing(page), "tabbed-list__tools-label")[0]), /^Replaces your set Mine\.$/);
+        assert.equal((await wardrobeConfig()).loadouts[0].rolls, undefined, "nothing saved before the answer");
+        answer(page);
+        await until(() => line(page) === "Mine is up to date.", "the set");
+        const { loadouts } = await wardrobeConfig();
+        assert.deepEqual([loadouts.length, loadouts[0].id], [1, id]);
+        assert.equal(loadouts[0].rolls.equipment[9].UQ1val, 10);
+
+        gga.EquipmentMap[0][9].h = { UQ1txt: "%_ALL_STATS", UQ1val: 6 };
+        gga.EquipmentQuantity[2][1] = 12;
+        await refreshed();
+        await show("Mine");
+        await equip();
+        await until(() => line(page) === "Equipped on Lumi_Main.", "the set to land");
+        assert.equal(gga.EquipmentMap[0][9].h.UQ1val, 10);
+        assert.equal(gga.EquipmentQuantity[2][1], 12, "never refilled");
+    } finally {
+        [gga.EquipmentMap, gga.EquipmentOrder, gga.EquipmentQuantity] = kept;
+        await setWardrobe({ loadouts: [] });
+        await refreshed();
+    }
+});
+
+test("the second press of a double press is no answer, a press after it is", async () => {
+    await show("Rare Drops");
+    await click(page, EQUIP);
+    const yes = byClass(doing(page), "tabbed-list__yes")[0];
+    const since = requests.length;
+    yes.listeners.click({ isTrusted: true });
+    await settle();
+    assert.ok(asking(page), "still asked");
+    assert.deepEqual(after(since, "write"), []);
+    await pause(400);
+    yes.listeners.click({ isTrusted: true });
+    await until(() => line(page) === "Equipped on Lumi_Main.", "the set to land");
+    await undoLast();
 });

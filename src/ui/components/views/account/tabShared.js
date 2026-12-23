@@ -340,10 +340,13 @@ const trayReason = (run) => {
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
 };
 
+// An answer can stand where the button that asked stood: the second press of a double press isn't an answer.
+const ANSWER_AFTER = 400;
+
 /**
  * The tray of tools under a list's head (TabbedList, ListPanel), and the question a tool can ask in it before a risky
  * change (lowering, taking away). The question takes the tray's place, in its words and shapes, and waits for an
- * answer: no popup and no timer. Cancel or Escape drop it unanswered; `drop` does too (another tab), and so does a
+ * answer: no popup and no timer (a press in its first moment is a double press and no answer). Cancel or Escape drop it unanswered; `drop` does too (another tab), and so does a
  * change in the page search, since the question counted the rows the search showed when it was asked. `asking` holds the
  * open question, or null.
  */
@@ -351,9 +354,10 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     const asking = van.state(null);
     const questionId = `tabbed-list-question-${++listCount}`;
     // `pick`: the answer's run (onConfirm, or the second answer's), or null for Cancel.
-    const answer = (pick) => {
+    const answer = (pick, event) => {
         const question = asking.val;
         if (!question) return;
+        if (pick && event?.isTrusted && performance.now() - question.askedAt < ANSWER_AFTER) return;
         asking.val = null;
         // A keyboard player goes back to the button that asked, once it shows again (the next frame).
         if (question.byKeyboard) requestAnimationFrame(() => question.from?.focus({ preventScroll: true }));
@@ -375,7 +379,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             class: answerClass("tabbed-list__yes"),
             "aria-describedby": questionId,
             disabled: () => Boolean(busy?.()),
-            onclick: () => answer((q) => q.onConfirm),
+            onclick: (e) => answer((q) => q.onConfirm, e),
         },
         () => asking.val?.confirmLabel ?? ""
     );
@@ -386,7 +390,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             "aria-describedby": questionId,
             hidden: () => !asking.val?.other,
             disabled: () => Boolean(busy?.()),
-            onclick: () => answer((q) => q.other.onConfirm),
+            onclick: (e) => answer((q) => q.other.onConfirm, e),
         },
         () => asking.val?.other?.label ?? ""
     );
@@ -422,6 +426,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             quiet,
             lowered: lowers?.(),
             byKeyboard,
+            askedAt: performance.now(),
         };
         if (byKeyboard) requestAnimationFrame(() => yesButton.focus({ preventScroll: true }));
     };
