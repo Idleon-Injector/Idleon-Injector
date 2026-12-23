@@ -13,6 +13,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputedMany, readGgaEntries } from "../../../services/api.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
+import { noCommas } from "../../../utils/numberFormat.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { AllToTool, SetAllTool } from "../../../components/views/account/BulkActionBar.js";
@@ -149,7 +150,6 @@ const FULL_BELOW = 1e15;
 const inFull = (n) => n.toLocaleString("en-US");
 const amountText = (raw) => (Number(raw) < 1e5 ? inFull(Number(raw)) : largeFormatter(raw));
 const fieldText = (raw) => (Number(raw) < FULL_BELOW ? inFull(Number(raw)) : largeFormatter(raw));
-const noCommas = (raw) => String(raw).replace(/,/g, "");
 const toAmount = (raw) => resolveNumberInput(noCommas(raw), { formatted: true, min: 0, fallback: null });
 // − and + move the last digit shown: one card, or one step of a shortened amount.
 const stepAmount = (raw, delta, current) => {

@@ -154,8 +154,8 @@ const PlayerTab = () => {
     // ---- A pressed one. ----
     const detail = (id) => {
         const { index, title } = things.val.find((thing) => idOf(thing.index) === id);
-        // The character it was opened for: a save never lands on the one picked after.
-        const name = selected.val;
+        // The character its tile is of: a save never lands on one picked after, also when that one couldn't be read.
+        const name = shownName;
         const money = index === null;
         const word = money ? "Count" : "Level";
         return EditableNumberRow({
@@ -266,12 +266,14 @@ const PlayerTab = () => {
     );
     const side = PressSide({ press, list, name: "Level", rest, detail });
     let shown = "";
+    let shownName = "";
     // Tiles stay for the same character and skills; for another character what was typed goes, and the pressed one shows
     // that character's.
     const showThings = (name, next) => {
         const key = JSON.stringify([name, next.map(({ index, title }) => [index, title])]);
         if (key === shown) return;
         shown = key;
+        shownName = name;
         for (const failure of failures.values()) failure.val = "";
         things.val = next;
         if (!next.some(({ index }) => idOf(index) === press.open.rawVal)) press.close();
@@ -281,6 +283,11 @@ const PlayerTab = () => {
         grid.replaceChildren(...buildNodes(() => next.filter(({ index }) => index).map(thingTile)));
     };
 
+    // Refresh also takes back why a save failed (ClickerPage's does too). The reading after an Undo doesn't: it says why there.
+    const refresh = () => {
+        for (const failure of failures.values()) failure.val = "";
+        return load();
+    };
     const load = async () => {
         if (inTurn.busy()) return;
         // Cleared by the player's own load only: the read again after a save that landed in part keeps its warning.
@@ -348,7 +355,7 @@ const PlayerTab = () => {
         rootClass: "tab-container scroll-container press-page",
         title: "Levels",
         description: "A character's levels and money. A new level starts its XP at 0; talent points stay.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
+        actions: RefreshButton({ onRefresh: refresh, disabled: () => loading.val || inTurn.busy() }),
         toolbar: characterSelector.node,
         state: { loading, error },
         loadingText: "Reading the character",
