@@ -866,7 +866,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   under More, and the way to Raw settings. A group's name stands left, its rows right, with hairlines and no boxes.
 - **How strong a cheat is, is set at the cheat** (`Strength.js`), from the arrow on its name: beside a page it takes the
   cheats list's place, with Back and the cheat's switch on top; on a phone it takes the page's place; in the Cheats
-  area it opens under the row, on Home over the page. A row with no arrow has nothing to set.
+  area it opens under the row, on Home over the page, where a press
+  elsewhere saves what was typed and closes it; a value that isn't saved keeps it open and says why. A row with no arrow
+  has nothing to set.
 - **Its values are plain words** ("5× faster", "Free", "Normal"), all in `config/strengthWords.js`: a name of up to four
   words, and one line only where the name can't say it. A test fails for a setting without words, or a reason to have
   none. − and +, Free and Reset come up left of the value when the row is pointed at or has focus, in room that is

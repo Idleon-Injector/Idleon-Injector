@@ -138,6 +138,30 @@ test("its switch turns it off and on in its place; a failure is said there, and 
     store.app.activeTab = VIEWS.HOME.id;
 });
 
+test("a switch's failure goes with Home, or once the game has something newer to say; a read that says the same leaves it", async () => {
+    const shops = automation("automation shops", { did: [{ what: "Bought Oil Barrel", time: Date.now() - HOUR }] });
+    const fails = async () => {
+        refuse = true;
+        await flip("automation shops", false);
+        refuse = false;
+        await until(() => saidAt("automation shops") === "the cheat broke", "the failure at the entry");
+    };
+    await holds(shops);
+    await fails();
+    await holds(structuredClone(shops));
+    assert.equal(saidAt("automation shops"), "the cheat broke", "nothing newer yet");
+    await holds({ ...shops, failed: "the shop closed" });
+    await until(() => saidAt("automation shops") === "", "the newer problem in its place");
+    assert.equal(lineOf("automation shops"), "Problem: the shop closed");
+    assert.doesNotMatch(classOf(entryOf("automation shops")), /is-said/);
+
+    await holds(shops);
+    await fails();
+    store.app.activeTab = VIEWS.CHEATS.id;
+    await until(() => saidAt("automation shops") === "", "the failure gone with Home");
+    store.app.activeTab = VIEWS.HOME.id;
+});
+
 test("a read that says the same again draws nothing", async () => {
     const read = automation("automation shops", { did: [{ what: "Bought Oil Barrel", time: Date.now() - HOUR }] });
     await holds(read);
@@ -187,4 +211,18 @@ test("a time over a day old is said in days", async () => {
     assert.equal(ago(Date.now() - 25 * HOUR), "1 day ago");
     assert.equal(ago(Date.now() - 50 * HOUR), "2 days ago");
     assert.equal(ago(Date.now()), "just now");
+});
+
+test("a game that closes while no automation is on is said, though the reads worked until then", async () => {
+    store.app.heartbeat = true;
+    await holds();
+    await until(() => /No automation is on yet\./.test(empties().map(text).join()), "none on");
+    // The game's word and Home's agree that nothing runs, so the game's going is the only news.
+    store.data.activeCheatStates = {};
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    failReads = true;
+    store.app.heartbeat = false;
+    await until(() => empties().map(text).join() === "Not connected to the game.", "no game");
+    failReads = false;
+    store.app.heartbeat = connected;
 });

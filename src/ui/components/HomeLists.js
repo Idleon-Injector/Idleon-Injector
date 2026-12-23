@@ -74,6 +74,73 @@ const fit = (panel) => {
     else panel.scrollIntoView({ block: "nearest" });
 };
 
+const SAVING = ".save-state--loading, .state-switch.is-saving";
+const NOT_SAVED = ".save-state--error, .state-switch.is-failed";
+/** Whether all in a cheat's settings is saved, once no save runs in them; the page says so 30 ms after a press at the latest. */
+const allSaved = async (settings) => {
+    do await new Promise((resolve) => setTimeout(resolve, 30));
+    while (settings.querySelector(SAVING));
+    return !settings.querySelector(NOT_SAVED);
+};
+
+/**
+ * The cheat whose settings are open, for both lists: they float at its row (`rowOf`) until a press or the keyboard goes
+ * elsewhere and what was typed in them is saved. A value that's refused or a save that fails keeps them open, saying
+ * why, until the next press.
+ */
+const useOpenSettings = (rowOf) => {
+    const openId = van.state(null);
+    const row = () => rowOf(openId.rawVal);
+    const settings = () => row()?.querySelector(".row-detail");
+    van.derive(() => {
+        if (openId.val) requestAnimationFrame(() => settings() && fit(settings()));
+    });
+    // How the save that the last press or key left behind ends (`allSaved`); null when there is none.
+    let left = null;
+    let asks = 0;
+    /** `typed`: a field in them was just left. */
+    const leave = (typed = false) => (left = typed || settings()?.querySelector(SAVING) ? allSaved(settings()) : null);
+    const close = async (next = null) => {
+        const ask = ++asks;
+        if ((!left || (await left)) && ask === asks) openId.val = next;
+    };
+    document.addEventListener(
+        "pointerdown",
+        ({ target }) => {
+            if (!settings() || settings().contains(target)) return;
+            const typed = settings().contains(document.activeElement);
+            if (typed) document.activeElement.blur(); // it saves as it's left; not every browser says so of one taken out
+            leave(typed);
+            if (!row().contains(target)) void close();
+        },
+        true
+    );
+    document.addEventListener("focusin", ({ target, relatedTarget }) => {
+        if (!settings() || row().contains(target)) return;
+        if (relatedTarget && settings().contains(relatedTarget)) leave(true);
+        void close();
+    });
+    return {
+        // As the rows' `openId`: their names open and close by the same rule.
+        get val() {
+            return openId.val;
+        },
+        set val(next) {
+            void close(next);
+        },
+        /** A key on Home's lists; Escape closes them at once, as it takes back what was typed. */
+        onkeydown: (e) => {
+            leave();
+            if (e.key !== "Escape" || !settings()) return;
+            e.preventDefault();
+            e.stopPropagation();
+            row().querySelector(".row-opener").focus({ preventScroll: true });
+            asks++;
+            openId.val = null;
+        },
+    };
+};
+
 /**
  * One list. `wanted` gives the cheats it holds now; `pin` keeps the row's own pin (Pinned's unpin). A row that loses its
  * reason to be there (switched off, unpinned) stays in its place until the pointer has left all of Home's lists
@@ -84,6 +151,7 @@ const CheatList = ({
     id,
     title,
     config,
+    settings,
     meta = null,
     wanted,
     resting,
@@ -115,17 +183,6 @@ const CheatList = ({
         save.then(answered, answered);
     };
 
-    // The cheat whose settings are open: they float at its row until a press or the keyboard goes elsewhere.
-    const openId = van.state(null);
-    const openRow = () => rows.get(openId.rawVal);
-    van.derive(() => {
-        if (openId.val) requestAnimationFrame(() => openRow() && fit(openRow().querySelector(".row-detail")));
-    });
-    const onOutside = (e) => {
-        if (openId.rawVal && !openRow()?.contains(e.target)) openId.val = null;
-    };
-    document.addEventListener("pointerdown", onOutside, true);
-    document.addEventListener("focusin", onOutside);
     const hasRows = van.state(true);
     // One element per cheat, kept while it is listed, so a row keeps its state; a new one arrives in the accent.
     const rows = new Map();
@@ -153,7 +210,7 @@ const CheatList = ({
                 // What the row follows ends with it.
                 [el] = buildNodes(() =>
                     CheatRow(rowOf(name), {
-                        openId,
+                        openId: settings,
                         config,
                         pin,
                         onPin: linger,
@@ -179,13 +236,7 @@ const CheatList = ({
             class: `system-cheats home-list ${id}`,
             "aria-label": title,
             hidden: () => !hasRows.val && hidden(),
-            onkeydown: (e) => {
-                if (e.key !== "Escape" || !openId.val) return;
-                e.preventDefault();
-                e.stopPropagation();
-                openRow().querySelector(".row-opener").focus({ preventScroll: true });
-                openId.val = null;
-            },
+            onkeydown: settings.onkeydown,
             // The row with focus keeps its part too: moved, it would drop the focus (#344).
             onfocusin: (e) => linger(e.target.closest("[data-cheat]")?.dataset.cheat),
             // A switch flipped here keeps its row in place until the player leaves (a pin pressed too: `onPin`).
@@ -218,6 +269,7 @@ const CheatList = ({
         if (resting.val && !keyboardIn()) letGo();
     });
     panel.held = () => lingering.val;
+    panel.rowOf = (cheat) => rows.get(cheat);
     return panel;
 };
 
@@ -260,10 +312,12 @@ const PinACheat = () => {
 
 /** The cheats that are on, then Pinned. `cheats` is Home's read of the config (`useCheatsConfig`), `resting` whether no pointer is on Home. */
 export const HomeLists = ({ config, loadFailed, load }, resting) => {
+    const settings = useOpenSettings((cheat) => on.rowOf(cheat) ?? pinned.rowOf(cheat));
     const pinned = CheatList({
         id: "home-pinned",
         title: "Pinned",
         config,
+        settings,
         resting,
         pin: true,
         wanted: () => pins.val,
@@ -284,6 +338,7 @@ export const HomeLists = ({ config, loadFailed, load }, resting) => {
         id: "home-active",
         title: "Cheats",
         config,
+        settings,
         meta: () => (onNow().length ? `${onNow().length} on` : ""),
         resting,
         wanted: onNow,

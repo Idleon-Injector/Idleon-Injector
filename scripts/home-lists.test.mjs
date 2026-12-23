@@ -3,6 +3,7 @@
 // and read back, each list is A to Z by command, a row that loses its reason to be where it is stays until the pointer
 // leaves, and a failed save is said on its row. Autostart on the rows: autostart.test.mjs.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
@@ -36,7 +37,8 @@ router.routes.GET.set("/api/config", async (req, res) => {
 const { store } = await loadUi(router);
 // The pins and Home read the config again when the window comes back.
 globalThis.window = { addEventListener() {} };
-globalThis.document.addEventListener ??= () => {};
+const onPage = {}; // what listens to the whole page
+globalThis.document.addEventListener = (type, listener) => (onPage[type] ??= []).push(listener);
 // Pin a cheat's search takes focus a frame after it opens.
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
@@ -293,6 +295,66 @@ test("a new read of the config keeps a cheat's settings rows, so a focused field
     config.val = next;
     await until(() => shown() === "25× faster", "the new number in the same field");
     assert.ok(settingRow() === before, "the same row, not a new one");
+});
+
+test("a press outside a cheat's settings saves what was typed first; refused or not saved, they stay and say why", async () => {
+    const cheat = "w3 buildspd";
+    await reset();
+    await setPinned(cheat, true);
+    await until(() => listed(pinned).includes(cheat), "the pinned cheat");
+    const row = rowIn(pinned, cheat);
+    const opener = find(row, (node) => /row-opener/.test(classOf(node)))[0];
+    const isOpen = () => !find(row, (node) => classOf(node) === "row-detail")[0].attributes.hidden;
+    const outside = () => onPage.pointerdown.forEach((listener) => listener({ target: pinned }));
+    const why = () => text(find(row, (node) => /save-state__label/.test(classOf(node)))[0]);
+    /** The player types it and presses outside; a browser tells the row as its field is left. */
+    const type = (value) => {
+        const setting = find(row, (node) => /strength__row/.test(classOf(node)))[0];
+        const field = find(setting, (node) => node.nodeName === "input")[0];
+        field.focus();
+        field.listeners.focus?.({ target: field, currentTarget: field });
+        field.value = value;
+        field.listeners.input({ target: field, currentTarget: field });
+        field.blur = () => {
+            delete field.blur;
+            field.blur();
+            for (let at = field; at !== row; at = at.parentNode)
+                at.listeners?.focusout?.({ target: field, currentTarget: at, relatedTarget: null });
+        };
+        outside();
+    };
+    press(opener);
+    await until(() => isOpen() && find(row, (node) => /strength__row/.test(classOf(node))).length, "the settings");
+
+    type("0");
+    await until(() => why() === "Above 0", "the reason");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.ok(isOpen(), "open with the reason");
+    outside();
+    await until(() => !isOpen(), "the next press to close them");
+
+    press(opener);
+    await until(isOpen, "the settings again");
+    failSaves = 1;
+    type("30");
+    await until(() => /locked/.test(why()), "the failed save");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.ok(isOpen(), "open with the failure");
+
+    const before = saves;
+    type("30");
+    await until(() => !isOpen(), "closed once it's saved");
+    assert.ok(saves > before);
+    assert.match(String((await fetchConfig()).cheatConfig.w3.buildspd), /30/);
+});
+
+test("on a touch screen and in a narrow window an opened pinned row keeps its pin in sight", async () => {
+    const css = await readFile(new URL("../src/ui/styles/home.css", import.meta.url), "utf8");
+    const start = css.indexOf("@media (hover: hover) and (min-width: 601px) {");
+    const end = css.indexOf("\n}\n", start);
+    const hides = /\.cheat-pin\.is-pinned \{\s*opacity: 0;/;
+    assert.match(css.slice(start, end), hides);
+    assert.doesNotMatch(css.slice(0, start) + css.slice(end), hides);
 });
 
 test("a page's cheat row pins from its own pin, and a failed pin is said on that row", async () => {

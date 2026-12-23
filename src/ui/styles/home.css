@@ -311,16 +311,16 @@
 .home-pinned .my-cheat .cheat-pin {
     width: 24px;
 }
-/* The row's pin is how it's unpinned, so it shows like any other pin, only when asked for. */
-.home-pinned .my-cheat:not(:hover):not(:focus-within) .cheat-pin.is-pinned {
-    opacity: 0;
-}
 @media (hover: hover) and (min-width: 601px) {
     .home-list .my-cheat {
         --row-tools: 88px;
     }
     .home-pinned .my-cheat {
         --row-tools: 114px;
+    }
+    /* The row's pin is how it's unpinned, so it shows like any other pin, only when asked for. */
+    .home-pinned .my-cheat:not(:hover):not(:focus-within) .cheat-pin.is-pinned {
+        opacity: 0;
     }
     .home-list .my-cheat:hover > .account-row__info .account-row__name,
     .home-list .my-cheat:focus-within > .account-row__info .account-row__name,

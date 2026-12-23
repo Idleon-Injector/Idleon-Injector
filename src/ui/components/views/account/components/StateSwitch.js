@@ -115,6 +115,7 @@ export const StateSwitch = ({
                     "toggle-switch state-switch",
                     isOn() ? "is-on" : "",
                     failure() ? "is-failed" : "",
+                    pending.val !== null ? "is-saving" : "",
                     className
                 ),
             title: () => failure() || resolveValue(title) || "",
