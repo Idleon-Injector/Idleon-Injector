@@ -20,21 +20,25 @@ const CALM_MS = 10 * 60 * 1000;
 // A game being closed can lose its page first and its connection a moment later; and the player may reload it themselves.
 const WAIT_MS = 3000;
 const CHECK_MS = 10000;
+const COPY_MS = 5000;
 
 /**
  * Watch the game behind `client` until its connection ends.
  * @param {Object} client - the game's CDP client, with Page and Runtime enabled
  * @param {{crashRescue?: boolean}} injectorConfig - read each time, so turning it off works at once
+ * @param {() => Promise<void>} keepSaveCopy - store the copy of its last save that a page may still hold
  */
-function watchForCrash(client, injectorConfig) {
+function watchForCrash(client, injectorConfig, keepSaveCopy) {
     const { Inspector, Page, Runtime } = client;
     let reloads = 0;
     let lastReload = 0;
     let waiting = null; // the timer between a crash and its reload
     let stopped = 0; // checks in a row that found the loop ended
     let asking = false;
+    let closed = false;
 
     const bringBack = async (what) => {
+        if (closed || !injectorConfig.crashRescue) return; // since the crash or the check
         if (Date.now() - lastReload > CALM_MS) reloads = 0;
         if (reloads === RELOADS_IN_A_ROW) {
             log.warn(`The game ${what} again. Close it and start the injector again.`);
@@ -68,6 +72,11 @@ function watchForCrash(client, injectorConfig) {
         }
         if (stopped !== 2) return; // once for each page: `stopped` goes on counting until a new one loads
         noteGameError("The game froze: its picture loop ended");
+        // The page still answers, and a reload would lose the copy. Not for longer than a moment.
+        await Promise.race([
+            Promise.resolve(keepSaveCopy()).catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, COPY_MS)),
+        ]);
         await bringBack("froze");
     };
     const checks = setInterval(check, CHECK_MS);
@@ -89,6 +98,7 @@ function watchForCrash(client, injectorConfig) {
     Inspector.targetReloadedAfterCrash(pageIsNew);
     Page.loadEventFired(pageIsNew);
     client.on("disconnect", () => {
+        closed = true;
         clearInterval(checks);
         clearTimeout(waiting);
     });

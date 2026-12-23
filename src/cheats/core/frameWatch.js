@@ -17,14 +17,23 @@ export function gameStopped() {
     const app = setupDone && gameContext["lime.app.Application"]?.current?.__backend;
     if (!app) return false;
     const { currentUpdate } = app; // the time of the game's newest frame
+    if (typeof currentUpdate !== "number") return false; // a game update renamed it: nothing to go by
     return new Promise((resolve) => {
         let refreshes = 0;
+        let next;
+        const hidden = setTimeout(() => {
+            cancelAnimationFrame(next);
+            resolve(false);
+        }, HIDDEN_MS);
         const look = () => {
-            if (app.currentUpdate !== currentUpdate) resolve(false);
-            else if (++refreshes === REFRESHES) resolve(true);
-            else requestAnimationFrame(look);
+            const runs = app.currentUpdate !== currentUpdate;
+            if (!runs && ++refreshes < REFRESHES) {
+                next = requestAnimationFrame(look);
+                return;
+            }
+            clearTimeout(hidden);
+            resolve(!runs);
         };
-        requestAnimationFrame(look);
-        setTimeout(() => resolve(false), HIDDEN_MS);
+        next = requestAnimationFrame(look);
     });
 }
