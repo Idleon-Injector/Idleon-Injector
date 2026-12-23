@@ -1,0 +1,212 @@
+// Account › Event Shop: owning an item gives what the game's buy gives once (8 cardifiers, 5 Shells, 10 Omega Balls),
+// landing with the item or not at all, once while the game runs, and taken back with it by an Undo.
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+
+const { router, game } = await createFakeApi();
+await loadUi(router);
+
+const text = (node) =>
+    typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
+const elements = (node, out = []) => {
+    if (node?.nodeType !== 1) return out;
+    out.push(node);
+    for (const child of node.childNodes) elements(child, out);
+    return out;
+};
+const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
+const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
+const isHidden = (node) =>
+    typeof node.attributes.hidden === "function" ? node.attributes.hidden() : node.attributes.hidden;
+
+const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+const { fetchChanges } = await importRepo("src/ui/services/api.js");
+
+const { gga } = game;
+const [CARDIFIERS, SHELL, OMEGA] = [50, 63, 71];
+const letters = Array.from({ length: 80 }, (_, index) => String.fromCharCode(0x100 + index));
+beforeEach(() => {
+    const items = Array.from({ length: 73 }, (_, index) => [`Item_${index}_@_Does_thing_${index}`, "10"]);
+    items[CARDIFIERS] = ["6_Star_Cardifiers_@_Gives_cardifiers", "200"];
+    items[SHELL] = ["Menagerie_Shell_@_Gives_Shells", "250"];
+    items[OMEGA] = ["Omega_Balls_@_Gives_Omega_Balls", "200"];
+    gga.CustomLists.h.NinjaInfo[39] = items.flat();
+    gga.Number2Letter = letters;
+    Object.assign(gga.OptionsListAccount, { 310: 40, 311: "", 602: 3, 625: 7 });
+    gga.Menagerie = [[100, 2, 4]];
+    delete gga.DNSM.h.EventShopGave;
+});
+
+const owned = () => String(gga.OptionsListAccount[311]);
+const counters = () => [gga.OptionsListAccount[602], gga.Menagerie[0][1], gga.OptionsListAccount[625]];
+const open = async () => {
+    const root = (await importRepo("src/ui/pages/account/event-shop/event-shop.js")).default.component();
+    const rowOf = (name) =>
+        byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]).startsWith(name));
+    await until(() => rowOf("Omega Balls"), "the items to load");
+    const box = (name) => elements(rowOf(name)).find((node) => node.attributes.role === "switch");
+    const noteOf = (name) => {
+        const note = byClass(rowOf(name), "account-row__note")[0];
+        return note && !isHidden(note) ? text(note) : "";
+    };
+    const button = (name) => elements(root).find((node) => /^button$/i.test(node.nodeName) && text(node) === name);
+    return {
+        root,
+        rowOf,
+        noteOf,
+        button,
+        isOn: (name) => text(byClass(rowOf(name), "state-switch__words")[0]) === "Owned",
+        says: (name) => text(byClass(rowOf(name), "state-switch__words")[0]),
+        flip: (name, on) => box(name).listeners.change({ target: { checked: on } }),
+    };
+};
+const press = { preventDefault() {}, stopPropagation() {}, currentTarget: null };
+const newest = async () => (await fetchChanges()).actions[0];
+
+for (const [name, index, gives, after] of [
+    ["6 Star Cardifiers", CARDIFIERS, "cardifiers", [11, 2, 7]],
+    ["Menagerie Shell", SHELL, "Shells", [3, 7, 7]],
+    ["Omega Balls", OMEGA, "Omega Balls", [3, 2, 17]],
+])
+    test(`${name}: on gives once, off keeps it and says so, on again gives nothing`, async () => {
+        const page = await open();
+        assert.equal(byClass(page.root, "account-row__warning").length, 0, "no warning: it gives what it should");
+        assert.equal(page.noteOf(name), "");
+        await page.flip(name, true);
+        assert.equal(owned(), letters[index]);
+        assert.deepEqual(counters(), after);
+        assert.equal(gga.OptionsListAccount[310], 40, "no points spent");
+        assert.equal(page.noteOf(name), "");
+
+        await page.flip(name, false);
+        assert.equal(owned(), "");
+        assert.deepEqual(counters(), after, "what it gave stays");
+        assert.equal(page.noteOf(name), `Already gave its ${gives}.`);
+        assert.equal((await open()).noteOf(name), `Already gave its ${gives}.`, "a page opened again knows it too");
+
+        await page.flip(name, true);
+        assert.equal(owned(), letters[index]);
+        assert.deepEqual(counters(), after, "nothing a second time");
+    });
+
+test("an ordinary item only gets owned", async () => {
+    const page = await open();
+    await page.flip("Item 5 ", true);
+    assert.equal(owned(), letters[5]);
+    assert.deepEqual(counters(), [3, 2, 7]);
+});
+
+test("an Undo takes the item and what it gave back as one, and owning it again gives it again", async () => {
+    const page = await open();
+    await page.flip("Omega Balls", true);
+    await until(async () => (await newest())?.entries.length === 3, "the save in History");
+    const { id } = await newest();
+    gga.OptionsListAccount[625] = 16; // one was used
+    await assert.rejects(undoAction(id), /changed since/);
+    assert.equal(owned(), letters[OMEGA], "refused whole: the item isn't taken without its balls");
+
+    gga.OptionsListAccount[625] = 17;
+    await undoAction(id);
+    assert.equal(owned(), "");
+    assert.deepEqual(counters(), [3, 2, 7]);
+    const again = await open();
+    assert.equal(again.noteOf("Omega Balls"), "");
+    await again.flip("Omega Balls", true);
+    assert.deepEqual(counters(), [3, 2, 17]);
+});
+
+test("Own all gives all three once, Remove all takes nothing back, one Undo takes back Own all", async () => {
+    const page = await open();
+    const ownAll = () => page.button("Own all").listeners.click(press);
+    await ownAll();
+    await until(() => owned().length === 73, "every item owned");
+    assert.deepEqual(counters(), [11, 7, 17]);
+    await until(async () => (await newest())?.entries.length === 5, "one action in History");
+    const { id } = await newest();
+    await undoAction(id);
+    assert.equal(owned(), "");
+    assert.deepEqual(counters(), [3, 2, 7]);
+
+    const later = await open();
+    await later.button("Own all").listeners.click(press);
+    await until(() => owned().length === 73, "every item owned again");
+    later.button("Remove all").listeners.click(press);
+    await until(() => byClass(later.root, "tabbed-list__yes")[0], "the tray to ask");
+    byClass(later.root, "tabbed-list__yes")[0].listeners.click(press);
+    await until(() => owned() === "", "every item removed");
+    assert.deepEqual(counters(), [11, 7, 17], "Remove all takes nothing back");
+    await until(() => later.noteOf("Menagerie Shell") === "Already gave its Shells.", "the rows to say so");
+    await later.button("Own all").listeners.click(press);
+    await until(() => owned().length === 73, "every item owned once more");
+    assert.deepEqual(counters(), [11, 7, 17], "nothing twice");
+});
+
+test("a gift the game won't keep leaves the item off, says so, and works on the next try", async () => {
+    const page = await open();
+    const ola = gga.OptionsListAccount;
+    Object.defineProperty(ola, 625, { get: () => 7, set() {}, configurable: true, enumerable: true });
+    await page.flip("Omega Balls", true);
+    assert.equal(owned(), "");
+    assert.equal(page.says("Omega Balls"), "game kept old value");
+    Object.defineProperty(ola, 625, { value: 7, writable: true, configurable: true, enumerable: true });
+    await page.flip("Omega Balls", true);
+    assert.equal(page.isOn("Omega Balls"), true);
+    assert.deepEqual(counters(), [3, 2, 17]);
+});
+
+test("a counter that can't be read keeps only its item off", async () => {
+    gga.Menagerie = [];
+    const page = await open();
+    await page.flip("Menagerie Shell", true);
+    assert.equal(owned(), "");
+    assert.equal(page.says("Menagerie Shell"), "Can't read your Shells. Menagerie Shell stays off.");
+    await page.button("Own all").listeners.click(press);
+    await until(() => owned().length === 72, "the others to be owned");
+    await until(
+        () => /Can't read your Shells\. Menagerie Shell stays off\./.test(text(page.root)),
+        "the tray to say so"
+    );
+});
+
+test("a counter that moves while the save is on its way gives nothing twice and can be tried again", async (t) => {
+    const realFetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = realFetch));
+    const page = await open();
+    globalThis.fetch = (url, options) => {
+        if (String(url).endsWith("/gga/write-many")) gga.OptionsListAccount[625] = 8;
+        return realFetch(url, options);
+    };
+    await page.flip("Omega Balls", true);
+    assert.equal(page.says("Omega Balls"), "Changed meanwhile. Try again.");
+    assert.deepEqual([owned(), gga.OptionsListAccount[625]], ["", 8]);
+    globalThis.fetch = realFetch;
+    await page.flip("Omega Balls", true);
+    assert.equal(gga.OptionsListAccount[625], 18);
+});
+
+test("a lost answer shows the item owned, as it landed with its gift", async (t) => {
+    const realFetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = realFetch));
+    const page = await open();
+    globalThis.fetch = async (url, options) => {
+        const answer = await realFetch(url, options);
+        if (!String(url).endsWith("/gga/write-many")) return answer;
+        return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
+    };
+    await page.flip("Omega Balls", true);
+    assert.equal(page.isOn("Omega Balls"), true);
+    assert.deepEqual(counters(), [3, 2, 17]);
+});
+
+test("a changed list: another item in Omega Balls' place gives nothing, Omega Balls gives where it is now", async () => {
+    const shop = gga.CustomLists.h.NinjaInfo[39];
+    shop[2 * OMEGA] = "Other_Item_@_Does_a_thing";
+    shop.push("Omega_Balls_@_Gives_Omega_Balls", "200");
+    const page = await open();
+    await page.flip("Other Item", true);
+    assert.deepEqual(counters(), [3, 2, 7]);
+    await page.flip("Omega Balls", true);
+    assert.deepEqual(counters(), [3, 2, 17]);
+});
