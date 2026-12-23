@@ -1227,39 +1227,67 @@ test("a set saved again on another character is a second one, though the first s
     }
 });
 
-test("an Equip whose answer is lost leaves its food to the next press, and its tile says that", async () => {
+// The server's answer is lost: the page asks for it again and finishes. The game's own is lost: nobody knows, so the
+// page says so, reads again and leaves the food to the next press. Undo puts the old gear back either way.
+test("an Equip whose answer is lost on the way is finished, and Undo puts the old gear back", async () => {
     await show("Rare Drops");
-    const route = router.routes.POST.get("/api/game/gga/write-many");
-    router.routes.POST.set("/api/game/gga/write-many", async (req, res) => {
-        router.routes.POST.set("/api/game/gga/write-many", route);
-        await route(req, { status: () => ({ json() {} }), json() {} });
-        return res.status(500).json({ error: "The answer was lost" });
-    });
-    const kept = {
-        order: structuredClone(gga.EquipmentOrder),
-        map: structuredClone(gga.EquipmentMap),
-        quantity: structuredClone(gga.EquipmentQuantity),
+    const worn = gga.EquipmentOrder[0][1];
+    const sent = globalThis.fetch;
+    globalThis.fetch = async (url, options) => {
+        const response = await sent(url, options);
+        if (!String(url).endsWith("/write-many")) return response;
+        globalThis.fetch = sent;
+        throw new TypeError("Failed to fetch");
     };
-    try {
-        await equip();
-        await until(() => failedLine(), "the failure to be said");
-        await settle();
-        assert.equal(gga.EquipmentOrder[0][1], "EquipmentWands9", "the gear landed");
-        assert.equal(noteOf(page, "Rare Drops"), "Food not set");
-        assert.ok(usable(tool(page, EQUIP)), "Equip finishes it");
-        await click(page, EQUIP);
-        assert.ok(!asking(page), "nothing is replaced, so nothing is asked");
-        await until(() => line(page) === "Equipped on Lumi_Main.", "the food to be set");
-        await settle();
-        assert.ok(!usable(tool(page, /^Worn now$/)));
-        assert.ok(gga.EquipmentQuantity[2].some((amount) => amount > 1));
-    } finally {
-        router.routes.POST.set("/api/game/gga/write-many", route);
-        gga.EquipmentOrder = kept.order;
-        gga.EquipmentMap = kept.map;
-        gga.EquipmentQuantity = kept.quantity;
-        await refreshed();
-    }
+    await equip();
+    await until(() => line(page) === "Equipped on Lumi_Main.", "the set to land");
+    await settle();
+    assert.equal(gga.EquipmentOrder[0][1], "EquipmentWands9");
+    await undoLast();
+    assert.equal(gga.EquipmentOrder[0][1], worn);
+});
+
+test("an Equip nobody knows the end of says so, leaves its food to the next press, and Undo puts the old gear back", async () => {
+    await show("Rare Drops");
+    const worn = gga.EquipmentOrder[0][1];
+    const quantity = structuredClone(gga.EquipmentQuantity);
+    const { evaluate } = game.runtime;
+    const loseNext = () => {
+        game.runtime.evaluate = async (request) => {
+            if (!/^writeGamePaths\(/.test(request.expression)) return evaluate.call(game.runtime, request);
+            game.runtime.evaluate = evaluate;
+            await evaluate.call(game.runtime, request);
+            throw new Error("Target closed");
+        };
+    };
+    const NO_ANSWER = "No answer from the game. It may have saved.";
+    loseNext();
+    await equip();
+    await until(() => failedLine(), "the failure to be said");
+    await settle();
+    assert.equal(line(page), NO_ANSWER, "still said after the page read again");
+    assert.equal(gga.EquipmentOrder[0][1], "EquipmentWands9", "the gear landed");
+    assert.equal(noteOf(page, "Rare Drops"), "Food not set");
+    assert.ok(usable(tool(page, EQUIP)), "Equip finishes it");
+    await undoLast();
+    assert.equal(gga.EquipmentOrder[0][1], worn);
+
+    loseNext();
+    await equip();
+    await until(() => failedLine(), "the failure to be said");
+    await settle();
+    await click(page, EQUIP);
+    assert.ok(!asking(page), "nothing is replaced, so nothing is asked");
+    await until(() => line(page) === "Equipped on Lumi_Main.", "the food to be set");
+    await settle();
+    assert.ok(!usable(tool(page, /^Worn now$/)));
+    assert.ok(gga.EquipmentQuantity[2].some((amount) => amount > 1));
+    const [food, gear] = (await fetchChanges()).actions;
+    await undoAction(food.id);
+    await undoAction(gear.id);
+    await settle();
+    assert.equal(gga.EquipmentOrder[0][1], worn);
+    assert.deepEqual(gga.EquipmentQuantity, quantity);
 });
 
 test("a failed Equip isn't said of the next character", async () => {
@@ -1337,15 +1365,72 @@ test("an own set comes back with its rolls and leaves the food as it is; the sam
 
 test("the second press of a double press is no answer, a press after it is", async () => {
     await show("Rare Drops");
+    const now = () => performance.now();
+    const pressed = now();
     await click(page, EQUIP);
     const yes = byClass(doing(page), "tabbed-list__yes")[0];
     const since = requests.length;
-    yes.listeners.click({ isTrusted: true });
+    yes.listeners.click({ isTrusted: true, timeStamp: now() });
     await settle();
     assert.ok(asking(page), "still asked");
+    await pause(450);
+    // A busy page hears of the second press late: it was made before the question stood there.
+    yes.listeners.click({ isTrusted: true, timeStamp: pressed + 200 });
+    await settle();
+    assert.ok(asking(page), "still asked");
+    // Enter still held from the press that asked: the browser clicks for each repeat, unless that is prevented.
+    let prevented = 0;
+    const key = (repeat) => ({ key: "Enter", repeat, preventDefault: () => prevented++ });
+    for (const name of ["tabbed-list__yes", "tabbed-list__other"]) {
+        byClass(doing(page), name)[0].listeners.keydown(key(true));
+        byClass(doing(page), name)[0].listeners.keydown(key(false));
+    }
+    assert.equal(prevented, 2, "its repeats press nothing, a new Enter does");
     assert.deepEqual(after(since, "write"), []);
-    await pause(400);
-    yes.listeners.click({ isTrusted: true });
+    yes.listeners.click({ isTrusted: true, timeStamp: now() });
     await until(() => line(page) === "Equipped on Lumi_Main.", "the set to land");
     await undoLast();
+});
+
+// Edited by hand or written half: such a set doesn't keep the page from opening, stays in the config, and can go.
+test("damaged own sets don't keep the page from opening, stay in the config, and can be deleted", async () => {
+    const whole = { ...savedLoadout(), id: "whole", name: "Whole" };
+    const damaged = [
+        null,
+        "text",
+        { id: "no-name" },
+        { name: "No id", classes: whole.classes },
+        { ...whole, id: "no-gear", name: "No gear", equipment: null },
+        { ...whole, id: "odd-tools", name: "Odd tools", tools: "EquipmentTools1" },
+        { ...whole, id: "odd-class", name: "Odd class", classes: {} },
+    ];
+    await setWardrobe({ loadouts: [...damaged, whole] });
+    let root;
+    try {
+        root = await open();
+        const own = tiles(root)
+            .map(nameOf)
+            .filter((name) => ["Whole", "No gear", "Odd tools", "Odd class", "No id"].includes(name));
+        assert.deepEqual(own, ["No gear", "Odd tools", "Odd class", "Whole"]);
+        for (const name of own.slice(0, 3)) assert.equal(noteOf(root, name), "Damaged");
+        assert.deepEqual((await wardrobeConfig()).loadouts, [...damaged, whole], "reading changes nothing");
+
+        press(root, "No gear");
+        await settle();
+        assert.match(line(root), /^Invalid saved loadout/);
+        assert.ok(!usable(tool(root, EQUIP)));
+        await click(root, /^Delete$/);
+        assert.equal(line(root), "Delete No gear?");
+        answer(root);
+        await settle();
+        const left = damaged.filter((set) => set?.id !== "no-gear");
+        assert.deepEqual((await wardrobeConfig()).loadouts, [...left, whole], "only that one is gone");
+
+        await save("One more", root);
+        assert.equal(line(root), "Saved under Your sets.");
+        assert.deepEqual((await wardrobeConfig()).loadouts.slice(0, -1), [...left, whole]);
+    } finally {
+        await setWardrobe({ loadouts: [] });
+        await refreshed();
+    }
 });

@@ -346,8 +346,13 @@ const trayReason = (run) => {
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
 };
 
-// An answer can stand where the button that asked stood: the second press of a double press isn't an answer.
+// An answer can stand where the button that asked stood: a press made before the question stood there this long is the
+// second one of a double press, and no answer. It counts from when it was pressed, as a busy page hears of it late.
 const ANSWER_AFTER = 400;
+// Nor is a key held down since it asked: only a new press answers.
+const ignoreHeldKey = (e) => {
+    if (e.repeat && e.key === "Enter") e.preventDefault();
+};
 
 /**
  * The tray of tools under a list's head (TabbedList, ListPanel), and the question a tool can ask in it before a risky
@@ -363,7 +368,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     const answer = (pick, event) => {
         const question = asking.val;
         if (!question) return;
-        if (pick && event?.isTrusted && performance.now() - question.askedAt < ANSWER_AFTER) return;
+        if (pick && event?.isTrusted && event.timeStamp - question.askedAt < ANSWER_AFTER) return;
         asking.val = null;
         // A keyboard player goes back to the button that asked, once it shows again (the next frame).
         if (question.byKeyboard) requestAnimationFrame(() => question.from?.focus({ preventScroll: true }));
@@ -385,6 +390,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             class: answerClass("tabbed-list__yes"),
             "aria-describedby": questionId,
             disabled: () => Boolean(busy?.()),
+            onkeydown: ignoreHeldKey,
             onclick: (e) => answer((q) => q.onConfirm, e),
         },
         () => asking.val?.confirmLabel ?? ""
@@ -396,6 +402,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             "aria-describedby": questionId,
             hidden: () => !asking.val?.other,
             disabled: () => Boolean(busy?.()),
+            onkeydown: ignoreHeldKey,
             onclick: (e) => answer((q) => q.other.onConfirm, e),
         },
         () => asking.val?.other?.label ?? ""
@@ -421,7 +428,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         // Pressed from the keyboard, the asking button holds focus: the answer takes it. A click leaves focus alone,
         // so nothing is ringed that the pointer didn't touch.
         const byKeyboard = document.activeElement === from;
-        asking.val = {
+        const asked = {
             question,
             confirmLabel,
             from,
@@ -434,7 +441,11 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             byKeyboard,
             askedAt: performance.now(),
         };
-        if (byKeyboard) requestAnimationFrame(() => yesButton.focus({ preventScroll: true }));
+        asking.val = asked;
+        requestAnimationFrame(() => {
+            asked.askedAt = performance.now(); // on screen from this frame on
+            if (byKeyboard) yesButton.focus({ preventScroll: true });
+        });
     };
     van.derive(() => {
         searchHits.val;

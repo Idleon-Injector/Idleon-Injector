@@ -543,7 +543,13 @@ test("Caves: Add all saves the list in one write, with the old list for its Undo
     button(page, "Add all").listeners.click({ preventDefault() {} });
     await until(() => gga.Spelunk[6].length > before.length, "the objects to be added");
     assert.equal(requests.slice(start).filter((request) => request.includes("/gga/write")).length, 1);
-    await until(() => requests.slice(start).some((request) => /POST .*\/changes$/.test(request)), "the log");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const [logged] = (await fetchChanges()).actions;
+    assert.deepEqual(
+        logged.entries.map((entry) => [entry.path, entry.before]),
+        [["Spelunk[6]", before]],
+        "the log"
+    );
     assert.deepEqual([...gga.Spelunk[6]].slice(0, before.length), before, "the game's objects stay first");
     gga.Spelunk[6] = before;
 });

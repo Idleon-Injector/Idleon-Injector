@@ -234,7 +234,7 @@ test("a lost answer is a save like any other: owned, in History, and Undo takes 
     globalThis.fetch = async (url, options) => {
         const answer = await realFetch(url, options);
         if (!String(url).endsWith("/gga/write-many")) return answer;
-        return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
+        throw new TypeError("connection lost");
     };
     await page.flip("Omega Balls", true);
     assert.equal(await page.isOn("Omega Balls"), true);

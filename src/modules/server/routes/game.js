@@ -1,4 +1,5 @@
 const { createLogger } = require("../../utils/logger");
+const { createChangeLog } = require("./changes");
 
 const log = createLogger("API");
 
@@ -17,19 +18,31 @@ const normalizeReadValue = (value) => {
  * With `character`, the game writes nothing unless that character is in play, checked in that same call.
  * `restore`: the writes put a save copy back.
  * @returns {Promise<{ ok: boolean, results: Array<{ path: string, ok: boolean, value?: any, error?: string }> }>}
- * @throws {Error} when the game couldn't run the writes at all, or refused them (`refused`: another character in play)
+ * @throws {Error} when the game couldn't run the writes at all, or refused them (`refused`: another character in play);
+ *   `written: false` on the ones that say for sure that nothing was written
  */
 async function writeGamePaths(gameBridge, writes, character, { restore = false } = {}) {
     const result = await gameBridge.callHelper(
         "writeGamePaths",
         character === undefined ? [writes] : restore ? [writes, character, true] : [writes, character]
     );
-    if (result.error) throw new Error(`Batch write failed: ${result.error.text}`);
+    if (result.error) {
+        const reason = `Batch write failed: ${result.error.text}`;
+        throw Object.assign(new Error(reason), { reason });
+    }
     const data = result.value;
     if (!data || typeof data !== "object") throw new Error("Batch write returned no data");
-    if (data.error) throw Object.assign(new Error(data.error), { refused: data.refused === true });
+    if (data.error) throw Object.assign(new Error(data.error), { refused: data.refused === true, written: false });
     return data;
 }
+
+// What the page says when a write's answer from the game got lost (api.js says the same when it can't ask any more).
+const NO_ANSWER = "No answer from the game. It may have saved.";
+/** The answer to a write that failed with `error`: nothing written, or nobody knows. */
+const failedWrite = (error) =>
+    error.written === false
+        ? { status: error.refused ? 409 : 500, body: { error: error.message }, landed: [] }
+        : { status: 500, body: { error: error.reason ?? NO_ANSWER, unsure: true }, landed: null };
 
 // The game makes one picture at a time, a frame apart: a page asking for many at once (all 177 at once stalls the
 // game for about 0.2 s) costs it a millisecond or two a frame instead.
@@ -158,7 +171,8 @@ function sendPicture(res, dataUrl) {
     res.end(Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64"));
 }
 
-function setupGameRoutes(app, gameBridge) {
+/** `changes`: the change log the pages' writes go in (routes/changes.js). */
+function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
     // Frame 0 as a PNG for <img>. The menu falls back to the pet's name on a 404.
     app.get("/api/game/pet-picture", async (req, res) => {
         sendPicture(res, (await readPetPicture(gameBridge, req, false))?.png);
@@ -385,7 +399,7 @@ function setupGameRoutes(app, gameBridge) {
     });
 
     app.post("/api/game/gga/write", async (req, res) => {
-        const { path, value } = await req.json();
+        const { path, value, write, change } = await req.json();
         if (!path || typeof path !== "string") {
             return res.status(400).json({ error: "Missing or invalid path (must be a non-empty string)" });
         }
@@ -398,26 +412,29 @@ function setupGameRoutes(app, gameBridge) {
             return res.status(400).json({ error: "value must be JSON-serializable" });
         }
 
-        try {
-            const result = await gameBridge.callHelper("writeGamePath", [path, value]);
-
-            if (result.error) {
-                return res.status(500).json({ error: "Write failed", details: result.error.text });
-            }
-
-            const data = result.value;
-            if (!data || typeof data !== "object") {
-                return res.status(500).json({ error: "Write returned no data" });
-            }
-            if (data.error) return res.status(500).json({ error: data.error });
-
-            log.debug(`Write path: ${path} = ${serialized}`);
-            // `value` is read back in the game's same call, before any game tick (writePath).
-            res.json({ ok: true, value: normalizeReadValue(data.value) });
-        } catch (err) {
-            log.error("Error in /api/game/gga/write:", err);
-            res.status(500).json({ error: err.message });
+        const writes = [{ path, value }];
+        if (change !== undefined && !changes.fits(change, writes)) {
+            return res.status(400).json({ error: "Invalid change" });
         }
+
+        const { status, body } = await changes.run({ write, change }, writes, async () => {
+            try {
+                const result = await gameBridge.callHelper("writeGamePath", [path, value]);
+                if (result.error) throw Object.assign(new Error("Write failed"), { reason: result.error.text });
+
+                const data = result.value;
+                if (!data || typeof data !== "object") throw new Error("Write returned no data");
+                if (data.error) throw Object.assign(new Error(data.error), { written: false });
+
+                log.debug(`Write path: ${path} = ${serialized}`);
+                // `value` is read back in the game's same call, before any game tick (writePath).
+                return { status: 200, body: { ok: true, value: normalizeReadValue(data.value) }, landed: [true] };
+            } catch (err) {
+                log.error("Error in /api/game/gga/write:", err);
+                return failedWrite(err);
+            }
+        });
+        res.status(status).json(body);
     });
 
     app.post("/api/game/gga/delete", async (req, res) => {
@@ -448,7 +465,7 @@ function setupGameRoutes(app, gameBridge) {
     });
 
     app.post("/api/game/gga/write-many", async (req, res) => {
-        const { writes, character } = await req.json();
+        const { writes, character, write, change } = await req.json();
         if (!Array.isArray(writes) || writes.length === 0) {
             return res.status(400).json({ error: "Missing or invalid writes (must be a non-empty array)" });
         }
@@ -476,24 +493,26 @@ function setupGameRoutes(app, gameBridge) {
             return res.status(400).json({ error: "writes must be JSON-serializable" });
         }
 
-        try {
-            const data = await writeGamePaths(gameBridge, writes, character);
-            log.debug(`Batch write: ${writes.length} paths`);
-            res.json({
-                ...data,
-                results: data.results.map((entry) =>
-                    entry.ok ? { ...entry, value: normalizeReadValue(entry.value) } : entry
-                ),
-            });
-        } catch (err) {
-            // A refusal (another character in play) is an answer, not a fault: 409, and the reason for the page.
-            if (err.refused) {
-                log.warn(`Batch write refused: ${err.message}`);
-                return res.status(409).json({ error: err.message });
-            }
-            log.error("Error in /api/game/gga/write-many:", err);
-            res.status(500).json({ error: err.message });
+        if (change !== undefined && !changes.fits(change, writes)) {
+            return res.status(400).json({ error: "Invalid change" });
         }
+
+        const { status, body } = await changes.run({ write, change }, writes, async () => {
+            try {
+                const data = await writeGamePaths(gameBridge, writes, character);
+                log.debug(`Batch write: ${writes.length} paths`);
+                const results = data.results.map((entry) =>
+                    entry.ok ? { ...entry, value: normalizeReadValue(entry.value) } : entry
+                );
+                return { status: 200, body: { ...data, results }, landed: results.map((entry) => entry.ok) };
+            } catch (err) {
+                // A refusal (another character in play) is an answer, not a fault: 409, and the reason for the page.
+                if (err.refused) log.warn(`Batch write refused: ${err.message}`);
+                else log.error("Error in /api/game/gga/write-many:", err);
+                return failedWrite(err);
+            }
+        });
+        res.status(status).json(body);
     });
 }
 
