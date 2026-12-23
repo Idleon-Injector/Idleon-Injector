@@ -7,6 +7,7 @@ exports.startupCheats = [];
 exports.cheatConfig = {
     unban: true, // Prevents accounts from being banned. May not work due to multiple ban methods
     ingameUI: true, // Enables the in-game UI overlay
+    smallSave: true, // Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game
     steamachieve: true, // Allows unlocking Steam achievements
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
     automation: {

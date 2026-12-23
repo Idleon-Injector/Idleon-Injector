@@ -35,7 +35,8 @@
             "removeImage",
             "resizeImage",
             "runLater",
-            "runPeriodically"
+            "runPeriodically",
+            "saveGame"
         ],
         "class": [
             "scripts.ActorEvents_116",
@@ -62,7 +63,9 @@
             "scripts.ActorEvents_670",
             "scripts.ActorEvents_713",
             "scripts.ActorEvents_741",
-            "scripts.ActorEvents_91"
+            "scripts.ActorEvents_91",
+            "scripts.SceneEvents_10",
+            "scripts.SceneEvents_20"
         ],
         "clist": [
             "AchieveOrderingz",
@@ -659,6 +662,7 @@
         "resizeImage": "40ac7347609f0505",
         "runLater": "b9c489a031f9a89a",
         "runPeriodically": "9d75ff3541c54aec",
+        "saveGame": "ffd9073659d224da",
         "scripts.ActorEvents_116._event_AttacksPage": "185a41edac7461e9",
         "scripts.ActorEvents_116._event_STORAGECHEST": "6177242c36372bb7",
         "scripts.ActorEvents_122._event_Click2": "7198167b765d4129",

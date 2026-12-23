@@ -497,6 +497,25 @@ not on an AFK target gets the stats only.
 
 Source: [Wardrobe compare](../src/cheats/helpers/wardrobe/compare.js).
 
+## Leave the game's own tables out of its save on the PC
+
+Decision: the game's save in the browser no longer holds its two fixed tables (`CustomLists`, `CustomMaps`), and when a
+write fails, the save before it is put back. This only happens in a run where the game was seen filling both tables
+itself; otherwise its save stays as it is, and the help report says so.
+
+Why: the game writes that save every 30 seconds. With the tables it is 5.1 million characters: a freeze of about 0.13
+seconds each time, and so close to a browser's limit (5.24 million) that a growing account stops fitting, which left no
+save at all. The tables are the same for everyone, and the game fills them before it reads its save. So it reads the
+smaller save without the injector too.
+
+Alternative: write the save less often, or pack it (then the game can't read it without the injector).
+
+Trade-off: a game update that keeps something of the player's in those tables would lose it; nothing in today's game
+does. The cloud save never held them, and the save copies and the save check read the running game, not this save.
+`cheatConfig.smallSave` turns it off.
+
+Source: [Small save](../src/cheats/core/smallSave.js).
+
 ## Show game pictures only from the running game
 
 Decision: a pet's picture is read from the game's own sprite in the page (`getPetPicture`) and handed to the menu by

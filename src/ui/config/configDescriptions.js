@@ -3,6 +3,8 @@
 export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
+    "cheatConfig.smallSave":
+        "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
     "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
     "cheatConfig.automation.pets":

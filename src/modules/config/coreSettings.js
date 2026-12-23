@@ -13,6 +13,10 @@ module.exports = {
             description: "Prevents accounts from being banned. May not work due to multiple ban methods",
         },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
+        smallSave: {
+            default: true,
+            description: "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
+        },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
         chng_enabled: {
             default: false,
