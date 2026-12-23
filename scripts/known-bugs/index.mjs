@@ -348,9 +348,14 @@ export async function loadUi(router) {
     };
     // Re-renders swap the node in its parent, so a test can read what a page shows after a change.
     class Node {
-        // Pages render here without being put in the body; a test about rows outside the document sets its own.
+        // Pages render here without being put in the body, so every node counts as in the document. A test about nodes
+        // outside it sets a node's own, or the prototype's getter (row-slices.test.mjs).
+        connected = true;
         get isConnected() {
-            return true;
+            return this.connected;
+        }
+        set isConnected(on) {
+            this.connected = on;
         }
         replaceWith(next) {
             const siblings = this.parentNode?.childNodes ?? [];
