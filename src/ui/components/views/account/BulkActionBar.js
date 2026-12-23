@@ -111,7 +111,7 @@ export const SetAllNumberControl = ({
     });
     fieldByValue.set(value, field);
     return div(
-        { class: "account-setall-row" },
+        { class: () => `account-setall-row${value.val === "" ? "" : " is-typed"}` },
         label ? span({ class: "account-setall-row__label" }, label) : null,
         div({ class: "account-setall-row__input" }, field),
         SetAllApplyButton({
@@ -269,7 +269,8 @@ export const SetAllTool = ({
  *
  * @param {object} opts
  * @param {Function} opts.ask the tray's question (TabbedList, ListPanel)
- * @param {{value: *, label: string}[]} opts.steps the same steps as the lines' pickers
+ * @param {{value: *, label: string, art?: Node}[]} opts.steps the same steps as the lines' pickers; `art`: a picture
+ *   over the step's word (a card in a tier's frame)
  * @param {() => Array} opts.lines the lines it acts on now (the ones the top bar's search shows)
  * @param {(line: *) => *} opts.pickedOf a line's step now
  * @param {(lines: Array, value: *) => Promise} opts.write gives `lines` the step `value`
@@ -320,11 +321,17 @@ export const AllToTool = ({
             label: step.label,
             status: bulk.status,
             disabled: () => disabled() || (!changing().length && !behind()),
+            ...(step.art && {
+                buttonProps: { "aria-label": stepName(step) },
+                // As a picture it is a pick (PressPage.js): the step every line has is the picked one.
+                className: () => (lines().length && !changing().length ? "is-picked" : ""),
+            }),
             onClick: (e) => {
                 e.preventDefault();
                 return askOrRun();
             },
         });
+        if (step.art) stepButton.prepend(step.art);
         return stepButton;
     });
     return div({ class: "tabbed-list__tool-group" }, span({ class: "tabbed-list__tool-label" }, "All to"), ...buttons);

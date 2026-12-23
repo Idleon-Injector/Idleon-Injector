@@ -28,9 +28,9 @@ const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
         String(node.attributes.class).includes("is-hidden-until-ready")
     );
-async function openPage(file) {
+async function openPage(file, thing = "account-row") {
     const root = (await importRepo(file)).default.component();
-    await until(() => byClass(root, "account-row").length > 0 && pageRead(root), `${file} to load`);
+    await until(() => byClass(root, thing).length > 0 && pageRead(root), `${file} to load`);
     return root;
 }
 const saveState = (row) => classes(byClass(row, "save-state")[0]);
@@ -153,7 +153,22 @@ const refuseWrites = (object, key) => {
     return () =>
         Object.defineProperty(object, key, { value: kept, writable: true, configurable: true, enumerable: true });
 };
-// The tray's All to: its step buttons after the "All to" label, and the tray's line (what it acts on, or its question).
+// Cards are pictures in a grid; a pressed one shows on the right (PressPage.js), nothing pressed the tools for all.
+const openCards = () => openPage(CARDS, "press-tile");
+const tiles = (root) => byClass(root, "press-tile");
+const note = (tile) => text(byClass(tile, "press-tile__note")[0]);
+const shownRow = async (root) => {
+    const shown = () => byClass(root, "press-side__one").filter((node) => node.attributes.hidden === false);
+    await until(() => shown().length === 1 && byClass(shown()[0], "press-values").length > 0, "the right side");
+    return byClass(shown()[0], "press-values")[0];
+};
+const openCard = async (root, tile) => {
+    await press(tile);
+    return shownRow(root);
+};
+const tierOf = (row, n) =>
+    byClass(row, "press-choice").find((node) => node.attributes["aria-label"].startsWith(`Tier ${n},`));
+// The All to: its step buttons after the "All to" label, and the line over them (what it acts on, or its question).
 const allTo = (root, tier) => {
     const group = elements(root).find(
         (node) => classes(node).includes("tabbed-list__tool-group") && /^All to/.test(text(node))
@@ -163,27 +178,69 @@ const allTo = (root, tier) => {
 const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
 const answer = (root) => byClass(root, "tabbed-list__yes")[0];
 
-test("card search: a card found in the menu's search opens its region, which has no tab to press", async () => {
-    const { tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
-    const root = await openPage(CARDS);
-    const paneOf = (region) => root.querySelector(`.account-page-pane[data-tab="${region}"]`);
-    const hidden = root.querySelectorAll(".account-page-pane--hidden")[0].attributes["data-tab"];
-    tabRequest.val = { page: "account.cards", tab: hidden };
-    await until(() => !paneOf(hidden).classList.contains("account-page-pane--hidden"), "the card's region to open");
-    // The open region is kept for the session: back to the first for the next test.
-    tabRequest.val = {
-        page: "account.cards",
-        tab: root.querySelectorAll(".account-page-pane")[0].attributes["data-tab"],
-    };
-    await until(() => paneOf(hidden).classList.contains("account-page-pane--hidden"), "the first region to open");
-    tabRequest.val = null;
+test("cards: a press shows a card on the right, another switches, the same one closes; the list keeps its nodes", async () => {
+    const root = await openCards();
+    const before = tiles(root);
+    const [first, second] = before;
+    assert.ok(byClass(root, "press-values--all").length, "nothing pressed: all of them at once");
+    const row = await openCard(root, first);
+    assert.equal(first.attributes["aria-pressed"], "true");
+    assert.equal(text(byClass(row, "press-head__name")[0]), text(byClass(first, "press-tile__name")[0]));
+    await openCard(root, second);
+    await until(() => first.attributes["aria-pressed"] === "false", "the first to close");
+    assert.equal(byClass(root, "press-values").filter((node) => classes(node).includes("account-row")).length, 2);
+    await press(first);
+    await until(() => first.attributes["aria-pressed"] === "true", "the first again");
+    assert.equal(await shownRow(root), row, "what it shows is kept, with its Undo and its failure");
+    await press(first);
+    await until(() => first.attributes["aria-pressed"] === "false", "it to close");
+    assert.ok(classes(await shownRow(root)).includes("press-values--all"));
+    assert.deepEqual(tiles(root), before, "the grid is the same");
+});
+
+test("cards: a card found in the menu's search opens", async () => {
+    const root = await openCards();
+    const last = tiles(root).at(-1);
+    last.listeners.searchfound({});
+    await until(() => last.attributes["aria-pressed"] === "true", "it to open");
+    last.listeners.searchfound({});
+    await until(() => last.attributes["aria-pressed"] === "true", "it to stay open when found again");
+});
+
+test("cards: the bonus shows its number from the game's own level, and its name alone without one", async () => {
+    gga.Cards[0].h.mob0 = 9;
+    const root = await openCards();
+    const row = await openCard(root, tiles(root)[0]);
+    // The fake game answers 5 for every level; a level of this card adds 2.
+    await until(() => text(byClass(row, "press-head__line")[0]) === "+10 Base WIS", "the number");
+    assert.equal(text(byClass(row, "press-head__line")[1]), "Next tier at 21");
+});
+
+test("cards: a save that failed is said under its picture too, after another card was pressed", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 7;
+    const root = await openCards();
+    const [first, second] = tiles(root);
+    const row = await openCard(root, first);
+    const restore = refuseWrites(cards, "mob0");
+    try {
+        await saveRow(row, 8);
+        await openCard(root, second);
+        assert.equal(note(first), "Not saved");
+    } finally {
+        restore();
+    }
+    await openCard(root, first);
+    assert.match(saveState(row), /save-state--error/, "the reason is still there");
+    await saveRow(row, 9);
+    await until(() => note(first) === "9", "the next try to clear it");
 });
 
 test("card search: All to a tier that would lower cards asks in the tray, and lowers them on the answer", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 37;
     cards.mob1 = 74;
-    const root = await openPage(CARDS);
+    const root = await openCards();
     const before = cardWrites();
     await press(allTo(root, 1));
     assert.equal(trayLine(root), "Lower 2 cards to tier 1?", "it asks");
@@ -191,55 +248,77 @@ test("card search: All to a tier that would lower cards asks in the tray, and lo
 
     await press(answer(root));
     await until(() => cards.mob0 === 6 && cards.mob1 === 6, "the cards to come down to tier 1");
-    assert.equal(trayLine(root), "All 2 cards in Blunder Hills");
+    assert.equal(trayLine(root), "All 2 cards");
 });
 
 test("card search: All to a tier that only raises runs on one press", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 0;
     cards.mob1 = 0;
-    const root = await openPage(CARDS);
+    const root = await openCards();
     await press(allTo(root, 2));
     await until(() => cards.mob0 === 21 && cards.mob1 === 21, "the cards to reach tier 2");
-    assert.equal(trayLine(root), "All 2 cards in Blunder Hills", "it didn't ask");
+    assert.equal(trayLine(root), "All 2 cards", "it didn't ask");
 });
 
 test("card search: a card's tier pick sets its amount to the tier's least", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 0;
-    const root = await openPage(CARDS);
-    const row = byClass(root, "account-row")[0];
-    const tier = (n) => elements(row).find((node) => node.nodeName === "button" && text(node).trim() === String(n));
-    await press(tier(3));
+    const root = await openCards();
+    const row = await openCard(root, tiles(root)[0]);
+    await press(tierOf(row, 3));
     await until(() => cards.mob0 === 46, "the amount to become tier 3's least");
-    assert.equal(text(byClass(row, "account-row__note")[0]), "Next tier at 126");
+    await until(() => text(byClass(row, "press-head__line")[1]) === "Next tier at 126", "what the next tier needs");
+    assert.ok(classes(tierOf(row, 3)).includes("is-picked"));
+    assert.equal(note(tiles(root)[0]), "46");
 });
 
-test("card search: a big amount is shown short, typed short, and moved by its last digit", async () => {
+test("cards: the field counts every card of a big amount, its picture a short one; typed short works too", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 99999;
-    const root = await openPage(CARDS);
-    const row = byClass(root, "account-row")[0];
+    const root = await openCards();
+    const [tile] = tiles(root);
+    const row = await openCard(root, tile);
     const step = (way) => elements(row).find((node) => node.attributes?.["aria-label"] === way);
-    assert.equal(field(row).value, "99999", "every card counts");
+    assert.deepEqual([field(row).value, note(tile)], ["99,999", "99,999"]);
 
     await saveRow(row, "5M");
-    assert.deepEqual([words(row), cards.mob0, field(row).value], ["saved", 5e6, "5M"]);
+    assert.deepEqual([words(row), cards.mob0, field(row).value, note(tile)], ["saved", 5e6, "5,000,000", "5M"]);
     await press(step("Raise"));
-    assert.equal(field(row).value, "5.01M");
-    await saveRow(row, field(row).value);
-    await until(() => cards.mob0 === 5.01e6, "the raised amount to save");
-
+    assert.equal(field(row).value, "5,000,001");
+    await saveRow(row, "1,234,567");
+    await until(() => cards.mob0 === 1234567, "a number with commas to save");
     await saveRow(row, "41");
     await press(step("Lower"));
     assert.equal(field(row).value, "40");
+});
+
+test("cards: Set all sets every card of the region on Enter, and asks when that lowers one", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 10;
+    cards.mob1 = 30;
+    const root = await openCards();
+    const tool = byClass(root, "account-setall-row")[0];
+    const type = (value) => {
+        const input = field(tool);
+        input.value = value;
+        input.listeners.input({ target: input });
+    };
+    type("50");
+    await press(button(tool, "Set all"));
+    await until(() => cards.mob0 === 50 && cards.mob1 === 50, "both cards");
+    type("20");
+    await press(button(tool, "Set all"));
+    await until(() => trayLine(root) === "Lower 2 cards to 20?", "the question");
+    await press(answer(root));
+    await until(() => cards.mob0 === 20 && cards.mob1 === 20, "the answer to lower them");
 });
 
 test("card search: a refused All to says why on the tray's line, and the next press clears it", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 0;
     cards.mob1 = 0;
-    const root = await openPage(CARDS);
+    const root = await openCards();
     const restore = refuseWrites(cards, "mob0");
     try {
         await press(allTo(root, 4));
@@ -248,7 +327,7 @@ test("card search: a refused All to says why on the tray's line, and the next pr
         restore();
     }
     await press(allTo(root, 4));
-    await until(() => trayLine(root) === "All 2 cards in Blunder Hills", "the retry to clear it");
+    await until(() => trayLine(root) === "All 2 cards", "the retry to clear it");
 });
 
 // Game v145 put Extreme Resources in at region 10 (#491): a region goes by its first card picture's letter, not its place.
@@ -265,19 +344,17 @@ test("card regions: a region the game puts in shifts no names, and one the page 
     ];
     gga.Cards[0].h.mob90 = 3;
     try {
-        const root = await openPage(CARDS);
-        const parts = elements(root).filter((node) => node.attributes.role === "group");
-        assert.deepEqual(
-            parts.map((node) => node.attributes["aria-label"]),
-            [
-                ...["Blunder Hills", "Yum-Yum Desert", "Easy Resources", "Medium Resources", "Frostbite Tundra"],
-                ...["Hard Resources", "Hyperion Nebula", "Smolderin' Plateau", "Spirited Valley", "Shimmerfin Deep"],
-                ...["Extreme Resources", "Dungeons", "Bosses and Nightmares", "Events", "Other cards"],
-            ]
-        );
-        assert.equal(trayLine(root), "All 2 cards in Blunder Hills", "not the unknown region's 3");
-        const part = (name) => parts.find((node) => node.attributes["aria-label"] === name);
-        await until(() => byClass(part("Events"), "account-row").length === 2, "the last region's cards under Events");
+        const root = await openCards();
+        const parts = byClass(root, "press-part").filter((node) => node.attributes.hidden === false);
+        const nameOf = (part) => text(byClass(part, "account-section__title")[0]);
+        assert.deepEqual(parts.map(nameOf), [
+            ...["Blunder Hills", "Yum-Yum Desert", "Easy Resources", "Medium Resources", "Frostbite Tundra"],
+            ...["Hard Resources", "Hyperion Nebula", "Smolderin' Plateau", "Spirited Valley", "Shimmerfin Deep"],
+            ...["Extreme Resources", "Dungeons", "Bosses and Nightmares", "Events", "Other cards"],
+        ]);
+        assert.equal(trayLine(root), "All 2 cards", "not the unknown region's 3");
+        const part = (name) => parts.find((node) => nameOf(node) === name);
+        assert.equal(byClass(part("Events"), "press-tile").length, 2, "the last region's cards under Events");
         assert.match(text(part("Other cards")), /mob90/, "the unknown region's card the account has");
     } finally {
         lists.CardStuff = stuff;
@@ -285,18 +362,17 @@ test("card regions: a region the game puts in shifts no names, and one the page 
     }
 });
 
-// Card pictures come from the player's running game; the fake game has none, so every row is as it was.
-const cardBox = (row) => byClass(row, "card-picture")[0];
-const cardArt = (row) => byClass(row, "card-picture__art")[0];
-const shownBox = (row) => cardBox(row) && !cardBox(row).attributes.hidden;
+// Card pictures come from the player's running game; the fake game has none, so names and numbers stand alone.
+const bigArt = (row) =>
+    String(elements(byClass(row, "press-head__art")[0]).find((node) => node.nodeName === "img").attributes.src);
 
-test("card pictures: without pictures from the game no row shows a box, so none shows a broken picture", async () => {
-    const root = await openPage(CARDS);
-    const asked = requests.filter((entry) => entry.includes("/game/pictures"));
-    assert.ok(asked.length > 0, "it asked the game");
-    const rows = byClass(root, "card-row");
-    assert.ok(rows.length > 0);
-    assert.equal(rows.filter(shownBox).length, 0);
+test("card pictures: without pictures from the game the page keeps no room for them", async () => {
+    const root = await openCards();
+    assert.ok(
+        requests.some((entry) => entry.includes("/game/pictures")),
+        "it asked the game"
+    );
+    assert.ok(byClass(root, "cards-page")[0].classList.contains("no-pictures"));
 });
 
 // Stand-ins for the game's strips and the browser's canvas, so a test can read what a row painted: each strip's "PNG"
@@ -352,77 +428,68 @@ test("card pictures: the card in its tier's frame, the blank card at 0, and a ti
     cards.mob1 = 0;
     const restore = standInPictures();
     try {
-        const root = await openPage(CARDS);
-        const [first, second] = byClass(root, "card-row");
-        const art = (row) => String(cardArt(row).attributes.src);
-        await until(() => art(first).startsWith("painted:"), "the first card's picture");
-        assert.equal(art(first), "painted:card:A0+card-frame:3", "card A0 in tier 2's frame (CardsBorder3)");
-        assert.equal(art(second), "painted:card:Blank+light", "none owned: the blank card, lightened, no frame");
-        assert.ok(shownBox(first) && shownBox(second));
-        assert.equal(cardArt(first).attributes.alt, "", "the name says it, so the picture stays quiet for readers");
-
-        const tier = (row, n) =>
-            elements(row).find((node) => node.nodeName === "button" && text(node).trim() === String(n));
-        const [box, picture] = [cardBox(first), cardArt(first)];
-        for (const n of [1, 6, 3]) {
-            await press(tier(first, n));
-            await until(() => art(first) === `painted:card:A0+card-frame:${n + 1}`, `tier ${n}'s frame`);
-        }
-        assert.ok(
-            cardBox(first) === box && cardArt(first) === picture,
-            "the same picture, painted again: the row keeps its place"
+        const { loadArt } = await importRepo("src/ui/services/gamePictures.js");
+        const root = await openCards();
+        await loadArt("card", ["A0", "A1"]); // as the tiles near the screen do
+        assert.ok(!byClass(root, "cards-page")[0].classList.contains("no-pictures"));
+        const [first, second] = tiles(root);
+        const none = await openCard(root, second);
+        await until(
+            () => bigArt(none) === "painted:card:Blank+light",
+            "none owned: the blank card, lightened, no frame"
         );
+        const row = await openCard(root, first);
+        await until(() => bigArt(row) === "painted:card:A0+card-frame:3", "card A0 in tier 2's frame (CardsBorder3)");
+        assert.deepEqual(
+            byClass(row, "press-choice").map(
+                (choice) => elements(choice).find(({ nodeName }) => nodeName === "img").attributes.src
+            ),
+            [2, 3, 4, 5, 6, 7].map((frame) => `painted:card:A0+card-frame:${frame}`),
+            "its tiers are the card in the six frames"
+        );
+        for (const n of [1, 6, 3]) {
+            await press(tierOf(row, n));
+            await until(() => bigArt(row) === `painted:card:A0+card-frame:${n + 1}`, `tier ${n}'s frame`);
+        }
         // Typed amounts (the row still shows the tier pick's ✓, so wait for the picture).
-        await saveRow(first, 0);
-        await until(() => art(first) === "painted:card:Blank+light", "down to 0: the blank card");
+        await saveRow(row, 0);
+        await until(() => bigArt(row) === "painted:card:Blank+light", "down to 0: the blank card");
         assert.equal(cards.mob0, 0);
-        await saveRow(first, 5);
-        await until(() => art(first) === "painted:card:A0", "owned, below tier 1: the card without a frame");
+        await saveRow(row, 5);
+        await until(() => bigArt(row) === "painted:card:A0", "owned, below tier 1: the card without a frame");
     } finally {
         restore();
     }
 });
 
-test("card pictures: All to puts every card of the region in its new frame", async () => {
-    const cards = gga.Cards[0].h;
-    cards.mob0 = 0;
-    cards.mob1 = 0;
-    const restore = standInPictures();
+test("press page: a tile's picture is asked for and painted once it comes near the screen, and only then", async () => {
+    const { PressTile, usePress } = await importRepo("src/ui/components/views/account/components/PressPage.js");
+    const wanted = [];
+    let see;
+    const realObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class {
+        constructor(callback) {
+            see = callback;
+        }
+        observe() {}
+        disconnect() {}
+    };
     try {
-        const root = await openPage(CARDS);
-        const rows = byClass(root, "card-row").slice(0, 2);
-        const arts = () => rows.map((row) => String(cardArt(row).attributes.src));
-        await until(() => arts().every((src) => src.startsWith("painted:")), "the pictures");
-        await press(allTo(root, 4));
-        await until(() => cards.mob0 > 0 && cards.mob1 > 0, "All to 4");
-        // A0 is the menu's own picture for Cards too, so A1 can come in a later strip.
-        const framed = ["painted:card:A0+card-frame:5", "painted:card:A1+card-frame:5"];
-        await until(() => String(arts()) === String(framed), "both cards in tier 4's frame");
+        const page = usePress({ want: (names) => wanted.push(...names) });
+        const tile = (id) => PressTile({ press: page, id, name: id, picture: `${id}.png`, art: () => `art:${id}` });
+        const [near, far] = [tile("near"), tile("far")];
+        page.lookIn({});
+        const src = (node) => String(elements(node).find(({ nodeName }) => nodeName === "img").attributes.src);
+        see([
+            { target: near, isIntersecting: true },
+            { target: far, isIntersecting: false },
+        ]);
+        await until(() => src(near) === "art:near", "the near one's picture");
+        assert.notEqual(src(far), "art:far");
+        see([{ target: near, isIntersecting: true }]);
+        assert.deepEqual(wanted, ["near.png"], "asked once");
     } finally {
-        restore();
-    }
-});
-
-test("card pictures: a card the game has no picture of shows no box at any amount; the others keep theirs", async () => {
-    const lists = gga.CustomLists.h;
-    const stuff = lists.CardStuff;
-    lists.CardStuff = structuredClone(stuff);
-    lists.CardStuff[0][1][1] = "Q9";
-    gga.Cards[0].h.mob1 = 0;
-    const restore = standInPictures();
-    try {
-        const root = await openPage(CARDS);
-        const [first, second] = byClass(root, "card-row");
-        await until(() => String(cardArt(first).attributes.src).startsWith("painted:"), "the first picture");
-        // A0 is the menu's own picture for Cards too, so Q9's answer can come after it.
-        await until(() => !shownBox(second), "none owned: still no box, so the name doesn't move when one is");
-        await saveRow(second, 50);
-        assert.equal(gga.Cards[0].h.mob1, 50);
-        assert.ok(!shownBox(second), "owned: no box");
-        assert.ok(shownBox(first));
-    } finally {
-        restore();
-        lists.CardStuff = stuff;
+        globalThis.IntersectionObserver = realObserver;
     }
 });
 

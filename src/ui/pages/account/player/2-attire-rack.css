@@ -1,6 +1,111 @@
-/* Give everyone: its pick opens in place under the tray's tools, across the tray, the outfits in columns. Its tab's
-   tools wrapper (toolsPerTab) lays out as part of the tray's row, so the list is a flex item of that row. */
-.viewport .tabbed-list__tools-row .attire-everyone__list {
-    flex: 1 1 100%;
-    margin-top: 0;
+/* The outfits, two to a line where the page is wide: the name, under it what it gives, its bonuses before its stats. */
+.attire-outfits {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+    gap: 0 32px;
+}
+.viewport .attire-outfits .account-row__name {
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+.attire-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 16px;
+    margin-top: 3px;
+    font-size: 0.875rem;
+    color: var(--c-text-body);
+}
+.attire-line.is-quiet {
+    color: var(--c-text-muted);
+}
+.attire-gives {
+    white-space: nowrap;
+}
+.attire-gives b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-main);
+}
+.is-quiet .attire-gives b {
+    font-weight: 550;
+    color: var(--c-text-body);
+}
+
+/* The characters as what they wear (PressPage.js), as big as all of them fit (the page sets --columns and --tile). */
+.attire-grid {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: var(--tile-gap);
+}
+.viewport .attire-grid .press-tile {
+    padding: 12px 4px 14px;
+}
+.attire-page {
+    --art-w: 36;
+    --art-h: 36;
+}
+.viewport .attire-grid .press-tile img {
+    width: var(--tile);
+    height: var(--tile);
+}
+.viewport .attire-grid .press-tile__name {
+    display: block;
+    flex: none;
+    margin-top: 6px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.attire-grid .press-tile__note {
+    white-space: pre-line;
+}
+.attire-page .press-head__art {
+    --art-scale: var(--press-big);
+}
+/* Three of them, one behind the other: a size smaller, so they stand apart. */
+.attire-page .press-stack {
+    --art-scale: calc(0.8 * var(--press-big));
+    --art-stack: calc(6 * var(--press-big));
+    align-items: center;
+    height: calc(var(--art-h) * var(--press-big) * 1px);
+}
+.attire-page .press-stack img:nth-last-child(2) {
+    filter: brightness(0.5);
+}
+.attire-page .press-stack img:nth-last-child(3) {
+    filter: brightness(0.28);
+}
+.viewport .attire-values .tabbed-list__tools-row:not(.tabbed-list__answer) {
+    display: block;
+}
+.attire-page .press-choice__art {
+    --art-scale: var(--press-choice);
+    opacity: 1;
+}
+.attire-page .is-bare {
+    opacity: 0.85;
+}
+.attire-page .press-tile.is-bare {
+    opacity: 1;
+}
+.attire-page .press-choice:not(.is-picked) .is-bare {
+    opacity: 0.5;
+}
+/* Between the character and its outfits: what a save says, or Undo. */
+.attire-values__line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    height: 36px;
+}
+.attire-values .press-choices {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px 0;
+}
+.attire-values .press-choice__name {
+    max-width: 92px;
+    margin-top: 6px;
+    font-size: 0.8125rem;
+    font-weight: 550;
+    line-height: 1.0625rem;
 }

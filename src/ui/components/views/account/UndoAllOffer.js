@@ -61,14 +61,21 @@ export const place = (node, anchor) => {
         const at = anchor.getBoundingClientRect();
         const mid = at.top + at.height / 2;
         const end = tools.getBoundingClientRect().right;
-        const boxes = [...tools.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width);
+        // Tools of pictures and full-width fields keep an empty line free for it.
+        const kept = tools.querySelector("[data-undo-line]");
+        const boxes = [...tools.children]
+            .filter((child) => child !== kept)
+            .map((child) => child.getBoundingClientRect())
+            .filter((box) => box.width);
         // The words' line ends where its words do.
         const words = document.createRange();
         if (tools.previousElementSibling) words.selectNodeContents(tools.previousElementSibling);
         const said = tools.previousElementSibling ? [words.getBoundingClientRect()] : [];
         const middleOf = (box) => box.top + box.height / 2;
         const others = boxes.filter((box) => Math.abs(middleOf(box) - mid) >= 8);
-        const lines = [mid, ...said.map(middleOf), ...others.map(middleOf)];
+        const lines = kept
+            ? [middleOf(kept.getBoundingClientRect())]
+            : [mid, ...said.map(middleOf), ...others.map(middleOf)];
         for (const lineMid of lines) {
             const onLine = [...boxes, ...said].filter((box) => Math.abs(middleOf(box) - lineMid) < 8);
             const used = Math.max(...onLine.map((box) => box.right));

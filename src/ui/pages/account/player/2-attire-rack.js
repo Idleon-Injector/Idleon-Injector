@@ -1,7 +1,7 @@
 /**
  * Account - Player: Attire Rack (#89, ported from VoidKitten's #3)
  *
- * Two tabs. Outfit bonuses: a line per outfit, its bonus first, with a switch that gives it as if worn. The choice is
+ * Two tabs. Outfit bonuses: a line per outfit, its name and under it what it gives, with a switch that gives it as if worn. The choice is
  * cheatConfig.wide.attire.outfits ("all" once every outfit is on, so outfits a game update adds count too), saved to
  * config.custom.js and the session on each click, as the Pets page saves its pets. `wide attire` is on,
  * now and at every start (a startup cheat), while any outfit is chosen. As on Pets, the cards show the saved choice
@@ -9,8 +9,9 @@
  *
  * Appearance: the attire each character wears, slot 15 of its first equipment row (EquipmentOrder, EquipmentQuantity
  * and EquipmentMap), on the live copy of the character in play and on its PlayerDATABASE copy. Each change is one
- * saved action Undo can put back. A character's attire is picked in place under its line; Give everyone is a pick in the
- * tray that asks there before it replaces what everyone wears. After a change of the character in play, and after any undo of a change made here,
+ * saved action Undo can put back. The characters stand in a grid as what they wear (PressPage): a pressed one's attire is
+ * picked on the right; with none pressed the same place gives everyone one outfit, asking there before it replaces what
+ * they wear. After a change of the character in play, and after any undo of a change made here,
  * the game works out that character's stats again (the `wide attirestats` command).
  *
  * Reads: readComputed("attire", "status") (the outfits and each character's attire), the config and the cheat states.
@@ -27,6 +28,7 @@ import {
     startupWith,
 } from "../../../services/api.js";
 import { currentPlace, reloadPlace } from "../../../services/changeLog.js";
+import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { useSaid } from "../../../components/inPlace.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
@@ -40,14 +42,24 @@ import {
 import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
+import { classesOf } from "../../../components/views/account/components/CharacterSelector.js";
+import {
+    paintAt,
+    PressAll,
+    PressChoices,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
+import { TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 
-const { div } = van.tags;
+const { b, canvas, div, img, span } = van.tags;
 
 // The attire slot, relative to a character's live copy (the top-level keys) or its PlayerDATABASE entry.
 const ORDER_PATH = "EquipmentOrder[0][15]";
@@ -65,11 +77,76 @@ const bonusLine = ({ key, value }) => {
     const percent = String(key).startsWith("%");
     return `+${value}${percent ? "%" : ""} ${normalCase(String(key).replace(/^%_?/, ""))}`;
 };
-const statLine = (outfit) =>
-    Object.entries(outfit.stats)
-        .filter(([, value]) => value)
-        .map(([key, value]) => `+${value} ${words(key)}`)
-        .join(" · ");
+// What an outfit gives of the four stats, those it gives alike together ("+10 STR, AGI, WIS, LUK"), then the others.
+const FOUR = ["STR", "AGI", "WIS", "LUK"];
+const statLines = ({ stats }) => {
+    const amounts = [...new Set(FOUR.map((key) => stats[key]).filter(Boolean))];
+    const others = Object.entries(stats).filter(([key, value]) => value && !FOUR.includes(key));
+    return [
+        ...amounts.map((amount) => `+${amount} ${FOUR.filter((key) => stats[key] === amount).join(", ")}`),
+        ...others.map(([key, value]) => `+${value} ${words(key)}`),
+    ];
+};
+// One thing an outfit gives, its number a little brighter than its words, so a row reads at a glance.
+const Gives = (line) => {
+    const [number, ...rest] = line.split(" ");
+    return span({ class: "attire-gives" }, b(number), ` ${rest.join(" ")}`);
+};
+
+/*
+ * What a character wears, as the game draws it (never saved anywhere). An outfit's picture is 72 px of 36 game pixels;
+ * no attire is the game's own bare figure, cut out of a class's icon and drawn at the same pixel size.
+ */
+const GAME_PIXELS = 36;
+const FIGURE = "ClassIcons1";
+const cellOf = (pic) => {
+    const cell = canvas({ width: pic.width, height: pic.height });
+    cell.getContext("2d").drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
+    return cell;
+};
+const figure = (pic) => {
+    const cell = cellOf(pic);
+    const { data } = cell.getContext("2d").getImageData(0, 0, pic.width, pic.height);
+    const [xs, ys] = [[], []];
+    for (let i = 3; i < data.length; i += 4) {
+        if (data[i] <= 8) continue;
+        xs.push(((i - 3) / 4) % pic.width);
+        ys.push(Math.floor((i - 3) / 4 / pic.width));
+    }
+    const [left, top] = [Math.min(...xs), Math.min(...ys)];
+    const [width, height] = [Math.max(...xs) - left + 1, Math.max(...ys) - top + 1];
+    // The icon is drawn several screen pixels to a game pixel.
+    const step = Math.max(1, Math.round(Math.max(width, height) / 34));
+    const out = canvas({ width: GAME_PIXELS * step, height: GAME_PIXELS * step });
+    const at = [Math.round((out.width - width) / 2), Math.round((out.height - height) / 2)];
+    out.getContext("2d").drawImage(cell, left, top, width, height, ...at, width, height);
+    return out;
+};
+/** `item` as worn, as an image URL `size` px wide; NOTHING while it's on its way or without a picture. */
+const attireAt = (item, size) => {
+    const key = item === NO_ATTIRE ? `page:${FIGURE}` : `item:${item}`;
+    const pic = art.get(key);
+    if (!pic) return (void artReady.val, NOTHING);
+    return paintAt(key, size, size, () => (item === NO_ATTIRE ? figure(pic) : cellOf(pic)));
+};
+const AttireArt = (item, size) =>
+    img({
+        alt: "",
+        class: () => (resolveValue(item) === NO_ATTIRE ? "is-bare" : ""),
+        src: () => attireAt(resolveValue(item), size()),
+    });
+
+/** The characters' pictures as big as all of them fit the list's room, up to five times the game's size. */
+const fitTiles = ({ width, height }, n) => {
+    const most = width > 900 ? 4 : 6;
+    for (const size of [180, 144, 126, 108, 90]) {
+        const gap = size > 108 ? 14 : 8;
+        const columns = Math.max(1, Math.min(most, Math.floor((width + gap) / (Math.max(size + 24, 112) + gap))));
+        const lines = Math.ceil(n / columns);
+        if (size === 90 || lines * (size + 72 + gap) - gap <= height - 12) return { size, columns, gap };
+    }
+    return null;
+};
 
 /** The writes that put `item` in a character's attire slot: its live copy while in play, and its saved copy. */
 // Only the copies that don't hold `item` yet: after a write that landed in part, the copy that has it keeps its upgrades
@@ -106,12 +183,19 @@ const AttireRackPage = () => {
     // Character name -> { character, item, draft, write }.
     const rowStates = new Map();
     // Busy while an outfit choice saves, so assistive technology hears the list is updating.
-    const cards = div({ class: "account-page-pane", "aria-busy": () => choiceSaving() });
-    const rows = div({ class: "account-page-pane" });
+    const cards = div({ class: "account-page-pane attire-outfits", "aria-busy": () => choiceSaving() });
+    const press = usePress();
+    const classes = van.state({});
+    const names = van.state([]);
+    const fit = van.derive(() => fitTiles(press.room.val, names.val.length || 1));
+    const grid = PressGrid({
+        className: "attire-grid",
+        style: () => `--columns: ${fit.val.columns}; --tile: ${fit.val.size}px; --tile-gap: ${fit.val.gap}px`,
+    });
     const pictures = rowPictures({ kind: "item", size: 38 });
     const pictureOf = (item) => pictures.of(() => (resolveValue(item) === NO_ATTIRE ? "" : resolveValue(item)));
     const reconcileCards = createStaticRowReconciler(cards);
-    const reconcileRows = createStaticRowReconciler(rows);
+    const reconcileRows = createStaticRowReconciler(grid);
 
     const busy = () => loading.val || choiceSaving() || bulkWrite.status.val === "loading";
     const isChosen = (id) => chosen.val.has(id);
@@ -215,16 +299,19 @@ const AttireRackPage = () => {
             return chosenNow;
         }, cardWrite);
 
-    // An outfit: what it gives first (its stats, then its bonuses), its name under it, "Worn" while the character in
-    // play wears it, and a switch that gives its bonus as if worn.
+    // An outfit: its name, under it what it gives (its bonuses, then its stats), "Worn" while the character in play wears
+    // it, and a switch that gives its bonus as if worn.
     const renderOutfit = (outfit) =>
         AccountRow({
             rowClass: () => `attire-outfit-row ${pictures.rowClass()}`,
             info: [
                 pictureOf(outfit.id),
                 RowTitles({
-                    bonus: [statLine(outfit), ...outfit.bonuses.map(bonusLine)].filter(Boolean).join(" · "),
                     name: outfit.name,
+                    note: [
+                        span({ class: "attire-line" }, ...outfit.bonuses.map(bonusLine).map(Gives)),
+                        span({ class: "attire-line is-quiet" }, ...statLines(outfit).map(Gives)),
+                    ],
                 }),
             ],
             badge: () => (wornNow() === outfit.id ? "Worn" : ""),
@@ -284,9 +371,15 @@ const AttireRackPage = () => {
             if (!status.characters.some((character) => character.name === name)) rowStates.delete(name);
         const ids = status.outfits.map(({ id }) => id);
         reconcileCards(JSON.stringify(ids), () => status.outfits.map(renderOutfit));
-        reconcileRows(JSON.stringify([status.characters.map(({ name }) => name), ids]), () =>
-            status.characters.map(({ name }) => renderRow(name))
-        );
+        const roster = status.characters.map(({ name }) => name);
+        reconcileRows(JSON.stringify([roster, ids]), () => {
+            // What the right side keeps is about the characters and outfits there were.
+            side.forget();
+            everyone.replaceChildren(everyoneChoices());
+            if (!roster.includes(press.open.rawVal)) press.close();
+            return roster.map(renderCharacter);
+        });
+        names.val = roster;
     };
 
     // Two row saves can read at once: a read that answers after a newer one was shown is older, so it isn't shown.
@@ -391,55 +484,74 @@ const AttireRackPage = () => {
         { id: NO_ATTIRE, label: "No attire" },
         ...outfits.val.map((outfit) => ({ id: outfit.id, label: outfit.name })),
     ];
-    const withPictures = (choices) => choices.map((choice) => ({ ...choice, art: () => pictureOf(choice.id) }));
+    const attirePicks = () =>
+        attireChoices().map(({ id, label }) => ({
+            id,
+            label,
+            art: AttireArt(id, () => GAME_PIXELS * press.sizes.val.choice),
+        }));
     // Attire the outfit list doesn't know (EquipmentGown0, say) is an unlisted outfit, and can't be picked again.
     const attireName = (item) =>
         item === NO_ATTIRE
             ? "No attire"
             : (outfits.val.find((outfit) => outfit.id === item)?.name ?? "Unlisted outfit");
 
-    // A character: its name, the attire it wears under it (the row's title opens the pick, like a chip slot's),
-    // "In play" for the one in play. A pick saves at once.
-    const renderRow = (name) => {
+    // A character in the grid: what it wears, its name, and the attire's name with "In play" for the one in play.
+    const renderCharacter = (name) => {
         const state = rowStates.get(name);
-        const pick = PickInPlace({
-            name: `Attire for ${name}`,
-            look: "row",
-            label: () => attireName(state.draft.val),
-            // The character names the line; what it wears is the quiet line under it, and why it can't change.
-            opener: RowTitles({
-                name,
-                note: () =>
-                    [
-                        attireName(state.draft.val),
-                        !state.character.val.available
-                            ? "No attire slot to change"
-                            : !changeable(state.character.val)
-                              ? "This name can't be changed from here"
-                              : null,
-                    ]
-                        .filter(Boolean)
-                        .join(" · "),
-            }),
-            options: () => withPictures(attireChoices()),
-            picked: () => state.draft.val,
-            onPick: (id) => {
-                state.draft.val = id;
-                void state.write.save();
+        return PressTile({
+            press,
+            id: name,
+            name,
+            // In play stands on a line of its own where the attire's name would push it out.
+            note: () =>
+                [attireName(state.draft.val), state.character.val.active && "In play"]
+                    .filter(Boolean)
+                    .join(fit.val.size < 180 ? "\n" : " · "),
+            art: () => attireAt(state.draft.val, fit.val.size),
+            bare: () => state.draft.val === NO_ATTIRE,
+            failed: () => (state.write.status.val === "error" ? state.write.reason.val : ""),
+        });
+    };
+
+    // A pressed character: its class and attire, and the outfits to pick from. A pick saves at once.
+    const characterDetail = (name) => {
+        const state = rowStates.get(name);
+        const wears = () =>
+            [
+                attireName(state.draft.val),
+                !state.character.val.available
+                    ? "No attire slot to change"
+                    : !changeable(state.character.val)
+                      ? "This name can't be changed from here"
+                      : null,
+            ]
+                .filter(Boolean)
+                .join(" · ");
+        return div(
+            {
+                class: () => `attire-values ${saveStateClass(state.write.status.val, state.write.undo)}`,
+                ...state.write.handlers,
+                "data-change-label": `${name} attire`,
             },
-            search: true,
-            disabled: () => loading.val || !changeable(state.character.val),
-            panelClass: "row-detail pick-in-place--pictures",
-        });
-        const row = AccountRow({
-            rowClass: () => `${saveStateClass(state.write.status.val, state.write.undo)} ${pictures.rowClass()}`,
-            rowProps: { ...state.write.handlers, "data-change-label": `${name} attire` },
-            info: [pictureOf(state.draft), pick.opener],
-            badge: () => (state.character.val.active ? "In play" : ""),
-            controls: SaveState(state.write),
-        });
-        row.append(pick.panel);
-        return row;
+            PressHead({
+                art: AttireArt(state.draft, () => GAME_PIXELS * press.sizes.val.big),
+                name,
+                lines: [() => classes.val[name] ?? "", wears],
+            }),
+            div({ class: "attire-values__line" }, SaveState(state.write)),
+            PressChoices({
+                name: `Attire for ${name}`,
+                options: attirePicks(),
+                picked: () => state.draft.val,
+                onPick: (id) => {
+                    state.draft.val = id;
+                    void state.write.save();
+                },
+                again: true,
+                disabled: () => !changeable(state.character.val),
+            })
+        );
     };
 
     // Everyone gets one outfit: picked in the tray, then asked about there, since it replaces what they wear.
@@ -517,20 +629,56 @@ const AttireRackPage = () => {
         return result;
     };
 
-    // The tray's tool: "Give everyone", a pick of the attire that opens in place under the tray's tools.
-    const everyoneTool = (ask) => {
-        const pick = PickInPlace({
-            name: "Give everyone",
-            opener: "Give everyone",
-            options: attireChoices,
-            onPick: (id) => void askGiveEveryone(id, ask, pick.opener),
-            search: true,
-            disabled: () => busy() || !outfits.val.length,
-            panelClass: "pick-in-place--columns attire-everyone__list",
-        });
-        // The list opens in place under the tray's tools (the panel's edge would cut off a list laid over the rows).
-        return [pick.opener, pick.panel];
+    // Nothing pressed: "Give everyone", the outfits to pick from; the one everyone wears is the picked one.
+    const everyone = div({ class: "attire-everyone" });
+    let askEveryone = null;
+    const worn = () => {
+        const items = names.val.map((name) => rowStates.get(name)?.item.val);
+        return new Set(items).size === 1 ? items[0] : null;
     };
+    const everyoneChoices = () =>
+        PressChoices({
+            name: "Give everyone",
+            className: "is-for-all",
+            options: attirePicks(),
+            picked: worn,
+            onPick: (id, from) => void askGiveEveryone(id, askEveryone, from),
+            again: true,
+            disabled: busy,
+        });
+    const tray = ToolsTray({
+        activeId: van.state(""),
+        busy,
+        toolsLabel: () => `All ${names.val.length} character${names.val.length === 1 ? "" : "s"}`,
+        tools: (activeId, ask) => {
+            askEveryone = ask;
+            return [div({ class: "attire-values__line", "data-undo-line": "" }), everyone];
+        },
+    });
+    const rest = div(
+        { class: "press-values--all attire-values" },
+        div(
+            { class: "press-head__art press-stack", "aria-hidden": "true" },
+            ...[2, 1, 0].map((i) =>
+                img({
+                    alt: "",
+                    hidden: () => !names.val[i],
+                    src: () =>
+                        names.val[i]
+                            ? attireAt(rowStates.get(names.val[i]).draft.val, 0.8 * GAME_PIXELS * press.sizes.val.big)
+                            : NOTHING,
+                })
+            )
+        ),
+        div(
+            {
+                class: () => `press-values__where${bulkSaid.said.val ? " is-said" : ""}`,
+                hidden: () => Boolean(tray.asking.val),
+            },
+            () => bulkSaid.said.val?.text ?? "Give everyone"
+        ),
+        tray.node
+    );
 
     // An undo of a change made here (from its row, Undo all or History) puts old attire back: the stats of the
     // character in play are worked out again, as after the change itself.
@@ -552,19 +700,79 @@ const AttireRackPage = () => {
     const load = () =>
         runLoad(async () => {
             const { current: inPlay } = await readStatus(({ outfits, characters }) =>
-                pictures.load([
-                    ...outfits.map(({ id }) => id),
-                    ...characters.map(({ item }) => item).filter((item) => item !== NO_ATTIRE),
+                Promise.all([
+                    loadArt("page", [FIGURE]),
+                    pictures.load([
+                        ...outfits.map(({ id }) => id),
+                        ...characters.map(({ item }) => item).filter((item) => item !== NO_ATTIRE),
+                    ]),
                 ])
+            );
+            // A class is only a reminder under the name; without it the names still pick.
+            void classesOf(names.val).then(
+                (read) => (classes.val = read),
+                () => {}
             );
             if (owed.has(inPlay)) await updateStats(inPlay).catch(() => {});
             await readChoice();
         });
+    const activeTab = van.state("bonuses");
+    const list = TabbedList({
+        name: "Attire Rack",
+        page: "account.attire-rack",
+        activeId: activeTab,
+        busy,
+        onTab: press.close,
+        tabs: [
+            { id: "bonuses", label: "Outfit bonuses", content: cards },
+            {
+                id: "appearance",
+                label: "Appearance",
+                content: [
+                    div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press, "Give everyone")),
+                    grid,
+                ],
+            },
+        ],
+        // All on only gives, so it runs on one press; All off takes them away, so it asks.
+        tools: (activeId, ask) =>
+            div(
+                { class: "tabbed-list__tool-group" },
+                ActionButton({
+                    label: "All on",
+                    status: choiceWrite.status,
+                    disabled: () => busy() || !outfits.val.length || (allChosen.val && enabled.val),
+                    onClick: (e) => {
+                        e.preventDefault();
+                        return writeChoice(() => new Set(outfits.val.map(({ id }) => id)));
+                    },
+                }),
+                ActionButton({
+                    label: "All off",
+                    variant: "danger",
+                    status: choiceWrite.status,
+                    disabled: () => busy() || (!chosen.val.size && !enabled.val),
+                    onClick: (e) => {
+                        e.preventDefault();
+                        clearChoice(e.currentTarget, ask);
+                    },
+                })
+            ),
+        toolsOn: (tab) => tab === "bonuses",
+        toolsLabel: () => choiceSaid.said.val?.text ?? choiceLabel(),
+    });
+    const side = PressSide({
+        press,
+        list,
+        name: "Character",
+        rest,
+        detail: characterDetail,
+        on: () => activeTab.val === "appearance",
+    });
     load();
 
-    const characterCount = () => rowStates.size;
     return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+        rootClass: "tab-container scroll-container press-page",
         title: "Attire Rack",
         description: "Outfit bonuses as if worn, and the attire each character wears. No bonus in dungeons.",
         actions: RefreshButton({ onRefresh: load, disabled: busy }),
@@ -573,48 +781,11 @@ const AttireRackPage = () => {
         errorTitle: "Couldn't read the attire rack",
         initialWrapperClass: "account-list",
         body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Attire Rack",
-                page: "account.attire-rack",
-                busy,
-                tabs: [
-                    { id: "bonuses", label: "Outfit bonuses", content: cards },
-                    { id: "appearance", label: "Appearance", content: rows },
-                ],
-                tools: toolsPerTab({
-                    // All on only gives, so it runs on one press; All off takes them away, so it asks.
-                    bonuses: (ask) =>
-                        div(
-                            { class: "tabbed-list__tool-group" },
-                            ActionButton({
-                                label: "All on",
-                                status: choiceWrite.status,
-                                disabled: () => busy() || !outfits.val.length || (allChosen.val && enabled.val),
-                                onClick: (e) => {
-                                    e.preventDefault();
-                                    return writeChoice(() => new Set(outfits.val.map(({ id }) => id)));
-                                },
-                            }),
-                            ActionButton({
-                                label: "All off",
-                                variant: "danger",
-                                status: choiceWrite.status,
-                                disabled: () => busy() || (!chosen.val.size && !enabled.val),
-                                onClick: (e) => {
-                                    e.preventDefault();
-                                    clearChoice(e.currentTarget, ask);
-                                },
-                            })
-                        ),
-                    appearance: everyoneTool,
-                }),
-                toolsLabel: (activeId) => {
-                    if (activeId.val === "bonuses") return choiceSaid.said.val?.text ?? choiceLabel();
-                    const n = (outfits.val, characterCount());
-                    return bulkSaid.said.val?.text ?? `All ${n} character${n === 1 ? "" : "s"}`;
-                },
-            })
+            {
+                class: () => `account-list account-list--tabbed attire-page${pictures.shown.val ? "" : " no-pictures"}`,
+            },
+            list,
+            side
         ),
     });
 };

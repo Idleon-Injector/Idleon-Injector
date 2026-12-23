@@ -1,0 +1,617 @@
+/*
+ * What you press shows on the right (components/PressPage.js): things as pictures in a grid, and beside it the pressed
+ * one, or everything at once. The grid scrolls; the right side stands still, from the bar's line down, with the page's
+ * cheats under it. Where a window has no room for it (data-press-sheet on the page) it is a sheet over the page's foot.
+ */
+.press-page {
+    --page-measure: none;
+    position: relative;
+    max-width: var(--bar-width, none);
+}
+.viewport .press-page .account-list > .tabbed-list {
+    flex: 1 1 0;
+    width: calc(100% - var(--press-side, 0px) - var(--press-gap, 0px));
+}
+.viewport .press-page[data-press-sheet] .account-list > .tabbed-list,
+.viewport .press-page .account-list > .tabbed-list[data-alone] {
+    width: 100%;
+}
+.viewport .press-page .account-list > .tabbed-list[data-alone] {
+    max-width: var(--list-end, none);
+}
+.press-page .press-side {
+    --side-top: 24px;
+    position: absolute;
+    top: var(--side-top);
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    box-sizing: border-box;
+    width: var(--press-side);
+    padding-bottom: 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+.press-side::-webkit-scrollbar {
+    width: 0;
+}
+.press-side__stage {
+    min-width: 0;
+}
+
+/* ---- The grid ---- */
+.press-page .tabbed-list__head {
+    border-bottom: 0;
+}
+/* The ring of a pressed thing needs its 2 px, also at the list's edges. */
+.viewport .press-page .account-list > .tabbed-list > .tabbed-list__body {
+    margin: 0 -10px 0 -2px;
+    padding: 2px 10px 48px 2px;
+}
+.press-line {
+    padding: 4px var(--row-pad) 18px;
+}
+.press-line .pick-in-place {
+    top: calc(100% - 12px);
+}
+.press-line .press-all {
+    margin-left: auto;
+}
+.press-part > .account-section__header {
+    align-items: baseline;
+    padding: 20px var(--row-pad) 16px;
+}
+/* The first part's name stands on the line over the list; a search shows parts that aren't it. */
+.press-part:first-child > .account-section__header {
+    display: none;
+}
+.is-searching .press-part > .account-section__header {
+    display: flex;
+}
+.press-grid {
+    display: grid;
+    /* Eight to a line, as the game's own; fewer only where a picture would touch the next one. */
+    grid-template-columns: repeat(auto-fill, minmax(max(76px, calc((100% - 7 * 2px) / 8)), 1fr));
+    gap: 8px 2px;
+}
+.viewport .press-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    padding: 12px 2px 6px;
+    border: 0;
+    border-radius: 12px;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color var(--dur-hover) var(--ease-soft);
+}
+.press-tile img,
+.press-head__art img,
+.viewport .press-choice__art,
+.press-choice__art img {
+    display: block;
+    width: calc(var(--art-w) * var(--art-scale) * 1px);
+    height: calc(var(--art-h) * var(--art-scale) * 1px);
+}
+/* A long name runs on to a second line; the notes of a line of tiles stand on one line under the longest of them. */
+.press-tile__name {
+    display: -webkit-box;
+    flex: 1 0 auto;
+    max-width: calc(100% + 6px);
+    margin: 9px -3px 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    line-height: 1.25rem;
+    letter-spacing: -0.01em;
+    color: var(--c-text-main);
+    overflow-wrap: break-word;
+}
+.press-tile__note {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+[data-narrow-tiles] .press-tile__name {
+    margin-top: 8px;
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+    letter-spacing: 0;
+}
+.press-tile.is-bare:not(.is-open) .press-tile__art {
+    opacity: 0.3;
+}
+.press-tile.is-failed .press-tile__note {
+    color: var(--c-danger-soft-text);
+}
+@media (hover: hover) {
+    .viewport .press-tile:not(.is-open):hover {
+        background: rgba(255, 255, 255, 0.045);
+    }
+}
+.viewport .press-tile.is-open {
+    background: var(--c-accent-dim-solid);
+    box-shadow: 0 0 0 2px var(--c-accent);
+}
+.press-tile.is-open:not(.is-failed) .press-tile__note {
+    color: var(--c-text-body);
+}
+.viewport .press-tile:focus-visible {
+    box-shadow: 0 0 0 2px var(--c-accent);
+}
+.viewport .press-tile.is-open:focus-visible {
+    box-shadow:
+        0 0 0 2px var(--c-accent),
+        0 0 0 4px var(--c-bg),
+        0 0 0 5px var(--c-accent);
+}
+
+/* ---- The right side ---- */
+.viewport .press-side__close {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--c-text-muted);
+}
+.press-side__close svg {
+    width: 34px;
+    height: 34px;
+}
+.press-side__close path {
+    stroke-width: 1.2;
+}
+.press-side__close:hover {
+    background: var(--c-panel-hover);
+    color: var(--c-text-main);
+}
+.press-side__close:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+.press-head {
+    display: flex;
+    align-items: center;
+    gap: var(--press-head-gap);
+    min-width: 0;
+}
+.press-head__art {
+    flex: none;
+}
+/* Clear of the cross. */
+.press-head__words {
+    min-width: 0;
+    padding-right: 28px;
+}
+.press-head .press-head__name {
+    margin: 0;
+    font-size: var(--press-name);
+    font-weight: 650;
+    line-height: 1.23;
+    letter-spacing: -0.02em;
+    color: var(--c-text-main);
+    overflow-wrap: break-word;
+    white-space: normal;
+}
+.press-head__line {
+    margin: 4px 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
+    color: var(--c-text-body);
+}
+.press-head__line.is-quiet {
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+
+/* The choices: pictures side by side, the picked one bright. */
+.press-choices {
+    display: flex;
+    justify-content: space-between;
+}
+.viewport .press-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--c-text-body);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+}
+.press-choice__name {
+    margin-top: 8px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+}
+.press-choice__note {
+    font-size: 0.78125rem;
+    line-height: 1.0625rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-muted);
+}
+.press-choice__art {
+    opacity: 0.7;
+    transition: opacity var(--dur-hover) var(--ease-soft);
+}
+.press-choice:hover .press-choice__art,
+.press-choice.is-picked .press-choice__art {
+    opacity: 1;
+}
+.press-choice.is-picked .press-choice__name {
+    color: var(--c-accent);
+}
+.press-choice.is-picked .press-choice__note {
+    color: var(--c-text-body);
+}
+.press-choice:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 4px;
+}
+
+/*
+ * A thing with a number: its head, its choices, the number across the whole width with its word before it, and under it a
+ * line kept for what a save says (saving…, ✓, Undo, why it failed). The same places hold the tools for everything at once.
+ */
+.viewport .press-values.account-row,
+.viewport .press-values .tabbed-list__tools-row {
+    display: grid;
+    grid-template-rows: auto auto auto 44px;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0;
+    align-items: center;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+}
+.press-values > .account-row__info {
+    grid-column: 1 / -1;
+}
+.viewport .press-values > .account-row__controls {
+    display: contents;
+}
+.viewport .press-values .press-choices,
+.viewport .press-values .tabbed-list__tool-group {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin-top: 32px;
+}
+.press-values__label {
+    grid-row: 3;
+    grid-column: 1;
+    margin-top: 22px;
+    padding-right: 20px;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.viewport .press-page .press-values .number-input-wrapper {
+    width: 100%;
+    height: 40px;
+    background: var(--c-panel-dim);
+}
+.viewport .press-values.account-row .number-input-wrapper {
+    grid-row: 3;
+    grid-column: 2;
+    margin-top: 22px;
+}
+.press-values .number-input-wrapper input {
+    font-size: 1.0625rem;
+}
+.viewport .press-values .number-input-wrapper input::placeholder {
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--c-text-muted);
+    opacity: 1;
+}
+.viewport .press-values .number-input-wrapper::after {
+    display: none;
+}
+.viewport .press-values .number-input-wrapper .number-input-btn {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    margin: 0 5px;
+    border-radius: 9px;
+    background: var(--c-btn);
+    opacity: 1;
+}
+.press-side .save-state {
+    --save-state-bg: transparent;
+}
+.viewport .press-values .save-state {
+    position: relative;
+    grid-row: 4;
+    grid-column: 1 / -1;
+    justify-self: end;
+}
+
+/* ---- Everything at once: the same places. A question stands where the name was, its answers under it. ---- */
+.press-values--all {
+    display: grid;
+    grid-template-rows: 1fr auto auto 1fr auto;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--press-head-gap);
+}
+.press-stack {
+    display: flex;
+    grid-row: 1 / 5;
+}
+.press-stack img + img {
+    margin-left: calc((var(--art-stack) - var(--art-w) * var(--art-scale)) * 1px);
+}
+/* A filter lifts a picture over the ones after it. */
+.press-stack img {
+    position: relative;
+}
+.press-stack img:last-child {
+    z-index: 1;
+}
+.press-stack img:nth-last-child(2) {
+    filter: brightness(0.7);
+}
+.press-stack img:nth-last-child(3) {
+    filter: brightness(0.45);
+}
+.press-values--all .tabbed-list__tools {
+    display: contents;
+}
+.viewport .press-values--all .tabbed-list__tools-label {
+    grid-row: 2;
+    grid-column: 2;
+    padding: 0;
+    font-size: var(--press-name);
+    font-weight: 650;
+    line-height: 1.23;
+    letter-spacing: -0.02em;
+    color: var(--c-text-main);
+}
+.viewport .press-values--all .tabbed-list__tools-label.is-question,
+.viewport .press-values--all .tabbed-list__tools-label.is-failure {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.4rem;
+    letter-spacing: -0.01em;
+}
+.viewport .press-values--all .tabbed-list__tools-label.is-failure {
+    color: var(--c-danger-soft-text);
+}
+.press-values__where.is-said {
+    color: var(--c-danger-soft-text);
+}
+.press-values__where {
+    grid-row: 3;
+    grid-column: 2;
+    margin-top: 6px;
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
+    color: var(--c-text-muted);
+}
+.viewport .press-values--all .tabbed-list__answer {
+    display: flex;
+    flex-wrap: wrap;
+    grid-row: 3;
+    grid-column: 2;
+    grid-template: none;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 0;
+}
+.viewport .press-values--all .tabbed-list__answer[hidden] {
+    display: none;
+}
+.viewport .press-values--all .tabbed-list__tools-row:not(.tabbed-list__answer) {
+    grid-row: 5;
+    grid-column: 1 / -1;
+}
+.press-values--all .tabbed-list__tool-group {
+    align-items: flex-start;
+    justify-content: space-between;
+}
+.press-values--all .tabbed-list__tool-label {
+    display: none;
+}
+.viewport .press-page .press-values--all .tabbed-list__tool-group .account-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    height: auto;
+    padding: 0;
+    border-radius: 10px;
+    background: none;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+    color: var(--c-text-body);
+}
+.press-values--all .tabbed-list__tool-group .press-choice__art {
+    margin-bottom: 8px;
+}
+.press-values--all .tabbed-list__tool-group .account-btn:hover .press-choice__art,
+.press-values--all .is-picked .press-choice__art {
+    opacity: 1;
+}
+.viewport .press-page .press-values--all .tabbed-list__tool-group .account-btn.is-picked {
+    color: var(--c-accent);
+}
+/* The amounts a card's own tiers have under them: their room, so the field stands at the same height. */
+.press-values--all .tabbed-list__tool-group .account-btn::after {
+    content: "";
+    height: 1.0625rem;
+}
+.press-values--all .account-setall-row {
+    display: grid;
+    position: relative;
+    grid-row: 3;
+    grid-column: 2;
+    margin-top: 22px;
+}
+.press-values--all .account-setall-row__input {
+    width: 100%;
+}
+/* Its button waits until a number is typed, on the line kept under the field. */
+.viewport .press-values--all .account-setall-row > .account-btn {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    height: 32px;
+    margin-top: 8px;
+    padding: 0 14px;
+    background: var(--c-btn);
+}
+.press-values--all .account-setall-row:not(.is-typed) > .account-btn {
+    visibility: hidden;
+}
+.press-values__line {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    height: 32px;
+}
+
+/* ---- The cheats under it ---- */
+.press-side__cheats .system-cheats.is-side {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin-top: 38px;
+}
+.press-side__cheats .system-cheats.is-side .system-cheats__rows {
+    padding-bottom: 0;
+    overflow: visible;
+}
+.press-page .press-side__cheats .account-section__header {
+    padding-right: 0;
+    padding-left: 0;
+}
+.press-page .press-side__cheats .system-cheats__row {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+/* ---- Without pictures from the game: names, numbers and nothing kept for a picture. ---- */
+.no-pictures .press-tile__art,
+.no-pictures .press-head__art,
+.no-pictures .press-choice__art {
+    display: none;
+}
+.no-pictures .press-values--all {
+    column-gap: 0;
+}
+
+/* ---- The sheet ---- */
+.press-page[data-press-sheet] .press-side {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: var(--press-left, 0);
+    z-index: 60;
+    width: auto;
+    max-height: 62vh;
+    padding: 26px var(--page-pad) 20px;
+    border-radius: 20px 20px 0 0;
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
+    transition: transform 220ms var(--ease-soft);
+    animation: press-sheet-in 240ms var(--ease-soft);
+}
+/* The grip says it can be swiped down. */
+.press-page[data-press-sheet] .press-side::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--c-text-faint);
+}
+.press-page[data-press-sheet] .press-side__stage {
+    max-width: 520px;
+    margin: 0 auto;
+}
+.viewport .press-page[data-press-sheet] .press-side__close {
+    top: 14px;
+    right: 12px;
+    width: 44px;
+    height: 44px;
+}
+/* A phone's line has room for the region and the button; the list of regions says how many each has. */
+@media (max-width: 480px) {
+    .press-line .character-picker__line {
+        flex-wrap: nowrap;
+    }
+    .press-line .character-picker__label,
+    .press-line .character-picker__info {
+        display: none;
+    }
+    .press-line .pick-in-place__option-label {
+        white-space: normal;
+    }
+    [data-narrow-tiles] .press-tile__name {
+        font-size: 0.75rem;
+        line-height: 1rem;
+    }
+    .press-line .press-all {
+        flex: none;
+    }
+    .viewport .press-line .pick-in-place__opener {
+        min-width: 0;
+    }
+}
+.press-page[data-press-sheet] .press-side__cheats {
+    display: none;
+}
+.viewport .press-page[data-press-sheet] .press-values--all .tabbed-list__tools-label {
+    padding-right: 28px;
+}
+/* The list scrolls clear of it. */
+.viewport .press-page .account-list > .tabbed-list[data-under-sheet] > .tabbed-list__body {
+    padding-bottom: var(--press-sheet, 60vh);
+}
+@keyframes press-sheet-in {
+    from {
+        transform: translateY(40px);
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .press-page[data-press-sheet] .press-side {
+        transition: none;
+        animation: none;
+    }
+}

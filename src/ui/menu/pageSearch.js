@@ -33,16 +33,16 @@ const sameRows = (a, b) =>
     a === b || (a !== null && b !== null && a.size === b.size && [...a].every((row) => b.has(row)));
 
 // A tile (Storage's item slots, a plot of the farm) is searched like a row, by its `data-search`.
-const ANY = ".account-row, .item-slot, .game-tile";
-const ROW = ".account-row:not(.account-row--head), .item-slot, .game-tile";
+const ANY = ".account-row, .item-slot, .game-tile, .press-tile";
+const ROW = ".account-row:not(.account-row--head), .item-slot, .game-tile, .press-tile";
 const normalize = (text) =>
     text
         .toLowerCase()
         .replace(/[_\s]+/g, " ")
         .trim();
-// A cheat's strength open beside the page isn't the page's, and a picked square's card is that square's: the search
-// leaves them as they are.
-const BESIDE = ".strength-pane, .board-card, .field-card";
+// A cheat's strength open beside the page isn't the page's, and a picked square's card is that square's, as is what a
+// pressed thing shows on the right: the search leaves them as they are.
+const BESIDE = ".strength-pane, .board-card, .field-card, .press-side__stage";
 const paneOf = (pageId) =>
     document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`);
 

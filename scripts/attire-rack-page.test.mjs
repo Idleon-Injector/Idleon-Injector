@@ -130,12 +130,15 @@ const flipCard = (root, name) => {
     const on = pressed(root, name);
     return switchOf(root, name).listeners.change({ target: { checked: !on } });
 };
+// A character pressed in the grid shows on the right; what it shows is kept once made (`open` presses each once).
+const tile = (root, name) =>
+    byClass(root, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);
 const row = (root, name) =>
-    byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === name);
+    byClass(root, "attire-values").find((node) => text(byClass(node, "press-head__name")[0]) === name);
 const saveState = (node) => classes(byClass(node, "save-state")[0]);
-// What a character's line shows it wears: the quiet line under its name.
-const shown = (node) => text(byClass(node, "account-row__note")[0]).split(" · ")[0];
-// A character's attire pick opens in place under its line; picking an option there saves it. Kept in the old
+// What a character shows it wears: the quiet line under its class.
+const shown = (node) => text(byClass(node, "press-head__line")[1]).split(" · ")[0];
+// A character's outfits are pictures to press; a press saves it. Kept in the old
 // picker's shape (`change` with the item's id), so the tests read as before.
 const pickerOf = (node) => [
     {
@@ -147,9 +150,20 @@ const pickerOf = (node) => [
         },
     },
 ];
-// The tray's line, its answer, and the open tab (a tray says only its own tab's line).
-const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
-const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click({});
+// The open tab's tools: the switches' tray, or the right side with no one pressed, which says a refusal under its name.
+const onAppearance = (root) =>
+    byClass(root, "tabbed-list__tab")
+        .find((node) => text(node).trim() === "Appearance")
+        .attributes["aria-selected"].toString() === "true";
+const toolsOf = (root) =>
+    onAppearance(root) ? byClass(root, "press-values--all")[0] : byClass(root, "tabbed-list__head")[0];
+const trayLine = (root) => {
+    const tools = toolsOf(root);
+    const label = byClass(tools, "tabbed-list__tools-label")[0];
+    const said = byClass(tools, "is-said")[0];
+    return text(said && !classes(label).includes("is-question") ? said : label);
+};
+const answerYes = (root) => byClass(toolsOf(root), "tabbed-list__yes")[0].listeners.click({});
 const showTab = (root, label) =>
     byClass(root, "tabbed-list__tab")
         .find((node) => text(node).trim() === label)
@@ -157,7 +171,7 @@ const showTab = (root, label) =>
 // Give everyone: the outfit picked in the tray's list, which then asks there.
 const giveEveryone = async (root, item) => {
     showTab(root, "Appearance");
-    const list = byClass(root, "attire-everyone__list")[0];
+    const list = byClass(root, "attire-everyone")[0];
     elements(list)
         .find((entry) => entry.nodeName === "button" && entry.attributes["data-id"] === item)
         .listeners.click({});
@@ -166,7 +180,12 @@ const giveEveryone = async (root, item) => {
 
 const open = async () => {
     const root = (await importRepo(PAGE)).default.component();
-    await until(() => byClass(root, "attire-outfit-row").length === 8 && row(root, "Lumi_Third"), "the page to load");
+    await until(() => byClass(root, "attire-outfit-row").length === 8 && tile(root, "Lumi_Third"), "the page to load");
+    for (const name of PLAYERS) {
+        await tile(root, name).listeners.click({ detail: 1 });
+        await until(() => row(root, name), `${name} on the right`);
+    }
+    await tile(root, PLAYERS.at(-1)).listeners.click({ detail: 1 });
     showTab(root, "Outfit bonuses");
     return root;
 };
@@ -322,6 +341,22 @@ test("a saved character's change writes its saved copy only and leaves the stats
     assert.ok(action.entries.every(({ path }) => path.startsWith("PlayerDATABASE.h[Lumi_Alt]")));
 });
 
+test("a character's picture in the grid says what it wears and who is in play, and stands back without attire", async () => {
+    const line = (name) => text(byClass(tile(page, name), "press-tile__note")[0]);
+    assert.match(line("Lumi_Main"), /In play$/);
+    assert.doesNotMatch(line("Lumi_Alt"), /In play/);
+    await pick("Lumi_Alt", "EquipmentGown6");
+    assert.equal(line("Lumi_Alt"), names[5]);
+    await pick("Lumi_Alt", "Blank");
+    await until(() => classes(tile(page, "Lumi_Alt")).includes("is-bare"), "it to stand back");
+    assert.equal(line("Lumi_Alt"), "No attire");
+});
+
+test("outfit bonuses: its bonuses, and under them its stats, equal ones said once", () => {
+    const lines = byClass(outfitRow(page, names[0]), "attire-line").map(text);
+    assert.deepEqual(lines, ["+2% Drop Rate", "+3 STR, AGI+5 WIS"]);
+});
+
 test("no attire empties the slot", async () => {
     // Run alone, Lumi_Alt wears no attire yet: the test before dresses it.
     if (gga.PlayerDATABASE.h.Lumi_Alt.h.EquipmentOrder[0][15] === "Blank")
@@ -341,6 +376,7 @@ test("a write the game refuses is said in its row and changes nothing", async ()
         assert.equal(text(byClass(node, "save-state__label")[0]), "game kept old value");
         assert.equal(slot[15], kept);
         assert.equal(shown(node), names[5], "the picker keeps the pick, to try again");
+        assert.equal(text(byClass(tile(page, "Lumi_Third"), "press-tile__note")[0]), "Not saved", "in the grid too");
     } finally {
         Object.defineProperty(slot, 15, { value: kept, writable: true, configurable: true });
     }

@@ -6,6 +6,21 @@ import { PickInPlace } from "./PickInPlace.js";
 
 const { div, span } = van.tags;
 
+/** Each character's class by its name, the game's capitals in normal case ("Death Bringer"). */
+export const classesOf = async (roster) => {
+    const [classNames, entries] = await Promise.all([
+        readCList("ClassNames"),
+        readGgaEntries("PlayerDATABASE.h", roster, ["CharacterClass"]),
+    ]);
+    const list = toIndexedArray(classNames);
+    const classes = {};
+    for (const name of roster) {
+        const raw = list[Number(entries[name]?.h?.CharacterClass ?? entries[name]?.CharacterClass)];
+        if (typeof raw === "string" && raw.length > 1) classes[name] = normalCase(raw);
+    }
+    return classes;
+};
+
 /**
  * The character a page shows (Prayers, 3D Printer, Traps), picked on the line under the title: "Character", the name
  * in the page's own shape, and a line about that character. The names open over the page, under the line, so nothing
@@ -68,18 +83,8 @@ export const createCharacterSelector = ({ id, selected, disabled, onChange, info
         const key = roster.join("|");
         asked = key;
         try {
-            const [classNames, entries] = await Promise.all([
-                readCList("ClassNames"),
-                readGgaEntries("PlayerDATABASE.h", roster, ["CharacterClass"]),
-            ]);
-            if (asked !== key) return;
-            const list = toIndexedArray(classNames);
-            const next = {};
-            for (const name of roster) {
-                const raw = list[Number(entries[name]?.h?.CharacterClass ?? entries[name]?.CharacterClass)];
-                if (typeof raw === "string" && raw.length > 1) next[name] = normalCase(raw);
-            }
-            classes.val = next;
+            const next = await classesOf(roster);
+            if (asked === key) classes.val = next;
         } catch {
             // ponytail: a class is only a reminder under the name; without it the names still pick.
         }

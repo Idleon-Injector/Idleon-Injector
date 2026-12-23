@@ -46,7 +46,7 @@ const pane = fakeNode({
     contains: (node) => rows.includes(node),
     querySelector: (selector) => (selector.startsWith(".account-row") ? rows[0] : null),
     querySelectorAll: (selector) =>
-        selector === ".account-row:not(.account-row--head), .item-slot, .game-tile"
+        selector === ".account-row:not(.account-row--head), .item-slot, .game-tile, .press-tile"
             ? rows
             : selector.startsWith("[data-search")
               ? [...rows, pane].filter((node) => selector.slice(1, -1) in node.attributes)
@@ -57,11 +57,11 @@ const row = (name) => {
     const node = fakeNode({
         nodeType: 1,
         parentElement: pane,
-        matches: (selector) => selector === ".account-row, .item-slot, .game-tile",
+        matches: (selector) => selector === ".account-row, .item-slot, .game-tile, .press-tile",
         querySelector: (selector) =>
             selector === ".account-row__name" || selector === ".account-row__info" ? words : null,
     });
-    words.closest = (selector) => (selector === ".account-row, .item-slot, .game-tile" ? node : null);
+    words.closest = (selector) => (selector === ".account-row, .item-slot, .game-tile, .press-tile" ? node : null);
     words.parentElement = node;
     return Object.assign(node, { words });
 };

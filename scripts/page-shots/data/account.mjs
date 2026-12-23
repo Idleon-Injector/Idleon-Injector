@@ -311,7 +311,13 @@ export default () => ({
                 AchieveOrderingz: list(WORLDS, () => []),
                 // Per region: [monster, ?, base cards needed].
                 CardStuff: list(CARD_REGIONS.length, (r) =>
-                    list(2, (i) => [MONSTERS[r * 2 + i] ?? "Blank", CARD_REGIONS[r] + i, String(5 + r * 3)])
+                    list(2, (i) => [
+                        MONSTERS[r * 2 + i] ?? "Blank",
+                        CARD_REGIONS[r] + i,
+                        String(5 + r * 3),
+                        i ? "+{%_Total_HP" : "+{_Base_WIS",
+                        "2",
+                    ])
                 ),
                 // Wardrobe: gear and tool kinds, the crafted items, card set bonuses and obol slot shapes.
                 EquiptypeGens: [
