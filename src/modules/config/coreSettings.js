@@ -13,7 +13,15 @@ module.exports = {
             description: "Prevents accounts from being banned. May not work due to multiple ban methods",
         },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
+        fpsLimit: {
+            default: false,
+            description: "Draws the game 60 times a second at most. Game speed stays the same",
+        },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
+        fewerDrops: {
+            default: true,
+            description: "Draws only some of the items on a crowded floor. All of them stay there",
+        },
         chng_enabled: {
             default: false,
             description: "Makes the risky chng command available. Leave it off unless you know what chng does",
@@ -32,6 +40,10 @@ module.exports = {
             default: false,
             description:
                 "Let phones and other devices on your network open the webui. Anyone on that network can then control the injector and your PC.",
+        },
+        crashRescue: {
+            default: true,
+            description: "Loads the game again when it crashes or its picture stops for good, twice in a row at most",
         },
         onLinuxTimeout: { default: 60000, description: "Timeout in milliseconds for Linux-specific operations" },
         target: { default: "web", description: "Injection target platform (steam or web)" },

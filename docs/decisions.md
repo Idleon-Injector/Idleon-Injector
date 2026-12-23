@@ -158,6 +158,21 @@ tests use controlled adapters without exercising socket transport.
 
 Source: [Server Monitors](../src/modules/server/monitor.js).
 
+## Bring a crashed game back, never a slow one
+
+Decision: the injector loads the game page again when its process died, or when its picture loop has ended (two checks,
+10 seconds apart). After two reloads less than 10 minutes apart it stops and says so.
+
+Why: neither state heals by itself, and nothing saves in it, so a reload loses nothing more. The loop is asked, not
+timed, so a slow, loading or saving game is never taken for a dead one.
+
+Alternative: reload after a time without an answer, or when the picture stays white.
+
+Trade-off: a white picture whose loop still runs looks the same as loading, so it is left to the player.
+`injectorConfig.crashRescue` turns it off.
+
+Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js).
+
 ## Share Royal Guard behavior outside views
 
 Decision: keep Royal Guard unit rules and reset operations in a shared domain module.
@@ -169,6 +184,19 @@ Alternative: keep shared behavior exported from the Outposts view.
 Trade-off: the domain module still uses the existing account helpers and game API.
 
 Source: [Royal Guard domain](../src/ui/components/views/account/royalGuardDomain.js).
+
+## Limit the drawing, not the game's rounds
+
+Decision: the 60 fps limit runs every round of the game's loop and leaves out only the last part, placing and drawing
+the pictures. It sits in the cheats' core: it belongs to the game's loop, not to a game system.
+
+Why: some of the game's counters go by its rounds, not by time. Fewer rounds would slow those down.
+
+Alternative: the game's own frame time (`framePeriod`), which skips whole rounds.
+
+Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
+
+Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
 
 ## Decode game catalogs in focused helpers
 

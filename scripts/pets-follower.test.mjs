@@ -11,6 +11,10 @@ const fixture = fakeGameData();
 const { router, game } = await createFakeApi(fixture);
 const { requests } = await loadUi(router);
 globalThis.requestAnimationFrame = () => {};
+// The page reads the server's answer back every 250 ms and once more after 3 s (pets.js): here five times as fast.
+const { setTimeout: realTimeout } = globalThis;
+globalThis.setTimeout = (run, ms, ...args) => realTimeout(run, ms === 250 || ms === 3000 ? ms / 5 : ms, ...args);
+const { requestLimit } = await importRepo("src/ui/services/api.js");
 const firebase = game.firebase;
 const serverFollower = firebase.setCompanionFollower;
 
@@ -243,8 +247,12 @@ test("cheat on: a pick back to the follower while an earlier pick still saves is
     assert.equal(saveState(root), "saved");
 });
 
-test("cheat on: an older pick's config read that answers last doesn't put it back on the line", async () => {
+test("cheat on: an older pick's config read that answers last doesn't put it back on the line", async (t) => {
     await openPage(true);
+    // The second pick waits until the page gives up on the first one's read.
+    const { timeoutMs } = requestLimit;
+    requestLimit.timeoutMs = 1500;
+    t.after(() => (requestLimit.timeoutMs = timeoutMs));
     let saves = 0;
     let states = null;
     const stop = onSave(() => {
