@@ -14,7 +14,10 @@
  */
 export const LIST_SCROLLERS = ".tabbed-list__body, .account-list";
 const ROWS = ".tabbed-list__body";
-const NAMES = ".account-row--head";
+// Looked up as live collections, which the browser keeps between two scrolls: these run for every scrolled frame, and a
+// search of a long page's list reads thousands of elements each time.
+const HEADS = "tabbed-list__head";
+const NAMES = "account-row--head";
 // Over how many px the rows fade out under what stands there.
 const FADE = 16;
 // Node.DOCUMENT_POSITION_FOLLOWING
@@ -39,15 +42,21 @@ const set = (node, name, value) => {
  */
 export const listOf = (head) => head.closest("[data-stack]") ?? head.closest(ROWS);
 
+// What stands anywhere now: a few nodes, for the same reason.
+const standNow = new Set();
 // A box that was a stack until now lets go of the tabs that stood there, so what has no box counts too.
 const standsAt = (scroller) =>
-    [...scroller.querySelectorAll("[data-stands]")].filter((node) => (listOf(node) ?? scroller) === scroller);
+    [...standNow].filter((node) => scroller.contains(node) && (listOf(node) ?? scroller) === scroller);
 
 /** Puts back what stands at the top of this scroller, all but `keep`, until the next `standHeads`. */
 export const restHeads = (scroller, keep = []) => {
     // The browser would take the names leaving the rows or coming back for the rows moving, and scroll after them.
     scroller.style.overflowAnchor = "none";
-    for (const node of standsAt(scroller)) if (!keep.includes(node)) node.removeAttribute("data-stands");
+    for (const node of standsAt(scroller)) {
+        if (keep.includes(node)) continue;
+        node.removeAttribute("data-stands");
+        standNow.delete(node);
+    }
     if (!keep.length) set(scroller, "--stand", "0px");
 };
 
@@ -85,11 +94,11 @@ export const standHeads = (scroller) => {
         }
         return null;
     };
-    const heads = scroller.matches("[data-stack]") ? [...scroller.querySelectorAll(".tabbed-list__head")] : [];
-    const allNames = [...scroller.querySelectorAll(NAMES)].filter((node) => listOf(node) === scroller);
+    const heads = scroller.matches("[data-stack]") ? [...scroller.getElementsByClassName(HEADS)] : [];
+    const allNames = [...scroller.getElementsByClassName(NAMES)].filter((node) => listOf(node) === scroller);
     const head = standing(heads, 0);
     const under = head ? head.node.offsetHeight : 0;
-    const names = standing(head ? [...head.node.parentElement.querySelectorAll(NAMES)] : allNames, under);
+    const names = standing(head ? allNames.filter((node) => head.node.parentElement.contains(node)) : allNames, under);
     const stand = [head, names].filter(Boolean);
     const room = under + (names ? names.node.offsetHeight : 0);
     const from = stand.length ? top - rect(scroller.offsetParent).top - scroller.offsetParent.clientTop : 0;
@@ -105,13 +114,18 @@ export const standHeads = (scroller) => {
 
     // Written after everything is read.
     const swaps = nodes.length !== stood.length || nodes.some((node) => !stood.includes(node));
-    if (swaps) restHeads(scroller, nodes);
+    if (swaps) {
+        restHeads(scroller, nodes);
+        // A table drawn again left its old names behind.
+        for (const node of standNow) if (node.isConnected === false) standNow.delete(node);
+    }
     for (const { node, line, left, width } of stand) {
         set(node, "--stands-top", `${from + line}px`);
         set(node, "--stands-width", `${width}px`);
         // Its last row is on the way out, and it goes with it.
         set(node, "--stands-shows", String(Math.min(1, left / FADE)));
         node.setAttribute("data-stands", "");
+        standNow.add(node);
     }
     // The browser scrolls a frame ahead of this: one on its way up stops at its line by itself until then. It counts
     // from under the box's padding and the clear border, so a head would stop short of the top by as much.
