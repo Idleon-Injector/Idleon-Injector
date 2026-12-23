@@ -4,7 +4,7 @@
  * under it. With nothing pressed the same place changes everything shown at once. Pressing another thing switches to
  * it; the same one, the cross or Escape closes it. Nothing on the page moves: the right side has its own room, and where
  * a window has none (a phone, a narrow window) it is a sheet over the page's foot, closed with the cross, by swiping it
- * down or by going back.
+ * down or by going back. A thing with more than one number or switch has them under each other (`press-lines`, PressSwitch).
  *
  *     const press = usePress({ want: (names) => loadArt("card", names) });
  *     grid.append(PressTile({ press, id: "slimeG", name: "Slime", note: () => amount.val, picture: "A4", art: () => url }));
@@ -18,6 +18,8 @@ import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
+import { AccountRow } from "./AccountRow.js";
+import { StateSwitch } from "./StateSwitch.js";
 
 const { aside, button, canvas, div, h2, img, p, span, wbr } = van.tags;
 
@@ -384,6 +386,41 @@ export const PressChoices = ({
         ...buttons
     );
 };
+
+/**
+ * One switch of a pressed thing on a line of its own (`press-lines`): its word, a line under it for what it means, and
+ * the switch at the end. Why a flip failed takes that line, so nothing under it moves.
+ *
+ * @param {object} opts
+ * @param {string} opts.label
+ * @param {string} opts.thing whose switch it is, for History and assistive technology ("Mining")
+ * @param {() => string} [opts.note] what it means or why it can't be changed now
+ * @param {() => boolean} opts.checked as `StateSwitch` takes it, and `onFlip`, `disabled`
+ * @param {object} [opts.failed] the switch's last failed save (a van.state(null)), when its tile says it too
+ */
+export const PressSwitch = ({ label, thing, note = () => "", checked, failed = van.state(null), ...own }) => {
+    const reason = () => failedFlip(failed, checked());
+    const row = AccountRow({
+        rowClass: "press-switch",
+        info: [
+            span({ class: "press-switch__word" }, label),
+            p({ class: () => joinClasses("press-switch__note", reason() && "is-failed") }, () => reason() || note()),
+        ],
+        controls: StateSwitch({
+            ...own,
+            checked,
+            failed,
+            words: ["", ""],
+            name: `${thing}: ${label}`,
+            ownStatus: true,
+        }),
+    });
+    row.setAttribute("data-change-label", `${thing} · ${label}`);
+    return row;
+};
+/** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */
+export const failedFlip = ({ val: record }, on) =>
+    record && !record.gone && record.on === Boolean(on) ? record.reason : "";
 
 /** Opens the right side for everything at once where it is a sheet; beside the page that always shows. */
 export const PressAll = (press, label) =>

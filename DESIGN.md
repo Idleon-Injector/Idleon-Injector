@@ -548,6 +548,9 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
   doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
 - **The page's own cheats come first** in its Cheats, then the rest of its system's (Poppy boosts on Poppy's page).
   _test (page-cheats)_
+- **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
+  for each, a switch at the line's end (`PressSwitch`) with what it means under its word. Why a flip failed takes that
+  line, and a switch that can't be used says why there.
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
   the right side keeps the last 12 things pressed: otherwise every one ever shown stays in memory.
 
