@@ -137,8 +137,8 @@ export function wardrobeStatus({ goldenFood = {} } = {}) {
  * on (all by default). `fingerprint` changes when anything the plan depends on does, food eaten meanwhile aside: the
  * page applies only a plan whose fingerprint is the one it showed.
  */
-export function wardrobePreview({ loadout, goldenFood = {}, parts } = {}) {
-    characterInPlay();
+export function wardrobePreview({ loadout, goldenFood = {}, parts, character } = {}) {
+    characterInPlay(character);
     const plan = createPlan(loadout, parts);
     if (!gga.DNSM.h.TotStatMAP?.h || !gga.PixelHelperActor[6].behaviors.getBehavior("ActorEvents_312")._GenINFO[45]?.h)
         throw new Error("Game stat caches are not ready. Open Cards once, close it, and try again.");
