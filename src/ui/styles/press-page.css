@@ -50,10 +50,11 @@
 }
 .press-line {
     display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 4px var(--row-pad) 12px;
-    color: var(--c-text-dim);
+    padding: 4px var(--row-pad) 18px;
+}
+/* A region's heading brings its own room. */
+.region-row + .press-line {
+    padding-bottom: 0;
 }
 .press-line[hidden] {
     display: none;

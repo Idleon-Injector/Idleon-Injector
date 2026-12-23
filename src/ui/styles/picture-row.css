@@ -6,16 +6,16 @@
 .picture-row {
     /* What one takes: at most this much, so a few stand together at the left, and at least this much before it slides. */
     --row-most: 101px;
-    --row-least: 76px;
+    --row-least: 79px;
     position: relative;
     flex: none;
     box-sizing: border-box;
     min-width: 0;
     max-width: 100%;
 }
-/* Fifteen regions and "All regions" beside the right side. */
+/* Fourteen regions and "All regions" beside the right side at 1920 px. */
 .region-row {
-    --row-least: 68px;
+    --row-least: 73px;
 }
 .region-row .picture-row__name {
     font-size: 0.8125rem;
@@ -146,7 +146,10 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 56px;
+}
+/* Without the game's pictures the names stand alone, all on one line. */
+.no-pictures .picture-row__art > img {
+    display: none;
 }
 .picture-row__stack .game-picture + .game-picture {
     margin-left: -48px;
@@ -205,9 +208,6 @@
     color: var(--c-text-muted);
 }
 @media (max-width: 600px) {
-    .picture-row {
-        --row-least: 78px;
-    }
     .picture-row--long-info .picture-row__info {
         min-height: 2.5rem;
     }

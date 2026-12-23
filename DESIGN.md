@@ -492,7 +492,7 @@ Board's Achievements; next Orion's upgrades). The pieces are `components/PressPa
   stay where they are: what a thing doesn't have leaves its room empty. The right side stands still while the grid
   scrolls.
 - **Under 1024 px, or where the page has under 760 px, it is a sheet** over the page's foot, beside the sidebar: the
-  cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. "Change all" (or "Give
+  cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. "Change all 16 cards" (or "Give
   everyone") on the page opens it for everything.
 - **Keys:** Tab reaches the grid once, arrows move in it, Enter opens and goes on in what it opened, Escape goes back to
   the picture.
