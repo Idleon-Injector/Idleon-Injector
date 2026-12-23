@@ -251,15 +251,18 @@
 
 .cogs-value {
     min-width: 8.5rem;
+    box-sizing: border-box;
+    padding-right: 32px;
     font-size: var(--size-value);
-    font-weight: 550;
-    color: var(--c-text-main);
-    text-align: center;
+    font-weight: 450;
+    color: var(--c-text-muted);
+    text-align: right;
     font-variant-numeric: tabular-nums;
 }
 
 .cogs-value--word {
     min-width: 0;
+    padding-right: 0;
     padding-left: 14px;
     font-size: var(--size-body);
     text-align: left;

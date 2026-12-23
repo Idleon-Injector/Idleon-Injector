@@ -1,5 +1,5 @@
-// A field tells its style how long its shown text is (--chars), so a capped value and its cap ("40 / 600") can sit in
-// the middle of the field as one unit. It follows the value, in both the plain and the formatted field.
+// A field tells its style how long its shown text is (--chars), so the − can stand close before the number and a tile's
+// number and its cap ("40 / 600") in the middle as one unit. It follows the value, in both the plain and the formatted field.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi } from "./known-bugs/index.mjs";

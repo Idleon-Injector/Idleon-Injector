@@ -528,24 +528,64 @@
     }
     .has-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         flex: none;
-        width: 5.5rem;
-        min-height: 44px;
-    }
-    .has-more > .account-row__controls > .number-input-wrapper--capped.number-input-wrapper {
         width: auto;
         min-width: 5.5rem;
-        padding: 0 10px;
+        min-height: 44px;
+    }
+    /* Tapped, the number has its field: the − in the room kept before it, the + over the row's button. */
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper {
+        overflow: visible;
+    }
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > input {
+        flex: 1 0 auto;
+        padding-left: 34px;
+    }
+    .has-more:not(.is-more)
+        > .account-row__controls
+        > .number-input-wrapper:not(.number-input-wrapper--capped)
+        > input {
+        margin-right: var(--cap-room);
     }
     .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn {
         display: none;
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        z-index: 2;
+        height: auto;
+        margin: 0;
     }
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper::after {
-        right: 12px;
-        left: 12px;
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper:focus-within > .number-input-btn {
+        display: inline-flex;
+    }
+    .viewport .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn:first-child {
+        position: absolute;
+        left: -5px;
+        z-index: 2;
+    }
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn:first-child::before {
+        content: none;
+    }
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn:last-child {
+        right: -41px;
+        width: 34px;
+    }
+    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper:focus-within::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: -42px;
+        bottom: 0;
+        left: -8px;
+        z-index: -1;
+        border-radius: 11px;
+        background: var(--c-here);
+    }
+    .has-more:not(.is-more) > .account-row__controls:focus-within + .row-more.btn-quiet {
+        visibility: hidden;
     }
     .has-more.is-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         width: 9.5rem;
-        padding: 0;
     }
     /* What the row opens (a list to pick from) goes under the whole row, never into its line. */
     .has-more > .row-detail {
@@ -672,13 +712,14 @@
 .value-cell--quiet .number-input-wrapper input {
     --cell-text: 0.9375rem;
     font-weight: 450;
-    color: var(--c-text-muted);
+    color: var(--c-text-body);
 }
 
 /*
- * A column's name sits by what it holds (its kind, columnKind in EditableFieldsRow.js; Lumi, 2026-11-27): over a column
- * of fields or of read-only numbers the name is centred over the numbers; over a pick (Tier) or a switch, and in the
- * thing's own name column, it stays at the left. The same goes for a field's own name where a table folds (a phone).
+ * A column's name sits by what it holds (its kind, columnKind in EditableFieldsRow.js; Lumi, 2026-12-23): over a column
+ * of fields or of read-only numbers the name ends where their digits end (--after, number-input.css); over a pick (Tier)
+ * or a switch, and in the thing's own name column, it stays at the left. The same goes for a field's own name where a
+ * table folds (a phone).
  */
 .value-head__label.column--field,
 .statue-head__label.column--field,
@@ -687,8 +728,9 @@
 .column--field > .statue-cell__label,
 .column--number > .value-cell__label,
 .column--number > .automation-value {
+    padding-right: var(--after);
     padding-left: 0;
-    text-align: center;
+    text-align: right;
 }
 /* A pick in a table column (ValueTableRow's `steps`): its words start where the column's name starts. */
 .value-cell--steps {
@@ -715,10 +757,20 @@
 .viewport .value-cells .number-input-wrapper input,
 .viewport .statue-cells .number-input-wrapper input {
     min-width: 0;
-    font-size: max(0.6875rem, min(var(--cell-text, var(--size-value)), calc(9.2rem / var(--chars, 1))));
+    font-size: max(
+        0.6875rem,
+        min(var(--cell-text, var(--size-value)), calc((9.2rem - var(--cap-room) * 1.6) / var(--chars, 1)))
+    );
 }
-.viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn,
-.viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn {
+.viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child,
+.viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child {
+    width: 0;
+    margin: 0 0 0 3px;
+    padding: 0;
+    pointer-events: none;
+}
+.value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn:first-child svg,
+.statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn:first-child svg {
     display: none;
 }
 .value-head__label {
@@ -727,7 +779,7 @@
     letter-spacing: 0;
     color: var(--c-text-muted);
 }
-/* A pick's or a switch's name starts 12px in, where its words do; a number column's name is centred (above). */
+/* A pick's or a switch's name starts 12px in, where its words do; a number column's name ends with its digits (above). */
 .value-head .value-cells > .value-head__label:not(.column--field):not(.column--number) {
     padding-left: 12px;
 }

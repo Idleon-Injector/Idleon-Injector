@@ -237,9 +237,6 @@
     font-size: 0.9375rem;
     font-weight: 500;
 }
-.viewport .chip-tile.account-row--value .number-input-wrapper::after {
-    display: none;
-}
 /* An amount is a word until it's pointed at. */
 @media (hover: hover) {
     .chip-tile:not(:hover):not(:focus-within) .number-input-wrapper,

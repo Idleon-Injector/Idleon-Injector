@@ -472,9 +472,6 @@
     order: -1;
     grid-column: 1 / -1;
 }
-.viewport .sushi-card .number-input-wrapper::after {
-    display: none;
-}
 /* Over the rule that hides a row's controls until it is pointed at. */
 .sushi-card .number-input-btn,
 .sushi-card .account-btn {
@@ -650,13 +647,6 @@
     width: 100%;
     max-width: 5.5rem;
     min-width: 0;
-}
-.viewport
-    .account-list:not([data-fit="wide"])
-    .sushi-resource.account-row
-    .number-input-wrapper.number-input-wrapper::after {
-    right: 4px;
-    left: 4px;
 }
 /* No room for - and +: typed. */
 .viewport .account-list:not([data-fit="wide"]) .sushi-resource .number-input-btn {

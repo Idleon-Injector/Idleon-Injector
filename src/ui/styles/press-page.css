@@ -402,9 +402,6 @@
     color: var(--c-text-muted);
     opacity: 1;
 }
-.viewport .press-values .number-input-wrapper::after {
-    display: none;
-}
 .viewport .press-values .number-input-wrapper .number-input-btn {
     flex: none;
     width: 30px;

@@ -8,6 +8,7 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { readGgaEntries } from "../../../../services/api.js";
 import { art, loadArt, NOTHING } from "../../../../services/gamePictures.js";
+import { formattedStep } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
 import {
     getOrCreateState,
@@ -227,6 +228,9 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             normalize: (raw) => toNumber(raw, true, field.float),
             adjustInput: (raw, delta, current) => {
                 const from = toNumber(raw, false, field.float) ?? current;
+                // Trillions of feathers go up by what their tile shows (1.69T to 1.7T), a bar by a tenth.
+                if (!partOf(field))
+                    return Math.max(0, from + delta * (field.float && from < 1000 ? 0.1 : formattedStep(from)));
                 return Math.max(0, from < FULL_BELOW ? from + delta : from * (1 + delta / 100));
             },
             inputMode: field.float ? "float" : "int",

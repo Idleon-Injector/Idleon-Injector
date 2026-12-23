@@ -45,7 +45,7 @@
 .viewport .statue-cell--quiet .number-input-wrapper input,
 .viewport .tabbed-list__body .account-row .account-row__controls .statue-cell--quiet .number-input-wrapper input {
     --cell-text: 0.9375rem;
-    color: var(--c-text-muted);
+    color: var(--c-text-body);
 }
 
 /* The head: quiet column names, which stay at the top of the list while it scrolls. */

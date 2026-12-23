@@ -46,9 +46,6 @@
     width: auto;
     background: none;
 }
-.account-row.strength__row .number-input-wrapper.number-input-wrapper::after {
-    content: none;
-}
 .strength__row .number-input-wrapper > .number-input-btn {
     width: 36px;
     height: 36px;
