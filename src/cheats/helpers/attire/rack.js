@@ -18,8 +18,14 @@ const STATS = ["Weapon_Power", "STR", "AGI", "WIS", "LUK", "Defence"];
 
 // While the game's method runs again for the rack: what EquipmentOrder and ItemDefinitionsGET show it. Else null.
 let scope = null;
-// What the stat cache was last refilled for; null once it holds only the game's own values (the hooks then rest).
+// What the stat cache was last refilled for (character, worn outfit, chosen outfits, dungeon, research bonus); null once
+// it holds only the game's own values (the hooks then rest).
 let signature = null;
+// The chosen outfits it was refilled with, without the worn one; none in a dungeon.
+let extra = [];
+// The chosen outfits' ids, for one choice in one set of definitions. The game reads its stats thousands of times in a
+// fight, so the choice is worked out again only when it or the definitions are another value.
+let chosen = { ids: [] };
 // The stat keys refilled since the game last emptied its cache.
 let correctedCache = null;
 const corrected = new Set();
@@ -48,6 +54,12 @@ function rackScope(equipped, extra) {
     };
 }
 
+function chosenAttire(definitions, config) {
+    if (chosen.definitions !== definitions || chosen.outfits !== config?.outfits)
+        chosen = { definitions, outfits: config?.outfits, ids: configuredAttire(definitions, config) };
+    return chosen.ids;
+}
+
 /**
  * The TotalStats hook (around). `callOriginal(args?)` runs the game's method. With the rack off it only runs the
  * game's method; the first call after the rack goes off puts the game's own values back.
@@ -56,16 +68,16 @@ export function totalStatsWithRack(callOriginal, key) {
     if (scope || (!cheatState.wide.attire && signature === null)) return callOriginal();
     const base = callOriginal();
     const definitions = gga.ItemDefinitionsGET.h;
-    const ids = cheatState.wide.attire ? configuredAttire(definitions, cheatConfig.wide.attire) : [];
+    const ids = cheatState.wide.attire ? chosenAttire(definitions, cheatConfig.wide.attire) : [];
     if (!ids.length && signature === null) return base;
     const equipped = gga.EquipmentOrder[0][15];
     const dungeon = ids.length > 0 && events(345)._customBlock_Dungon() !== -1;
     const research = ids.length && !dungeon ? Number(events(579)._customBlock_ResearchStuff("Grid_Bonus", 172, 0)) : 0;
-    const next = ids.length ? JSON.stringify([gga.UserInfo[0], equipped, ids, dungeon, research]) : null;
-    const changed = next !== signature;
-    const extra = dungeon ? [] : attireCatalog(definitions).filter(({ id }) => id !== equipped && ids.includes(id));
+    const next = ids.length ? [gga.UserInfo[0], equipped, ids, dungeon, research] : null;
+    const changed = !next || !signature || next.some((value, i) => !Object.is(value, signature[i]));
     if (changed) {
         signature = next;
+        extra = dungeon ? [] : attireCatalog(definitions).filter(({ id }) => id !== equipped && ids.includes(id));
         gga.DNSM.h.TotStatMAP.h = {};
     }
     const cache = gga.DNSM.h.TotStatMAP.h;
