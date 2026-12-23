@@ -454,6 +454,76 @@ test("Prayers' Unequip all refuses once another character is picked than the one
     assert.deepEqual([...db[first].h.Prayers], firstBefore, `${first}'s prayers stay on too`);
 });
 
+const PRAYERS = "src/ui/pages/world-3/prayers/prayers.js";
+const people = (root) => byClass(root, "picture-row__item");
+const pickedOf = (root) => byClass(root, "is-picked")[0];
+
+test("Prayers: a change that fails after another character was pressed keeps the page where it is said", async (t) => {
+    const kept = gga.PrayersUnlocked[0];
+    const root = await openPage(PRAYERS, (r) => byClass(r, "prayer-row").length > 0);
+    await until(() => pickedOf(root), "the characters");
+    const first = pickedOf(root);
+    const other = people(root).find((node) => node !== first);
+    const realFetch = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    let held = false;
+    Object.defineProperty(gga.PrayersUnlocked, 0, { get: () => kept, set() {}, configurable: true, enumerable: true });
+    globalThis.fetch = async (url, options) => {
+        if (String(url).includes("write") && !held) {
+            held = true;
+            await gate;
+        }
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        release();
+        Object.defineProperty(gga.PrayersUnlocked, 0, {
+            value: kept,
+            writable: true,
+            configurable: true,
+            enumerable: true,
+        });
+    });
+    const row = byClass(root, "prayer-row")[0];
+    type(inputs(row)[0], kept + 1);
+    enter(row, inputs(row)[0]);
+    await until(() => held, "the write to start");
+    other.listeners.click({ currentTarget: other, preventDefault() {} });
+    await until(() => byClass(root, "is-next")[0] === other, "the press to wait");
+    release();
+    await until(() => byClass(root, "is-next").length === 0, "the save to end");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(pickedOf(root), first, "the character the change was for stays");
+    assert.match(text(root), /Operation incomplete/, "and the failure over its prayers");
+});
+
+test("Prayers: the characters come in with the prayers, not after them", async (t) => {
+    const realFetch = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    let held = false;
+    globalThis.fetch = async (url, options) => {
+        if (!String(options?.body ?? "").includes("ClassNames") && !String(url).includes("ClassNames"))
+            return realFetch(url, options);
+        held = true;
+        await gate;
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        release();
+    });
+    const root = (await importRepo(PRAYERS)).default.component();
+    await until(() => held, "the classes to be read");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(byClass(root, "prayer-row").length, 0, "no prayers that the characters would push down");
+    release();
+    await until(() => byClass(root, "prayer-row").length > 0, "the prayers");
+    assert.ok(people(root).length > 1, "the characters stand over them already");
+});
+
 test("Library: a save for one character that answers after a Refresh to another stays off the new rows", async () => {
     const [main, alt] = [gga.UserInfo[0], Object.keys(db).find((name) => name !== gga.UserInfo[0])];
     const levels = gga.SkillLevelsMAX;

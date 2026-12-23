@@ -456,7 +456,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         made.delete(id);
         made.set(id, node);
         for (const [old, was] of made) {
-            if (made.size <= KEPT) break;
+            // The open one stands last and stays, however many before it say why they failed.
+            if (made.size <= KEPT || old === id) break;
             // One that still saves says how that went, and one that failed why.
             if (was.querySelector(".is-saving, .is-save-failed")) continue;
             was.remove();

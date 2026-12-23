@@ -97,8 +97,8 @@ test("a world shows its places on its map, each open or locked, for the characte
     const ids = MAPS.map(([id]) => id).filter((id) => id < 50 && ![4, 36, 37, 38, 43].includes(id));
     assert.deepEqual(dots(root).map((node) => node.attributes["data-place"]).sort((a, b) => a - b), ids); // prettier-ignore
     assert.equal(said(root, 1), "Spore Meadows, open");
-    assert.equal(byClass(root, "is-picked")[0].attributes["data-id"], ME);
-    await press(elements(root).find((node) => node.attributes.role === "tab" && text(node) === "World 6"));
+    assert.deepEqual(byClass(root, "is-picked").map((node) => node.attributes["data-id"]), ["1", ME]); // prettier-ignore
+    await press(byClass(root, "picture-row__item").find((node) => node.attributes["data-id"] === "6"));
     await until(() => dot(root, 251), "World 6's places");
     assert.equal(dot(root, 1), undefined);
     openTab("2");

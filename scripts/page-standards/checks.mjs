@@ -229,14 +229,9 @@ export function pageBreaks(node, page, title) {
     if (heading && words(heading) !== title)
         breaks.push(`Title: the page says "${words(heading)}", its sidebar entry "${title}"`);
 
-    // Search: a page's declared tabs are its real tabs (or its pick's parts: Caverns); a limited gem shop buy is found by
+    // Search: a page's declared tabs are its real tabs (or its row of pictures: Caverns, the Map); a limited gem shop buy is found by
     // the shop's words.
-    const tabLabels = [
-        ...tabsOf(node),
-        ...elements(node)
-            .filter((el) => classes(el).includes("tabbed-list__pick"))
-            .flatMap((pick) => elements(pick).filter((el) => classes(el).includes("picture-row__item"))),
-    ].map(words);
+    const tabLabels = [...tabsOf(node), ...byClass(node, "picture-row__name")].map(words);
     for (const tab of page.tabs ?? [])
         if (!tabLabels.some((label) => label.startsWith(tab.label)))
             breaks.push(`Search: definePage names a tab "${tab.label}" the page doesn't have`);
@@ -261,10 +256,15 @@ export function pageBreaks(node, page, title) {
         if (/^(set|save|apply|ok|submit)$/i.test(words(button)))
             breaks.push(`Saving: a "${words(button)}" button; values save on Enter or on leaving the field`);
 
-    // Buttons: no hover popup explains a row's button.
+    // Buttons: no hover popup explains a row's button. A thing in its slot (an owned chip) says what it is under the
+    // pointer, as in the game.
     for (const row of rows)
         for (const button of elements(row).filter(
-            (el) => el.nodeName === "button" && el.handlers?.mouseenter?.length && !has(el, "save-state__undo")
+            (el) =>
+                el.nodeName === "button" &&
+                el.handlers?.mouseenter?.length &&
+                !has(el, "save-state__undo") &&
+                !has(el, "item-slot")
         ))
             breaks.push(`Buttons: "${words(button)}" on "${rowName(row)}" explains itself in a hover popup`);
 
