@@ -2,6 +2,7 @@
 // everything the game sees stays the same, and a game that changed loads as it always did.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import vm from "node:vm";
 import { importRepo, loadGame } from "./known-bugs/index.mjs";
 
 const { state } = await loadGame({ ready: false });
@@ -185,7 +186,8 @@ test("songs load when they're first played, short sounds at the start", async ()
 
 test("pictures are read from their own bytes, big ones too", async () => {
     const http = (await open())["lime._internal.backend.html5.HTML5HTTPRequest"];
-    http.loadImageFromBytes(bytes(1, 2, 250), "image/png");
+    // The Steam game's bytes come from a frame, so they aren't this page's kind of Uint8Array.
+    http.loadImageFromBytes({ b: vm.runInNewContext("Uint8Array.of(1, 2, 250)") }, "image/png");
     const big = Uint8Array.from({ length: 100000 }, (_, i) => i);
     http.loadImageFromBytes({ b: big }, "image/jpeg");
     assert.deepEqual(made.urls, [

@@ -80,7 +80,8 @@ function base64(bytes) {
 function picturesFromText({ Http }) {
     const loadImageFromBytes = Http.loadImageFromBytes;
     Http.loadImageFromBytes = function (bytes, type) {
-        if (!(bytes?.b instanceof Uint8Array)) return loadImageFromBytes.call(this, bytes, type);
+        // Not by its class: the Steam game runs in a frame, with a Uint8Array of its own.
+        if (!ArrayBuffer.isView(bytes?.b) || !bytes.b.subarray) return loadImageFromBytes.call(this, bytes, type);
         return Http.loadImage(`data:${type};base64,${base64(bytes.b)}`);
     };
 }
