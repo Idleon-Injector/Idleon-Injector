@@ -41,6 +41,7 @@ export const paintAt = (key, width, height, source) => {
     const out = document.createElement("canvas");
     out.width = Math.round(width * ratio);
     out.height = Math.round(height * ratio);
+    out.getContext("2d", { willReadFrequently: true });
     paintFrame(out, from, 0, from.width, from.height);
     const url = out.toDataURL("image/png");
     painted.set(name, url);

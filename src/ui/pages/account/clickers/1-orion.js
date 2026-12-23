@@ -1,38 +1,23 @@
 /**
  * W1 - Orion Tab
  *
- * Reads/writes OptionsListAccount indices 253-264. One list in the game's order (its Owlz rows 0-8 are levels 254-262):
- * the feathers first, then every upgrade, then the run's counters. No upgrade is set apart or highlighted.
- *
- * Index map:
- *   253 - Feathers (current count)
- *   254 - Feather Generation (upgrade level)
- *   255 - Bonuses of Orion
- *   256 - Feather Multiplier
- *   257 - Feather Cheapener
- *   258 - Feather Restart
- *   259 - Super Feather Production
- *   260 - Shiny Feathers
- *   261 - Super Feather Cheapener
- *   262 - The Great Mega Reset
- *   263 - Feathers Made This Run (the next upgrade unlocks at its target)
- *   264 - Shiny Feathers (count)
+ * Reads/writes OptionsListAccount 253-264, as Orion's screen in the game shows them: his nine upgrades three to a line,
+ * each with the game's picture (its Owlz rows 0-8 are levels 254-262). What he has (his feathers, this run's, his shiny
+ * feathers) is no upgrade and stands on a line of its own over them.
  */
 
-import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { readGgaEntries } from "../../../services/api.js";
-import { writeVerified } from "../../../components/views/account/accountShared.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { ClickerRow } from "../../../components/views/account/ClickerRow.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { readComputed } from "../../../services/api.js";
+import { ClickerPage } from "../../../components/views/account/components/ClickerPage.js";
 
-const { div } = van.tags;
+const VALUES = [
+    { index: 253, label: "Feathers", picture: "clicker:Feathers", live: true, formatted: true },
+    // The next upgrade unlocks at its target.
+    { index: 263, label: "Feathers This Run", picture: "clicker:FeathersMade", live: true, formatted: true },
+    { index: 264, label: "Shiny Feathers Owned", picture: "clicker:ShinyFeathers", formatted: true },
+];
 
-const ALL_FIELDS = [
-    { index: 253, label: "Feathers", live: true, formatted: true },
+const UPGRADES = [
     { index: 254, label: "Feather Generation" },
     { index: 255, label: "Bonuses of Orion" },
     { index: 256, label: "Feather Multiplier" },
@@ -42,60 +27,36 @@ const ALL_FIELDS = [
     { index: 260, label: "Shiny Feathers" },
     { index: 261, label: "Super Feather Cheapener" },
     { index: 262, label: "The Great Mega Reset" },
-    { index: 263, label: "Feathers Made This Run", live: true, formatted: true },
-    { index: 264, label: "Shiny Feathers (count)" },
-];
+].map((field, i) => ({ ...field, picture: `clicker:Orion${i}` }));
 
-const OrionRow = ({ field, fieldState, onWrite }) =>
-    ClickerRow({
-        field,
-        fieldState,
-        onWrite,
-        controlsClass: "account-row__controls--xl",
-    });
-
-const OrionTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Orion" });
-
-    const fieldStates = new Map(ALL_FIELDS.map((field) => [field.index, van.state(undefined)]));
-
-    const load = async () =>
-        run(async () => {
-            const keys = ALL_FIELDS.map((field) => String(field.index));
-            const results = await readGgaEntries("OptionsListAccount", keys);
-            for (const field of ALL_FIELDS) {
-                fieldStates.get(field.index).val = results[String(field.index)] ?? 0;
-            }
-        });
-
-    const onWrite = async (index, value) => {
-        await writeVerified(`OptionsListAccount[${index}]`, value);
-        return true;
-    };
-
-    const rowList = div(
-        { class: "account-list account-list--tabbed" },
-        ListPanel({
-            setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
-            body: ALL_FIELDS.map((field) => OrionRow({ field, fieldState: fieldStates.get(field.index), onWrite })),
-        })
-    );
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+const OrionTab = () =>
+    ClickerPage({
         title: "Orion",
+        name: "Owl",
         automation: { page: "automation.clickers", tab: "orion" },
         description: "Orion the owl's feathers and upgrades.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading Orion",
-        errorTitle: "Couldn't read Orion",
-        initialWrapperClass: "account-list",
-        body: rowList,
+        tabs: [
+            {
+                id: "orion",
+                label: "Orion",
+                values: VALUES,
+                parts: [
+                    {
+                        id: "upgrades",
+                        label: "Upgrades",
+                        word: (n) => (n === 1 ? "upgrade" : "upgrades"),
+                        fields: UPGRADES,
+                        amount: "Level",
+                        columns: 3,
+                        size: [60, 44],
+                        wide: 260,
+                    },
+                ],
+            },
+        ],
+        gives: async () =>
+            (await readComputed("automation", "orion")).upgrades.map(({ id, bonus }) => [254 + id, bonus]),
     });
-};
 
 export default definePage({
     id: "account.orion",

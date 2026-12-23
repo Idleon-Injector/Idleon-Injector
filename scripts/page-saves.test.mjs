@@ -2,7 +2,7 @@
 // and a save the game doesn't keep shows as failed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -35,6 +35,7 @@ async function openPage(file, ready) {
 }
 
 const findRow = (root, label) =>
+    pressedRow(root, label) ??
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 // The badge shows a dash until the page has read the value.
 // The page shows its rows once it has read the game; until then its body is hidden.
@@ -102,12 +103,10 @@ const tickBetweenCalls = (list, index, step) => {
 };
 
 test("1-orion.js: a save of a value the game keeps raising shows success", async () => {
-    const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) =>
-        rowLoaded(r, "Feathers Made This Run")
-    );
+    const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) => rowLoaded(r, "Feathers This Run"));
     const stop = tickBetweenCalls(ola, 263, 1e7);
     try {
-        assert.equal(await setRow(root, "Feathers Made This Run", 1.69e12), "success");
+        assert.equal(await setRow(root, "Feathers This Run", 1.69e12), "success");
         assert.ok(ola[263] >= 1.69e12, "the save landed and the game kept counting from it");
     } finally {
         stop();
@@ -115,13 +114,11 @@ test("1-orion.js: a save of a value the game keeps raising shows success", async
 });
 
 test("1-orion.js: a value the game keeps raising still shows failed when the game refuses the write", async () => {
-    const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) =>
-        rowLoaded(r, "Feathers Made This Run")
-    );
+    const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) => rowLoaded(r, "Feathers This Run"));
     ola[263] = 5;
     const restore = refuseWrites(ola, 263);
     try {
-        assert.equal(await setRow(root, "Feathers Made This Run", 1.69e12), "error");
+        assert.equal(await setRow(root, "Feathers This Run", 1.69e12), "error");
         assert.equal(ola[263], 5);
     } finally {
         restore();
@@ -131,7 +128,7 @@ test("1-orion.js: a value the game keeps raising still shows failed when the gam
 // OptionsListAccount[263] is the feathers made this run: a whole number that gets huge, not a 0 to 1 bar.
 test("1-orion.js: Raise on a huge feathers-made count steps it by what shows and saves a whole number", async () => {
     ola[263] = 1.69e12;
-    const label = "Feathers Made This Run";
+    const label = "Feathers This Run";
     const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) => rowLoaded(r, label));
     const row = findRow(root, label);
     const [input] = elements(row).filter((node) => node.nodeName === "input");

@@ -14,9 +14,10 @@ import {
 const { div, span } = van.tags;
 
 /**
- * Shared EditableNumberRow adapter for clicker-style OptionsListAccount fields.
+ * Shared EditableNumberRow adapter for clicker-style OptionsListAccount fields. What else it is given goes to the row, over
+ * its own (ClickerPage's pressed upgrade: its own `renderInfo`).
  */
-export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClass = "", controlsClass }) => {
+export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClass = "", controlsClass, ...row }) => {
     const isFormatted = field.formatted || field.float;
     const isFloat = field.float;
     // A typed value below 0 is refused with the reason; −/+ stop at 0.
@@ -54,5 +55,6 @@ export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClas
             const step = field.formatted ? formattedStep(cur) : isFloat ? 0.1 : 1;
             return Math.max(0, cur + step * delta);
         },
+        ...row,
     });
 };

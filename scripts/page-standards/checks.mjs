@@ -375,6 +375,8 @@ export async function bulkBreaks(node, writes) {
         const linesOf = (list) =>
             rowsIn(list)
                 .filter(shown)
+                // What a clicker has (feathers, fish) are unrelated single numbers over its upgrades, not a list.
+                .filter((row) => !has(row.parentNode, "clicker-values"))
                 .map((row) => ({ row, field: lineField(row) }))
                 .filter(({ field }) => field);
         const setAllsOf = (list) => {

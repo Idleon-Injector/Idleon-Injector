@@ -134,6 +134,9 @@ export default () => ({
             RooCost: rooCost,
             RooCost_T: tarPitCost,
             RooTarOwned: 3,
+            // What each shiny fish and Spiral multiplies.
+            RooShinyMulti: (i) => 9.53 - 1.5 * i,
+            RooRESETbon: (i) => 41.5 / (i + 1),
         },
     },
 });

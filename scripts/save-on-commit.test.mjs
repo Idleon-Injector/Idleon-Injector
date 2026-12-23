@@ -3,7 +3,7 @@
 // value kept; rows with several fields save them together.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -36,6 +36,7 @@ async function openPage(file, ready) {
 }
 
 const findRow = (root, label) =>
+    pressedRow(root, label) ??
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 // The page shows its rows once it has read the game; until then its body is hidden.
 const pageRead = (root) =>
@@ -147,8 +148,7 @@ test("Escape puts the stored value back and saves nothing", async () => {
     type(input, 999);
     press(row, input, "Escape");
     await tick();
-    // This field binds its text to the draft; the test DOM records that binding as the value attribute.
-    assert.equal(input.attributes.value, stored);
+    assert.equal(input.value, stored);
     leave(row, input);
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(writesSince(start), []);
