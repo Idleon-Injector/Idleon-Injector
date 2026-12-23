@@ -55,7 +55,7 @@ function buy(i) {
     const ola = gga.OptionsListAccount;
     const dust = 357 + Number(row[3]);
     const price = cost(i);
-    if (!(shownUpgrades().has(i) && ola[dust] >= price && gga.Compass[0][i] < Number(row[4]))) return false;
+    if (!(ola[dust] >= price && gga.Compass[0][i] < Number(row[4]))) return false;
     ola[dust] -= price;
     gga.Compass[0][i] = Math.round(gga.Compass[0][i] + 1);
     ola[480] = Number(ola[480]) + 1;
@@ -73,8 +73,10 @@ export const compass = masterclass({
     cost,
     currency: (i) => Number(cList.CompassUpg[i][3]),
     owned: (dust) => gga.OptionsListAccount[357 + dust],
-    // ponytail: rebuilt per call (a few dozen lookups); cache per tick if the Compass grows a lot.
-    open: (i) => shownUpgrades().has(i),
+    open: () => {
+        const shown = shownUpgrades();
+        return (i) => shown.has(i);
+    },
     buy,
     bonus: (i) => bonusPart(cList.CompassUpg[i][11], bonus(i)),
     // The open menu builds its list only on opening and tints maxed icons itself: a buy behind it would leave both stale.
