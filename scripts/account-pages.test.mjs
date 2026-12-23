@@ -258,6 +258,42 @@ test("cards: a card that didn't save says so until All to saves it, or a Refresh
     assert.equal(field(row).value, "21", "the field shows what the game holds");
 });
 
+// An undo reads the page again, and that read took the card's reason back with the others'.
+test("cards: an undo the game refused still says why after the page read again", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 3;
+    const root = await openCards();
+    const row = await openCard(root, tiles(root)[0]);
+    await saveRow(row, 5);
+    cards.mob0 = 77; // the game moved on
+    await byClass(row, "save-state__undo")[0].listeners.click({});
+    await until(() => field(row).value === "77", "the read after it");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(words(row), "changed since: now 77");
+    assert.equal(note(tiles(root)[0]), "77", "the value was saved: its picture shows what the game holds");
+});
+
+test("cards: Set all does nothing while the search shows no card", async () => {
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const root = await openCards();
+    const tool = byClass(root, "account-setall-row")[0];
+    const input = field(tool);
+    input.value = "50";
+    input.listeners.input({ target: input });
+    const setAll = button(tool, "Set all");
+    searchHits.val = new Set();
+    try {
+        await until(() => setAll.attributes["aria-disabled"] === "true", "Set all to be off");
+        const before = cardWrites();
+        await press(setAll);
+        assert.equal(cardWrites(), before, "nothing written");
+        assert.doesNotMatch(classes(setAll), /success/, "and no ✓ for it");
+    } finally {
+        searchHits.val = null;
+    }
+    await until(() => setAll.attributes["aria-disabled"] === "false", "Set all to be on again");
+});
+
 test("card search: All to a tier that would lower cards asks in the tray, and lowers them on the answer", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 37;

@@ -493,7 +493,8 @@
     padding: 0 14px;
     background: var(--c-btn);
 }
-.viewport .press-values--all .account-setall-row:not(.is-typed) > .account-btn {
+.viewport .press-values--all .account-setall-row:not(.is-typed) > .account-btn,
+.viewport .press-values--all .account-setall-row > .account-btn[aria-disabled="true"] {
     background: var(--c-panel-dim);
     color: var(--c-text-muted);
     cursor: default;
