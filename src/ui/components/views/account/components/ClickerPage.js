@@ -47,8 +47,8 @@ export const amountText = (raw) => {
 };
 
 // The pressed one's field shows its number in full, up to one too long to read, and − and + move it by one, as on Cards.
-const FULL_BELOW = 1e15;
-const fieldText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
+export const FULL_BELOW = 1e15;
+export const fullText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
 const toNumber = (raw, strict, float) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, strict });
 
 /** A group's picture on the right, where the group to set is picked. */
@@ -234,7 +234,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             },
             inputMode: field.float ? "float" : "int",
             inputProps: {
-                formatter: fieldText,
+                formatter: fullText,
                 parser: (text) => largeParser(noCommas(text)),
                 "aria-label": `${field.label} ${word.toLowerCase()}`,
             },

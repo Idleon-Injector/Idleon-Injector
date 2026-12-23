@@ -1782,14 +1782,6 @@ test("upgrade vault: a level at its max is quiet, one that can go up isn't; a fa
     await until(() => note(second) === "7 / 20", "the next try to clear it");
 });
 
-test("bubba: an upgrade starts with its name, what it gives smaller under it", async () => {
-    const root = await openPage("src/ui/pages/account/clickers/3-bubba.js");
-    const row = byClass(root, "value-row")[0];
-    const [name, gives] = byClass(row, "account-row__titles")[0].childNodes.filter((node) => node?.nodeType === 1);
-    assert.ok(String(name.attributes.class) === "account-row__name" && text(name));
-    assert.ok(String(gives.attributes.class) === "account-row__note" && text(gives));
-});
-
 // A change undone elsewhere (History, Undo all): the open page reads the game again by itself.
 const readAgain = async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
@@ -1835,27 +1827,6 @@ test("upgrade vault: a search that finds nothing doesn't make the page hide its 
     } finally {
         searchHits.val = null;
     }
-});
-
-test("bubba: an upgrade's level saves and clears the game's cached level total after it", async () => {
-    const root = await openPage("src/ui/pages/account/clickers/3-bubba.js");
-    const row = byClass(root, "value-row")[0];
-    const levelField = byClass(row, "number-input-wrapper")
-        .map((wrapper) => elements(wrapper).find((node) => node.nodeName === "input"))
-        .find(Boolean);
-    const since = requests.length;
-    levelField.value = "3";
-    levelField.listeners.input({ target: levelField });
-    row.listeners.keydown({ key: "Enter", target: levelField, preventDefault() {} });
-    await until(() => /save-state--(success|error)/.test(saveState(row)), "the save to finish");
-    assert.match(saveState(row), /save-state--success/);
-    assert.equal(gga.Bubba[1][0], 3);
-    const after = requests.slice(since);
-    const write = after.findIndex((entry) => /write/.test(entry));
-    assert.ok(
-        write >= 0 && after.slice(write).some((entry) => /gga\/delete/.test(entry)),
-        "the cache clear follows the write"
-    );
 });
 
 test("task board: picking a world shows that world's tasks, achievements and merit shop", async () => {

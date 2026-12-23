@@ -44,7 +44,6 @@ const FOLDING = [
     "settings",
     "raw-settings",
     "value-search",
-    "account.bubba",
     "automation.overview",
     "automation.construction",
     "automation.sushi",

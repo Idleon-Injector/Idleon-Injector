@@ -1,12 +1,146 @@
-/* Bubba's upgrades are a table of two columns: each upgrade's level and its free levels. */
-.viewport .bubba-upgrades {
-    --value-columns: repeat(2, 9.5rem);
+/*
+ * Bubba's page (components/PressPage.js lays it out, clickers.css has what he shares with Orion and Poppy): what he has
+ * on a line of its own, then his groups eight to a line, so their pictures stand under each other.
+ */
+.press-grid.bubba-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0 2px 4px;
 }
-/* The name, and under it what it does, a step bigger than a note: a player reads down them. */
-.viewport .bubba-upgrades .account-row__note {
+.bubba-values .press-tile__art img {
+    width: 64px;
+    height: 46px;
+}
+.bubba-part .press-grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(90px, calc((100% - 7 * 2px) / 8)), 1fr));
+    padding: 0 2px;
+}
+.bubba-part .press-all {
+    margin-left: auto;
+}
+.bubba-part--level .press-tile__art img {
+    width: 87px;
+    height: 38px;
+}
+.bubba-part--charisma .press-tile__art img,
+.bubba-part--slots .press-tile__art img {
+    width: 70px;
+    height: 70px;
+}
+.bubba-part--smoked .press-tile__art img {
+    width: 87px;
+    height: 70px;
+}
+/* On narrow tiles what it is doing stands under its level, on a line that is always kept. */
+.bubba-page__parts:not(.is-wide) .bubba-part--charisma .press-tile__note {
+    min-height: 2.25rem;
+}
+.bubba-page__parts:not(.is-wide) .bubba-doing {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.bubba-page__parts:not(.is-wide) .bubba-doing > :first-child .bubba-dot {
+    display: none;
+}
+.bubba-part--dice .press-tile__art img {
+    width: 50px;
+    height: 50px;
+}
+.is-wide .bubba-values {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.is-wide .bubba-part--level .press-tile__art img {
+    width: 116px;
+    height: 50px;
+}
+.is-wide .bubba-part--smoked .press-tile__art img {
+    width: 116px;
+}
+/* With the room for it the attributes and the gifts are one line of the page. */
+.is-wide .bubba-pair {
+    display: grid;
+    grid-template-columns: 6fr 2fr;
+    gap: 0 2px;
+}
+.is-wide .bubba-pair .bubba-part {
+    margin-top: 10px;
+}
+.is-wide .bubba-pair .bubba-part--charisma .press-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.is-wide .bubba-pair .bubba-part--slots .press-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bubba-page__parts:not(.is-wide) .bubba-pair {
+    margin-top: 10px;
+}
+
+/* ---- The right side ---- */
+/* As tall as the one with the most numbers (the coins' four), so the cheats under it stay where they are. */
+.press-page:not([data-press-sheet]) .bubba-rest,
+.press-page:not([data-press-sheet]) .press-lines {
+    min-height: calc(var(--press-box-h, 190) * 1px + 20px + 4 * 68px);
+}
+.bubba-page .clicker-groups .press-choice__art,
+.bubba-page .clicker-groups .press-choice__art img {
+    --art-w: 76;
+    --art-h: 46;
+}
+.viewport .bubba-page .press-values--all .tabbed-list__tools-row:not(.tabbed-list__answer) {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+.viewport .bubba-page .press-values--all .tabbed-list__tools-row > .account-btn {
+    grid-column: 3;
+    margin-left: 8px;
+}
+.bubba-page .press-switch + .press-field {
+    margin-top: 10px;
+}
+.bubba-gifts .press-choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 8px;
+}
+.bubba-gifts .press-choice__art,
+.bubba-gifts .press-choice__art img {
+    --art-w: 70;
+    --art-h: 70;
+}
+/* The other slot's gift. */
+.bubba-gifts .press-choice:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.bubba-gifts__none {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 40px;
+    margin-top: 18px;
+}
+.viewport .bubba-gifts__none > .account-btn {
+    flex: none;
+    height: 40px;
+    padding: 0 18px;
+    background: var(--c-btn);
+}
+.bubba-gifts__said {
     font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-danger-soft-text);
 }
-/* A die that isn't rolled. */
-.bubba-dice .is-bare .game-picture__art {
-    opacity: 0.3;
+@media (max-width: 480px) {
+    /* What he has stands as everything under it: the picture, its name, the number. */
+    .viewport .bubba-values .press-tile--small {
+        grid-template-rows: auto auto auto;
+        grid-template-columns: minmax(0, auto);
+        justify-items: center;
+        text-align: center;
+    }
+    .bubba-values .press-tile--small .press-tile__art {
+        grid-row: 1;
+    }
+    .bubba-part--dice .press-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
 }

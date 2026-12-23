@@ -231,6 +231,8 @@ export const pageOfCheat = (value) => {
 /** A page's panel rows: all its system's rows, on every tab, a tab's own first. */
 export const cheatsOfPage = (page) => {
     const rows = PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
+    // Three games of their own: Orion's boosts do nothing on Bubba's page.
+    if (page.system === "Clickers") return rows.filter((row) => row.tab === page.tab);
     return page.tab ? [...rows].sort((a, b) => (b.tab === page.tab) - (a.tab === page.tab)) : rows;
 };
 

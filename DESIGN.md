@@ -546,7 +546,8 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 - **A page of a few groups shows them all under each other,** each with its name and the game's own number to a line;
   with nothing pressed the right side picks which group Set all changes (`ClickerPage.js`). A thing the game draws and
   doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
-- **The page's own cheats come first** in its Cheats, then the rest of its system's (Poppy boosts on Poppy's page).
+- **The page's own cheats come first** in its Cheats, then the rest of its system's. The clickers are three games of
+  their own: each page shows only its own (Poppy boosts on Poppy's page).
   _test (page-cheats)_
 - **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
   for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
@@ -839,10 +840,10 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **A level is typed up to its real max** on the Upgrade Vault (#28: the max was only a note before). Its upgrades stand
   in the game's order, parted where the game parts them: after each Vault Mastery. An upgrade's text is the game's two
   lines as one; a part of it about something the game counts live is left out whole, never cut in the middle.
-- **Bubba's places are tabs** (Upgrades, Meat, Charisma, Gifts, Dice); its upgrades are a table of Level and Free
-  levels, its name first and what it gives under it, and Set all has the pick of the two. That setting a level
-  resets nothing is said once, under the title. A table line without the picked column (an
-  upgrade that gets no free levels) isn't one of its lines.
+- **Bubba is one page as his screen in the game** (Lumi, 2026-12-24): what he has on a line of its own (meat, happiness
+  with his mood's face, pats, coins), then Upgrades, Charisma beside Gifts, Dice and Smoked Meat as the game's pictures.
+  An upgrade with free levels reads "Lv 99 + 215" and has a field for each; Levelling and Emulsified are the attribute's
+  own switches. Set all picks its group on the right; an upgrade that gets no free levels isn't one of that group's.
 - **A bundle is a switch** (Lumi, 2026-11-27: "bundles is weird, it should be a switch like the rest"): on buys it, off
   marks it not received (its items stay). Its word is "Buying" while the game confirms a buy and "Owned" once it has it.
   A flip's failure is said on its switch; a Buy all's on each row's line, which the tray points to. Buy all asks in the
