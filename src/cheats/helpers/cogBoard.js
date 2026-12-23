@@ -23,6 +23,7 @@ const SHELF = 108;
 const UNLOCKED = -11; // a board spot's FlagUnlock once it takes cogs
 const ROUNDS = 5; // see arrangeCells
 const TRIES = 300_000; // swaps tried per round
+const STEP = 500; // swaps tried between two chances to stop, a quarter of a millisecond
 
 // The game's asNumber: what isn't a number counts as 0.
 const num = (value) => Number(value) || 0;
@@ -97,6 +98,7 @@ const isCorner = (cell) => cell < BOARD - WIDTH && cell % WIDTH < WIDTH - 1;
  * Then every swap that still gains is made, and every cog the score doesn't need elsewhere goes home.
  * ponytail: good, not proven best (96 spots can't be searched in full). On 1,200 random boards it ended within 1% of the
  * best known layout but for 7, the worst 2.5% short. More TRIES find a little more and take longer.
+ * It takes about half a second, so it stops at every `yield`: the caller goes on at once, or lets the game draw first.
  *
  * @param {{ value: number, boost: number, spread: number, part: number, worth: number, reach: number[][] }[]} cogs - what
  *   sits in each cell; cells 0-95 are the board. `reach[spot]` is the board spots it boosts from there, `spread` its
@@ -107,7 +109,7 @@ const isCorner = (cell) => cell < BOARD - WIDTH && cell % WIDTH < WIDTH - 1;
  * @param {{ square: number, fixed: number }} goal - `square` from GOALS, `fixed` the score from outside these cells
  * @returns {Int16Array} layout[cell] = the cell its cog came from
  */
-function arrangeCells(cogs, open, shelf, { square, fixed }) {
+function* arrangeCells(cogs, open, shelf, { square, fixed }) {
     const start = Int16Array.from(cogs.keys());
     const at = start.slice(); // at[cell]: its cog
     const cellOf = start.slice(); // cellOf[cog]: its cell
@@ -272,32 +274,37 @@ function arrangeCells(cogs, open, shelf, { square, fixed }) {
         best = current;
         layout = at.slice();
     };
-    for (let i = 0; i < ROUNDS * TRIES; i++) {
-        if (i % 500 === 0) heat = current * HOT * (COLD / HOT) ** ((i % TRIES) / TRIES);
+    const trySwap = () => {
         if (canSquare && random() < 0.02) {
             const corner = oneOf(corners);
             const back = place(PARTS.map((away, p) => [oneOf(parts[p]), corner + away]));
             const next = score();
             if (accepts(next)) keep(next);
             else back.forEach(([from, to]) => swap(from, to));
-            continue;
+            return;
         }
         const a = cellOf[oneOf(counting)];
         const b = oneOf(a < BOARD ? cells : open);
-        if (a === b) continue;
+        if (a === b) return;
         weigh(a, b);
         const next = weighed();
         if (accepts(next)) {
             make(a, b);
             keep(next);
         } else takeBack(a, b);
+    };
+    for (let i = 0; i < ROUNDS * TRIES; i += STEP) {
+        heat = current * HOT * (COLD / HOT) ** ((i % TRIES) / TRIES);
+        for (let n = 0; n < STEP; n++) trySwap();
+        yield;
     }
 
     // Counted afresh: a million swaps leave rounding in the sums.
     best = load(layout);
     for (let better = true; better; ) {
         better = false;
-        for (const cog of counting)
+        for (const cog of counting) {
+            yield;
             for (const b of cells) {
                 const a = cellOf[cog];
                 if (a === b) continue;
@@ -308,6 +315,7 @@ function arrangeCells(cogs, open, shelf, { square, fixed }) {
                     make(a, b);
                 } else takeBack(a, b);
             }
+        }
     }
     // Less than a millionth more isn't worth moving cogs.
     if (best <= before * (1 + 1e-6)) return start;
@@ -328,7 +336,8 @@ function arrangeCells(cogs, open, shelf, { square, fixed }) {
     }
     for (let settled = false; !settled; ) {
         settled = true;
-        for (const a of cells)
+        for (const a of cells) {
+            yield;
             for (const b of cells) {
                 if (away(at[b], a) + away(at[a], b) >= away(at[a], a) + away(at[b], b)) continue;
                 weigh(a, b);
@@ -337,6 +346,7 @@ function arrangeCells(cogs, open, shelf, { square, fixed }) {
                     make(a, b);
                 } else takeBack(a, b);
             }
+        }
     }
     return at;
 }
@@ -430,20 +440,22 @@ export const boardNow = (cogsOnly = false) =>
 // The last arrangement, for Undo: what it moved, and what sat in every spot after it.
 let last = null;
 
+/** The whole board as text: what sits in every spot with its stats, and the spots that take cogs. */
+export const boardText = () => [...boardNow(), openSpots()].join(";");
+
 /**
- * Arranges the cog board for a goal.
+ * Searches the best layout for a goal and moves nothing. It stops often (see arrangeCells); the game may go on meanwhile.
  *
  * @param {string} goal - `build`, `flaggy` or `exp`
- * @param {boolean} [undo] - false for the automation's: they leave nothing to undo, as it would put back a board from
- *   long ago, and end what there was
- * @returns {{ label: string, before: number, after: number }} the game's own rate, before and after
+ * @returns {Generator<undefined, number[][] | null>} the moves to make (see moveCogs), or null when the board changed
+ *   during the search
  */
-export function arrangeCogs(goal, undo = true) {
+export function* searchCogs(goal) {
     characterInPlay();
     needsFreeHand();
-    const { label, value, boost, square, rate } = GOALS[goal];
+    const { value, boost, square } = GOALS[goal];
     recalculate(); // the characters' stats with their levels of now
-    const before = rate();
+    const board = boardText();
 
     const { CogOrder: order, CogMap: map } = gga;
     const shelfSize = workbench("CogSlots", 0, 0);
@@ -479,11 +491,24 @@ export function arrangeCogs(goal, undo = true) {
     const makersExp = makers.reduce((sum, name) => sum + expOf(name), 0);
     const open = openSpots();
     const shelf = [...spots.keys()].slice(BOARD);
-    const layout = arrangeCells(cogs, open, shelf, { square, fixed: makersExp });
+    const layout = yield* arrangeCells(cogs, open, shelf, { square, fixed: makersExp });
+    if (boardText() !== board) return null;
+    return [...layout.entries()].filter(([to, from]) => to !== from).map(([to, from]) => [spots[to], spots[from]]);
+}
 
-    const moves = [...layout.entries()]
-        .filter(([to, from]) => to !== from)
-        .map(([to, from]) => [spots[to], spots[from]]);
+/**
+ * Makes a search's moves, and takes them back when the game pays no more for them.
+ *
+ * @param {string} goal
+ * @param {number[][]} moves - from searchCogs
+ * @param {boolean} undo - false for the automation's: they leave nothing to undo, as it would put back a board from
+ *   long ago, and end what there was
+ * @returns {{ label: string, before: number, after: number }} the game's own rate, before and after
+ */
+export function placeCogs(goal, moves, undo) {
+    const { label, rate } = GOALS[goal];
+    recalculate(); // the characters may have levelled during the search
+    const before = rate();
     if (moves.length) {
         moveCogs(moves);
         // The game rounds each character's EXP down, so a little gain can come out as none, or a loss.
@@ -491,6 +516,15 @@ export function arrangeCogs(goal, undo = true) {
         else last = undo ? { moves, board: boardNow(true) } : null;
     }
     return { label, before, after: rate() };
+}
+
+/** Arranges the cog board for a goal at once, with an Undo: the player waits for the answer. */
+export function arrangeCogs(goal) {
+    const search = searchCogs(goal);
+    let step;
+    do step = search.next();
+    while (!step.done);
+    return placeCogs(goal, step.value, true);
 }
 
 function changedSince() {
