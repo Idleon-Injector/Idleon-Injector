@@ -44,6 +44,7 @@ const pane = fakeNode({
         this.notes.push(note);
     },
     contains: (node) => rows.includes(node),
+    getAttribute: () => "cheats",
     querySelector: (selector) => (selector.startsWith(".account-row") ? rows[0] : null),
     querySelectorAll: (selector) =>
         selector === ".account-row:not(.account-row--head), .item-slot, .game-tile"
@@ -66,7 +67,7 @@ const row = (name) => {
     return Object.assign(node, { words });
 };
 const rows = ["Candy Jar", "Big Candy", "Golden Egg"].map(row);
-globalThis.document.querySelector = () => pane;
+globalThis.document.querySelector = () => ({ children: [pane] });
 globalThis.NodeFilter = { SHOW_TEXT: 4 };
 globalThis.document.createTreeWalker = (info) => {
     reads.walks++;

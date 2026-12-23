@@ -3,6 +3,7 @@ import { joinClasses, lastRun, toNodes } from "./accountShared.js";
 import { announce, replay } from "../../inPlace.js";
 import { restHeads, standHeads } from "../../standingHeads.js";
 import { labelOf, withAction } from "../../../services/changeLog.js";
+import { onOpenPage } from "../../../menu/openPage.js";
 import { searchHits } from "../../../menu/pageSearch.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
 import { SetAllTool, setAllLines, trayLabel } from "./BulkActionBar.js";
@@ -184,13 +185,19 @@ export const toolsPerTab = (byTab) => (activeId, ask) =>
  * picked column, and Set all acts on that column's lines only.
  */
 const hasSetAll = (lines) => lines.length >= 2 && lines.some((line) => line.max === null);
-const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
+const withSetAll = (setAll, paneOf, activeId, tools, toolsLabel) => {
+    // The open tab's lines, counted once for all that shows them; a press takes them fresh.
+    let counted = [];
+    const openLines = van.derive(() => {
+        const pane = paneOf(activeId.val);
+        return onOpenPage(pane) ? (counted = setAllLines(pane)) : counted;
+    });
     const columnsOf = (tab) => (typeof setAll.columns === "function" ? setAll.columns(tab) : setAll.columns) ?? null;
     // The columns with a line now, and the one Set all acts on: the picked one, or where the search leaves none of its
     // lines, the first that has some. A table's line has every column; one with `ownColumn` only its own (Farming's plots
     // and upgrades are lines of their own).
     const filled = (tab) => {
-        const lines = allLinesOf(tab);
+        const lines = openLines.val;
         return (columnsOf(tab) ?? []).filter(({ value }) => lines.some((l) => !l.ownColumn || l.column === value));
     };
     const columnOf = (tab) => {
@@ -198,16 +205,15 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
         const columns = filled(tab);
         return columns.some(({ value }) => value === picked) ? picked : (columns[0]?.value ?? picked);
     };
-    const linesOf = (tab) =>
-        columnsOf(tab) ? allLinesOf(tab).filter((line) => line.column === columnOf(tab)) : allLinesOf(tab);
+    const linesOf = (tab, lines = openLines.val) =>
+        columnsOf(tab) ? lines.filter((line) => line.column === columnOf(tab)) : lines;
     const wordOf = (n, tab) => setAll.word(n, tab, columnOf(tab));
     // With a pick of columns the tool stays while the list has lines, so a player can pick another column
     // (Bubba's free levels have no max where every level has one). The tray shows by the same rule.
     const shown = (tab) => (columnsOf(tab) ? linesOf(tab).length >= 2 : hasSetAll(linesOf(tab)));
     return {
-        linesOf,
         shown,
-        tools: (activeId, ask) => {
+        tools: (_, ask) => {
             const word = (n) => wordOf(n, activeId.val);
             const { placeholder } = setAll;
             const picked = () => columnsOf(activeId.val)?.find((step) => step.value === columnOf(activeId.val));
@@ -219,7 +225,7 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
                 placeholder: () =>
                     picked()?.label ??
                     (typeof placeholder === "function" ? placeholder(activeId.val) : (placeholder ?? "Level")),
-                lines: () => linesOf(activeId.val),
+                lines: () => linesOf(activeId.val, setAllLines(paneOf(activeId.val))),
             });
             // The column pick, rebuilt only when the open tab's columns change (a tab without them shows none).
             const pick = div({ class: "tabbed-list__column-pick" }, () => {
@@ -240,7 +246,7 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
             return [pick, tool, ...toNodes(tools?.(activeId, ask))];
         },
         // The page's own words where it has them for the open tab; else what Set all acts on.
-        toolsLabel: (activeId) =>
+        toolsLabel: () =>
             toolsLabel?.(activeId) || trayLabel(linesOf(activeId.val).length, (n) => wordOf(n, activeId.val)),
     };
 };
@@ -347,9 +353,9 @@ export const TabbedList = ({
 
     const reveal = slideTabs(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
 
-    // A tab's lines, for its Set all: the rows in its pane.
-    const linesOf = (id) => setAllLines(body.childNodes[tabs.findIndex((tab) => tab.id === id)]);
-    const trayTools = setAll ? withSetAll(setAll, linesOf, tools, toolsLabel) : { tools, toolsLabel };
+    // A tab's pane holds the rows its Set all acts on.
+    const paneNow = (id) => body.childNodes[tabs.findIndex((tab) => tab.id === id)];
+    const trayTools = setAll ? withSetAll(setAll, paneNow, activeId, tools, toolsLabel) : { tools, toolsLabel };
     const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId, busy }) : null;
     if (tray) van.derive(() => (tray.node.hidden = !showsTools()));
 
@@ -550,8 +556,9 @@ export const ListPanel = ({
 }) => {
     const isEmpty = () => Boolean(empty?.());
     const rows = div({ class: "tabbed-list__body", hidden: isEmpty }, ...toNodes(body));
-    const trayTools = setAll ? withSetAll(setAll, () => setAllLines(rows), tools, toolsLabel) : { tools, toolsLabel };
-    const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId: van.state("") }) : null;
+    const activeId = van.state("");
+    const trayTools = setAll ? withSetAll(setAll, () => rows, activeId, tools, toolsLabel) : { tools, toolsLabel };
+    const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId }) : null;
     return div(
         {
             class: () =>

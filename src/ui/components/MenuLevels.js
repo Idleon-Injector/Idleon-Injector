@@ -11,6 +11,7 @@ import { VIEWS } from "../state/constants.js";
 import { Icons } from "../assets/icons.js";
 import { PagePicture } from "./PagePicture.js";
 import { WORLDS, AREAS, pageTitle } from "../menu/menuModel.js";
+import { openPagePane } from "../menu/openPage.js";
 import { menuTree } from "../menu/pageRegistry.js";
 import { pageNow } from "./views/Pages.js";
 
@@ -54,7 +55,7 @@ van.derive(() => {
 document.addEventListener(
     "scroll",
     (e) => {
-        const nodes = [...document.querySelectorAll(".world-sub-pane.active [data-section]")];
+        const nodes = [...(openPagePane()?.querySelectorAll("[data-section]") ?? [])];
         // The page itself scrolling (`document`) has no box to measure: only an inner box keeps the section.
         if (!(e.target instanceof Element) || !nodes.length || !e.target.contains(nodes[0])) return;
         const line = e.target.getBoundingClientRect().top + 120;
@@ -67,7 +68,7 @@ document.addEventListener(
     true
 );
 const jumpTo = (id) => {
-    const node = document.querySelector(`.world-sub-pane.active [data-section="${id}"]`);
+    const node = openPagePane()?.querySelector(`[data-section="${id}"]`);
     if (!node) return;
     sectionNow.val = id;
     node.scrollIntoView({ block: "start", behavior: "smooth" });

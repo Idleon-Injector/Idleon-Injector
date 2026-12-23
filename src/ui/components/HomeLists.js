@@ -199,6 +199,7 @@ const PinACheat = () => {
         look: "row",
         openerClass: "home-pin-add__opener",
         search: true,
+        lazy: true,
         // A row per command, as the Cheats area has them: the values of one that takes a pick ("drop item0") are its one
         // row ("drop"). Asked again on every pin and page change, so from the index, not a walk of the list.
         options: () =>

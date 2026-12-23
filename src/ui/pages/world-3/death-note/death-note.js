@@ -280,6 +280,7 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
         opener: Skull(skull),
         label: () => (skull() < 0 ? "None" : SKULL_NAMES[skull()]),
         options: () => skullOptions(steps()),
+        lazy: true,
         picked: () => idOf(skull()),
         onPick: choose,
         disabled,
