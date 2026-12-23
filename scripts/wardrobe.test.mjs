@@ -893,7 +893,7 @@ test("save current: the loadout worn now comes back as a valid saved loadout tha
     assert.deepEqual(captureWardrobe(gga, gga.CustomLists.h).equipment, captured.equipment);
     const plan = read("preview", { loadout: { ...captured, name: "Mine" } });
     assert.ok(!plan.writes.some((write) => write.path === "EquipmentOrder[0][1]"), "the worn sword is kept");
-    assert.match(plan.notes.join("\n"), /Diabolical Flesh Ripper: class or special-equipment requirement not met/);
+    assert.deepEqual(plan.notes, [], "worn when it was saved, whatever class it is for");
 });
 
 // Game v145 put a card set in at place 10 (#491): sets go by bonus key, so a set the game inserts can't shift them.
@@ -991,15 +991,109 @@ test("a loadout saved from what's worn changes nothing; only a piece that differ
     const captured = { ...read("capture"), name: "Mine" };
     const same = read("preview", { loadout: captured });
     assert.deepEqual([same.writes, same.changes], [[], 0]);
-    // The helmet taken off since: Equip puts it back as new, and leaves the rest as worn.
+    // The helmet taken off since: Equip puts it back with its rolls, and leaves the rest as worn.
     gga.EquipmentOrder[0][0] = "Blank";
-    const plan = read("preview", { loadout: captured });
+    gga.EquipmentMap[0][0].h = {};
+    const back = read("preview", { loadout: captured });
+    assert.equal(back.changes, 1);
+    assert.deepEqual(back.writes, [
+        { path: "EquipmentOrder[0][0]", value: "EquipmentHats1" },
+        { path: "EquipmentMap[0][0].h", value: { Defence: 3, STR: 1 } },
+    ]);
+    // A set saved before the rolls were kept: built new, as then.
+    const { rolls, amounts, ...old } = captured;
+    assert.ok(rolls && amounts);
+    const plan = read("preview", { loadout: old });
     assert.equal(plan.changes, 1);
     assert.deepEqual(
         plan.writes.map(({ path }) => path),
         ["EquipmentOrder[0][0]", "EquipmentMap[0][0].h"]
     );
     assert.equal(plan.writes[1].value.Defence, 10, "Farmer Brim: one slot of Armor Stone V");
+    reset();
+});
+
+test("an own set comes back exactly as saved: every roll, the obols' extras, and food at the amount the player has", () => {
+    reset();
+    // Better than what the Wardrobe builds, and with extras it never gives.
+    gga.EquipmentMap[0][1].h = { Weapon_Power: 40, UQ1val: 7 };
+    gga.EquipmentMap[0][9].h = { UQ1txt: "%_ALL_STATS", UQ1val: 10, UQ2txt: "%_DAMAGE", UQ2val: 10 };
+    gga.ObolEquippedMap[0][0].h = { WIS: 6 };
+    gga.EquipmentQuantity[2][1] = 777;
+    const worn = structuredClone([gga.EquipmentOrder, gga.EquipmentMap, gga.ObolEquippedOrder, gga.ObolEquippedMap]);
+    const now = () =>
+        structuredClone([gga.EquipmentOrder, gga.EquipmentMap, gga.ObolEquippedOrder, gga.ObolEquippedMap]);
+    const mine = { ...read("capture"), name: "Mine" };
+
+    save(read("preview", { loadout: "rare-drops" }).writes);
+    assert.notDeepEqual(now(), worn, "the goal is on");
+    const kept = gga.EquipmentOrder[2].indexOf("FoodHealth1");
+    const plan = read("preview", { loadout: mine });
+    assert.equal(plan.ownFood, true);
+    save(plan.writes);
+    assert.deepEqual(now(), worn);
+    if (kept < 0) assert.equal(gga.EquipmentQuantity[2][1], 777, "food the goal took off: as it was saved");
+    assert.deepEqual([read("preview", { loadout: mine }).worn, read("gain", { loadout: mine }).changes], [true, 0]);
+
+    // Eaten since, and the same item with other rolls: the food stays as it is, the rolls come back.
+    gga.EquipmentQuantity[2][1] = 12;
+    gga.EquipmentMap[0][9].h.UQ1val = 6;
+    gga.ObolEquippedMap[0][0].h = {};
+    const again = read("preview", { loadout: mine });
+    assert.deepEqual([again.changes, again.worn], [2, false]);
+    assert.deepEqual(
+        again.writes.map(({ path }) => path),
+        ["EquipmentMap[0][9].h", "ObolEquippedMap[0][0].h"]
+    );
+    assert.equal(again.sections.find(({ part }) => part === "food").quantities[1], 12);
+    reset();
+});
+
+test("a broken own set is refused: rolls that aren't rolls, or not one for each item", () => {
+    reset();
+    const mine = { ...read("capture"), name: "Mine" };
+    for (const change of [
+        (set) => delete set.amounts,
+        (set) => (set.rolls = null),
+        (set) => set.rolls.equipment.pop(),
+        (set) => (set.rolls.equipment[0] = null),
+        (set) => (set.rolls.tools[0] = { STR: [1] }),
+        (set) => (set.rolls.obols[0][0] = { STR: null }),
+        (set) => (set.rolls.obols[1][0] = { STR: 1 }),
+        (set) => (set.amounts[0] = -1),
+    ]) {
+        const set = structuredClone(mine);
+        change(set);
+        assert.throws(() => validateSavedWardrobe(set), /Invalid saved loadout/, String(change));
+    }
+    assert.ok(validateSavedWardrobe(mine).rolls);
+    assert.equal(validateSavedWardrobe(savedLoadout()).rolls, undefined, "a set saved before stays valid");
+});
+
+test("Max Damage puts on Boss DPS's picks where those bring this account more", () => {
+    reset();
+    const [boss, most] = ["bossdps", "combat-damage"].map((id) => wardrobePresets.find((preset) => preset.id === id));
+    assert.notDeepEqual(boss.chips, most.chips);
+    const parts = Object.fromEntries(["gear", "tools", "food", "prayers", "cards", "obols"].map((id) => [id, false]));
+    const chips = () => gga.Lab[1].filter((id) => id === 12).length;
+    try {
+        for (const [each, changed] of [
+            [10, true],
+            [-10, false],
+        ]) {
+            game.returns._customBlock_DamageDealed = () => 100 + each * chips();
+            const plan = read("preview", { loadout: "combat-damage", parts });
+            assert.equal(plan.name, "Max Damage");
+            assert.equal(
+                plan.writes.some(({ value }) => value === 12),
+                changed
+            );
+            const { before, after } = read("gain", { loadout: "combat-damage", parts });
+            assert.ok(after >= before);
+        }
+    } finally {
+        delete game.returns._customBlock_DamageDealed;
+    }
     reset();
 });
 
@@ -1023,6 +1117,9 @@ test("Perfect Equipped from the page: the gear's upgrades as writes, then the fo
     assert.deepEqual([shirt.Defence, shirt.WIS, shirt.STR], [100, 68, 0], "old rolls replaced");
     save(perfect.writes);
     assert.deepEqual(read("perfectFood"), [{ path: "EquipmentQuantity[2][1]", value: 1500 }], "golden 25000 stays");
+    // What is perfect already isn't rebuilt or counted again.
+    gga.EquipmentMap[0][1].h.STR = 1;
+    assert.deepEqual(read("perfect").items, ["EquipmentSword5"]);
     reset();
 });
 
@@ -1112,7 +1209,7 @@ test("the best tool skips one the game hasn't released: a recipe without a craft
         Object.assign(gga.ItemDefinitionsGET.h[id].h, { displayName: id, lvReqToEquip: lv });
     };
     const best = () =>
-        bestWardrobeTool({ ...gga, Lv0: Array(20).fill(500) }, gga.ItemDefinitionsGET.h, gga.CustomLists.h, 0);
+        bestWardrobeTool({ ...gga, Lv0: Array(20).fill(500) }, { ...gga.ItemDefinitionsGET.h }, gga.CustomLists.h, 0);
     // v145's Brimstone Pickaxe: in the anvil's list, with a cost and no level.
     pickaxe("EquipmentTools17", 130);
     names.push(["EquipmentTools16", "EquipmentTools17"]);

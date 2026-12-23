@@ -96,6 +96,22 @@ function createPlan(loadout, parts) {
     const preset =
         typeof loadout === "string" ? wardrobePresets.find((p) => p.id === loadout) : validateSavedWardrobe(loadout);
     if (!preset) throw new Error("Unknown wardrobe loadout.");
+    const plan = planOf(preset, parts);
+    if (!preset.or) return plan;
+    // Two sets for one goal: the one that brings this account more, with the goal's own name.
+    const other = planOf(
+        wardrobePresets.find((p) => p.id === preset.or),
+        parts
+    );
+    const brings = ({ writes }) =>
+        tryOn((putOn) => {
+            putOn(writes);
+            return readComparedStat(preset.main);
+        });
+    return brings(other) > brings(plan) ? { ...other, name: plan.name, presetId: plan.presetId } : plan;
+}
+
+function planOf(preset, parts) {
     return planWardrobe(
         gga,
         itemDefs,
@@ -161,6 +177,10 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts, character } =
     food.quantities = food.items.map((_, slot) => {
         if (food.kept) return null;
         if (slot >= Number(gga.FoodSlotsOwned)) return null;
+        if (plan.ownFood) {
+            const path = `EquipmentQuantity[2][${slot}]`;
+            return plan.writes.find((write) => write.path === path)?.value ?? Number(gga.EquipmentQuantity[2][slot]);
+        }
         const id =
             plan.writes.find((write) => write.path === `EquipmentOrder[2][${slot}]`)?.value ||
             gga.EquipmentOrder[2][slot];
@@ -174,6 +194,7 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts, character } =
         sections: plan.sections,
         notes: plan.notes,
         foodLimits,
+        ownFood: plan.ownFood,
         writes: plan.writes,
         changes: plan.changes,
         worn: plan.worn,
@@ -203,7 +224,7 @@ function readBothWays({ loadout, goldenFood = {}, parts, character: asked }, rea
         let after = before;
         if (plan.changes) {
             putOn(plan.writes);
-            if (plan.parts.food) {
+            if (plan.parts.food && !plan.ownFood) {
                 const limits = foodStackLimits(gga, itemDefs, foodCapacity(), golden);
                 putOn(foodStackWrites(gga, itemDefs, limits));
             }
@@ -282,7 +303,8 @@ export function wardrobePerfectFood({ character } = {}) {
 
 /**
  * The loadout the character in play wears, as a saved loadout. It keeps no rolls: applying it keeps an item still
- * worn as it is (a masterclass one below the best roll is raised to it) and builds any other one new.
+ * worn as it is (a masterclass one below the best roll is raised to it) and builds any other one new. The set keeps the
+ * rolls of every item and the amount of its food; one saved before it did is built new like a ready-made one.
  */
 export function captureWardrobe(a = gga, lists = cList) {
     const player = a.GetPlayersUsernames.indexOf(a.UserInfo[0]);
@@ -303,6 +325,10 @@ export function captureWardrobe(a = gga, lists = cList) {
             keychainStats[slot] = { ...a.EquipmentMap[0][slot].h };
         }
     }
+    // Each item with its rolls as they are now, so the set comes back exactly as it was saved.
+    const rollsOf = (ids, maps) => ids.map((id, slot) => (/^(Blank|Keep)$/.test(id) ? null : { ...maps[slot].h }));
+    const tools = a.EquipmentOrder[1].slice(0, 7);
+    const obolSlots = a.ObolEquippedOrder.slice(0, 2).map((row) => row.map((id) => (/Locked/.test(id) ? "Keep" : id)));
     return validateSavedWardrobe({
         version: 2,
         id: "saved-" + Date.now().toString(36) + Math.random().toString(36).slice(2),
@@ -311,14 +337,20 @@ export function captureWardrobe(a = gga, lists = cList) {
         classes: [baseClass],
         ...(equipment.some((id) => /Arc0$|Tempest[0-8]$/.test(id)) ? { characterClass: Number(a.CharacterClass) } : {}),
         equipment,
-        tools: a.EquipmentOrder[1].slice(0, 7),
+        tools,
         food: a.EquipmentOrder[2].slice(0, 6).map((id, slot) => (slot < Number(a.FoodSlotsOwned) ? id : "Blank")),
         chips: a.Lab[player + 1].slice(),
         cards: a.Cards[2].slice(0, 8),
         cardSet,
         prayers: a.PrayersActive.slice(),
-        obolSlots: a.ObolEquippedOrder.slice(0, 2).map((row) => row.map((id) => (/Locked/.test(id) ? "Keep" : id))),
+        obolSlots,
         keychainStats,
+        rolls: {
+            equipment: rollsOf(equipment, a.EquipmentMap[0]),
+            tools: rollsOf(tools, a.EquipmentMap[1]),
+            obols: obolSlots.map((row, group) => rollsOf(row, a.ObolEquippedMap[group])),
+        },
+        amounts: a.EquipmentQuantity[2].slice(0, 6).map((amount) => Math.max(0, Math.floor(Number(amount)) || 0)),
     });
 }
 
@@ -431,6 +463,36 @@ export function validateSavedWardrobe(value) {
             keychainStats[slot][key] = val;
         }
     }
+    // The items' rolls and the food's amounts (since 3.1; a set saved before has neither and its items are built new).
+    if ((value.rolls === undefined) !== (value.amounts === undefined)) fail();
+    if (value.rolls !== undefined) {
+        const { equipment, tools, obols } = value.rolls ?? {};
+        const isRoll = (roll) =>
+            roll &&
+            typeof roll === "object" &&
+            !Array.isArray(roll) &&
+            Object.entries(roll).every(
+                ([key, val]) =>
+                    /^[A-Za-z]\w{0,40}$/.test(key) &&
+                    (typeof val === "number" ? Number.isFinite(val) : typeof val === "string" && val.length <= 100)
+            );
+        // One for each item of the set, and none where it has no item.
+        const fits = (rolls, items) =>
+            Array.isArray(rolls) &&
+            rolls.length === items.length &&
+            rolls.every((roll, slot) => (/^(Blank|Keep)$/.test(items[slot]) ? roll === null : isRoll(roll)));
+        if (
+            !fits(equipment, value.equipment) ||
+            !fits(tools, value.tools) ||
+            !Array.isArray(obols) ||
+            obols.length !== 2 ||
+            !obols.every((row, group) => fits(row, value.obolSlots[group])) ||
+            !Array.isArray(value.amounts) ||
+            value.amounts.length !== 6 ||
+            !value.amounts.every((amount) => Number.isSafeInteger(amount) && amount >= 0)
+        )
+            fail();
+    }
     return JSON.parse(
         JSON.stringify({
             version: 2,
@@ -448,6 +510,7 @@ export function validateSavedWardrobe(value) {
             prayers: value.prayers,
             obolSlots: value.obolSlots,
             keychainStats,
+            ...(value.rolls === undefined ? {} : { rolls: value.rolls, amounts: value.amounts }),
         })
     );
 }
