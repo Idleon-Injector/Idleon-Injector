@@ -10,12 +10,13 @@
 
 import { defineCheat } from "../core/registration.js";
 import { cheatState, cheatConfig } from "../core/state.js";
-import { firebase, itemDefs, monsterDefs, events, gga, cList } from "../core/globals.js";
+import { firebase, itemDefs, monsterDefs, events, gga } from "../core/globals.js";
 import { deepCopy } from "../utils/deepCopy.js";
 import { dropAmount, dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
 import { bundleSlots, freeInventorySlots, outfitBundles, unbuyBundle } from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
+import { ownEventShop } from "../helpers/eventShop.js";
 import { redeemGiftCode } from "../helpers/dailyGifts.js";
 
 // The OG-drop function that we all love
@@ -294,16 +295,7 @@ defineCheat({
         {
             name: "eventshop",
             message: "unlocks all eventshop items",
-            fn: () => {
-                // the array is name, cost, name
-                const length = cList.NinjaInfo[39].length / 2;
-                let eventshopstring = "";
-                for (let num = 0; num < length; num++) {
-                    eventshopstring += gga.Number2Letter[num];
-                }
-                gga.OptionsListAccount[311] = eventshopstring;
-                return `Unlocked ${length} event shop items!`;
-            },
+            fn: () => ownEventShop(),
         },
         {
             name: "achievements",

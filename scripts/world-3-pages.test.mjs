@@ -2504,7 +2504,7 @@ test("Cogs: a stat saved checks every stat the cog has, not only those shown", a
     assert.deepEqual({ ...gga.CogMap[1].h }, { a: 11, b: 1, c: 5 });
 });
 
-test("Cogs: a kind saved with its answer lost reads the board, so the next pick starts from it", async (t) => {
+test("Cogs: a kind saved with only its answer lost counts as saved, and the next pick starts from it", async (t) => {
     const { popup } = await openCog(t, "Cog2B1", { a: 20, c: 4 });
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
@@ -2512,6 +2512,30 @@ test("Cogs: a kind saved with its answer lost reads the board, so the next pick 
         const answer = await realFetch(url, options);
         if (!String(url).includes("/write")) return answer;
         globalThis.fetch = realFetch;
+        return new Response(JSON.stringify({ error: "no answer" }), { status: 500 });
+    };
+    const kind = () => statRow(popup, "kind");
+    await quietly(async () => {
+        click(buttonIn(kind(), "Nooby"));
+        await until(() => rowSaved(kind()) && stepPicked(kind()) === "Nooby", "the kind to be saved");
+    });
+    assert.equal(gga.CogOrder[1], "Cog0B1");
+    click(buttonIn(kind(), "Decent"));
+    await until(() => gga.CogOrder[1] === "Cog1B1", "the next kind to save");
+    assert.equal(boardStatus(popup), "");
+});
+
+test("Cogs: a kind saved with its answer and the read after it lost reads the board, so the next pick starts from it", async (t) => {
+    const { popup } = await openCog(t, "Cog2B1", { a: 20, c: 4 });
+    const realFetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = realFetch));
+    // The write's answer is lost, and so is the read that looks whether it landed.
+    let wrote = false;
+    globalThis.fetch = async (url, options) => {
+        const answer = await realFetch(url, options);
+        if (!wrote && !String(url).includes("/write")) return answer;
+        if (wrote) globalThis.fetch = realFetch;
+        wrote = true;
         return new Response(JSON.stringify({ error: "no answer" }), {
             status: 500,
             headers: { "content-type": "application/json" },

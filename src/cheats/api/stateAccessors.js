@@ -16,6 +16,7 @@ import { getPetTokens } from "../helpers/petTokens.js";
 import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
+import { eventShopGifts, planEventShop, writeEventShop } from "../helpers/eventShop.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
 import { mapPlaces } from "../helpers/mapPlaces.js";
 import { addableItems, storageSlots, storageStatus } from "../helpers/storageSlots.js";
@@ -49,15 +50,15 @@ import {
     wardrobeStatus,
 } from "../helpers/wardrobe/index.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
-import { writePaths as writeAllPaths } from "../utils/pathResolver.js";
 export { readPath, readPaths, readEntries, deletePath, writePath } from "../utils/pathResolver.js";
 
 /**
  * Write many game values (see pathResolver's writePaths). With `character`, the one the writes were planned for:
  * when another character is in play, nothing is written and the error (marked `refused`) says who is. The check and
- * the writes run in this one call, so the player can't switch characters between them.
+ * the writes run in this one call, so the player can't switch characters between them. `restore`: they put a save copy
+ * back.
  */
-export function writePaths(writes, character) {
+export function writePaths(writes, character, restore) {
     if (character !== undefined) {
         try {
             characterInPlay(character);
@@ -65,7 +66,7 @@ export function writePaths(writes, character) {
             return { error: error.message, refused: true };
         }
     }
-    return writeAllPaths(writes);
+    return writeEventShop(writes, restore);
 }
 
 // The Wardrobe page's reads (#101): readComputed("wardrobe", name, [args]).
@@ -199,6 +200,16 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "votebonus" && name === "status") {
         try {
             return { value: voteBonusStatus() };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // The Event Shop items that give something once, and the writes that own the items at args[0] with it, for
+    // Account > Event Shop.
+    if (namespace === "eventShop" && (name === "gifts" || name === "plan")) {
+        try {
+            return { value: name === "gifts" ? eventShopGifts() : planEventShop(args[0]) };
         } catch (error) {
             return { error: error.message };
         }
