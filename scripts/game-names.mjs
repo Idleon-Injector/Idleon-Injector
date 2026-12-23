@@ -45,7 +45,7 @@ const PATTERNS = [
     // const EQUIPPED_MAIN_PATH = "EquipmentOrder[0]".
     ["gga", /\b(?!definitionsPath\b)\w*(?:[pP]ath|PATH)\s*[:=]\s*["'`](\w+)(?=[[."'`])/g],
     // defineHook({ early: "scripts.ActorEvents_116", ... }) hooks that class before setup.
-    ["class", /\bearly\s*:\s*["'`](scripts\.ActorEvents_\d+)["'`]/g],
+    ["class", /\bearly\s*:\s*["'`](scripts\.(?:Actor|Scene)Events_\d+)["'`]/g],
 ];
 // ponytail: a name that only reaches the game through a variable or another helper isn't seen. The mod model (#14-#18)
 // declares names in one place; the collector reads those declarations (defineHook so far). Until then a list of names

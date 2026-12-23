@@ -7,7 +7,9 @@ exports.startupCheats = [];
 exports.cheatConfig = {
     unban: true, // Prevents accounts from being banned. May not work due to multiple ban methods
     freezeGuard: true, // Keeps the game going when one of its timers fails, instead of freezing for good
+    fastQuestList: true, // Sorts the quest list without a freeze on map changes
     ingameUI: true, // Enables the in-game UI overlay
+    smallSave: true, // Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game
     fpsLimit: false, // Draws the game 60 times a second at most. Game speed stays the same
     fastActors: true, // Makes monsters and items faster and with less memory
     sharedTints: true, // Recolors monsters of the same color only once
