@@ -17,6 +17,8 @@ import { gga } from "./globals.js";
 import { cheatState } from "./state.js";
 
 const KEPT = 3;
+const SECOND = 1000;
+const APART = 30; // ms, about two frames
 const automations = [];
 let running = null; // the automation whose tick, start or stop runs now: logDone() writes for it
 const doing = new Map(); // what it did in this go, by its words
@@ -132,6 +134,34 @@ function tick(automation) {
 }
 
 /**
+ * How long an automation waits before its loop starts, so that it doesn't tick in the same frame as another. Those
+ * switched on together (every one of the startup cheats) would otherwise share a frame every second for as long as the
+ * game runs. Their intervals are whole seconds, so a place in the second, once free, stays free. The fast ones (under a
+ * second) can't have a place of their own and start at once.
+ */
+function startDelay({ interval }, now) {
+    if (interval < SECOND) return 0;
+    const taken = automations.filter((other) => other.timer !== null && other.interval >= SECOND);
+    for (let delay = 0; delay < SECOND; delay += APART) {
+        const free = taken.every((other) => {
+            const gap = Math.abs(((now + delay) % SECOND) - other.place);
+            return Math.min(gap, SECOND - gap) >= APART;
+        });
+        if (free) return delay;
+    }
+    return 0; // more automations than places
+}
+
+/** Starts the loop; clearInterval stops it, waiting to start or not (timeouts and intervals share their ids). */
+function startLoop(automation) {
+    const now = Math.round(performance.now());
+    const delay = startDelay(automation, now);
+    const loop = () => setInterval(() => tick(automation), automation.interval);
+    automation.place = (now + delay) % SECOND;
+    automation.timer = delay ? setTimeout(() => (automation.timer = loop()), delay) : loop();
+}
+
+/**
  * Tells the injector that an automation went on or off, wherever that was done: a button in the game, a page, a
  * command. It hears the game's console (src/modules/game/cheatInjection.js), with the menu on or off, and sends the
  * new lists to the console window and every open menu.
@@ -156,7 +186,7 @@ export function switchAutomation(id, on) {
         }
         const message = run(automation, () => automation.start?.()) ?? `Started ${id}.`;
         automation.error = automation.tickFailed = null;
-        automation.timer = setInterval(() => tick(automation), automation.interval);
+        startLoop(automation);
         tellSwitched(automation);
         return { ok: true, message };
     } catch (error) {

@@ -367,3 +367,34 @@ test("each automation's tests say what it notes as done (did.mjs)", () => {
             `No test says what ${id} did. Call logDone() in it once the game has taken what it does, and check the line in its test with didOf("${id}") from scripts/automations/did.mjs.`
         );
 });
+
+test("automations switched on together tick once a second each, none in the same frame as another", (t) => {
+    const clock = Date.now();
+    t.mock.method(performance, "now", () => Date.now());
+    const at = {};
+    const ids = Array.from({ length: 25 }, (_, i) => `fixture.together${i}`);
+    for (const id of ids) {
+        at[id] = [];
+        const tick = () => at[id].push(Date.now() - clock);
+        const interval = id.endsWith("7") ? 2000 : 1000;
+        defineAutomation({ id, cheat: id, interval, tick, status: () => "", waiting: () => null, picks: () => [] });
+    }
+    for (const id of ids) switchAutomation(id, true);
+    for (let ms = 0; ms < 4000; ms += 10) mock.timers.tick(10);
+    assert.deepEqual(at[ids[0]], [1000, 2000, 3000, 4000], "the first one starts at once");
+    assert.deepEqual(at[ids[1]], [1030, 2030, 3030], "the next a little after it, and it keeps that place");
+    const places = ids.map((id) => at[id][0] % 1000).sort((a, b) => a - b);
+    assert.ok(
+        places.every((place, i) => i === 0 || place - places[i - 1] >= 30),
+        places.join()
+    );
+
+    for (const id of ids.slice(1)) switchAutomation(id, false);
+    const [, second] = ids;
+    switchAutomation(second, true);
+    switchAutomation(second, false);
+    const before = at[second].length;
+    mock.timers.tick(3000);
+    assert.equal(at[second].length, before, "switched off while it waits for its place, it never starts");
+    switchAutomation(ids[0], false);
+});
