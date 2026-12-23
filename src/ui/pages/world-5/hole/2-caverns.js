@@ -36,6 +36,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { openTabFirst } from "../../../components/views/account/openTabFirst.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import {
     bonusText,
@@ -532,6 +533,8 @@ const CavernsTab = () => {
     const picturesOf = tabPictures(openTab);
     const pictures = CAVERNS.map(({ id }) => picturesOf(id, { kind: "hole" }));
     const lists = pictures.map((own) => NumberList({ pictures: own }));
+    const showIn = openTabFirst(openTab);
+    const shows = CAVERNS.map(({ id }, i) => showIn(id, lists[i].show));
 
     const load = () =>
         run(async () => {
@@ -540,7 +543,7 @@ const CavernsTab = () => {
                 CAVERNS.map(async (cavern, i) => {
                     const rows = cavern.rows(data);
                     await pictures[i].load(rows.map((row) => row.picture));
-                    lists[i].show(rows);
+                    shows[i](rows);
                 })
             );
         });

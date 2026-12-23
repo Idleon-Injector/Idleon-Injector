@@ -61,6 +61,10 @@ const buildTrophyCatalog = (rawItemDefs) =>
         .filter((entry) => entry?.name)
         .sort((a, b) => a.value - b.value);
 
+// Only the trophies' names: the game's whole item table is most of a megabyte.
+const readTrophies = async () =>
+    buildTrophyCatalog(await readGgaEntries(ITEM_DEFS_PATH, itemKeys("Trophy"), ["displayName", "desc_line1"]));
+
 // One trophy: its name, and an In gallery switch. A slot value the game doesn't know says so before its switch.
 const TrophyRow = ({ trophy, isOn, onFlip, pictures }) =>
     AccountRow({
@@ -127,9 +131,10 @@ const TrophyTab = () => {
 
     const load = () =>
         run(async () => {
-            catalog = buildTrophyCatalog(await gga(ITEM_DEFS_PATH));
+            const [nextCatalog, rawSlots] = await Promise.all([readTrophies(), gga(TROPHY_SLOTS_PATH)]);
+            catalog = nextCatalog;
             await pictures.load(catalog.map((trophy) => trophy.key));
-            applySlots(await gga(TROPHY_SLOTS_PATH));
+            applySlots(rawSlots);
         });
 
     // Every change starts from the slots the game holds now, so nothing it filled since the page read them is written
@@ -223,10 +228,7 @@ const TrophyTab = () => {
 };
 
 // Its lines, for the menu's search.
-const lines = async () => {
-    const trophies = await readGgaEntries(ITEM_DEFS_PATH, itemKeys("Trophy"), ["displayName", "desc_line1"]);
-    return buildTrophyCatalog(trophies).map(({ name }) => [name]);
-};
+const lines = async () => (await readTrophies()).map(({ name }) => [name]);
 
 export default definePage({
     id: "w7.gallery.trophy",

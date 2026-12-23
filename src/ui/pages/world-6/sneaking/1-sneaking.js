@@ -21,7 +21,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga, readCList } from "../../../services/api.js";
+import { gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
@@ -222,14 +222,12 @@ const JadePart = ({ pictures: picturesOf }) => {
 // ---- Charms ------------------------------------------------------------------------------------------------------
 
 const CHARMS_PATH = "Ninja[107]";
-const CHARM_COUNT = 23;
+const CHARM_KEYS = Array.from({ length: 23 }, (_, n) => `NjTrP${n}`);
 
 const readCharms = async () => {
-    const records = await Promise.all(
-        Array.from({ length: CHARM_COUNT }, (_, n) => gga(`CustomMaps.h.NjEQ.h.NjTrP${n}`))
-    );
-    return records.map((raw, n) => {
-        const record = toIndexedArray(raw ?? []);
+    const records = await readGgaEntries("CustomMaps.h.NjEQ.h", CHARM_KEYS);
+    return CHARM_KEYS.map((key, n) => {
+        const record = toIndexedArray(records[key] ?? []);
         return { n, name: cleanName(record[2], `Charm ${n + 1}`), bonus: bonusText(record[5]) };
     });
 };

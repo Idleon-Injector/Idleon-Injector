@@ -348,6 +348,36 @@ test("Cape Vine never lists Lava Wings, and counts the capes on the vine", async
     assert.equal(trayLine(root), "All 13 capes · 5 on the vine");
 });
 
+// Every item the game has is most of a megabyte: a page asks for its own.
+const readsWholeItemTable = async (task) => {
+    const realFetch = globalThis.fetch;
+    const bodies = [];
+    globalThis.fetch = (url, options) => (bodies.push(String(options?.body ?? "")), realFetch(url, options));
+    try {
+        await task();
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.ok(
+        bodies.some((body) => body.includes("ItemDefinitionsGET.h")),
+        "the page reads its items"
+    );
+    return bodies.some((body) => /"path":"gga\.ItemDefinitionsGET\.h"/.test(body));
+};
+
+test("Cape Vine reads only the game's capes, the one numbered 0 too", async (t) => {
+    const defs = gga.ItemDefinitionsGET.h;
+    t.after(() => delete defs.EquipmentCape0);
+    defs.EquipmentCape0 = { h: { displayName: "First_Cape", typeGen: "aCape", lvReqToCraft: 1 } };
+    let root;
+    const whole = await readsWholeItemTable(async () => {
+        root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js");
+    });
+    assert.equal(whole, false);
+    assert.ok(rowNamed(root, "First Cape"));
+    assert.equal(trayLine(root), "All 14 capes · 5 on the vine");
+});
+
 test("Golden Vines shows the game's count, Event Shop vine included, and saves only the milestones", async () => {
     const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js");
     const row = rowNamed(root, "Golden Vines");
