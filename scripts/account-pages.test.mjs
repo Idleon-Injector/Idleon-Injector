@@ -1570,6 +1570,64 @@ test("levels: a number typed for one character never lands on another picked bef
     gga.Lv0[2] = before[0];
 });
 
+test("levels: Refresh takes back a save that failed, and its old number never lands on the game's newer level", async () => {
+    const before = gga.Lv0[2];
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
+    const tile = () => text(byClass(root, "press-tile").find((node) => text(node).includes("Mining level")));
+    const row = await opened(root, "Mining level");
+    const restore = refuseWrites(gga.Lv0, 2);
+    try {
+        const input = field(row);
+        input.value = "90";
+        input.listeners.input({ target: input });
+        row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        await until(() => /save-state--error/.test(saveState(row)) && /Not saved/.test(tile()), "Mining to fail");
+    } finally {
+        restore();
+    }
+    gga.Lv0[2] = 40;
+    try {
+        await button(root, "Refresh").listeners.click({});
+        await until(() => /40/.test(tile()), "the game's level on the tile");
+        const now = pressedRow(root, "Mining level");
+        assert.equal(String(field(now).attributes.value), "40");
+        now.listeners.focusout({ target: field(now), currentTarget: now, relatedTarget: null });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.equal(gga.Lv0[2], 40);
+    } finally {
+        gga.Lv0[2] = before;
+    }
+});
+
+test("levels: a tile pressed after another character couldn't be read saves again once its own is back", async () => {
+    const [first, other] = gga.GetPlayersUsernames;
+    const before = gga.Lv0[2];
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
+    const pick = (name) => {
+        const item = byClass(root, "picture-row__item").find((node) => text(node).includes(name));
+        item.listeners.click({ preventDefault() {}, currentTarget: item });
+    };
+    const kept = gga.PlayerDATABASE.h[other];
+    delete gga.PlayerDATABASE.h[other];
+    try {
+        pick(other);
+        await until(() => /Player data is incomplete/.test(text(root)), `${other} to fail`);
+        await opened(root, "Mining level");
+        pick(first);
+        await until(() => !/Player data is incomplete/.test(text(root)), `${first} back`);
+        const row = await opened(root, "Mining level");
+        const input = field(row);
+        input.value = "50";
+        input.listeners.input({ target: input });
+        row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        await until(() => /save-state--(success|error)/.test(saveState(row)), "Mining to save");
+        assert.equal(gga.Lv0[2], 50);
+    } finally {
+        gga.PlayerDATABASE.h[other] = kept;
+        gga.Lv0[2] = before;
+    }
+});
+
 test("upgrade vault: a failed Max all says why on the tray's line until the next press", async () => {
     const root = await openVault();
     const maxAll = button(root, "Max all");

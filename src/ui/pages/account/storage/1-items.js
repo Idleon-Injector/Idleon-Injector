@@ -15,7 +15,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, searchHits, shownBySearch } from "../../../menu/pageSearch.js";
 import { executeCheatAction, readComputed } from "../../../services/api.js";
 import { art, artReady, loadArt } from "../../../services/gamePictures.js";
-import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
+import { formatNumber, noCommas, parseNumber } from "../../../utils/numberFormat.js";
 import { announce } from "../../../components/inPlace.js";
 import { NumberInput, getNumberInputLiveRaw, setNumberInputValue } from "../../../components/NumberInput.js";
 import { withTooltip } from "../../../components/Tooltip.js";
@@ -49,7 +49,6 @@ const HOLDERS = [
 const MOVED = "It changed in the game. Look again.";
 
 const exact = (n) => Number(n).toLocaleString("en-US");
-const plain = (raw) => String(raw ?? "").replace(/,/g, "");
 /** A failure as a sentence of its own, under the item's name. */
 const sentence = (error) => {
     const reason = saveFailureReason(error);
@@ -337,13 +336,13 @@ const createHolder = ({ kind, inTurn }) => {
     /** An amount, whole and with its commas, + up to `most()`; 1.5k and 2b are typed as in every other field. */
     const AmountInput = ({ value, most, ...props }) => {
         const step = (delta) => () => {
-            const raw = plain(getNumberInputLiveRaw(value) ?? value.val);
+            const raw = noCommas(getNumberInputLiveRaw(value) ?? value.val);
             setNumberInputValue(value, String(adjustFormattedIntInput(raw, delta, 1, { min: 1, max: most() })));
         };
         return NumberInput({
             value,
-            formatter: (shown) => (Number.isFinite(Number(plain(shown))) ? exact(plain(shown)) : String(shown)),
-            parser: (raw) => parseNumber(plain(raw)),
+            formatter: (shown) => (Number.isFinite(Number(noCommas(shown))) ? exact(noCommas(shown)) : String(shown)),
+            parser: (raw) => parseNumber(noCommas(raw)),
             onDecrement: step(-1),
             onIncrement: step(1),
             ...props,
@@ -361,7 +360,7 @@ const createHolder = ({ kind, inTurn }) => {
         const top = () => Math.max(most, amount.rawVal);
         const editor = useNumericEditor({
             valueState: amount,
-            normalize: (raw) => resolveNumberInput(plain(raw), { formatted: true, min: 1, max: top(), strict: true }),
+            normalize: (raw) => resolveNumberInput(noCommas(raw), { formatted: true, min: 1, max: top(), strict: true }),
             write: (value) => setAmount(slot, item, owner, value),
             format: exact,
             whole: true,
@@ -435,7 +434,7 @@ const createHolder = ({ kind, inTurn }) => {
         const add = () => {
             if (adding.status.val === "loading") return;
             const entry = picked.val;
-            const typed = plain(getNumberInputLiveRaw(amount) ?? amount.val);
+            const typed = noCommas(getNumberInputLiveRaw(amount) ?? amount.val);
             const n = most() === 1 ? 1 : resolveNumberInput(typed, { formatted: true });
             if (most() === null) return refuse("Couldn't read how many fit.");
             if (!(n >= 1)) return refuse("Type an amount, 1 or more.");

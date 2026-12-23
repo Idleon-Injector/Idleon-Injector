@@ -8,7 +8,7 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { readGgaEntries } from "../../../../services/api.js";
 import { art, loadArt, NOTHING } from "../../../../services/gamePictures.js";
-import { formattedStep } from "../../../../utils/numberFormat.js";
+import { formattedStep, noCommas } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
 import {
     getOrCreateState,
@@ -49,7 +49,6 @@ export const amountText = (raw) => {
 // The pressed one's field shows its number in full, up to one too long to read, and − and + move it by one, as on Cards.
 const FULL_BELOW = 1e15;
 const fieldText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
-const noCommas = (raw) => String(raw).replace(/,/g, "");
 const toNumber = (raw, strict, float) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, strict });
 
 /** A group's picture on the right, where the group to set is picked. */
