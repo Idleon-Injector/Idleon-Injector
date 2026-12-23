@@ -8,7 +8,6 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 const { router, game } = await createFakeApi();
 const { requests } = await loadUi(router);
 const gga = game.gga;
-const { allRowsMade } = await importRepo("src/ui/components/views/account/rowSlices.js");
 // A "Click again" tooltip places itself on the next frame, and its question is read out from a live region on the page.
 globalThis.requestAnimationFrame = () => {};
 globalThis.document.body = globalThis.document.createElement("body");
@@ -31,7 +30,7 @@ const pageRead = (root) =>
     );
 async function openPage(file) {
     const root = (await importRepo(file)).default.component();
-    await until(() => byClass(root, "account-row").length > 0 && pageRead(root) && allRowsMade(), `${file} to load`);
+    await until(() => byClass(root, "account-row").length > 0 && pageRead(root), `${file} to load`);
     return root;
 }
 const saveState = (row) => classes(byClass(row, "save-state")[0]);

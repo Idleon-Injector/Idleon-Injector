@@ -13,7 +13,7 @@ const makingRows = new Set();
 export const allRowsMade = () => makingRows.size === 0;
 
 /**
- * The rows of a page whose tabs hold hundreds of them (Masterclasses' four automations, the card regions). Made all at
+ * The rows of a page whose tabs hold hundreds of them (Masterclasses' four automations, the Royal Armory). Made all at
  * once they hold the page up for up to half a second, on a phone for longer. So the open tab gets the rows a screen
  * holds with the page, and the rest follow in slices, the open tab's first. Every tab still ends up with all its rows:
  * the top bar's search looks through them and says how many match on each tab.
