@@ -564,7 +564,8 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   and saves at once.
 - **What a whole page shows is picked from a row of pictures** (`PictureRow`; Lumi's pick, 2026-12-23): always there
   under the title, one press each, nothing that opens. Each is the game's own picture, its name in the ink of a row's
-  name and one quiet line (a class, how many cards). Only the picked one is lavender. Pictures, names and quiet lines
+  name and one quiet line (a class, how many cards). The picked one has the ring of a pressed picture, and its name is
+  lavender: the name alone was hardly seen (Lumi, 2026-12-23). Pictures, names and quiet lines
   each stand on one line, whatever the names' length; few stand at the left and don't stretch, 15 fit a 1920 px window.
   With less room the row slides, by touch, wheel, arrow buttons and keys, the picked one in sight and the cut end faded.
 - **A press on it while a save runs waits for the save's end**, so a number lands on the one it was typed for. A save
