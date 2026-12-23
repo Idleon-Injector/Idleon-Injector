@@ -24,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { collectNames } from "./game-names.mjs";
 import { checkPr, githubApi, readCorePaths } from "./pr-rules.mjs";
+import { errorsOf } from "./page-shots/report.mjs";
 import { parseReleaseLine } from "./release-notes.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -174,14 +175,15 @@ export function validateSummary(text, run) {
 
 /**
  * The layout breaks in a page-shots report.json (DESIGN.md's Page standards, page-shots/layout.mjs), each after its
- * shot's name: every layout rule broken, said once when it holds at rest and with the controls showing, and every box
- * too wide for the window.
+ * shot's name: every layout rule broken, said once when it holds at rest and with the controls showing, every box too
+ * wide for the window, and every error of the page, since one that failed shows nothing to measure.
  */
 export function layoutOf(report) {
     const breaks = (report.shots ?? []).flatMap((shot) => {
         const rules = (shot.layout ?? []).map((b) => b.replace(/ \((at rest|controls showing)\)$/, ""));
         const wide = (shot.overflow?.boxes ?? []).map(({ box, by }) => `${box} is ${by}px too wide for the window`);
-        return [...new Set([...rules, ...wide])].map((b) => `${shot.name}: ${b}`);
+        const failed = errorsOf(shot).map((error) => `error: ${error.replace(/\s+/g, " ")}`);
+        return [...new Set([...failed, ...rules, ...wide])].map((b) => `${shot.name}: ${b}`);
     });
     return breaks.slice(0, LIMITS.layout).map((b) => b.slice(0, LIMITS.line));
 }
@@ -290,7 +292,10 @@ export function layoutGate({ pages = [], shared = false, layout = null }) {
     return { pass: true, message: `${which} follow the layout rules.` };
 }
 
-const MEASURERS = 4;
+// The pages are measured in parts, a few browsers at a time; each takes the next part once it is done with one, so none
+// is left with the slow pages. A browser waits for its page more than it computes, so there are more than cores.
+const PARTS = 16;
+const BROWSERS = 6;
 
 async function collect({ base: baseRef, out, shots }) {
     const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
@@ -320,25 +325,33 @@ async function collect({ base: baseRef, out, shots }) {
         });
         // The touched pages' shots, and the layout rules they break. A flagged run still leaves its report; one that
         // didn't finish leaves none, and the layout stays unmeasured (null).
-        const shootInto = async (dir, ...options) => {
-            const report = path.join(dir, "report.json");
-            // An old report from an earlier run here would pass for this one if this one fails before writing its own.
-            fs.rmSync(report, { force: true });
-            const shoot = [path.join(root, "scripts/page-shots/shoot.mjs"), ...options, `--out=${dir}`];
-            await new Promise((done) => {
-                spawn(process.execPath, shoot, { stdio: "inherit" }).on("exit", done).on("error", done);
-            });
-            return fs.existsSync(report) ? layoutOf(JSON.parse(fs.readFileSync(report, "utf8"))) : null;
-        };
         data.layout = null;
-        if (shots && data.pages.length)
-            data.layout = await shootInto(path.join(out, "shots"), `--pages=${data.pages.join(",")}`);
-        // Every page, in as many browsers as the runner has cores: one takes a quarter of an hour.
-        if (shots && data.shared) {
-            const parts = Array.from({ length: MEASURERS }, (_, i) => `${i + 1}/${MEASURERS}`);
-            const layouts = await Promise.all(
-                parts.map((part, i) => shootInto(path.join(out, `measured-${i + 1}`), "--measure", `--part=${part}`))
-            );
+        if (shots && (data.pages.length || data.shared)) {
+            const pages = data.pages.join(",");
+            const options = data.shared ? ["--measure", `--pictures=${pages}`] : [`--pages=${pages}`];
+            const layouts = [];
+            const all = path.join(out, "shots");
+            fs.rmSync(all, { recursive: true, force: true });
+            // Two widths a page: no more parts than that.
+            const parts = data.shared ? PARTS : Math.min(PARTS, data.pages.length * 2);
+            const next = Array.from({ length: parts }, (_, i) => i + 1);
+            const browse = async () => {
+                for (let part = next.shift(); part; part = next.shift()) {
+                    const dir = path.join(out, "parts", String(part));
+                    fs.rmSync(dir, { recursive: true, force: true });
+                    const shoot = [path.join(root, "scripts/page-shots/shoot.mjs"), ...options];
+                    shoot.push(`--part=${part}/${parts}`, `--out=${dir}`);
+                    await new Promise((done) => {
+                        spawn(process.execPath, shoot, { stdio: "inherit" }).on("exit", done).on("error", done);
+                    });
+                    const report = path.join(dir, "report.json");
+                    layouts.push(fs.existsSync(report) ? layoutOf(JSON.parse(fs.readFileSync(report, "utf8"))) : null);
+                    // One folder of pictures and reports to upload, as one run would leave it.
+                    if (fs.existsSync(report)) fs.renameSync(report, path.join(dir, `report-${part}.json`));
+                    if (fs.existsSync(dir)) fs.cpSync(dir, all, { recursive: true });
+                }
+            };
+            await Promise.all(Array.from({ length: BROWSERS }, browse));
             data.layout = layouts.includes(null) ? null : layouts.flat().slice(0, LIMITS.layout);
         }
         fs.mkdirSync(out, { recursive: true });

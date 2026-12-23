@@ -711,11 +711,11 @@
     min-width: 0;
     max-width: none;
 }
-/* The column keeps its width: a number of more than eight signs takes the room of its − and + and is written smaller. */
+/* The column keeps its width: a number of more than eight signs takes the room of its − and + and is written smaller, down to 11px. */
 .viewport .value-cells .number-input-wrapper input,
 .viewport .statue-cells .number-input-wrapper input {
     min-width: 0;
-    font-size: min(var(--cell-text, var(--size-value)), calc(9.2rem / var(--chars, 1)));
+    font-size: max(0.6875rem, min(var(--cell-text, var(--size-value)), calc(9.2rem / var(--chars, 1))));
 }
 .viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn,
 .viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn {

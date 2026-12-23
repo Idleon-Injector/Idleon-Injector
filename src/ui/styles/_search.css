@@ -27,21 +27,6 @@
     overflow: hidden;
 }
 
-/* A short, narrow window left the results a sliver: there the page scrolls, and the panel stands as
-   tall as the room under the search row, so the results get their own height. */
-@media (max-height: 820px) and (min-width: 761px) and (max-width: 1023px) {
-    #search-tab.active {
-        overflow-y: auto;
-    }
-    .search-layout {
-        flex: none;
-        height: calc(100vh - 8rem);
-    }
-    .search-right-column {
-        grid-template-rows: auto minmax(0, 1fr) 10rem;
-    }
-}
-
 .search-group {
     display: flex;
     flex-direction: column;
@@ -710,8 +695,13 @@
     white-space: nowrap;
 }
 
-/* ---- Narrow: the panel's parts go one under the other and the page scrolls; each list keeps room to scroll in. ---- */
-@media (max-width: 760px) {
+/* ---- Narrow: the panel's parts go one under the other and the page scrolls; each list keeps room to scroll in.
+   Up to 1023px the sidebar leaves no room for two columns. ---- */
+@media (max-width: 1023px) {
+    #search-tab.active {
+        overflow-y: auto;
+    }
+
     .search-layout {
         display: flex;
         flex-direction: column;

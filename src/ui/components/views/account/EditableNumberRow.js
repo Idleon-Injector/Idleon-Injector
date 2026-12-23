@@ -189,7 +189,8 @@ export const EditableNumberRow = ({
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     saveStateClass(status.val, undo),
                     oneLine.val && "account-row--one-line",
-                    rowMore && (rowMore.open() ? "has-more is-more" : "has-more")
+                    // A row that just lost its field (Done) has nothing open any more, and no "…" to close it with.
+                    rowMore && (rowMore.open() && !isUnset(valueState.val) ? "has-more is-more" : "has-more")
                 ),
             ...handlers,
         },

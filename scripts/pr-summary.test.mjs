@@ -213,6 +213,9 @@ test("the touched pages' layout breaks are named in the comment, inside code spa
             { name: "1440/world-6/beanstalk", layout: [], overflow: null },
         ],
     };
+    // A page that failed has nothing to measure, so its error is a break too, once for a line.
+    const failed = { name: "1440/world-6/farming", errors: ["TypeError: x is undefined\n    at open"], layout: [] };
+    assert.deepEqual(layoutOf({ shots: [failed] }), ["1440/world-6/farming: error: TypeError: x is undefined at open"]);
     const layout = layoutOf(report);
     assert.deepEqual(layout, [
         `1440/world-6/emperor: the fields don't line up: "Emperor tries" starts at 857px, 2 of 3 rows at 773px`,
