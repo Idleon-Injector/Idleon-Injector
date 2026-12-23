@@ -169,6 +169,7 @@ const PICTURES = {
     "Royal Armory": { page: "ClassIcons16", light: "#6994be" },
     Shops: { item: "Quest52", light: "#d6b851" },
     "Gem shop": { item: "PremiumGem", light: "#51c6d6" },
+    "Item drops": { item: "Grasslands1", light: "#52c46f" },
     Fountain: { item: "PureWater", light: "#51c5d6" },
     Cogs: { item: "Quest57", light: "#b9936e" },
 };

@@ -244,25 +244,16 @@
     }
 }
 
-/* One world's list: the way back and where you are stay at the top while the systems scroll under them. */
+/* One world's list: the way back and where you are stay at the top while the systems scroll under them. Both are entries
+   like Home above them: the same height, the picture and the words in the same places. */
 .drill-head {
     position: sticky;
     top: 0;
     z-index: 1;
     background: var(--c-sidebar-bg);
 }
-.menu-nav-btn.drill-back {
-    height: 34px;
-    font-size: 0.8125rem;
-    color: var(--c-text-muted);
-}
-.drill-back .menu-nav-code svg {
-    width: 16px;
-    height: 16px;
-}
 .menu-nav-btn.drill-title,
 .menu-nav-btn.drill-title:hover {
-    height: 46px;
     background: transparent;
     font-size: 1.0625rem;
     font-weight: 650;

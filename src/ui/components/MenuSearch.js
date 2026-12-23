@@ -3,7 +3,8 @@
  * everything: the pages and what stands on them (menu/pageLines.js), the cheats, their settings and Account Options'
  * slots. The answers hang under the field in one list, the best first: each with its page's picture, its name, where it
  * is (a cheat: its command) and what works right there, a cheat's own switch, field or Run (`CheatRow`). Seven lines,
- * then "Show more"; the last line is where to ask. The page behind steps back.
+ * then "Show more"; the last line is where to ask. The page behind steps back. Before a word is typed the list is what
+ * the player used last (menu/lastUsed.js), then what most look for.
  *
  * "This page only" filters the open page's rows instead (`createPageSearch`).
  *
@@ -21,6 +22,7 @@ import { placeEntries, readLines } from "../menu/pageLines.js";
 import { idle } from "../services/pagePictures.js";
 import { cheatSearchEntries, optionSearchEntries, primeSearch, searchMenu } from "../menu/menuModel.js";
 import { createPageSearch } from "../menu/pageSearch.js";
+import { lastUsed, remember } from "../menu/lastUsed.js";
 import { PAGE_CHEATS } from "../menu/pageCheats.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
 import { cheatOf } from "../menu/cheatIndex.js";
@@ -55,8 +57,14 @@ const LINES_WAIT_MS = 2000;
 const FIRST = 7;
 const MORE = 20;
 const MOST = 60;
-/** What players ask for most (picked by hand from their questions): cheats by command, places by page and tab. */
+/** What players ask for most (picked by hand from their questions): cheats by command, places by page and tab. Before a
+ *  word is typed it stands under what the player used last, or alone while nothing was used. */
 const OFTEN = ["wide autoloot", "multiply drop", "w1.pets", "w1.stamps", "wide mtx", "w5.hole.caverns:fountain"];
+/** How much of what the player used last is listed, and how much of OFTEN at least. */
+const LAST = 5;
+const POPULAR = 3;
+/** Places that aren't remembered: both are always in sight, in the sidebar and under the answers. */
+const ALWAYS_THERE = ["HOME", "SUPPORT"];
 /** Of answers with the same name the first two keep their place; each one after them falls behind this many points. */
 const SAME_NAME = 60;
 /** A bonus longer than this is a sentence: the line goes by its own name then. */
@@ -68,6 +76,9 @@ const PICTURE = 38;
 const NONE = van.state(null);
 
 const isAutomation = (entry) => /^automation /.test(entry.command ?? "");
+/** Whether an answer opens the page or view `id` itself, not something on it. */
+const isPlace = (target, id) =>
+    id && (target.page ?? target.view) === id && !target.tab && !target.part && !target.bonus && !target.setting;
 /** A page's picture, as its title has it: a clicker by itself, any other page by its system. */
 const pictureOf = (page) => PagePicture(page.system === "Clickers" ? page.tab : page.system, PICTURE, page.system);
 /** A cheat's own picture, a setting of no cheat's the Settings page's. */
@@ -242,6 +253,12 @@ export const MenuSearch = () => {
             (store.app.activeTab === VIEWS.PAGES.id && menuTree.val ? (pageNow(worldNow(menuTree.val)) ?? null) : null)
     );
 
+    /** The open page or view, as an answer's target names it. */
+    const placeOpen = () => {
+        const view = Object.keys(VIEWS).find((name) => VIEWS[name].id === store.app.activeTab);
+        return view === "PAGES" ? openPage.rawVal?.id : view;
+    };
+
     const often = (id) => {
         const [page, tab] = id.split(":");
         return (
@@ -249,15 +266,36 @@ export const MenuSearch = () => {
             cheatEntries.val.find(({ kind, target, command }) => kind !== "Setting" && !target.fill && command === id)
         );
     };
+    /** A remembered entry as the menu has it now: null for a cheat or a page that is gone. */
+    const stillThere = (entry) => {
+        const { target, command } = entry;
+        if (entry.kind === "Setting")
+            return cheatEntries.val.find(({ target: { setting } }) => setting && setting === target.setting);
+        if (entry.kind === "Cheat" || entry.kind === "Command")
+            return cheatEntries.val.find((now) => now.kind === entry.kind && now.command === command);
+        return !target.page || pages.val.has(target.page) ? entry : null;
+    };
+    /** Before a word is typed: what was used last, then what players look for most. */
+    const suggestions = (menu) => {
+        const here = placeOpen();
+        const answersOf = (entries) =>
+            entries
+                .filter((entry) => entry && !isPlace(entry.target, here))
+                .map((entry) => ({ ...answerOf(entry, menu), entry }));
+        const last = answersOf(lastUsed().map(stillThere)).slice(0, LAST);
+        const popular = answersOf(OFTEN.map(often))
+            .filter(({ key }) => !last.some((answer) => answer.key === key))
+            .slice(0, Math.max(POPULAR, OFTEN.length - last.length));
+        if (last.length) last[0].heading = "Last used";
+        if (popular.length) popular[0].heading = "Popular";
+        return [...last, ...popular];
+    };
     const answersFor = (typed) => {
         const menu = { pages: pages.val, cheatRows: cheatRows.val, here: openPage.val?.id };
-        if (!typed)
-            return OFTEN.map(often)
-                .filter(Boolean)
-                .map((entry) => answerOf(entry, menu));
+        if (!typed) return suggestions(menu);
         // An automation's command has its page in the list already.
         const found = searchMenu(ready.val, typed, (entry) => !isAutomation(entry), MOST);
-        return inOrder(found.map((entry) => ({ answer: answerOf(entry, menu), score: entry.score })));
+        return inOrder(found.map((entry) => ({ answer: { ...answerOf(entry, menu), entry }, score: entry.score })));
     };
 
     /* ---- Opening, closing ---- */
@@ -283,8 +321,12 @@ export const MenuSearch = () => {
     };
     // Account Options opens searched for the picked slot, so the search goes on there instead of starting fresh.
     let searchNext = null;
-    const go = ({ target }, byKeyboard = false) => {
+    // What the press on an answer opens: the answer itself is remembered, not its page as well.
+    let went = null;
+    const go = ({ target, entry }, byKeyboard = false) => {
         close();
+        went = target;
+        if (entry) remember(entry);
         searchNext = (target.view === "ACCOUNT_OPTIONS" && target.query) || null;
         // A picked slot shows even when Hide AI guesses would hide it.
         if (searchNext) pickedSlot.val = target.slot ?? null;
@@ -297,6 +339,16 @@ export const MenuSearch = () => {
         field.focus();
     };
 
+    // The page the player opened in the sidebar. A task later: the view changes a moment before the page it holds.
+    let opening = 0;
+    const rememberOpened = () => {
+        const at = placeOpen();
+        const bySearch = went && (went.page ?? went.view) === at;
+        went = null;
+        if (!at || bySearch || ALWAYS_THERE.includes(at)) return;
+        const entry = placeEntries.rawVal.find(({ target }) => isPlace(target, at));
+        if (entry) remember(entry);
+    };
     // Another place opened (an answer, the sidebar, a number key) starts the search fresh; the page left behind shows all
     // its rows again.
     let was = null;
@@ -307,6 +359,8 @@ export const MenuSearch = () => {
         was = now;
         pageSearch.follow(openPage.val?.id ?? "");
         if (first) return;
+        clearTimeout(opening);
+        opening = setTimeout(rememberOpened);
         open.val = false;
         // The view changes a moment before the page it holds: the words wait for the slots' own.
         const landed = searchNext !== null && openPage.val === SLOTS;
@@ -356,7 +410,11 @@ export const MenuSearch = () => {
                 role: "row",
                 "aria-selected": () => String(picked.val === i),
                 onmousemove: () => picked.rawVal !== i && (picked.val = i),
-                onclick: (e) => e.target.closest(".account-row__controls") || go(answer, e.detail === 0),
+                onclick: (e) => {
+                    if (!e.target.closest(".account-row__controls")) return go(answer, e.detail === 0);
+                    // Used right here; Enter on a switch or in a field arrives as a press as well.
+                    if (e.target.closest("button, [role=switch]")) remember(answer.entry);
+                },
             },
             answer.picture(),
             (answer.row ? Cheat : Place)(answer)
@@ -391,7 +449,6 @@ export const MenuSearch = () => {
             div({ class: "answers__nothing-do" }, AskDiscord("btn-quiet"), OpenSupport("btn-quiet"))
         );
 
-    const heading = p({ class: "answers__often" }, "Often looked for");
     const grid = div({ id: "menu-answers", role: "grid", "aria-label": "Answers" });
     const empty = div({ role: "status" });
     const more = button(
@@ -411,7 +468,7 @@ export const MenuSearch = () => {
         },
         "Show more"
     );
-    const scroller = div({ class: "answers__scroll" }, heading, grid, empty, more);
+    const scroller = div({ class: "answers__scroll" }, grid, empty, more);
     const foot = div(
         { class: "answers__foot" },
         span("Can't find it?"),
@@ -427,6 +484,8 @@ export const MenuSearch = () => {
     const fill = () => {
         for (const answer of answers.slice(rows.length, shown)) {
             const i = rows.length;
+            if (answer.heading)
+                van.add(grid, div({ role: "row" }, p({ class: "answers__heading", role: "gridcell" }, answer.heading)));
             van.add(grid, () => (rows[i] = Answer(answer, i)));
         }
         more.hidden = answers.length <= shown;
@@ -439,12 +498,11 @@ export const MenuSearch = () => {
         drawnFor = typed;
         answers = found;
         rows = [];
-        shown = FIRST;
+        shown = typed ? FIRST : found.length;
         picked.val = 0;
         scroller.scrollTop = 0;
         grid.replaceChildren();
         fill();
-        heading.hidden = typed !== "";
         const loading = !answers.length && !menuTree.rawVal;
         empty.replaceChildren(
             ...(loading ? [Loader({ text: "Loading the menu" })] : answers.length ? [] : [Nothing(typed)])
