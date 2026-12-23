@@ -277,6 +277,8 @@ game's.
       it.
     - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It comes and
       goes only while the pointer isn't on Home's lists.
+    - **No cloud save** for 10 minutes of play is the same line under it, without a button: "No cloud save for 12 min."
+      and the reason in grey. It comes and goes only as Home opens.
     - **Automations** that are on, its count beside the title, in the menu's order, which nothing changes: a 75 px
       picture, the name, the switch, and under the name what it last did and when ("Bought Oil Barrel, 20 min ago"). One
       that did nothing yet says what it does, in grey; one that waits says so in the same grey; only one that fails now
