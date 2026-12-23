@@ -1137,7 +1137,8 @@ export const PickSettingRow = ({ setting, name, options }) => {
  * searches the page, only the rows it shows. `done(on, total)` is true when Enable all has nothing left to do; `words`
  * names one and many items (["Orion upgrade", "Orion upgrades"], or a function giving them); `afterAll()`, when given,
  * is a queued read the page runs after every bulk save. `selects` are the rows' picks (PickRow's): each gets an All to
- * beside them ("All to Materials | Particles"). Returns { tools(ask), label(), said, busy }: `tools` and `label` go to
+ * beside them ("All to Materials | Particles"). `retry` says what saves the config file again after its save failed, on a
+ * page without values to press Enter on. Returns { tools(ask), label(), said, busy }: `tools` and `label` go to
  * the list's tray, `said` holds a bulk failure, for the page's top line.
  */
 export const usePicksBulk = ({
@@ -1148,6 +1149,7 @@ export const usePicksBulk = ({
     loading = () => false,
     afterAll = null,
     selects = [],
+    retry = "Press Enter on a value to save it again.",
 }) => {
     const bulk = useWriteStatus();
     const bulkSaid = useSaid();
@@ -1247,7 +1249,7 @@ export const usePicksBulk = ({
         return allTos.length ? [switches, ...allTos] : switches;
     };
     // A bulk failure, else the file still lacking a save (after a reload too).
-    const behindNotice = fileBehindNotice("Press Enter on a value to save it again.");
+    const behindNotice = fileBehindNotice(retry);
     const said = {
         get val() {
             return bulkSaid.said.val ?? behindNotice.val;
