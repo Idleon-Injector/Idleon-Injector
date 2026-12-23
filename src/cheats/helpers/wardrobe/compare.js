@@ -24,11 +24,15 @@ const STATS = [
     ["Skilling", "Trapping EXP", skill("TrappingEXPmulti")],
     ["Skilling", "Laboratory efficiency", skill("LaboratoryEfficiency")],
     ["Skilling", "Laboratory EXP", skill("LaboratoryEXPmulti")],
+    ["Skilling", "Cooking efficiency", skill("CookingEfficiency")],
     ["Skilling", "Spelunking efficiency", spelunk("SpelunkingEfficiency")],
     ["Skilling", "Spelunking EXP", spelunk("SpelunkingExpMulti")],
     ["Combat & farming", "Damage", () => events(12)._customBlock_DamageDealed("Max")],
+    // Kills counted for each mob killed: what portals and mushroom kills go by, playing and away.
+    ["Combat & farming", "Multikill", () => events(12)._customBlock_ArbitraryCode("KillPerKill")],
     ["Combat & farming", "Class EXP", () => events(12)._customBlock_ExpMulti(0)],
     ["Combat & farming", "Drop rate", () => events(12)._customBlock_TotalStats("Drop_Rarity")],
+    ["Combat & farming", "Coins from monsters", () => events(12)._customBlock_ArbitraryCode("MonsterCash")],
     [
         "Combat & farming",
         "Crystal mob chance",
@@ -126,6 +130,10 @@ function perHour(activity) {
     );
     return { items, exp };
 }
+
+/** The one stat called `label`, read now: what a predefined loadout is for (its `main`). */
+export const readComparedStat = (label) => number(STATS.find(([, name]) => name === label)[2]);
+export const comparedUnit = (label) => STATS.find(([, name]) => name === label)[4];
 
 /** Every stat this character's class has, read now. */
 export function readComparedStats() {
