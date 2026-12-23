@@ -75,7 +75,14 @@ async function intercept(client, config, startupCheats, cheatConfig) {
         noteGameError(details.exception?.description ?? details.text, frameOf(frame) ?? "");
     });
 
-    await Promise.all([Runtime.enable(), Page.enable(), Network.enable(), DOM.enable()]);
+    await Promise.all([
+        Runtime.enable(),
+        Page.enable(),
+        // Without the zeros the game keeps the files it loads in memory (40 of 3 MB took 200 MB) for a getResponseBody
+        // that never comes: the interception reads the game script through Fetch.
+        Network.enable({ maxTotalBufferSize: 0, maxResourceBufferSize: 0 }),
+        DOM.enable(),
+    ]);
 
     Fetch.requestPaused(
         async ({
