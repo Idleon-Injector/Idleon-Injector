@@ -147,11 +147,13 @@ const CLICKER_UPGRADES = {
         shade: [40, 75, 113],
     },
     TarPit: { font: 652, letters: "\u3072\u306f\u306d\u306c\u306b\u306a\u3068\u3061", shade: [81, 72, 74] },
-    Bubba: { font: 739, letters: "_abcdefghijklmnopqrstuvwxyzA" },
+    // The last column of Bubba's "t" (Bubba20) is a red line in the game's font, which stays out.
+    Bubba: { font: 739, letters: "_abcdefghijklmnopqrstuvwxyzA", widths: { 20: 57 } },
     Attribute: { font: 739, letters: "OPQRST" },
 };
 // What the clickers make, as their screens show it beside the number: letters too ([font, letter]), or a square of a
-// bigger file, whose ground clearTile takes off (checked in the code of game 146).
+// bigger file: the shiny feathers' on a ground of one colour (clearShade), the shiny fish on the end of its bar, whose
+// first px of each row from the 8th on are the bar's (checked in the code and files of game 146).
 const CLICKER_SIGNS = {
     Feathers: [336, "\u00ed"],
     FeathersMade: [652, "\u00f9"],
@@ -160,6 +162,8 @@ const CLICKER_SIGNS = {
     Tartar: [336, "\u00fa"],
 };
 const CLICKER_SQUARES = { ShinyFeathers: ["OwlBG", 463, 429, 20], ShinyBar: ["RooBars2", 58, 0, 21] };
+const SHINY_FEATHERS_GROUND = [51, 33, 28];
+const SHINY_BAR = { from: 7, widths: [1, 1, 2, 2, 3, 4, 5] };
 // The sign of Poppy's reset points stands on her Bonuses button, before its word.
 const RESET_POINTS = { font: 652, letter: "`", width: 20 };
 // The menu pages' own pictures, by name. PAGE_FILES are a file each in assets/data; the ones in TOWN stand in the game's
@@ -262,8 +266,9 @@ const clickerPicture = (name) => {
     const letterOf = (font, letter) => letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
     const [, clicker, n] = name.match(/^(Orion|Poppy|TarPit|Bubba|Attribute)(\d{1,2})$/) ?? [];
     if (clicker) {
-        const { font, letters } = CLICKER_UPGRADES[clicker];
-        return letters[n] ? letterOf(font, letters[n]) : null;
+        const { font, letters, widths } = CLICKER_UPGRADES[clicker];
+        const letter = letters[n] ? letterOf(font, letters[n]) : null;
+        return letter && { ...letter, width: Math.min(letter.width, widths?.[n] ?? letter.width) };
     }
     if (own(CLICKER_SIGNS)) return letterOf(...CLICKER_SIGNS[name]);
     if (own(CLICKER_SQUARES)) {
@@ -347,7 +352,7 @@ const clearTile = (pen, { x, width, height }) => {
     pen.putImageData(pixels, x, 0);
 };
 
-/** Takes a tile's shade off a clicker's upgrade in the strip: whatever has about the shade's colour. */
+/** Takes a tile's shade off a clicker's picture in the strip: whatever has about the shade's colour. */
 const clearShade = (pen, { x, width, height }, shade) => {
     const pixels = pen.getImageData(x, 0, width, height);
     const { data } = pixels;
@@ -441,7 +446,9 @@ export function getGamePictures(kind, names) {
             pictures.forEach((place, i) => {
                 const { shade } = CLICKER_UPGRADES[names[i]?.replace(/\d+$/, "")] ?? {};
                 if (place && shade) clearShade(pen, place, shade);
-                if (place && names[i] in CLICKER_SQUARES) clearTile(pen, place);
+                if (place && names[i] === "ShinyFeathers") clearShade(pen, place, SHINY_FEATHERS_GROUND);
+                if (place && names[i] === "ShinyBar")
+                    SHINY_BAR.widths.forEach((width, row) => pen.clearRect(place.x, SHINY_BAR.from + row, width, 1));
             });
         if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
         return { png: strip.toDataURL("image/png"), pictures };
