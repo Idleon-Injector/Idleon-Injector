@@ -201,6 +201,21 @@ Trade-off: the domain module still uses the existing account helpers and game AP
 
 Source: [Royal Guard domain](../src/ui/components/views/account/royalGuardDomain.js).
 
+## Make an actor's parts when they are asked for
+
+Decision: an actor's pictures and hit boxes are made by the game's own code, but only when the game reads them, and
+monsters of one color share a recolored frame. Both sit in the cheats' core: they change nothing a player sees and need
+nothing from a cheat.
+
+Why: the game makes 253 of each for every monster and recolors every frame of every monster again. That is a freeze on
+each map change and most of the memory an actor takes.
+
+Alternative: keep removed actors and use them again, which also has to reset everything the game left on them.
+
+Trade-off: both rely on how the game's engine reads those parts. They check that first and step aside when it changed.
+
+Source: [actor parts](../src/cheats/core/actorParts.js) and [shared tints](../src/cheats/core/sharedTints.js).
+
 ## Limit the drawing, not the game's rounds
 
 Decision: the 60 fps limit runs every round of the game's loop and leaves out only the last part, placing and drawing
@@ -213,6 +228,20 @@ Alternative: the game's own frame time (`framePeriod`), which skips whole rounds
 Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
 
 Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
+
+## Hand the game its quests in order, not a finished list
+
+Decision: the quest list is still sorted by the game. The injector only hands it the quests in the order that lets its
+sort finish at once. It sits in the cheats' core: it changes nothing a player sees and needs nothing from a cheat.
+
+Why: the sort freezes the game on every map change, but the list has to stay the game's own, also after an update that
+ranks quests differently. A wrong order from us only makes the game's sort slow again.
+
+Alternative: write the finished list ourselves, which is a little faster and wrong once the game's ranking changes.
+
+Trade-off: the ranking is written down a second time, only for speed.
+
+Source: [quest list](../src/cheats/core/questList.js).
 
 ## Decode game catalogs in focused helpers
 
@@ -540,6 +569,25 @@ Trade-off: the hour leaves out food time and the fishing toolkit's split, so it 
 not on an AFK target gets the stats only.
 
 Source: [Wardrobe compare](../src/cheats/helpers/wardrobe/compare.js).
+
+## Leave the game's own tables out of its save on the PC
+
+Decision: the game's save in the browser no longer holds its two fixed tables (`CustomLists`, `CustomMaps`), and when a
+write fails, the save before it is put back. This only happens in a run where the game was seen filling both tables
+itself; otherwise its save stays as it is, and the help report says so.
+
+Why: the game writes that save every 30 seconds. With the tables it is 5.1 million characters: a freeze of about 0.13
+seconds each time, and so close to a browser's limit (5.24 million) that a growing account stops fitting, which left no
+save at all. The tables are the same for everyone, and the game fills them before it reads its save. So it reads the
+smaller save without the injector too.
+
+Alternative: write the save less often, or pack it (then the game can't read it without the injector).
+
+Trade-off: a game update that keeps something of the player's in those tables would lose it; nothing in today's game
+does. The cloud save never held them, and the save copies and the save check read the running game, not this save.
+`cheatConfig.smallSave` turns it off.
+
+Source: [Small save](../src/cheats/core/smallSave.js).
 
 ## Show game pictures only from the running game
 

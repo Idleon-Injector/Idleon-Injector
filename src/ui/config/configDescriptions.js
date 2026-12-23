@@ -3,8 +3,13 @@
 export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
     "cheatConfig.freezeGuard": "Keeps the game going when one of its timers fails, instead of freezing for good",
+    "cheatConfig.fastQuestList": "Sorts the quest list without a freeze on map changes",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
+    "cheatConfig.smallSave":
+        "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
     "cheatConfig.fpsLimit": "Draws the game 60 times a second at most. Game speed stays the same",
+    "cheatConfig.fastActors": "Makes monsters and items faster and with less memory",
+    "cheatConfig.sharedTints": "Recolors monsters of the same color only once",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
     "cheatConfig.quickStart":
         "Loads songs and animation pictures when they're first used, for a faster start on less memory",
