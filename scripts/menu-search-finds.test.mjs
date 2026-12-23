@@ -204,6 +204,51 @@ test("a line the game names is its own row, not a picture slot that holds it fur
     assert.equal(findPart("w4.lab.chips", "Grounded Nanochip", line), owned);
 });
 
+// Review of #638: a crop's plot, on another tab, was lit while the Crop Depot's rows were still being made.
+test("a line that names its tab waits for that tab's rows, and never opens another tab that says the same", (t) => {
+    const row = (offsetParent, closest) => ({
+        textContent: "Carrot",
+        firstElementChild: null,
+        dataset: { search: "Carrot" },
+        offsetParent,
+        matches: (what) => what === ".account-row",
+        querySelector: () => null,
+        querySelectorAll() {
+            return [this];
+        },
+        closest,
+    });
+    const clicked = [];
+    const plots = { getAttribute: () => "tab-plots", dataset: { tab: "plots" } };
+    const plot = row({}, () => plot);
+    const depotRows = [];
+    const depot = { querySelectorAll: () => depotRows };
+    const pane = {
+        offsetParent: {},
+        querySelector: (what) => (what.includes('data-tab="depot"') ? depot : null),
+        querySelectorAll: () => [plot, ...depotRows],
+    };
+    globalThis.document = {
+        querySelector: () => pane,
+        createTreeWalker: () => ({ nextNode: () => null }),
+        getElementById: (id) => ({ click: () => clicked.push(id) }),
+    };
+    globalThis.NodeFilter = { SHOW_TEXT: 4 };
+    t.after(() => {
+        delete globalThis.document;
+        delete globalThis.NodeFilter;
+    });
+    const line = { bonus: "", tab: "depot" };
+    assert.equal(findPart("w6.farming", "Carrot", line), null, "the plot on the open tab isn't the crop's row");
+    plot.offsetParent = null;
+    plot.closest = () => plots;
+    assert.equal(findPart("w6.farming", "Carrot", line), null);
+    assert.deepEqual(clicked, [], "the plots' tab isn't opened for it");
+    const crop = row({}, () => crop);
+    depotRows.push(crop);
+    assert.equal(findPart("w6.farming", "Carrot", line), crop);
+});
+
 // Review of #632: these stand in the card of a slot or sushi, so lighting them on the page led nowhere.
 test("what stands only in a card is found as its tab, whose line says to press one", async () => {
     const { default: page } = await importRepo("src/ui/pages/world-7/sushi-station/sushi.js");

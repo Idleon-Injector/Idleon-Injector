@@ -74,8 +74,37 @@ for (const page of pages.filter(({ id, lines }) => lines && id !== "account.map"
                 .filter((line) => line[3] === pick)
                 .filter(([name]) => !leaves.has(words(name)) && !rows.some((row) => row.includes(words(name))));
             assert.deepEqual(missing, []);
+            // The search looks for a line that names its tab in that tab only (findPart).
+            const astray = lines.filter(([name, , tab, at]) => {
+                const pane =
+                    tab &&
+                    at === pick &&
+                    byClass(node, "account-page-pane").find((el) => el.getAttribute("data-tab") === tab);
+                return (
+                    pane &&
+                    !elements(pane).some((el) => {
+                        const isRow = /\b(account-row|item-slot|game-tile)\b/.test(el.className);
+                        const said = words(text(el));
+                        if (!isRow) return isLeaf(el) && said === words(name);
+                        return `${words(el.getAttribute("data-search") ?? "")} ${said}`.includes(words(name));
+                    })
+                );
+            });
+            assert.deepEqual(astray, [], "lines that stand on another tab than they say");
         }
     });
+
+test("a page that makes its closed tabs' rows late says which tab each of its lines stands on", async () => {
+    for (const id of ["w5.hole.caverns", "w5.hole.villagers", "w6.farming"]) {
+        const { lines, tabs } = pages.find((page) => page.id === id);
+        const ids = new Set(tabs.map((tab) => tab.id));
+        assert.deepEqual(
+            (await lines()).filter((line) => !ids.has(line[2])),
+            [],
+            id
+        );
+    }
+});
 
 test("the lines are read once, a page the game couldn't answer again, and stand in for the parts of the same name", async () => {
     let asked = 0;

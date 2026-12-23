@@ -49,9 +49,11 @@ const paneOf = (pageId) =>
 const textsIn = (box, text) =>
     [...box.querySelectorAll("*")].filter((el) => !el.firstElementChild && normalize(el.textContent) === text);
 
-/** The rows of `pane` that say a line's name, the one that also gives its bonus first; a row before a picture slot. */
-const rowsOfLine = (pane, name, { bonus, tab }) => {
-    const box = (tab && pane.querySelector(`.account-page-pane[data-tab="${tab}"]`)) || pane;
+/** Where to look for a line: its tab, if it names one, since another tab can say the same name. */
+const boxOf = (pane, tab) => (tab && pane.querySelector(`.account-page-pane[data-tab="${tab}"]`)) || pane;
+
+/** The rows of `box` that say a line's name, the one that also gives its bonus first; a row before a picture slot. */
+const rowsOfLine = (box, name, { bonus }) => {
     const rank = (row) =>
         (textsIn(row, name).length ? 4 : 0) +
         (rowText(row).includes(normalize(bonus)) ? 2 : 0) +
@@ -73,8 +75,10 @@ export const findPart = (pageId, part, line = null) => {
     // The player went somewhere else meanwhile.
     if (!pane?.offsetParent) return null;
     const text = normalize(part);
-    const [row] = line ? rowsOfLine(pane, text, line) : [];
-    const found = row ? [row] : textsIn(pane, text);
+    // Never outside the line's tab: its rows may come after the page shows (openTabFirst).
+    const box = boxOf(pane, line?.tab);
+    const [row] = line ? rowsOfLine(box, text, line) : [];
+    const found = row ? [row] : textsIn(box, text);
     const shown = found.find((el) => el.offsetParent);
     // A place on the Map is its card, which comes up as it is found.
     if (shown) return shown.closest(`${ROW}, button, .map-card`) ?? shown;

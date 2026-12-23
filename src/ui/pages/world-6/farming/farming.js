@@ -430,19 +430,19 @@ const lines = async () => {
     ]);
     const bonuses = toIndexedArray(rankBonuses ?? []);
     return [
-        ...CROP_NAMES.filter(Boolean).map((name) => [name]),
+        ...CROP_NAMES.filter(Boolean).map((name) => [name, "", "depot"]),
         ...linesOf(
             markets,
             (upgrade, i) =>
                 i < MARKETS.length * MARKET_SIZE &&
-                !UNLOCKS.has(farmName(upgrade[0])) && [farmName(upgrade[0]), bonusText(upgrade[1])]
+                !UNLOCKS.has(farmName(upgrade[0])) && [farmName(upgrade[0]), bonusText(upgrade[1]), "market"]
         ),
         ...linesOf(
             exotic,
-            (upgrade) => upgrade[0] !== "NAME_MAGNI" && [farmName(upgrade[0] ?? ""), bonusText(upgrade[1])]
+            (upgrade) => upgrade[0] !== "NAME_MAGNI" && [farmName(upgrade[0] ?? ""), bonusText(upgrade[1]), "exotic"]
         ),
-        ...linesOf(ranks, (_, i, name) => i < UPGRADE_COUNT && [normalCase(name), bonusText(bonuses[i])]),
-        ...linesOf(stickers, (_, i, name) => name !== "Nonexistent_Sticker" && [normalCase(name)]),
+        ...linesOf(ranks, (_, i, name) => i < UPGRADE_COUNT && [normalCase(name), bonusText(bonuses[i]), "plots"]),
+        ...linesOf(stickers, (_, i, name) => name !== "Nonexistent_Sticker" && [normalCase(name), "", "stickers"]),
     ];
 };
 
