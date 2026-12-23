@@ -304,15 +304,15 @@ test("Undo from History clears the Bubba and Jelly cached totals with neither pa
 // the totals may be off, and the row (or History, or Undo all) stays usable.
 const TOTALS = "Undone. Totals may be off. Refresh.";
 
-// The game refuses the first `failing` cache clean-ups (gga/delete); returns how many were asked for, and a restore.
+// The game refuses the first `failing` cache clean-ups; returns how many were asked for, and a restore.
 const failDeletes = (failing) => {
-    const realFetch = globalThis.fetch;
+    const { evaluate } = game.runtime;
     const deletes = { count: 0 };
-    globalThis.fetch = (url, options) =>
-        String(url).endsWith("/game/gga/delete") && ++deletes.count <= failing
-            ? Promise.resolve(new Response(JSON.stringify({ error: "game busy" }), { status: 500 }))
-            : realFetch(url, options);
-    return { deletes, restore: () => (globalThis.fetch = realFetch) };
+    game.runtime.evaluate = async (request) =>
+        /^deleteGamePath\(/.test(request.expression) && ++deletes.count <= failing
+            ? { result: { value: { error: "game busy" } } }
+            : evaluate.call(game.runtime, request);
+    return { deletes, restore: () => (game.runtime.evaluate = evaluate) };
 };
 
 const bubbaRow = async () => {

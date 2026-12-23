@@ -319,13 +319,14 @@ export const writeVerified = (
             const now = readBack && !error.changedSince ? await gga(path).catch(() => undefined) : undefined;
             if (now === undefined || !matchesVerifiedValue(value, now)) {
                 if (inLog && error.unsure) keepUnsure(logged, error);
+                else if (inLog) finishChange(logged, 0);
                 throw error;
             }
             // The game holds it. A write that surely didn't land isn't what put it there, so it isn't in the log.
             ok = true;
             inLog = inLog && error.unsure === true;
         }
-        if (inLog) await finishChange(logged, ok ? 1 : 0, ok ? [] : [0]);
+        if (inLog) finishChange(logged, ok ? 1 : 0);
         if (!ok) throw new Error(`Write mismatch at ${path}`);
         countSave(path);
         return value;
@@ -398,23 +399,23 @@ export const readCharacterInPlay = (expected) =>
 /**
  * Write many GGA paths and throw a consistent error for the first failed write.
  * Failed writes expose the original batch response on `error.results`.
- * The values that land go in the change log as one action, unless `log` is false (an undo's own writes).
+ * The values that land go in the change log as one action, unless `log` is false; an Undo's own writes (`undo`, see ggaMany) take theirs back.
  * `character`, the one the writes were planned for: when another one is in play by the time the game writes, nothing
  * is written and it rejects saying who is in play.
  * A lost answer is asked for again (sendWrite). When nobody knows, the error is `unsure`: the values stay in the
  * change log, and the page reads the game again.
  *
  * @param {Array<{ path: string, value: any }>} writes
- * @param {{ log?: boolean, character?: string }} [options]
+ * @param {{ log?: boolean, undo?: object, character?: string }} [options]
  * @returns {Promise<any>}
  */
-export const writeManyVerified = (writes, { log = true, character } = {}) => {
+export const writeManyVerified = (writes, { log = true, undo, character } = {}) => {
     if (!writes.length) return Promise.resolve({ ok: true, results: [] });
-    const change = log ? startChange(writes.map((entry) => entry.path)) : null;
-    return writeManyLogged(writes, change, character);
+    const change = undo || !log ? null : startChange(writes.map((entry) => entry.path));
+    return writeManyLogged(writes, change, { character, undo });
 };
 
-const writeManyLogged = async (writes, change, character) => {
+const writeManyLogged = async (writes, change, { character, undo }) => {
     const logged = change && (await change);
     logged?.entries.forEach((entry, i) => {
         // A `together` write is logged as one, so its Undo puts all of it back or none.
@@ -422,16 +423,14 @@ const writeManyLogged = async (writes, change, character) => {
         // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
         if (writes[i].runs) entry.runs = true;
     });
-    const result = await ggaMany(writes, { character, change: logged }).catch((error) => {
+    const result = await ggaMany(writes, { character, change: logged, undo }).catch((error) => {
         writes.forEach((entry) => countFail(entry.path));
         if (logged && error.unsure) keepUnsure(logged, error);
+        else if (logged) finishChange(logged, 0);
         throw error;
     });
     result.results.forEach((entry, i) => (entry.ok ? countSave : countFail)(writes[i].path));
-    if (logged) {
-        const mismatched = result.results.flatMap((entry, i) => (entry.error === "Write mismatch" ? [i] : []));
-        await finishChange(logged, result.results.filter((entry) => entry.ok).length, mismatched);
-    }
+    if (logged) finishChange(logged, result.results.filter((entry) => entry.ok).length);
     const failed = result.results.find((entry) => !entry.ok);
     if (!failed) return result;
 
