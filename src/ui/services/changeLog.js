@@ -285,12 +285,16 @@ export const startChange = (rawPaths) => {
                 return saved && saved.name === active ? [{ index, saved }] : [];
             });
             if (savedCopies.length) {
-                const lives = await readGgaMany(
-                    savedCopies.map(({ saved }) => (SAVED_TO_LIVE[saved.field] ?? saved.field) + saved.rest)
-                );
+                const lives = await readGgaMany([
+                    ...savedCopies.map(({ saved }) => (SAVED_TO_LIVE[saved.field] ?? saved.field) + saved.rest),
+                    "UserInfo[0]",
+                ]);
+                const still = lives.pop()?.value === active;
                 savedCopies.forEach(({ index }, i) => {
+                    // Another character came into play in between: these are that one's, and the old value is unknown.
+                    if (!still) reads[index] = { ok: false };
                     // Only the saved copy has some fields: those keep their own.
-                    if (lives[i]?.ok && lives[i].value !== undefined) reads[index] = lives[i];
+                    else if (lives[i]?.ok && lives[i].value !== undefined) reads[index] = lives[i];
                 });
             }
             const entries = [];
