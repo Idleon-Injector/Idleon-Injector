@@ -509,8 +509,7 @@ const TaskBoardTab = () => {
     /** Goes up as a world's things are shown. */
     const shows = van.state(0);
 
-    // Refresh takes back why a save failed. A refused Undo reads the page again too, and its reason stays.
-    const load = ({ fresh = false } = {}) =>
+    const load = () =>
         run(async () => {
             void loadArt("town", KEEPERS);
             const [
@@ -545,7 +544,6 @@ const TaskBoardTab = () => {
             await loadPictures(partsOf(data));
             void press.again();
             read.val = data;
-            if (fresh) for (const failure of failures.values()) failure.val = "";
             show();
         });
 
@@ -721,13 +719,18 @@ const TaskBoardTab = () => {
     });
 
     load();
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        for (const failure of failures.values()) failure.val = "";
+        return load();
+    };
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container press-page task-board-page",
         title: "Task Board",
         description: "Each world's tasks, achievements and merit shop.",
         actions: RefreshButton({
-            onRefresh: () => load({ fresh: true }),
+            onRefresh: refresh,
             disabled: () => loading.val || bulk.status.val === "loading",
         }),
         toolbar: worldPicker,

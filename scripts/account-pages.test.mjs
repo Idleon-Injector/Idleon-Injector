@@ -1692,6 +1692,38 @@ test("upgrade vault: a level at its max is quiet, one that can go up isn't; a fa
     await until(() => note(second) === "7 / 20", "the next try to clear it");
 });
 
+// A change undone elsewhere (History, Undo all): the open page reads the game again by itself.
+const readAgain = async () => {
+    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+    reloadPlace.val = { view: "", page: "" };
+};
+
+test("upgrade vault: after a Refresh, an undo elsewhere leaves why a level wasn't saved and the typed number", async () => {
+    gga.UpgVault[0] = 10;
+    gga.UpgVault[1] = 5;
+    const root = await openVault();
+    const [first, second] = tiles(root);
+    gga.UpgVault[0] = 9;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => note(first) === "9 / 10", "the Refresh");
+    const row = await openTile(root, second);
+    const restore = refuseWrites(gga.UpgVault, 1);
+    try {
+        await saveRow(row, 6);
+        const why = words(row);
+        gga.UpgVault[0] = 10;
+        await readAgain();
+        await until(() => note(first) === "10 / 10", "the page to read the game again");
+        assert.deepEqual([note(second), words(row), String(field(row).value)], ["Not saved", why, "6"]);
+        gga.UpgVault[0] = 9;
+        await button(root, "Refresh").listeners.click({});
+        await until(() => note(first) === "9 / 10", "the next Refresh");
+        assert.equal(note(second), "5 / 20", "the player's own Refresh takes it back");
+    } finally {
+        restore();
+    }
+});
+
 test("bubba: an upgrade's level saves and clears the game's cached level total after it", async () => {
     const root = await openPage("src/ui/pages/account/clickers/3-bubba.js");
     const row = byClass(root, "value-row")[0];
@@ -1769,6 +1801,27 @@ test("achievements: each stands once, in the game's order; a world without any s
     pickWorld(root, 6);
     await until(() => names().length === 0, "World 7");
     assert.match(text(root), /World 7 has no achievements yet/);
+});
+
+test("achievements: after a Refresh, an undo elsewhere leaves why one wasn't saved", async () => {
+    Object.assign(gga.AchieveReg, { 2: 0, 3: 0 });
+    const root = await openAchievements();
+    const [, , tile, other] = tiles(root);
+    gga.AchieveReg[3] = -1;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => note(other) === "Done", "the Refresh");
+    const row = await openTile(root, tile);
+    const restore = refuseWrites(gga.AchieveReg, 2);
+    try {
+        await button(row, "Mark as done").listeners.click({ preventDefault() {} });
+        await until(() => note(tile) === "Not saved", "the save to fail");
+        gga.AchieveReg[3] = 0;
+        await readAgain();
+        await until(() => note(other) !== "Done", "the page to read the game again");
+        assert.equal(note(tile), "Not saved");
+    } finally {
+        restore();
+    }
 });
 
 test("achievements: one done at once has a button: it completes it, then takes that back, also after a Refresh", async () => {
