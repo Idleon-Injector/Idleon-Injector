@@ -695,10 +695,6 @@
 .viewport .press-page[data-press-sheet] .press-values--all .tabbed-list__tools-label {
     padding-right: 28px;
 }
-/* A row of pictures over the list ends where the list does, clear of the right side. */
-.viewport .press-page:not([data-press-sheet]) .account-page-toolbar {
-    margin-right: calc(var(--press-side, 0px) + var(--press-gap, 0px));
-}
 /* The title, the rows and the tabs would take half of such a window: the page scrolls as one, so the grid gets all of it
    (as every page does in a short window, _world-tabs.css, where the list's own flex would leave it no height). */
 .viewport .press-page[data-press-sheet] {
