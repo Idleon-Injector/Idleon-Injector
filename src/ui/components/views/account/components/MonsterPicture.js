@@ -45,7 +45,7 @@ const trimmedSize = (image) => {
     const copy = document.createElement("canvas");
     copy.width = image.naturalWidth;
     copy.height = image.naturalHeight;
-    const pen = copy.getContext("2d");
+    const pen = copy.getContext("2d", { willReadFrequently: true });
     pen.drawImage(image, 0, 0);
     const pixels = pen.getImageData(0, 0, copy.width, copy.height).data;
     let left = copy.width;
