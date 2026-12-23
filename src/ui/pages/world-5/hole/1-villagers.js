@@ -34,6 +34,7 @@ import { ActionButton } from "../../../components/views/account/components/Actio
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { openTabFirst } from "../../../components/views/account/openTabFirst.js";
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
     bonusText,
@@ -213,6 +214,8 @@ const VillagersTab = () => {
     const lists = new Map(
         TABS.filter((tab) => tab.rows).map(({ id }) => [id, NumberList({ pictures: pictures.get(id) })])
     );
+    const showIn = openTabFirst(openTab);
+    const shows = new Map([...lists].map(([id, list]) => [id, showIn(id, list.show)]));
     const readPending = () => loading.val || pending.val || Boolean(error.val);
 
     // The Engineer's schematics: a switch each.
@@ -241,6 +244,9 @@ const VillagersTab = () => {
     const showSchematics = async (data) => {
         const next = schematicsOf(data);
         await pictures.get("engineer").load(next.map(schematicPicture));
+        showSchematicRows({ next, data });
+    };
+    const showSchematicRows = showIn("engineer", ({ next, data }) => {
         reconcileSchematics(next.map((schematic) => `${schematic.index}:${schematic.name}`).join("|"), () =>
             next.map((schematic) => {
                 const row = SchematicRow(schematic);
@@ -250,7 +256,7 @@ const VillagersTab = () => {
         );
         next.forEach((schematic) => (getUnlocked(schematic.index).val = toNum(data.holes[13]?.[schematic.index], 0)));
         schematics.val = next;
-    };
+    });
 
     const load = () =>
         run(async () => {
@@ -259,7 +265,7 @@ const VillagersTab = () => {
                 ...TABS.filter((tab) => tab.rows).map(async (tab) => {
                     const rows = tab.rows(data);
                     await pictures.get(tab.id).load(rows.map((row) => row.picture));
-                    lists.get(tab.id).show(rows);
+                    shows.get(tab.id)(rows);
                 }),
                 showSchematics(data),
             ]);

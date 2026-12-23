@@ -10,6 +10,11 @@
     max-width: 1270px;
 }
 
+/* The Crop Depot's seeds are lists of their own, parted as the parts of one list are (_account-pages.css). */
+.crop-depot > div + div {
+    margin-top: 10px;
+}
+
 /* ---- The field ---- */
 .field {
     /* A plant's height, its line over it and its rank under it. */
