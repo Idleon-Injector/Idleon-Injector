@@ -86,6 +86,13 @@ const capesOf = (defs) =>
         }))
         .sort((a, b) => itemNumber(a.itemId) - itemNumber(b.itemId));
 
+// Only the capes, and what decides about them: the game's whole item table is most of a megabyte.
+// Capes count from 0.
+const readCapes = async () => {
+    const keys = ["EquipmentCape0", ...itemKeys("EquipmentCape")];
+    return capesOf(await readGgaEntries(ITEM_DEFS_PATH, keys, ["displayName", "typeGen", "lvReqToCraft"]));
+};
+
 const CapeVineTab = () => {
     // Changes run one at a time, each from the vine the game holds when its turn comes. A reload waits for them.
     const inTurn = oneAtATime();
@@ -168,16 +175,13 @@ const CapeVineTab = () => {
 
     const load = async () =>
         run(async () => {
-            const defs = await gga(ITEM_DEFS_PATH);
-            if (!defs || typeof defs !== "object") throw new Error("Couldn't read the capes. Refresh.");
-            const eligible = capesOf(defs);
-
-            const [vine, milestones, owned] = await Promise.all([
+            const [eligible, vine, milestones, owned] = await Promise.all([
+                readCapes(),
                 readVine(),
                 readMilestones(),
                 readComputed("stuff2", "GoldCapeVinesOwned", [0, 0]),
-                pictures.load(eligible.map((cape) => cape.itemId)),
             ]);
+            await pictures.load(eligible.map((cape) => cape.itemId));
             if (!Number.isInteger(owned) || owned < 1 + milestones)
                 throw new Error(`Unexpected Golden Vines count: ${owned}`);
 
@@ -261,14 +265,7 @@ const CapeVineTab = () => {
 };
 
 // Its lines, for the menu's search.
-const lines = async () => {
-    const defs = await readGgaEntries(ITEM_DEFS_PATH, itemKeys("EquipmentCape"), [
-        "displayName",
-        "typeGen",
-        "lvReqToCraft",
-    ]);
-    return capesOf(defs).map(({ name }) => [name]);
-};
+const lines = async () => (await readCapes()).map(({ name }) => [name]);
 
 export default definePage({
     id: "w4.capevine",

@@ -42,6 +42,12 @@ const buildNametagCatalog = (rawItemDefs) =>
         .filter(Boolean)
         .sort((a, b) => a.nametagNumber - b.nametagNumber);
 
+// Only the nametags' names: the game's whole item table is most of a megabyte.
+const readNametags = async () => {
+    const keys = [...itemKeys("EquipmentNametag"), "EquipmentNametag6b"];
+    return buildNametagCatalog(await readGgaEntries(ITEM_DEFS_PATH, keys, ["displayName", "desc_line1"]));
+};
+
 const NametagRow = ({ row, amountState, pictures }) =>
     SimpleNumberRow({
         entry: {
@@ -77,11 +83,12 @@ const NametagTab = () => {
 
     const load = async () =>
         run(async () => {
-            catalogCache = buildNametagCatalog(await gga(ITEM_DEFS_PATH));
+            const [catalog, rawCounts] = await Promise.all([readNametags(), gga(NAMETAG_COUNTS_PATH)]);
+            catalogCache = catalog;
             await pictures.load(catalogCache.map((row) => row.itemId));
             catalogState.val = catalogCache;
 
-            const counts = toIndexedArray((await gga(NAMETAG_COUNTS_PATH)) ?? []);
+            const counts = toIndexedArray(rawCounts ?? []);
             for (const row of catalogCache) {
                 getOrCreateState(amountStates, row.nametagNumber).val = toInt(counts[row.nametagNumber], { min: 0 });
             }
@@ -112,12 +119,7 @@ const NametagTab = () => {
 };
 
 // Its lines, for the menu's search.
-const lines = async () => {
-    const keys = [...itemKeys("EquipmentNametag"), "EquipmentNametag6b"];
-    return buildNametagCatalog(await readGgaEntries(ITEM_DEFS_PATH, keys, ["displayName", "desc_line1"])).map(
-        ({ name }) => [name]
-    );
-};
+const lines = async () => (await readNametags()).map(({ name }) => [name]);
 
 export default definePage({
     id: "w7.gallery.nametag",

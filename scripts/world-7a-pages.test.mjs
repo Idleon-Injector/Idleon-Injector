@@ -178,6 +178,30 @@ test("Nametag 6 (the game's EquipmentNametag6b) has its row", async () => {
     assert.equal(input(row).attributes.value, "3");
 });
 
+// Every item the game has is most of a megabyte: a page asks for its own.
+const readsWholeItemTable = async (task) => {
+    const realFetch = globalThis.fetch;
+    const bodies = [];
+    globalThis.fetch = (url, options) => (bodies.push(String(options?.body ?? "")), realFetch(url, options));
+    try {
+        await task();
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.ok(
+        bodies.some((body) => body.includes("ItemDefinitionsGET.h")),
+        "the page reads its items"
+    );
+    return bodies.some((body) => /"path":"gga\.ItemDefinitionsGET\.h"/.test(body));
+};
+
+for (const page of ["1-trophy.js", "2-nametag.js"])
+    test(`Gallery reads only its own items (${page})`, async () => {
+        const open = () =>
+            openPage(`src/ui/pages/world-7/gallery/${page}`, (root) => byClass(root, "account-row").length);
+        assert.equal(await readsWholeItemTable(open), false);
+    });
+
 test("Legend Talents Refresh picks up a raised max level", async (t) => {
     const thingies = fixture.computed._customBlock_Thingies;
     const maxLevel = thingies.LegendTalent_MaxLV;
