@@ -368,7 +368,9 @@ async function collect({ base: baseRef, out, shots }) {
                 }
             };
             await Promise.all(Array.from({ length: BROWSERS }, browse));
-            layouts.push(missingShots(names).map((name) => `${name}: not measured, other window widths have it`));
+            // The small window (800) is measured on some pages only (FOLDING, shoot.mjs).
+            const full = names.filter((name) => !name.startsWith("800/"));
+            layouts.push(missingShots(full).map((name) => `${name}: not measured, other window widths have it`));
             data.layout = layouts.includes(null) ? null : layouts.flat().slice(0, LIMITS.layout);
         }
         fs.mkdirSync(out, { recursive: true });

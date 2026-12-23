@@ -36,10 +36,37 @@ const require = createRequire(import.meta.url);
 const CDP = require("chrome-remote-interface");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
-/** Desktop, a small window beside the sidebar, and the in-game overlay's width. */
+/**
+ * The pages whose rows, tables or columns fold in a small window beside the sidebar. A --measure run takes its width on
+ * these (and on those it takes pictures of) only: on every page it takes half as long again.
+ */
+const FOLDING = [
+    "settings",
+    "raw-settings",
+    "value-search",
+    "account.bubba",
+    "automation.overview",
+    "automation.construction",
+    "automation.sushi",
+    "w1.pets",
+    "w2.sigils",
+    "w3.construction.buildings",
+    "w3.refinery",
+    "w3.traps",
+    "w4.cooking.meals",
+    "w4.cooking.tables",
+    "w5.gaming",
+    "w5.sailing",
+    "w6.farming",
+    "w6.sneaking",
+    "w7.sushistation",
+    "w7.spelunking.caves",
+    "classes.royalarmory",
+];
+/** Desktop, a small window, and the in-game overlay's width. */
 const WIDTHS = [
     { width: 1440, height: 900 },
-    { width: 800, height: 800 },
+    { width: 800, height: 800, only: FOLDING },
     { width: 400, height: 800 },
 ];
 const MAX_HEIGHT = 8000;
@@ -158,20 +185,26 @@ const PAGE_HELPERS = String.raw`(() => {
         }
         return found;
     };
-    // The tabs the crawl opened on this page.
+    // The tabs the crawl opened on this page, and their names.
     let opened = new Set();
+    let named = [];
     window.__shots = {
         // What the page still waits for, "" when it is all there: the page itself, or a loader in it.
         waits(page) {
             if (page && !pane().querySelector('.world-sub-pane.active[data-page="' + page + '"]')?.childElementCount) return "the page";
             return [...document.querySelectorAll(".loader-box")].some(visible) ? "a loader" : "";
         },
-        enter() { opened = new Set(); },
+        enter() { opened = new Set(); named = []; },
+        // Whether the page's pick of its parts (Hole's caverns, in place of tabs) stands on this one.
+        picked(name) {
+            const on = [...pane().querySelectorAll("button[aria-expanded]")].some((b) => visible(b) && b.textContent.trim().startsWith(name));
+            if (on) named.push(name);
+            return on;
+        },
         // The page's tabs the crawl didn't open: a tab row the page holds (shown or not), and what definePage names.
         missed(declared) {
             const place = pane().querySelector(".world-sub-pane.active") || pane();
             const label = (b) => b.textContent.trim();
-            const named = [...opened].map(label);
             return [...new Set([
                 ...[...place.querySelectorAll(".account-sub-tab-btn")].filter((b) => !opened.has(b)).map(label),
                 ...declared.filter((name) => !named.some((n) => n.includes(name))),
@@ -185,6 +218,7 @@ const PAGE_HELPERS = String.raw`(() => {
             const nav = navs().find((n) => navKey(n) === key);
             const tab = nav.querySelectorAll(".account-sub-tab-btn")[index];
             opened.add(tab);
+            named.push(tab.textContent.trim());
             tab.click();
         },
         overflow() {
@@ -390,7 +424,7 @@ async function main() {
             await rm(join(args.out, own), { recursive: true, force: true });
         const [part, parts] = args.part.split("/").map(Number);
         let turn = 0;
-        for (const { width, height } of widths) {
+        for (const { width, height, only } of widths) {
             const metrics = (h) =>
                 Emulation.setDeviceMetricsOverride({ width, height: h, deviceScaleFactor: 1, mobile: false });
             await metrics(height);
@@ -411,7 +445,7 @@ async function main() {
                     name: w.folder,
                     open: { world: w.id },
                     pages: w.systems.flatMap((s) =>
-                        s.pages.map((p) => ({ id: p.id, tabs: (p.tabs ?? []).map((t) => t.label), path: s.pages.length > 1 ? [s.name, p.tab || p.system] : [s.name] }))
+                        s.pages.map((p) => ({ id: p.id, tabs: p.tabs ?? [], path: s.pages.length > 1 ? [s.name, p.tab || p.system] : [s.name] }))
                     ),
                 })))`
             );
@@ -425,11 +459,22 @@ async function main() {
                     w.pages.filter((p) => picked.has(p.id)).map((p) => [w.name, ...p.path.map(slug)].join("/"))
                 );
             }
-            const areas = [...VIEW_AREAS, ...worlds]
+            let areas = [...VIEW_AREAS, ...worlds]
                 .filter((area) => !args.only || area.name.includes(args.only))
                 .map((area) => (picked ? { ...area, pages: (area.pages ?? []).filter((p) => picked.has(p.id)) } : area))
                 .filter((area) => !picked || area.pages.length);
             if (!areas.length) throw new Error(`--only: no area's name contains ${args.only}.`);
+            if (args.measure && only && !picked) {
+                const all = [...only, ...pictured.filter(Boolean)];
+                const known = new Set(areas.flatMap((area) => [area.name, ...(area.pages ?? []).map((p) => p.id)]));
+                const gone = only.filter((id) => !known.has(id));
+                if (gone.length && !args.only) throw new Error(`FOLDING: no page is ${gone.join(", ")}.`);
+                areas = areas
+                    .map((area) =>
+                        area.pages ? { ...area, pages: area.pages.filter((p) => all.includes(p.id)) } : area
+                    )
+                    .filter((area) => (area.pages ? area.pages.length : all.includes(area.name)));
+            }
             if (picked) {
                 const kept = new Set(areas.flatMap((area) => (area.pages ?? []).map((p) => p.id)));
                 const dropped = [...picked].filter((id) => !kept.has(id));
@@ -503,7 +548,20 @@ async function main() {
                     await evaluate("__shots.enter()");
                     await settle();
                     await crawl([area.name, ...(page ? page.path.map(slug) : [])], []);
-                    const missed = await evaluate(`__shots.missed(${JSON.stringify(page?.tabs ?? [])})`);
+                    const tabs = page?.tabs ?? [];
+                    const missing = () => evaluate(`__shots.missed(${JSON.stringify(tabs.map(({ label }) => label))})`);
+                    const isPicked = (name) => evaluate(`__shots.picked(${JSON.stringify(name)})`);
+                    // Parts behind a pick instead of tabs: each is opened as the search opens it.
+                    for (const label of await missing()) {
+                        const tab = tabs.find((t) => t.label === label);
+                        if (!tab || (await isPicked(label))) continue;
+                        await evaluate(
+                            `import("/state/store.js").then((m) => m.default.openMenu(${JSON.stringify({ ...open, tab: tab.id })}))`
+                        );
+                        await settle();
+                        if (await isPicked(label)) await shoot([area.name, ...page.path.map(slug), slug(label)]);
+                    }
+                    const missed = await missing();
                     if (missed.length) shots.at(-1).errors.push(`tabs not measured: ${missed.join(", ")}`);
                 }
             }
