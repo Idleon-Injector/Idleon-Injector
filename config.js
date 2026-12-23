@@ -6,9 +6,12 @@ exports.startupCheats = [];
 
 exports.cheatConfig = {
     unban: true, // Prevents accounts from being banned. May not work due to multiple ban methods
+    freezeGuard: true, // Keeps the game going when one of its timers fails, instead of freezing for good
     ingameUI: true, // Enables the in-game UI overlay
     smallSave: true, // Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game
+    fpsLimit: false, // Draws the game 60 times a second at most. Game speed stays the same
     steamachieve: true, // Allows unlocking Steam achievements
+    fewerDrops: true, // Draws only some of the items on a crowded floor. All of them stay there
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
     automation: {
         pets: [{ id: "daily", on: true }], // Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.
@@ -1033,6 +1036,7 @@ exports.injectorConfig = {
     enableUI: true, // Enable/disable the webui
     webPort: 8080, // Port for the webui
     webUiOnNetwork: false, // Let phones and other devices on your network open the webui. Anyone on that network can then control the injector and your PC.
+    crashRescue: true, // Loads the game again when it crashes or its picture stops for good, twice in a row at most
     onLinuxTimeout: 60000, // Timeout in milliseconds for Linux-specific operations
     target: "web", // Injection target platform (steam or web)
     webUrl: "https://www.legendsofidleon.com/ytGl5oc/", // Idleon web URL when using browser injection

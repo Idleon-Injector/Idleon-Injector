@@ -71,7 +71,7 @@ export function shopsStatus() {
 }
 
 function shopItems() {
-    const owned = gga.ChestOrder.slice(0, gga.ChestSlotsOwned);
+    const chest = readChest();
 
     return cheatConfig.automation.shops.flatMap(({ id, on, stopAt }) => {
         if (!on) return [];
@@ -83,11 +83,8 @@ function shopItems() {
 
         const price = events(12)._customBlock_RunCodeOfTypeXforThingY("BuyPrice", item);
         // Stop-at counts what the chest already holds.
-        const held = owned.reduce(
-            (sum, name, index) => (name === item ? sum + Number(gga.ChestQuantity[index]) : sum),
-            0
-        );
-        let amount = Math.min(stock, (stopAt ?? Infinity) - held, chestRoom(item));
+        const held = chest.held.get(item)?.total ?? 0;
+        let amount = Math.min(stock, (stopAt ?? Infinity) - held, chestRoom(item, chest));
         if (price > 0) amount = Math.min(amount, Math.floor(gga.MoneyBANK / price));
         // Whole items only: a stop-at typed into config.custom.js can carry a fraction.
         amount = Math.floor(amount);
@@ -110,18 +107,29 @@ function shopItems() {
 
 const stackable = (item) => itemDefs[item].h.typeGen[0] !== "a";
 
+/** The chest in one walk: its blank slots, and of each item the total and the amount in its first stack. */
+function readChest() {
+    const held = new Map();
+    let blanks = 0;
+    gga.ChestOrder.slice(0, gga.ChestSlotsOwned).forEach((name, index) => {
+        if (name === "Blank") blanks++;
+        const amount = Number(gga.ChestQuantity[index]);
+        const seen = held.get(name);
+        if (seen) seen.total += amount;
+        else held.set(name, { total: amount, first: amount });
+    });
+    return { blanks, held };
+}
+
 /**
  * How many of an item the storage chest can take now. GiveItem silently drops whatever does not fit, so buys stay
  * within this. A stack merges into the first matching stack (up to 2e9 unless storagecap lifts it) or takes one blank
  * slot; equipment, bags and stamps hold one per slot.
  */
-export function chestRoom(item) {
-    const owned = gga.ChestOrder.slice(0, gga.ChestSlotsOwned);
-    const blanks = owned.filter((name) => name === "Blank").length;
+export function chestRoom(item, { blanks, held } = readChest()) {
     if (!stackable(item)) return blanks;
-    const index = owned.indexOf(item);
-    if (index < 0) return blanks ? Infinity : 0;
-    return cheatState.wide.storagecap ? Infinity : 2e9 - gga.ChestQuantity[index];
+    if (!held.has(item)) return blanks ? Infinity : 0;
+    return cheatState.wide.storagecap ? Infinity : 2e9 - held.get(item).first;
 }
 
 /** Hand items to the chest, the way the refinery and printer do; "nocap" would merge equipment, so it gets the capped flag. */

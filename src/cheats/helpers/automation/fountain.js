@@ -233,7 +233,7 @@ export const fountain = masterclass({
     cost,
     currency: (id) => Number(row(id)[3]),
     owned: (coin) => held(30 + coin),
-    open,
+    open: () => open,
     buy,
     bonus,
     paused,
