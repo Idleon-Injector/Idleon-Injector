@@ -1745,6 +1745,25 @@ test("achievements: one that takes more has its number up to what it needs, whic
     await until(() => gga.AchieveReg[6] === -1 && note(tile) === "Done", "the undo");
 });
 
+test("achievements: one that has all it needs but isn't marked done yet can be, once or many", async () => {
+    gga.AchieveReg[2] = 1;
+    gga.AchieveReg[6] = 50;
+    const root = await openAchievements();
+    for (const [i, said] of [
+        [2, "Not done"],
+        [6, "50 / 50"],
+    ]) {
+        const tile = tiles(root)[i];
+        assert.equal(note(tile), said);
+        const row = await openTile(root, tile);
+        await press(button(row, "Mark as done"));
+        await until(() => gga.AchieveReg[i] === -1 && note(tile) === "Done", `${i} to be done`);
+        await byClass(row, "save-state__undo")[0].listeners.click({});
+        await until(() => gga.AchieveReg[i] === (i === 2 ? 1 : 50) && note(tile) === said, "the undo");
+        await button(root, "Refresh").listeners.click({});
+    }
+});
+
 test("achievements: Complete all completes the world's unfinished ones and leaves the done ones", async () => {
     const root = await openAchievements();
     for (let i = 0; i < 20; i++) gga.AchieveReg[i] = i % 2 ? -1 : 3;
@@ -1790,4 +1809,8 @@ test("merit shop: a merit says what it gives now; rows the game doesn't sell yet
     assert.ok(!/[{}]|\d/.test(names()[0]), "none bought: no number");
     assert.match(names()[1], /^\+6% .* for all characters$/);
     assert.equal(text(byClass(pane, "account-row__note")[0]), "So handy!");
+    // The menu's search finds it by its second sentence too.
+    const { default: page } = await importRepo(TASK_BOARD);
+    const merits = (await page.lines()).filter(([, , tab]) => tab === "merit-shop");
+    assert.ok(merits.some(([name]) => /So handy!$/.test(name)));
 });
