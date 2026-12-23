@@ -1,6 +1,6 @@
 // Account › Ballot & Meritocracy on the fake game (#5): both lists' bonuses as pictures under two headings, each with its
 // short name and what it gives; the week's one is named beside its heading. A pressed bonus shows on the right with its
-// own switch; with none pressed wide votebonus's switch ("Count every week") and Enable all and Disable all stand there.
+// own switch; with none pressed wide votebonus's switch ("Weekly bonuses") and Enable all and Disable all stand there.
 // The bonus switches save cheatConfig.wide.votebonus, a list of { id, on }. Its default, { id: "all", on: true }, shows
 // every switch on; switching a bonus on switches wide votebonus on, now and at start. The cheat has no row in the page's
 // Cheats panel: its switch is the page's.
@@ -70,7 +70,7 @@ test("nothing picked yet shows every switch on; while the cheat is off only the 
     assert.equal(Boolean(checkbox(main()).attributes.checked), false);
     assert.deepEqual(counting(), ["All stats", SHINY]);
     assert.match(noteOf(tile(GP)), /Doesn't count/, "in words too, for a screen reader");
-    assert.match(await note(GP), /^Waits: Count every week is off/);
+    assert.equal(await note(GP), "Weekly bonuses are off: nothing here counts.");
     assert.match(await note(SHINY), /^This week's bonus/);
     assert.deepEqual(byClass(page, "votes-now").map(shown), ["This week All stats", "This week Shiny Critters"]);
 });
@@ -80,13 +80,32 @@ test("the main switch turns wide votebonus on and off, now and at start", async 
     assert.deepEqual(commands.at(-1), ["wide votebonus", true]);
     assert.equal(fake.cheats["wide votebonus"], true, "on now");
     assert.ok(fake.startup.includes("wide votebonus"), "and at start");
-    assert.equal(mainLine(), "Every bonus that is on counts.");
+    assert.equal(mainLine(), "Every bonus that is on counts every week.");
     assert.equal(counting().length, ALL);
     assert.equal(await note(GP), "");
     await kit.flip(main(), false);
     assert.deepEqual(commands.at(-1), ["wide votebonus", false]);
     assert.ok(!fake.startup.includes("wide votebonus"), "and at start");
     assert.match(mainLine(), /^Off/);
+});
+
+test("while the cheat is off a pressed bonus offers to turn it on; a refusal is said there", async () => {
+    const row = await press(GP);
+    const turnOn = kit.button(row, "Turn on");
+    assert.match(row.parentNode.attributes.class, /is-paused/);
+    assert.equal(kit.button(await press(SHINY), "Turn on").attributes.hidden, true, "the week's own counts anyway");
+    fake.refuseToggle = true;
+    await turnOn.listeners.click({ preventDefault() {} });
+    await kit.idle();
+    assert.match(await note(GP), /The game didn't run wide votebonus/);
+    await turnOn.listeners.click({ preventDefault() {} });
+    await kit.idle();
+    assert.equal(fake.cheats["wide votebonus"], true, "on now");
+    assert.ok(fake.startup.includes("wide votebonus"), "and at start");
+    assert.deepEqual([await note(GP), turnOn.attributes.hidden], ["", true]);
+    assert.doesNotMatch(row.parentNode.attributes.class, /is-paused/);
+    assert.equal(counting().length, ALL);
+    await kit.flip(main(), false);
 });
 
 test("a main switch the game refuses goes back and says why at its row; the next try works", async () => {
@@ -175,7 +194,7 @@ test("the main switch's read-back waits its turn behind a bonus save asked for a
     await kit.idle();
     await kit.idle();
     assert.equal(await isOn(SHINY), false);
-    assert.equal(mainLine(), "Every bonus that is on counts.");
+    assert.equal(mainLine(), "Every bonus that is on counts every week.");
     assert.ok(!sent().some(({ id, on }) => id === "meritocracy4" && on));
 });
 

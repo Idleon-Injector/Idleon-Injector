@@ -1,6 +1,6 @@
 /**
  * Account › Ballot & Meritocracy (#5): both lists' bonuses as the game's own pictures, in colour while they count. The
- * game gives one of each list a week; `wide votebonus` ("Count every week") gives every switched-on one too. A pressed
+ * game gives one of each list a week; `wide votebonus` ("Weekly bonuses") gives every switched-on one too. A pressed
  * bonus shows on the right (PressPage.js): the game's sentence and its own switch. With none pressed the same place has
  * the cheat's switch, and Enable all and Disable all for every bonus or the ones the top bar's search shows.
  *
@@ -16,6 +16,7 @@ import { fetchCheatStates, readComputed } from "../../../services/api.js";
 import { art, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { joinClasses, useWriteStatus } from "../../../components/views/account/accountShared.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import {
     bigBox,
@@ -36,6 +37,7 @@ import {
     createAutomationPicks,
     inTurn,
     showAutomation,
+    switchAutomation,
     useAutomationTab,
     usePicksBulk,
     useStillWaiting,
@@ -44,6 +46,8 @@ import {
 const { div, h2, img, span } = van.tags;
 
 const CHEAT = "wide votebonus";
+// The switch for all of them, and one bonus's own.
+const ALL = "Weekly bonuses";
 const COUNT = "Count every week";
 const LISTS = [
     { kind: "ballot", label: "Ballot" },
@@ -221,10 +225,10 @@ const BallotMeritocracyPage = () => {
             const [status, states] = await Promise.all([readComputed("votebonus", "status"), fetchCheatStates()]);
             showAutomation(main, {
                 cheat: CHEAT,
-                label: COUNT,
+                label: ALL,
                 on: Boolean(states?.data?.wide?.votebonus),
                 startup: true,
-                status: "Every bonus that is on counts.",
+                status: "Every bonus that is on counts every week.",
                 whenOff: "Only this week's bonuses count.",
             });
             if (!mainNode.firstChild)
@@ -234,7 +238,7 @@ const BallotMeritocracyPage = () => {
                         // Queued, so it reads after every save asked for before it (a bonus save already calls
                         // tab.afterSave in turn).
                         onSwitched: () => inTurn(tab.afterSave, tab.waiting.onLate),
-                        what: "for every bonus that is on",
+                        what: "cheat",
                     })
                 );
             if (!ids.val.length) {
@@ -266,27 +270,49 @@ const BallotMeritocracyPage = () => {
         const bonus = bonuses.get(id);
         const write = useWriteStatus();
         const late = useStillWaiting();
+        // While the cheat is off no bonus counts, whatever its own switch says: said here, with the way out beside it.
+        const paused = () => !main.val?.on && !bonus.week.val;
+        const turning = useWriteStatus();
+        const refused = van.state("");
+        const turnOn = ActionButton({
+            label: "Turn on",
+            status: turning.status,
+            buttonProps: { hidden: () => !paused() },
+            onClick: async (e) => {
+                e.preventDefault();
+                refused.val = "";
+                const { ok, error } = await turning.run(() =>
+                    switchAutomation(CHEAT, true, late.onLate).finally(() => inTurn(tab.afterSave))
+                );
+                if (!ok) refused.val = error.message;
+                // The button goes with what it was for: the keys stay on the line.
+                else if (document.activeElement === turnOn || document.activeElement === document.body)
+                    row.querySelector("input").focus({ preventScroll: true });
+            },
+        });
         const note = () => {
             if (late.notice.val) return late.notice.val;
             if (bonus.week.val) return "This week's bonus: it counts either way.";
-            return isOn(bonus) && !main.val?.on ? `Waits: ${COUNT} is off for all of them.` : "";
+            return paused() ? refused.val || `${ALL} are off: nothing here counts.` : "";
         };
+        const row = PressSwitch({
+            label: COUNT,
+            thing: bonus.name,
+            note,
+            action: turnOn,
+            checked: () => isOn(bonus),
+            failed: bonus.failed,
+            onFlip: (on) => write.run(() => picks.set(id, { on }, late.onLate)),
+        });
         const twin = [...bonuses.values()].find((other) => other !== bonus && other.text.val === bonus.text.val);
         return div(
-            { class: "press-lines" },
+            { class: () => joinClasses("press-lines", paused() && "is-paused") },
             PressHead({
                 art: img({ alt: "", src: () => pictureIn(bonus.picture, bigBox(press)) }),
                 name: bonus.name,
                 lines: [() => bonus.text.val, twin ? "The game lists this one twice." : null].filter(Boolean),
             }),
-            PressSwitch({
-                label: COUNT,
-                thing: bonus.name,
-                note,
-                checked: () => isOn(bonus),
-                failed: bonus.failed,
-                onFlip: (on) => write.run(() => picks.set(id, { on }, late.onLate)),
-            })
+            row
         );
     };
 

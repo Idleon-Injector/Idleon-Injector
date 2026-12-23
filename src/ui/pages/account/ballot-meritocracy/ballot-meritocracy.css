@@ -48,6 +48,17 @@
     align-self: center;
 }
 
+/* While all of them are off a pressed one's switch stands back, and can still be set for later. */
+.votes-page .is-paused .press-switch .state-switch {
+    opacity: 0.45;
+}
+.viewport .votes-page .press-switch .account-btn {
+    flex: none;
+    height: 36px;
+    padding: 0 16px;
+    background: var(--c-btn);
+}
+
 /* With nothing pressed: the switch for all of them where a pressed one has its own, then the two buttons. */
 .press-page:not([data-press-sheet]) .votes-page .press-stack {
     min-height: calc(var(--art-h) * 1px);
