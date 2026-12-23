@@ -273,6 +273,38 @@ test("cards: an undo the game refused still says why after the page read again",
     assert.equal(note(tiles(root)[0]), "77", "the value was saved: its picture shows what the game holds");
 });
 
+test("cards: after Set all and its undo an opened card shows what the game holds, and leaving it writes nothing", async () => {
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const cards = gga.Cards[0].h;
+    Object.assign(cards, { mob0: 3, mob1: 4 });
+    const root = await openCards();
+    const rows = [];
+    for (const tile of tiles(root).slice(0, 2)) rows.push(await openCard(root, tile));
+    const showsTheGame = async (when) => {
+        for (const [i, row] of rows.entries()) {
+            await until(() => field(row).value === String(cards[`mob${i}`]), `card ${i}'s field, ${when}`);
+            assert.equal(note(tiles(root)[i]), String(cards[`mob${i}`]));
+            const writes = cardWrites();
+            const stops = elements(row).filter((node) => ["button", "input"].includes(node.nodeName));
+            for (const [at, target] of stops.entries())
+                row.listeners.focusout({ target, currentTarget: row, relatedTarget: stops[at + 1] ?? null });
+            await new Promise((resolve) => setTimeout(resolve, 60));
+            assert.equal(cardWrites(), writes, `the keys wrote nothing, ${when}`);
+        }
+    };
+    const tool = byClass(root, "account-setall-row")[0];
+    const input = field(tool);
+    input.value = "50";
+    input.listeners.input({ target: input });
+    await press(button(tool, "Set all"));
+    await until(() => cards.mob0 === 50 && cards.mob1 === 50, "both cards");
+    await showsTheGame("after Set all");
+    await undoAction((await fetchChanges()).actions[0].id);
+    await until(() => cards.mob0 === 3 && cards.mob1 === 4, "the old amounts");
+    await showsTheGame("after its undo");
+});
+
 test("cards: Set all does nothing while the search shows no card", async () => {
     const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
     const root = await openCards();
