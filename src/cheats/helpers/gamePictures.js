@@ -7,7 +7,8 @@ import { gameContext, itemDefs } from "../core/globals.js";
 import { getMonsterStill } from "./petPictures.js";
 
 // The kinds of picture that are files, each a file name start in the game's assets/data. A name is the rest of the file
-// name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3, item
+// name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3, card-set 0
+// the card region Blunder Hills, CardSets[0][2], as the card screen shows each region, item
 // EquipmentHats38 the item's own icon, as the inventory shows it, talent 10 UISkillIcon10, royal 3 the Royal Armory's
 // resource RGres3). World 4's, each by the number its own screen draws it with (game 146, checked 2026-12-22): meal n
 // (Meals[0][n]), spice n (Meals[3][n]), egg by rarity (Breeding[0][slot], from 1), breeding upgrade n (Breeding[2][n + 1]:
@@ -32,6 +33,7 @@ import { getMonsterStill } from "./petPictures.js";
 const FILES = {
     card: "Cards",
     "card-frame": "CardsBorder",
+    "card-set": "CardSet",
     item: "",
     talent: "UISkillIcon",
     royal: "RGres",
