@@ -824,8 +824,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   between their words, never cut. A lower window gets smaller slots; a narrower one a line per character, with the open
   slot's line and the chips to pick right under it.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
-  beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds
-  as tabs with Undo, Open all and Lock all, and under them the row of characters. The game's dots are the places, yellow open and grey locked. The
+  beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
+  each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the
+  picture row lying flat, no taller than words: as tall as the characters' it took a tenth of the map. The game's dots are the places, yellow open and grey locked. The
   hand gets a ring and a name; a press opens the only card, beside its dot, with the place's one switch. Where the way
   there is locked too, the switch's room asks "Only this one" or "All up to here", and the dots it means get the ring.
   Locking says first what it clears in the Death Note. A window too small for the map slides it under the line.
