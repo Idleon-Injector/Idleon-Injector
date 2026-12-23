@@ -197,6 +197,14 @@ const after = (since, kind) => requests.slice(since).filter((entry) => entry.inc
 // The menu asks for its pictures by itself, on a timer of its own.
 const lastRequest = () => requests.filter((entry) => !entry.includes("/api/game/pictures")).at(-1);
 
+// Every page opened here reads again after an undo: until none of them asks for anything any more.
+const quiet = async () => {
+    for (let seen = -1; seen !== requests.length; ) {
+        seen = requests.length;
+        await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+};
+
 // Pick an outfit in a character's row; resolves once the row's save ends.
 async function pick(name, item) {
     const node = row(page, name);
@@ -1084,14 +1092,14 @@ test("an undo's stat failure belongs to the character it ran for, though another
     try {
         await undoAction(action.id);
         await until(() => held.length > 0, "the undo's stat update to wait");
+        await quiet();
         mainLive = gga.EquipmentOrder[0][15];
         gga.UserInfo[0] = "Lumi_Alt"; // she switches characters in the game, and picks attire for Alt
         const alt = row(root, "Lumi_Alt");
         const [altField] = pickerOf(alt);
         const waiting = held.length;
-        altField.listeners.change({
-            target: { value: next === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4" },
-        });
+        // One neither of them wears, so there is something to change.
+        altField.listeners.change({ target: { value: "EquipmentGown2" } });
         await until(() => held.length > waiting, "Alt's pick to read Alt in play and wait on its stat update");
         holdStats = null;
         held.splice(0).forEach((release) => release({ ok: false, message: "The game is busy" }));
@@ -1310,7 +1318,7 @@ test("Give everyone, its answer lost: it worked, or the page says that nobody kn
     await undoAction((await fetchChanges()).actions[0].id);
     assert.equal(attire(), before);
     await until(() => commands.slice(ran).includes("wide attirestats"), "the stats after the undo");
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await quiet();
 
     // The server never hears the game's: it says so, and the line stays through the page's own new read.
     before = attire();
@@ -1328,7 +1336,7 @@ test("Give everyone, its answer lost: it worked, or the page says that nobody kn
     await until(() => /No answer from the game\. It may have saved\./.test(trayLine(root)), "what happened");
     await until(() => shown(row(root, "Lumi_Third")) === shown(row(root, "Lumi_Main")), "the rows to show it");
     await until(() => after(ran, "/computed/read").length >= 3, "the page to read again");
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await quiet();
     assert.match(trayLine(root), /No answer from the game\. It may have saved\./);
     await undoAction((await fetchChanges()).actions[0].id);
     assert.equal(attire(), before);
