@@ -22,6 +22,7 @@ import { pins, isPinned, setPinned } from "../menu/pins.js";
 import { Icons } from "../assets/icons.js";
 import { CheatRow, PIN_FAILED } from "./SystemCheats.js";
 import { Said, useSaid } from "./inPlace.js";
+import { buildNodes } from "./views/account/accountShared.js";
 import { PickInPlace } from "./views/account/components/PickInPlace.js";
 
 const { aside, button, div, p, span } = van.tags;
@@ -149,14 +150,17 @@ const CheatList = ({
         names.forEach((name, i) => {
             let el = rows.get(name);
             if (!el) {
-                el = CheatRow(rowOf(name), {
-                    openId,
-                    config,
-                    pin,
-                    onPin: linger,
-                    art: cheatPicture(name),
-                    rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
-                });
+                // What the row follows ends with it.
+                [el] = buildNodes(() =>
+                    CheatRow(rowOf(name), {
+                        openId,
+                        config,
+                        pin,
+                        onPin: linger,
+                        art: cheatPicture(name),
+                        rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
+                    })
+                );
                 rows.set(name, el);
                 if (ready) arrive(el);
             }

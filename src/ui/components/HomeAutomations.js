@@ -12,6 +12,7 @@ import { AUTOMATIONS, aboutOf } from "../menu/automations.js";
 import { AutomationPicture } from "./PagePicture.js";
 import { Said, useSaid } from "./inPlace.js";
 import { ago } from "./views/copyShared.js";
+import { buildNodes } from "./views/account/accountShared.js";
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
 import {
     inTurn,
@@ -110,7 +111,8 @@ export const HomeAutomations = ({ load, settled }) => {
             if (known) known.entry.val = automation;
             else {
                 const entry = van.state(automation);
-                shown.set(automation.cheat, { entry, node: Entry(entry) });
+                const [node] = buildNodes(() => Entry(entry)); // what it follows ends with it
+                shown.set(automation.cheat, { entry, node });
             }
             const { node } = shown.get(automation.cheat);
             if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);

@@ -40,6 +40,47 @@ export const createIndexedStateGetter = (initial = 0) => {
     };
 };
 
+// Nodes a build returned: one that a later build returns again (a box every build keeps) stays the first one's, or it would
+// keep all the builds alive.
+const madeBefore = new WeakSet();
+
+/**
+ * Build nodes outside a binding (after a read, in a click) so that what they follow ends with them. VanJS keeps a derive
+ * made outside a binding for good, and each `class: () => ...` is one: every list built again would leave the old rows
+ * following the page's states for as long as the menu runs.
+ *
+ * @param {() => *} build returns the nodes; what it reads itself never builds them again
+ * @returns {Node[]}
+ */
+export const buildNodes = (build) => {
+    let nodes = null;
+    let own = [];
+    let failed = null;
+    // VanJS asks a derive's node only whether it's connected: this one is while any node first made here is.
+    const owner = {
+        nodeType: 1,
+        get isConnected() {
+            return own.some((node) => node.isConnected);
+        },
+    };
+    van.hydrate({ replaceWith() {} }, () => {
+        van.derive(() => {
+            if (nodes) return;
+            nodes = [];
+            try {
+                nodes = toNodes(build());
+                own = nodes.filter((node) => node?.nodeType && !madeBefore.has(node));
+                own.forEach((node) => madeBefore.add(node));
+            } catch (error) {
+                failed = { error }; // VanJS would only log it; the page says why its list didn't load
+            }
+        });
+        return owner;
+    });
+    if (failed) throw failed.error;
+    return nodes;
+};
+
 /** Rebuild a static row container only when the caller-provided signature changes. */
 export const createStaticRowReconciler = (container) => {
     let currentSignature = null;
