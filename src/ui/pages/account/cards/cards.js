@@ -281,13 +281,10 @@ const Regions = ({ press, regions, region, onPick }) => {
         }),
         div(
             { class: "press-line", hidden: () => !press.sheet.val },
-            span(() => `${counted(region.val)} in ${partName(regions, region.val)}`),
-            PressAll(press, "Change all")
+            PressAll(press, () => `Change all ${counted(region.val)}`)
         )
     );
 };
-/** A region's name in a sentence. */
-const partName = (regions, key) => regions.find((part) => part.key === key)?.name ?? "all regions";
 
 const CardsTab = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Cards" });

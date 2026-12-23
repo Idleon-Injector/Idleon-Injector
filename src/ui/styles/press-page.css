@@ -51,10 +51,7 @@
 }
 .press-line {
     display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 4px var(--row-pad) 12px;
-    color: var(--c-text-dim);
+    padding: 4px var(--row-pad) 0;
 }
 .press-line[hidden] {
     display: none;
