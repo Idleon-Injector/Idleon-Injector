@@ -33,6 +33,14 @@
 .wardrobe-page .press-tile__note {
     min-height: 1.125rem;
 }
+/* On narrow tiles the whole width, up to the ring: "Spelunking" and "Same as now" just fit. */
+.wardrobe-page [data-narrow-tiles] .press-tile__name {
+    max-width: 100%;
+}
+.wardrobe-page [data-narrow-tiles] .press-tile__note {
+    font-size: 0.75rem;
+    letter-spacing: -0.01em;
+}
 .wardrobe-page .press-tile__note b {
     font-weight: 600;
     color: var(--c-text-main);
