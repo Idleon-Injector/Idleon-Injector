@@ -76,9 +76,11 @@ const PICTURE = 38;
 const NONE = van.state(null);
 
 const isAutomation = (entry) => /^automation /.test(entry.command ?? "");
-/** Whether an answer opens the page or view `id` itself, not something on it. */
-const isPlace = (target, id) =>
-    id && (target.page ?? target.view) === id && !target.tab && !target.part && !target.bonus && !target.setting;
+/** The page or view a target opens, as placeOpen() names it: a view first, as Settings names its page too. */
+const placeOf = ({ page, view }) => view ?? page;
+/** Whether an entry is the page or view `id` itself, not something on it (a cheat, a setting, a slot have a kind). */
+const isPlace = ({ kind, target }, id) =>
+    id && !kind && placeOf(target) === id && !target.tab && !target.part && !target.bonus;
 /** A page's picture, as its title has it: a clicker by itself, any other page by its system. */
 const pictureOf = (page) => PagePicture(page.system === "Clickers" ? page.tab : page.system, PICTURE, page.system);
 const cheatPicture = (command, drawing) => {
@@ -261,7 +263,7 @@ export const MenuSearch = () => {
     const stillThere = (entry) => {
         const { target, command } = entry;
         if (entry.kind === "Setting")
-            return cheatEntries.val.find(({ target: { setting } }) => setting && setting === target.setting);
+            return entries.val.find(({ target: { setting } }) => setting && setting === target.setting);
         if (entry.kind === "Cheat" || entry.kind === "Command")
             return cheatEntries.val.find((now) => now.kind === entry.kind && now.command === command);
         return !target.page || pages.val.has(target.page) ? entry : null;
@@ -269,10 +271,16 @@ export const MenuSearch = () => {
     /** Before a word is typed: what was used last, then what players look for most. */
     const suggestions = (menu) => {
         const here = placeOpen();
-        const answersOf = (entries) =>
-            entries
-                .filter((entry) => entry && !isPlace(entry.target, here))
-                .map((entry) => ({ ...answerOf(entry, menu), entry }));
+        const answersOf = (list) =>
+            list
+                .filter((entry) => entry && !isPlace(entry, here))
+                .flatMap((entry) => {
+                    try {
+                        return { ...answerOf(entry, menu), entry };
+                    } catch {
+                        return []; // A stored entry that is damaged, or from another version.
+                    }
+                });
         const last = answersOf(lastUsed().map(stillThere)).slice(0, LAST);
         const popular = answersOf(OFTEN.map(often))
             .filter(({ key }) => !last.some((answer) => answer.key === key))
@@ -333,10 +341,10 @@ export const MenuSearch = () => {
     let opening = 0;
     const rememberOpened = () => {
         const at = placeOpen();
-        const bySearch = went && (went.page ?? went.view) === at;
+        const bySearch = went && placeOf(went) === at;
         went = null;
         if (!at || bySearch || ALWAYS_THERE.includes(at)) return;
-        const entry = placeEntries.rawVal.find(({ target }) => isPlace(target, at));
+        const entry = placeEntries.rawVal.find((entry) => isPlace(entry, at));
         if (entry) remember(entry);
     };
     // Another place opened (an answer, the sidebar, a number key) starts the search fresh; the page left behind shows all

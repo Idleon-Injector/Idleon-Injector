@@ -105,6 +105,14 @@ beforeEach(async () => {
     await settle();
 });
 
+/** Opens the search anew, before a word is typed. */
+const showEmpty = async () => {
+    onPage.keydown[0]({ key: "Escape", target: field, preventDefault() {} });
+    await settle();
+    field.listeners.focus();
+    await settle();
+};
+
 test("with nothing used yet it lists what players look for, the things that are there", () => {
     assert.deepEqual(headings(), ["Popular"]);
     assert.deepEqual(names(), ["Loot straight to chest", "Drop rate", "Pets", "Stamps"]);
@@ -328,12 +336,6 @@ test("what a search found takes the focus, unless the player moved it on while t
 });
 
 test("before a word is typed it lists what was used last, the newest first, then what players look for", async () => {
-    const again = async () => {
-        onPage.keydown[0]({ key: "Escape", target: field, preventDefault() {} });
-        await settle();
-        field.listeners.focus();
-        await settle();
-    };
     localStorage.removeItem("searchLast");
     // From the search: a page's line, then a cheat used right in its line.
     await type("clover stamp");
@@ -346,7 +348,7 @@ test("before a word is typed it lists what was used last, the newest first, then
     await settle();
     store.openMenu({ world: 1, page: "w1.statues" });
     await settle();
-    await again();
+    await showEmpty();
     assert.deepEqual(headings(), ["Last used", "Popular"]);
     assert.deepEqual(
         names(),
@@ -361,10 +363,51 @@ test("before a word is typed it lists what was used last, the newest first, then
     const gone = { label: "Old page", target: { world: 1, page: "w1.gone" } };
     const old = { kind: "Cheat", label: "gone", command: "gone", target: { view: "CHEATS", cheat: "gone" } };
     localStorage.setItem("searchLast", JSON.stringify([null, 3, {}, gone, old]));
-    await again();
+    await showEmpty();
     assert.deepEqual(headings(), ["Popular"]);
     localStorage.setItem("searchLast", "{");
-    await again();
+    await showEmpty();
     assert.deepEqual(headings(), ["Popular"]);
+    localStorage.removeItem("searchLast");
+});
+
+test("on the Cheats page the cheats used last and the popular ones are still listed", async () => {
+    localStorage.removeItem("searchLast");
+    await type("wide autoloot");
+    await press(switchOf(answers()[0]));
+    store.openMenu({ view: "CHEATS" });
+    await settle();
+    await showEmpty();
+    assert.deepEqual(names(), ["Loot straight to chest", "Drop rate", "Pets", "Stamps"]);
+    assert.deepEqual(headings(), ["Last used", "Popular"], "the Cheats page itself isn't listed");
+    localStorage.removeItem("searchLast");
+});
+
+test("a setting of the Settings page used last goes by its own name, and Settings isn't listed for it", async () => {
+    localStorage.removeItem("searchLast");
+    await type("which browser");
+    assert.equal(names()[0], "Which browser");
+    await press(answers()[0]);
+    await settle();
+    store.openMenu({ world: 1, page: "w1.statues" });
+    await settle();
+    await showEmpty();
+    assert.deepEqual(names().slice(0, 2), ["Which browser", "Loot straight to chest"]);
+    localStorage.removeItem("searchLast");
+});
+
+test("a stored entry that is damaged is left out, the others are listed", async () => {
+    const forge = { label: "Forge", where: "World 1", target: { world: 1, page: "w1.forge" } };
+    localStorage.setItem(
+        "searchLast",
+        JSON.stringify([
+            { label: "x", target: { bonus: "y" } },
+            { label: "x", target: { world: 1, page: "w1.forge", bonus: null } },
+            forge,
+        ])
+    );
+    await showEmpty();
+    assert.deepEqual(headings(), ["Last used", "Popular"]);
+    assert.equal(names()[0], "Forge");
     localStorage.removeItem("searchLast");
 });
