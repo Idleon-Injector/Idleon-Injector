@@ -345,8 +345,8 @@ async function collect({ base: baseRef, out, shots }) {
             const layouts = [];
             const all = path.join(out, "shots");
             fs.rmSync(all, { recursive: true, force: true });
-            // Three widths a page: no more parts than that.
-            const parts = data.shared ? PARTS : Math.min(PARTS, data.pages.length * 3);
+            // Five widths a page: no more parts than that.
+            const parts = data.shared ? PARTS : Math.min(PARTS, data.pages.length * 5);
             const names = [];
             const next = Array.from({ length: parts }, (_, i) => i + 1);
             const browse = async () => {
@@ -368,8 +368,8 @@ async function collect({ base: baseRef, out, shots }) {
                 }
             };
             await Promise.all(Array.from({ length: BROWSERS }, browse));
-            // The small window (800) is measured on some pages only (FOLDING, shoot.mjs).
-            const full = names.filter((name) => !name.startsWith("800/"));
+            // Two windows are measured on some pages only (800: FOLDING, 1280: PICTURED, shoot.mjs).
+            const full = names.filter((name) => !/^(800|1280)\//.test(name));
             layouts.push(missingShots(full).map((name) => `${name}: not measured, other window widths have it`));
             data.layout = layouts.includes(null) ? null : layouts.flat().slice(0, LIMITS.layout);
         }

@@ -49,27 +49,6 @@
     margin-left: 0;
 }
 
-/* Where the right side is a sheet the worlds and tabs take half the window: the page scrolls as one, so the grid gets
-   all of it (as every page does in a short window, _world-tabs.css). */
-.viewport .task-board-page[data-press-sheet] {
-    overflow-y: auto;
-}
-.viewport .task-board-page[data-press-sheet] > .account-page-shell__body {
-    flex: none;
-}
-.viewport .task-board-page[data-press-sheet] .account-list {
-    overflow: visible;
-}
-.viewport .task-board-page[data-press-sheet] .account-list > .tabbed-list {
-    flex: none;
-    min-height: 0;
-    overflow: visible;
-}
-.viewport .task-board-page[data-press-sheet] .account-list > .tabbed-list > .tabbed-list__body {
-    flex: none;
-    overflow: visible;
-}
-
 /* A world's task keeper in the room the row gives a picture, all standing on one line (or its portal). */
 .task-board-keeper {
     display: grid;

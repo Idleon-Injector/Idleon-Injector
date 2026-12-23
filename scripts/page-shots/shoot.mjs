@@ -8,7 +8,7 @@
  *   npm run page-shots -- --update-baseline  then make this run the new baseline (after the release check)
  *   npm run page-shots -- --only world-1     only the areas whose name contains "world-1"
  *   npm run page-shots -- --pages w1.anvil,w5.gaming   only these pages (a PR's summary shoots the pages it touches)
- *   npm run page-shots -- --widths 400,740,1024,1440   other window widths (default 1440,800,400)
+ *   npm run page-shots -- --widths 400,740,1024,1440   other window widths (default 1440,1280,960,800,400)
  *   npm run page-shots -- --config-copies <dir>   History's config history from this folder (none by default)
  *   npm run page-shots -- --measure          only the layout rules on every page: no pictures, no comparing;
  *                                            --pictures w1.anvil,w5.gaming takes those pages' pictures all the same
@@ -63,9 +63,33 @@ const FOLDING = [
     "w7.spelunking.caves",
     "classes.royalarmory",
 ];
-/** Desktop, a small window, and the in-game overlay's width. */
+/** The pages with a row of pictures or a right side: also measured in the bigger window the Steam game starts with. */
+const PICTURED = [
+    "account.player",
+    "account.attire-rack",
+    "account.map",
+    "account.upgradevault",
+    "account.cards",
+    "account.storage-items",
+    "account.storage",
+    "account.taskboard",
+    "account.orion",
+    "account.poppy",
+    "account.bubba",
+    "account.eventshop",
+    "account.dailygifts",
+    "w3.prayers",
+    "w3.traps",
+    "w5.hole.caverns",
+];
+/**
+ * Desktop, the Steam game's window as it first opens (what most players see) and its bigger one, a small window, and the
+ * in-game overlay's width. `asIs`: measured at its own height, since rules for a short window stop when it is stretched.
+ */
 const WIDTHS = [
     { width: 1440, height: 900 },
+    { width: 1280, height: 800, only: PICTURED },
+    { width: 960, height: 572, asIs: true },
     { width: 800, height: 800, only: FOLDING },
     { width: 400, height: 800 },
 ];
@@ -112,7 +136,15 @@ const { values: args } = parseArgs({
     },
 });
 const widths = args.widths
-    ? args.widths.split(",").map((w) => ({ width: Number(w), height: Number(w) > 1000 ? 900 : 800 }))
+    ? args.widths
+          .split(",")
+          .map(Number)
+          .map((width) => ({
+              height: width > 1000 ? 900 : 800,
+              ...WIDTHS.find((own) => own.width === width),
+              width,
+              only: undefined,
+          }))
     : WIDTHS;
 
 async function launchBrowser() {
@@ -249,6 +281,12 @@ const PAGE_HELPERS = String.raw`(() => {
                     return { box, by: el.scrollWidth - el.clientWidth, culprit: describe(culprit) };
                 }),
             };
+        },
+        // Lists and grids with something in them that the page gives no height, so nothing of it shows.
+        flat() {
+            return [...pane().querySelectorAll(".tabbed-list, .tabbed-list__body, .press-grid")]
+                .filter((el) => visible(el) && el.clientHeight < Math.min(100, el.scrollHeight - 1))
+                .map((el) => describe(el) + " shows " + el.clientHeight + " of its " + el.scrollHeight + " px");
         },
         height() {
             let extra = 0;
@@ -432,7 +470,7 @@ async function main() {
             await rm(join(args.out, own), { recursive: true, force: true });
         const [part, parts] = args.part.split("/").map(Number);
         let turn = 0;
-        for (const { width, height, only } of widths) {
+        for (const { width, height, only, asIs } of widths) {
             const metrics = (h) =>
                 Emulation.setDeviceMetricsOverride({ width, height: h, deviceScaleFactor: 1, mobile: false });
             await metrics(height);
@@ -476,7 +514,7 @@ async function main() {
                 const all = [...only, ...pictured.filter(Boolean)];
                 const known = new Set(areas.flatMap((area) => [area.name, ...(area.pages ?? []).map((p) => p.id)]));
                 const gone = only.filter((id) => !known.has(id));
-                if (gone.length && !args.only) throw new Error(`FOLDING: no page is ${gone.join(", ")}.`);
+                if (gone.length && !args.only) throw new Error(`${width} px: no page is ${gone.join(", ")}.`);
                 areas = areas
                     .map((area) =>
                         area.pages ? { ...area, pages: area.pages.filter((p) => all.includes(p.id)) } : area
@@ -495,14 +533,15 @@ async function main() {
                 for (let n = 2; shots.some((s) => s.name === name); n++) name = `${width}/${path.join("/")}-${n}`;
                 await settle();
                 const overflow = await evaluate("__shots.overflow()");
+                const flat = await evaluate("__shots.flat()");
                 // The layout rules, at rest and as on a touch screen, where every row shows its − / + and pickers.
                 const measure = () => evaluate(`(${collectLayout})(document)`);
                 const quiet = await measure();
                 await touch(true);
                 const shown = await measure();
                 await touch(false);
-                const layout = layoutBreaks(quiet, shown);
-                await metrics(Math.min(MAX_HEIGHT, Math.max(height, await evaluate("__shots.height()"))));
+                const layout = [...flat, ...layoutBreaks(quiet, shown)];
+                if (!asIs) await metrics(Math.min(MAX_HEIGHT, Math.max(height, await evaluate("__shots.height()"))));
                 await settle();
                 if (picture) {
                     const { data } = await Page.captureScreenshot({ format: "png" });
