@@ -1,8 +1,8 @@
 /**
  * The single lines inside the pages (a stamp, a vial, a vault upgrade), for the menu's search. The game names them, so
- * each page with `lines` (definePage) reads its own from the game: once while the menu is open, page by page in the
- * browser's idle moments. A page that can't be read yet (no character in play), or whose lines change (`linesChange`),
- * is asked again the next time the search opens.
+ * each page with `lines` (definePage) reads its own from the game: once while the menu is open, a few pages at a time in
+ * the browser's idle moments. A page that can't be read yet (no character in play), or whose lines change
+ * (`linesChange`), is asked again the next time the search opens.
  */
 
 import van from "../vendor/van-1.6.0.js";
@@ -40,25 +40,38 @@ export const linesToEntries = (lines, { world, system, page }) => {
     return [...entries.values()];
 };
 
+// How many pages are read at once. Their reads go to the game together, as a few requests (api.js); a small group
+// leaves room between them for what the player does meanwhile.
+const PAGES_AT_ONCE = 8;
+
+const entriesOf = async (place) => {
+    try {
+        return linesToEntries(await place.page.lines(), place);
+    } catch (error) {
+        console.warn(`The search can't find the lines of ${place.page.id} yet: ${error.message}`);
+        return [];
+    }
+};
+
 /** Read the lines of every page not read yet. */
 export const readLines = async () => {
     if (reading || !menuTree.rawVal) return;
     reading = true;
     let isNew = false;
-    for (const world of menuTree.rawVal)
-        for (const system of world.systems)
-            for (const page of system.pages) {
-                if (!page.lines || (read.has(page.id) && !page.linesChange)) continue;
-                await new Promise(idle);
-                try {
-                    const entries = linesToEntries(await page.lines(), { world, system, page });
-                    if (!entries.length || JSON.stringify(entries) === JSON.stringify(read.get(page.id))) continue;
-                    read.set(page.id, entries);
-                    isNew = true;
-                } catch (error) {
-                    console.warn(`The search can't find the lines of ${page.id} yet: ${error.message}`);
-                }
-            }
+    const places = menuTree.rawVal
+        .flatMap((world) => world.systems.flatMap((system) => system.pages.map((page) => ({ world, system, page }))))
+        .filter(({ page }) => page.lines && (!read.has(page.id) || page.linesChange));
+    for (let i = 0; i < places.length; i += PAGES_AT_ONCE) {
+        await new Promise(idle);
+        const group = places.slice(i, i + PAGES_AT_ONCE);
+        // Kept in the menu's order, whichever page answered first.
+        for (const [at, entries] of (await Promise.all(group.map(entriesOf))).entries()) {
+            const { id } = group[at].page;
+            if (!entries.length || JSON.stringify(entries) === JSON.stringify(read.get(id))) continue;
+            read.set(id, entries);
+            isNew = true;
+        }
+    }
     reading = false;
     if (isNew) lineEntries.val = [...read.values()].flat();
 };

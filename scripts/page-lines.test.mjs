@@ -131,6 +131,48 @@ test("lines that change are read again each time, in place of the ones before", 
     assert.deepEqual(found(), talents);
 });
 
+test("a few pages are read together, so their reads share a request; the rest wait, and the menu's order stays", async () => {
+    const asked = [];
+    const answers = [];
+    const page = (n) => ({
+        id: `w4.group${n}`,
+        world: 4,
+        system: "Cooking",
+        tab: `Tab ${n}`,
+        description: "x",
+        keywords: [],
+        lines: () => {
+            asked.push(n);
+            return new Promise((resolve, reject) => answers.push({ resolve, reject }));
+        },
+    });
+    menuTree.val = buildMenuTree(Array.from({ length: 10 }, (_, n) => page(n)));
+    // The timers are the test's own (useMockClock), so only turns of the event loop pass.
+    const turns = async () => {
+        for (let i = 0; i < 20; i++) await new Promise(setImmediate);
+    };
+    const warned = [];
+    const warn = console.warn;
+    console.warn = (line) => warned.push(line);
+    const done = readLines();
+    await turns();
+    assert.deepEqual(asked, [0, 1, 2, 3, 4, 5, 6, 7], "the rest wait until these are in");
+    // The last page answers first, and one can't be read.
+    for (const n of [7, 6, 5, 4, 2, 1, 0]) answers[n].resolve([[`Line ${n}`]]);
+    answers[3].reject(new Error("No game"));
+    await turns();
+    assert.deepEqual(asked.slice(8), [8, 9]);
+    for (const n of [9, 8]) answers[n].resolve([[`Line ${n}`]]);
+    await done;
+    console.warn = warn;
+    const found = placeEntries.val.filter(({ target }) => /^w4\.group/.test(target.page) && target.part);
+    assert.deepEqual(
+        found.map(({ label }) => label),
+        [0, 1, 2, 4, 5, 6, 7, 8, 9].map((n) => `Line ${n}`)
+    );
+    assert.deepEqual(warned, ["The search can't find the lines of w4.group3 yet: No game"]);
+});
+
 test("with every line in it, the search still finds what players look for", async () => {
     const tree = buildMenuTree(pages);
     const menu = await wholeMenu();
