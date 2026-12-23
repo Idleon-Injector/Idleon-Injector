@@ -1979,6 +1979,7 @@ test("Cogs: a read back to the shown stat clears text the game caught up with an
     gga.CogMap[1].h = { a: 50, b: 2 }; // the game reaches what was typed: no draft left
     click(buttonIn(root, "Refresh"));
     await until(() => other().value === "2", "the first read");
+    await until(() => !attr(buttonIn(root, "Refresh"), "disabled"), "the first read to end"); // a press before does nothing
     gga.CogMap[1].h = { a: 11, b: 3 }; // and moves back to the value the field last showed
     click(buttonIn(root, "Refresh"));
     await until(() => other().value === "3", "the second read");

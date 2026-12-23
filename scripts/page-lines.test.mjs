@@ -91,14 +91,14 @@ for (const page of pages.filter(({ id, lines }) => lines && id !== "account.map"
                     tab &&
                     at === pick &&
                     byClass(node, "account-page-pane").find((el) => el.getAttribute("data-tab") === tab);
+                if (!pane) return false;
+                const rows = ["account-row", "item-slot", "game-tile", "press-tile"].flatMap((row) =>
+                    byClass(pane, row)
+                );
+                const says = (el) => words(`${el.getAttribute("data-search") ?? ""} ${text(el)}`);
                 return (
-                    pane &&
-                    !elements(pane).some((el) => {
-                        const isRow = /\b(account-row|item-slot|game-tile)\b/.test(el.className);
-                        const said = words(text(el));
-                        if (!isRow) return isLeaf(el) && said === words(name);
-                        return `${words(el.getAttribute("data-search") ?? "")} ${said}`.includes(words(name));
-                    })
+                    !rows.some((row) => says(row).includes(words(name))) &&
+                    !elements(pane).some((el) => isLeaf(el) && words(text(el)) === words(name))
                 );
             });
             assert.deepEqual(astray, [], "lines that stand on another tab than they say");

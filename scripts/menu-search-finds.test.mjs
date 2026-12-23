@@ -229,11 +229,12 @@ test("a line that names its tab waits for that tab's rows, and never opens anoth
     const depot = { querySelectorAll: () => depotRows };
     const pane = {
         offsetParent: {},
+        getAttribute: () => "w6.farming",
         querySelector: (what) => (what.includes('data-tab="depot"') ? depot : null),
         querySelectorAll: () => [plot, ...depotRows],
     };
     globalThis.document = {
-        querySelector: () => pane,
+        querySelector: () => ({ children: [pane] }),
         createTreeWalker: () => ({ nextNode: () => null }),
         getElementById: (id) => ({ click: () => clicked.push(id) }),
     };
