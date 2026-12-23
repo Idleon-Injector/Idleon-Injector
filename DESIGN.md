@@ -585,7 +585,8 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   and saves at once.
 - **What a whole page shows is picked from a row of pictures** (`PictureRow`; Lumi's pick, 2026-12-23): always there
   under the title, one press each, nothing that opens. Each is the game's own picture, its name in the ink of a row's
-  name and one quiet line (a class, how many cards). Only the picked one is lavender. Pictures, names and quiet lines
+  name and one quiet line (a class, how many cards). The picked one has the ring of a pressed picture, and its name is
+  lavender: the name alone was hardly seen (Lumi, 2026-12-23). Pictures, names and quiet lines
   each stand on one line, whatever the names' length; few stand at the left and don't stretch, 15 fit a 1920 px window.
   With less room the row slides, by touch, wheel, arrow buttons and keys, the picked one in sight and the cut end faded.
 - **A press on it while a save runs waits for the save's end**, so a number lands on the one it was typed for. A save
@@ -765,8 +766,8 @@ by search, and Sushi Station is one page like the game's (below). Menagerie's fi
 The Account pages use the World 7 pieces and the Page standards. The menu stays as it was: Player's Levels, Attire Rack
 and Wardrobe and the three Clickers stay sidebar entries.
 
-- **A second way a page is split sits under the title, like a character:** the Task Board's worlds, each its portal in a
-  row of pictures (`PictureRow`), and the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
+- **A second way a page is split sits under the title, like a character:** the Task Board's worlds in a row of
+  pictures (`PictureRow`), each its own task keeper at the game's size, feet on one line, and the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
 - **A quiet fact sits under a row's name** (`RowTitles`' `note`): muted, the name's size, wrapping rather than cut off.
   The Event Shop's "Reenter town to see the 12 new storage slots".
 - **A number the list's Set all must not touch** (a character's money) sits in its own short panel above the list. Main
