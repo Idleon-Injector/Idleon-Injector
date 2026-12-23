@@ -157,8 +157,10 @@ function watchEarlyClass(registry, key) {
         // Haxe registers each constructor before assigning its prototype, which holds all its methods at once.
         const early = hooks.filter((hook) => hook.early === key);
         if (!early.some((hook) => typeof classRef?.prototype[hook.method] === "function")) return;
-        early.forEach(install);
+        // The plain class goes back first: installing reads it from the registry, and this getter would start over on
+        // each of those reads until the stack ran out.
         Object.defineProperty(registry, key, { value: classRef, writable: true, configurable: true, enumerable: true });
+        early.forEach(install);
     };
     Object.defineProperty(registry, key, {
         configurable: true,
