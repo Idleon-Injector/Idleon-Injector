@@ -379,7 +379,7 @@ test("gain is the one stat a goal is for, the same as compare's, and reads no ot
 
 test("gain and compare read nothing for another character than the one the page shows", () => {
     reset();
-    for (const name of ["gain", "compare"])
+    for (const name of ["gain", "compare", "capture"])
         assert.throws(
             () => read(name, { loadout: "rare-drops", character: "Lumi_Alt" }),
             /^Error: Character changed\. Refresh\.$/
