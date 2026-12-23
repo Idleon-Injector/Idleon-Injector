@@ -297,18 +297,43 @@ export default () => ({
                 ShopNames: SHOP_MAPS.map((_, shop) => shopItems(shop)),
                 MTXinfo: gemShopList(),
                 ShopLocations: SHOP_MAPS.map(String),
-                // Per world: [name, ..., stage targets from [5] on].
+                // Per world: [name, what it asks ({ the stage's target, } its name), names, ..., stage targets from [5] on].
                 TaskDescriptions: list(WORLDS, (w) =>
-                    list(TASKS, (i) => [`${fakeName(i + w)}_Task`, "0", "0", "0", "0", "10", "100", "1000", "5000"])
+                    list(TASKS, (i) => [
+                        `${fakeName(i + w)}_Task`,
+                        i % 4 === 3 ? "Collect_{_}s_while_away." : "Do_the_thing_{_times._Easy_enough!",
+                        i % 4 === 3 ? "Leaf|Stick|Rock|Log" : "Blank420q",
+                        "5",
+                        "1|0|Well_done",
+                        "10",
+                        "100",
+                        "1000",
+                        "5000",
+                    ])
                 ),
-                // Per world: [description, more description, ..., [5] max purchases].
-                TaskShopDesc: list(WORLDS, (w) =>
-                    list(MERITS, (i) => [`+{%_${fakeName(i + w)}`, "for_all_characters", "0", "0", "0", "5"])
-                ),
+                // Per world: [description, its second line, ..., [5] max purchases, cost, .., .., turns, picture, per
+                // purchase]; the last row is one the game doesn't sell yet.
+                TaskShopDesc: list(WORLDS, (w) => [
+                    ...list(MERITS, (i) => [
+                        `+{%_${fakeName(i + w)}`,
+                        "for_all_characters._So_handy!",
+                        ..."0,0,0,5,1,bonusGiven,BonusPerLv,Blank420q,TaskSa1,2".split(","),
+                    ]),
+                    "IDK_YET,Descline2,1,3,6,5,cost,bonusGiven,BonusPerLv,Blank420q,Blank,0".split(","),
+                ]),
+                // Per world, 70 a world: [name, needed, what it asks, what it gives]. Every fifth takes 50.
                 RegAchieves: list(WORLDS * ACHIEVEMENTS, (i) =>
-                    i % ACHIEVEMENTS >= 20 ? ["FILLERZZZ_ACH"] : [`${fakeName(i)}_Hunter`, "Do_the_thing", "1"]
+                    i % ACHIEVEMENTS >= 20
+                        ? ["FILLERZZZ_ACH", "20", "-", "*STEAM_EXCLUSIVE_&*30_gems"]
+                        : [
+                              `${fakeName(i)}_Hunter`,
+                              i % 5 === 1 ? "50" : "1",
+                              i % 7 === 3 ? "SECRET_ACHIEVEMENT_-----_Do_the_thing..." : "Do_the_thing_well.",
+                              i % 2 ? "{5%_Mining_EXP_&for_all_characters" : "*STEAM_EXCLUSIVE_&*2_'1hr_time_candy'",
+                          ]
                 ),
-                AchieveOrderingz: list(WORLDS, () => []),
+                // The order each world shows them in, ended by a 70 that stands for nothing; World 7 has none yet.
+                AchieveOrderingz: list(WORLDS - 1, () => list(ACHIEVEMENTS + 1, (i) => (i < 2 ? 1 - i : i))),
                 // Per region: [monster, ?, base cards needed].
                 CardStuff: list(CARD_REGIONS.length, (r) =>
                     list(2, (i) => [

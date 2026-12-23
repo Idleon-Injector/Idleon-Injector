@@ -14,12 +14,12 @@
  */
 import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
-import { NOTHING } from "../../../../services/gamePictures.js";
+import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
 
-const { aside, button, div, h2, img, p, span, wbr } = van.tags;
+const { aside, button, canvas, div, h2, img, p, span, wbr } = van.tags;
 
 /** How big the right side draws, from what the window gives it: the pressed thing and its choices, in steps of the game's pixels. */
 const SIZES = { tile: 2, big: 5, choice: 2 };
@@ -47,6 +47,17 @@ export const paintAt = (key, width, height, source) => {
     const url = out.toDataURL("image/png");
     painted.set(name, url);
     return url;
+};
+
+/** One of the game's pictures ("kind:name") as it is, as paintAt's URL; NOTHING while it's on its way or without one. */
+export const pictureAt = (key, width, height) => {
+    const pic = art.get(key);
+    if (!pic) return (void artReady.val, NOTHING);
+    return paintAt(key, width, height, () => {
+        const own = canvas({ width: pic.width, height: pic.height });
+        own.getContext("2d").drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
+        return own;
+    });
 };
 
 const visible = (node) => node.getClientRects().length > 0;

@@ -80,22 +80,34 @@ const holdFirstWrite = () => {
 };
 
 const VAULT = "src/ui/pages/account/upgrade-vault/upgrade-vault.js";
+const tiles = (root) => byClass(root, "press-tile");
+const shownRow = async (root) => {
+    const shown = () => byClass(root, "press-side__one").filter((node) => node.attributes.hidden === false);
+    await until(() => shown().length === 1 && byClass(shown()[0], "press-values").length > 0, "the right side");
+    return byClass(shown()[0], "press-values")[0];
+};
+const openTile = async (root, tile) => {
+    await press(tile);
+    return shownRow(root);
+};
+// The vault's upgrades are pictures in a grid; what a pressed one says and changes is on the right.
+const openVault = () => openPage(VAULT, "press-tile");
 
 test("upgrade vault: a refused undo says why on the row the player clicked, through the reload", async () => {
-    const root = await openPage(VAULT);
-    const row = byClass(root, "account-row")[0];
+    const root = await openVault();
+    const row = await openTile(root, tiles(root)[0]);
     await saveRow(row, 7);
     assert.match(saveState(row), /save-state--success/);
     gga.UpgVault[0] = 3; // the game moved on
     await byClass(row, "save-state__undo")[0].listeners.click({});
     await until(() => String(field(row).attributes.value) === "3", "the reload to show 3");
-    assert.equal(byClass(root, "account-row")[0], row, "the row kept its node");
+    assert.equal(await shownRow(root), row, "the row kept its node");
     assert.equal(words(row), "changed since: now 3");
 });
 
 test("upgrade vault: Refresh while a save runs keeps that save's result on the row", async () => {
-    const root = await openPage(VAULT);
-    const row = byClass(root, "account-row")[1];
+    const root = await openVault();
+    const row = await openTile(root, tiles(root)[1]);
     let release;
     const gate = new Promise((resolve) => (release = resolve));
     const realFetch = globalThis.fetch;
@@ -124,7 +136,7 @@ test("upgrade vault: Refresh while a save runs keeps that save's result on the r
         release();
     }
     await until(() => /save-state--(success|error)/.test(saveState(row)), "the save to finish");
-    assert.equal(byClass(root, "account-row")[1], row, "the row kept its node");
+    assert.equal(await shownRow(root), row, "the row kept its node");
     assert.match(saveState(row), /save-state--success/);
     assert.equal(gga.UpgVault[1], 15);
 });
@@ -136,12 +148,17 @@ test("task board: Refresh shows the game's new progress, and the target follows 
     gga.Tasks[1][0][0] = 0;
     gga.Tasks[0][0][0] = 77777;
     await button(root, "Refresh").listeners.click({});
-    await until(() => /^77,777 of /.test(note()), "Refresh to show the new progress");
+    await until(() => / 77,777 of /.test(note()), "Refresh to show the new progress");
     // The fake game's stage targets are 10, 100, 1000, 5000.
-    assert.equal(note(), "77,777 of 10");
+    assert.equal(note(), "Do the thing 10 times · 77,777 of 10", "what the next stage asks, without the game's joke");
     await saveRow(row, 2);
     assert.match(saveState(row), /save-state--success/);
-    assert.equal(note(), "77,777 of 1,000");
+    assert.equal(note(), "Do the thing 1,000 times · 77,777 of 1,000");
+    gga.Tasks[0][0][0] = 392557762295956.44;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => / 393T of /.test(note()), "a long number to show short");
+    await saveRow(row, 4);
+    await until(() => note() === "All stages done", "the last stage to save");
 });
 
 const CARDS = "src/ui/pages/account/cards/cards.js";
@@ -155,17 +172,7 @@ const refuseWrites = (object, key) => {
 };
 // Cards are pictures in a grid; a pressed one shows on the right (PressPage.js), nothing pressed the tools for all.
 const openCards = () => openPage(CARDS, "press-tile");
-const tiles = (root) => byClass(root, "press-tile");
 const note = (tile) => text(byClass(tile, "press-tile__note")[0]);
-const shownRow = async (root) => {
-    const shown = () => byClass(root, "press-side__one").filter((node) => node.attributes.hidden === false);
-    await until(() => shown().length === 1 && byClass(shown()[0], "press-values").length > 0, "the right side");
-    return byClass(shown()[0], "press-values")[0];
-};
-const openCard = async (root, tile) => {
-    await press(tile);
-    return shownRow(root);
-};
 const tierOf = (row, n) =>
     byClass(row, "press-choice").find((node) => node.attributes["aria-label"].startsWith(`Tier ${n},`));
 // The All to: its step buttons after the "All to" label, and the line over them (what it acts on, or its question).
@@ -183,10 +190,10 @@ test("cards: a press shows a card on the right, another switches, the same one c
     const before = tiles(root);
     const [first, second] = before;
     assert.ok(byClass(root, "press-values--all").length, "nothing pressed: all of them at once");
-    const row = await openCard(root, first);
+    const row = await openTile(root, first);
     assert.equal(first.attributes["aria-pressed"], "true");
     assert.equal(text(byClass(row, "press-head__name")[0]), text(byClass(first, "press-tile__name")[0]));
-    await openCard(root, second);
+    await openTile(root, second);
     await until(() => first.attributes["aria-pressed"] === "false", "the first to close");
     assert.equal(byClass(root, "press-values").filter((node) => classes(node).includes("account-row")).length, 2);
     await press(first);
@@ -210,7 +217,7 @@ test("cards: a card found in the menu's search opens", async () => {
 test("cards: the bonus shows its number from the game's own level, and its name alone without one", async () => {
     gga.Cards[0].h.mob0 = 9;
     const root = await openCards();
-    const row = await openCard(root, tiles(root)[0]);
+    const row = await openTile(root, tiles(root)[0]);
     // The fake game answers 5 for every level; a level of this card adds 2.
     await until(() => text(byClass(row, "press-head__line")[0]) === "+10 Base WIS", "the number");
     assert.equal(text(byClass(row, "press-head__line")[1]), "Next tier at 21");
@@ -221,16 +228,16 @@ test("cards: a save that failed is said under its picture too, after another car
     cards.mob0 = 7;
     const root = await openCards();
     const [first, second] = tiles(root);
-    const row = await openCard(root, first);
+    const row = await openTile(root, first);
     const restore = refuseWrites(cards, "mob0");
     try {
         await saveRow(row, 8);
-        await openCard(root, second);
+        await openTile(root, second);
         assert.equal(note(first), "Not saved");
     } finally {
         restore();
     }
-    await openCard(root, first);
+    await openTile(root, first);
     assert.match(saveState(row), /save-state--error/, "the reason is still there");
     await saveRow(row, 9);
     await until(() => note(first) === "9", "the next try to clear it");
@@ -242,7 +249,7 @@ test("cards: a card that didn't save says so until All to saves it, or a Refresh
     cards.mob1 = 0;
     const root = await openCards();
     const [first] = tiles(root);
-    const row = await openCard(root, first);
+    const row = await openTile(root, first);
     const fail = async () => {
         const restore = refuseWrites(cards, "mob0");
         await saveRow(row, 8).finally(restore);
@@ -263,7 +270,7 @@ test("cards: an undo the game refused still says why after the page read again",
     const cards = gga.Cards[0].h;
     cards.mob0 = 3;
     const root = await openCards();
-    const row = await openCard(root, tiles(root)[0]);
+    const row = await openTile(root, tiles(root)[0]);
     await saveRow(row, 5);
     cards.mob0 = 77; // the game moved on
     await byClass(row, "save-state__undo")[0].listeners.click({});
@@ -323,7 +330,7 @@ test("card search: a card's tier pick sets its amount to the tier's least", asyn
     const cards = gga.Cards[0].h;
     cards.mob0 = 0;
     const root = await openCards();
-    const row = await openCard(root, tiles(root)[0]);
+    const row = await openTile(root, tiles(root)[0]);
     await press(tierOf(row, 3));
     await until(() => cards.mob0 === 46, "the amount to become tier 3's least");
     await until(() => text(byClass(row, "press-head__line")[1]) === "Next tier at 126", "what the next tier needs");
@@ -336,7 +343,7 @@ test("cards: the field counts every card of a big amount, its picture a short on
     cards.mob0 = 99999;
     const root = await openCards();
     const [tile] = tiles(root);
-    const row = await openCard(root, tile);
+    const row = await openTile(root, tile);
     const step = (way) => elements(row).find((node) => node.attributes?.["aria-label"] === way);
     assert.deepEqual([field(row).value, note(tile)], ["99,999", "99,999"]);
 
@@ -416,7 +423,7 @@ const pickRegion = async (root, name) => {
 test("cards: All regions stands first in the row, and the right side then changes every card", async () => {
     const cards = gga.Cards[0].h;
     const root = await openCards();
-    await openCard(root, tiles(root)[0]);
+    await openTile(root, tiles(root)[0]);
     const names = await pickRegion(root, "All regions");
     assert.deepEqual(names.slice(0, 2), ["All regions", "Blunder Hills"]);
     const n = tiles(root).length;
@@ -469,10 +476,10 @@ test("cards: the right side keeps the last cards pressed, not every one there wa
     await pickRegion(root, "All regions");
     const all = tiles(root);
     assert.ok(all.length > 14, "enough cards to press");
-    for (const tile of all) await openCard(root, tile);
+    for (const tile of all) await openTile(root, tile);
     const kept = byClass(root, "press-side__one").length;
     assert.ok(kept <= 13, `the tools for all and 12 cards, not ${kept}`);
-    const row = await openCard(root, all[0]);
+    const row = await openTile(root, all[0]);
     await saveRow(row, 7);
     await until(() => note(all[0]) === "7", "a card made anew to save");
 });
@@ -582,7 +589,7 @@ test("card pictures: frames that failed to load come in with Refresh, on the car
         const { loadArt } = await importRepo("src/ui/services/gamePictures.js");
         const root = await openCards();
         await loadArt("card", ["A0"]);
-        const row = await openCard(root, tiles(root)[0]);
+        const row = await openTile(root, tiles(root)[0]);
         assert.doesNotMatch(bigArt(row), /^painted/, "no card without its frame");
         game.page.getGamePictures = give;
         await button(root, "Refresh").listeners.click({});
@@ -603,12 +610,12 @@ test("card pictures: the card in its tier's frame, the blank card at 0, and a ti
         await loadArt("card", ["A0", "A1"]); // as the tiles near the screen do
         assert.ok(!byClass(root, "cards-page")[0].classList.contains("no-pictures"));
         const [first, second] = tiles(root);
-        const none = await openCard(root, second);
+        const none = await openTile(root, second);
         await until(
             () => bigArt(none) === "painted:card:Blank+light",
             "none owned: the blank card, lightened, no frame"
         );
-        const row = await openCard(root, first);
+        const row = await openTile(root, first);
         await until(() => bigArt(row) === "painted:card:A0+card-frame:3", "card A0 in tier 2's frame (CardsBorder3)");
         assert.deepEqual(
             byClass(row, "press-choice").map(
@@ -1501,7 +1508,7 @@ test("levels: a save that waited its turn keeps the warning of the failed save b
 });
 
 test("upgrade vault: a failed Max all says why on the tray's line until the next press", async () => {
-    const root = await openPage(VAULT);
+    const root = await openVault();
     const maxAll = button(root, "Max all");
     const line = () => text(byClass(root, "tabbed-list__tools-label")[0]);
     gga.UpgVault[0] = 0;
@@ -1521,8 +1528,8 @@ test("upgrade vault: a failed Max all says why on the tray's line until the next
 
 // #28: a vault level is typed up to its real max (the max was only a note before).
 test("upgrade vault: a level typed above its real max is refused beside the field and writes nothing", async () => {
-    const root = await openPage(VAULT);
-    const row = byClass(root, "account-row")[1]; // its real max is 20 on the fake game
+    const root = await openVault();
+    const row = await openTile(root, tiles(root)[1]); // its real max is 20 on the fake game
     const before = gga.UpgVault[1];
     const writesBefore = requests.filter((entry) => /write/.test(entry)).length;
     await saveRow(row, 21);
@@ -1530,6 +1537,80 @@ test("upgrade vault: a level typed above its real max is refused beside the fiel
     assert.equal(words(row), "max 20");
     assert.equal(gga.UpgVault[1], before);
     assert.equal(requests.filter((entry) => /write/.test(entry)).length, writesBefore, "nothing written");
+});
+
+// The game breaks a line where it ran full, so the first line alone was "Higher bonuses from Sword, Heart,".
+test("upgrade vault: what an upgrade gives is whole, with its number, and leaves out what the game counts live", async () => {
+    // Dirty Money's: no full stop before the line that counts live.
+    const slice = gga.CustomLists.h.UpgradeVault.find(([name]) => name.startsWith("Slice_N_Dice"));
+    slice[9] = slice[9].replace(/\.$/, "");
+    slice[10] = "$%_Coins";
+    const root = await openVault();
+    const linesOf = async (name) => {
+        const row = await openTile(
+            root,
+            tiles(root).find((tile) => text(byClass(tile, "press-tile__name")[0]) === name)
+        );
+        await until(() => /\d|^Boosts/.test(text(byClass(row, "press-head__line")[0])), "the bonus");
+        return byClass(row, "press-head__line").map(text);
+    };
+    const [stamps] = await linesOf("Stamp Bonanza");
+    assert.match(stamps, /^1\.\d+x higher bonuses from Sword, Heart, Target, and Shield Stamps$/);
+    assert.deepEqual(await linesOf("Mining Payday"), [
+        "Boosts Coins based on total ores mined",
+        "Go do the mining on your 2nd player!",
+    ]);
+    const beans = await linesOf("Bored to Death");
+    assert.equal(beans.length, 1, "its live total is left out");
+    assert.match(beans[0], /^\+\d+% Coins from Monsters per POW 10 Bean Kills$/);
+    assert.match((await linesOf("Slice N Dice"))[0], /^\+\d+ Base Damage per POW 10 Carrot Kills$/);
+    // Its number is worked out from the bonus: 100 of it halves the price.
+    assert.match((await linesOf("Major Discount"))[0], /^All upgrades in the Vault are \d+(\.\d+)?% cheaper$/);
+});
+
+test("upgrade vault: one that didn't save says so under its picture until Max all saves it, or a Refresh reads it", async () => {
+    const root = await openVault();
+    const [first] = tiles(root);
+    const kept = gga.UpgVault[0];
+    gga.UpgVault[0] = 1;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => note(first).startsWith("1 /"), "the level to be read");
+    const row = await openTile(root, first);
+    const failOnce = async () => {
+        const allow = refuseWrites(gga.UpgVault, 0);
+        await saveRow(row, 2);
+        allow();
+        assert.equal(note(first), "Not saved");
+    };
+    await failOnce();
+    await button(root, "Refresh").listeners.click({});
+    await until(() => note(first).startsWith("1 /"), "Refresh to take it back");
+    await failOnce();
+    await press(first);
+    await press(button(root, "Max all"));
+    await until(() => note(first) !== "Not saved", "Max all to save it");
+    assert.ok(gga.UpgVault[0] > 1);
+    gga.UpgVault[0] = kept;
+});
+
+test("upgrade vault: a level at its max is quiet, one that can go up isn't; a failed save is said under the picture", async () => {
+    gga.UpgVault[0] = 10;
+    gga.UpgVault[1] = 5;
+    const root = await openVault();
+    const [first, second] = tiles(root);
+    const short = (tile) => byClass(tile, "is-short").length > 0;
+    assert.deepEqual([note(first), short(first)], ["10 / 10", false]);
+    assert.deepEqual([note(second), short(second)], ["5 / 20", true]);
+    const row = await openTile(root, second);
+    const restore = refuseWrites(gga.UpgVault, 1);
+    try {
+        await saveRow(row, 6);
+        assert.equal(note(second), "Not saved");
+    } finally {
+        restore();
+    }
+    await saveRow(row, 7);
+    await until(() => note(second) === "7 / 20", "the next try to clear it");
 });
 
 test("bubba: an upgrade's level saves and clears the game's cached level total after it", async () => {
@@ -1558,7 +1639,7 @@ test("task board: picking a world shows that world's tasks, achievements and mer
     const line = () => text(byClass(root, "tabbed-list__tools-label")[0]);
     assert.match(line(), /in World 1$/);
     const option = elements(byClass(root, "account-page-toolbar")[0]).find(
-        (node) => node.attributes.role === "option" && node.attributes["data-id"] === "2"
+        (node) => node.attributes["data-id"] === "2"
     );
     option.listeners.click({});
     await until(() => /in World 3$/.test(line()), "the tray to follow the world");
@@ -1581,4 +1662,132 @@ test("task board: a task found by the search shows what the game holds, not what
     await until(() => Number(field().attributes.value) === saved, "the row to show what the game holds");
     tabRequest.val = null;
     gga.Tasks[1][0][0] = before;
+});
+
+// The game's own lists: World 7 only repeats another world's there, and each order ends with a place that isn't one.
+const TASK_BOARD = "src/ui/pages/account/task-board/tasks.js";
+const openAchievements = async () => {
+    const root = await openPage(TASK_BOARD);
+    await until(() => tiles(root).length > 0, "the achievements");
+    await button(root, "Achievements").listeners.click({});
+    return root;
+};
+const pickWorld = (root, index) =>
+    elements(byClass(root, "account-page-toolbar")[0])
+        .find((node) => node.attributes["data-id"] === String(index))
+        .listeners.click({});
+
+test("achievements: each stands once, in the game's order; a world without any says so", async () => {
+    const root = await openAchievements();
+    const names = () => tiles(root).map((tile) => text(byClass(tile, "press-tile__name")[0]));
+    const nameOf = (i) => gga.CustomLists.h.RegAchieves[i][0].replace(/_/g, " ");
+    // The fake order has the first two the other way round, then the rest.
+    const inWorld = (w) => [1, 0, ...Array.from({ length: 18 }, (_, i) => i + 2)].map((i) => nameOf(w * 70 + i));
+    assert.deepEqual(names(), inWorld(0));
+    pickWorld(root, 1);
+    await until(() => names()[0] === nameOf(71), "World 2");
+    assert.deepEqual(names(), inWorld(1), "the next world's first isn't there again");
+    pickWorld(root, 6);
+    await until(() => names().length === 0, "World 7");
+    assert.match(text(root), /World 7 has no achievements yet/);
+});
+
+test("achievements: one done at once has a button: it completes it, then takes that back, also after a Refresh", async () => {
+    gga.AchieveReg[2] = 0;
+    const root = await openAchievements();
+    const tile = tiles(root)[2];
+    assert.equal(note(tile), "Not done");
+    const row = await openTile(root, tile);
+    const [asks, gives] = byClass(row, "press-head__line").map(text);
+    assert.deepEqual([asks, gives], ["Do the thing well.", "Reward on Steam: 2x 1hr time candy"]);
+    assert.match(row.attributes.class, /is-numberless/, "no number for something done at once");
+    await press(button(row, "Mark as done"));
+    await until(() => gga.AchieveReg[2] === -1 && note(tile) === "Done", "it to be done");
+    // Undo puts back what was there.
+    await byClass(row, "save-state__undo")[0].listeners.click({});
+    await until(() => gga.AchieveReg[2] === 0 && note(tile) === "Not done", "the undo");
+    // One the game completed itself.
+    gga.AchieveReg[2] = -1;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => note(tile) === "Done", "the game's own");
+    await press(button(row, "Mark as not done"));
+    await until(() => gga.AchieveReg[2] === 0 && note(tile) === "Not done", "it to be taken back");
+    const restore = refuseWrites(gga.AchieveReg, 2);
+    try {
+        await press(button(row, "Mark as done"));
+        await until(() => note(tile) === "Not saved", "the failure under its picture");
+    } finally {
+        restore();
+    }
+});
+
+test("achievements: one that takes more has its number up to what it needs, which completes it", async () => {
+    gga.AchieveReg[6] = 7;
+    const root = await openAchievements();
+    const tile = tiles(root)[6];
+    assert.equal(note(tile), "7 / 50");
+    const row = await openTile(root, tile);
+    assert.equal(text(byClass(row, "press-head__line")[1]), "Reward on Steam: 2x 1hr time candy");
+    await saveRow(row, 51);
+    assert.equal(words(row), "max 50");
+    await saveRow(row, 12);
+    await until(() => gga.AchieveReg[6] === 12 && note(tile) === "12 / 50", "12 to save");
+    await saveRow(row, 50);
+    // The game keeps -1 for a complete one.
+    await until(() => gga.AchieveReg[6] === -1 && note(tile) === "Done", "it to be complete");
+    assert.match(row.attributes.class, /is-numberless/, "a done one has only the way back");
+    await press(button(row, "Mark as not done"));
+    await until(() => gga.AchieveReg[6] === 0 && note(tile) === "0 / 50", "it to be taken back");
+    assert.doesNotMatch(row.attributes.class, /is-numberless/);
+    assert.equal(String(field(row).attributes.value), "0");
+    // Undo makes it complete again, as the game keeps it.
+    await byClass(row, "save-state__undo")[0].listeners.click({});
+    await until(() => gga.AchieveReg[6] === -1 && note(tile) === "Done", "the undo");
+});
+
+test("achievements: Complete all completes the world's unfinished ones and leaves the done ones", async () => {
+    const root = await openAchievements();
+    for (let i = 0; i < 20; i++) gga.AchieveReg[i] = i % 2 ? -1 : 3;
+    await button(root, "Refresh").listeners.click({});
+    const side = () => byClass(root, "press-side")[0];
+    const line = () => text(byClass(side(), "tabbed-list__tools-label")[0]);
+    await until(() => line() === "All 10 unfinished achievements", "what it acts on");
+    assert.equal(text(byClass(side(), "press-values__where")[0]), "World 1 · 10 of 20 done");
+    const all = button(side(), "Complete all");
+    await all.listeners.click({ preventDefault() {}, currentTarget: all });
+    await until(() => line() === "Every achievement is done", "them to be done");
+    assert.ok(gga.AchieveReg.slice(0, 20).every((value) => value === -1));
+    assert.notEqual(gga.AchieveReg[71], undefined);
+});
+
+test("task board: every tab changes all of its things on the right, only the open tab's shows", async () => {
+    gga.Tasks[1][0] = gga.Tasks[1][0].map(() => 0);
+    const root = await openAchievements();
+    const side = byClass(root, "press-side")[0];
+    const rests = byClass(side, "press-values--all");
+    const shown = () => rests.filter((node) => !node.hidden && !node.attributes.hidden);
+    assert.equal(rests.length, 3);
+    const tab = (name) => elements(root).find((node) => node.attributes.role === "tab" && text(node).includes(name));
+    await tab("Tasks").listeners.click({ currentTarget: tab("Tasks") });
+    await until(
+        () => shown().length === 1 && /^All \d+ tasks/.test(text(byClass(shown()[0], "tabbed-list__tools-label")[0])),
+        "the tasks'"
+    );
+    await press(button(shown()[0], "Max all"));
+    await until(() => gga.Tasks[1][0][0] > 0, "the tasks to be done");
+    assert.match(text(byClass(shown()[0], "press-values__where")[0]), /^World 1 · (\d+) of \1 done$/);
+});
+
+test("merit shop: a merit says what it gives now; rows the game doesn't sell yet aren't there", async () => {
+    gga.Tasks[2][0][0] = 0;
+    gga.Tasks[2][0][1] = 3;
+    const root = await openPage(TASK_BOARD);
+    await until(() => tiles(root).length > 0, "the page");
+    const pane = byClass(root, "account-page-pane").filter((node) => /So handy!/.test(text(node)))[0];
+    const names = () => byClass(pane, "account-row__name").map(text);
+    assert.equal(byClass(pane, "account-row").length, 6);
+    assert.ok(!/IDK|Descline/.test(text(pane)));
+    assert.ok(!/[{}]|\d/.test(names()[0]), "none bought: no number");
+    assert.match(names()[1], /^\+6% .* for all characters$/);
+    assert.equal(text(byClass(pane, "account-row__note")[0]), "So handy!");
 });

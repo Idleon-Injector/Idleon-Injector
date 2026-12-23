@@ -465,19 +465,27 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 ### What you press shows on the right (Lumi picked it from pictures, 2026-12-23)
 
-For a page of things the game shows as pictures (Cards, the Attire Rack's characters; next the Upgrade Vault,
-Achievements, Orion's upgrades). The pieces are `components/PressPage.js` and `styles/press-page.css`.
+For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
+Board's Achievements; next Orion's upgrades). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
-  Groups stand under each other with their name and count; a page's pick of a group jumps to it.
+  Groups stand under each other with their name and count; a page's pick of a group jumps to it. The line holds what
+  to act on: a level under its max is bright ("**12** / 100"), one at its max steps back, and one not started has its
+  picture dimmed. A done achievement is its clear picture alone.
 - **The pressed one shows on the right** (`PressSide`): its picture big, its name, its bonus under it, its choices as
   pictures (`PressChoices`, the picked one bright and its name in lavender), its number across the whole width, and one
   line kept for ✓, Undo and why a save failed. The page's Cheats stand under it. In the grid it has the lavender ring,
-  the one thing outlined on the page.
+  the one thing outlined on the page. What belongs to the number is on the number's own line: its Max after the field.
+  A thing that is only done or not (an achievement) has one quiet button there instead ("Mark as done", then "Mark as
+  not done"), with ✓ and Undo under it like a number.
 - **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
   over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
-  until one is typed (Lumi missed it when it only came with the number).
+  until one is typed (Lumi missed it when it only came with the number). A page whose things each have their own end
+  has one button there instead (Max all, Complete all).
+- **A thing the game draws no picture of stays a row** (the Task Board's tasks, the merit shop): the name first and
+  big, what it asks for and how far it is under it. Beside a tab with a grid such a tab has the right side too, with
+  its Max all, so tabs, worlds and Cheats stay where they are from one to the next.
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
@@ -744,8 +752,8 @@ by search, and Sushi Station is one page like the game's (below). Menagerie's fi
 The Account pages use the World 7 pieces and the Page standards. The menu stays as it was: Player's Levels, Attire Rack
 and Wardrobe and the three Clickers stay sidebar entries.
 
-- **A second way a page is split sits on the line under the title, like a character:** the Task Board's world ("World
-  [World 1] Blunder Hills"), the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
+- **A second way a page is split sits under the title, like a character:** the Task Board's worlds, each its portal in a
+  row of pictures (`PictureRow`), and the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
 - **A quiet fact sits under a row's name** (`RowTitles`' `note`): muted, the name's size, wrapping rather than cut off.
   The Event Shop's "Reenter town to see the 12 new storage slots".
 - **A number the list's Set all must not touch** (a character's money) sits in its own short panel above the list. Main
@@ -765,7 +773,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   starts on the first screen. They have no words: the heading ("What Equip changes") says what on means. A part the
   picked loadout never changes is off and locked, and the heading's line says which ones it does ("This loadout changes
   only gear"). A stat that goes down is muted, never red.
-- **A level is typed up to its real max** on the Upgrade Vault (#28: the max was only a note before).
+- **A level is typed up to its real max** on the Upgrade Vault (#28: the max was only a note before). Its upgrades stand
+  in the game's order, parted where the game parts them: after each Vault Mastery. An upgrade's text is the game's two
+  lines as one; a part of it about something the game counts live is left out whole, never cut in the middle.
 - **Bubba's places are tabs** (Upgrades, Meat, Charisma, Gifts, Dice); its upgrades are a table of Level and Free
   levels, the game's own line first, and Set all has the pick of the two. A table line without the picked column (an
   upgrade that gets no free levels) isn't one of its lines.

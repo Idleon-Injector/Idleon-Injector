@@ -64,7 +64,8 @@ for (const page of pages.filter(({ id, lines }) => lines && id !== "account.map"
             }
             const rows = ["account-row", "item-slot"]
                 .flatMap((name) => byClass(node, name))
-                .map((row) => words(text(row)));
+                // `data-search` finds a row by words it doesn't show, as the page's own search does.
+                .map((row) => words(`${text(row)} ${row.attributes?.["data-search"] ?? ""}`));
             const leaves = new Set(
                 elements(node)
                     .filter(isLeaf)
