@@ -123,7 +123,11 @@ async function intercept(client, config, startupCheats, cheatConfig) {
 
                 // Assign the game variable to a global window property for cheat access
                 const replacementRegex = new RegExp(config.injreg);
-                const newBody = originalBody.replace(replacementRegex, `window.__idleon_cheats__=${AppVar[0]};$&`);
+                // The Steam game runs in a frame, and the cheats in the page around it: their early hooks wait for the
+                // classes there. On the web that page is the game's own.
+                const registry = `window.__idleon_cheats__=${AppVar[0]};`;
+                const toPage = `try{window.parent.__idleon_cheats__=${AppVar[0]}}catch(e){}`;
+                const newBody = originalBody.replace(replacementRegex, `${registry}${toPage};$&`);
 
                 log.debug("Patching game script");
 
