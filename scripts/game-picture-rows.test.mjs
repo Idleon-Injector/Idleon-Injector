@@ -11,7 +11,7 @@ const setIntervalReal = globalThis.setInterval;
 globalThis.setInterval = (...args) => setIntervalReal(...args).unref();
 const fixture = fakeGameData();
 const { router, game } = await createFakeApi(fixture);
-await loadUi(router);
+await loadUi(router, { pagesEnd: true });
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 const { art } = await importRepo("src/ui/services/gamePictures.js");
 const { CUTOUTS } = await importRepo("src/ui/components/views/account/components/arcadeCutouts.js");
