@@ -19,8 +19,9 @@ when the pointer or the keyboard is on its row.
   `--c-panel`, solid.
 - **Quiet until touched.** At rest a row is its name and its value. Max, Reset, − and + come up on hover or keyboard focus
   in room that is always kept, so nothing moves. The row under the pointer gets a faint fill.
-- **On a touch screen** there is no hover: they wait behind the row's "…" (`RowMore`), which gives the field its − and +
-  and opens the other buttons on a second line. The field itself can be typed in without it.
+- **On a touch screen** there is no hover: a tap on the number gives its field a − and +, and the other buttons wait
+  behind the row's "…" (`RowMore`), on a second line. While the field is open its + stands over the "…". A row of
+  a list with no other buttons has no "…".
 - **Tabs are words.** The open one is white, the others muted; on a page wider than its tabs they scroll sideways and fade
   out at the end.
 - **The game's pictures are the signs.** A world is its own portal, Account the white figure, Classes the blue talent
@@ -376,8 +377,9 @@ switches, picking the first option each time.
   Unlocked / Locked, On / Off. It saves on flip; the row shows saving and the ✓ like any save, with no Undo (flipping
   again undoes it), and the switch goes back if the game refuses. The words keep one width, so the switches in a list
   line up. A switch is reachable and flips from the keyboard; it has no glow.
-- **On a touch screen and up to 600 px** a value row shows its name, its field and "…", which opens − and + and the row's
-  buttons on a second line (`has-more`, `RowMore`). What is on stands on that line all the time.
+- **On a touch screen and up to 600 px** a value row shows its name, its number and "…", which opens the row's buttons on
+  a second line (`has-more`, `RowMore`); the number's own tap gives it its − and +. What is on stands on that line all the
+  time.
 - **A search with no results** shows the shared empty state (`EmptyState`), and a save's error shows next to its field.
 
 Not switches, on purpose: picks with a limit or an order (the 2× doublers, Organic labels, palette stars, the cape
@@ -432,11 +434,14 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **Value fields** hold seven digits (9,999,999) at full size; a longer value scrolls inside its field. One width for
   every row keeps the values in one column. On a phone a field shares its line with the switch and grows into what's
   left.
-- **A value you can change reads as a number** (Lumi, 2026-11-27): medium weight, same-width lining digits, in the
-  middle of its field. At rest a faint broken line under it says "you can type here"; the field's ground with − and +
-  replaces the line when the row is touched, and the number doesn't move. A capped value ("40 / 600")
-  centres with its cap as one unit (`NumberInput` sets `--chars`, the shown text's length). A number you can't change
-  has no ground.
+- **A list's number is only the number** (Lumi, 2026-12-23: "numbers ontop with line and how the numbers are there just
+  looks off"): white, medium weight, same-width digits, with no line under it and no ground. The field with − and +
+  comes up around it when the row is pointed at, focused or tapped, and nothing moves.
+- **White can be changed, muted can't.** A number the page only shows (a cap, what the game counts, what a character
+  reads) is muted and never gets a field. It's the one sign a phone has at rest, so a number you can change is never
+  muted; one that only supports the row's main number is a step smaller in the body colour.
+- **A strength's words, a setting's value, and a number inside a tile** (Lab's chips, a pressed picture's field) aren't
+  a column of a list: they stand in the middle of their field.
 - **A cheat's strength reads as words** ("5× faster", "Free"), in the value's own field: see Settings.
 
 ### Tables (decided on Statues, 2026-11-21)
@@ -454,20 +459,22 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **A table page takes the wider measure** (60rem); a list page stays compact (48rem).
 - **Rows are quiet until touched** (every list and table): at rest a table's value has no − / +, and a step picker shows
   only its pick (a tier as its coloured word). The row under the pointer, or with focus in it, shows the controls in
-  place; nothing moves. A table's row always shows them on a touch screen. A step picker too wide for a narrow row
+  place; nothing moves. On a touch screen a tap on the number does it. A step picker too wide for a narrow row
   (Sigils' six tiers) folds into lines of three, like the tray's tier tool, and always shows, with a mouse too.
-- **Numbers sit in the middle of their column, under a centred name** (Lumi, 2026-11-27). A field's number (with its
-  cap, "1 / 4", as one unit) is centred on its line and stays there when the box and − / + show. A read-only number is
-  centred in its cell. The column's name is centred over those numbers (Statues: Level, Deposited; Cooking: Level, Next
-  level, Stop at level). A name column (Statue, Kitchen), a pick (Tier) and a switch column (Save for it, On) keep their
-  name and words at the left, 12px in. Flair stays left too, because its head also holds the unlock switch and a centred
-  name would run into it. Each column says its kind in the code (`columnKind`: a `ValueTableHead` column as a string is
-  a field, `{ label, column: "number" | "steps" | "switch" }` otherwise, or a ValueTableRow field with `steps`), so the
-  head and the cells agree.
+- **A column's digits end on one straight line, and its name ends over them** (Lumi, 2026-12-23; before, they stood in
+  the middle). A max beside a number ("5 / 6") has room of its own after that line, as wide as the longest max on the
+  open tab (`--cap-room`, counted by `NumberInput`), so neither "/ 6" nor "/ 1,000,000" pushes the digits off it. Over
+  its max a number has the warning colour. A long number in a table (more than eight signs, more than four in a table of
+  four or more columns) is written smaller, down to 11px, without its −, and runs out to the left, never over the line.
+  A table folded two to a line (a phone) has one line for each of the two. A read-only number ends on the same line. A
+  name column (Statue, Kitchen), a pick (Tier) and a switch column (Save for it, On) keep their name and words at the
+  left, 12px in. Flair stays left too, because its head also holds the unlock switch. Each column says its kind in the
+  code (`columnKind`: a `ValueTableHead` column as a string is a field, `{ label, column: "number" | "steps" | "switch"
+}` otherwise, or a ValueTableRow field with `steps`), so the head and the cells agree. _test (page-shots/layout)_
 - **A table's head** is one quiet line of names; it takes the page's ground only while rows run under it.
 - **One main number a row:** a value that only supports another (Deposited, progress toward the next level) is a step
-  smaller and muted.
-- **− and +** are a close pair at the field's end, with room before its edge.
+  smaller.
+- **− and +** stand on either side of the number, the − close before it, whatever the field's width.
 - **Names the game writes in capitals** (THICC_SKIN) show in normal case: "Thicc Skin". EXP stays in capitals.
 - **A row starts with its own picture** where the game draws one for it (Lumi: "every row gets its own picture, the list
   stays, like on Stamps"; `rowPictures`). Which picture belongs to which row comes from the game's code, never a guess;
@@ -591,8 +598,7 @@ pieces, and new pages start from them.
 - **A page's title is its sidebar name** (Orion, its tab under Clickers), so it gets its system's icon; the description
   names the thing ("Orion the owl's feathers and upgrades."). Titles, loading and failure lines are normal case ("Reading the
   forge", "Couldn't read the forge").
-- **Numbers in a list end in one column**, capped or not (`field-columns`: a field without a cap keeps the cap's
-  room). An amount left beside the title turns red with a real minus when overspent ("−18 points left").
+- **Numbers in a list end on one line**, capped or not. An amount left beside the title turns red with a real minus when overspent ("−18 points left").
 
 ### World 3 on the same pieces (draft, 2026-11-22)
 

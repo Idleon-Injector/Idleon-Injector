@@ -136,9 +136,6 @@
     height: 40px;
     background: var(--c-panel-dim);
 }
-.account-row.settings-row .number-input-wrapper.number-input-wrapper::after {
-    content: none;
-}
 .settings-row .number-input-wrapper.settings-row__text {
     width: 24rem;
 }

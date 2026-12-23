@@ -1,6 +1,6 @@
 /*
- * A number you can change (NumberInput): −, the number, +. In a row it rests as the number on a faint dashed line; the
- * row pointed at or in use, it becomes a field with its − and +. Their room is always kept, so the number never moves.
+ * A number you can change (NumberInput): −, the number, +. A list's rows rest as their numbers alone (the end of this
+ * file); anywhere else it is a field with its − and +.
  */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
@@ -86,8 +86,9 @@ input[type="number"] {
 
 /*
  * The cap ("2 / 15"): the most the value can be, inside the same box after it, muted and a step smaller so it reads
- * as the limit at a glance. It is never part of the typed text. The value and its cap stand in the middle as one: the
- * number is as wide as its text (NumberInput's --chars), with equal room on either side.
+ * as the limit at a glance. It is never part of the typed text. The number is as wide as its text (NumberInput's
+ * --chars). In a tile the two stand in the middle as one, with equal room on either side; in a list the number ends on
+ * its column's line ("A list's numbers", further down).
  */
 .number-input-wrapper--capped input {
     flex: 0 1 auto;
@@ -134,7 +135,7 @@ input[type="number"] {
     box-shadow: inset 0 0 0 1px var(--c-danger);
 }
 .field-columns .account-row__controls > .capped-value {
-    justify-content: center;
+    justify-content: flex-end;
     width: var(--field-columns-width);
 }
 .field-columns .account-row__controls .number-input-wrapper {
@@ -142,7 +143,7 @@ input[type="number"] {
     min-width: min-content;
 }
 
-/* In a row it waits for the pointer; on a touch screen it is always a field. */
+/* A row's field waits for the pointer in its place; on a touch screen it is always a field, but in a list (below). */
 @media (hover: hover) {
     .account-row .number-input-wrapper {
         background: transparent;
@@ -157,13 +158,201 @@ input[type="number"] {
     .account-row:not(:hover):not(:focus-within) .number-input-btn {
         opacity: 0;
     }
-    .account-row:not(:hover):not(:focus-within) .number-input-wrapper::after {
-        content: "";
-        position: absolute;
-        right: 30px;
-        bottom: 5px;
-        left: 30px;
-        border-bottom: 1px dashed rgba(255, 255, 255, 0.24);
+}
+
+/*
+ * A list's numbers (Lumi, 2026-12-23): at rest only the number, with no line and no ground, its last digit on one line
+ * down the list. The row pointed at or in use, or the number tapped, the field comes up around it, − right before the
+ * number and + after it, in room that is always kept: the digits never move. A number is white when it can be changed
+ * and muted when it can't, so the two are told apart without pointing at them. A setting and a cheat's strength (words)
+ * keep their own look.
+ *
+ * What the lines need to agree on is the room after the digits (--after): the + (30px) and the longest cap of the list,
+ * or of the table's column (NumberInput writes the caps' lengths on the list, --cap-0 for a row's own field, --cap-1 and
+ * on for a table's columns). The columns' names stand over the digits by the same room.
+ */
+.tabbed-list__body,
+.tabbed-list__body > .account-page-pane {
+    --cap-room: calc(var(--cap-0, 0) * 0.47rem);
+}
+.value-cells > :nth-child(1),
+.statue-cells > :nth-child(1) {
+    --cap-room: calc(var(--cap-1, 0) * 0.47rem);
+}
+.value-cells > :nth-child(2),
+.statue-cells > :nth-child(2) {
+    --cap-room: calc(var(--cap-2, 0) * 0.47rem);
+}
+.value-cells > :nth-child(3) {
+    --cap-room: calc(var(--cap-3, 0) * 0.47rem);
+}
+.value-cells > :nth-child(4) {
+    --cap-room: calc(var(--cap-4, 0) * 0.47rem);
+}
+.value-cells > :nth-child(5) {
+    --cap-room: calc(var(--cap-5, 0) * 0.47rem);
+}
+.value-cells > :nth-child(6) {
+    --cap-room: calc(var(--cap-6, 0) * 0.47rem);
+}
+/* Folded two to a line, a row's columns stand under each other: one line for all of them. */
+@media (max-width: 1023px) {
+    .value-cells.value-cells > *,
+    .statue-cells.statue-cells > * {
+        --cap-room: calc(
+            max(var(--cap-1, 0), var(--cap-2, 0), var(--cap-3, 0), var(--cap-4, 0), var(--cap-5, 0), var(--cap-6, 0)) *
+                0.47rem
+        );
+    }
+}
+@media (max-width: 1279px) {
+    .value-table--wide .value-cells.value-cells > * {
+        --cap-room: calc(
+            max(var(--cap-1, 0), var(--cap-2, 0), var(--cap-3, 0), var(--cap-4, 0), var(--cap-5, 0), var(--cap-6, 0)) *
+                0.47rem
+        );
+    }
+}
+.tabbed-list__body .account-row,
+.value-cells > *,
+.statue-cells > * {
+    --after: calc(32px + var(--cap-room));
+}
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .number-input-wrapper {
+    isolation: isolate;
+    justify-content: flex-end;
+    background: transparent;
+}
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .number-input-wrapper > input {
+    position: relative;
+    z-index: 1;
+    flex: 0 1 auto;
+    width: calc(max(var(--chars, 1), 2) * 1ch + 10px);
+    margin: 0;
+    padding: 0 2px 0 0;
+    font-weight: 500;
+    text-align: right;
+}
+/* A long number in a table's column shows whole (tabbed-list.css). */
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .value-cells
+    .number-input-wrapper[data-signs="most"]
+    > input,
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .statue-cells
+    .number-input-wrapper[data-signs="most"]
+    > input {
+    flex-shrink: 0;
+}
+/* A field for words has no − and +. */
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-wrapper
+    > input:only-child {
+    flex: 1 1 0;
+    margin-right: calc(30px + var(--cap-room));
+}
+/* "No limit": the words of an empty field, in full. */
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-wrapper
+    > input:placeholder-shown {
+    width: 5.5rem;
+}
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .number-input__cap {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    min-width: var(--cap-room);
+    margin-right: 0;
+    text-align: left;
+}
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .number-input-btn {
+    z-index: 1;
+    transition: opacity 150ms var(--ease-soft);
+}
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-wrapper:not(.number-input-wrapper--capped)
+    > .number-input-btn:last-child:not(:first-child) {
+    margin-left: calc(3px + var(--cap-room));
+}
+/* The field's ground comes and goes with the −, from its edge to the field's end. */
+.viewport
+    .tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-btn:first-child {
+    position: relative;
+    z-index: auto;
+    align-self: stretch;
+    height: auto;
+    overflow: visible;
+}
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-btn:first-child::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: -60rem;
+    bottom: 0;
+    left: -3px;
+    z-index: -1;
+    border-radius: 11px 0 0 11px;
+    background: var(--c-here);
+    pointer-events: none;
+}
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .number-input-btn:first-child
+    svg {
+    position: relative;
+}
+/* A number that can't be changed. */
+.tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .capped-value {
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
+.tabbed-list__body
+    .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+    .capped-value
+    .number-input__cap {
+    min-width: var(--cap-room);
+}
+/* Without a cap its room stays, so the digits keep their line. */
+.tabbed-list__body .capped-value--no-cap > span:first-child {
+    margin-right: var(--cap-room);
+}
+.field-columns .tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .capped-value {
+    box-sizing: border-box;
+    padding-right: 32px;
+}
+/* Under a finger nothing is pointed at: the tapped number alone gets its field. */
+@media (hover: none) {
+    .number-fits.account-row .number-input-wrapper:not(:focus-within),
+    .number-fits .account-row .number-input-wrapper:not(:focus-within) {
+        background: transparent;
+    }
+    .tabbed-list__body
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+        .number-input-wrapper:not(:focus-within)
+        > .number-input-btn {
+        opacity: 0;
         pointer-events: none;
+    }
+    .tabbed-list__body
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+        .number-input-wrapper
+        > input {
+        min-width: 48px;
+    }
+    /* A tap on the cap counts as one on the number, so with a cap a narrow column keeps its − inside. */
+    .tabbed-list__body
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+        .number-input-wrapper--capped.number-input-wrapper--capped
+        > input {
+        min-width: 30px;
     }
 }

@@ -10,7 +10,7 @@
 .meals-table {
     --meals-column: clamp(6.5rem, var(--page-measure) * 0.26 - 6.1rem, 9.5rem);
     /* An amount runs to "1.00E30", a ribbon to "25 / 25". */
-    --value-columns: var(--meals-column) max(var(--meals-column), 7.75rem) max(var(--meals-column), 7rem)
+    --value-columns: var(--meals-column) max(var(--meals-column), 7.75rem) max(var(--meals-column), 7.25rem)
         var(--meals-column);
 }
 .viewport .meals-table .value-cells {

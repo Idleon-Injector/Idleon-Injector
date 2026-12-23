@@ -1,5 +1,5 @@
-// A field tells its style how long its shown text is (--chars), so a capped value and its cap ("40 / 600") can sit in
-// the middle of the field as one unit. It follows the value, in both the plain and the formatted field.
+// A field tells its style how long its shown text is (--chars), so the − can stand close before the number and a tile's
+// number and its cap ("40 / 600") in the middle as one unit. It follows the value, in both the plain and the formatted field.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi } from "./known-bugs/index.mjs";
@@ -9,7 +9,7 @@ const { router } = await createFakeApi();
 await loadUi(router);
 
 const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
-const { NumberInput } = await importRepo("src/ui/components/NumberInput.js");
+const { NumberInput, CappedValue } = await importRepo("src/ui/components/NumberInput.js");
 
 // VanJS draws a changed state in a microtask; this waits for it.
 const drawn = () => new Promise((resolve) => setImmediate(resolve));
@@ -63,4 +63,10 @@ test("both kinds of field say how long their text is, so a narrow one keeps − 
             assert.equal(signs(field), says, `${shown}, ${more.formatter ? "formatted" : "plain"}`);
         }
     }
+});
+
+test("a read-only number says when it has no cap, so its cap's room stays free", () => {
+    const classes = (cap) => String(CappedValue({ value: 5, cap }).attributes.class);
+    assert.ok(classes(null).includes("capped-value--no-cap"));
+    assert.ok(!classes(10).includes("capped-value--no-cap"));
 });

@@ -36,9 +36,19 @@ export function collectLayout(doc) {
     const words = (el) => (el ? String(el.textContent).replace(/\s+/g, " ").trim() : "");
     const named = (row) =>
         words(first(row, "account-row__name") ?? first(row, "account-row__info") ?? row).slice(0, 48);
+    // Where a number's last digit ends: its input's text, or a read-only value's own words before its cap.
+    const digitsOf = (wrapper) => {
+        const text = find(wrapper, (c) => c.nodeName === "INPUT")[0] ?? [...wrapper.children].filter(shows)[0];
+        if (!text || !doc.defaultView) return null;
+        const style = doc.defaultView.getComputedStyle(text);
+        const at = box(text);
+        if (text.nodeName === "INPUT" && style.textAlign !== "right") return null;
+        return { ...at, right: Math.round(at.right - parseFloat(style.paddingRight)) };
+    };
     const field = (wrapper) => ({
         ...box(wrapper),
         steppers: find(wrapper, (c) => is(c, "number-input-btn")).map(box),
+        digits: digitsOf(wrapper),
     });
     const lists = find(doc.body, (el) => is(el, "tabbed-list__body"));
     return lists.map((list) => {
@@ -92,7 +102,7 @@ export function collectLayout(doc) {
                         ? [...cellsNode.children].filter(shows).map((cell) => {
                               const wrapper = is(cell, "number-input-wrapper")
                                   ? cell
-                                  : first(cell, "number-input-wrapper");
+                                  : (first(cell, "number-input-wrapper") ?? first(cell, "capped-value"));
                               return { ...box(cell), field: wrapper ? field(wrapper) : null };
                           })
                         : [],
@@ -151,6 +161,7 @@ function listBreaks(list, state) {
     };
     for (const column of new Set(rows.map((row) => row.column || ""))) {
         lineUp("the fields", (row) => row.field, ["left", "right"], column);
+        lineUp("the digits", (row) => row.field?.digits, ["right"], column);
         lineUp("the switches", (row) => row.toggle, ["left"], column);
         lineUp("the opening rows' arrows", (row) => row.opener, ["right"], column);
     }
@@ -160,6 +171,13 @@ function listBreaks(list, state) {
     const table = list.rows.filter((row) => row.cells.length === widest && widest > 1);
     for (let i = 0; i < widest && table.length > 1; i++) {
         const want = usual(table.map((row) => row.cells[i].left));
+        const digits = table.filter((row) => row.cells[i].field?.digits);
+        const line = digits.length ? usual(digits.map((row) => row.cells[i].field.digits.right)) : 0;
+        const ragged = digits.find((row) => Math.abs(row.cells[i].field.digits.right - line) > SLACK);
+        if (ragged)
+            breaks.push(
+                `${at}column ${i + 1}'s digits don't line up: in "${ragged.name}" they end at ${ragged.cells[i].field.digits.right}px, elsewhere at ${line}px`
+            );
         const off = table.find((row) => Math.abs(row.cells[i].left - want) > SLACK);
         if (off)
             breaks.push(

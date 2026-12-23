@@ -44,20 +44,18 @@
     display: none;
 }
 
-/* A read-only number (Level) starts where its column's name starts, in the fields' type; one that only supports it
-   (Next level) is a step smaller and muted. */
+/* A number that can't be changed here (Level) is muted, its digits under its column's name; one that only supports it
+   (Next level) is a step smaller. */
 .viewport .automation-value {
-    padding-left: 12px;
     font-size: 1rem;
-    font-weight: 550;
+    font-weight: 450;
     font-variant-numeric: tabular-nums;
-    color: var(--c-text-main);
+    color: var(--c-text-muted);
     white-space: nowrap;
 }
 
 .viewport .automation-value--quiet {
     font-size: 0.875rem;
-    color: var(--c-text-muted);
 }
 
 /* A switch starts where its column's name starts; the last ones end at the row's edge, as every switch of the menu. */
@@ -73,10 +71,10 @@
     padding-left: 6px;
 }
 
-/* "No limit" is the absence of a number: as quiet as a field's cap, not a value. */
+/* "No limit" is the absence of a number: a step smaller than one, but never muted, because it can be changed. */
 .viewport .automation-rows .number-input-wrapper input::placeholder {
     font-size: 0.875rem;
-    color: var(--c-text-faint);
+    color: var(--c-text-body);
     opacity: 1;
 }
 

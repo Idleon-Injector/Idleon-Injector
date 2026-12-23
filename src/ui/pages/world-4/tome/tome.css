@@ -1,11 +1,12 @@
-/* Tome: a record only the game counts shows its value as plain text, in the middle of the fields' column, where
-   their numbers stand. */
+/* Tome: a record only the game counts shows its value as plain text, its digits on the fields' line. */
 .viewport .tome-row__value {
+    box-sizing: border-box;
     width: var(--field-columns-width);
+    padding-right: var(--after);
     font-size: var(--size-value);
-    font-weight: 550;
+    font-weight: 450;
     font-variant-numeric: tabular-nums;
-    text-align: center;
+    text-align: right;
     color: var(--c-text-muted);
 }
 
@@ -18,5 +19,6 @@
 
     .viewport .tome-row__value {
         width: 5.5rem;
+        padding-right: 2px;
     }
 }

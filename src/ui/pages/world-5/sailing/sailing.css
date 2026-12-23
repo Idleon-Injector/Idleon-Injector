@@ -9,7 +9,8 @@
 .sailing-captains {
     --captain-column: calc(var(--page-measure) * 0.125);
     /* An EXP runs to "10.8K", a bonus to "79 / 79". */
-    --value-columns: repeat(2, max(5.5rem, var(--captain-column))) repeat(3, max(7rem, var(--captain-column)));
+    --value-columns: repeat(2, max(5.5rem, var(--captain-column))) max(6.75rem, var(--captain-column))
+        repeat(2, max(7.125rem, var(--captain-column)));
 }
 
 /* Why a captain can't be removed (on a boat, the last one): a short amber line beside the button, like a row's warning. */
