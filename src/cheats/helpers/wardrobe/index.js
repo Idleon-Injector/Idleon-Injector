@@ -6,6 +6,7 @@
  */
 import { cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatState } from "../../core/state.js";
+import { monitor } from "../../core/valueMonitor.js";
 import { parsePath } from "../../utils/pathResolver.js";
 import { characterInPlay, craftingBonuses, perfectEquippedWrites, perfectFoodWrites } from "./perfect.js";
 import { equippedSpecialRolls } from "./special.js";
@@ -47,15 +48,18 @@ function tryOn(run) {
         }
         recalculateEquipped();
     };
-    try {
-        return run(putOn);
-    } finally {
-        for (const [parent, key, old] of taken.reverse()) parent[key] = old;
-        if (sets) gga.DNSM.h.SetBonusTOTz = sets;
-        else delete gga.DNSM.h.SetBonusTOTz;
-        gga.OptionsListAccount[379] = unlocked;
-        recalculateWardrobe();
-    }
+    // A Watch on one of these values (Search) would log gear that was never worn.
+    return monitor.quietly(() => {
+        try {
+            return run(putOn);
+        } finally {
+            for (const [parent, key, old] of taken.reverse()) parent[key] = old;
+            if (sets) gga.DNSM.h.SetBonusTOTz = sets;
+            else delete gga.DNSM.h.SetBonusTOTz;
+            gga.OptionsListAccount[379] = unlocked;
+            recalculateWardrobe();
+        }
+    });
 }
 
 /** The food capacity the character will have once `writes` land (#336): the game works it out from what is worn. */
