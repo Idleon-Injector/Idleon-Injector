@@ -37,8 +37,8 @@ const rowsOf = (root) => {
     const closed = new Set(byClass(root, "account-page-pane--hidden").flatMap((pane) => byClass(pane, "account-row")));
     return allRowsOf(root).filter((row) => !closed.has(row));
 };
-// The items beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
-const MENU = new Set(["StampA1", "Quest91", "Quest89", "Quest52", "PremiumGem", "PureWater", "Quest57"]);
+// The items and the card beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
+const MENU = new Set(["StampA1", "Quest91", "Quest89", "Quest52", "PremiumGem", "PureWater", "Quest57", "A0"]);
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
@@ -847,7 +847,7 @@ for (const [file, tabs] of WORLDS) {
         const asked = askGame({});
         const root = (await importRepo(page)).default.component();
         await until(() => allRowsOf(root).length > 0, "the rows");
-        // The menu asks for a mob and items of its own now and then.
+        // The menu asks for a mob, items and a card of its own now and then.
         const names = () =>
             asked.flatMap(([kind, ...batch]) =>
                 kind === "mob" ? [] : batch.filter((name) => !MENU.has(name)).map((name) => `${kind}:${name}`)
