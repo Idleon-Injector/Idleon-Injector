@@ -1613,6 +1613,14 @@ test("upgrade vault: a level at its max is quiet, one that can go up isn't; a fa
     await until(() => note(second) === "7 / 20", "the next try to clear it");
 });
 
+test("bubba: an upgrade starts with its name, what it gives smaller under it", async () => {
+    const root = await openPage("src/ui/pages/account/clickers/3-bubba.js");
+    const row = byClass(root, "value-row")[0];
+    const [name, gives] = byClass(row, "account-row__titles")[0].childNodes.filter((node) => node?.nodeType === 1);
+    assert.ok(String(name.attributes.class) === "account-row__name" && text(name));
+    assert.ok(String(gives.attributes.class) === "account-row__note" && text(gives));
+});
+
 test("bubba: an upgrade's level saves and clears the game's cached level total after it", async () => {
     const root = await openPage("src/ui/pages/account/clickers/3-bubba.js");
     const row = byClass(root, "value-row")[0];

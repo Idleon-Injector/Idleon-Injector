@@ -13,11 +13,13 @@ const draftOf = (field, value) =>
 /**
  * A field still showing the value its draft was taken from (as typed back, or as its rounded display, like
  * "1.03K") is untouched: it keeps the stored value exactly, so tabbing through a field never saves a rounded
- * copy, and a reload that moves the stored value on doesn't make the old one an edit.
+ * copy, and a reload that moves the stored value on doesn't make the old one an edit. A field that says how it shows its
+ * number (`toDraft`) shows only that: with 1,234,567 in full there, 1.23M was typed.
  */
 const isUntouched = (field, raw, stored) => {
     const text = String(raw ?? "").trim();
-    return [String(stored ?? ""), draftOf(field, stored), largeFormatter(stored ?? 0)].includes(text);
+    const shown = field.toDraft ? [] : [largeFormatter(stored ?? 0)];
+    return [String(stored ?? ""), draftOf(field, stored), ...shown].includes(text);
 };
 const sameValue = (a, b) => a === b || (a !== null && a !== undefined && String(a) === String(b));
 

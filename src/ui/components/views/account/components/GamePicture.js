@@ -136,7 +136,17 @@ const paint = (kind, name, size, most) => {
         const crop = document.createElement("canvas");
         crop.width = right - left + 1;
         crop.height = bottom - top + 1;
-        crop.getContext("2d").drawImage(cell, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
+        crop.getContext("2d", { willReadFrequently: true }).drawImage(
+            cell,
+            left,
+            top,
+            crop.width,
+            crop.height,
+            0,
+            0,
+            crop.width,
+            crop.height
+        );
         const scale = Math.min(size / Math.sqrt(crop.width * crop.height), most / Math.max(crop.width, crop.height));
         const out = document.createElement("canvas");
         out.width = Math.max(1, Math.round(crop.width * scale * ratio));

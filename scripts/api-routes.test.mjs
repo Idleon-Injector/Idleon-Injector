@@ -409,7 +409,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     const forty = Array.from({ length: 40 }, (_, i) => `A${i}`).join(",");
     const worldFour = ["meal", "spice", "egg", "breeding-upgrade", "chip", "jewel", "mob"];
     const account = (
-        "vault event-shop ballot meritocracy task class bubba poppy grimoire bone compass dust tesseract tachyon " +
+        "vault event-shop ballot meritocracy task class bubba poppy clicker grimoire bone compass dust tesseract tachyon " +
         "armory royal-statue"
     ).split(" ");
     const worldsThreeAndSix =

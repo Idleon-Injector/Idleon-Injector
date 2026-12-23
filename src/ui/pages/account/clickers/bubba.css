@@ -2,3 +2,11 @@
 .viewport .bubba-upgrades {
     --value-columns: repeat(2, 9.5rem);
 }
+/* The name, and under it what it does, a step bigger than a note: a player reads down them. */
+.viewport .bubba-upgrades .account-row__note {
+    font-size: 0.875rem;
+}
+/* A die that isn't rolled. */
+.bubba-dice .is-bare .game-picture__art {
+    opacity: 0.3;
+}

@@ -146,7 +146,8 @@ export const paintFrame = (canvas, source, index, width, height) => {
     const grown = document.createElement("canvas");
     grown.width = width * step;
     grown.height = height * step;
-    const grow = grown.getContext("2d");
+    // Off the graphics card: most are read back at once as an image, which waits for it for 10 ms and more each.
+    const grow = grown.getContext("2d", { willReadFrequently: true });
     grow.imageSmoothingEnabled = false;
     grow.drawImage(source, index * width, 0, width, height, 0, 0, grown.width, grown.height);
     const pen = canvas.getContext("2d");

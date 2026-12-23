@@ -230,8 +230,11 @@ export const pageOfCheat = (value) => {
     return rowsByCommand.get(command)?.key.split(":")[1] ?? PAGE_RUNS[command] ?? "";
 };
 
-/** A page's panel rows: all its system's rows, on every tab. */
-export const cheatsOfPage = (page) => PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
+/** A page's panel rows: all its system's rows, on every tab, a tab's own first. */
+export const cheatsOfPage = (page) => {
+    const rows = PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
+    return page.tab ? [...rows].sort((a, b) => (b.tab === page.tab) - (a.tab === page.tab)) : rows;
+};
 
 /** Old command names that still run (the game side maps them in runCheat): search finds a cheat by them too. */
 export const OLD_NAMES = { "w5 collider": "w3 collider", "automation tarpit": "automation poppy" };

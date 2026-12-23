@@ -460,13 +460,15 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **The name first and big, its bonus smaller under it** (Lumi, 2026-12-23, for every page; Cards and the Attire Rack do
   it, pages from before still show the bonus first until their turn). Only the game's words show, never a number the
   page works out: the game's own numbers come from many multipliers. A card's bonus has its number, because the game
-  gives both halves of it (the card's level, and what a level adds). A percent bonus ends in "%".
+  gives both halves of it (the card's level, and what a level adds), and an upgrade's line has the numbers the game
+  itself fills in (`readComputed`). A percent bonus ends in "%".
 - **A warning banner holds only a warning.** A useful fact that isn't one becomes a short line under the title.
 
 ### What you press shows on the right (Lumi picked it from pictures, 2026-12-23)
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
-Board's Achievements; next Orion's upgrades). The pieces are `components/PressPage.js` and `styles/press-page.css`.
+Board's Achievements, Orion's and Poppy's upgrades). The pieces are `components/PressPage.js` and
+`styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
@@ -500,6 +502,14 @@ Board's Achievements; next Orion's upgrades). The pieces are `components/PressPa
   pictures from the game the same page shows names and numbers, with no room kept.
 - **A save that failed is said in both places:** the reason under its field, "Not saved" under its picture, so it isn't
   lost once another one is pressed.
+- **What the thing has is not one of its upgrades** (Orion's feathers, Poppy's fish and reset points): it stands on a
+  line of its own over the grid (`clicker-values`), its sign, its name and its number, changed where it stands. Set all
+  never touches it. On a phone these are rows.
+- **A page of a few groups shows them all under each other,** each with its name and the game's own number to a line;
+  with nothing pressed the right side picks which group Set all changes (`ClickerPage.js`). A thing the game draws and
+  doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
+- **The page's own cheats come first** in its Cheats, then the rest of its system's (Poppy boosts on Poppy's page).
+  _test (page-cheats)_
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
   the right side keeps the last 12 things pressed: otherwise every one ever shown stays in memory.
 
@@ -777,7 +787,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
   in the game's order, parted where the game parts them: after each Vault Mastery. An upgrade's text is the game's two
   lines as one; a part of it about something the game counts live is left out whole, never cut in the middle.
 - **Bubba's places are tabs** (Upgrades, Meat, Charisma, Gifts, Dice); its upgrades are a table of Level and Free
-  levels, the game's own line first, and Set all has the pick of the two. A table line without the picked column (an
+  levels, its name first and what it gives under it, and Set all has the pick of the two. That setting a level
+  resets nothing is said once, under the title. A table line without the picked column (an
   upgrade that gets no free levels) isn't one of its lines.
 - **A bundle is a switch** (Lumi, 2026-11-27: "bundles is weird, it should be a switch like the rest"): on buys it, off
   marks it not received (its items stay). Its word is "Buying" while the game confirms a buy and "Owned" once it has it.
