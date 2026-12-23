@@ -639,8 +639,9 @@
 .no-pictures .press-values--all {
     column-gap: 0;
 }
-.no-pictures .press-tile--small {
-    column-gap: 0;
+/* The number under its name still. */
+.viewport .no-pictures .press-tile--small {
+    grid-template-columns: minmax(0, auto);
 }
 
 /* ---- The sheet ---- */
