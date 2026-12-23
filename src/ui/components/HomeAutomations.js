@@ -42,24 +42,30 @@ const lineOf = ({ cheat, on, failed, waiting, did }) => {
  * @param {{val: boolean}} opts.settled set once the game has answered or failed to: how much room they take is known
  */
 export const HomeAutomations = ({ load, settled }) => {
-    const shown = new Map(); // cheat -> { entry: its state, node }
+    const shown = new Map(); // cheat -> { entry: its state, node, says: what its switch said }
     const kept = new Set(); // switched off here
     const grid = div({ class: "home-grid" });
     const count = van.state(null); // how many are on; null until the game was read
     const rows = van.state(0);
     const failed = van.state(false);
 
-    const Entry = (entry) => {
+    const Entry = (entry, { said, say, clear }) => {
         const { cheat, label, startup } = entry.val;
-        const { said, say, clear } = useSaid();
         const late = useStillWaiting();
         const answer = late.over(said);
         // Each by itself: a read that says the same again draws nothing.
         const kind = van.derive(() => lineOf(entry.val).kind);
         const text = van.derive(() => lineOf(entry.val).text);
         const when = van.derive(() => lineOf(entry.val).when ?? "");
+        // A switch's failure gives way once the game has something newer to say than the read after the switch had.
+        const news = () => [entry.val.on, entry.val.failed, entry.val.waiting, entry.val.did?.[0]?.time].join();
+        let known = null; // null while a switch waits for its answer
+        van.derive(() => {
+            if (news() !== known && known !== null) clear();
+        });
         const flip = async (on) => {
             clear();
+            known = null;
             if (!on) kept.add(cheat);
             try {
                 await switchAutomation(cheat, on, late.onLate, startup);
@@ -68,6 +74,7 @@ export const HomeAutomations = ({ load, settled }) => {
             }
             // What the game holds now, whatever the switch did.
             await inTurn(read).catch(() => {});
+            known = news();
             load();
             return { ok: entry.val.on === on };
         };
@@ -111,8 +118,9 @@ export const HomeAutomations = ({ load, settled }) => {
             if (known) known.entry.val = automation;
             else {
                 const entry = van.state(automation);
-                const [node] = buildNodes(() => Entry(entry)); // what it follows ends with it
-                shown.set(automation.cheat, { entry, node });
+                const says = useSaid();
+                const [node] = buildNodes(() => Entry(entry, says)); // what it follows ends with it
+                shown.set(automation.cheat, { entry, node, says });
             }
             const { node } = shown.get(automation.cheat);
             if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);
@@ -167,7 +175,9 @@ export const HomeAutomations = ({ load, settled }) => {
         void store.app.heartbeat;
         const wasHere = here;
         here = store.app.activeTab === VIEWS.HOME.id;
-        if (here) return void ((!wasHere || failed.rawVal || isNews()) && readOnce());
+        // Without a game too: only a read that fails says there is none.
+        if (here) return void ((!wasHere || failed.rawVal || !store.app.heartbeat || isNews()) && readOnce());
+        for (const { says } of shown.values()) says.clear();
         if (!kept.size) return;
         kept.clear();
         show([...shown.values()].map(({ entry }) => entry.rawVal).filter(({ on }) => on));
