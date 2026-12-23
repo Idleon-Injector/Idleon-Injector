@@ -284,11 +284,11 @@ const TABS = [
     },
 ];
 
-// Its lines, for the menu's search.
+// Its lines, for the menu's search, each with its tab: a hit opens there, with all of that tab's rows.
 const lines = async () => [
-    ...(await readUpgrades({ definitions: "ArcaneUpg" })).map(({ name, bonus }) => [name, bonus]),
-    ...TACHYONS.map(([bonus, name]) => [name, bonus]),
-    ...(await readMaps()).map(({ name }) => [name]),
+    ...(await readUpgrades({ definitions: "ArcaneUpg" })).map(({ name, bonus }) => [name, bonus, "upgrades"]),
+    ...TACHYONS.map(([bonus, name]) => [name, bonus, "tachyons"]),
+    ...(await readMaps()).map(({ name }) => [name, "", "maps"]),
 ];
 
 export default definePage({

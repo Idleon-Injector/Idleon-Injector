@@ -115,20 +115,6 @@
     color: var(--c-text-muted);
 }
 
-/* 700 rows: only those near the window are laid out. Their heights differ; each layout takes about the middle one. */
-.option-item {
-    content-visibility: auto;
-    contain-intrinsic-size: 74px;
-}
-[data-columns="2"] > .option-item {
-    contain-intrinsic-size: 111px;
-}
-@media (max-width: 760px) {
-    .option-item {
-        contain-intrinsic-size: 150px;
-    }
-}
-
 /* An Account Options row leads with its slot's number, which is its name in the game. */
 .option-item .account-row__index {
     position: static;

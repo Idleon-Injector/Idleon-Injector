@@ -1141,16 +1141,21 @@ const TABS = [
     },
 ];
 
-// Its lines, for the menu's search.
+// Its lines, for the menu's search, each with its tab: a hit opens there, with all of that tab's rows.
 const lines = async () => [
     ...(await readUpgrades({ definitions: "ArmoryUpg", orderPath: "Research[43]" })).map(({ name, bonus }) => [
         name,
         bonus,
+        "upgrades",
     ]),
     ...toIndexedArray((await readCList("Research[40]")) ?? [])
         .filter((name) => !isStatueToCome(name))
-        .map((name) => [statueName(name)]),
-    ...(await readUpgrades({ definitions: "OrbletMarket", maxAt: 3 })).map(({ name, bonus }) => [name, bonus]),
+        .map((name) => [statueName(name), "", "statues"]),
+    ...(await readUpgrades({ definitions: "OrbletMarket", maxAt: 3 })).map(({ name, bonus }) => [
+        name,
+        bonus,
+        "orblets",
+    ]),
 ];
 
 export default definePage({

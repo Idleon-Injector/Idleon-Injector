@@ -348,7 +348,10 @@ export async function loadUi(router) {
     };
     // Re-renders swap the node in its parent, so a test can read what a page shows after a change.
     class Node {
-        isConnected = true;
+        // Pages render here without being put in the body; a test about rows outside the document sets its own.
+        get isConnected() {
+            return true;
+        }
         replaceWith(next) {
             const siblings = this.parentNode?.childNodes ?? [];
             const index = siblings.indexOf(this);
@@ -385,6 +388,7 @@ export async function loadUi(router) {
             for (const child of children) this.insertBefore(child, first);
         }
         replaceChildren(...children) {
+            for (const child of this.childNodes) if (child.parentNode === this) child.parentNode = null;
             this.childNodes = [];
             this.append(...children);
         }
