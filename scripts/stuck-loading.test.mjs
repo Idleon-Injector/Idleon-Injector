@@ -117,6 +117,7 @@ function startWithoutCheats(t, { enableUI = false, mocks = {} } = {}) {
         "./modules/config/setupWizard": { runSetupWizard: async () => {} },
         "./modules/game/gameAttachment": { attachToTarget: async () => undefined },
         "./modules/game/cheatInjection": { setupIntercept: async () => client, createCheatContext: () => "window.x" },
+        "./modules/game/crashRescue": { watchForCrash: async () => {} },
         "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
         "./modules/server/apiRoutes": { setupApiRoutes() {} },
         "./modules/cli/cliInterface": { startCliInterface: async () => {} },

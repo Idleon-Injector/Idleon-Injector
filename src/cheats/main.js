@@ -47,6 +47,7 @@ import { getHookFailures, installEarlyHooks } from "./core/hooks.js";
 import "virtual:hooks";
 import { getAutomations } from "./core/automations.js";
 import { checkSave, readSave, takeSaveCopy } from "./core/saveCopy.js";
+import { gameStopped } from "./core/frameWatch.js";
 // Every automation file in src/cheats/automations/, found by the build (rollup.config.mjs)
 import "virtual:automations";
 
@@ -115,6 +116,9 @@ window.takeSaveCopy = takeSaveCopy;
 window.readSave = readSave;
 // The help report's check of the save (#411)
 window.checkSave = checkSave;
+
+// Whether the game's picture loop has ended, for the crash rescue
+window.gameStopped = gameStopped;
 
 // Monitor API
 window.monitorWrap = (id, path) => monitor.wrap(id, path);

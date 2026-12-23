@@ -16,6 +16,7 @@ const { runSetupWizard } = require("./modules/config/setupWizard");
 const { attachToTarget, releaseMenuFrame } = require("./modules/game/gameAttachment");
 
 const { setupIntercept, createCheatContext } = require("./modules/game/cheatInjection");
+const { watchForCrash } = require("./modules/game/crashRescue");
 const { createWebServer, startServer, stopServer } = require("./modules/server/webServer");
 const { broadcastCheatStates, connectGame } = require("./modules/server/wsServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
@@ -366,6 +367,8 @@ async function main() {
                 log.error("Page load handler failed:", loadEventError);
             }
         });
+        await watchForCrash(client, config.injectorConfig);
+
         // add small delay to fix ERR_CERT_VERIFIER_CHANGED
         if (target === "web") {
             await new Promise((resolve) => setTimeout(resolve, 250));

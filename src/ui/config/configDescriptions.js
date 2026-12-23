@@ -730,6 +730,8 @@ export const configDescriptions = {
     "injectorConfig.webPort": "Port for the webui",
     "injectorConfig.webUiOnNetwork":
         "Let phones and other devices on your network open the webui. Anyone on that network can then control the injector and your PC.",
+    "injectorConfig.crashRescue":
+        "Loads the game again when it crashes or its picture stops for good, twice in a row at most",
     "injectorConfig.onLinuxTimeout": "Timeout in milliseconds for Linux-specific operations",
     "injectorConfig.target": "Injection target platform (steam or web)",
     "injectorConfig.webUrl": "Idleon web URL when using browser injection",
