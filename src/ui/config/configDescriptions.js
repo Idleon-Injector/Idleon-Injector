@@ -5,6 +5,7 @@ export const configDescriptions = {
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
     "cheatConfig.fpsLimit": "Draws the game 60 times a second at most. Game speed stays the same",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
+    "cheatConfig.fewerDrops": "Draws only some of the items on a crowded floor. All of them stay there",
     "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
     "cheatConfig.automation.pets":
         'Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.',
