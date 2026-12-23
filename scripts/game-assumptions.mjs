@@ -81,6 +81,13 @@ const sushiSigns = (src) =>
     [...src("src/cheats/helpers/gamePictures.js").matchAll(/\[(\d+), "(\\u[0-9a-f]{4})"\]/g)].map(
         (m) => `${m[1]} ${m[2]}`
     );
+// The clickers' upgrades as the game writes them: Orion's letters, then Poppy's with the Tar Pit's behind them.
+const clickerLetters = (src) => {
+    const [orion, poppy, tarPit] = [
+        ...src("src/cheats/helpers/gamePictures.js").matchAll(/letters: "((?:\\u[0-9a-f]{4})+)"/g),
+    ].map((m) => m[1]);
+    return [orion, poppy + tarPit];
+};
 const placeNames = (src) =>
     [...src("src/ui/components/views/account/placeNames.js").matchAll(/"([^"]{2,})"/g)].map((m) => m[1]);
 
@@ -524,8 +531,8 @@ export const ASSUMPTIONS = [
         ],
     },
     {
-        where: "src/cheats/helpers/gamePictures.js (SUSHI_SIGNS)",
-        what: "the fonts and letters of the Sushi Station's signs: Bucks, Fuel and a perfect sushi's",
+        where: "src/cheats/helpers/gamePictures.js (SUSHI_SIGNS, CLICKER_SIGNS)",
+        what: "the fonts and letters of the Sushi Station's signs (Bucks, Fuel, a perfect sushi's) and the clickers'",
         actual: (game, src) => {
             const code = game.replace(/\n/g, "");
             // Each letter is written with its font set last before it.
@@ -535,6 +542,12 @@ export const ASSUMPTIONS = [
             });
         },
         expected: (src) => sushiSigns(src),
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (CLICKER_UPGRADES)",
+        what: "the letters of Orion's upgrades' pictures, and of Poppy's and the Tar Pit's (one string in the game)",
+        actual: (game, src) => clickerLetters(src).filter((letters) => game.includes(`"${letters}"`)),
+        expected: (src) => clickerLetters(src),
     },
     {
         where: "src/cheats/helpers/gamePictures.js (PAGE_FILES, BACKGROUNDS)",
