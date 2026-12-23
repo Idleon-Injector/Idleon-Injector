@@ -124,30 +124,36 @@ let megaHeld = null; // what The Great Mega Reset costs while it holds back the 
  * least feathers made / today's rate, since the rate only grows within a run.
  * ponytail: an estimate. Today's rate for both waits leans towards the restart; shiny feathers (OLA 264), which a
  * restart keeps, make the new run quicker still. A full replay of the buys is the upgrade if it picks wrong.
+ *
+ * Today's rate is the dearest thing Orion asks the game. While `buying`, it isn't asked when the answer can't matter:
+ * neither reset is saved for and another upgrade is cheaper than both.
  */
-function orionResets(items, settings) {
+function orionResets(items, settings, price, buying) {
     watchOrionRun();
     megaHeld = null;
     const restart = items.find((item) => item.id === 4);
     const megaEntry = settings.get("8");
     const o = ola();
+    if (!restart || !megaEntry?.on || !belowStopAt(o[262], megaEntry.stopAt)) return items;
+    const megaCost = price(8);
+    // The picked reset is saved for when either one is, or the other upgrades would spend what it waits for.
+    const save = restart.save || Boolean(megaEntry.save);
+    const others = items.filter((item) => item !== restart && item.id !== 8);
+    const cheaper = (item) => !item.save && item.cost < Math.min(restart.cost, megaCost);
+    if (buying && !save && others.some(cheaper)) return others;
     const rate = summoning("OwlFeatherRate", 0, 0);
-    if (!restart || !megaEntry?.on || !belowStopAt(o[262], megaEntry.stopAt) || !(rate > 0)) return items;
-    const megaCost = summoning("OwlCost", 8, 0);
+    if (!(rate > 0)) return items;
     // A locked Mega Reset counts too: it waits for the feathers it unlocks at, as well as its price.
     const megaWait = Math.max(0, megaCost - o[253], Number(cList.Owlz[8][3]) - o[263]) / rate;
     const runTime = Math.max(o[263] / rate, runStart === null ? 0 : (Date.now() - runStart) / 1000);
     const boost = 3 + 2 * summoning("OwlMegafeather", 6, 0);
     const restartFirst = Math.max(0, restart.cost - o[253]) / rate + (runTime + megaWait) / boost;
-    // The picked reset is saved for when either one is, or the other upgrades would spend what it waits for.
-    const save = restart.save || Boolean(megaEntry.save);
-    const others = items.filter((item) => item !== restart && item.id !== 8);
     if (restartFirst < megaWait) return [...others, { ...restart, save }];
     megaHeld = megaCost;
     const mega = items.find((item) => item.id === 8);
     if (mega) return [...others, { ...mega, save }];
     // Still locked, it can't be bought (waits), but its feathers stay saved.
-    return save ? [...others, { id: 8, name: label(cList.Owlz[8]), cost: megaCost, save, waits: true }] : others;
+    return save ? [...others, { id: 8, row: cList.Owlz[8], cost: megaCost, save, waits: true }] : others;
 }
 
 /** Notes when an Orion run begins: a restart or Mega Reset, bought by anyone, drops feathers made (OLA 263). */
@@ -264,15 +270,27 @@ const rooBonus = (row, level) => {
 /**
  * The upgrades that may be bought now: switched on, unlocked, below their stop-at, and allowed by the game (and, for
  * Orion, the reset that brings the next megafeather sooner).
+ *
+ * One tick hands the same `kept` prices to all its scans, as { level, cost } by row: a row is priced again once its
+ * level changed. The discounts lower every row's price, so one row that is still at its level tells whether the rest
+ * still holds.
  */
-function buyable(key) {
+function buyable(key, kept = new Map(), buying = false) {
     const clicker = CLICKERS[key];
+    const [sure, was] =
+        [...kept].find(([i, { level, cost }]) => cost > 0 && cost < Infinity && clicker.level(i) === level) ?? [];
+    if (!was || clicker.cost(sure) !== was.cost) kept.clear();
+    const price = (i) => {
+        const level = clicker.level(i);
+        if (kept.get(i)?.level !== level) kept.set(i, { level, cost: clicker.cost(i) });
+        return kept.get(i).cost;
+    };
     const settings = new Map(picksOf(key).map((entry) => [String(entry.id), entry]));
     // The game can refuse a buy: only a level that went up is one.
-    const buy = (i, name) => {
+    const buy = (i, row) => {
         const before = clicker.level(i);
         clicker.buy(i);
-        if (clicker.level(i) > before) logDone("Bought", name, { to: clicker.level(i), many: "upgrades" });
+        if (clicker.level(i) > before) logDone("Bought", label(row), { to: clicker.level(i), many: "upgrades" });
     };
     const items = clicker.rows().flatMap((row, i) => {
         const entry = settings.get(String(i));
@@ -281,9 +299,9 @@ function buyable(key) {
         // One the game refuses for now is left out, unless it is saved for: then what was saved must stay unspent.
         const waits = clicker.canBuy?.(i) === false;
         if (waits && !save) return [];
-        return [{ id: i, name: label(row), cost: clicker.cost(i), save, waits, buy: () => buy(i, label(row)) }];
+        return [{ id: i, row, cost: price(i), save, waits, buy: () => buy(i, row) }];
     });
-    return clicker.choose ? clicker.choose(items, settings) : items;
+    return clicker.choose ? clicker.choose(items, settings, price, buying) : items;
 }
 
 /** One shop's currency and upgrades, for its Automation tab. */
@@ -323,7 +341,8 @@ export const runClicker = (key) => () => {
     for (const shop of SHOPS[key]) {
         try {
             CLICKERS[shop].before?.();
-            bought[key] += buyCheapestFirst(() => buyable(shop), CLICKERS[shop].money, savingOf(shop));
+            const kept = new Map();
+            bought[key] += buyCheapestFirst(() => buyable(shop, kept, true), CLICKERS[shop].money, savingOf(shop));
         } catch (error) {
             failure ??= error;
         }
@@ -350,7 +369,7 @@ export const clickerStatus = (key) => () => {
     if (wait) return wait;
     const anyOn = anyOnIn(key);
     const goals = SHOPS[key].map((shop) => nextGoal(buyable(shop))).filter(Boolean);
-    const saving = goals.map(({ name, cost }) => `${name} (${notate(cost)})`).join(" and ");
+    const saving = goals.map(({ row, cost }) => `${label(row)} (${notate(cost)})`).join(" and ");
     let doing = saving ? `Saving for ${saving}` : "Buying cheapest first";
     doing = CLICKERS[key].held?.() || doing;
     if (!anyOn) doing = "Landing catches; no upgrade is switched on";

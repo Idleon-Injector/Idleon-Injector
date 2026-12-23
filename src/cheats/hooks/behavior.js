@@ -10,7 +10,7 @@
 import { cheatConfig, cheatState } from "../core/state.js";
 import { behavior, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
-import { noteBubblePopup } from "../helpers/automation/bubbles.js";
+import { buyingBubble } from "../helpers/automation/bubbles.js";
 
 // Around: a forced roll replaces the game's random number, so the game's roll must not run.
 defineHook(
@@ -103,8 +103,9 @@ defineHook(
     }
 );
 
-// A bubble upgrade spawns its "+n" popup at the menu panel's spot even with the menu closed; the automation takes it away.
-defineHook({ id: "automation.bubbles", target: () => behavior, method: "createRecycledActor" }, (base) => {
-    noteBubblePopup(base);
-    return base;
-});
+// Around: a bubble upgrade spawns its "+n" popup at the menu panel's spot even with the menu closed; it must never be
+// created for one the automation buys.
+defineHook(
+    { id: "automation.bubbles", target: () => behavior, method: "createRecycledActor", around: true },
+    (callOriginal) => (buyingBubble() ? null : callOriginal())
+);

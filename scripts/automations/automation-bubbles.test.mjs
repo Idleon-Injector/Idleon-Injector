@@ -3,7 +3,7 @@
 // bubble with the lowest % of its max goes first, up to one page-wide target %; bubbles without a max need a stop-at;
 // no Save for it and no saving; a Particles row waits until the particle buy is open; buying pauses
 // while the alchemy menu is open or Bargain Tags are held; affordability is checked here, since the game's own check
-// only covers cost icons on screen; and the "+n" popup the buy spawns with the menu closed is taken away.
+// only covers cost icons on screen; and the "+n" popup the buy spawns with the menu closed is never created.
 // Changed with Lumi on 2026-12-04: a row's stop-at wins over the page's goals for both kinds (a decay bubble goes past
 // the target % to it), and a page-wide linear level raises the bubbles without a max that have no stop-at; progress
 // is level over that goal, so the lowest progress still goes first across both kinds.
@@ -15,14 +15,24 @@ import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
-// The game's setup installs the hooks; the popup one is on createRecycledActor.
+
+const script = context["com.stencyl.behavior.Script"];
+let store; // what the menu counts as owned
+let recounts = 0; // how often it walked the inventory and storage for that
+const popups = []; // the actors the game created
+context["scripts.ActorEvents_232"].prototype._customEvent_PostOfficeIMG = function () {
+    if (this._TRIGGERtext !== "z") return;
+    recounts++;
+    this._ItemsAndStorageOWNED = { h: { ...store } };
+};
+script.createRecycledActor = (type) => {
+    popups.push(type);
+    return { type };
+};
+// The game's setup installs the hooks; the ones on the recount and on createRecycledActor leave them out of a buy.
 (await importRepo("src/cheats/core/hooks.js")).installHooks();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
-
-const script = context["com.stencyl.behavior.Script"];
-const recycled = [];
-script.recycleActor = (actor) => recycled.push(actor);
 
 // Cauldron 0: two bubbles with a max (decay, x2 = 50), one without (add), one undiscovered, and a placeholder.
 const row = (name, formula, items, description = "+{_Base_STR") => [
@@ -44,10 +54,8 @@ const ROWS = [
 ];
 const LIQUID_SHOP_PRICE = 999; // what CauldronCosts answers while the menu's last tab is the liquid shop
 
-let store; // what the menu counts as owned
 let menu;
 let buys; // "cauldron:bubble" per paid upgrade
-let spawned; // the popups the game's buy created
 let doubles; // bubbles whose next upgrade rolls a free extra level
 let costScale; // grows item costs, to open the particle buy
 const stats = () => context["scripts.ActorEvents_189"]._customBlock_CauldronStats;
@@ -73,17 +81,13 @@ const setGame = ({ levels = [10, 40, 5, 0, 0], owned = {} } = {}) => {
     });
     store = { CopperOre: 1e6, OakTree: 1e6, Liquid1: 1000, ...owned };
     buys = [];
-    spawned = [];
-    recycled.length = 0;
+    popups.length = recounts = 0;
     doubles = new Set();
     costScale = 1;
-    menu = {
+    menu = Object.assign(Object.create(context["scripts.ActorEvents_232"].prototype), {
         _GenINFO: Object.assign([], { 17: 0, 39: [3, 3] }),
         _TRIGGERtext2: "bubbleNormal",
         _ParticleAfford: 0,
-        _customEvent_PostOfficeIMG() {
-            if (this._TRIGGERtext === "z") this._ItemsAndStorageOWNED = { h: { ...store } };
-        },
         // The game's buy with the menu closed: no affordability check, currencies may go below 0.
         _customEvent_BubbleHoldDown() {
             const [c, b] = this._GenINFO[39];
@@ -101,10 +105,12 @@ const setGame = ({ levels = [10, 40, 5, 0, 0], owned = {} } = {}) => {
             } else items.forEach((item, slot) => item !== "Blank" && (store[item] -= cost(slot)));
             gga.CauldronInfo[c][b] += doubles.has(`${c}:${b}`) ? 2 : 1;
             gga.OptionsListAccount[62] = 0; // every Bargain Tag is used up
-            spawned.push(script.createRecycledActor({ ID: 40 }, 0, 0, 0));
+            script.createRecycledActor({ ID: 40 }, 0, 0, 0);
+            this._TRIGGERtext = "z";
+            this._customEvent_PostOfficeIMG();
             buys.push(`${c}:${b}`);
         },
-    };
+    });
     gga.PixelHelperActor[5] = { behaviors: { getBehavior: (name) => (name === "ActorEvents_232" ? menu : null) } };
     // Liquids cost 5 + 1 per 20 levels; items 10 per level (times costScale).
     context["scripts.ActorEvents_189"]._customBlock_CauldronStats = (kind, c, b, slot) => {
@@ -278,18 +284,22 @@ test("it reads costs on the Bubbles tab and puts the menu's selection back, even
     await cheat("automation bubbles", false);
 });
 
-test("the +n popup each buy spawns is taken away", async () => {
+test("a tick with many buys creates no +n popup and counts what is owned twice, before and after them", async () => {
     setGame();
-    setBubbles([{ id: "0:0", on: true, stopAt: 12 }]);
+    setBubbles([{ id: "0:0", on: true, stopAt: 40 }]);
     await cheat("automation bubbles", true);
     tick();
-    assert.equal(spawned.length, 2);
-    assert.equal(recycled.length, 2);
-    spawned.forEach((actor, i) => assert.equal(recycled[i], actor));
+    assert.equal(buys.length, 30);
+    assert.deepEqual(popups, []);
+    assert.equal(recounts, 2);
+    assert.deepEqual(menu._ItemsAndStorageOWNED.h, store, "the menu is left with what is owned after the last buy");
 
-    // An actor the game creates outside a bubble buy stays.
+    tick();
+    assert.equal(recounts, 2, "with every bubble at its goal nothing is counted");
+    // What the game does outside a bubble buy goes on.
     script.createRecycledActor({ ID: 40 }, 0, 0, 0);
-    assert.equal(recycled.length, 2);
+    menu._customEvent_PostOfficeIMG();
+    assert.deepEqual([popups.length, recounts], [1, 3]);
     await cheat("automation bubbles", false);
 });
 
