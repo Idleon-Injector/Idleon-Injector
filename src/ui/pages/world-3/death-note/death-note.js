@@ -837,24 +837,30 @@ const DeathNoteTab = () => {
 
     const load = async () =>
         run(async () => {
-            if (!staticMeta) staticMeta = await buildStaticMeta();
-            // Pictures that start working on a Refresh (the game got past character select) rebuild the rows; one
-            // that failed is asked again.
-            const firstMob = staticMeta.worlds.W1?.[0]?.mobId;
-            if (!pictures && firstMob)
-                pictures = Boolean(await loadMonsterFrames(`mob:${firstMob}`, () => fetchMobFrames(firstMob)));
-            pictureOf.forEach((picture) => picture.retry());
-            skullArt.val ??= await loadSkullArt();
-
-            const [currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills, rawSkulls, rawCrystalSkulls, rift] =
+            // The mobs with their pictures, the skulls' and the kills don't wait for each other.
+            const readMobs = async () => {
+                if (!staticMeta) staticMeta = await buildStaticMeta();
+                // Pictures that start working on a Refresh (the game got past character select) rebuild the rows; one
+                // that failed is asked again.
+                const firstMob = staticMeta.worlds.W1?.[0]?.mobId;
+                if (!pictures && firstMob)
+                    pictures = Boolean(await loadMonsterFrames(`mob:${firstMob}`, () => fetchMobFrames(firstMob)));
+                pictureOf.forEach((picture) => picture.retry());
+            };
+            const readSkullArt = async () => (skullArt.val ??= await loadSkullArt());
+            const [[currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills, rawSkulls, rawCrystalSkulls, rift]] =
                 await Promise.all([
-                    readCharacterInPlay(),
-                    gga("GetPlayersUsernames"),
-                    gga("KillsLeft2Advance"),
-                    gga("Ninja[105]"),
-                    gga(SKULLS_PATH),
-                    gga(CRYSTAL_SKULLS_PATH),
-                    gga("Rift[0]"),
+                    Promise.all([
+                        readCharacterInPlay(),
+                        gga("GetPlayersUsernames"),
+                        gga("KillsLeft2Advance"),
+                        gga("Ninja[105]"),
+                        gga(SKULLS_PATH),
+                        gga(CRYSTAL_SKULLS_PATH),
+                        gga("Rift[0]"),
+                    ]),
+                    readMobs(),
+                    readSkullArt(),
                 ]);
             eclipse.val = Number(rift) >= ECLIPSE_RIFT;
             skulls.val = readCount(rawSkulls);

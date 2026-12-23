@@ -315,15 +315,15 @@ const LibraryTab = () => {
 
     const load = async () =>
         run(async () => {
-            if (!staticMeta) staticMeta = await buildStaticMeta();
-
-            const [rawUserInfo, rawCharClass, rawSkillLevelsMAX, rawMaxBookLv, rawTalentDL2] = await Promise.all([
+            const [meta, rawUserInfo, rawCharClass, rawSkillLevelsMAX, rawMaxBookLv, rawTalentDL2] = await Promise.all([
+                staticMeta ?? buildStaticMeta(),
                 readCharacterInPlay(),
                 gga("CharacterClass"),
                 gga("SkillLevelsMAX"),
                 readComputed("workbench", "maxBookLv", [0, 0]),
                 gga("DNSM.h.TalentDL2"),
             ]);
+            staticMeta = meta;
 
             const character = String(rawUserInfo);
             const classId = toNum(rawCharClass);

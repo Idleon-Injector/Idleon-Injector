@@ -527,7 +527,11 @@ const CompanionsTab = () => {
 
     const load = () =>
         runLoad(async () => {
-            const [companionRows, rawSetsInfo] = await Promise.all([readCompanions(), readCList("CompanionSetsInfo")]);
+            const [companionRows, rawSetsInfo, petTokens] = await Promise.all([
+                readCompanions(),
+                readCList("CompanionSetsInfo"),
+                readComputed("companions", "petTokens"),
+            ]);
             const nextCompanions = buildCompanionRows(...companionRows);
 
             companions.val = nextCompanions;
@@ -541,7 +545,7 @@ const CompanionsTab = () => {
             }
             pictureOf.forEach((picture) => picture.retry());
 
-            tokens.val = await readComputed("companions", "petTokens");
+            tokens.val = petTokens;
             await Promise.all([readSelection(), readGameFollower()]);
             renderPanel();
         });

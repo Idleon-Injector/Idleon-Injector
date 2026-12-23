@@ -1254,6 +1254,41 @@ test("Death Note: a mob's characters are made when it opens, stay with their dra
 
 const DN_MOBS_W1 = () => gga.CustomLists.h.DeathNoteMobs[0].filter(Boolean).length;
 
+// Each read waits for the game's next frame, so two reads that don't need each other go out together. Held: the first
+// one's answer; the other is asked all the same.
+for (const [page, held, meanwhile] of [
+    ["world-3/death-note/death-note.js", /DeathNoteMobs/, /"gga\.KillsLeft2Advance"/],
+    ["world-3/library/library.js", /TalentOrder/, /SkillLevelsMAX/],
+    ["world-3/equinox/equinox.js", /DreamChallenge/, /"gga\.Dream"/],
+    ["world-3/prayers/prayers.js", /PlayerDATABASE/, /MonsterDefinitionsGET/],
+    ["world-3/hat-rack/hat-rack.js", /ItemDefinitionsGET/, /Spelunk\[46\]/],
+    ["world-2/killroy/killroy.js", /"gga\.CustomLists\.h\.Tome"/, /DeathNoteMobs/],
+    ["world-1/pets/pets.js", /CompanionDB/, /petTokens/],
+]) {
+    test(`${page}: a read that doesn't need another one's answer doesn't wait for it`, async () => {
+        gga.UserInfo[0] = "Lumi_Main";
+        const realFetch = globalThis.fetch;
+        let release;
+        const gate = new Promise((resolve) => (release = resolve));
+        let asked = false;
+        globalThis.fetch = async (url, options) => {
+            const body = String(options?.body ?? "");
+            if (meanwhile.test(body)) asked = true;
+            if (held.test(body)) await gate;
+            return realFetch(url, options);
+        };
+        try {
+            const root = (await importRepo(`src/ui/pages/${page}`)).default.component();
+            await until(() => asked, "the other read to be asked");
+            release();
+            await until(() => pageRead(root), "the page to load");
+        } finally {
+            release();
+            globalThis.fetch = realFetch;
+        }
+    });
+}
+
 const openLibrary = async () => {
     const root = await openPage("src/ui/pages/world-3/library/library.js", (r) =>
         byClass(r, "talent-row").some((row) => elements(row).some((node) => node.nodeName === "input"))
