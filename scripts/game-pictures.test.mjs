@@ -222,6 +222,7 @@ globalThis.document = {
                             i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
                         ),
                     },
+                clearRect: (x, y, width, height) => drawn.push(`-${width}x${height}@${x},${y}`),
                 putImageData: (pixels, x, y) => drawn.push(`${pixels.data.filter((_, i) => i % 4 === 3)}@${x},${y}`),
             }),
             toDataURL(type) {
@@ -487,7 +488,7 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
     // Orion's first two, the Tar Pit's last, Bubba's first and his button's sign.
     for (const [id, letters] of [
         [652, [0xe7, 0xea, 0x3061, 0x60]],
-        [739, [0x5f]],
+        [739, [0x5f, 0x74]],
         [336, [0xed]],
     ])
         fonts[id] = {
@@ -524,8 +525,28 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
         tiled = null;
         assert.equal(getGamePictures("clicker", ["TarPit7", "Feathers"]).pictures.length, 2);
         assert.equal(getGamePictures("clicker", ["ShinyFeathers"]), null, "a file the game hasn't loaded");
+
+        // The red line down the end of Bubba's 21st stays out.
+        fonts[739].font._tileset.__data[1].width = 58;
+        assert.equal(getGamePictures("clicker", ["Bubba20"]).pictures[0].width, 57);
+
+        // Only the bar goes from the shiny fish, not what has a colour of it; only the ground from the feathers.
+        files["assets/data/RooBars2.png"] = { width: 79, height: 21, buffer: { __srcImage: { label: "bars" } } };
+        assert.equal(
+            getGamePictures("clicker", ["ShinyBar"]).png,
+            "data:image/png;21x21;bars[58,0]@0,0 -1x1@0,7 -1x1@0,8 -2x1@0,9 -2x1@0,10 -3x1@0,11 -4x1@0,12 -5x1@0,13"
+        );
+        files["assets/data/OwlBG.png"] = { width: 613, height: 465, buffer: { __srcImage: { label: "owl" } } };
+        // Its outline, black, beside the ground's colour (off by a few).
+        tiled = { data: Uint8ClampedArray.from([0, 0, 0, 255, 53, 31, 28, 255]) };
+        assert.equal(
+            getGamePictures("clicker", ["ShinyFeathers"]).png,
+            "data:image/png;20x20;owl[463,429]@0,0 255,0@0,0"
+        );
     } finally {
         tiled = null;
+        delete files["assets/data/RooBars2.png"];
+        delete files["assets/data/OwlBG.png"];
         for (const id of [652, 739, 336]) delete fonts[id];
     }
 });
