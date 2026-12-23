@@ -261,10 +261,15 @@ export function pageBreaks(node, page, title) {
         if (/^(set|save|apply|ok|submit)$/i.test(words(button)))
             breaks.push(`Saving: a "${words(button)}" button; values save on Enter or on leaving the field`);
 
-    // Buttons: no hover popup explains a row's button.
+    // Buttons: no hover popup explains a row's button. A thing in its slot (an owned chip) says what it is under the
+    // pointer, as in the game.
     for (const row of rows)
         for (const button of elements(row).filter(
-            (el) => el.nodeName === "button" && el.handlers?.mouseenter?.length && !has(el, "save-state__undo")
+            (el) =>
+                el.nodeName === "button" &&
+                el.handlers?.mouseenter?.length &&
+                !has(el, "save-state__undo") &&
+                !has(el, "item-slot")
         ))
             breaks.push(`Buttons: "${words(button)}" on "${rowName(row)}" explains itself in a hover popup`);
 
