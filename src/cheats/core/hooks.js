@@ -33,6 +33,8 @@ export let game = null;
  * @param {string} [spec.early] - Method hooks only, instead of `target`: a class's registry key, e.g.
  *   "scripts.ActorEvents_116". The hook wraps `method` on that class's prototype as soon as the game defines it,
  *   before setup.
+ * @param {boolean} [spec.static] - With `early`: `method` is on the class itself, not on its prototype. The hook is there
+ *   the first time the game uses it, also for a class the game never looks up in its registry.
  * @param {string} [spec.method] - The method to wrap.
  * @param {boolean} [spec.around] - The handler decides when the game's method runs (see below). Only for hooks that
  *   can't run base-first: skipping the game's work, changing its arguments, or changing state it reads while it runs.
@@ -107,7 +109,7 @@ function defineAccessor(hook, target) {
 function install(hook) {
     let targets = [];
     try {
-        if (hook.early) targets = [game[hook.early].prototype];
+        if (hook.early) targets = [hook.static ? game[hook.early] : game[hook.early].prototype];
         else targets = hook.targets ? [...hook.targets()] : [hook.target()];
     } catch {
         // A class or object a game update removed: reported below like a missing method.
@@ -122,7 +124,7 @@ function install(hook) {
     }
     // ponytail: names the target by the getter's source ("events(229).prototype"); the bundle isn't minified.
     const where = hook.early
-        ? `${hook.early}.prototype`
+        ? hook.early + (hook.static ? "" : ".prototype")
         : String(hook.target ?? hook.targets).replace(/^\(\)\s*=>\s*/, "");
     hook.failure = `${hook.id}: ${where}.${hook.method ?? hook.property} not found`;
 }
@@ -150,13 +152,37 @@ export function getHookFailures() {
     return hooks.filter((hook) => hook.failure).map((hook) => hook.failure);
 }
 
+/** Watch one of a class's own methods, which the game assigns after registering it, and hook it when it's first used. */
+function watchStatic(cls, hook) {
+    let original = cls[hook.method];
+    Object.defineProperty(cls, hook.method, {
+        configurable: true,
+        enumerable: true,
+        get() {
+            if (typeof original !== "function") return original;
+            Object.defineProperty(cls, hook.method, {
+                value: original,
+                writable: true,
+                configurable: true,
+                enumerable: true,
+            });
+            install(hook);
+            return cls[hook.method];
+        },
+        set(value) {
+            original = value;
+        },
+    });
+}
+
 /** Watch one registry key and install its early hooks once the game has given the class its prototype. */
 function watchEarlyClass(registry, key) {
     let classRef = registry[key];
     const tryHook = () => {
         // Haxe registers each constructor before assigning its prototype, which holds all its methods at once.
-        const early = hooks.filter((hook) => hook.early === key);
-        if (!early.some((hook) => typeof classRef?.prototype[hook.method] === "function")) return;
+        const early = hooks.filter((hook) => hook.early === key && !hook.static);
+        if (!classRef) return;
+        if (early.length && !early.some((hook) => typeof classRef.prototype[hook.method] === "function")) return;
         early.forEach(install);
         Object.defineProperty(registry, key, { value: classRef, writable: true, configurable: true, enumerable: true });
     };
@@ -169,6 +195,7 @@ function watchEarlyClass(registry, key) {
         },
         set(cls) {
             classRef = cls;
+            if (isObject(cls)) for (const hook of hooks) if (hook.early === key && hook.static) watchStatic(cls, hook);
             tryHook();
         },
     });

@@ -4,6 +4,7 @@
  * Contains the main setup function that initializes all cheats and game hooks.
  */
 
+import "./quickStart.js";
 import { markSetupDone, setupDone, cheatConfig, startupCheats } from "./state.js";
 import { gameReady, gameContext } from "./globals.js";
 import { runCheat } from "./registration.js";
@@ -11,10 +12,14 @@ import { runCheat } from "./registration.js";
 // Imports for setup logic
 import { getHookFailures, installHooks } from "./hooks.js";
 import "./freezeGuard.js";
+import "./actorParts.js";
+import "./sharedTints.js";
 import { injectWebUI, onMenuMessage } from "../ui/overlay.js";
 import { monitor } from "./valueMonitor.js";
+import "./smallSave.js";
 import "./fpsLimit.js";
 import "./hpText.js";
+import "./questList.js";
 
 /** The setup run in progress, so calls that arrive while it waits for the game share it. */
 let running = null;

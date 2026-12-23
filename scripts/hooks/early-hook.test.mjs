@@ -28,3 +28,23 @@ test("an early hook installs when the game's script defines the class, before an
     hooks.installHooks(); // setup later
     assert.equal(actor.init(), "init, hooked", "setup doesn't wrap it again");
 });
+
+test("a static early hook is on from the first use, without the game looking the class up", async () => {
+    const window = (globalThis.window = {});
+    const hooks = await importRepo("src/cheats/core/hooks.js");
+    const spec = { id: "test.static", early: "lime.Loader", static: true, method: "load" };
+    hooks.defineHook(spec, (base, file) => `${base}, hooked ${file}`);
+    hooks.installEarlyHooks();
+
+    // The game's script in one go: it registers the class, gives it its methods, and uses its own reference to it.
+    window.__idleon_cheats__ = {};
+    function Loader() {}
+    window.__idleon_cheats__["lime.Loader"] = Loader;
+    assert.equal(Loader.load, undefined);
+    Loader.load = (file) => `load ${file}`;
+    assert.equal(Loader.load("a"), "load a, hooked a");
+    assert.ok("value" in Object.getOwnPropertyDescriptor(Loader, "load"));
+
+    hooks.installHooks(); // setup later
+    assert.equal(Loader.load("a"), "load a, hooked a", "setup doesn't wrap it again");
+});

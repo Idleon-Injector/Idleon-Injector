@@ -62,7 +62,7 @@ const new229 = gameClass(229, ["init", "_customEvent_MiningGameOver"], {
         this._GenInfo[33] = [1, 2, 3, 4, 5];
     },
 });
-const new116 = gameClass(116, ["init", "_event_STORAGECHEST", "_event_AttacksPage"], {
+const new116 = gameClass(116, ["init", "_event_STORAGECHEST", "_event_AttacksPage", "_event_QuestLISTS"], {
     init() {
         this._GeneralINFO = indexes(10);
     },
