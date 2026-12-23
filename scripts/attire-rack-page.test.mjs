@@ -1113,20 +1113,82 @@ test("a pick that didn't save says so under its picture until Give everyone save
     const root = await open();
     const said = () => text(byClass(tile(root, "Lumi_Alt"), "press-tile__note")[0]);
     const slot = gga.PlayerDATABASE.h.Lumi_Alt.h.EquipmentOrder[0];
-    const wears = slot[15];
-    Object.defineProperty(slot, 15, { get: () => wears, set() {}, configurable: true });
-    try {
-        const [field] = pickerOf(row(root, "Lumi_Alt"));
-        field.listeners.change({ target: { value: wears === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4" } });
-        await until(() => said() === "Not saved", "the refusal under its picture");
-    } finally {
-        Object.defineProperty(slot, 15, { value: wears, writable: true, configurable: true });
-    }
+    const refused = async () => {
+        const wears = slot[15];
+        Object.defineProperty(slot, 15, { get: () => wears, set() {}, configurable: true });
+        try {
+            const [field] = pickerOf(row(root, "Lumi_Alt"));
+            const value = wears === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4";
+            field.listeners.change({ target: { value } });
+            await until(() => said() === "Not saved", "the refusal under its picture");
+        } finally {
+            Object.defineProperty(slot, 15, { value: wears, writable: true, configurable: true });
+        }
+    };
+    await refused();
     await giveEveryone(root, "EquipmentGown7");
     await until(() => /\?/.test(trayLine(root)), "the question");
     await answerYes(root);
     await until(() => said() !== "Not saved" && said() !== "", "its attire again");
     assert.equal(slot[15], "EquipmentGown7");
+    // Everyone wears it already: the refused pick is over then too, and leaving the character doesn't write it.
+    await refused();
+    await giveEveryone(root, "EquipmentGown7");
+    await until(() => said() !== "Not saved", "its attire again");
+    await walkOutfits(root, "Lumi_Alt");
+    assert.equal(slot[15], "EquipmentGown7");
+});
+
+// What each character wears in the game, and what its picture and its open side say.
+const wornBy = (name) =>
+    name === "Lumi_Main" ? gga.EquipmentOrder[0][15] : gga.PlayerDATABASE.h[name].h.EquipmentOrder[0][15];
+const saidOf = (root, name) => text(byClass(tile(root, name), "press-tile__note")[0]).split(/ · |\n/)[0];
+// The arrow keys move the focus from outfit to outfit, and then out of them.
+const walkOutfits = async (root, name) => {
+    const side = row(root, name);
+    const outfits = elements(side).filter((node) => node.attributes["data-id"]);
+    for (const [i, target] of outfits.entries())
+        side.listeners.focusout({ target, currentTarget: side, relatedTarget: outfits[i + 1] ?? null });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+};
+
+// Seen on #663: after Give everyone each character still showed its old outfit, and moving the focus wrote it back.
+test("after Give everyone and its Undo all, every character shows what it wears, and the arrow keys write nothing", async () => {
+    const root = await open();
+    const before = PLAYERS.map(wornBy);
+    const item = "EquipmentGown5";
+    assert.ok(before.some((worn) => worn !== item));
+    const showsTheGame = async (when) => {
+        for (const name of PLAYERS) {
+            await until(
+                () => saidOf(root, name) === shown(row(root, name)),
+                `${name} the same in both places, ${when}`
+            );
+            const picked = elements(row(root, name)).filter((node) => classes(node).split(" ").includes("is-picked"));
+            assert.deepEqual(
+                picked.map((node) => node.attributes["data-id"]),
+                [wornBy(name)],
+                `${name}'s picked outfit is the one it wears, ${when}`
+            );
+        }
+        const worn = PLAYERS.map(wornBy);
+        const writes = requests.filter((entry) => entry.includes("write")).length;
+        for (const name of PLAYERS) await walkOutfits(root, name);
+        assert.deepEqual(PLAYERS.map(wornBy), worn, `the keys changed nothing, ${when}`);
+        assert.equal(requests.filter((entry) => entry.includes("write")).length, writes, `and wrote nothing, ${when}`);
+    };
+    await giveEveryone(root, item);
+    await until(() => /\?/.test(trayLine(root)), "the question");
+    await answerYes(root);
+    await until(() => PLAYERS.every((name) => wornBy(name) === item), "everyone to wear it");
+    await until(() => !/\?/.test(trayLine(root)), "the question to go");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await showsTheGame("after Give everyone");
+
+    await undoAction((await fetchChanges()).actions[0].id);
+    await until(() => PLAYERS.every((name, i) => wornBy(name) === before[i]), "the old outfits back");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await showsTheGame("after Undo all");
 });
 
 // #113 (CodeRabbit on #110): a stat update that worked takes back a row's failure only when that character owed it.
