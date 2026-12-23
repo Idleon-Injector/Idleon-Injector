@@ -6,7 +6,7 @@
  *
  * The core runs `tick` every `interval` milliseconds while the cheat is on, and shows the cheat in the active-cheats
  * list. Never start a setInterval or setTimeout of your own: to wait, count ticks. A tick that throws is reported
- * and the next one runs as usual.
+ * and the next one runs as usual. Work that would hold up a frame goes in a generator the tick returns (see spec.tick there).
  *
  * What it did shows on Home, so tell the core with logDone() each time the game has taken something, never for a try it
  * refused, and test it with didOf("example.autoheal") from scripts/automations/did.mjs.

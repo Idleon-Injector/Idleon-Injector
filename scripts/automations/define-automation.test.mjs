@@ -105,6 +105,77 @@ defineAutomation({
 
 const automation = (id) => getAutomations().find((entry) => entry.id === id);
 
+test("a tick's long work runs in slices between frames, one at a time, until it's done, fails or is switched off", async (t) => {
+    let [clock, steps, begun] = [0, 0, 0];
+    t.mock.method(performance, "now", () => clock);
+    const log = () => automation("fixture.log");
+    // 10 steps of 2 ms: three to a slice of 5 ms, the next slice 15 ms later.
+    const work = function* () {
+        begun++;
+        for (let i = 0; i < 10; i++) {
+            [clock, steps] = [clock + 2, steps + 1];
+            yield;
+        }
+        logDone("Did", "long work");
+    };
+    const wait = (ms) => {
+        for (let i = 0; i < ms; i++) mock.timers.tick(1);
+    };
+    t.after(async () => {
+        await cheat("fixturelog", false);
+        go = () => {};
+    });
+
+    go = () => work();
+    await cheat("fixturelog", true);
+    wait(100);
+    assert.equal(steps, 3, "the tick's own slice");
+    wait(14);
+    assert.equal(steps, 3, "the game's turn");
+    wait(1);
+    assert.equal(steps, 6);
+    assert.deepEqual(didOf("fixture.log"), []);
+    wait(30);
+    assert.equal(steps, 10);
+    assert.deepEqual(didOf("fixture.log"), ["Did long work"]);
+
+    // Slower than the 100 ms between two ticks: the next tick waits for it.
+    [steps, begun] = [0, 0];
+    go = function* () {
+        begun++;
+        for (;;) yield (clock += 5);
+    };
+    wait(1000);
+    assert.equal(begun, 1);
+    await cheat("fixturelog", false);
+    const stopped = clock;
+    wait(1000);
+    assert.equal(clock, stopped, "switched off, its work ends");
+
+    go = function* () {
+        begun++;
+        yield (clock += 5);
+        throw new Error("half way");
+    };
+    begun = 0;
+    await cheat("fixturelog", true);
+    wait(115);
+    assert.equal(log().failed, "half way");
+    assert.equal(log().on, true);
+    wait(100);
+    assert.equal(begun, 2, "the next tick starts afresh");
+    await cheat("fixturelog", false);
+
+    // Nothing is drawn on a hidden page, and its timers hardly run.
+    go = () => work();
+    steps = 0;
+    globalThis.document.hidden = true;
+    t.after(() => delete globalThis.document.hidden);
+    await cheat("fixturelog", true);
+    wait(100);
+    assert.equal(steps, 10);
+});
+
 test("the toggle cheat starts and stops its automation, which ticks only while on", async () => {
     assert.deepEqual(await cheat("fixture steady"), { ok: true, message: "Activated steady loop." });
     mock.timers.tick(350);

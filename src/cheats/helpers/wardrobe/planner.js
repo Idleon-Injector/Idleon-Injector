@@ -121,7 +121,9 @@ export function planWardrobe(
                     ? portalRing(a)
                     : id
         ),
-        preset.tools.map((id, slot) => (id === "BestTool" ? bestWardrobeTool(a, definitions, lists, slot) : id)),
+        preset.tools.map((id, slot) =>
+            id === "BestTool" ? bestWardrobeTool(a, definitions, lists, slot, unreleased) : id
+        ),
         preset.food,
     ];
     if (!Number.isInteger(Number(a.FoodSlotsOwned))) throw new Error("Food slot data is unavailable.");
@@ -150,7 +152,7 @@ export function planWardrobe(
             }
             if (id !== "Blank" && unreleased.has(id)) {
                 const name = clean(definition(id).displayName);
-                const fallback = group === 1 ? bestWardrobeTool(a, definitions, lists, slot) : "Blank";
+                const fallback = group === 1 ? bestWardrobeTool(a, definitions, lists, slot, unreleased) : "Blank";
                 if (fallback === "Blank") {
                     notes.push(name + ": not in the game yet. Kept current item.");
                     rows.push("Keep current item");
@@ -207,7 +209,8 @@ export function planWardrobe(
                             required +
                             "; current level is " +
                             current;
-                        const fallback = group === 1 ? bestWardrobeTool(a, definitions, lists, slot) : "Blank";
+                        const fallback =
+                            group === 1 ? bestWardrobeTool(a, definitions, lists, slot, unreleased) : "Blank";
                         if (fallback === "Blank") {
                             notes.push(reason + ". Kept current item.");
                             rows.push("Keep current item");
@@ -540,24 +543,26 @@ export function unreleasedItems({ ItemToCraftNAME: names, ItemToCraftEXP: levels
     return new Set(inAnvil(false).filter((id) => !released.has(id)));
 }
 
-export function bestWardrobeTool(a, definitions, lists, slot) {
+// `unreleased`: for a caller that has the list already. Every item is looked at, so its kind is asked first.
+export function bestWardrobeTool(a, definitions, lists, slot, unreleased = unreleasedItems(lists)) {
     const skill = [1, 3, 4, 6, 7, 9, 0][slot];
     const level = Number(a.Lv0[skill]);
     if (!Number.isFinite(level)) throw new Error("Tool skill level is unavailable.");
-    const unreleased = unreleasedItems(lists);
-    const candidates = Object.entries(definitions).filter(
-        ([id, { h: d }]) =>
-            !unreleased.has(id) &&
+    const candidates = Object.keys(definitions).filter((id) => {
+        const d = definitions[id].h;
+        return (
             d.typeGen === TOOL_TYPES[slot] &&
+            !unreleased.has(id) &&
             Number.isFinite(Number(d.lvReqToEquip)) &&
             Number(d.lvReqToEquip) <= level &&
             (d.Class === "ALL" || d.Class === wardrobeClass(Number(a.CharacterClass)).toUpperCase())
-    );
+        );
+    });
+    const stat = (id, key) => Number(definitions[id].h[key]);
     candidates.sort(
-        ([, x], [, y]) =>
-            Number(y.h.lvReqToEquip) - Number(x.h.lvReqToEquip) || Number(y.h.Weapon_Power) - Number(x.h.Weapon_Power)
+        (x, y) => stat(y, "lvReqToEquip") - stat(x, "lvReqToEquip") || stat(y, "Weapon_Power") - stat(x, "Weapon_Power")
     );
-    return candidates[0]?.[0] || "Blank";
+    return candidates[0] || "Blank";
 }
 
 function portalRing(a) {
