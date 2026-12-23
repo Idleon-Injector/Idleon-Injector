@@ -100,6 +100,10 @@ const FILES = {
     sushi: "Sushi",
     jelly: "Jelly",
     menagerie: "Mena",
+    // A cog of the Construction board by its own file ("1B2": three gold ones) and a unit of the Summoning battle (0 to 7).
+    // The names are the game's files (game 146).
+    cog: "Cog",
+    "summon-unit": "SummMob",
 };
 // The kinds that are a square of a bigger file: the file and the square's place and size in it. The arcade's rarer balls
 // stand only beside their counts in its shop; a main bar's skin is a piece of the bar, right of its health and mana,
@@ -150,7 +154,7 @@ const TOWN = {
     Scenery2: "Doggy Skull Raft Weekly1 AC Mirror RiftRock Tome Computer Slab bs Owl Kangaroo Seal",
     Scenery3:
         "OreMunchA OreMunchB OreMunchC OreMunchD OreMunchE OreMunchF OreMunchG Hatrack Hatrack2 LilC JellyCube butler Whale CoralBoi ButtonG Ballot2",
-    NPCs: "Telescope Postboy_Pablob Zenelith Musselini Glimbo Grasslands_Gary",
+    NPCs: "Telescope Postboy_Pablob Zenelith Musselini Glimbo Grasslands_Gary Scripticus",
     Portal: "green orange blue purple red w6 w7",
 };
 // The big pictures: the worlds' backgrounds the menu shows and the worlds' maps, World 1 to 7.
