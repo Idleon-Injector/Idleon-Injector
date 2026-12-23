@@ -8,6 +8,7 @@ exports.cheatConfig = {
     unban: true, // Prevents accounts from being banned. May not work due to multiple ban methods
     ingameUI: true, // Enables the in-game UI overlay
     steamachieve: true, // Allows unlocking Steam achievements
+    quickStart: true, // Loads songs and animation pictures when they're first used, for a faster start on less memory
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
     automation: {
         pets: [{ id: "daily", on: true }], // Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.

@@ -4,6 +4,8 @@ export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
+    "cheatConfig.quickStart":
+        "Loads songs and animation pictures when they're first used, for a faster start on less memory",
     "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
     "cheatConfig.automation.pets":
         'Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.',

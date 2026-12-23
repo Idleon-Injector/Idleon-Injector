@@ -33,6 +33,7 @@ back. How is in the files under Change log and Undo below.
 | Configuration loading             | [configManager.js](../src/modules/config/configManager.js)                                                                                                |
 | HTTP and WebSocket contracts      | [apiRoutes.js](../src/modules/server/apiRoutes.js), [wsServer.js](../src/modules/server/wsServer.js)                                                      |
 | Server Monitor lifecycle          | [monitor.js](../src/modules/server/monitor.js)                                                                                                            |
+| Quick start                       | [core/quickStart.js](../src/cheats/core/quickStart.js)                                                                                                    |
 | Save copies                       | [saveCopies.js](../src/modules/saveCopies.js), [core/saveCopy.js](../src/cheats/core/saveCopy.js)                                                         |
 | Config history                    | [configCopies.js](../src/modules/configCopies.js), [routes](../src/modules/server/routes/configHistory.js)                                                |
 | Change log and Undo               | [changeLog.js](../src/ui/services/changeLog.js), [undo.js](../src/ui/components/views/account/undo.js), [routes](../src/modules/server/routes/changes.js) |

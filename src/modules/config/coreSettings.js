@@ -14,6 +14,11 @@ module.exports = {
         },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
+        quickStart: {
+            default: true,
+            description:
+                "Loads songs and animation pictures when they're first used, for a faster start on less memory",
+        },
         chng_enabled: {
             default: false,
             description: "Makes the risky chng command available. Leave it off unless you know what chng does",
