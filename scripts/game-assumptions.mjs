@@ -315,6 +315,32 @@ export const ASSUMPTIONS = [
         ].join(" "),
     },
     {
+        // Between the item's letter going in and the buy's sound: each counter the buy adds to, and the item it asks for,
+        // by a part of its name or by its place in the list.
+        where: "src/cheats/helpers/eventShop.js (GIFTS)",
+        what: "what buying an Event Shop item gives once: the item, the counter, how many",
+        actual: (game) => {
+            const code = game.replace(/\n/g, "");
+            const buy = code.match(
+                /getGameAttribute\("OptionsListAccount"\)\[311\]=(?:""\+)?\w+\.string\((?:(?!_TRIGGEREDtext=).)*?indexOf\("storage_chest"\).*?_TRIGGEREDtext=/
+            )?.[0];
+            if (!buy) throw new Error("the Event Shop's buy isn't in the game's code");
+            const shop = readList(game, "NinjaInfo")[39];
+            const gifts = buy.matchAll(
+                /(?:indexOf\("(\w+)"\)|(\d+)==this\._GenINFO\[38\]\[[^=]*?)&&\(\w+\.engine\.getGameAttribute\("(\w+)"\)((?:\[\d+\])+)=Math\.round\([^;]*?\+(\d+)\)/g
+            );
+            return [...gifts].map(([, name, index, list, place, amount]) =>
+                [name ?? shop[2 * index].split("_@")[0], `${list}${place}`, amount].join(" ")
+            );
+        },
+        expected: (src) =>
+            [
+                ...src("src/cheats/helpers/eventShop.js").matchAll(
+                    /\{ item: "(\w+)", path: "([^"]+)", amount: (\d+),/g
+                ),
+            ].map((m) => m.slice(1).join(" ")),
+    },
+    {
         where: "src/ui/pages/world-3/refinery/refinery.js (REFINERY_COUNT)",
         what: "refinery salts (cList.RefineryInfo)",
         actual: (game) => readList(game, "RefineryInfo").length,
