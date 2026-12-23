@@ -104,6 +104,18 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/ui/pages/world-3/hat-rack/hat-rack.js (HAT_KEYS)",
+        what: "premium hats that aren't EquipmentHats1 to 400",
+        actual: (game) =>
+            [...game.replace(/\n/g, "").matchAll(/typeGen="aHelmetMTX";(?:(?!addNewEquip\().)*addNewEquip\("(\w+)"/g)]
+                .map((m) => m[1])
+                .filter((id) => !(Number(/^EquipmentHats(\d+)$/.exec(id)?.[1]) <= 400)),
+        expected: (src) =>
+            stringsOf(src("src/ui/pages/world-3/hat-rack/hat-rack.js"), "HAT_KEYS").filter(
+                (id) => id !== "EquipmentHats"
+            ),
+    },
+    {
         where: "src/cheats/helpers/storageSlots.js (SHARED_BAGS)",
         what: "bags the game gives every character at PLAY",
         actual: (game) => bagIds(game, /getGameAttribute\("InvBagsUsed"\)\.h\["?(\d+)"?\]=/g),

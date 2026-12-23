@@ -128,6 +128,28 @@ test("Hat Rack: a hat the game adds gets its own row and the other rows stay as 
     assert.equal(rackRows(root).at(-1), rackRowFor(root, "InGameHat"), "the new hat comes last");
 });
 
+test("Hat Rack: only the hats are read, never the game's whole item list, and another item on the rack by its id", async () => {
+    setRack([hat(1), "Copper"], [hat(1)]);
+    const realFetch = globalThis.fetch;
+    const reads = [];
+    globalThis.fetch = (url, options) => {
+        if (/ItemDefinitionsGET/.test(options?.body)) reads.push([String(url), JSON.parse(options.body)]);
+        return realFetch(url, options);
+    };
+    let root;
+    try {
+        root = await openPage(HAT_RACK, (r) => rackRows(r).length === 13);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.ok(
+        reads.every(([url, body]) => url.endsWith("/read-entries") && body.fields.length),
+        "a read of the whole list stops the game while it is copied"
+    );
+    assert.deepEqual(reads.at(-1)[1].keys, ["Copper"]);
+    assert.match(text(rackRowFor(root, "Copper")), /Copper Ore.*Not a premium hat/);
+});
+
 test("Hat Rack: a half-done Add all shows the hats that landed, and the next switch keeps them", async () => {
     setRack([hat(1), hat(2)], []);
     const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
@@ -357,7 +379,7 @@ test("Hat Rack: each hat is cut to its picture and drawn at an even size in the 
 
 test("Hat Rack: with more hats than a strip holds, pictures are asked 40 at a time, each hat once", async () => {
     const defs = gga.ItemDefinitionsGET.h;
-    const extra = Array.from({ length: 95 }, (_, i) => `EquipmentHatsX${i}`);
+    const extra = Array.from({ length: 95 }, (_, i) => `EquipmentHats${201 + i}`);
     for (const id of extra)
         defs[id] = {
             h: { displayName: id, Type: "PREMIUM_HELMET", typeGen: "aHelmetMTX", UQ1txt: "%_MONEY", UQ2txt: "0" },
