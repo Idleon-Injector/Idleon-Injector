@@ -12,6 +12,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
@@ -142,10 +143,10 @@ const CookingAutomationTab = () => {
             picks.kitchens.sync(saved.kitchens);
             picks.meals.sync(saved.meals);
             saving.sync(saved.kitchenSaving);
-            spices.val = data.spices;
+            setIfChanged(spices, data.spices);
             foodLust.val = data.foodLust;
             maxMeal.val = data.maxMeal;
-            for (const upgrade of data.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
+            for (const upgrade of data.upgrades) setIfChanged(getOrCreateState(upgrades, upgrade.id, {}), upgrade);
             for (const meal of data.meals) getOrCreateState(meals, meal.id, {}).val = meal;
 
             reconcileSpices(data.spices.map(({ spice }) => spice).join("|"), () =>
@@ -183,8 +184,14 @@ const CookingAutomationTab = () => {
             );
             if (!mealSwitch.firstChild)
                 mealSwitch.append(AutomationRow({ entry: automation, onSwitched: tab.load, column: MEAL_COLUMNS.on }));
-            ids.kitchens.val = data.upgrades.map(({ id }) => String(id));
-            ids.meals.val = data.meals.map(({ id }) => String(id));
+            setIfChanged(
+                ids.kitchens,
+                data.upgrades.map(({ id }) => String(id))
+            );
+            setIfChanged(
+                ids.meals,
+                data.meals.map(({ id }) => String(id))
+            );
         },
     });
     const [automation] = tab.entries;

@@ -11,6 +11,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import { createStaticRowReconciler, getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
@@ -78,7 +79,10 @@ const RefineryAutomationTab = () => {
                     })
                 )
             );
-            ids.val = data.salts.map(({ id }) => id);
+            setIfChanged(
+                ids,
+                data.salts.map(({ id }) => id)
+            );
         },
     });
     const [automation] = tab.entries;

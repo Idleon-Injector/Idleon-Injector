@@ -16,6 +16,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
@@ -121,15 +122,18 @@ const BubblesAutomationPage = () => {
             picks.sync(automation.bubbles);
             target.sync(automation.bubblesTarget);
             level.sync(automation.bubblesLinearLevel);
-            particles.val = data.atoms ? { owned: data.particles, charges: data.charges } : null;
+            setIfChanged(particles, data.atoms ? { owned: data.particles, charges: data.charges } : null);
             const all = data.cauldrons.flatMap((cauldron) => cauldron.bubbles);
-            for (const bubble of all) getOrCreateState(bubbles, bubble.id, {}).val = bubble;
+            for (const bubble of all) setIfChanged(getOrCreateState(bubbles, bubble.id, {}), bubble);
             data.cauldrons.forEach(({ bubbles: list }, i) =>
                 reconcilers[i](list.map(({ id }) => id).join("|"), () =>
                     list.map(({ id, name }) => BubbleRow({ id, name: cleanName(name) }))
                 )
             );
-            ids.val = all.map(({ id }) => id);
+            setIfChanged(
+                ids,
+                all.map(({ id }) => id)
+            );
         },
     });
     const [automation] = tab.entries;

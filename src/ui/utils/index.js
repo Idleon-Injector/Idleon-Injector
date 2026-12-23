@@ -154,3 +154,11 @@ export const paintFrame = (canvas, source, index, width, height) => {
     pen.clearRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(grown, 0, 0, canvas.width, canvas.height);
 };
+
+/**
+ * Put a read of the game in a state, only when it differs from what the state holds: a page that reads again every few
+ * seconds gets new objects with the same content each time, and VanJS would draw every row again for them.
+ */
+export const setIfChanged = (state, next) => {
+    if (JSON.stringify(state.rawVal) !== JSON.stringify(next)) state.val = next;
+};

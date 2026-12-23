@@ -16,6 +16,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage, whenLeft } from "../../../menu/menuModel.js";
 import { executeCheatAction, readComputed } from "../../../services/api.js";
 import { formatNumber, formatTimeLeft } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { EmptyState } from "../../../components/EmptyState.js";
 import { Said, plainReason } from "../../../components/inPlace.js";
 import {
@@ -125,9 +126,9 @@ const useBuildings = () => {
         read: async (automation) => {
             const data = await readComputed("automation", "construction");
             picks.sync(automation.construction);
-            queue.val = data;
+            setIfChanged(queue, data);
             for (const building of data.buildings)
-                getOrCreateState(buildings, String(building.id), null).val = building;
+                setIfChanged(getOrCreateState(buildings, String(building.id), null), building);
             reconcileSections(data.buildings.map(({ id, name }) => `${id}:${name}`).join("|"), () =>
                 SECTIONS.map((title, n) =>
                     AccountSection({
@@ -138,7 +139,10 @@ const useBuildings = () => {
                     })
                 )
             );
-            ids.val = data.buildings.map(({ id }) => String(id));
+            setIfChanged(
+                ids,
+                data.buildings.map(({ id }) => String(id))
+            );
             seen.val = true;
         },
     });
@@ -210,7 +214,7 @@ const useCogs = () => {
         read: async (automation) => {
             const data = await readComputed("automation", "cogs");
             rate.sync(automation.cogsRate);
-            board.val = data;
+            setIfChanged(board, data);
             if (data.on) result.val = null; // the automation moves the cogs from here
         },
     });
