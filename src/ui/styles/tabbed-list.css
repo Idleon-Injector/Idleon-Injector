@@ -662,7 +662,7 @@
 }
 /* A value that only supports the line's main one (a meal's amount): a step smaller and muted (one main number a row). */
 .value-cell--quiet .number-input-wrapper input {
-    font-size: 0.9375rem;
+    --cell-text: 0.9375rem;
     font-weight: 450;
     color: var(--c-text-muted);
 }
@@ -703,9 +703,18 @@
     min-width: 0;
     max-width: none;
 }
-/* The column keeps its width, so a longer number scrolls inside it and the + stays in reach. */
-.viewport .value-cells .number-input-wrapper input {
+/* The column keeps its width, so the + stays in reach: a number of more than eight signs is written smaller, all of it. */
+.viewport .value-cells .number-input-wrapper input,
+.viewport .statue-cells .number-input-wrapper input {
     min-width: 0;
+    font-size: min(var(--cell-text, var(--size-value)), calc(9.2rem / var(--chars, 1)));
+}
+/* A phone's columns are narrower: such a number takes the room of its − and + too. */
+@media (max-width: 600px) {
+    .viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn,
+    .viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn {
+        display: none;
+    }
 }
 .value-head__label {
     font-size: 0.8125rem;

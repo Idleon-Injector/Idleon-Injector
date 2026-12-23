@@ -291,6 +291,12 @@ export function unevenColumns(doc) {
     return [...new Set(breaks)];
 }
 
+/** Runs in the browser: a list that what opened in it makes wider than its place, so it scrolls sideways. */
+export const sidewaysLists = (doc) =>
+    [...doc.querySelectorAll(".tabbed-list__body")]
+        .filter((list) => list.clientWidth && list.scrollWidth > list.clientWidth + 1)
+        .map((list) => `the list scrolls sideways (${list.scrollWidth - list.clientWidth}px)`);
+
 /**
  * Measures the page as it stands: at rest with the longest numbers, then with each kind of opener pressed, and what
  * opens inside that. `evaluate` runs an expression in the page, `settle` waits until it is quiet; `onOpen(name, breaks)`
@@ -303,6 +309,7 @@ export async function pageBoxBreaks({ evaluate, settle, all = false, onOpen = as
         const breaks = [
             ...boxBreaks(await evaluate(`(${collectBoxes})(document)`)),
             ...(await evaluate(`(${unevenColumns})(document)`)),
+            ...(await evaluate(`(${sidewaysLists})(document)`)),
         ];
         return breaks.filter((b) => !found.has(b) && found.add(b));
     };

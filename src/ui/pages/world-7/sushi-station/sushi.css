@@ -759,6 +759,14 @@
     justify-content: center;
     padding: 6px 0 0;
 }
+[data-fit="phone"] .sushi-fire__word {
+    font-size: 0.6875rem;
+    letter-spacing: -0.02em;
+}
+[data-fit="phone"] .sushi-shakers {
+    --fits: 3.4rem;
+    --fits-text: 0.8125rem;
+}
 [data-fit="phone"] .sushi-collection {
     grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
     padding: 0;

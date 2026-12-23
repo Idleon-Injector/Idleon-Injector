@@ -54,13 +54,13 @@ input[type="number"] {
 
 /*
  * A field that can't grow (a tile's, a small card's: number-input-wrapper in a .number-fits): four signs or more take the
- * room of its − and +, and the text shrinks until all of it shows. --fits is the field's width.
+ * room of its − and +, and the text shrinks until all of it shows. --fits is the field's width, --fits-text its text at rest.
  */
-.number-fits .number-input-wrapper[data-long="true"] > .number-input-btn.number-input-btn {
+.number-fits .number-input-wrapper:not([data-signs="few"]) > .number-input-btn.number-input-btn {
     display: none;
 }
-.viewport .number-fits .number-input-wrapper[data-long="true"] > input {
-    font-size: min(0.9375rem, calc(var(--fits) * 1.55 / var(--chars)));
+.viewport .number-fits.number-fits .number-input-wrapper:not([data-signs="few"]) > input {
+    font-size: min(var(--fits-text, 0.9375rem), calc(var(--fits) * 1.55 / var(--chars)));
 }
 
 /*

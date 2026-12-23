@@ -327,8 +327,8 @@ export const NumberInput = ({
         {
             class: capped.wrapperClass,
             style: () => `--chars: ${chars()}`,
-            // A field as narrow as a tile gives a long number the room of − and + (.number-fits).
-            "data-long": () => String(chars() > 3),
+            // A field that can't grow gives a long number the room of − and + (number-input.css, tabbed-list.css).
+            "data-signs": () => (chars() > 8 ? "most" : chars() > 3 ? "many" : "few"),
         },
         Step("Lower", onDecrement, restInputProps.disabled),
         inputEl,
