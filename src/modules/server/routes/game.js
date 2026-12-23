@@ -56,6 +56,7 @@ function readGamePicture(gameBridge, helper, args) {
 const PICTURE_KINDS = [
     "card",
     "card-frame",
+    "card-set",
     "item",
     "skull",
     "talent",
