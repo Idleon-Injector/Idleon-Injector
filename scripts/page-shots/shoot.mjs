@@ -100,6 +100,8 @@ async function launchBrowser() {
             "--no-default-browser-check",
             "--force-color-profile=srgb",
             "--font-render-hinting=none",
+            // A mouse, also on a runner without one: rows rest until they are pointed at.
+            "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
             "about:blank",
         ],
         { stdio: "ignore" }
@@ -341,6 +343,11 @@ async function main() {
             await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
         };
 
+        const touch = async (enabled) => {
+            await Emulation.setTouchEmulationEnabled({ enabled });
+            await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        };
+
         // Only its own: the width folders, the diffs and the report. Anything else kept in the folder stays.
         for (const own of [...widths.map(({ width }) => String(width)), "diff", "report.json"])
             await rm(join(args.out, own), { recursive: true, force: true });
@@ -395,10 +402,9 @@ async function main() {
                 // The layout rules, at rest and as on a touch screen, where every row shows its − / + and pickers.
                 const measure = () => evaluate(`(${collectLayout})(document)`);
                 const quiet = await measure();
-                await Emulation.setEmulatedMedia({ features: [{ name: "hover", value: "none" }] });
-                await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+                await touch(true);
                 const shown = await measure();
-                await Emulation.setEmulatedMedia({ features: [] });
+                await touch(false);
                 const layout = layoutBreaks(quiet, shown);
                 await metrics(Math.min(MAX_HEIGHT, Math.max(height, await evaluate("__shots.height()"))));
                 await settle();
@@ -414,6 +420,9 @@ async function main() {
                 await pageBoxBreaks({
                     evaluate,
                     settle: () => settle(40),
+                    touch,
+                    // A phone is touched; a wide window is pointed at, or a tablet's.
+                    screens: width > 600 ? [false, true] : [true],
                     onOpen: (opened, breaks) =>
                         layout.push(...breaks.map((b) => (opened ? `what "${opened}" opens: ${b}` : b))),
                 });

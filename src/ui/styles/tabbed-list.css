@@ -226,13 +226,15 @@
  */
 .step-picker {
     display: flex;
-    height: 36px;
+    flex-wrap: wrap; /* more words than fit one line (a captain's bonuses) take a second */
+    min-height: 36px;
     border-radius: 11px;
     background: var(--c-panel-dim);
 }
 .step-picker__step {
     flex: 1 1 0;
-    min-width: 0;
+    min-width: min-content; /* never over the step beside it */
+    min-height: 36px;
     padding: 0 10px;
     border: 0;
     border-radius: 11px;
@@ -543,6 +545,11 @@
     .has-more.is-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         width: 9.5rem;
         padding: 0;
+    }
+    /* What the row opens (a list to pick from) goes under the whole row, never into its line. */
+    .has-more > .row-detail {
+        flex: 1 0 100%;
+        order: 3;
     }
     .has-more > .row-more.btn-quiet {
         display: inline-flex;

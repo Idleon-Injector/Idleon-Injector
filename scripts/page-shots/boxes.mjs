@@ -306,14 +306,21 @@ export const sidewaysLists = (doc) =>
 /**
  * Measures the page as it stands: at rest with the longest numbers, then with each kind of opener pressed, and what
  * opens inside that. `evaluate` runs an expression in the page, `settle` waits until it is quiet; `onOpen(name, breaks)`
- * hears of each one.
+ * hears of each one. On a touch screen a row
+ * shows everything it has, under a mouse only once pointed at: `screens` says which are measured, `touch(on)` switches.
  */
-export async function pageBoxBreaks({ evaluate, settle, all = false, onOpen = async () => {} }) {
+export async function pageBoxBreaks({ evaluate, settle, touch, screens, all = false, onOpen = async () => {} }) {
     const found = new Set();
     const measure = async (atRest = false) => {
         await evaluate(`(${fillFields})(document)`);
+        const boxes = [];
+        for (const screen of screens) {
+            if (screens.length > 1) await touch(screen);
+            boxes.push(...boxBreaks(await evaluate(`(${collectBoxes})(document)`)));
+        }
+        if (screens.length > 1) await touch(screens[0]);
         const breaks = [
-            ...boxBreaks(await evaluate(`(${collectBoxes})(document)`)),
+            ...boxes,
             // Only at rest: a row that is open shows more buttons than the ones around it.
             ...(atRest ? await evaluate(`(${unevenColumns})(document)`) : []),
             ...(await evaluate(`(${sidewaysLists})(document)`)),
@@ -334,8 +341,10 @@ export async function pageBoxBreaks({ evaluate, settle, all = false, onOpen = as
             }
         }
     };
+    await touch(screens[0]);
     await onOpen("", await measure(true));
     await open(await evaluate(`(${markOpeners})(document, ${all})`), 1);
     await evaluate(`(${fillFields})(document, false)`);
+    await touch(false);
     return [...found];
 }
