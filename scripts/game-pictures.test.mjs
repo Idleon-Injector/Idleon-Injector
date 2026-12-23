@@ -483,6 +483,53 @@ test("the Sushi Station's fires by their colour and its signs, beside its own fi
     }
 });
 
+test("a clicker's upgrades are letters without their tile's shade; what it makes is a letter or a square", () => {
+    // Orion's first two, the Tar Pit's last, Bubba's first and his button's sign.
+    for (const [id, letters] of [
+        [652, [0xe7, 0xea, 0x3061, 0x60]],
+        [739, [0x5f]],
+        [336, [0xed]],
+    ])
+        fonts[id] = {
+            font: {
+                _glyphs: { h: Object.fromEntries(letters.map((letter, i) => [letter, { tileID: i }])) },
+                _tileset: {
+                    __bitmapData: { image: { buffer: { __srcImage: { label: `font${id}` } } } },
+                    __data: letters.map((_, i) => ({ x: 10 * i, y: 0, width: 24, height: 2 })),
+                },
+            },
+        };
+    // The shade's colour (off by a few), the picture's own, and nothing.
+    const [shade, bronze, nothing] = [
+        [118, 54, 50, 255],
+        [238, 181, 118, 255],
+        [0, 0, 0, 0],
+    ];
+    tiled = { data: Uint8ClampedArray.from([shade, bronze, nothing].flat()) };
+    try {
+        assert.deepEqual(
+            getGamePictures("clicker", ["Orion1", "Orion9", "Bubba0", "ResetPoints", "Nobody3", "toString"]),
+            {
+                png: "data:image/png;68x2;font652[10,0]@0,0 font739@24,0 font652[30,0]@48,0 0,255,0@0,0",
+                pictures: [
+                    { x: 0, width: 24, height: 2 },
+                    null, // no such upgrade
+                    { x: 24, width: 24, height: 2 },
+                    { x: 48, width: 20, height: 2 }, // the button's sign, not its word
+                    null,
+                    null,
+                ],
+            }
+        );
+        tiled = null;
+        assert.equal(getGamePictures("clicker", ["TarPit7", "Feathers"]).pictures.length, 2);
+        assert.equal(getGamePictures("clicker", ["ShinyFeathers"]), null, "a file the game hasn't loaded");
+    } finally {
+        tiled = null;
+        for (const id of [652, 739, 336]) delete fonts[id];
+    }
+});
+
 test("a captain by rarity and a boat by the frame its levels give it; no frame past the sheet", () => {
     assert.deepEqual(getGamePictures("captain", ["0", "2", "8", "-1", "x"]), {
         png: "data:image/png;54x35;Captains@0,0 Captains[0,105]@27,0",

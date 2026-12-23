@@ -79,6 +79,7 @@ const PICTURE_KINDS = [
     "class",
     "bubba",
     "poppy",
+    "clicker",
     "grimoire",
     "bone",
     "compass",
