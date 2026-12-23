@@ -141,24 +141,73 @@ test("upgrade vault: Refresh while a save runs keeps that save's result on the r
     assert.equal(gga.UpgVault[1], 15);
 });
 
+const TASK_BOARD = "src/ui/pages/account/task-board/tasks.js";
+// A tab's things, as pictures: every tab's are there, the open tab's shows.
+const tilesOf = (root, tab) => tiles(byClass(root, `is-${tab}`)[0]);
+const headLines = (row) =>
+    byClass(row, "press-head__line")
+        .filter(
+            (node) =>
+                !(typeof node.attributes.hidden === "function" ? node.attributes.hidden() : node.attributes.hidden)
+        )
+        .map(text);
+const openTasks = async () => {
+    const root = await openPage(TASK_BOARD, "press-tile");
+    await button(root, "Tasks").listeners.click({});
+    return root;
+};
+
 test("task board: Refresh shows the game's new progress, and the target follows the stages saved", async () => {
-    const root = await openPage("src/ui/pages/account/task-board/tasks.js");
-    const row = byClass(root, "account-row")[0];
-    const note = () => text(byClass(row, "account-row__note")[0]);
+    const root = await openTasks();
+    const tile = tilesOf(root, "tasks")[0];
     gga.Tasks[1][0][0] = 0;
     gga.Tasks[0][0][0] = 77777;
+    const row = await openTile(root, tile);
     await button(root, "Refresh").listeners.click({});
-    await until(() => / 77,777 of /.test(note()), "Refresh to show the new progress");
     // The fake game's stage targets are 10, 100, 1000, 5000.
-    assert.equal(note(), "Do the thing 10 times · 77,777 of 10", "what the next stage asks, without the game's joke");
+    await until(() => headLines(row)[1] === "77,777 so far", "Refresh to show the new progress");
+    assert.equal(headLines(row)[0], "Do the thing 10 times.", "what the next stage asks, without the game's joke");
     await saveRow(row, 2);
     assert.match(saveState(row), /save-state--success/);
-    assert.equal(note(), "Do the thing 1,000 times · 77,777 of 1,000");
+    assert.equal(headLines(row)[0], "Do the thing 1,000 times.");
+    assert.equal(note(tile), "2 / 10");
     gga.Tasks[0][0][0] = 392557762295956.44;
     await button(root, "Refresh").listeners.click({});
-    await until(() => / 393T of /.test(note()), "a long number to show short");
-    await saveRow(row, 4);
-    await until(() => note() === "All stages done", "the last stage to save");
+    await until(() => headLines(row)[1] === "393T so far", "a long number to show short");
+    await saveRow(row, 10);
+    await until(() => headLines(row)[1] === "All 10 stages done", "the last stage to save");
+    assert.equal(headLines(row)[0], "Do the thing 5,000 times.", "the last stage's words stay");
+});
+
+// World 1's Achievement Hunter: the game's row lacks a field, so its list ends one short of the tenth badge.
+test("task board: a task whose list ends before the tenth badge still goes to ten", async () => {
+    gga.Tasks[1][0][0] = 4; // as many as the fake game's list has
+    const root = await openTasks();
+    const tile = tilesOf(root, "tasks")[0];
+    assert.equal(note(tile), "4 / 10");
+    const row = await openTile(root, tile);
+    assert.equal(headLines(row)[1], "The game asks for no more. 10 is the last badge.");
+    await press(button(row, "Max"));
+    await until(() => gga.Tasks[1][0][0] === 10 && note(tile) === "10 / 10", "Max to give the last badge");
+});
+
+test("task board: a stage the game didn't take says so under its badge, and Max all takes that back", async () => {
+    gga.Tasks[1][0][1] = 1;
+    const root = await openTasks();
+    const tile = tilesOf(root, "tasks")[1];
+    const row = await openTile(root, tile);
+    const restore = refuseWrites(gga.Tasks[1][0], 1);
+    try {
+        await saveRow(row, 5);
+        assert.match(saveState(row), /save-state--error/);
+        assert.equal(note(tile), "Not saved");
+    } finally {
+        restore();
+    }
+    await press(tile);
+    const rest = byClass(root, "press-values--all").find((node) => /tasks/.test(text(node)));
+    await press(button(rest, "Max all"));
+    await until(() => gga.Tasks[1][0][1] === 10 && note(tile) === "10 / 10", "Max all to save it");
 });
 
 const CARDS = "src/ui/pages/account/cards/cards.js";
@@ -1859,15 +1908,15 @@ test("bubba: an upgrade's level saves and clears the game's cached level total a
 });
 
 test("task board: picking a world shows that world's tasks, achievements and merit shop", async () => {
-    const root = await openPage("src/ui/pages/account/task-board/tasks.js");
-    const line = () => text(byClass(root, "tabbed-list__tools-label")[0]);
-    assert.match(line(), /in World 1$/);
+    const root = await openTasks();
+    const line = () => text(byClass(root, "press-values__where").at(-1));
+    assert.match(line(), /^World 1 · /);
     const option = elements(byClass(root, "account-page-toolbar")[0]).find(
         (node) => node.attributes["data-id"] === "2"
     );
     option.listeners.click({});
-    await until(() => /in World 3$/.test(line()), "the tray to follow the world");
-    const row = byClass(root, "account-row")[0];
+    await until(() => /^World 3 · /.test(line()), "the right side to follow the world");
+    const row = await openTile(root, tilesOf(root, "tasks")[0]);
     const before = gga.Tasks[1][2][0];
     const next = before === 3 ? 1 : 3;
     await saveRow(row, next);
@@ -1876,23 +1925,20 @@ test("task board: picking a world shows that world's tasks, achievements and mer
 });
 
 test("task board: a task found by the search shows what the game holds, not what was read before", async () => {
-    const root = await openPage("src/ui/pages/account/task-board/tasks.js");
+    const root = await openTasks();
     const { tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
     const before = gga.Tasks[1][0][0];
     const saved = before === 3 ? 1 : 3;
     gga.Tasks[1][0][0] = saved;
     tabRequest.val = { page: "account.taskboard", tab: "tasks", pick: "0" };
-    const field = () => elements(byClass(root, "account-row")[0]).find((node) => node.nodeName === "input");
-    await until(() => Number(field().attributes.value) === saved, "the row to show what the game holds");
+    await until(() => note(tilesOf(root, "tasks")[0]) === `${saved} / 10`, "the task to show what the game holds");
     tabRequest.val = null;
     gga.Tasks[1][0][0] = before;
 });
 
 // The game's own lists: World 7 only repeats another world's there, and each order ends with a place that isn't one.
-const TASK_BOARD = "src/ui/pages/account/task-board/tasks.js";
 const openAchievements = async () => {
-    const root = await openPage(TASK_BOARD);
-    await until(() => tiles(root).length > 0, "the achievements");
+    const root = await openPage(TASK_BOARD, "press-tile");
     await button(root, "Achievements").listeners.click({});
     return root;
 };
@@ -1903,7 +1949,7 @@ const pickWorld = (root, index) =>
 
 test("achievements: each stands once, in the game's order; a world without any says so", async () => {
     const root = await openAchievements();
-    const names = () => tiles(root).map((tile) => text(byClass(tile, "press-tile__name")[0]));
+    const names = () => tilesOf(root, "achievements").map((tile) => text(byClass(tile, "press-tile__name")[0]));
     const nameOf = (i) => gga.CustomLists.h.RegAchieves[i][0].replace(/_/g, " ");
     // The fake order has the first two the other way round, then the rest.
     const inWorld = (w) => [1, 0, ...Array.from({ length: 18 }, (_, i) => i + 2)].map((i) => nameOf(w * 70 + i));
@@ -1919,7 +1965,7 @@ test("achievements: each stands once, in the game's order; a world without any s
 test("achievements: after a Refresh, an undo elsewhere leaves why one wasn't saved", async () => {
     Object.assign(gga.AchieveReg, { 2: 0, 3: 0 });
     const root = await openAchievements();
-    const [, , tile, other] = tiles(root);
+    const [, , tile, other] = tilesOf(root, "achievements");
     gga.AchieveReg[3] = -1;
     await button(root, "Refresh").listeners.click({});
     await until(() => note(other) === "Done", "the Refresh");
@@ -1940,7 +1986,7 @@ test("achievements: after a Refresh, an undo elsewhere leaves why one wasn't sav
 test("achievements: one done at once has a button: it completes it, then takes that back, also after a Refresh", async () => {
     gga.AchieveReg[2] = 0;
     const root = await openAchievements();
-    const tile = tiles(root)[2];
+    const tile = tilesOf(root, "achievements")[2];
     assert.equal(note(tile), "Not done");
     const row = await openTile(root, tile);
     const [asks, gives] = byClass(row, "press-head__line").map(text);
@@ -1969,7 +2015,7 @@ test("achievements: one done at once has a button: it completes it, then takes t
 test("achievements: one that takes more has its number up to what it needs, which completes it", async () => {
     gga.AchieveReg[6] = 7;
     const root = await openAchievements();
-    const tile = tiles(root)[6];
+    const tile = tilesOf(root, "achievements")[6];
     assert.equal(note(tile), "7 / 50");
     const row = await openTile(root, tile);
     assert.equal(text(byClass(row, "press-head__line")[1]), "Reward on Steam: 2x 1hr time candy");
@@ -1998,7 +2044,7 @@ test("achievements: one that has all it needs but isn't marked done yet can be, 
         [2, "Not done"],
         [6, "50 / 50"],
     ]) {
-        const tile = tiles(root)[i];
+        const tile = tilesOf(root, "achievements")[i];
         assert.equal(note(tile), said);
         const row = await openTile(root, tile);
         await press(button(row, "Mark as done"));
@@ -2045,17 +2091,39 @@ test("task board: every tab changes all of its things on the right, only the ope
 test("merit shop: a merit says what it gives now; rows the game doesn't sell yet aren't there", async () => {
     gga.Tasks[2][0][0] = 0;
     gga.Tasks[2][0][1] = 3;
-    const root = await openPage(TASK_BOARD);
-    await until(() => tiles(root).length > 0, "the page");
-    const pane = byClass(root, "account-page-pane").filter((node) => /So handy!/.test(text(node)))[0];
-    const names = () => byClass(pane, "account-row__name").map(text);
-    assert.equal(byClass(pane, "account-row").length, 6);
-    assert.ok(!/IDK|Descline/.test(text(pane)));
-    assert.ok(!/[{}]|\d/.test(names()[0]), "none bought: no number");
-    assert.match(names()[1], /^\+6% .* for all characters$/);
-    assert.equal(text(byClass(pane, "account-row__note")[0]), "So handy!");
-    // The menu's search finds it by its second sentence too.
+    const root = await openPage(TASK_BOARD, "press-tile");
+    await button(root, "Merit Shop").listeners.click({});
+    const merits = tilesOf(root, "merit-shop");
+    assert.equal(merits.length, 6);
+    assert.ok(!/IDK|Descline/.test(merits.map((tile) => text(tile) + tile.attributes["data-search"]).join()));
+    const none = headLines(await openTile(root, merits[0]));
+    assert.ok(!/[{}]|\d/.test(none[0]), "none bought: no number");
+    assert.equal(none[1], "So handy!");
+    const row = await openTile(root, merits[1]);
+    assert.match(headLines(row)[0], /^\+6% .* for all characters$/);
+    await saveRow(row, 4);
+    assert.equal(gga.Tasks[2][0][1], 4);
+    assert.match(headLines(row)[0], /^\+8% /);
+    // The menu's search finds it by its second sentence too, and lands on its tile.
     const { default: page } = await importRepo(TASK_BOARD);
-    const merits = (await page.lines()).filter(([, , tab]) => tab === "merit-shop");
-    assert.ok(merits.some(([name]) => /So handy!$/.test(name)));
+    const lines = (await page.lines()).filter(([, , tab]) => tab === "merit-shop");
+    assert.ok(lines.some(([, says]) => /So handy!$/.test(says)));
+    assert.ok(merits.every((tile, i) => tile.attributes["data-search"].startsWith(lines[i][0])));
+});
+
+// The game has only sentences for its merits; ours are found by their picture, so a new one or a moved one is never
+// called something else.
+test("merit shop: a merit has its short name, one we have no name for its sentence", async () => {
+    const shop = gga.CustomLists.h.TaskShopDesc[0];
+    const kept = [shop[0][10], shop[1][10]];
+    shop[0][10] = "TaskSb4";
+    shop[1][10] = "TaskSnew";
+    try {
+        const root = await openPage(TASK_BOARD, "press-tile");
+        const names = tilesOf(root, "merit-shop").map((tile) => text(byClass(tile, "press-tile__name")[0]));
+        assert.equal(names[0], "Boss Keys");
+        assert.match(names[1], /for all characters/);
+    } finally {
+        [shop[0][10], shop[1][10]] = kept;
+    }
 });

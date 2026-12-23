@@ -146,6 +146,40 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/ui/pages/account/task-board/tasks.js (MERITS)",
+        what: "the merits that have a short name",
+        // The page's own rule for one the game sells: words, and a price.
+        actual: (game) =>
+            sorted(
+                new Set(
+                    readList(game, "TaskShopDesc")
+                        .flat()
+                        .filter((merit) => merit[0] !== "IDK_YET" && merit[6] !== "cost")
+                        .map((merit) => String(merit[10]).replace(/^Task/, "task:"))
+                        .map((file) => (file.startsWith("task:") ? file : `item:${file}`))
+                )
+            ),
+        expected: (src) =>
+            sorted(
+                [
+                    ...src("src/ui/pages/account/task-board/tasks.js")
+                        .match(/\bMERITS = \{([\s\S]*?)\n\};/)[1]
+                        .matchAll(/"((?:task|item):\w+)":/g),
+                ].map((m) => m[1])
+            ),
+    },
+    {
+        where: "src/ui/pages/account/task-board/tasks.js (STAGES)",
+        what: "the most stages a task has",
+        actual: (game) =>
+            Math.max(
+                ...readList(game, "TaskDescriptions")
+                    .flat()
+                    .map((task) => task.slice(5).filter((target) => String(target).trim()).length)
+            ),
+        expected: 10,
+    },
+    {
         where: "src/ui/pages/world-3/hat-rack/hat-rack.js (HAT_KEYS)",
         what: "premium hats that aren't EquipmentHats1 to 400",
         actual: (game) =>

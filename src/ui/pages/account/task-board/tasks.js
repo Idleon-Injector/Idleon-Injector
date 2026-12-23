@@ -2,10 +2,11 @@
  * Account - Task Board
  *
  * The game's three screens as tabs (Tasks, Achievements, Merit Shop), for the world picked on the line under the title,
- * like a character on other pages. Tasks: gga.Tasks[0][world] progress and Tasks[1][world] stages done, each up to its
- * stage count (cList.TaskDescriptions). Achievements: gga.AchieveReg, progress or -1 once complete (cList.RegAchieves,
- * in AchieveOrderingz's order), as the game's own pictures (PressPage): a pressed one says what it asks for and gives,
- * and is changed on the right. Merit Shop: gga.Tasks[2] purchases, each up to its max (cList.TaskShopDesc).
+ * like a character on other pages, each as the game's own pictures (PressPage): a pressed one says what it asks for and
+ * gives, and is changed on the right. Tasks: gga.Tasks[0][world] progress and Tasks[1][world] stages done, each with the
+ * badge of its stage (cList.TaskDescriptions). Achievements: gga.AchieveReg, progress or -1 once complete
+ * (cList.RegAchieves, in AchieveOrderingz's order). Merit Shop: gga.Tasks[2] purchases, each up to its max
+ * (cList.TaskShopDesc).
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { WORLDS as MENU_WORLDS, definePage } from "../../../menu/menuModel.js";
@@ -22,7 +23,6 @@ import {
     bonusText,
     cleanName,
     cleanNameEffect,
-    createStaticRowReconciler,
     getOrCreateState,
     joinClasses,
     largeFormatter,
@@ -33,12 +33,11 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { PictureRow, ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
 import {
+    bigBox,
     paintAt,
     PressAll,
     PressGrid,
@@ -46,9 +45,11 @@ import {
     PressSide,
     PressTile,
     pictureAt,
+    pictureIn,
+    stackBox,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
-import { TabbedList, ToolsTray, toolsPerTab } from "../../../components/views/account/tabShared.js";
+import { TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
 
 const { canvas, div, img, span } = van.tags;
 
@@ -68,6 +69,9 @@ const TABS = [
     { id: "merit-shop", label: "Merit Shop" },
 ];
 const TASK_LIMIT_PER_WORLD = 8;
+// The game's badges go from no stage to ten (TaskRank0.png to TaskRank10.png).
+const STAGES = 10;
+const BADGES = Array.from({ length: STAGES + 1 }, (_, stage) => `Rank${stage}`);
 const ACHIEVEMENTS_PER_WORLD = 70;
 const COMPLETE = -1;
 // A number up to 99,999 in full, a bigger one short (392T), as on Cards.
@@ -91,7 +95,9 @@ const buildTaskEntries = (worldIndex, rawProgress, rawCompletions, rawDescriptio
                 name: cleanNameEffect(rawName, `Task ${index + 1}`),
                 path: `Tasks[1][${worldIndex}][${index}]`,
                 completed: toInt(completions[index], { min: 0 }),
-                maxStages: stageTargets.length,
+                // World 1's Achievement Hunter has nine in the game's list, as its row lacks a field before them; its
+                // badge goes to ten like the others'.
+                maxStages: Math.max(STAGES, stageTargets.length),
                 progress: progress[index],
                 stageTargets,
                 asks: String(definition[1] ?? ""),
@@ -100,9 +106,18 @@ const buildTaskEntries = (worldIndex, rawProgress, rawCompletions, rawDescriptio
             };
         });
 };
-/** What a task's next stage asks for, its first sentence with the stage's number and name in it. */
-const taskAsks = ({ asks, names }, stage, target) =>
-    (sentencesOf(asks.replace("{", count(target)).replace("}", names[stage] ?? ""))[0] ?? "").replace(/\.$/, "");
+/** What the stage after `stage` asks for, or the last one once they are done: its first sentence, with number and name. */
+const taskAsks = ({ asks, names, stageTargets }, stage) => {
+    const at = Math.min(stage, stageTargets.length - 1);
+    if (at < 0) return "";
+    return sentencesOf(asks.replace("{", count(stageTargets[at])).replace("}", names[at] ?? ""))[0] ?? "";
+};
+/** How far it is. */
+const taskStands = ({ stageTargets, maxStages, progress }, stage) => {
+    if (stage >= maxStages) return `All ${maxStages} stages done`;
+    if (stage >= stageTargets.length) return `The game asks for no more. ${maxStages} is the last badge.`;
+    return `${count(progress ?? 0)} so far`;
+};
 
 /** A world's achievements in the game's order, by their place in the game's list. */
 const resolveAchievementIndexes = (worldIndex, rawOrdering, rawAchievements) => {
@@ -205,10 +220,58 @@ const achievementAt = ({ picture, frame }, scale) => {
 };
 
 // A merit's picture, named by the game's list: one of the Task Board's own (TaskSa1), or an item's.
-const meritPicture = (file) =>
-    file.startsWith("Task")
-        ? { kind: "task", name: file.slice("Task".length) }
-        : { kind: "item", name: file === "Blank" ? "" : file };
+const meritPicture = (file) => (file.startsWith("Task") ? `task:${file.slice("Task".length)}` : `item:${file}`);
+
+/** The merits' names, as the game has only sentences for them: by their pictures. A new one shows its sentence. */
+const MERITS = {
+    "task:Sa1": "Inventory Bags",
+    "task:Sa2": "Faster respawn",
+    "task:Sb5": "Lowest level EXP",
+    "task:Sbb1": "Goblet of Hemoglobin",
+    "task:Sb4": "Boss Keys",
+    "item:SmithingRecipes1": "Amarok recipes",
+    "item:TalentBook1": "Star Talents",
+    "task:Sb3": "Obol drops",
+    "task:Sb2": "Faster respawn",
+    "task:Sa3": "AFK gains",
+    "task:Sb1": "Convert Better Darnit",
+    "task:Sa4": "Boss gems",
+    "item:SmithingRecipes2": "Efaunt recipes",
+    "task:Sbb2": "Arcade balls",
+    "task:Sc1": "Build & Food Slots",
+    "task:Sc2": "Faster respawn",
+    "task:Sc3": "Talent book level",
+    "task:Sc5": "Telekinetic Storage",
+    "task:Sc4": "Printer sample size",
+    "item:SmithingRecipes3": "Chizoar recipes",
+    "task:Sc6": "Refinery salt costs",
+    "task:Sbd2": "Daily crystal mobs",
+    "task:Sbd1": "Faster respawn",
+    "task:Sbd4": "Egg capacity",
+    "task:Sbd5": "Spice Spillage",
+    "task:Sbd3": "Lab range",
+    "item:SmithingRecipes4": "Troll recipes",
+    "task:Sbd6": "No Bubble Left Behind",
+    "item:TalentPoint4": "Talent points, tab 4",
+    "task:Se1": "Faster respawn",
+    "task:Se2": "Loot Pile space",
+    "task:Se4": "Stat Overload",
+    "task:Se3": "World 5 skill EXP",
+    "item:SmithingRecipes5": "Kattle recipes",
+    "task:Se5": "Atom upgrade costs",
+    "item:TalentPoint5": "Talent points, tab 5",
+    "task:Sz1": "Faster respawn",
+    "task:Sz2": "Farming EXP & OG",
+    "task:Sz3": "Jade gain",
+    "task:Sz4": "Winner's Bonuses",
+    "item:SmithingRecipes6": "Emperor recipes",
+    "task:sy1": "Spelunking POW",
+    "task:sy2": "Faster respawn",
+    "task:sy3": "Max Stamina",
+    "task:sy4": "Research PTS",
+    "task:sy5": "Minehead currency",
+    "item:SmithingRecipes7": "Nautilus recipes",
+};
 
 const getShopDefinitionsForWorld = (rawDefinitions, worldIndex) => {
     const definitionWorlds = toIndexedArray(rawDefinitions ?? []);
@@ -252,74 +315,42 @@ const buildMeritShopEntries = (worldIndex, rawPurchases, rawDefinitions) => {
 
             const level = resolveShopLevel(rawPurchases, worldIndex, localIndex, offset + localIndex);
             const [says, ...more] = sentencesOf(text);
+            const picture = meritPicture(String(definition[10] ?? "Blank"));
+            const bonus = bonusText(says) || cleanNameEffect(says, `Merit ${localIndex + 1}`);
             return {
                 says,
                 more: more.join(" "),
                 // Both sentences, for the menu's search.
                 all: cleanNameEffect(text, `Merit ${localIndex + 1}`),
-                name: bonusText(says) || cleanNameEffect(says, `Merit ${localIndex + 1}`),
+                name: MERITS[picture] ?? bonus,
+                bonus,
                 perPurchase: Number(definition[11]) || 0,
                 // What each purchase brings in turn (the recipe for Amarok Shoes, then Pants).
                 turns: String(definition[9] ?? "").split("|"),
                 path: level.path,
                 value: level.value,
                 maxPurchases: toInt(definition[5], { min: 0 }),
-                picture: meritPicture(String(definition[10] ?? "Blank")),
+                picture,
             };
         })
         .filter(Boolean);
 };
 /** What a merit gives with `bought` of it: the game's words with its number, or alone while there is none. */
-const meritGives = ({ says, name, perPurchase, turns }, bought) => {
+const meritGives = ({ says, bonus, perPurchase, turns }, bought) => {
     if (says.includes("}")) {
         const next = turns[bought];
         return says.replace("}", next && next !== "SoldOut" ? next : "gear").replace(/\.$/, "");
     }
-    return says.includes("{") && bought > 0 ? bonusText(says, count(bought * perPurchase)) : name;
+    return says.includes("{") && bought > 0 ? bonusText(says, count(bought * perPurchase)) : bonus;
 };
 
-// A task: its stages done, up to how many it has; under its name what the next stage asks for, and how far it is.
-// The targets come from a state each read sets, so a kept row shows the game's targets after a Refresh.
-const TaskRow = ({ entry, valueState, progressState, targetsState }) =>
-    ClampedLevelRow({
-        valueState,
-        writePath: entry.path,
-        max: entry.maxStages,
-        renderInfo: () =>
-            RowTitles({
-                name: entry.name,
-                note: () => {
-                    const stage = toInt(valueState.val, { min: 0 });
-                    const target = targetsState.val[stage];
-                    if (target === undefined) return "All stages done";
-                    const asks = taskAsks(entry, stage, target);
-                    const far = `${count(progressState.val)} of ${count(target)}`;
-                    return asks ? `${asks} · ${far}` : far;
-                },
-            }),
-        maxAction: true,
-    });
-
-const MeritShopRow = ({ entry, valueState, picture }) => {
-    const row = ClampedLevelRow({
-        valueState,
-        writePath: entry.path,
-        max: entry.maxPurchases,
-        integerMode: "round",
-        renderInfo: () => [
-            picture.of(entry.picture.name),
-            RowTitles({
-                name: () => meritGives(entry, toInt(valueState.val, { min: 0 })),
-                note: entry.more || null,
-            }),
-        ],
-        rowClass: picture.rowClass,
-        inputProps: { "aria-label": `${entry.name} purchases` },
-        maxAction: true,
-    });
-    // Found by the words without its number too, as the menu's search says it.
-    row.setAttribute("data-search", entry.all);
-    return row;
+/** A task's or merit's room in the grid (px), and where the window is small. */
+const BOX = [96, 96];
+const SMALL_BOX = [72, 72];
+/** A badge is wide and flat: where the right side is narrow it leaves its words more room. */
+const badgeBox = (press) => {
+    const [width, height] = bigBox(press);
+    return [width > 130 ? width : 96, height];
 };
 
 const TaskBoardTab = () => {
@@ -327,51 +358,93 @@ const TaskBoardTab = () => {
     const world = van.state("0");
     const bulk = useWriteStatus();
     const states = new Map();
-    const progress = new Map();
-    const targets = new Map();
+    // What the last read says of each task or merit: a kept one follows it.
+    const infos = new Map();
     const activeId = van.state(TABS[0].id);
-    const press = usePress({ want: (names) => loadArt("task", names) });
-    const grid = PressGrid();
+    // A tile's picture is named with its kind ("task:AchA1", "item:SmithingRecipes1").
+    const press = usePress({
+        want: (keys) => {
+            const byKind = {};
+            for (const key of keys) {
+                const [kind, name] = key.split(":");
+                (byKind[kind] ??= []).push(name);
+            }
+            return Promise.all(Object.entries(byKind).map(([kind, names]) => loadArt(kind, names)));
+        },
+    });
     // Each tab's things for the picked world: built again when another world is picked, kept across a refresh.
-    const lists = new Map(
-        TABS.map((tab) => {
-            const node = tab.id === "achievements" ? grid : div({ class: "account-page-pane" });
-            return [tab.id, { node, reconcile: createStaticRowReconciler(node), entries: [] }];
-        })
-    );
+    const lists = new Map(TABS.map(({ id }) => [id, { grid: PressGrid({ className: `is-${id}` }), entries: [] }]));
     const read = van.state(null);
-    const picturesOf = tabPictures(activeId);
-    const pictures = {
-        task: picturesOf("merit-shop", { kind: "task" }),
-        item: picturesOf("merit-shop", { kind: "item" }),
-    };
-    // Whether the game hands the achievements' pictures over; without them their names stand alone.
+    // Whether the game hands its pictures over; without them the names stand alone.
     const drawn = van.state(false);
-    // The frames are asked before the achievements show, so none gains its picture's room later and moves; the pictures
-    // themselves follow as they come near the screen.
-    const loadPictures = (parts) =>
-        Promise.all([
-            loadArt("task", FRAMES).then(() => (drawn.val = FRAMES.some((name) => art.get(`task:${name}`)))),
-            ...Object.entries(pictures).map(([kind, own]) =>
-                own.load(
-                    parts["merit-shop"]
-                        .map(({ entry }) => entry.picture)
-                        .filter((picture) => picture.kind === kind)
-                        .map((picture) => picture.name)
-                )
-            ),
-        ]);
+    // The frames and the badges are asked before anything shows, so none gains its picture's room later and moves; the
+    // other pictures follow as they come near the screen.
+    const loadPictures = () =>
+        loadArt("task", [...FRAMES, ...BADGES]).then(
+            () => (drawn.val = [...FRAMES, ...BADGES].some((name) => art.get(`task:${name}`)))
+        );
 
     const stateOf = (item) => getOrCreateState(states, item.key);
     const WORDS = { tasks: "task", achievements: "achievement", "merit-shop": "merit upgrade" };
     const word = (tabId, n) => `${WORDS[tabId]}${n === 1 ? "" : "s"}`;
     const worldName = () => WORLDS[Number(world.val)].label;
     const isDone = (item) => Number(stateOf(item).val) === COMPLETE;
-
-    // ---- Achievements ----
     // Why each one's last save failed, for its picture in the grid.
     const failures = new Map();
     const failureOf = (item) => getOrCreateState(failures, item.key, "");
+
+    // ---- Tasks and the Merit Shop: a number up to its max. ----
+    const infoOf = (item) => getOrCreateState(infos, item.key).val;
+    const countOf = (item) => toInt(stateOf(item).val, { min: 0 });
+    // A task's badge is the one of its stage.
+    const pictureOf = (item) =>
+        item.tab === "tasks" ? `task:${BADGES[Math.min(STAGES, countOf(item))]}` : item.entry.picture;
+    const countTile = (item) =>
+        PressTile({
+            press,
+            id: item.key,
+            name: item.entry.name,
+            note: () => `${count(countOf(item))} / ${item.max}`,
+            picture: item.entry.picture,
+            art: () => pictureIn(pictureOf(item), press.sheet.val ? SMALL_BOX : BOX),
+            search: item.entry.all,
+            failed: () => (failureOf(item).val ? "Not saved" : ""),
+            // A task without a stage has a badge of its own.
+            bare: () => item.tab !== "tasks" && countOf(item) === 0,
+        });
+    const countDetail = (item) => {
+        const { entry, tab } = item;
+        return ClampedLevelRow({
+            valueState: stateOf(item),
+            writePath: item.key,
+            max: item.max,
+            integerMode: "round",
+            maxAction: true,
+            more: false,
+            failure: failureOf(item),
+            rowClass: joinClasses("press-values press-boxed", tab === "tasks" && "is-task"),
+            renderInfo: () =>
+                PressHead({
+                    art: img({
+                        alt: "",
+                        src: () => pictureIn(pictureOf(item), (tab === "tasks" ? badgeBox : bigBox)(press)),
+                    }),
+                    name: entry.name,
+                    lines:
+                        tab === "tasks"
+                            ? [
+                                  () => taskAsks(infoOf(item), countOf(item)),
+                                  () => taskStands(infoOf(item), countOf(item)),
+                              ]
+                            : [() => meritGives(infoOf(item), countOf(item)), ...(entry.more ? [entry.more] : [])],
+                }),
+            renderExtraActions: () =>
+                span({ class: "press-values__label", "aria-hidden": "true" }, tab === "tasks" ? "Stage" : "Bought"),
+            inputProps: { "aria-label": `${entry.name} ${tab === "tasks" ? "stage" : "purchases"}` },
+        });
+    };
+
+    // ---- Achievements ----
     const achievementTile = ({ entry, ...item }) =>
         PressTile({
             press,
@@ -384,7 +457,7 @@ const TaskBoardTab = () => {
                 if (entry.needed === 1) return span({ class: "sr-only" }, "Not done");
                 return `${count(stateOf(item).val)} / ${count(entry.needed)}`;
             },
-            picture: entry.picture,
+            picture: `task:${entry.picture}`,
             art: () => achievementAt(entry, press.narrow.val ? NARROW_TILE : TILE),
             search: `${entry.asks} ${entry.gives}`,
             failed: () => (failureOf(item).val ? "Not saved" : ""),
@@ -424,7 +497,7 @@ const TaskBoardTab = () => {
             maxAction: { value: entry.needed, hidden: numberless },
             more: false,
             failure: failureOf(item),
-            rowClass: () => joinClasses("press-values", numberless() && "is-numberless"),
+            rowClass: () => joinClasses("press-values is-framed", numberless() && "is-numberless"),
             renderInfo: () =>
                 PressHead({
                     art: img({ alt: "", src: () => achievementAt(entry, bigScale(press.sizes.val.big)) }),
@@ -451,58 +524,50 @@ const TaskBoardTab = () => {
 
     const partsOf = (data) => {
         const w = Number(world.val);
+        const part = (tab, entries, own) => entries.map((entry) => ({ tab, entry, key: entry.path, ...own(entry) }));
         return {
-            tasks: buildTaskEntries(w, data.progress[w], data.completions[w], data.taskDescriptions[w]).map(
-                (entry) => ({ entry, key: entry.path, value: entry.completed, max: entry.maxStages, make: TaskRow })
+            tasks: part(
+                "tasks",
+                buildTaskEntries(w, data.progress[w], data.completions[w], data.taskDescriptions[w]),
+                (entry) => ({ value: entry.completed, max: entry.maxStages })
             ),
-            achievements: buildAchievementEntries(w, data.achieveReg, data.achievements, data.ordering).map(
-                (entry) => ({ entry, key: entry.path, value: entry.value, max: null, make: achievementTile })
+            achievements: part(
+                "achievements",
+                buildAchievementEntries(w, data.achieveReg, data.achievements, data.ordering),
+                (entry) => ({ value: entry.value })
             ),
-            "merit-shop": buildMeritShopEntries(w, data.purchases, data.shopDescriptions).map((entry) => ({
-                entry,
-                key: entry.path,
-                value: entry.value,
-                max: entry.maxPurchases,
-                make: MeritShopRow,
-            })),
+            "merit-shop": part(
+                "merit-shop",
+                buildMeritShopEntries(w, data.purchases, data.shopDescriptions),
+                (entry) => ({ value: entry.value, max: entry.maxPurchases })
+            ),
         };
     };
 
+    let signature = "";
     const show = () => {
         if (!read.val) return;
         const parts = partsOf(read.val);
-        for (const tab of TABS) {
-            const list = lists.get(tab.id);
-            const items = parts[tab.id];
-            for (const item of items) {
-                stateOf(item).val = item.value;
-                // A task's progress follows a refresh; its row is kept.
-                getOrCreateState(progress, item.key).val = item.entry.progress ?? 0;
-                getOrCreateState(targets, item.key).val = item.entry.stageTargets ?? [];
+        for (const item of Object.values(parts).flat()) {
+            stateOf(item).val = item.value;
+            getOrCreateState(infos, item.key).val = item.entry;
+        }
+        const now = JSON.stringify(
+            Object.values(parts).map((items) =>
+                items.map(({ key, max, entry }) => [key, max, entry.name, entry.asks ?? entry.all])
+            )
+        );
+        if (now !== signature) {
+            signature = now;
+            side.forget();
+            press.close();
+            for (const [tab, list] of lists) {
+                list.entries = parts[tab].map((item) => ({
+                    ...item,
+                    row: tab === "achievements" ? achievementTile(item) : countTile(item),
+                }));
+                list.grid.replaceChildren(...list.entries.map(({ row }) => row));
             }
-            list.reconcile(
-                JSON.stringify([
-                    world.val,
-                    items.map((item) => [item.key, item.entry.name, item.entry.asks, item.max]),
-                ]),
-                () => {
-                    if (tab.id === "achievements") {
-                        side.forget();
-                        press.close();
-                    }
-                    list.entries = items.map((item) => ({
-                        ...item,
-                        row: item.make({
-                            ...item,
-                            picture: pictures[item.entry.picture?.kind],
-                            valueState: stateOf(item),
-                            progressState: getOrCreateState(progress, item.key),
-                            targetsState: getOrCreateState(targets, item.key),
-                        }),
-                    }));
-                    return list.entries.map(({ row }) => row);
-                }
-            );
         }
         shows.val++;
     };
@@ -541,7 +606,7 @@ const TaskBoardTab = () => {
                 achievements,
                 ordering,
             };
-            await loadPictures(partsOf(data));
+            await loadPictures();
             void press.again();
             read.val = data;
             show();
@@ -572,27 +637,38 @@ const TaskBoardTab = () => {
                 });
             },
         });
-    const maxFill = (tabId) => () => fill(tabId, "Max all", (item) => item.max);
-    const maxAll = (tabId) => () => div({ class: "tabbed-list__tool-group" }, maxFill(tabId)());
+    const maxAll = (tabId) => fill(tabId, "Max all", (item) => item.max);
 
-    // ---- Achievements with none pressed: the world's at once, or the ones the top bar's search shows. ----
+    // ---- None pressed: the world's things at once, or the ones the top bar's search shows. ----
     const unfinished = () => shown("achievements").filter((item) => !isDone(item));
-    const firstArt = (i) => {
-        const item = shown("achievements")[i];
-        return item ? achievementAt(item.entry, bigScale(press.sizes.val.big)) : NOTHING;
+    const stackedArt = (tabId, i) => {
+        const item = shown(tabId)[i];
+        if (!item) return NOTHING;
+        return tabId === "achievements"
+            ? achievementAt(item.entry, bigScale(press.sizes.val.big))
+            : pictureIn(pictureOf(item), stackBox(press));
     };
     /**
      * The right side of a tab with nothing pressed: all of the world's things, how many are done, and one button.
      * Each tab has it, so the tabs, the worlds and the cheats stay where they are from one to the next.
      */
-    const restOf = (tabId, { label, done, doneWord, tool, art = [] }) =>
+    const restOf = (tabId, { label, done, doneWord, tool }) =>
         div(
             {
                 class: () =>
-                    joinClasses("press-values press-values--all", !(art.length && shown(tabId).length) && "is-plain"),
+                    joinClasses(
+                        "press-values press-values--all",
+                        tabId === "achievements" ? "is-framed" : "press-boxed",
+                        !shown(tabId).length && "is-plain"
+                    ),
                 hidden: () => activeId.val !== tabId,
             },
-            div({ class: "press-head__art press-stack", "aria-hidden": "true" }, ...art),
+            div(
+                { class: "press-head__art press-stack", "aria-hidden": "true" },
+                ...[2, 1, 0].map((i) =>
+                    img({ alt: "", hidden: () => !shown(tabId)[i], src: () => stackedArt(tabId, i) })
+                )
+            ),
             div({ class: "press-values__where" }, () => {
                 const items = shown(tabId);
                 return items.length
@@ -625,16 +701,13 @@ const TaskBoardTab = () => {
             done: isDone,
             doneWord: "done",
             tool: () => fill("achievements", "Complete all", () => COMPLETE),
-            art: [2, 1, 0].map((i) =>
-                img({ alt: "", hidden: () => !shown("achievements")[i], src: () => firstArt(i) })
-            ),
         }),
         ...["tasks", "merit-shop"].map((tabId) =>
             restOf(tabId, {
                 label: () => counted(tabId, shown(tabId).length),
                 done: (item) => Number(stateOf(item).val) >= item.max,
-                doneWord: tabId === "tasks" ? "done" : "at max",
-                tool: maxFill(tabId),
+                doneWord: tabId === "tasks" ? "done" : "maxed",
+                tool: () => maxAll(tabId),
             })
         )
     );
@@ -676,46 +749,43 @@ const TaskBoardTab = () => {
             if (read.rawVal) void load();
         });
     });
-    const contents = {
-        achievements: div(
+    const contentOf = (tabId) =>
+        div(
             { class: "press-part" },
             div(
-                { class: "press-line", hidden: () => !press.sheet.val || !all("achievements").length },
+                { class: "press-line", hidden: () => !press.sheet.val || !all(tabId).length },
                 PressAll(press, () => {
-                    const n = shown("achievements").length;
-                    return `Change all ${n} ${word("achievements", n)}`;
+                    const n = shown(tabId).length;
+                    return `Change all ${n} ${word(tabId, n)}`;
                 })
             ),
-            grid,
+            lists.get(tabId).grid,
             () =>
-                read.val && !all("achievements").length
-                    ? EmptyState({ title: `${worldName()} has no achievements yet` })
+                read.val && !all(tabId).length
+                    ? EmptyState({ title: `${worldName()} has no ${word(tabId, 2)} yet` })
                     : span({ hidden: true })
-        ),
-    };
+        );
     const list = TabbedList({
         name: "Task Board",
         page: "account.taskboard",
         activeId,
         busy: () => bulk.status.val === "loading",
         onTab: press.close,
-        tabs: TABS.map((tab) => ({ ...tab, content: contents[tab.id] ?? lists.get(tab.id).node })),
-        // Over the rows only where there is no right side to hold them.
-        toolsOn: (tabId) => tabId !== "achievements" && press.sheet.val,
-        tools: toolsPerTab({ tasks: maxAll("tasks"), "merit-shop": maxAll("merit-shop") }),
-        toolsLabel: (activeId) => {
-            const n = shown(activeId.val).length;
-            return `${counted(activeId.val, n)} in ${worldName()}`;
-        },
+        tabs: TABS.map((tab) => ({ ...tab, content: contentOf(tab.id) })),
     });
     const side = PressSide({
         press,
         list,
-        name: "Achievement",
+        name: () => {
+            const what = word(activeId.val, 1);
+            return what[0].toUpperCase() + what.slice(1);
+        },
         rest,
-        detail: (id) => achievementDetail(all("achievements").find((item) => item.key === id)),
-        on: () =>
-            press.sheet.val ? activeId.val === "achievements" && all("achievements").length > 0 : Boolean(read.val),
+        detail: (id) => {
+            const item = TABS.flatMap((tab) => all(tab.id)).find(({ key }) => key === id);
+            return item.tab === "achievements" ? achievementDetail(item) : countDetail(item);
+        },
+        on: () => (press.sheet.val ? all(activeId.val).length > 0 : Boolean(read.val)),
     });
 
     load();
@@ -758,7 +828,7 @@ const lines = async () => {
     return WORLDS.flatMap(({ id }, w) => [
         ...lines("tasks", id, buildTaskEntries(w, [], [], toIndexedArray(tasks ?? [])[w])),
         ...lines("achievements", id, buildAchievementEntries(w, [], achievements, ordering)),
-        ...buildMeritShopEntries(w, [], merits).map(({ all }) => [all, "", "merit-shop", id]),
+        ...buildMeritShopEntries(w, [], merits).map(({ name, all }) => [name, all, "merit-shop", id]),
     ]);
 };
 
