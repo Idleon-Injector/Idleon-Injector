@@ -188,7 +188,9 @@ input[type="number"] {
         > *
         > .number-input__cap.number-input__cap {
         width: var(--cap-room);
+        padding-left: 3px;
         font-size: 0.75rem;
+        letter-spacing: -0.015em;
     }
 }
 .value-cells > :nth-child(1),
