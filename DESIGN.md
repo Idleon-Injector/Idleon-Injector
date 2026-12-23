@@ -261,7 +261,9 @@ game's.
   An answer is its page's picture, a name, and a small muted line that says where it is (a cheat: its command); a cheat
   has its own switch, field or Run right there, and its name leads to its page. A setting leads to where it is set (the cheat, its page,
   Settings, else Raw settings). Seven answers, then **Show more**.
-  Before a word is typed it lists what players look for most. The foot has the ways to ask: Ask on Discord and Open
+  Before a word is typed it lists what the player used last (**Last used**: five at most, the newest first, kept in this
+  browser only, without the page that is open), then what players look for most (**Popular**, three at least; alone while
+  nothing was used). The foot has the ways to ask: Ask on Discord and Open
   Support. The page behind steps back to a fifth of its light. The picked line (pointer or arrow keys) takes a faint fill
   and its arrow; focus stays in the field, so no ring. Enter goes there, or uses the cheat.
 - **The search finds single lines too** (a stamp, a vial, a vault upgrade) by name and by what they give, "Drop Rate %"
@@ -296,7 +298,8 @@ game's.
       is the config file's startup list. A cheat that starts by itself but is off now
       keeps its Autostart in sight. A cheat with a value starts with the one in its field. A dangerous cheat isn't offered
       it, but one already in the list can be taken out. Beside a page it stands at the end of the command's line, and a
-      long command fades out before it. A save that fails says "Couldn't save. Try again." on the row.
+      long command fades out before it. Autostart and the pin stand on one straight line down the list: a switch, Run and
+      a field under the words all leave them the same room. A save that fails says "Couldn't save. Try again." on the row.
     - **The pin** stays, lavender and filled, once pinned (`injectorConfig.pinnedCheats` in the config file, so the in-game
       menu and a browser show the same ones). One that can't be saved goes back and says so on its row.
     - **What a press said** stands after the command on its own line, so the row keeps its height; beside a page and on a
