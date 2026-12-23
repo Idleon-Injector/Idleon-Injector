@@ -1,5 +1,5 @@
-// Account › Daily Gifts on the fake game: one switch per gift code (cList.GiftCodes). On redeems the code once with the
-// game's rewards ("giftcode"); a used code (DailyGifts[6]) shows Redeemed with its switch locked, since it can't be undone.
+// Account › Daily Gifts on the fake game: a picture per gift code (cList.GiftCodes), the code first. A pressed one's Redeem
+// gives the game's rewards once ("giftcode"); a used code (DailyGifts[6]) says Redeemed and can't be used again.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -21,68 +21,89 @@ const elements = (node, out = []) => {
 };
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
-const rowOf = (root, code) => byClass(root, "account-row").find((row) => row.attributes["data-code"] === code);
-const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
-const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
-const flip = (row, on) => switchOf(row).listeners.change({ target: { checked: on } });
+const isHidden = (node) =>
+    typeof node.attributes.hidden === "function" ? node.attributes.hidden() : node.attributes.hidden;
+const words = (root, name) => text(byClass(root, name)[0]);
+const buttonOf = (root, label) => elements(root).find((node) => node.nodeName === "button" && label.test(text(node)));
+const click = (node) => node.listeners.click({ currentTarget: node, preventDefault() {} });
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) => classes(node).includes("is-hidden-until-ready"));
 
 const page = (await importRepo("src/ui/pages/account/daily-gifts/daily-gifts.js")).default;
 const root = page.component();
-await until(() => pageRead(root) && rowOf(root, "QPZRYUIOG"), "the codes to load");
+const tileOf = (code) => byClass(root, "press-tile").find((tile) => words(tile, "press-tile__name").trim() === code);
+await until(() => pageRead(root) && tileOf("QPZRYUIOG"), "the codes to load");
+const noteOf = (code) => words(tileOf(code), "press-tile__note");
+const isDim = (code) => classes(tileOf(code)).split(" ").includes("is-bare");
+// A pressed code shows on the right and keeps what it shows: pressed once, then found again.
+const details = new Map();
+const press = async (code) => {
+    await click(tileOf(code));
+    const row = () => byClass(root, "press-values").find((node) => node.attributes["data-code"] === code);
+    await until(row, `${code} on the right`);
+    return row();
+};
+const detailOf = (code) => details.get(code) ?? details.set(code, press(code)).get(code);
+const redeemOf = async (code) => buttonOf(await detailOf(code), /^Redeem/);
+const redeem = async (code) => click(await redeemOf(code));
+const failureOf = async (code) => {
+    const failure = byClass(await detailOf(code), "gift-failure")[0];
+    return isHidden(failure) ? "" : text(failure);
+};
 
-test("each code shows what it gives, the code under it; a used one says Redeemed and its switch is locked", () => {
-    const first = rowOf(root, "DOGGIEFTW");
-    assert.equal(
-        text(byClass(first, "account-row__name")[0]),
-        "10 Event PTS & 5 Arcade Cosmic Balls & 2 Arcade Omega Balls"
-    );
-    assert.equal(text(byClass(first, "account-row__note")[0]), "DOGGIEFTW");
-    assert.equal(wordsOf(first), "Redeemed");
-    assert.equal(switchOf(first).attributes.checked, true);
-    assert.equal(switchOf(first).attributes.disabled, true, "a used code can't be switched off");
-    const second = rowOf(root, "DIGDUGWOW");
-    assert.equal(wordsOf(second), "");
-    assert.equal(switchOf(second).attributes.checked, false);
-    assert.equal(switchOf(second).attributes.disabled, false);
-    assert.equal(byClass(root, "account-row").length, 5);
+test("each picture has its code first and what it gives under it; a used one stands back and says Redeemed", async () => {
+    assert.equal(byClass(root, "press-tile").length, 5);
+    assert.equal(noteOf("DIGDUGWOW"), "5 mining gifts");
+    assert.equal(isDim("DIGDUGWOW"), false);
+    assert.equal((await redeemOf("DIGDUGWOW")).attributes["aria-disabled"], "false");
+    assert.equal(noteOf("DOGGIEFTW"), "Redeemed");
+    assert.equal(isDim("DOGGIEFTW"), true);
+    const used = await detailOf("DOGGIEFTW");
+    assert.equal(words(used, "press-head__name"), "DOGGIEFTW");
+    assert.match(text(used), /10 event points, 5 cosmic balls, 2 omega balls/, "what it gave is still said");
+    assert.equal((await redeemOf("DOGGIEFTW")).attributes["aria-disabled"], "true", "a used code can't be used again");
 });
 
-test("switching a code on redeems it with the game's rewards, then it shows Redeemed and locks", async () => {
-    const row = rowOf(root, "GRIFFYBIT");
+test("the code that gives nothing says so, with its message", async () => {
+    assert.equal(noteOf("QPZRYUIOG"), "Just a message");
+    const joke = await detailOf("QPZRYUIOG");
+    assert.match(words(joke, "press-head__line"), /^".+"$/);
+    assert.equal(words(joke, "gift-note"), "Only a message, it gives nothing.");
+});
+
+test("Redeem gives the game's rewards once, then the code says Redeemed", async () => {
     const points = ola[310];
-    await flip(row, true);
-    await until(() => wordsOf(row) === "Redeemed", "the row to say Redeemed");
+    await redeem("GRIFFYBIT");
+    await until(() => noteOf("GRIFFYBIT") === "Redeemed", "the code to say Redeemed");
     assert.equal(used[3], 1);
     assert.equal(game.gga.GemsOwned, 1300);
     assert.equal(ola[310], points + 10);
-    assert.equal(switchOf(row).attributes.disabled, true);
+    assert.equal(isDim("GRIFFYBIT"), true);
+    await redeem("GRIFFYBIT");
+    assert.equal(game.gga.GemsOwned, 1300, "nothing a second time");
 });
 
-test("two codes switched on quickly both redeem, one after the other", async () => {
-    await Promise.all([flip(rowOf(root, "DIGDUGWOW"), true), flip(rowOf(root, "IREADGOOD"), true)]);
+test("two codes redeemed quickly both land, one after the other", async () => {
+    await detailOf("DIGDUGWOW").then(() => detailOf("IREADGOOD"));
+    await Promise.all([redeem("DIGDUGWOW"), redeem("IREADGOOD")]);
     await until(() => used[1] === 1 && used[2] === 1, "both codes used");
     for (const code of ["DIGDUGWOW", "IREADGOOD"])
-        await until(() => wordsOf(rowOf(root, code)) === "Redeemed", `${code} to say Redeemed`);
+        await until(() => noteOf(code) === "Redeemed", `${code} to say Redeemed`);
 });
 
-test("a code used meanwhile in the game isn't redeemed twice: the row reads the game and shows it used", async () => {
-    const row = rowOf(root, "QPZRYUIOG");
+test("a code used meanwhile in the game isn't redeemed twice: the page reads the game and shows it used", async () => {
     used[4] = 1;
     const gems = game.gga.GemsOwned;
-    await flip(row, true);
-    await until(() => wordsOf(row) === "Redeemed", "the row to show the game's state");
+    await redeem("QPZRYUIOG");
+    await until(() => noteOf("QPZRYUIOG") === "Redeemed", "the page to show the game's state");
     assert.equal(game.gga.GemsOwned, gems);
     used[4] = 0;
 });
 
-test("a redeem the game refuses says why on the switch and puts it back; the next try works", async () => {
+test("a redeem the game refuses says why under its button and on its picture; the next try works", async () => {
     // Refresh shows QPZRYUIOG unused again.
-    const refresh = elements(root).find((node) => node.nodeName === "button" && text(node) === "Refresh");
-    await refresh.listeners.click({ currentTarget: refresh, preventDefault() {} });
-    const row = rowOf(root, "QPZRYUIOG");
-    await until(() => wordsOf(row) === "", "the row to read the game again");
+    await click(buttonOf(root, /^Refresh$/));
+    await until(() => noteOf("QPZRYUIOG") === "Just a message", "the page to read the game again");
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) =>
         String(url).includes("/toggle")
@@ -91,17 +112,29 @@ test("a redeem the game refuses says why on the switch and puts it back; the nex
               })
             : realFetch(url, options);
     try {
-        await flip(row, true);
-        await until(() => wordsOf(row) !== "", "the switch to say why");
-        assert.match(wordsOf(row), /No answer/);
-        assert.equal(switchOf(row).attributes.checked, false);
+        await redeem("QPZRYUIOG");
+        await until(async () => /No answer/.test(await failureOf("QPZRYUIOG")), "the code to say why");
+        assert.match(text(tileOf("QPZRYUIOG")), /Not redeemed/);
         assert.equal(used[4], 0);
     } finally {
         globalThis.fetch = realFetch;
     }
-    await flip(row, true);
-    await until(() => wordsOf(row) === "Redeemed", "the retry to land");
+    await redeem("QPZRYUIOG");
+    await until(() => noteOf("QPZRYUIOG") === "Redeemed", "the retry to land");
+    assert.equal(await failureOf("QPZRYUIOG"), "");
     assert.equal(used[4], 1, "the joke code is only marked used");
+});
+
+test("Redeem all redeems what is left, once each", async () => {
+    used[0] = used[1] = 0;
+    await click(buttonOf(root, /^Refresh$/));
+    await until(() => noteOf("DIGDUGWOW") === "5 mining gifts", "two unused codes");
+    const [gems, points] = [game.gga.GemsOwned, ola[310]];
+    await click(buttonOf(root, /^Redeem all$/));
+    await until(() => used[0] === 1 && used[1] === 1, "both redeemed");
+    await until(() => ["DOGGIEFTW", "DIGDUGWOW"].every((code) => noteOf(code) === "Redeemed"), "both to say so");
+    assert.equal(ola[310], points + 10);
+    assert.equal(game.gga.GemsOwned, gems, "a used code gave nothing again");
 });
 
 test("it's in the Account section after Ballot & Meritocracy, with the giftcode and giftbox cheats in its panel", async () => {

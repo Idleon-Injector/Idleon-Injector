@@ -153,7 +153,7 @@
 }
 .tabbed-list__tab-tools > .tabbed-list__tools-note:first-child,
 .tabbed-list__tools-row > .tabbed-list__tools-note:first-child {
-    padding: 0 var(--row-pad);
+    padding: 9px var(--row-pad); /* on the line of the count before it */
 }
 .tabbed-list__tool-group {
     display: flex;

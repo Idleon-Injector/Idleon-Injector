@@ -1,0 +1,98 @@
+/* The Event Shop's items (components/PressPage.js lays the page out): 40 x 40 in the game, clear once owned. */
+.eventshop-page {
+    --art-w: 40;
+    --art-h: 40;
+    --art-scale: 2;
+}
+.eventshop-page .press-head__art {
+    --art-scale: max(2, var(--press-big) - 1);
+}
+/* Behind one another, far enough apart to tell what each is: they have no frame. */
+.eventshop-page .press-stack {
+    --art-scale: max(1.5, var(--press-big) - 3);
+    --art-stack: calc(26 * var(--art-scale));
+    align-items: center;
+}
+/* One height for every item and for all of them, so the switch, Own all and the cheats stay where they are. */
+.press-page:not([data-press-sheet]) .eventshop-page .press-head,
+.press-page:not([data-press-sheet]) .eventshop-page .press-stack {
+    min-height: 160px;
+}
+/* As many to a narrow line as leave "Encouragement" whole. */
+.eventshop-page [data-narrow-tiles] .press-grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+}
+@media (max-width: 480px) {
+    .eventshop-page [data-narrow-tiles] .press-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+/* Room between two long names beside each other. */
+.eventshop-page .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin-right: 0;
+    margin-left: 0;
+}
+.eventshop-page [data-narrow-tiles] .press-tile__name {
+    max-width: 100%;
+}
+/* Clear or dim says it; the words are for a screen reader, and for a page without pictures. */
+.eventshop-page:not(.no-pictures) .eventshop-owned {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* Own all and Remove all beside each other, where a pressed one has its switch. */
+.viewport .eventshop-page .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn {
+    grid-column: 1;
+}
+.viewport .eventshop-page .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn + .account-btn {
+    grid-column: 2;
+    margin-left: 8px;
+}
+/* The question's two answers beside each other too; where the place is too narrow, close under each other. */
+.viewport .eventshop-page .tabbed-list__answer > .account-btn {
+    margin-top: 0;
+    padding: 0 14px;
+}
+
+/* A pressed one's switch stands at the end of its line, over the cheats' switches; why a flip failed goes under it. */
+.eventshop-item .state-switch {
+    position: relative;
+    grid-row: 3;
+    grid-column: 2 / -1;
+    justify-self: end;
+    height: 40px;
+    margin-top: 22px;
+}
+.viewport .eventshop-item .press-values__label {
+    font-size: 0.9375rem;
+    color: var(--c-text-body);
+}
+.eventshop-item .state-switch:not(.is-failed) .state-switch__words {
+    display: none;
+}
+.eventshop-item .state-switch.is-failed .state-switch__words {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: calc(var(--press-side) - 8px);
+    max-width: none;
+    white-space: normal;
+}
+/* On the line kept under the switch, so nothing under it moves; a failed flip's reason takes its place. */
+.eventshop-note {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    align-self: start;
+    margin: 2px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
+}
+.eventshop-item .state-switch.is-failed ~ .eventshop-note {
+    display: none;
+}
