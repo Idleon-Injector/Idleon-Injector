@@ -33,9 +33,12 @@ const ROLLS_PER_TICK = 20;
 const royal = (...args) => events(579)._customBlock_RoyalG(...args);
 const shelf = (id) => cList.Research[43].findIndex((entry) => Number(entry) === id);
 const cost = (id) => royal("ArmoryUpgCost", shelf(id), 0);
-const open = (id) => {
-    const p = shelf(id);
-    return p >= 0 && p < royal("ArmoryUpgUNLOCKED", 0, 0);
+const open = () => {
+    const shelves = royal("ArmoryUpgUNLOCKED", 0, 0);
+    return (id) => {
+        const p = shelf(id);
+        return p >= 0 && p < shelves;
+    };
 };
 // The Royal Guardian's menu behavior, which holds the Armory's buy event.
 const guardian = () => gga.PixelHelperActor[27].behaviors.getBehavior("ActorEvents_741");
@@ -43,14 +46,14 @@ const guardian = () => gga.PixelHelperActor[27].behaviors.getBehavior("ActorEven
 const storage = () => gga.PixelHelperActor[5].behaviors.getBehavior("ActorEvents_232");
 
 /**
- * The Armory's buy click: its checks (unlocked, affordable, below max) done here, then the game's own buy event
- * (_customEvent_RG_Stuff "b"), so the shelves that add map units or an outpost do it as the game does.
+ * The Armory's buy click: its checks (affordable, below max; masterclass.js asks what is unlocked) done here, then the
+ * game's own buy event (_customEvent_RG_Stuff "b"), so the shelves that add map units or an outpost do it as the game
+ * does.
  */
 function buy(id) {
     const p = shelf(id);
     const resource = Number(cList.ArmoryUpg[p][3]);
-    if (!(open(id) && gga.RoyalG[1][resource] >= cost(id) && gga.RoyalG[2][id] < Number(cList.ArmoryUpg[id][4])))
-        return false;
+    if (!(gga.RoyalG[1][resource] >= cost(id) && gga.RoyalG[2][id] < Number(cList.ArmoryUpg[id][4]))) return false;
     const actor = guardian();
     const picked = actor._GenINFO[204];
     actor._GenINFO[204] = p;
