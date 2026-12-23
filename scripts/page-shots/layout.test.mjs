@@ -110,7 +110,11 @@ test("controls that overlap each other or the name are breaks", () => {
 test("a field that moves when the row's controls show is a break", () => {
     const shown = fine();
     shown[0].rows[2].field = field(560, 764); // a picker beside it got wider
-    const breaks = layoutBreaks(fine(), shown);
+    const breaks = layoutBreaks(
+        fine(),
+        fine(),
+        shown.map((now, list) => ({ list, now }))
+    );
     assert.ok(breaks.includes(`"Book Stamp": its field moves when the row's controls show`), breaks.join("\n"));
 });
 
@@ -120,7 +124,14 @@ test("a field that drops when the row's controls show is a break; a pixel of rou
     const drop = (f, by) => ({ ...down(f, by), steppers: f.steppers.map((s) => down(s, by)) });
     shown[0].rows[0].field = drop(shown[0].rows[0].field, 20); // the controls wrapped under it
     shown[0].rows[1].field = drop(shown[0].rows[1].field, 1);
-    assert.deepEqual(layoutBreaks(fine(), shown), [`"Heart Stamp": its field moves when the row's controls show`]);
+    assert.deepEqual(
+        layoutBreaks(
+            fine(),
+            fine(),
+            shown.map((now, list) => ({ list, now }))
+        ),
+        [`"Heart Stamp": its field moves when the row's controls show`]
+    );
 });
 
 test("opening rows' arrows, switches and a table's columns each line up", () => {

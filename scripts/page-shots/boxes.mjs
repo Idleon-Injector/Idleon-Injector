@@ -279,11 +279,16 @@ export function unevenColumns(doc) {
                     lines.get(row.parentElement) ?? lines.set(row.parentElement, new Map()).get(row.parentElement);
                 line.set(list, [...(line.get(list) ?? []), el]);
             });
+    // A button before a number (Max) goes with it: a long number's field is wider, to the left (layout.mjs lines those up).
+    const besideField = (el) => {
+        const field = [...el.parentElement.children].find((c) => c.matches(".number-input-wrapper"));
+        return field && boxOf(field).left > boxOf(el).left ? boxOf(field).left : 0;
+    };
     const breaks = [];
     for (const lists of lines.values())
         for (const [list, els] of lists) {
             const spread = (edge) => {
-                const at = els.map((el) => boxOf(el)[edge]);
+                const at = els.map((el) => boxOf(el)[edge] - besideField(el));
                 return Math.max(...at) - Math.min(...at);
             };
             if (els.length < 3 || spread("left") <= 1 || spread("right") <= 1) continue;

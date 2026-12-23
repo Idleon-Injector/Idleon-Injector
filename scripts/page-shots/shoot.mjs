@@ -286,7 +286,7 @@ async function main() {
         console.warn(`${error.message.replace(/\.$/, "")}. Trying once more.`);
         return launchBrowser();
     });
-    const { Page, Runtime, Network, Emulation, Log } = client;
+    const { Page, Runtime, Network, Emulation, Input, Log } = client;
     const shots = [];
     try {
         await Promise.all([Page.enable(), Runtime.enable(), Network.enable(), Log.enable()]);
@@ -348,6 +348,11 @@ async function main() {
             await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
         };
 
+        const point = async (x, y) => {
+            await Input.dispatchMouseEvent({ type: "mouseMoved", x, y });
+            await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        };
+
         // Only its own: the width folders, the diffs and the report. Anything else kept in the folder stays.
         for (const own of [...widths.map(({ width }) => String(width)), "diff", "report.json"])
             await rm(join(args.out, own), { recursive: true, force: true });
@@ -405,7 +410,16 @@ async function main() {
                 await touch(true);
                 const shown = await measure();
                 await touch(false);
-                const layout = layoutBreaks(quiet, shown);
+                // A row of each list with the mouse on it: nothing in it moves.
+                const pointed = [];
+                for (const [i, list] of (width > 600 ? quiet : []).entries()) {
+                    const row = list.rows.find((r) => (r.field || r.toggle || r.cells.length) && r.at.bottom < height);
+                    if (!row) continue;
+                    await point(row.at.left + 4, (row.at.top + row.at.bottom) / 2);
+                    pointed.push({ list: i, now: (await measure())[i] });
+                    await point(0, 0);
+                }
+                const layout = layoutBreaks(quiet, shown, pointed);
                 await metrics(Math.min(MAX_HEIGHT, Math.max(height, await evaluate("__shots.height()"))));
                 await settle();
                 if (!args.measure) {

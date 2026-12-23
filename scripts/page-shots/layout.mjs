@@ -189,15 +189,16 @@ function listBreaks(list, state) {
 
 /**
  * What breaks the layout rules, in plain words. `quiet` is the page at rest; `shown` the same page with every row's
- * controls showing (touch, or the row under the pointer). Nothing may move between the two.
+ * controls showing (touch). `pointed` is a list again with the mouse on one of its rows (`{ list, now }`): nothing in it
+ * may move.
  */
-export function layoutBreaks(quiet, shown) {
+export function layoutBreaks(quiet, shown, pointed = []) {
     const breaks = [
         ...quiet.flatMap((list) => listBreaks(list, "at rest")),
         ...shown.flatMap((list) => listBreaks(list, "controls showing")),
     ];
-    quiet.forEach((list, l) => {
-        const other = shown[l];
+    pointed.forEach(({ list: l, now: other }) => {
+        const list = quiet[l];
         if (!other || other.rows.length !== list.rows.length) return;
         const at = list.where ? `${list.where}: ` : "";
         list.rows.forEach((row, r) => {
