@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -241,7 +241,7 @@ test("trophies: a trophy added shows in the gallery when the read after its save
     globalThis.fetch = async (url, options) => {
         const path = options?.body ? JSON.parse(options.body).path : null;
         if (String(url).endsWith("/gga/write") && String(path).startsWith("gga.Spelunk[16]")) wrote = true;
-        else if (wrote && String(url).endsWith("/gga/read") && path === "gga.Spelunk[16]")
+        else if (wrote && pathsRead(url, options?.body).includes("gga.Spelunk[16]"))
             return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
         return realFetch(url, options);
     };
@@ -285,7 +285,7 @@ test("event shop: a write that can't be checked holds the switches until a Refre
             await realFetch(url, options); // it lands; its answer is lost
             return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
         }
-        if (wrote && String(url).endsWith("/gga/read") && ownership)
+        if (wrote && pathsRead(url, options?.body).some((read) => read.includes("OptionsListAccount[311]")))
             return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
         return realFetch(url, options);
     };
