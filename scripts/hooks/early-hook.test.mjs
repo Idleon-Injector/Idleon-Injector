@@ -28,3 +28,24 @@ test("an early hook installs when the game's script defines the class, before an
     hooks.installHooks(); // setup later
     assert.equal(actor.init(), "init, hooked", "setup doesn't wrap it again");
 });
+
+test("installing an early hook reads its class once per hook, not again and again until the stack is full", async () => {
+    const window = (globalThis.window = {});
+    const hooks = await importRepo("src/cheats/core/hooks.js");
+    hooks.defineHook({ id: "test.reads", early: "scripts.ActorEvents_8", method: "init" }, (base) => base);
+    hooks.installEarlyHooks();
+    const registry = (window.__idleon_cheats__ = {});
+    let reads = 0;
+    const game = {
+        methods: {},
+        get prototype() {
+            reads++;
+            return this.methods;
+        },
+    };
+    registry["scripts.ActorEvents_8"] = game;
+    game.methods = { init: () => "init" };
+    reads = 0;
+    assert.equal(registry["scripts.ActorEvents_8"].prototype.init(), "init");
+    assert.ok(reads < 10, `the class was read ${reads} times`);
+});

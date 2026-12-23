@@ -112,6 +112,56 @@ test("a cloud save makes one copy on disk, and nothing more until the next save"
     assert.equal(copy.save.CustomLists, undefined, "nor are its static lists");
 });
 
+test("a copy leaves out the fields Haxe adds to the game's objects, wherever they sit, and keeps text like them", async () => {
+    const { readSave } = await importRepo("src/cheats/core/saveCopy.js");
+    const { Cards, Tasks } = gga;
+    const closures = { 7: () => {} };
+    const text = 'a "__id__":5, text';
+    gga.Cards = { h: { Bat: 3, inner: { __id__: 4 } }, __id__: 12, hx__closures__: closures };
+    gga.Tasks = [
+        { __id__: 1, a: 1 },
+        { hx__closures__: closures, b: 2 },
+        { c: text, __id__: 3, d: NaN },
+    ];
+    try {
+        const { save } = JSON.parse(readSave());
+        assert.deepEqual(save.Cards, { h: { Bat: 3, inner: {} } });
+        assert.deepEqual(save.Tasks, [{ a: 1 }, { b: 2 }, { c: text, d: null }]);
+    } finally {
+        Object.assign(gga, { Cards, Tasks });
+    }
+});
+
+test("a copy stays valid JSON with Haxe's fields side by side at the start, the middle or the end, or alone", async () => {
+    const { readSave } = await importRepo("src/cheats/core/saveCopy.js");
+    const { Cards } = gga;
+    const fields = { __id__: 5, hx__closures__: { 7: () => {} }, a: 1, b: "x", inner: null };
+    // Every order of every choice of those fields; `inner` ends with both markers.
+    const orders = (left) => [
+        [],
+        ...left.flatMap((key) => orders(left.filter((k) => k !== key)).map((o) => [key, ...o])),
+    ];
+    const make = (keys) =>
+        Object.fromEntries(
+            keys.map((key) => [key, key === "inner" ? { c: 2, __id__: 6, hx__closures__: {} } : fields[key]])
+        );
+    const clean = (keys) =>
+        Object.fromEntries(
+            keys
+                .filter((key) => key !== "__id__" && key !== "hx__closures__")
+                .map((key) => [key, key === "inner" ? { c: 2 } : fields[key]])
+        );
+    const shapes = orders(Object.keys(fields));
+    try {
+        gga.Cards = shapes.map(make);
+        assert.deepEqual(JSON.parse(readSave()).save.Cards, shapes.map(clean));
+        gga.Cards = { __id__: 1.5, a: 1 };
+        assert.deepEqual(JSON.parse(readSave()).save.Cards, gga.Cards, "a number Haxe never writes stays whole");
+    } finally {
+        gga.Cards = Cards;
+    }
+});
+
 // Game version 145 saves Daily Gifts and the Resource Fund; the copy keeps them by their game names, as the rest
 // (the cloud save calls DailyGifts "DailyGift").
 test("a copy has the save parts game version 145 added: Daily Gifts, its plushies and the Resource Fund", async () => {
