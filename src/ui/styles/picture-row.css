@@ -13,6 +13,14 @@
     min-width: 0;
     max-width: 100%;
 }
+/* Fifteen regions and "All regions" beside the right side. */
+.region-row {
+    --row-least: 68px;
+}
+.region-row .picture-row__name {
+    font-size: 0.8125rem;
+    letter-spacing: -0.02em;
+}
 .account-page-toolbar > .picture-row {
     flex: 1 1 100%;
     margin: 0 calc(-1 * var(--row-pad));
@@ -82,7 +90,7 @@
     display: block;
     flex: none;
     margin-bottom: 7px;
-    opacity: 0.66;
+    opacity: 0.74;
     transition: opacity var(--dur-hover) var(--ease-soft);
 }
 .picture-row__art .game-picture {
@@ -139,6 +147,12 @@
     justify-content: center;
     align-items: center;
     height: 56px;
+}
+.picture-row__stack .game-picture + .game-picture {
+    margin-left: -48px;
+}
+.picture-row__stack .game-picture:not(:last-child) {
+    filter: brightness(0.6);
 }
 
 /* The arrows, for a mouse: over the fade where something is cut off. */

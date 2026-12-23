@@ -235,7 +235,7 @@ export function pageBreaks(node, page, title) {
         ...tabsOf(node),
         ...elements(node)
             .filter((el) => classes(el).includes("tabbed-list__pick"))
-            .flatMap((pick) => elements(pick).filter((el) => attr(el, "role") === "option")),
+            .flatMap((pick) => elements(pick).filter((el) => classes(el).includes("picture-row__item"))),
     ].map(words);
     for (const tab of page.tabs ?? [])
         if (!tabLabels.some((label) => label.startsWith(tab.label)))

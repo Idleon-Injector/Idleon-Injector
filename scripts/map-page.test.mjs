@@ -76,8 +76,9 @@ const flip = (root, on) =>
             .listeners.change({ target: { checked: on } })
     );
 const pickWho = async (root, name) => {
-    await press(byClass(root, "character-picker__opener")[0]);
-    await press(byClass(root, "pick-in-place__option").find((node) => text(node) === name));
+    await press(
+        byClass(root, "picture-row__item").find((node) => text(byClass(node, "picture-row__name")[0]) === name)
+    );
 };
 const opened = async () => {
     reset();
@@ -96,7 +97,7 @@ test("a world shows its places on its map, each open or locked, for the characte
     const ids = MAPS.map(([id]) => id).filter((id) => id < 50 && ![4, 36, 37, 38, 43].includes(id));
     assert.deepEqual(dots(root).map((node) => node.attributes["data-place"]).sort((a, b) => a - b), ids); // prettier-ignore
     assert.equal(said(root, 1), "Spore Meadows, open");
-    assert.equal(text(byClass(root, "character-picker__opener")[0]), ME);
+    assert.equal(byClass(root, "is-picked")[0].attributes["data-id"], ME);
     await press(elements(root).find((node) => node.attributes.role === "tab" && text(node) === "World 6"));
     await until(() => dot(root, 251), "World 6's places");
     assert.equal(dot(root, 1), undefined);

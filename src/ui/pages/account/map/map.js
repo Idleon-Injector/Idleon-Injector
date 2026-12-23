@@ -600,6 +600,8 @@ const MapTab = () => {
     // Another world: its places and its picture, nothing of the last one's.
     let asked = null; // the place a search hit is for, until its world is read
     const pickAsked = () => {
+        // The world before ended its reading: the hit's own is still to come.
+        if (!ids.val.length) return;
         const id = asked && ids.val.find((id) => places.get(id).val.name === asked);
         asked = null;
         if (id !== null && id !== undefined) pick(id);

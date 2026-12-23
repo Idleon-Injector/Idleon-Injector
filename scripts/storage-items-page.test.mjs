@@ -360,13 +360,12 @@ test("another character's inventory: Remove and Undo on the saved lists, never o
     const { root, bags } = await open();
     const theirs = () => gga.PlayerDATABASE.h[OTHER].h;
     const mine = JSON.stringify([gga.InventoryOrder, gga.ItemQuantity, gga.ItemMap]);
-    const opener = byClass(root, "character-picker__opener")[0];
-    await click(opener);
-    await click(
-        byClass(root, "pick-in-place__option").find((node) =>
-            byClass(node, "pick-in-place__option-label").some((label) => text(label) === OTHER)
-        )
-    );
+    const them = () =>
+        byClass(root, "picture-row__item").find(
+            (node) => text(byClass(node, "picture-row__name")[0]).replace(/\s/g, "") === OTHER
+        );
+    await until(them, "the characters");
+    await click(them());
     await until(() => bags.label(1).startsWith("Silver Stopwatch"), "the other character's slots");
     await click(bags.slot(1));
     await click(bags.button("Remove"));

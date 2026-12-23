@@ -130,7 +130,7 @@ test("Traps' Set all sets the picked column of the picked character's traps, and
         db[other].h.PldTraps = before.other;
     });
     const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
-    const pick = byClass(root, "pick-in-place__option").find((option) => text(option).includes(other));
+    const pick = byClass(root, "picture-row__item").find((option) => text(option).includes(other));
     pick.listeners.click({ preventDefault() {}, currentTarget: pick });
     const tray = byClass(root, "tabbed-list__tools")[0];
     const setAll = (value) => {
@@ -166,7 +166,7 @@ test("Traps' Set all asks again when another character is picked while it asks (
     t.after(() => ([db[other].h.PldTraps, db[third].h.PldTraps] = before));
     const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
     const pick = (name) => {
-        const option = byClass(root, "pick-in-place__option").find((node) => text(node).includes(name));
+        const option = byClass(root, "picture-row__item").find((node) => text(node).includes(name));
         option.listeners.click({ preventDefault() {}, currentTarget: option });
     };
     const tray = byClass(root, "tabbed-list__tools")[0];
@@ -200,7 +200,7 @@ test("A trap row's save keeps a Set all that lands on another column while it sa
         db[other].h.PldTraps = before;
     });
     const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
-    const pick = byClass(root, "pick-in-place__option").find((option) => text(option).includes(other));
+    const pick = byClass(root, "picture-row__item").find((option) => text(option).includes(other));
     pick.listeners.click({ preventDefault() {}, currentTarget: pick });
     const tray = byClass(root, "tabbed-list__tools")[0];
     const expPick = elements(tray).find((node) => node.attributes.role === "radio" && text(node) === "EXP");
@@ -442,9 +442,10 @@ test("Prayers' Unequip all refuses once another character is picked than the one
     unequipAll.listeners.click({ currentTarget: unequipAll, preventDefault() {} });
     await until(() => text(root).includes(`from ${first}?`), "the question to name the character picked");
 
-    const option = byClass(root, "pick-in-place__option").find(
-        (node) => text(byClass(node, "pick-in-place__option-label")[0]) === other
-    );
+    const them = () =>
+        byClass(root, "picture-row__item").find((node) => text(byClass(node, "picture-row__name")[0]) === other);
+    await until(them, "the characters");
+    const option = them();
     option.listeners.click({ currentTarget: option, preventDefault() {} });
     const yes = byClass(root, "tabbed-list__yes")[0];
     yes.listeners.click({ currentTarget: yes, preventDefault() {} });

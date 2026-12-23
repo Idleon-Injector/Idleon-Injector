@@ -2,7 +2,7 @@
  * Account - Cards
  *
  * The game's card screen: every card as its picture, eight to a line, in the game's card regions one under the other
- * (cList.CardStuff), each with its amount (gga.Cards[0].h, by monster id). "Region [Blunder Hills]" jumps to a region and
+ * (cList.CardStuff), each with its amount (gga.Cards[0].h, by monster id). A row of the regions' pictures jumps to one and
  * follows the scroll. A pressed card shows on the right (PressPage): what it gives, its tier picked as the card in the
  * game's six frames, each with the amount it needs (base cards needed x 1, 3, 5, 16, 459, 14645, plus one), and its
  * amount. With none pressed the same place changes the region's cards at once: one tier (asking first when that lowers
@@ -35,7 +35,8 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
+import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
+import { PictureRow, ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
 import {
     paintAt,
     PressAll,
@@ -157,15 +158,17 @@ const stepAmount = (raw, delta, current) => {
 };
 const cardWord = (n) => `card${n === 1 ? "" : "s"}`;
 
-const buildCardData = async (rawCards, rawCardStuff) => {
+const buildCardData = async (rawCards, rawCardStuff, rawCardSets = []) => {
     const accountCards = unwrapH(rawCards) ?? {};
     const accountIds = Object.keys(accountCards);
     const matchedIds = new Set();
 
     const gameRegions = toUnwrappedIndexedArray(rawCardStuff).map(toUnwrappedIndexedArray);
     const letterOf = (region) => /^[A-Z]*/.exec(toUnwrappedIndexedArray(region[0])[1] ?? "")[0];
+    const sets = toUnwrappedIndexedArray(rawCardSets).map(toUnwrappedIndexedArray);
     const regions = CARD_REGIONS.map(({ key, letter, name }) => {
-        const cards = (gameRegions.find((region) => letterOf(region) === letter) ?? [])
+        const at = gameRegions.findIndex((region) => letterOf(region) === letter);
+        const cards = (gameRegions[at] ?? [])
             .map((rawDefinition) => {
                 const definition = toUnwrappedIndexedArray(rawDefinition);
                 const monsterId = String(definition[0] ?? "").trim();
@@ -189,7 +192,9 @@ const buildCardData = async (rawCards, rawCardStuff) => {
             })
             .filter(Boolean);
 
-        return { key, name, cards };
+        // The picture the game's card screen gives the region, "8" for CardSet8.png: its set stands at the same place.
+        const set = /^CardSet(\d+)\.png$/.exec(sets[at]?.[2] ?? "")?.[1] ?? "";
+        return { key, name, set, cards };
     });
 
     const monsterIds = regions.flatMap((region) => region.cards.map((card) => card.monsterId));
@@ -228,53 +233,61 @@ const buildCardData = async (rawCards, rawCardStuff) => {
 };
 
 /**
- * The line over the cards: the region at the top of the list, picked to jump to it, and how many cards it has. It is
- * that region's heading; the ones under it have their own. "All regions" stands first in the list; with it picked every
- * region has its own heading.
+ * Over the cards: the game's card regions as its own pictures for them, one press to jump to a region; the one at the top
+ * of the list is picked. "All regions" stands first. Where the right side is a sheet, a line under them opens it for the
+ * picked one's cards.
  */
-const RegionLine = ({ press, regions, region, onPick }) => {
+const Regions = ({ press, regions, region, onPick }) => {
     const matching = (part) => part.cards.val.filter(({ tile }) => shownBySearch(tile)).length;
-    const counted = (part) =>
-        isSearching() ? `${matching(part)} matching` : `${part.count.val} ${cardWord(part.count.val)}`;
-    const all = () => {
-        const n = regions.reduce((sum, part) => sum + part.count.val, 0);
-        return isSearching()
-            ? `${regions.reduce((sum, part) => sum + matching(part), 0)} matching`
-            : `${n} ${cardWord(n)}`;
-    };
-    const now = () => regions.find(({ key }) => key === region.val);
-    const pick = PickInPlace({
-        name: "Region",
-        opener: () => now()?.name ?? ALL_NAME,
-        options: () => [
-            { id: ALL, label: ALL_NAME, note: all() },
-            ...regions
-                .filter((part) => part.count.val)
-                .map((part) => ({ id: part.key, label: part.name, note: counted(part) })),
-        ],
-        picked: () => region.val,
-        onPick,
+    const some = (key) => regions.filter((part) => key === ALL || part.key === key);
+    const count = (key) => some(key).reduce((sum, part) => sum + (isSearching() ? matching(part) : part.count.val), 0);
+    const counted = (key) => `${count(key)} ${isSearching() ? "matching" : cardWord(count(key))}`;
+    const shown = van.state(false);
+    // Asked as the game says which picture each region has.
+    van.derive(() => {
+        const names = regions.map((part) => part.set.val).filter(Boolean);
+        if (names.length) void loadPictures("card-set", names, shown);
     });
-    // A click on the list's own ground keeps it open; anywhere else (or Tab past the end) closes it.
-    pick.panel.tabIndex = -1;
-    const node = div(
-        {
-            class: "character-picker press-line",
-            onfocusout: (e) => {
-                if (pick.isOpen() && !node.contains(e.relatedTarget)) pick.close();
-            },
-        },
+    const picture = (set) => GamePicture({ kind: "card-set", name: () => set.val, shown, ...ROW_PICTURE });
+    // Cards the game's screen has no set for: its blank card.
+    const blank = () => img({ alt: "", width: 36, height: 56, src: () => paintCard("card:Blank", null, 2) });
+    const option = (key, name, art) => ({
+        id: key,
+        // Two lines at most.
+        label: name.replace(" and ", " & "),
+        note: () => inFull(count(key)),
+        say: () => `${name}, ${counted(key)}`,
+        art,
+    });
+    return div(
+        PictureRow({
+            name: "Region",
+            className: "region-row",
+            options: () => [
+                // The game has no picture for all of them: its first three, one behind the other.
+                option(
+                    ALL,
+                    ALL_NAME,
+                    span({ class: "picture-row__stack" }, ...[2, 1, 0].map((i) => picture(regions[i].set)))
+                ),
+                ...regions
+                    .filter((part) => part.count.val)
+                    .map(({ key, name, set }) => option(key, name, key === OTHER.key ? blank() : picture(set))),
+            ],
+            picked: () => region.val,
+            // The picked one goes back to its top.
+            again: true,
+            onPick,
+        }),
         div(
-            { class: "character-picker__line" },
-            span({ class: "character-picker__label" }, "Region"),
-            pick.opener,
-            span({ class: "character-picker__info" }, () => (now() ? counted(now()) : all())),
+            { class: "press-line", hidden: () => !press.sheet.val },
+            span(() => `${counted(region.val)} in ${partName(regions, region.val)}`),
             PressAll(press, "Change all")
-        ),
-        pick.panel
+        )
     );
-    return node;
 };
+/** A region's name in a sentence. */
+const partName = (regions, key) => regions.find((part) => part.key === key)?.name ?? "all regions";
 
 const CardsTab = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Cards" });
@@ -292,6 +305,7 @@ const CardsTab = () => {
     // A section per region, kept: its cards keep what they show across a refresh.
     const regions = [...CARD_REGIONS, OTHER].map(({ key, name }) => {
         const count = van.state(0);
+        const set = van.state("");
         const cards = van.state([]); // [{ card, tile, line }], in as they are made
         const grid = PressGrid();
         const node = div(
@@ -303,7 +317,7 @@ const CardsTab = () => {
             ),
             grid
         );
-        return { key, name, count, cards, grid, node, reconcile: createStaticRowReconciler(grid) };
+        return { key, name, set, count, cards, grid, node, reconcile: createStaticRowReconciler(grid) };
     });
     const region = van.state(regions[0].key);
 
@@ -313,7 +327,7 @@ const CardsTab = () => {
      */
     const body = div({ class: "tabbed-list__body" }, ...regions.map(({ node }) => node));
     let jumpedTo = null;
-    const topOf = (part) => part.grid.getBoundingClientRect().top;
+    const topOf = (part) => part.node.getBoundingClientRect().top;
     const listTop = () => Math.max(body.getBoundingClientRect().top, press.scroller?.getBoundingClientRect().top ?? 0);
     const follow = () => {
         if (region.rawVal === ALL) return;
@@ -334,7 +348,7 @@ const CardsTab = () => {
         }
         const part = regions.find((each) => each.key === key);
         if (!press.scroller) return;
-        press.scroller.scrollTop += topOf(part) - listTop() - 8;
+        press.scroller.scrollTop += topOf(part) - listTop();
         jumpedTo = press.scroller.scrollTop;
     };
     document.addEventListener("scroll", (e) => e.target === press.scroller && follow(), {
@@ -536,15 +550,8 @@ const CardsTab = () => {
     );
 
     const list = div(
-        {
-            class: () =>
-                joinClasses(
-                    "tabbed-list no-tabs has-tools",
-                    isSearching() && "is-searching",
-                    region.val === ALL && "is-all-regions"
-                ),
-        },
-        div({ class: "tabbed-list__head" }, RegionLine({ press, regions, region, onPick: jump })),
+        { class: () => joinClasses("tabbed-list no-tabs has-tools", isSearching() && "is-searching") },
+        div({ class: "tabbed-list__head" }, Regions({ press, regions, region, onPick: jump })),
         body
     );
     const side = PressSide({
@@ -573,8 +580,14 @@ const CardsTab = () => {
     van.derive(() => isSearching() && queueMicrotask(makeAll));
     const load = () =>
         runLoad(async () => {
-            const [rawCards, rawCardStuff] = await Promise.all([gga(CARD_PATH), readCList("CardStuff")]);
-            const data = await buildCardData(rawCards, rawCardStuff);
+            const [rawCards, rawCardStuff, rawCardSets] = await Promise.all([
+                gga(CARD_PATH),
+                readCList("CardStuff"),
+                // Only the regions' pictures: without them the names pick.
+                readCList("CardSets").catch(() => []),
+            ]);
+            const data = await buildCardData(rawCards, rawCardStuff, rawCardSets);
+            data.regions.forEach((part, i) => (regions[i].set.val = part.set));
             const read = [
                 ...data.regions,
                 { ...OTHER, cards: data.unresolved.map((card) => ({ ...card, name: card.monsterId })) },

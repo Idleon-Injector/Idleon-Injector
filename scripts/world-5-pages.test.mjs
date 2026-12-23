@@ -91,7 +91,9 @@ const radio = (root, label) => elements(root).find((node) => node.attributes.rol
 // A tab, or a part in a page's pick (Caverns): both open by a click.
 const partNamed = (root, label) =>
     elements(root).find(
-        (node) => ["tab", "option"].includes(node.attributes.role) && text(node).trim().startsWith(label)
+        (node) =>
+            (node.attributes.role === "tab" || classes(node).includes("picture-row__item")) &&
+            text(node).trim().startsWith(label)
     );
 const openTab = (root, label) => {
     const part = partNamed(root, label);
@@ -367,7 +369,7 @@ test("Palette: a colour's level saves on Enter", async () => {
 // A tab's pane: the rows of one cavern or villager screen (two tabs can hold a row of the same name).
 const paneOf = (root, label) => {
     const tab = partNamed(root, label);
-    if (tab.attributes.role === "option") return elements(root).find((node) => node.attributes["aria-label"] === label);
+    if (tab.attributes.role !== "tab") return elements(root).find((node) => node.attributes["aria-label"] === label);
     return elements(root).find((node) => node.attributes.id === tab.attributes["aria-controls"]);
 };
 const openPane = async (file, label) => {
@@ -422,7 +424,7 @@ test("Caverns: one Cavern pick in the game's order, and Fountain's parts are gro
     const root = await openPage(CAVERNS);
     assert.equal(elements(root).filter((node) => node.attributes.role === "tab").length, 0, "no tabs");
     const caverns = elements(root)
-        .filter((node) => node.attributes.role === "option")
+        .filter((node) => classes(node).includes("picture-row__item"))
         .map((node) => text(node).trim());
     assert.deepEqual(caverns, [
         "The Well",
@@ -445,7 +447,10 @@ test("Caverns: one Cavern pick in the game's order, and Fountain's parts are gro
         "The Cove",
     ]);
     openTab(root, "Fountain");
-    await until(() => text(byClass(root, "pick-in-place__opener")[0]).includes("Fountain"), "the pick on Fountain");
+    await until(
+        () => byClass(root, "is-picked").some((node) => text(node).includes("Fountain")),
+        "the pick on Fountain"
+    );
     const pane = paneOf(root, "Fountain");
     assert.deepEqual(byClass(pane, "account-section__title").map(text), [
         "Coins",

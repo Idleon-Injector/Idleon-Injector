@@ -370,15 +370,14 @@ test("cards: Set all stands there before a number is typed, and writes nothing u
 });
 
 const pickRegion = async (root, name) => {
-    await press(byClass(root, "pick-in-place__opener")[0]);
-    const options = () => byClass(root, "pick-in-place__option");
-    await until(() => options().length > 0, "the regions");
-    const names = options().map((node) => text(byClass(node, "pick-in-place__option-label")[0]));
+    const options = () => byClass(root, "picture-row__item");
+    await until(() => options().length > 1, "the regions");
+    const names = options().map((node) => text(byClass(node, "picture-row__name")[0]));
     await press(options()[names.indexOf(name)]);
     return names;
 };
 
-test("cards: All regions stands first in the list, and the right side then changes every card", async () => {
+test("cards: All regions stands first in the row, and the right side then changes every card", async () => {
     const cards = gga.Cards[0].h;
     const root = await openCards();
     await openCard(root, tiles(root)[0]);

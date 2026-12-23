@@ -34,11 +34,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
-import {
-    GamePicture,
-    loadPictures,
-    tabPictures,
-} from "../../../components/views/account/components/GamePicture.js";
+import { GamePicture, loadPictures, tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";

@@ -31,6 +31,7 @@ export const ROW_PICTURE = { box: 56, size: 48, most: 56 };
  *   It makes the row again, so what changes often belongs in `note`
  * @param {() => string} opts.picked
  * @param {(id: string) => *} opts.onPick never called with the one that is picked, nor while `busy`
+ * @param {boolean} [opts.again] whether a press on the picked one counts too
  * @param {() => boolean} [opts.busy] while the page reads or saves: the last one pressed meanwhile is picked right after,
  *   so a number still being saved belongs to the one it was typed for
  * @param {() => boolean} [opts.stay] asked then: whether to forget that press, because the save failed and says so here
@@ -44,6 +45,7 @@ export const PictureRow = ({
     options,
     picked,
     onPick,
+    again = false,
     busy = () => false,
     stay = () => false,
     info = null,
@@ -57,7 +59,7 @@ export const PictureRow = ({
             return undefined;
         }
         next.val = null;
-        return picked() === to ? undefined : onPick(to);
+        return picked() === to && !again ? undefined : onPick(to);
     };
     van.derive(() => {
         if (busy() || next.val === null) return;

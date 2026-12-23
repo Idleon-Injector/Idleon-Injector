@@ -17,7 +17,8 @@ const readClasses = async (roster) => {
         const number = Number(entries[name]?.h?.CharacterClass ?? entries[name]?.CharacterClass);
         const raw = list[number];
         // The game's capitals in normal case ("Death Bringer").
-        if (typeof raw === "string" && raw.length > 1) classes[name] = { number: String(number), label: normalCase(raw) };
+        if (typeof raw === "string" && raw.length > 1)
+            classes[name] = { number: String(number), label: normalCase(raw) };
     }
     return classes;
 };

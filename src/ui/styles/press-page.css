@@ -50,10 +50,14 @@
     padding: 2px 10px 48px 2px;
 }
 .press-line {
-    padding: 4px var(--row-pad) 18px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 4px var(--row-pad) 12px;
+    color: var(--c-text-dim);
 }
-.press-line .pick-in-place {
-    top: calc(100% - 12px);
+.press-line[hidden] {
+    display: none;
 }
 .press-line .press-all {
     margin-left: auto;
@@ -61,14 +65,6 @@
 .press-part > .account-section__header {
     align-items: baseline;
     padding: 20px var(--row-pad) 16px;
-}
-/* The first part's name stands on the line over the list; not in a search, nor with all of them picked there. */
-.press-part:first-child > .account-section__header {
-    display: none;
-}
-.is-searching .press-part > .account-section__header,
-.is-all-regions .press-part > .account-section__header {
-    display: flex;
 }
 .press-grid {
     display: grid;
@@ -573,27 +569,13 @@
     width: 44px;
     height: 44px;
 }
-/* A phone's line has room for the region and the button; the list of regions says how many each has. */
 @media (max-width: 480px) {
-    .press-line .character-picker__line {
-        flex-wrap: nowrap;
-    }
-    .press-line .character-picker__label,
-    .press-line .character-picker__info {
-        display: none;
-    }
-    .press-line .pick-in-place__option-label {
-        white-space: normal;
-    }
     [data-narrow-tiles] .press-tile__name {
         font-size: 0.75rem;
         line-height: 1rem;
     }
     .press-line .press-all {
         flex: none;
-    }
-    .viewport .press-line .pick-in-place__opener {
-        min-width: 0;
     }
 }
 .press-page[data-press-sheet] .press-side__cheats {
