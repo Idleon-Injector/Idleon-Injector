@@ -236,6 +236,28 @@ test("cards: a save that failed is said under its picture too, after another car
     await until(() => note(first) === "9", "the next try to clear it");
 });
 
+test("cards: a card that didn't save says so until All to saves it, or a Refresh reads it", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 0;
+    cards.mob1 = 0;
+    const root = await openCards();
+    const [first] = tiles(root);
+    const row = await openCard(root, first);
+    const fail = async () => {
+        const restore = refuseWrites(cards, "mob0");
+        await saveRow(row, 8).finally(restore);
+        await until(() => note(first) === "Not saved", "the refusal under its picture");
+    };
+    await fail();
+    await press(allTo(root, 2));
+    await until(() => cards.mob0 === 21 && note(first) === "21", "All to to take it back");
+    assert.doesNotMatch(saveState(row), /save-state--error/, "in its row too");
+    await fail();
+    await button(root, "Refresh").listeners.click({});
+    await until(() => note(first) === "21", "Refresh to take it back");
+    assert.equal(field(row).value, "21", "the field shows what the game holds");
+});
+
 test("card search: All to a tier that would lower cards asks in the tray, and lowers them on the answer", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 37;
@@ -330,6 +352,96 @@ test("card search: a refused All to says why on the tray's line, and the next pr
     await until(() => trayLine(root) === "All 2 cards", "the retry to clear it");
 });
 
+test("cards: Set all stands there before a number is typed, and writes nothing until one is", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 10;
+    const root = await openCards();
+    const tool = byClass(root, "account-setall-row")[0];
+    assert.ok(button(tool, "Set all"), "it's there");
+    assert.ok(!classes(tool).includes("is-typed"), "quiet");
+    const before = cardWrites();
+    await press(button(tool, "Set all"));
+    assert.equal(cardWrites(), before, "nothing written");
+    assert.equal(cards.mob0, 10);
+    const input = field(tool);
+    input.value = "50";
+    input.listeners.input({ target: input });
+    await until(() => classes(tool).includes("is-typed"), "the button to wake up");
+});
+
+const pickRegion = async (root, name) => {
+    await press(byClass(root, "pick-in-place__opener")[0]);
+    const options = () => byClass(root, "pick-in-place__option");
+    await until(() => options().length > 0, "the regions");
+    const names = options().map((node) => text(byClass(node, "pick-in-place__option-label")[0]));
+    await press(options()[names.indexOf(name)]);
+    return names;
+};
+
+test("cards: All regions stands first in the list, and the right side then changes every card", async () => {
+    const cards = gga.Cards[0].h;
+    const root = await openCards();
+    await openCard(root, tiles(root)[0]);
+    const names = await pickRegion(root, "All regions");
+    assert.deepEqual(names.slice(0, 2), ["All regions", "Blunder Hills"]);
+    const n = tiles(root).length;
+    assert.ok(n > 2, "more than one region's cards, all made");
+    await until(() => trayLine(root) === `All ${n} cards`, "every card on the tray");
+    assert.ok(!byClass(root, "press-tile").some((node) => classes(node).includes("is-open")), "nothing pressed");
+
+    const tool = byClass(root, "account-setall-row")[0];
+    const type = async (value) => {
+        const input = field(tool);
+        input.value = value;
+        input.listeners.input({ target: input });
+        await press(button(tool, "Set all"));
+    };
+    const amounts = () => new Set(tiles(root).map(note));
+    await type("50000");
+    if (/^Lower/.test(trayLine(root))) await press(answer(root));
+    await until(() => amounts().size === 1 && amounts().has("50,000"), "every card");
+    assert.equal(cards.mob0, 50000);
+    await type("20");
+    await until(() => trayLine(root) === `Lower ${n} cards to 20?`, "the question to name them all");
+    // Another region is another question.
+    await pickRegion(root, "Blunder Hills");
+    await until(() => trayLine(root) === "All 2 cards", "that region's cards again");
+    assert.equal(cards.mob0, 50000, "nothing lowered");
+});
+
+// A card from a later update isn't in the account's list until it drops: one such card held back the whole Undo all.
+test("cards: a bulk change with a card the account never had can be undone", async () => {
+    const cards = gga.Cards[0].h;
+    cards.mob0 = 7;
+    delete cards.mob1;
+    const root = await openCards();
+    await press(allTo(root, 3));
+    await until(() => cards.mob0 === 46 && cards.mob1 === 46, "both cards at tier 3");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    let action;
+    await until(async () => {
+        [action] = (await fetchChanges()).actions;
+        return action.entries.length === 2 && action.entries[0].after === 46;
+    }, "the change in History");
+    await undoAction(action.id);
+    assert.deepEqual([cards.mob0, cards.mob1], [7, 0], "none is what the game keeps for a card nobody has");
+});
+
+test("cards: the right side keeps the last cards pressed, not every one there was", async () => {
+    gga.Cards[0].h.mob0 = 1;
+    const root = await openCards();
+    await pickRegion(root, "All regions");
+    const all = tiles(root);
+    assert.ok(all.length > 14, "enough cards to press");
+    for (const tile of all) await openCard(root, tile);
+    const kept = byClass(root, "press-side__one").length;
+    assert.ok(kept <= 13, `the tools for all and 12 cards, not ${kept}`);
+    const row = await openCard(root, all[0]);
+    await saveRow(row, 7);
+    await until(() => note(all[0]) === "7", "a card made anew to save");
+});
+
 // Game v145 put Extreme Resources in at region 10 (#491): a region goes by its first card picture's letter, not its place.
 test("card regions: a region the game puts in shifts no names, and one the page doesn't know shows in Other cards", async () => {
     const lists = gga.CustomLists.h;
@@ -421,6 +533,29 @@ const standInPictures = () => {
         game.page.getGamePictures = realHelper;
     };
 };
+
+// First of the tests with pictures: the frames aren't in the page's memory yet.
+test("card pictures: frames that failed to load come in with Refresh, on the cards already on screen", async () => {
+    gga.Cards[0].h.mob0 = 37;
+    const restore = standInPictures();
+    const give = game.page.getGamePictures;
+    game.page.getGamePictures = (kind, names) => {
+        if (kind === "card-frame") throw new Error("the frames didn't come");
+        return give(kind, names);
+    };
+    try {
+        const { loadArt } = await importRepo("src/ui/services/gamePictures.js");
+        const root = await openCards();
+        await loadArt("card", ["A0"]);
+        const row = await openCard(root, tiles(root)[0]);
+        assert.doesNotMatch(bigArt(row), /^painted/, "no card without its frame");
+        game.page.getGamePictures = give;
+        await button(root, "Refresh").listeners.click({});
+        await until(() => bigArt(row) === "painted:card:A0+card-frame:3", "the card in its frame");
+    } finally {
+        restore();
+    }
+});
 
 test("card pictures: the card in its tier's frame, the blank card at 0, and a tier pick changes only the picture", async () => {
     const cards = gga.Cards[0].h;

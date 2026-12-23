@@ -32,6 +32,7 @@ import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.
 import { useSaid } from "../../../components/inPlace.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
+    buildNodes,
     createStaticRowReconciler,
     normalCase,
     oneAtATime,
@@ -375,7 +376,7 @@ const AttireRackPage = () => {
         reconcileRows(JSON.stringify([roster, ids]), () => {
             // What the right side keeps is about the characters and outfits there were.
             side.forget();
-            everyone.replaceChildren(everyoneChoices());
+            everyone.replaceChildren(...buildNodes(everyoneChoices));
             if (!roster.includes(press.open.rawVal)) press.close();
             return roster.map(renderCharacter);
         });
@@ -413,10 +414,10 @@ const AttireRackPage = () => {
     // The line a refused stat update left above the rows (after an undo or Give everyone), with the character it was
     // for; it goes once that character's update runs, as does the reason in its row (another failure there, such as a
     // refused undo, stays).
-    let owedLine = null;
+    const owedLine = van.state(null);
     const sayOwed = (name, caught) => {
         bulkSaid.say("failed", caught.message);
-        owedLine = { name, said: bulkSaid.said.val };
+        owedLine.val = { name, said: bulkSaid.said.val, why: caught.message };
     };
     const updateStats = async (name) => {
         const wasOwed = owed.has(name);
@@ -430,9 +431,9 @@ const AttireRackPage = () => {
         }
         if (latestRun.get(name) !== run) return;
         owed.delete(name);
-        if (owedLine?.name === name) {
-            if (bulkSaid.said.val === owedLine.said) bulkSaid.clear();
-            owedLine = null;
+        if (owedLine.val?.name === name) {
+            if (bulkSaid.said.val === owedLine.val.said) bulkSaid.clear();
+            owedLine.val = null;
         }
         const state = rowStates.get(name);
         if (wasOwed && state?.write.status.val === "error" && !slotWrites(state.character.val, state.draft.val).length)
@@ -476,6 +477,8 @@ const AttireRackPage = () => {
             await readStatus().catch(() => {});
             throw caught;
         });
+        // The game holds it now, whatever the stat update or the next read says.
+        rowStates.get(name).item.val = item;
         await afterChange([character]);
     };
 
@@ -510,7 +513,12 @@ const AttireRackPage = () => {
                     .join(fit.val.size < 180 ? "\n" : " · "),
             art: () => attireAt(state.draft.val, fit.val.size),
             bare: () => state.draft.val === NO_ATTIRE,
-            failed: () => (state.write.status.val === "error" ? state.write.reason.val : ""),
+            // An attire that landed with only its stats owed is worn: that's another failure.
+            failed: () => {
+                const wrong = state.write.status.val === "error";
+                if (wrong && state.draft.val !== state.item.val) return "Not saved";
+                return owedLine.val?.name === name || (wrong && owed.has(name)) ? "Stats not updated" : "";
+            },
         });
     };
 
@@ -539,7 +547,19 @@ const AttireRackPage = () => {
                 name,
                 lines: [() => classes.val[name] ?? "", wears],
             }),
-            div({ class: "attire-values__line" }, SaveState(state.write)),
+            div(
+                { class: "attire-values__line" },
+                // An undo's or Give everyone's stat update that failed, here too while this character is open.
+                span(
+                    {
+                        class: "attire-values__owed",
+                        hidden: () =>
+                            owedLine.val?.name !== name || ["loading", "error"].includes(state.write.status.val),
+                    },
+                    () => owedLine.val?.why ?? ""
+                ),
+                SaveState(state.write)
+            ),
             PressChoices({
                 name: `Attire for ${name}`,
                 options: attirePicks(),
@@ -615,6 +635,13 @@ const AttireRackPage = () => {
                     throw caught;
                 });
                 wrote = true;
+                // A pick of their own that didn't save is over: the game holds this one.
+                for (const { name } of targets) {
+                    const state = rowStates.get(name);
+                    const unsaved = state.write.status.val === "error" && state.draft.val !== state.item.val;
+                    state.item.val = item;
+                    if (unsaved) state.write.cancel();
+                }
                 await afterChange(targets);
             } catch (caught) {
                 // Everyone has the outfit and only the stat update failed: the line goes once one runs.

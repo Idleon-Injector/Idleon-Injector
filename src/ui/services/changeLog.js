@@ -277,6 +277,8 @@ export const startChange = (rawPaths) => {
                     path,
                     hasBefore: Boolean(owned && read?.ok && read.value !== undefined),
                     before: read?.ok ? read.value : undefined,
+                    // Read, but the game has nothing there: a write can say what that counts as (`missing`).
+                    absent: Boolean(owned && read?.ok && read.value === undefined),
                     character: saved ? saved.name : live ? active : null,
                     live,
                 });
