@@ -8,7 +8,8 @@ permissions:
     contents: read
 
 jobs:
-    check:
+    # npm run check in parts, side by side: everything but the tests here, the tests on three machines below.
+    code:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout repository
@@ -23,8 +24,46 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
-            - name: Run the check
-              run: npm run check
+            - name: Check the code
+              run: npm run check:code
+
+    # The same files as npm test, each in one of the three parts.
+    tests:
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                part: [1, 2, 3]
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v6
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Run a third of the tests
+              run: node --test --test-shard=${{ matrix.part }}/3 "scripts/**/*.test.mjs"
+
+    # The one check master requires. It always runs and passes only when every part did: GitHub lets a skipped check
+    # through, so a part that failed, was cancelled or never ran has to fail here.
+    check:
+        needs: [code, tests]
+        if: always()
+        runs-on: ubuntu-latest
+        steps:
+            - name: Every part passed
+              env:
+                  CODE: ${{ needs.code.result }}
+                  TESTS: ${{ needs.tests.result }}
+              run: |
+                  echo "code: $CODE, tests: $TESTS"
+                  test "$CODE" = success && test "$TESTS" = success
 
     # The packages players get (not the dev tools) against GitHub's advisories. Its own job, not part of the required
     # check: a new advisory shows on every PR without blocking unrelated merges. The release build stops on it.
