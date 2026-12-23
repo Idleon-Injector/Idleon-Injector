@@ -110,6 +110,21 @@ const isCorner = (cell) => cell < BOARD - WIDTH && cell % WIDTH < WIDTH - 1;
  * @returns {Int16Array} layout[cell] = the cell its cog came from
  */
 function* arrangeCells(cogs, open, shelf, { square, fixed }) {
+    // The numbers that change with every swap, in one object: a plain variable the functions below share gets a new number
+    // object each time it changes, which took nearly half the search.
+    const state = {
+        sum: 0,
+        onBoard: 0,
+        spreads: 1,
+        squares: 0, // complete four-part cogs, and what is on their parts
+        inSquares: 0,
+        moreSum: 0,
+        moreOnBoard: 0,
+        moreSpreads: 0,
+        current: 0,
+        best: 0,
+        heat: 0,
+    };
     const start = Int16Array.from(cogs.keys());
     const at = start.slice(); // at[cell]: its cog
     const cellOf = start.slice(); // cellOf[cog]: its cell
@@ -120,27 +135,22 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
     const perPart = square / 100;
     const factor = new Float64Array(BOARD); // what the cogs around make of a cell's value
     const here = new Float64Array(cogs.length); // here[cell]: its cog's value
-    let sum = 0;
-    let onBoard = 0;
-    let spreads = 1;
-    let squares = 0; // complete four-part cogs, and what's on their parts
-    let inSquares = 0;
 
     // A complete four-part cog reaches every cell but, for each of its parts, that part's own.
     const scoreWith = (newSum, newOnBoard, newSpreads) =>
-        (fixed + newSum + perPart * (4 * squares * newOnBoard - inSquares)) * newSpreads;
-    const score = () => scoreWith(sum, onBoard, spreads);
+        (fixed + newSum + perPart * (4 * state.squares * newOnBoard - state.inSquares)) * newSpreads;
+    const score = () => scoreWith(state.sum, state.onBoard, state.spreads);
 
     const firstParts = start.filter((cog) => part[cog] === 1);
     const countSquares = () => {
-        squares = 0;
-        inSquares = 0;
+        state.squares = 0;
+        state.inSquares = 0;
         for (let i = 0; i < firstParts.length; i++) {
             const cell = cellOf[firstParts[i]];
             if (!isCorner(cell) || part[at[cell + 1]] !== 2) continue;
             if (part[at[cell + WIDTH]] !== 3 || part[at[cell + WIDTH + 1]] !== 4) continue;
-            squares++;
-            inSquares += here[cell] + here[cell + 1] + here[cell + WIDTH] + here[cell + WIDTH + 1];
+            state.squares++;
+            state.inSquares += here[cell] + here[cell + 1] + here[cell + WIDTH] + here[cell + WIDTH + 1];
         }
     };
     const put = (cog, cell) => {
@@ -163,9 +173,6 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
 
     // Most swaps are turned down, so one is weighed first, with the two cogs changed over but not what they boost; then
     // it's made or taken back.
-    let moreSum = 0;
-    let moreOnBoard = 0;
-    let moreSpreads = 0;
     const weigh = (a, b) => {
         const cogA = at[a];
         const cogB = at[b];
@@ -173,19 +180,19 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
         const moreSpread = spread[cogB] - spread[cogA];
         put(cogB, a);
         put(cogA, b);
-        moreSum = moreOnBoard = moreSpreads = 0;
+        state.moreSum = state.moreOnBoard = state.moreSpreads = 0;
         if (a < BOARD) {
-            moreSum += more * factor[a];
-            moreOnBoard += more;
-            moreSpreads += moreSpread;
+            state.moreSum += more * factor[a];
+            state.moreOnBoard += more;
+            state.moreSpreads += moreSpread;
         }
         if (b < BOARD) {
-            moreSum -= more * factor[b];
-            moreOnBoard -= more;
-            moreSpreads -= moreSpread;
+            state.moreSum -= more * factor[b];
+            state.moreOnBoard -= more;
+            state.moreSpreads -= moreSpread;
         }
-        if (boost[cogA] !== 0) moreSum += boost[cogA] * (reached(cogA, b) - reached(cogA, a));
-        if (boost[cogB] !== 0) moreSum += boost[cogB] * (reached(cogB, a) - reached(cogB, b));
+        if (boost[cogA] !== 0) state.moreSum += boost[cogA] * (reached(cogA, b) - reached(cogA, a));
+        if (boost[cogB] !== 0) state.moreSum += boost[cogB] * (reached(cogB, a) - reached(cogB, b));
         if (perPart !== 0 && (part[cogA] || part[cogB])) countSquares();
     };
     const takeBack = (a, b) => {
@@ -198,9 +205,9 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
     const make = (a, b) => {
         const cogA = at[b];
         const cogB = at[a];
-        sum += moreSum;
-        onBoard += moreOnBoard;
-        spreads += moreSpreads;
+        state.sum += state.moreSum;
+        state.onBoard += state.moreOnBoard;
+        state.spreads += state.moreSpreads;
         if (boost[cogA] !== 0) {
             boostFrom(cogA, a, -boost[cogA]);
             boostFrom(cogA, b, boost[cogA]);
@@ -210,7 +217,8 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
             boostFrom(cogB, a, boost[cogB]);
         }
     };
-    const weighed = () => scoreWith(sum + moreSum, onBoard + moreOnBoard, spreads + moreSpreads);
+    const weighed = () =>
+        scoreWith(state.sum + state.moreSum, state.onBoard + state.moreOnBoard, state.spreads + state.moreSpreads);
     const swap = (a, b) => {
         weigh(a, b);
         make(a, b);
@@ -219,13 +227,13 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
         layout.forEach(put);
         factor.fill(1);
         for (let cell = 0; cell < BOARD; cell++) if (boost[at[cell]]) boostFrom(at[cell], cell, boost[at[cell]]);
-        sum = 0;
-        onBoard = 0;
-        spreads = 1;
+        state.sum = 0;
+        state.onBoard = 0;
+        state.spreads = 1;
         for (let cell = 0; cell < BOARD; cell++) {
-            sum += here[cell] * factor[cell];
-            onBoard += here[cell];
-            spreads += spread[at[cell]];
+            state.sum += here[cell] * factor[cell];
+            state.onBoard += here[cell];
+            state.spreads += spread[at[cell]];
         }
         countSquares();
         return score();
@@ -252,26 +260,25 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
     const parts = PARTS.map((_, i) => cells.filter((cog) => part[cog] === i + 1));
     const canSquare = perPart !== 0 && corners.length > 0 && parts.every((some) => some.length);
 
-    let current = before;
-    let best = before;
+    state.current = state.best = before;
     let layout = start;
     // Its own random numbers: the same board always gives the same layout, and cheats on Math.random can't change it.
-    let seed = 1;
+    // In an array for the same reason as `state`.
+    const seed = Uint32Array.of(1);
     const random = () => {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        return seed / 4294967296;
+        seed[0] = Math.imul(seed[0], 1664525) + 1013904223;
+        return seed[0] / 4294967296;
     };
     const oneOf = (list) => list[(random() * list.length) | 0];
     // Shares of the score a swap may lose, at the start and the end of a round. A tenth of this HOT left one search in a
     // hundred up to 21% short: with few characters, one boost more or less is a big share.
     const HOT = 0.3;
     const COLD = 3e-4;
-    let heat = 0;
-    const accepts = (next) => next >= current || random() < Math.exp((next - current) / heat);
+    const accepts = (next) => next >= state.current || random() < Math.exp((next - state.current) / state.heat);
     const keep = (next) => {
-        current = next;
-        if (current <= best * (1 + 1e-12)) return;
-        best = current;
+        state.current = next;
+        if (state.current <= state.best * (1 + 1e-12)) return;
+        state.best = state.current;
         layout = at.slice();
     };
     const trySwap = () => {
@@ -294,13 +301,13 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
         } else takeBack(a, b);
     };
     for (let i = 0; i < ROUNDS * TRIES; i += STEP) {
-        heat = current * HOT * (COLD / HOT) ** ((i % TRIES) / TRIES);
+        state.heat = state.current * HOT * (COLD / HOT) ** ((i % TRIES) / TRIES);
         for (let n = 0; n < STEP; n++) trySwap();
         yield;
     }
 
     // Counted afresh: a million swaps leave rounding in the sums.
-    best = load(layout);
+    state.best = load(layout);
     for (let better = true; better; ) {
         better = false;
         for (const cog of counting) {
@@ -309,8 +316,8 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
                 const a = cellOf[cog];
                 if (a === b) continue;
                 weigh(a, b);
-                if (weighed() > best * (1 + 1e-9)) {
-                    best = weighed();
+                if (weighed() > state.best * (1 + 1e-9)) {
+                    state.best = weighed();
                     better = true;
                     make(a, b);
                 } else takeBack(a, b);
@@ -318,7 +325,7 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
         }
     }
     // Less than a millionth more isn't worth moving cogs.
-    if (best <= before * (1 + 1e-6)) return start;
+    if (state.best <= before * (1 + 1e-6)) return start;
 
     // How badly a cog sits: at home not at all, elsewhere a little, off the board the more the other rates need it.
     const away = (cog, cell) => {
@@ -327,7 +334,7 @@ function* arrangeCells(cogs, open, shelf, { square, fixed }) {
         if (worth < 0) return 0.01;
         return cell >= BOARD && cog < BOARD ? 2 + 10 * worth : 1;
     };
-    const enough = best * (1 - 1e-9);
+    const enough = state.best * (1 - 1e-9);
     // A complete four-part cog goes home whole: one part at a time would break it.
     for (const corner of corners) {
         if (!PARTS.every((away, i) => part[corner + away] === i + 1)) continue;
