@@ -177,3 +177,23 @@ test("what a key holds of the character goes back to it after a switch, and what
     assert.equal(gga.Cards[0].h.w7b7, level);
     assert.equal(gga.ObolEquippedOrder[0][1], "Blank", "Alt's own");
 });
+
+test("a character who comes into play while the old values are read never lends the other one its own", async () => {
+    saved(ALT).CardEquip[0] = "w7b7";
+    const read = router.routes.POST.get("/api/game/gga/read-many");
+    let reads = 0;
+    router.routes.POST.set("/api/game/gga/read-many", async (req, res) => {
+        // The first read is of the saved copy, the second of the live one.
+        if (++reads === 2) switchTo(ALT);
+        return read(req, res);
+    });
+    try {
+        await act([{ path: `PlayerDATABASE.h[${MAIN}].h.CardEquip[0]`, value: "mini6a" }]);
+    } finally {
+        router.routes.POST.set("/api/game/gga/read-many", read);
+    }
+    const [action] = (await fetchChanges()).actions;
+    assert.equal(action.entries[0].character, MAIN);
+    assert.equal(action.entries[0].hasBefore, false);
+    await assert.rejects(undoAction(action.id), /old value unknown/);
+});
