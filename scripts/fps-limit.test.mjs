@@ -5,7 +5,7 @@ import { importRepo, loadGame } from "./known-bugs/index.mjs";
 
 const { context, state } = await loadGame({ setupDone: false });
 const { cheatConfig } = state;
-globalThis.window ??= {};
+const window = (globalThis.window ??= {});
 
 // The game's round, as in its own code: steps and overlays, then the stage places its pictures and draws them.
 const seen = { rounds: 0, steps: 0, overlays: 0, placed: 0, drawn: 0, lost: 0 };
