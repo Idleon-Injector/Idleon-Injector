@@ -153,10 +153,7 @@ const UpgradeVaultTab = () => {
                 const last = part[part.length - 1].name;
                 const tiles = part.map(upgradeTile);
                 return div(
-                    {
-                        class: "account-section press-part",
-                        hidden: () => isSearching() && !tiles.some((tile) => shownBySearch(tile)),
-                    },
+                    { class: "account-section press-part" },
                     div(
                         { class: "account-section__header" },
                         h2(
@@ -286,8 +283,7 @@ const UpgradeVaultTab = () => {
     });
 
     let signature = "";
-    // Refresh takes back why a save failed. A refused Undo reads the page again too, and its reason stays.
-    const load = ({ fresh = false } = {}) =>
+    const load = () =>
         run(async () => {
             const rows = await readLevelDefinitions({
                 levelsPath: "UpgVault",
@@ -314,7 +310,6 @@ const UpgradeVaultTab = () => {
             pictures.val = rows.some(({ index }) => art.get(`vault:${index}`));
             void press.again();
             rows.forEach(({ index, level }, i) => {
-                if (fresh) failureOf({ index }).val = "";
                 getLevelState(index).val = level;
                 getRealMaxState(index).val = Math.max(0, toNum(maxes[i].value));
             });
@@ -329,13 +324,18 @@ const UpgradeVaultTab = () => {
             void readBonuses(rows);
         });
     load();
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        for (const failure of failures.values()) failure.val = "";
+        return load();
+    };
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container press-page",
         title: "Upgrade Vault",
         description: "Vault upgrade levels, each up to its real max with every bonus counted.",
         actions: RefreshButton({
-            onRefresh: () => load({ fresh: true }),
+            onRefresh: refresh,
             disabled: () => loading.val || maxAllStatus.val === "loading",
         }),
         state: { loading, error },

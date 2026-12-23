@@ -128,3 +128,21 @@ test("characters show their class under the name; one the game says no class for
     press(items(node).at(-1));
     assert.equal(selected.val, "Gone");
 });
+
+test("every --name the menu's styles ask for exists: one that doesn't drops its whole line, like the ring under the keyboard", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const ui = new URL("../src/ui/", import.meta.url);
+    const files = readdirSync(ui, { recursive: true })
+        .map((file) => String(file).replaceAll("\\", "/"))
+        .filter((file) => /\.(css|js)$/.test(file) && !file.startsWith("vendor/"))
+        .map((file) => [file, readFileSync(new URL(file, ui), "utf8")]);
+    const known = new Set(
+        files.flatMap(([, source]) => [...source.matchAll(/(--[\w-]+)["'`]?\s*[:,]/g)].map((found) => found[1]))
+    );
+    const missing = files.flatMap(([file, source]) =>
+        [...source.matchAll(/var\((--[\w-]+)\)/g)]
+            .filter(([, name]) => !known.has(name))
+            .map(([, name]) => file + " " + name)
+    );
+    assert.deepEqual(missing, []);
+});

@@ -280,6 +280,38 @@ test("cards: an undo the game refused still says why after the page read again",
     assert.equal(note(tiles(root)[0]), "77", "the value was saved: its picture shows what the game holds");
 });
 
+test("cards: after Set all and its undo an opened card shows what the game holds, and leaving it writes nothing", async () => {
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const cards = gga.Cards[0].h;
+    Object.assign(cards, { mob0: 3, mob1: 4 });
+    const root = await openCards();
+    const rows = [];
+    for (const tile of tiles(root).slice(0, 2)) rows.push(await openTile(root, tile));
+    const showsTheGame = async (when) => {
+        for (const [i, row] of rows.entries()) {
+            await until(() => field(row).value === String(cards[`mob${i}`]), `card ${i}'s field, ${when}`);
+            assert.equal(note(tiles(root)[i]), String(cards[`mob${i}`]));
+            const writes = cardWrites();
+            const stops = elements(row).filter((node) => ["button", "input"].includes(node.nodeName));
+            for (const [at, target] of stops.entries())
+                row.listeners.focusout({ target, currentTarget: row, relatedTarget: stops[at + 1] ?? null });
+            await new Promise((resolve) => setTimeout(resolve, 60));
+            assert.equal(cardWrites(), writes, `the keys wrote nothing, ${when}`);
+        }
+    };
+    const tool = byClass(root, "account-setall-row")[0];
+    const input = field(tool);
+    input.value = "50";
+    input.listeners.input({ target: input });
+    await press(button(tool, "Set all"));
+    await until(() => cards.mob0 === 50 && cards.mob1 === 50, "both cards");
+    await showsTheGame("after Set all");
+    await undoAction((await fetchChanges()).actions[0].id);
+    await until(() => cards.mob0 === 3 && cards.mob1 === 4, "the old amounts");
+    await showsTheGame("after its undo");
+});
+
 test("cards: Set all does nothing while the search shows no card", async () => {
     const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
     const root = await openCards();
@@ -482,6 +514,21 @@ test("cards: the right side keeps the last cards pressed, not every one there wa
     const row = await openTile(root, all[0]);
     await saveRow(row, 7);
     await until(() => note(all[0]) === "7", "a card made anew to save");
+});
+
+test("cards: with many failed saves kept on the right side, the card pressed next still opens", async () => {
+    gga.Cards[0].h.mob0 = 1;
+    const root = await openCards();
+    await pickRegion(root, "All regions");
+    const all = tiles(root);
+    assert.ok(all.length > 14, "enough cards to press");
+    for (const tile of all.slice(0, 13)) {
+        const row = await openTile(root, tile);
+        // As a save that failed marks it.
+        row.setAttribute("class", `${row.attributes.class ?? row.className} is-save-failed`);
+    }
+    await openTile(root, all[13]);
+    assert.equal(byClass(root, "is-save-failed").length, 13, "the failed ones keep saying why");
 });
 
 // Game v145 put Extreme Resources in at region 10 (#491): a region goes by its first card picture's letter, not its place.
@@ -1468,6 +1515,38 @@ test("levels: fields stay enabled while a save runs, and a second field's save w
     assert.equal(gga.Lv0[2], level);
 });
 
+test("levels: a second number typed while the first one saves is saved before another character shows", async () => {
+    const root = await openPage("src/ui/pages/account/player/1-levels.js");
+    const mining = byClass(root, "account-row").find(
+        (node) => text(byClass(node, "account-row__name")[0]) === "Mining level"
+    );
+    const people = () => byClass(root, "picture-row__item");
+    const picked = () => people().find((node) => classes(node).includes("is-picked"));
+    await until(() => people().length > 1 && picked(), "the characters");
+    const first = picked();
+    const other = people().find((node) => node !== first);
+    const writes = holdFirstWrite();
+    const level = gga.Lv0[2];
+    const type = (value) => {
+        const input = field(mining);
+        input.value = String(value);
+        input.listeners.input({ target: input });
+        mining.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    };
+    try {
+        type(level + 3);
+        await until(writes.held, "the first number's write to start");
+        type(level + 7);
+        press(other);
+        await until(() => classes(other).includes("is-next"), "the press to wait");
+        writes.release();
+        await until(() => picked() === other, "the other character");
+    } finally {
+        writes.restore();
+    }
+    assert.equal(gga.Lv0[2], level + 7, "the second number is saved, and for the character it was typed for");
+});
+
 test("levels: a save that waited its turn keeps the warning of the failed save before it", async () => {
     const root = await openPage("src/ui/pages/account/player/1-levels.js");
     const row = (label) =>
@@ -1616,6 +1695,53 @@ test("upgrade vault: a level at its max is quiet, one that can go up isn't; a fa
     await until(() => note(second) === "7 / 20", "the next try to clear it");
 });
 
+// A change undone elsewhere (History, Undo all): the open page reads the game again by itself.
+const readAgain = async () => {
+    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+    reloadPlace.val = { view: "", page: "" };
+};
+
+test("upgrade vault: after a Refresh, an undo elsewhere leaves why a level wasn't saved and the typed number", async () => {
+    gga.UpgVault[0] = 10;
+    gga.UpgVault[1] = 5;
+    const root = await openVault();
+    const [first, second] = tiles(root);
+    gga.UpgVault[0] = 9;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => note(first) === "9 / 10", "the Refresh");
+    const row = await openTile(root, second);
+    const restore = refuseWrites(gga.UpgVault, 1);
+    try {
+        await saveRow(row, 6);
+        const why = words(row);
+        gga.UpgVault[0] = 10;
+        await readAgain();
+        await until(() => note(first) === "10 / 10", "the page to read the game again");
+        assert.deepEqual([note(second), words(row), String(field(row).value)], ["Not saved", why, "6"]);
+        gga.UpgVault[0] = 9;
+        await button(root, "Refresh").listeners.click({});
+        await until(() => note(first) === "9 / 10", "the next Refresh");
+        assert.equal(note(second), "5 / 20", "the player's own Refresh takes it back");
+    } finally {
+        restore();
+    }
+});
+
+test("upgrade vault: a search that finds nothing doesn't make the page hide its upgrades from the next search", async () => {
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const root = await openVault();
+    searchHits.val = new Set();
+    try {
+        await until(() => /^0 matching/.test(trayLine(root)), "the search");
+        const parts = byClass(root, "press-part");
+        assert.ok(parts.length > 0);
+        // The search reads no row in a box the page hides (pageSearch.js), and hides empty parts itself.
+        assert.ok(parts.every((part) => !part.attributes.hidden));
+    } finally {
+        searchHits.val = null;
+    }
+});
+
 test("bubba: an upgrade's level saves and clears the game's cached level total after it", async () => {
     const root = await openPage("src/ui/pages/account/clickers/3-bubba.js");
     const row = byClass(root, "value-row")[0];
@@ -1693,6 +1819,27 @@ test("achievements: each stands once, in the game's order; a world without any s
     pickWorld(root, 6);
     await until(() => names().length === 0, "World 7");
     assert.match(text(root), /World 7 has no achievements yet/);
+});
+
+test("achievements: after a Refresh, an undo elsewhere leaves why one wasn't saved", async () => {
+    Object.assign(gga.AchieveReg, { 2: 0, 3: 0 });
+    const root = await openAchievements();
+    const [, , tile, other] = tiles(root);
+    gga.AchieveReg[3] = -1;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => note(other) === "Done", "the Refresh");
+    const row = await openTile(root, tile);
+    const restore = refuseWrites(gga.AchieveReg, 2);
+    try {
+        await button(row, "Mark as done").listeners.click({ preventDefault() {} });
+        await until(() => note(tile) === "Not saved", "the save to fail");
+        gga.AchieveReg[3] = 0;
+        await readAgain();
+        await until(() => note(other) !== "Done", "the page to read the game again");
+        assert.equal(note(tile), "Not saved");
+    } finally {
+        restore();
+    }
 });
 
 test("achievements: one done at once has a button: it completes it, then takes that back, also after a Refresh", async () => {

@@ -147,7 +147,7 @@
 .viewport .picture-row__item.is-picked:focus-visible {
     box-shadow:
         inset 0 0 0 2px var(--c-accent),
-        inset 0 0 0 4px var(--c-bg),
+        inset 0 0 0 4px var(--c-void),
         inset 0 0 0 5px var(--c-accent);
 }
 
