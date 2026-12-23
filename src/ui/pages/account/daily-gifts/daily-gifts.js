@@ -119,6 +119,9 @@ const readSnapshot = async () => {
     }));
 };
 
+/** Said of a code whose redeem got no answer while the game couldn't be read after it either. */
+const UNSURE = " It may have been redeemed. Refresh.";
+
 const codeWord = (n) => `code${n === 1 ? "" : "s"}`;
 
 const DailyGiftsTab = () => {
@@ -144,7 +147,7 @@ const DailyGiftsTab = () => {
             note: () => (redeemed.val ? "Redeemed" : saysOf(entry)),
             art: () => giftAt(entry, tileScale(press.room.val)),
             search: `${saysOf(entry)} ${entry.message}`,
-            failed: () => (failure.val ? "Not redeemed" : ""),
+            failed: () => failure.val && (failure.val.endsWith(UNSURE) ? "Maybe redeemed" : "Not redeemed"),
             bare: () => redeemed.val,
         });
     };
@@ -188,7 +191,7 @@ const DailyGiftsTab = () => {
             if (!rows.has(code)) rows.set(code, { redeemed: van.state(false), failure: van.state("") });
             const row = rows.get(code);
             row.redeemed.val = redeemed;
-            if (redeemed) row.failure.val = "";
+            row.failure.val = redeemed ? "" : row.failure.val.replace(UNSURE, "");
         }
         const now = JSON.stringify(entries.map(({ code, things, message }) => [code, things, message]));
         if (now !== signature) {
@@ -201,8 +204,7 @@ const DailyGiftsTab = () => {
         ready.val = true;
     };
 
-    // Refresh takes back why a redeem failed.
-    const load = async ({ fresh = false } = {}) => {
+    const load = async () => {
         if (busy.val) return;
         busy.val = true;
         ready.val = false;
@@ -212,7 +214,6 @@ const DailyGiftsTab = () => {
                 await loadPictures(snapshot);
                 pictures.val = Boolean(art.get(GIFT));
                 applySnapshot(snapshot);
-                if (fresh) for (const row of rows.values()) row.failure.val = "";
             });
         } finally {
             busy.val = false;
@@ -234,17 +235,25 @@ const DailyGiftsTab = () => {
                         now = code;
                         rows.get(code).failure.val = "";
                         await executeCheatAction(`giftcode ${code}`);
+                        rows.get(code).redeemed.val = true;
                     }
-                    now = "";
-                    applySnapshot(await readSnapshot());
+                    // The game said each one is redeemed, so a read that fails here takes nothing back.
+                    await readSnapshot().then(applySnapshot, () => {});
                 } catch (caught) {
-                    // A redeem that failed may have landed: the page shows what the game holds now.
-                    if (now) await readSnapshot().then(applySnapshot, () => {});
-                    const row = rows.get(now || wanted[0]);
                     const reason = saveFailureReason(caught);
-                    if (row && !row.redeemed.val)
-                        row.failure.val = `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
-                    throw caught;
+                    let why = `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
+                    // A redeem that failed may have landed: the page shows what the game holds now. When that can't be
+                    // read either, the codes wait for a Refresh instead of showing what may be old.
+                    const after = now && (await readSnapshot().catch(() => null));
+                    if (after) applySnapshot(after);
+                    else if (now) {
+                        ready.val = false;
+                        why += UNSURE;
+                    }
+                    // Before any was tried, only a code pressed by itself can say why; Redeem all says it in its tray.
+                    const row = rows.get(now || (wanted.length === 1 && wanted[0]));
+                    if (row && !row.redeemed.val) row.failure.val = why;
+                    throw after || !now ? caught : new Error(why);
                 } finally {
                     busy.val = false;
                 }
@@ -313,13 +322,18 @@ const DailyGiftsTab = () => {
     });
 
     load();
+    // Only the player's own Refresh takes back what failed: a reload from elsewhere leaves why it did.
+    const refresh = () => {
+        for (const row of rows.values()) row.failure.val = "";
+        return load();
+    };
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container press-page",
         title: "Daily Gifts",
         description: "Gift codes, redeemed for what the game gives. A used code stays used.",
         actions: RefreshButton({
-            onRefresh: () => load({ fresh: true }),
+            onRefresh: refresh,
             disabled: () => loading.val || busy.val,
         }),
         state: { loading, error },

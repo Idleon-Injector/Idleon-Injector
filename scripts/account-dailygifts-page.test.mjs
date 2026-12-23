@@ -137,6 +137,91 @@ test("Redeem all redeems what is left, once each", async () => {
     assert.equal(game.gga.GemsOwned, gems, "a used code gave nothing again");
 });
 
+// Answers what `refuse(url, redeemed)` picks with a failure; `redeemed` is whether a redeem was asked for before.
+const refusing = async (refuse, run) => {
+    const realFetch = globalThis.fetch;
+    let redeemed = false;
+    globalThis.fetch = async (url, options) => {
+        const isRedeem = String(url).includes("/toggle");
+        const refused = refuse(isRedeem, redeemed);
+        redeemed ||= isRedeem;
+        if (refused) throw new Error("No answer");
+        return realFetch(url, options);
+    };
+    try {
+        await run();
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+};
+const unused = async (...indexes) => {
+    for (const i of indexes) used[i] = 0;
+    await click(buttonOf(root, /^Refresh$/));
+    await until(() => indexes.includes(1) === (noteOf("DIGDUGWOW") === "5 mining gifts"), "the codes to be read again");
+};
+
+test("a code the game redeemed says Redeemed although the game can't be read after it", async () => {
+    await unused(0, 1);
+    const bulk = buttonOf(root, /^Redeem all$/);
+    await refusing(
+        (isRedeem, redeemed) => !isRedeem && redeemed,
+        async () => {
+            await click(bulk);
+            await until(() => used[0] === 1 && used[1] === 1, "both redeemed");
+            await until(() => bulk.attributes["aria-disabled"] === "true" && noteOf("DIGDUGWOW") === "Redeemed", "it");
+        }
+    );
+    assert.deepEqual([noteOf("DOGGIEFTW"), noteOf("DIGDUGWOW")], ["Redeemed", "Redeemed"]);
+    assert.equal(await failureOf("DOGGIEFTW"), "");
+});
+
+test("a redeem without an answer, the game unreadable after it: it may have been redeemed, and a Refresh is needed", async () => {
+    await unused(1, 2);
+    await refusing(
+        (isRedeem, redeemed) => isRedeem || redeemed,
+        async () => {
+            await redeem("DIGDUGWOW");
+            await until(async () => await failureOf("DIGDUGWOW"), "the code to say why");
+        }
+    );
+    assert.equal(await failureOf("DIGDUGWOW"), "No answer. It may have been redeemed. Refresh.");
+    assert.equal(noteOf("DIGDUGWOW"), "Maybe redeemed");
+    assert.equal((await redeemOf("IREADGOOD")).attributes["aria-disabled"], "true", "the others wait for the Refresh");
+    await click(buttonOf(root, /^Refresh$/));
+    await until(() => noteOf("DIGDUGWOW") === "5 mining gifts", "the Refresh");
+    assert.equal((await redeemOf("IREADGOOD")).attributes["aria-disabled"], "false");
+});
+
+test("Redeem all that can't read the game before it blames no code", async () => {
+    await unused(1, 2);
+    const bulk = buttonOf(root, /^Redeem all$/);
+    await refusing(
+        () => true,
+        async () => {
+            await click(bulk);
+            await until(() => /error/.test(classes(bulk)), "it to fail");
+        }
+    );
+    assert.deepEqual([noteOf("DIGDUGWOW"), noteOf("IREADGOOD")], ["5 mining gifts", "5 mining gifts"]);
+});
+
+test("after a Refresh, an undo elsewhere leaves why a code wasn't redeemed", async () => {
+    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+    await unused(1, 2);
+    await refusing(
+        (isRedeem) => isRedeem,
+        async () => {
+            await redeem("DIGDUGWOW");
+            await until(() => noteOf("DIGDUGWOW") === "Not redeemed", "the redeem to fail");
+        }
+    );
+    used[2] = 1;
+    reloadPlace.val = { view: "", page: "" };
+    await until(() => noteOf("IREADGOOD") === "Redeemed", "the page to read the game again");
+    assert.equal(noteOf("DIGDUGWOW"), "Not redeemed");
+    assert.equal(await failureOf("DIGDUGWOW"), "No answer.");
+});
+
 test("it's in the Account section after Ballot & Meritocracy, with the giftcode and giftbox cheats in its panel", async () => {
     const { WORLDS } = await importRepo("src/ui/menu/menuModel.js");
     const account = WORLDS.find((world) => world.id === "account").systems;

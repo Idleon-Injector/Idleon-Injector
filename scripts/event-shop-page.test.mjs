@@ -311,3 +311,20 @@ test("a save that failed is said on the item's picture too, and Refresh takes it
     await page.button("Refresh").listeners.click(press);
     await until(() => !/Not saved/.test(text(page.tileOf("Menagerie Shell"))), "Refresh to take it back");
 });
+
+test("after a Refresh, an undo elsewhere leaves why an item wasn't saved", async () => {
+    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+    gga.Menagerie = [];
+    gga.OptionsListAccount[311] = letters[0];
+    const page = await open();
+    const says = (name) => text(page.tileOf(name));
+    gga.OptionsListAccount[311] = "";
+    await page.button("Refresh").listeners.click(press);
+    await until(() => /Not owned/.test(says("Item 0")), "the Refresh");
+    await page.flip("Menagerie Shell", true);
+    await until(() => /Not saved/.test(says("Menagerie Shell")), "the save to fail");
+    gga.OptionsListAccount[311] = letters[0];
+    reloadPlace.val = { view: "", page: "" };
+    await until(() => !/Not owned/.test(says("Item 0")), "the page to read the game again");
+    assert.match(says("Menagerie Shell"), /Not saved/);
+});
