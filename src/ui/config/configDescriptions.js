@@ -3,6 +3,7 @@
 export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
     "cheatConfig.freezeGuard": "Keeps the game going when one of its timers fails, instead of freezing for good",
+    "cheatConfig.fastQuestList": "Sorts the quest list without a freeze on map changes",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
     "cheatConfig.smallSave":
         "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
