@@ -12,7 +12,9 @@ const { router, game } = await createFakeApi(fakeGameData());
 await loadUi(router);
 const { gga } = game;
 const { fetchChanges, gga: writeGame, matchesVerifiedValue } = await importRepo("src/ui/services/api.js");
-const { valuesMatch } = createRequire(import.meta.url)("../src/modules/server/valuesMatch.js");
+const require = createRequire(import.meta.url);
+const { valuesMatch } = require("../src/modules/server/valuesMatch.js");
+const { createChangeLog } = require("../src/modules/server/routes/changes.js");
 const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
 const { runBulkSet, writeManyVerified, writeVerified } = await importRepo(
     "src/ui/components/views/account/accountShared.js"
@@ -603,4 +605,31 @@ test("the server's rule for what the game kept is the page's", () => {
                 matchesVerifiedValue(expected, actual),
                 `${JSON.stringify(expected)} and ${JSON.stringify(actual)}`
             );
+});
+
+test("an Undo's check for newer saves looks at each value a few times, however many the log holds", async () => {
+    const VALUES = 100;
+    const ACTIONS = 20;
+    const send = async () => ({ status: 200, body: {}, landed: Array(VALUES).fill(true) });
+    for (const undone of [0, ACTIONS - 1]) {
+        const log = createChangeLog();
+        for (let action = 0; action < ACTIONS; action++) {
+            const writes = Array.from({ length: VALUES }, (_, i) => ({ path: `Lists[${action}][${i}]`, value: 1 }));
+            const entries = writes.map(({ path }) => ({ path, before: 0, hasBefore: true, character: null }));
+            await log.run({ change: { action: { id: action }, entries } }, writes, send);
+        }
+        // The work is counted, not timed: every look at an entry's number, path or place.
+        let looks = 0;
+        for (const entry of log.actions.flatMap((action) => action.entries))
+            for (const key of ["index", "path", "slot"]) {
+                const value = entry[key];
+                Object.defineProperty(entry, key, { enumerable: true, get: () => (looks++, value) });
+            }
+        const { entries } = log.actions[undone];
+        const undo = { id: undone, entries: entries.map((entry) => [entry.index]), back: [] };
+        const writes = entries.map(({ path }) => ({ path, value: 0 }));
+        looks = 0;
+        assert.equal((await log.run({ undo }, writes, send)).status, 200);
+        assert.ok(looks < 10 * VALUES * ACTIONS, `${looks} looks at ${VALUES * ACTIONS} values`);
+    }
 });

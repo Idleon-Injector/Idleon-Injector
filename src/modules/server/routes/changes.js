@@ -23,16 +23,27 @@ const isEntry = (entry) =>
     (entry.character === null || typeof entry.character === "string");
 
 const plainPath = (path) => path.replace(/^gga\./, "");
-/** The same path, or one inside the other (`CogMap[3].h.a` and `CogMap[3].h`). */
-const overlap = (a, b) => {
-    const [short, long] = a.length < b.length ? [a, b] : [b, a];
-    return long.startsWith(short) && /^([.[]|$)/.test(long.slice(short.length));
+/** A path and every one it is inside of (`CogMap[3].h`: also `CogMap[3]` and `CogMap`). */
+const withParents = (path) => [...[...path.matchAll(/[.[]/g)].map((end) => path.slice(0, end.index)), path];
+/**
+ * The newest save (its number) of each path, to ask whether one is newer than `index` at a path, inside it or around
+ * it. Looked up instead of compared one by one: the server answers nothing else meanwhile, and a log can be big.
+ */
+const newestSaves = () => {
+    const at = new Map();
+    const inside = new Map();
+    const keep = (map, path, index) => {
+        if (!(map.get(path) >= index)) map.set(path, index);
+    };
+    return {
+        add: (path, index) => {
+            keep(at, path, index);
+            for (const parent of withParents(path)) keep(inside, parent, index);
+        },
+        isAfter: (index, path) =>
+            inside.get(path) > index || withParents(path).some((parent) => at.get(parent) > index),
+    };
 };
-/** Whether two entries are of the same value, live or in the character's saved copy; in doubt whose it is, they are. */
-const sameValue = (a, b) =>
-    a.character === b.character
-        ? overlap(a.slot, b.slot)
-        : (a.character === null || b.character === null) && overlap(a.path, b.path);
 
 function createChangeLog() {
     // Oldest first; each { id, page, label, place, time, entries: [{ index, path, slot, before, hasBefore, after,
@@ -99,28 +110,34 @@ function createChangeLog() {
      */
     const takeBack = ({ id, entries, back }, writes) => {
         const stored = actions.find((action) => action.id === id);
-        const found = entries.map((indexes) =>
-            (indexes ?? []).map((index) => stored?.entries.find((entry) => entry.index === index))
-        );
+        const byIndex = new Map(stored?.entries.map((entry) => [entry.index, entry]));
+        const found = entries.map((indexes) => (indexes ?? []).map((index) => byIndex.get(index)));
         const all = found.flat();
         if (all.some((entry) => !entry)) return { refused: "no longer in History" };
         if (all.some((entry) => entry.undone)) return { refused: "already undone" };
         if (all.some((entry) => entry.waiting)) return { refused: "still saving" };
         if (all.some((entry) => entry.undo?.waiting)) return { refused: "still undoing" };
-        const isBack = (entry) => back.includes(entry.index);
-        const others = actions
-            .flatMap((action) => action.entries)
-            .filter((entry) => !entry.undone && !all.includes(entry) && !isBack(entry));
-        const isNewer = (entry) =>
-            others.some((other) => other.index > entry.index && sameValue(entry, other)) ||
-            [...unlogged].some(([path, index]) => index > entry.index && overlap(path, entry.path));
+        const mine = new Set([...all.map((entry) => entry.index), ...back]);
+        // The same value is the same slot of the same character; in doubt whose it is, the same path.
+        const slots = new Map();
+        const [ofAccount, ofCharacters, others] = [newestSaves(), newestSaves(), newestSaves()];
+        for (const entry of actions.flatMap((action) => action.entries)) {
+            if (entry.undone || mine.has(entry.index)) continue;
+            const { character, index } = entry;
+            if (!slots.has(character)) slots.set(character, newestSaves());
+            slots.get(character).add(entry.slot, index);
+            (character === null ? ofAccount : ofCharacters).add(entry.path, index);
+        }
+        for (const [path, index] of unlogged) others.add(path, index);
+        const isNewer = ({ index, character, slot, path }) =>
+            slots.get(character)?.isAfter(index, slot) ||
+            (character === null ? ofCharacters : ofAccount).isAfter(index, path) ||
+            others.isAfter(index, path);
         const written = found.some((list, i) =>
-            list.some((entry) =>
-                [...unlogged].some(([path, index]) => index > entry.index && overlap(path, plainPath(writes[i].path)))
-            )
+            list.some((entry) => others.isAfter(entry.index, plainPath(writes[i].path)))
         );
         if (written || all.some(isNewer)) return { refused: "changed since" };
-        return { stored, found, back: stored.entries.filter(isBack) };
+        return { stored, found, back: back.map((index) => byIndex.get(index)).filter(Boolean) };
     };
 
     const settleUndo = ({ stored, found, back }, landed) => {
