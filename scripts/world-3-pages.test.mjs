@@ -150,6 +150,42 @@ test("Hat Rack: only the hats are read, never the game's whole item list, and an
     assert.match(text(rackRowFor(root, "Copper")), /Copper Ore.*Not a premium hat/);
 });
 
+test("Hat Rack: a saved change shows even when another item's name can't be read, and Refresh gets the name", async () => {
+    setRack([hat(1), hat(2)], [hat(1), hat(2)]);
+    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options) => {
+        if (/ItemDefinitionsGET/.test(options?.body)) throw new Error("the connection dropped");
+        return realFetch(url, options);
+    };
+    try {
+        gga.Spelunk[46].push("Copper");
+        await quietly(async () => {
+            flip(rackRowFor(root, hat(1)), false);
+            await until(() => rackRowFor(root, "Copper"), "the page to show what the rack holds");
+        });
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    const isOn = (itemId) => /\bis-on\b/.test(classes(byClass(rackRowFor(root, itemId), "state-switch")[0]));
+    assert.deepEqual([...gga.Spelunk[46]], [hat(2), "Copper"]);
+    assert.deepEqual([isOn(hat(1)), isOn(hat(2)), isOn("Copper")], [false, true, true]);
+    assert.doesNotMatch(text(rackRowFor(root, "Copper")), /Copper Ore/);
+
+    click(buttonIn(root, "Refresh"));
+    await until(() => /Copper Ore/.test(text(rackRowFor(root, "Copper"))), "the item's name");
+    assert.equal(rackRows(root).length, 13, "the item has one row");
+});
+
+test("Hat Rack: the menu's search finds every premium hat, the one with a name for an id too", async () => {
+    const lines = await (await importRepo(HAT_RACK)).default.lines();
+    assert.equal(lines.length, PREMIUM_HATS.length);
+    assert.ok(
+        lines.some(([name]) => name === "Ice Cream Sundae"),
+        "EquipmentHatsBeg1 is one of them"
+    );
+});
+
 test("Hat Rack: a half-done Add all shows the hats that landed, and the next switch keeps them", async () => {
     setRack([hat(1), hat(2)], []);
     const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);

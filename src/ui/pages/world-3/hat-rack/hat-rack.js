@@ -200,7 +200,12 @@ const HatRackTab = () => {
         const others = normalizeRackIds(rackIds).filter((itemId) => !(itemId in itemDefsCache));
         if (!others.length) return;
         const defs = await readItemDefs(others);
-        others.forEach((itemId) => (itemDefsCache[itemId] = defs[itemId]));
+        for (const itemId of others) {
+            itemDefsCache[itemId] = defs[itemId];
+            // A row drawn while this read failed shows the id; it is made again with the name.
+            rowOf.get(itemId)?.remove();
+            rowOf.delete(itemId);
+        }
     };
 
     const load = async () => {
@@ -232,7 +237,8 @@ const HatRackTab = () => {
         try {
             const { rack } = await readLists();
             if (JSON.stringify(rack) === JSON.stringify(currentRackIds.val)) return;
-            await readOtherDefs(rack);
+            // Without its name an item shows by its id, until a later read gets the name.
+            await readOtherDefs(rack).catch(() => {});
             applyRackState(rack);
         } catch {
             // ponytail: the picture stays as it was; the next change reads the game again before it writes.
@@ -337,7 +343,7 @@ const HatRackTab = () => {
 
 // Its lines, for the menu's search.
 const lines = async () => {
-    const hats = await readItemDefs(itemKeys("EquipmentHats"));
+    const hats = await readItemDefs(HAT_KEYS);
     return buildHatRackState([], hats).eligible.map((hat) => [hat.name, hat.bonus]);
 };
 
