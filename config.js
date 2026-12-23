@@ -7,6 +7,7 @@ exports.startupCheats = [];
 exports.cheatConfig = {
     unban: true, // Prevents accounts from being banned. May not work due to multiple ban methods
     freezeGuard: true, // Keeps the game going when one of its timers fails, instead of freezing for good
+    fastHpText: true, // Shows your HP and MP without working out the maximums twice a frame
     fastQuestList: true, // Sorts the quest list without a freeze on map changes
     ingameUI: true, // Enables the in-game UI overlay
     smallSave: true, // Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game

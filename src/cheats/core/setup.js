@@ -18,6 +18,7 @@ import { injectWebUI, onMenuMessage } from "../ui/overlay.js";
 import { monitor } from "./valueMonitor.js";
 import "./smallSave.js";
 import "./fpsLimit.js";
+import "./hpText.js";
 import "./questList.js";
 
 /** The setup run in progress, so calls that arrive while it waits for the game share it. */
