@@ -97,13 +97,16 @@ function statuesToRoll() {
 
 /**
  * Parchments the roll can take: what removeitems reaches, and the owned-items map the game checks, refreshed first
- * (the injector's w6.royal makes the game's own check always say yes, so it is counted here).
+ * (the injector's w6.royal makes the game's own check always say yes, so it is counted here). Without a parchment there
+ * is nothing to refresh it for, every second.
  */
 function parchments() {
+    const held = reachable(PARCHMENT);
+    if (!held) return 0;
     const owned = storage();
     owned._TRIGGERtext = "z";
     owned._customEvent_PostOfficeIMG();
-    return Math.min(reachable(PARCHMENT), Number(owned._ItemsAndStorageOWNED.h[PARCHMENT] ?? 0));
+    return Math.min(held, Number(owned._ItemsAndStorageOWNED.h[PARCHMENT] ?? 0));
 }
 
 /**
