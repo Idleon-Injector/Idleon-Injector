@@ -184,8 +184,7 @@ const EventShopTab = () => {
         ready.val = true;
     };
 
-    // Refresh takes back why a save failed. A refused Undo reads the page again too, and its reason stays.
-    const load = async ({ fresh = false } = {}) => {
+    const load = async () => {
         if (busy.val) return;
         busy.val = true;
         ready.val = false;
@@ -198,7 +197,6 @@ const EventShopTab = () => {
                 pictures.val = first.some((index) => art.get(`event-shop:${index}`));
                 void press.again();
                 applySnapshot(snapshot);
-                if (fresh) for (const row of rows.values()) row.failed.val = null;
             });
         } finally {
             busy.val = false;
@@ -359,13 +357,18 @@ const EventShopTab = () => {
     });
 
     load();
+    // Only the player's own Refresh takes back what failed: a reload from elsewhere leaves why it did.
+    const refresh = () => {
+        for (const row of rows.values()) row.failed.val = null;
+        return load();
+    };
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container press-page",
         title: "Event Shop",
         description: "Event Shop items, owned without spending points. Turning one off keeps what it gave.",
         actions: RefreshButton({
-            onRefresh: () => load({ fresh: true }),
+            onRefresh: refresh,
             disabled: () => loading.val || busy.val,
         }),
         state: { loading, error },
