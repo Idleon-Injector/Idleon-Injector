@@ -53,6 +53,17 @@ input[type="number"] {
 }
 
 /*
+ * A field that can't grow (a tile's, a small card's: number-input-wrapper in a .number-fits): four signs or more take the
+ * room of its − and +, and the text shrinks until all of it shows. --fits is the field's width.
+ */
+.number-fits .number-input-wrapper[data-long="true"] > .number-input-btn.number-input-btn {
+    display: none;
+}
+.viewport .number-fits .number-input-wrapper[data-long="true"] > input {
+    font-size: min(0.9375rem, calc(var(--fits) * 1.55 / var(--chars)));
+}
+
+/*
  * The cap ("2 / 15"): the most the value can be, inside the same box after it, muted and a step smaller so it reads
  * as the limit at a glance. It is never part of the typed text. The value and its cap stand in the middle as one: the
  * number is as wide as its text (NumberInput's --chars), with equal room on either side.

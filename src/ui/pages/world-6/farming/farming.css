@@ -172,9 +172,17 @@
     text-align: center;
     color: var(--c-text-body);
 }
-/* Over the rank's line. */
+/* Over the rank's line, as wide as the plot: "Watermelon" and "Strawberry" stay whole. */
 .plot__words {
+    right: 0;
     bottom: 34px;
+    left: 0;
+    letter-spacing: -0.02em;
+}
+@media (max-width: 600px) {
+    .plot__words {
+        font-size: 0.75rem;
+    }
 }
 
 /* ---- Land Rank ---- */
@@ -476,7 +484,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 8px;
-    min-width: 0;
+    min-width: min-content; /* the name stays whole beside a long number */
     margin-right: auto;
     overflow: hidden;
     white-space: nowrap;

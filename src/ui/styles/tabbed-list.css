@@ -551,7 +551,8 @@
         margin-right: -6px;
         color: var(--c-text-muted);
     }
-    .has-more > .account-row__controls--locked + .row-more.btn-quiet {
+    .has-more > .account-row__controls--locked + .row-more.btn-quiet,
+    .has-more > .account-row__controls--said + .row-more.btn-quiet {
         display: none;
     }
     .has-more.is-more {
@@ -972,6 +973,7 @@
 }
 .pick-in-place__option {
     position: relative;
+    flex: none; /* a long list scrolls; its options with two lines aren't pressed together */
     min-height: 36px;
     padding: 0 10px 0 24px;
     border: 0;

@@ -229,6 +229,11 @@
 .viewport .sushi-resource .row-more {
     display: none;
 }
+/* The shakers' fields and, in a sushi's card, its level and how many were made: this narrow. */
+.sushi-shakers,
+.sushi-card--sushi {
+    --fits: 5.5rem;
+}
 .sushi-shakers {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

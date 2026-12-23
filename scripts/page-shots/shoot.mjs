@@ -1,7 +1,8 @@
 /**
  * Screenshot every page of the WebUI against the fake game, at desktop and overlay width, and flag the ones
  * that need a look: errors, anything too wide for the window, a break of the layout rules in DESIGN.md's Page
- * standards (layout.mjs, measured at rest and with every row's controls showing), and changes since the baseline.
+ * standards (layout.mjs, measured at rest and with every row's controls showing; boxes.mjs, with the longest numbers
+ * and with what a press opens), and changes since the baseline.
  *
  *   npm run page-shots                      run, compare with the baseline, print the flagged shots
  *   npm run page-shots -- --update-baseline  then make this run the new baseline (after the release check)
@@ -9,6 +10,7 @@
  *   npm run page-shots -- --pages w1.anvil,w5.gaming   only these pages (a PR's summary shoots the pages it touches)
  *   npm run page-shots -- --widths 400,740,1024,1440   other window widths (default 1440,400)
  *   npm run page-shots -- --config-copies <dir>   History's config history from this folder (none by default)
+ *   npm run page-shots -- --measure          only the layout rules on every page: no pictures, no comparing
  *
  * Screenshots go to .scratch/page-shots/current (with report.json and, for changed shots, a diff image);
  * the baseline is .scratch/page-shots/baseline. Both stay outside git. Needs Chrome, Edge or Chromium
@@ -26,6 +28,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { startFakeApi } from "./fake-api.mjs";
 import { DIFF_THRESHOLD, areaOf, flagsFor, summarize } from "./report.mjs";
 import { collectLayout, layoutBreaks } from "./layout.mjs";
+import { pageBoxBreaks } from "./boxes.mjs";
 
 const require = createRequire(import.meta.url);
 const CDP = require("chrome-remote-interface");
@@ -73,6 +76,7 @@ const { values: args } = parseArgs({
         threshold: { type: "string", default: String(DIFF_THRESHOLD) },
         widths: { type: "string" },
         "config-copies": { type: "string" },
+        measure: { type: "boolean", default: false },
     },
 });
 const widths = args.widths
@@ -267,6 +271,8 @@ async function main() {
     if (args.pages && args["update-baseline"]) throw new Error("--update-baseline needs a full run, without --pages.");
     if (args.widths && args["update-baseline"])
         throw new Error("--update-baseline needs a full run, without --widths.");
+    if (args.measure && args["update-baseline"])
+        throw new Error("--update-baseline needs pictures, without --measure.");
     const threshold = Number(args.threshold);
     const picked = args.pages ? new Set(args.pages.split(",").map((id) => id.trim())) : null;
     if (!(threshold >= 0 && threshold < 1)) throw new Error("--threshold is a share of pixels, like 0.001.");
@@ -321,14 +327,14 @@ async function main() {
             ({ loaderId: pageLoader } = await Page.navigate({ url }));
             await loaded;
         };
-        // Quiet: no request for 300ms (10s at most), then two frames.
-        const settle = async () => {
+        // Quiet: no request for `quiet` ms (10s at most), then two frames.
+        const settle = async (quiet = args.measure ? 100 : 300) => {
             const start = Date.now();
             let quietSince = Date.now();
             while (Date.now() - start < 10000) {
-                await delay(50);
+                await delay(Math.min(50, quiet));
                 if (inflight.size) quietSince = Date.now();
-                else if (Date.now() - quietSince >= 300) break;
+                else if (Date.now() - quietSince >= quiet) break;
             }
             await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
         };
@@ -394,12 +400,23 @@ async function main() {
                 const layout = layoutBreaks(quiet, shown);
                 await metrics(Math.min(MAX_HEIGHT, Math.max(height, await evaluate("__shots.height()"))));
                 await settle();
-                const { data } = await Page.captureScreenshot({ format: "png" });
+                if (!args.measure) {
+                    const { data } = await Page.captureScreenshot({ format: "png" });
+                    const file = join(args.out, `${name}.png`);
+                    await mkdir(dirname(file), { recursive: true });
+                    await writeFile(file, data, "base64");
+                }
+                // The boxes come after the picture: they need the longest numbers typed and the openers pressed.
+                const shot = { name, errors: [...errors], overflow, layout, diff: null };
+                shot.misses = Object.fromEntries(api.game.misses);
+                await pageBoxBreaks({
+                    evaluate,
+                    settle: () => settle(40),
+                    onOpen: (opened, breaks) =>
+                        layout.push(...breaks.map((b) => (opened ? `what "${opened}" opens: ${b}` : b))),
+                });
                 await metrics(height);
-                const file = join(args.out, `${name}.png`);
-                await mkdir(dirname(file), { recursive: true });
-                await writeFile(file, data, "base64");
-                shots.push({ name, errors, overflow, layout, diff: null, misses: Object.fromEntries(api.game.misses) });
+                shots.push(shot);
                 errors = [];
                 api.game.misses.clear();
                 process.stdout.write(".");
@@ -428,7 +445,7 @@ async function main() {
         process.stdout.write("\n");
 
         // Compare with the baseline in a blank page.
-        const baselineNames = await listPngs(args.baseline);
+        const baselineNames = args.measure ? [] : await listPngs(args.baseline);
         await open("about:blank");
         for (const shot of shots) {
             if (!baselineNames.includes(shot.name)) continue;
@@ -450,7 +467,7 @@ async function main() {
         api.server.close();
     }
 
-    const summary = summarize(shots, await listPngs(args.baseline), threshold);
+    const summary = summarize(shots, args.measure ? [] : await listPngs(args.baseline), threshold);
     const report = {
         threshold,
         shots: shots.map((shot) => ({ ...shot, flags: flagsFor(shot, threshold) })),

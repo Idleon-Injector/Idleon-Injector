@@ -322,8 +322,14 @@ export const NumberInput = ({
         ...restInputProps,
     });
 
+    const chars = () => Math.max(String(value.val ?? "").length, 1);
     return div(
-        { class: capped.wrapperClass, style: () => `--chars: ${Math.max(String(value.val ?? "").length, 1)}` },
+        {
+            class: capped.wrapperClass,
+            style: () => `--chars: ${chars()}`,
+            // A field as narrow as a tile gives a long number the room of − and + (.number-fits).
+            "data-long": () => String(chars() > 3),
+        },
         Step("Lower", onDecrement, restInputProps.disabled),
         inputEl,
         capped.node,

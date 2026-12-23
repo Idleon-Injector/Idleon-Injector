@@ -62,6 +62,7 @@ export function collectLayout(doc) {
                     head: is(row, "account-row--head"),
                     // On a wide window a list's rows run in two columns (PageFrame.js), each its own list down.
                     column: row.dataset?.cell ?? "",
+                    at: box(row),
                     // The row's name and its state word: its own text, which nothing may lie over.
                     words: [...row.children]
                         .filter((c) => shows(c) && (is(c, "account-row__info") || is(c, "account-row__badge")))
@@ -122,7 +123,12 @@ const overlap = (a, b) =>
 function listBreaks(list, state) {
     const at = list.where ? `${list.where}: ` : "";
     const breaks = [];
-    const rows = list.rows.filter((row) => !row.head);
+    // Tiles (chips) stand side by side: each of their columns is a list down too.
+    const tiles = (row) =>
+        list.rows.some((r) => r !== row && r.at && r.at.top === row.at.top && r.at.left !== row.at.left);
+    const rows = list.rows
+        .filter((row) => !row.head)
+        .map((row) => (!row.column && row.at && tiles(row) ? { ...row, column: `x${row.at.left}` } : row));
     // Down a list, the same thing sits in the same place: `pick` gives a row's box for it, `edge` the side that counts.
     const lineUp = (what, pick, edges, column) => {
         const having = rows

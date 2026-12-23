@@ -731,8 +731,10 @@
 .account-row__controls > .capped-value {
     order: 1;
 }
-/* A row the game holds locked (a talent not unlocked yet): its state word stands where the field would be. */
-.account-row__controls.account-row__controls--locked {
+/* A row without a number (a locked talent, a complete achievement): its state word stands where the field would be, and
+   just after a save its Undo. */
+.account-row__controls.account-row__controls--locked,
+.account-row__controls.account-row__controls--said > :not(.save-state) {
     display: none;
 }
 
@@ -845,6 +847,10 @@
     .account-tab-header__main > .account-tab-header__title {
         flex: 1 1 7rem;
         min-width: min-content;
+    }
+    /* The Automation link goes under a long title, clear of it. */
+    .account-tab-header__line {
+        row-gap: 8px;
     }
     .account-tab-header > .account-header__actions {
         order: 1;

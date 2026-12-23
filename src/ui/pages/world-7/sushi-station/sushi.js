@@ -376,7 +376,7 @@ function SushiStation() {
             },
         ];
         return div(
-            { class: "sushi-card sushi-card--sushi" },
+            { class: "sushi-card sushi-card--sushi number-fits" },
             Card({
                 picture: ItemPicture(String(index), { box: 48, size: 42, most: 50 }, "sushi"),
                 name: entry.name,
@@ -825,7 +825,7 @@ function SushiStation() {
         { class: "sushi-side" },
         list.querySelector(".tabbed-list__tabs"),
         bucks,
-        div({ class: "sushi-shakers" }, salt, pepper, saffron),
+        div({ class: "sushi-shakers number-fits" }, salt, pepper, saffron),
         fuel
     );
     const main = editor.closesOnEscape(div({ class: "sushi-main" }, ...list.childNodes));
