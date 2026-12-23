@@ -96,7 +96,7 @@ const lacks = (kind, name) => {
     return art.get(`${kind}:${name}`) === null;
 };
 
-/** Whole up to a hundred thousand (1024), then short (1.05M), as an overgrowth doubles. */
+/** Whole up to a hundred thousand (1024), then short (1.05M): an overgrowth doubles, and a tile holds five digits. */
 const timesText = (raw) => {
     const n = toNum(parseNumber(String(raw)), 1);
     return n < 1e5 ? String(n) : formatNumber(n);
@@ -444,7 +444,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
                     lacks("rank-star", starName(ranks[p].val))
                         ? span()
                         : Picture("plot__star", "rank-star", starName(ranks[p].val)),
-                () => String(ranks[p].val)
+                () => timesText(ranks[p].val)
             )
         );
         registerSetAllLine(node, {
@@ -474,7 +474,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
                 { class: "land-up__words", hidden: () => !lacks("land-rank", String(n)) },
                 () => upgrade()?.name ?? ""
             ),
-            span({ class: "land-up__level" }, () => String(levels[n].val))
+            span({ class: "land-up__level" }, () => timesText(levels[n].val))
         );
         registerSetAllLine(node, {
             row: node,
