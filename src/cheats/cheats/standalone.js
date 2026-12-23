@@ -16,6 +16,7 @@ import { dropAmount, dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
 import { bundleSlots, freeInventorySlots, outfitBundles, unbuyBundle } from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
+import { ownEventShop } from "../helpers/eventShop.js";
 import { redeemGiftCode } from "../helpers/dailyGifts.js";
 
 // The OG-drop function that we all love
@@ -293,17 +294,8 @@ defineCheat({
         { name: "revive", category: "Costs & limits", message: "unlimited revives" },
         {
             name: "eventshop",
-            message: "unlocks all eventshop items",
-            fn: () => {
-                // the array is name, cost, name
-                const length = cList.NinjaInfo[39].length / 2;
-                let eventshopstring = "";
-                for (let num = 0; num < length; num++) {
-                    eventshopstring += gga.Number2Letter[num];
-                }
-                gga.OptionsListAccount[311] = eventshopstring;
-                return `Unlocked ${length} event shop items!`;
-            },
+            message: "unlocks all eventshop items, with what they give once",
+            fn: () => ownEventShop(),
         },
         {
             name: "achievements",

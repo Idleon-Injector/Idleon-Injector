@@ -255,7 +255,8 @@ export function writePath(path, value) {
  * are not rolled back if a later entry fails. Each written entry carries `value`, read back
  * in this same call (see writePath); callers verify against it before treating the batch as committed.
  * One exception: an entry without `expect` is written only when every `expect` in the batch holds (#158), and an
- * entry with `together` only when every `together` entry's `expect` holds.
+ * entry with `together` only when every `together` entry's `expect` holds. When one of those can't be written, or the
+ * game keeps another value, the others are put back in this same call: they stand or fall as one.
  *
  * @param {Array<{ path: string, value: any, expect?: any, together?: boolean }>} writes
  * @returns {{ ok: boolean, results: Array<{ path: string, ok: boolean, value?: any, error?: string }> } | { error: string }}
@@ -289,6 +290,7 @@ export function writePaths(writes = []) {
     const guardsHold = writes.every((entry) => !hasExpect(entry) || guardHolds(entry));
     const togetherHold = writes.every((entry) => !entry?.together || !hasExpect(entry) || guardHolds(entry));
 
+    const undo = []; // puts a `together` entry's old value back, by its place in the batch
     const results = writes.map((entry, index) => {
         const path = entry?.path;
         if (!path || typeof path !== "string") {
@@ -312,6 +314,8 @@ export function writePaths(writes = []) {
                     return { path, ok: false, error: "changed since" };
                 }
             }
+            const before = target[prop];
+            if (entry.together) undo[index] = () => (target[prop] = before);
             target[prop] = entry.value;
             const { value } = readPath(path);
             // Keep a non-serializable value from failing the entire CDP response.
@@ -321,6 +325,28 @@ export function writePaths(writes = []) {
             return { path, ok: false, error: error?.message ?? String(error) };
         }
     });
+
+    // ponytail: a kept value is told apart for plain values only; an object reads back as a copy, checked by the caller.
+    const failure = (entry, result) =>
+        !result.ok
+            ? result.error
+            : typeof entry.value !== "object" && !holds(result.value, entry.value)
+              ? "Write mismatch"
+              : null;
+    const at = writes.findIndex((entry, index) => entry?.together && failure(entry, results[index]));
+    if (at >= 0) {
+        const error = failure(writes[at], results[at]);
+        // Last first, so a value written twice ends as it was.
+        for (let index = undo.length - 1; index >= 0; index--) {
+            if (!undo[index]) continue;
+            try {
+                undo[index]();
+            } catch {
+                // The one that failed may refuse its old value too: it still has it.
+            }
+            results[index] = { path: writes[index].path, ok: false, error };
+        }
+    }
 
     return {
         ok: results.every((result) => result.ok),

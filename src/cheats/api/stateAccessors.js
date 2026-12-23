@@ -16,6 +16,7 @@ import { getPetTokens } from "../helpers/petTokens.js";
 import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
+import { eventShopGifts, planEventShop } from "../helpers/eventShop.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
 import { mapPlaces } from "../helpers/mapPlaces.js";
 import { addableItems, storageSlots, storageStatus } from "../helpers/storageSlots.js";
@@ -199,6 +200,16 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "votebonus" && name === "status") {
         try {
             return { value: voteBonusStatus() };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // The Event Shop items that give something once, and the writes that own the items at args[0] with it, for
+    // Account > Event Shop.
+    if (namespace === "eventShop" && (name === "gifts" || name === "plan")) {
+        try {
+            return { value: name === "gifts" ? eventShopGifts() : planEventShop(args[0]) };
         } catch (error) {
             return { error: error.message };
         }
