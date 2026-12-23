@@ -250,3 +250,69 @@ test("unbuy: a failure while it works the new sizes out leaves the pack bought",
         restore();
     }
 });
+
+// A pack switched off and on again hands nothing out twice. unbuyBundle leaves a 0 where one never received has no mark
+// (seen in the test account's save, 2026-12-23: 32 packs, "bon_y": 0, and none of the others in it).
+test("buy: a pack un-bought before comes back without its items, one never received is bought", async () => {
+    await importRepo("src/cheats/cheats/standalone.js");
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const restore = account({ packs: { bun_b: 1 }, me: full(0, 60) });
+    const sent = [];
+    game.firebase.addToMessageQueue = (...message) => sent.push(message);
+    const pack = (code) => getBundleCatalog().find((bundle) => bundle.code === code);
+    try {
+        assert.deepEqual([pack("bun_b").returns, pack("bun_a").returns, pack("bun_b").slots], [false, false, 3]);
+        unbuyBundle("bun_b");
+        assert.deepEqual([pack("bun_b").owned, pack("bun_b").returns, pack("bun_b").slots], [0, true, 0]);
+        assert.deepEqual(
+            runCheat("buy bun_b", {}),
+            { ok: true, message: "bun_b is back. Its items were given before." },
+            "though the inventory is full"
+        );
+        assert.equal(gga.BundlesReceived.h.bun_b, 1);
+        assert.deepEqual(sent, [], "the game isn't asked for its items again");
+        assert.equal(runCheat("buy bun_a", {}).ok, true);
+        assert.deepEqual(sent, [["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bun_a"]]);
+    } finally {
+        delete game.firebase.addToMessageQueue;
+        restore();
+    }
+});
+
+test("unbuy: a pack paid for stays, as the game would hand its items out again at the next start", () => {
+    const restore = account({ packs: { bun_a: 1, bun_b: 1 } });
+    fixture.server = { bun_a: 1 };
+    try {
+        assert.deepEqual(
+            getBundleCatalog()
+                .filter(({ paid }) => paid)
+                .map(({ code }) => code),
+            ["bun_a"]
+        );
+        assert.throws(() => unbuyBundle("bun_a"), {
+            message: "Paid for. The game would hand its items out again.",
+        });
+        assert.equal(gga.BundlesReceived.h.bun_a, 1);
+        unbuyBundle("bun_b");
+        assert.equal(gga.BundlesReceived.h.bun_b, 0);
+    } finally {
+        delete fixture.server;
+        restore();
+    }
+});
+
+test("catalog: a pack lists the items the game gives with it, and none where it gives only bonuses", () => {
+    const items = (code) =>
+        getBundleCatalog()
+            .find((bundle) => bundle.code === code)
+            .items.map(({ item, amount }) => [item, amount]);
+    assert.deepEqual(items("bun_h"), [
+        ["EquipmentHats69", 3],
+        ["Quest64", 250],
+    ]);
+    assert.deepEqual(items("bun_i"), []);
+    assert.deepEqual(items("bon_x"), [
+        ["EquipmentCape14", 1],
+        ["EquipmentGown5", 1],
+    ]);
+});
