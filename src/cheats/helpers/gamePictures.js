@@ -16,7 +16,8 @@ import { getMonsterStill } from "./petPictures.js";
 // by the number the game draws it with (game 146, checked 2026-12-22): vault upgrade n (UpgVault[n]), event shop item n
 // (NinjaInfo[39][2 * n]), Ballot bonus n (NinjaInfo[38][3 * n]) and Meritocracy bonus n (NinjaInfo[41][3 * n]); task: a
 // merit shop upgrade by its own file (TaskShopDesc[world][n][10], "Sa1") or an achievement ("AchA1": World 1's first, 70 a
-// world); class: a class by its number, a skill by its level's (Lv0[n] is 41 + n); bubba: "Gift0", "Dice20", "Smokedmeat4";
+// world); class: a class by its number, a skill by its level's (Lv0[n] is 41 + n); bubba: "Gift0", "Dice20", "Smokedmeat4",
+// "HappyIcon2" (his happiness by its rank, 0 to 4);
 // poppy: "FishS0" (shiny fish, OptionsListAccount[281 + n]) and "Reset0" (the spiral upgrades, [291 + n]); grimoire,
 // tesseract and armory upgrade n; compass: the number CompassIconz gives upgrade n, plus 106, else n; and what those
 // classes collect, as it drops ("0_x1"): bone n, dust n, tachyon n. World 3's and 6's, found the same way:
@@ -127,10 +128,11 @@ const PARTS = {
 // The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
 const FIRST_TILED_UPGRADE = 17;
 // Files with words on them: how much of each is the picture (a villager, left of its name; an unlock's icon, above
-// its page's name).
+// its page's name; Bubba's happy face, under its rank's name).
 const WORDLESS = [
     { start: "HoleUIvillager", width: 56 },
     { start: "MenaIconO", height: 46 },
+    { start: "BubbaHappyIcon", top: 12 },
 ];
 // The Death Note's skulls are letters of one of the game's fonts (Objects5): its Death Note writes "0" for the Normal
 // skull up to "7" for the Eclipse one, in font 474 (checked 2026-12-21).
@@ -159,13 +161,16 @@ const CLICKER_UPGRADES = {
 };
 // What the clickers make, as their screens show it beside the number: letters too ([font, letter]), or a square of a
 // bigger file: the shiny feathers' on a ground of one colour (clearShade), the shiny fish on the end of its bar, whose
-// first px of each row from the 8th on are the bar's (checked in the code and files of game 146).
+// first px of each row from the 8th on are the bar's (checked in the code and files of game 146). Bubba's screen has a sign
+// for his Meat Slices only: his pats get the game's pointing hand.
 const CLICKER_SIGNS = {
     Feathers: [336, "\u00ed"],
     FeathersMade: [652, "\u00f9"],
     Bluefin: [336, "\u00c7"],
     BluefinCaught: [652, "\u00c4"],
     Tartar: [336, "\u00fa"],
+    MeatSlices: [336, "\u8482"],
+    Pats: [726, "&"],
 };
 const CLICKER_SQUARES = { ShinyFeathers: ["OwlBG", 463, 429, 20], ShinyBar: ["RooBars2", 58, 0, 21] };
 const SHINY_FEATHERS_GROUND = [51, 33, 28];
@@ -296,7 +301,13 @@ const kindPicture = (kind, name) => {
     const cut = image && WORDLESS.find(({ start }) => file.startsWith(start));
     if (!cut) return image;
     const [width, height] = [image.width, image.height];
-    return { ...image, width: Math.min(width, cut.width ?? width), height: Math.min(height, cut.height ?? height) };
+    const y = cut.top ?? 0;
+    return {
+        ...image,
+        y,
+        width: Math.min(width, cut.width ?? width),
+        height: Math.min(height, cut.height ?? height) - y,
+    };
 };
 
 /**

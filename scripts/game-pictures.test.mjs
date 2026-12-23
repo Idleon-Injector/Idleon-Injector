@@ -78,6 +78,7 @@ const files = {
     "assets/data/CaveRock_0.png": picture("Rock_0", 28, 14),
     "assets/data/MenaIconO0.png": picture("Unlock0", 44, 55),
     "assets/data/MenaIconP0.png": picture("Boost0", 42, 55),
+    "assets/data/BubbaHappyIcon2.png": picture("Happy2", 88, 58),
     "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
     "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
     "assets/data/6bg.png": picture("World1", 1200, 674),
@@ -474,6 +475,13 @@ test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object a
     }
 });
 
+test("Bubba's happy face comes without the word above it", () => {
+    assert.deepEqual(getGamePictures("bubba", ["HappyIcon2"]), {
+        png: "data:image/png;88x46;Happy2[0,12]@0,0",
+        pictures: [{ x: 0, width: 88, height: 46 }],
+    });
+});
+
 test("a villager comes without its name, and a Menagerie unlock without its page's", () => {
     assert.deepEqual(getGamePictures("hole", ["UIvillager0"]).pictures, [{ x: 0, width: 56, height: 64 }]);
     assert.deepEqual(getGamePictures("menagerie", ["IconO0"]).pictures, [{ x: 0, width: 44, height: 46 }]);
@@ -511,7 +519,8 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
     for (const [id, letters] of [
         [652, [0xe7, 0xea, 0x3061, 0x60]],
         [739, [0x5f, 0x74]],
-        [336, [0xed]],
+        [336, [0xed, 0x8482]],
+        [726, [0x26]],
     ])
         fonts[id] = {
             font: {
@@ -548,6 +557,12 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
         assert.equal(getGamePictures("clicker", ["TarPit7", "Feathers"]).pictures.length, 2);
         assert.equal(getGamePictures("clicker", ["ShinyFeathers"]), null, "a file the game hasn't loaded");
 
+        // Bubba's meat and the hand that pats him.
+        assert.equal(
+            getGamePictures("clicker", ["MeatSlices", "Pats"]).png,
+            "data:image/png;48x2;font336[10,0]@0,0 font726@24,0"
+        );
+
         // The red line down the end of Bubba's 21st stays out.
         fonts[739].font._tileset.__data[1].width = 58;
         assert.equal(getGamePictures("clicker", ["Bubba20"]).pictures[0].width, 57);
@@ -569,7 +584,7 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
         tiled = null;
         delete files["assets/data/RooBars2.png"];
         delete files["assets/data/OwlBG.png"];
-        for (const id of [652, 739, 336]) delete fonts[id];
+        for (const id of [652, 739, 336, 726]) delete fonts[id];
     }
 });
 

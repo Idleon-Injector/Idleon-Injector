@@ -553,8 +553,8 @@ const CHEST_PAGE = 24;
  * items wait there (see takeSlots). `locked`: the slots the player locked in the game. `limits`: the most one slot
  * holds, by item type (null: the game's own number is broken). `paths`: where the game keeps the slots' items, amounts
  * and locks. `owner` is whose inventory this is: the one asked for, or the one in play when it's gone. `undo`: what
- * undoRemove can put back here ([{ id, slot, item, amount }], the newest last), so a page whose answer got lost knows
- * what was done.
+ * undoRemove can put back here ([{ id, slot, item, amount, put }], the newest last; `put` is what changeSlotItem put in
+ * its place), so a page whose answer got lost knows what was done.
  *
  * @param {"bags" | "chests"} kind
  * @param {string} [asked]
@@ -596,7 +596,13 @@ export function storageSlots(kind, asked) {
                   },
         undo: waiting()
             .filter((was) => was.kind === kind && (kind === "chests" || was.owner === owner))
-            .map(({ id, slot, item, amount }) => ({ id, slot, item, amount: Number(amount) || 0 })),
+            .map(({ id, slot, item, amount, put }) => ({
+                id,
+                slot,
+                item,
+                amount: Number(amount) || 0,
+                ...(put && { put: put.item }), // changed to this one
+            })),
     };
 }
 
@@ -610,6 +616,13 @@ function openHolder(kind, slot, character) {
         throw new Error(`That slot isn't open in ${at.where}.`);
     if (isLocked(at, slot)) throw new Error("Locked in the game. Unlock it there first.");
     return at;
+}
+
+/** The item to put in one slot, or an Error for one or an amount it can't hold. */
+function fits(at, kind, item, amount) {
+    const found = addable(kind, item, amount, at.owner);
+    if (amount > found.limit) throw new Error(`A slot holds ${found.limit.toLocaleString("en-US")} at most.`);
+    return found;
 }
 
 /**
@@ -637,8 +650,30 @@ export function removeSlotItem(kind, slot, seen, character) {
 }
 
 /**
+ * Put another item in the place of the one in a slot, in one step of the game, so nothing lands in between. undoRemove
+ * puts the old one back, and takes the new one out again while it is still there as it was put.
+ *
+ * @param {"bags" | "chests"} kind
+ * @param {number} slot - from 0
+ * @param {string} seen - the item the player saw there, as removeSlotItem's
+ * @param {string} item - the new one's ID, `StoneW1`
+ * @param {number} amount - a whole number, 1 or more
+ * @param {string} [character] - whose inventory: the one in play when not given
+ * @returns {{ from: string, name: string, where: string }}
+ */
+export function changeSlotItem(kind, slot, seen, item, amount, character) {
+    const at = openHolder(kind, slot, character);
+    const { id, name } = fits(at, kind, item, amount);
+    const { name: from } = removeSlotItem(kind, slot, seen, character);
+    setSlot(at, slot, id, amount, newStats(id));
+    removed[removed.length - 1].put = { item: id, amount };
+    return { from, name, where: at.where };
+}
+
+/**
  * Put back what removeSlotItem took out, exactly as it was: in its own slot, or in the first empty one when something
- * else is there by now (loot takes the first empty slot). Each only once.
+ * else is there by now (loot takes the first empty slot). What changeSlotItem put in its place goes, unless the game or
+ * the player changed it since. Each only once.
  *
  * @param {number} [id] - which one (storageSlots' `undo`): the one taken out last when not given
  * @returns {{ name: string, where: string, slot: number }}
@@ -648,8 +683,11 @@ export function undoRemove(id = waiting().pop()?.id) {
     if (!was) throw new Error("Nothing to put back.");
     const { kind, owner, item, amount, stats } = was;
     const at = holder(kind, owner);
+    const isPut = (slot) =>
+        slot === was.slot && at.order[slot] === was.put?.item && Number(at.quantity[slot]) === was.put.amount;
     const free = [was.slot, ...at.order.keys()].find(
-        (slot) => slot < at.size && slot < at.order.length && !isItem(at.order[slot]) && !isLocked(at, slot)
+        (slot) =>
+            slot < at.size && slot < at.order.length && (!isItem(at.order[slot]) || isPut(slot)) && !isLocked(at, slot)
     );
     if (free === undefined) throw new Error(`No room in ${at.where}. Empty a slot, then try again.`);
     setSlot(at, free, item, amount, stats);
@@ -669,9 +707,8 @@ export function undoRemove(id = waiting().pop()?.id) {
  */
 export function fillSlot(kind, slot, item, amount, character) {
     const at = openHolder(kind, slot, character);
-    const { id, name, limit } = addable(kind, item, amount, at.owner);
+    const { id, name } = fits(at, kind, item, amount);
     if (isItem(at.order[slot])) throw new Error("That slot isn't empty any more.");
-    if (amount > limit) throw new Error(`A slot holds ${limit.toLocaleString("en-US")} at most.`);
     setSlot(at, slot, id, amount, newStats(id));
     return { name, where: at.where };
 }
