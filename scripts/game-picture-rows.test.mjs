@@ -57,7 +57,8 @@ const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => 
     const strips = new Map();
     game.page.getGamePictures = (kind, names) => {
         if (kind === "page" || kind === "town") return null; // the pages' own pictures, beside their titles
-        asked.push([kind, ...names]);
+        // The menu asks for its own whenever it has a moment, in the middle of any test.
+        if (!names.every((name) => MENU.has(name))) asked.push([kind, ...names]);
         if (!pictures) return null;
         const png = `data:image/png;base64,${Buffer.from(`${kind}:${names.join(",")}`).toString("base64")}`;
         strips.set(
@@ -847,11 +848,9 @@ for (const [file, tabs] of WORLDS) {
         const asked = askGame({});
         const root = (await importRepo(page)).default.component();
         await until(() => allRowsOf(root).length > 0, "the rows");
-        // The menu asks for a mob, items and a card of its own now and then.
+        // The menu asks for a mob of its own now and then.
         const names = () =>
-            asked.flatMap(([kind, ...batch]) =>
-                kind === "mob" ? [] : batch.filter((name) => !MENU.has(name)).map((name) => `${kind}:${name}`)
-            );
+            asked.flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)));
         for (const [i, [tab, wanted, name, picture]] of tabs.entries()) {
             if (i) {
                 asked.length = 0;
