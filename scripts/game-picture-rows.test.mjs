@@ -130,7 +130,6 @@ const TABS = [
     [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
-    ["src/ui/pages/account/event-shop/event-shop.js", undefined, "event-shop"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
     ["src/ui/pages/account/player/1-levels.js", undefined, "class"],
@@ -1031,6 +1030,7 @@ test("Lore: a boss that didn't come shows after Refresh", async () => {
 for (const [file, kind, page] of [
     ["src/ui/pages/account/upgrade-vault/upgrade-vault.js", "vault", "vault-page"],
     ["src/ui/pages/account/task-board/tasks.js", "task", "task-board"],
+    ["src/ui/pages/account/event-shop/event-shop.js", "event-shop", "eventshop-page"],
 ])
     test(`${page}: a picture is asked near the screen, once; without any, no room is kept`, async () => {
         const load = async () => {

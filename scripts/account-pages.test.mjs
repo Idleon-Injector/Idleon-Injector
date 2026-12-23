@@ -1115,9 +1115,12 @@ test("bundles: a buy is refused without the free inventory slots the game needs"
 test("bundles: the starter packs are their own tab, with their own count and no Buy all", async () => {
     const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
     const root = await openPage(BUNDLES);
-    const cards = () => byClass(root, "bundle-card");
+    // The gem shop's packs are cards too, in a list of their own.
+    const starters = () =>
+        byClass(root, "bundle-cards").find((node) => !classes(node).includes("bundle-cards--banners")) ?? root;
+    const cards = () => byClass(starters(), "bundle-card");
     await until(() => cards().length === 3, "the three starter pack cards");
-    assert.deepEqual(cards().map(ownedFlag).sort(), STARTER_PACKS, "only the starter packs are cards");
+    assert.deepEqual(cards().map(ownedFlag).sort(), STARTER_PACKS, "only the starter packs are in their tab");
     const tabs = byClass(root, "tabbed-list__tab").map((node) => text(node).trim());
     assert.deepEqual(tabs, ["Gem shop packs", "Starter packs"]);
     assert.match(trayLine(root), /^All \d+ gem shop packs · \d+ owned$/, "the gem shop tab counts its own packs");

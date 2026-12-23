@@ -566,3 +566,23 @@ export async function loadUi(router) {
     const store = (await importRepo("src/ui/state/store.js")).default;
     return { store, requests };
 }
+
+/**
+ * A page that shows what is pressed on the right (PressPage): presses its first `count` dim pictures (what isn't owned),
+ * one after the other, and hands back what each shows there. All of them stay on the page.
+ */
+export const pressDim = async (root, count) => {
+    const all = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(all)] : []);
+    const byClass = (name) => all(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
+    const dim = () => byClass("press-tile").filter((tile) => String(tile.attributes.class).includes("is-bare"));
+    await until(() => dim().length >= count, `${count} dim pictures`);
+    const rows = [];
+    for (const tile of dim().slice(0, count)) {
+        const before = byClass("press-values");
+        await tile.listeners.click({ currentTarget: tile, preventDefault() {} });
+        const added = () => byClass("press-values").find((row) => !before.includes(row));
+        await until(added, "the pressed one on the right");
+        rows.push(added());
+    }
+    return rows;
+};
