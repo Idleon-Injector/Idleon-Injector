@@ -5,7 +5,7 @@
     color: var(--c-text-muted);
 }
 
-/* On a starter card it takes its own line under the name and switch. */
+/* It takes its own line under the name and switch. */
 .bundle-card .bundle-row__waiting {
     flex-basis: 100%;
     order: 1;
@@ -27,16 +27,10 @@
     height: auto;
 }
 
-/* Under its picture, the name steps down to the muted line. */
-.viewport .bundle-picture:not([hidden]) + .account-row__name {
-    font-size: 0.8125rem;
-    color: var(--c-text-muted);
-}
-
 /*
- * Starter packs: the offers menu's cards side by side, as the game shows them, each with its name and switch
- * under it. Up to the game's own size (268 px); one centred column on a
- * phone.
+ * The packs side by side, each a card with its name and switch right under its picture: the starter packs as the
+ * offers menu shows them, up to the game's own size (268 px), one centred column on a phone; the gem shop's packs with
+ * their banners.
  */
 .viewport .bundle-cards {
     display: grid;
@@ -61,6 +55,16 @@
     border-radius: var(--radius-group);
 }
 
+.viewport .bundle-cards--banners {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 6px 12px;
+}
+.viewport .tabbed-list__body .bundle-cards--banners > .account-row.bundle-card {
+    justify-self: start;
+    max-width: calc(355.5px + 20px); /* a banner's width, with the hover ground round it */
+    gap: 6px 8px;
+}
+
 /*
  * The card's own pieces take the tile's places: the picture across the top, the name and the switch under it. Why a
  * flip failed widens the switch's side, which then drops to its own line rather than squeezing the name.
@@ -78,9 +82,20 @@
     border-radius: 6px;
 }
 
+.bundle-cards--banners .bundle-picture {
+    flex-basis: auto;
+    width: var(--bundle-picture-w, 355.5px);
+    max-width: 100%;
+    margin-inline: 0;
+    border-radius: 0;
+}
+
 .viewport .bundle-card .account-row__name {
-    flex: 1 0 auto;
+    flex: 1 1 0;
     padding-left: 2px;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    color: var(--c-text-main);
 }
 
 .viewport .bundle-card .account-row__controls {
@@ -101,6 +116,9 @@
 /* On a card the switch needn't line up with others, so its word keeps no room while empty. */
 .viewport .bundle-card .account-row__controls .state-switch__words {
     min-width: 0;
+}
+.bundle-card .state-switch.is-on:not(.is-failed) .state-switch__words {
+    display: none;
 }
 
 .viewport .bundle-card .state-switch.is-failed .state-switch__words {

@@ -3,7 +3,7 @@
 // test: two edits, the second queued behind the first, then a reload asked for while the first still writes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressDim, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -176,9 +176,9 @@ test("Event Shop: a reload asked for while two switches save waits for both, the
     t.after(() => (ola[311] = before));
     const root = await openPage(
         "src/ui/pages/account/event-shop/event-shop.js",
-        (r) => byClass(r, "state-switch").length > 2
+        (r) => byClass(r, "press-tile").length > 2
     );
-    const [first, second, third] = switchRows(root, "");
+    const [first, second, third] = await pressDim(root, 3);
     // The third item off, by its letter (the list is in the game's order).
     const letters = gga.Number2Letter;
     const thirdLetter = letters.filter((letter) => !String(before).includes(letter))[2];

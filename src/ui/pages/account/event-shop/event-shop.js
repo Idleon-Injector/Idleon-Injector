@@ -2,8 +2,9 @@
  * Account - Event Shop
  *
  * Which Event Shop items the account owns: OptionsListAccount[311] holds one letter per owned item (Number2Letter),
- * edited without spending event points. One list in the game's order, the bonus first, each with an Owned switch. Own
- * all and Remove all sit in the tray and act on the items the top bar's search shows; Remove all asks in the tray.
+ * edited without spending event points. The shop as its own pictures in the game's order, an owned one clear, the others
+ * dim. A pressed item shows on the right (PressPage): what it does, its price and its Owned switch. With none pressed the
+ * same place has Own all and Remove all, for every item or the ones the top bar's search shows; Remove all asks first.
  *
  * Three items' real buy also gives something once (cardifiers, Shells, Omega Balls). The game side plans what owning an
  * item writes (src/cheats/helpers/eventShop.js, as `unlock eventshop` does), and the page saves that as one: the item
@@ -14,18 +15,26 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
+import { art, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
+import {
+    pictureAt,
+    PressAll,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { ToolsTray } from "../../../components/views/account/tabShared.js";
 import {
     cleanName,
-    createStaticRowReconciler,
     oneAtATime,
     unwrapH,
     useWriteStatus,
@@ -33,9 +42,14 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+const { div, img, p, span } = van.tags;
 const OWNERSHIP_PATH = "OptionsListAccount[311]";
-// What an item does beyond its line, in short: said under its name.
+// An item's picture in the game, and how big it is drawn: in the grid and on the right.
+const SIZE = 40;
+const TILE = 2;
+const bigScale = (big) => Math.max(2, big - 1);
+const stackScale = (big) => Math.max(1.5, big - 3);
+// What an item does beyond its line, in short: said under its switch.
 const ROW_NOTES = {
     7: "Royal Vote Button adds another 13%, for 30% in all.",
     10: "Reenter town to see the 12 new storage slots.",
@@ -95,61 +109,96 @@ const EventShopTab = () => {
     const busy = van.state(false);
     const ready = van.state(false);
     const bulk = useWriteStatus();
-    const rows = new Map();
-    const listNode = div();
-    const pictures = rowPictures({ kind: "event-shop" });
-    const reconcileRows = createStaticRowReconciler(listNode);
+    const rows = new Map(); // index -> { entry, owned, failed: the switch's last failed save }
+    const catalog = van.state([]);
+    // Whether the game hands its pictures over; without them (no game yet) names stand alone.
+    const pictures = van.state(false);
+    const press = usePress({ want: (names) => loadArt("event-shop", names) });
+    const picture = (index, scale) => pictureAt(`event-shop:${index}`, SIZE * scale, SIZE * scale);
+    const grid = PressGrid();
 
-    const applySnapshot = ({ catalog, ownership }) => {
-        // An item the game's catalog no longer lists leaves the tray's count too.
-        for (const index of rows.keys()) if (!catalog.some((entry) => entry.index === index)) rows.delete(index);
-        for (const entry of catalog) {
-            if (!rows.has(entry.index)) rows.set(entry.index, { entry: van.state(entry), owned: van.state(false) });
+    const itemTile = ({ index, name, effect }) => {
+        const { owned, failed } = rows.get(index);
+        return PressTile({
+            press,
+            id: String(index),
+            name,
+            // Owned is clear and not owned dim, which only a screen reader needs in words, or a page without pictures.
+            note: () => span({ class: "eventshop-owned" }, owned.val ? "Owned" : "Not owned"),
+            picture: String(index),
+            art: () => picture(index, TILE),
+            search: effect,
+            failed: () => (failed.val && !failed.val.gone && failed.val.on === owned.val ? "Not saved" : ""),
+            bare: () => !owned.val,
+        });
+    };
+
+    const itemDetail = (index) => {
+        const { entry, owned, failed } = rows.get(index);
+        const { name, cost, gives } = entry.val;
+        // Off again after it gave its thing: said before the flip, as on again gives no more.
+        const note = () =>
+            gives ? (entry.val.given && !owned.val ? `Already gave its ${gives}.` : "") : (ROW_NOTES[index] ?? "");
+        return AccountRow({
+            rowClass: "press-values eventshop-item",
+            info: PressHead({
+                art: img({ alt: "", src: () => picture(index, bigScale(press.sizes.val.big)) }),
+                name,
+                lines: [() => entry.val.effect, `${cost.toLocaleString("en-US")} point${cost === 1 ? "" : "s"}`],
+            }),
+            controls: [
+                span({ class: "press-values__label", "aria-hidden": "true" }, "Owned"),
+                StateSwitch({
+                    checked: () => owned.val,
+                    words: ["Owned", ""],
+                    name,
+                    disabled: () => !ready.val,
+                    ownStatus: true,
+                    failed,
+                    onFlip: (on) => setOwnership(on, [index]),
+                }),
+                p({ class: "eventshop-note", hidden: () => !note() }, note),
+            ],
+        });
+    };
+
+    let signature = "";
+    const applySnapshot = ({ catalog: entries, ownership }) => {
+        // An item the game's catalog no longer lists leaves the count too.
+        for (const index of rows.keys()) if (!entries.some((entry) => entry.index === index)) rows.delete(index);
+        for (const entry of entries) {
+            if (!rows.has(entry.index))
+                rows.set(entry.index, { entry: van.state(entry), owned: van.state(false), failed: van.state(null) });
             const row = rows.get(entry.index);
             row.entry.val = entry;
             row.owned.val = ownership.includes(entry.code);
         }
-        reconcileRows(catalog.map((entry) => entry.index).join(","), () =>
-            catalog.map(({ index, gives }) => {
-                const row = rows.get(index);
-                row.node = AccountRow({
-                    rowClass: () => `eventshop-row ${pictures.rowClass()}`,
-                    info: [
-                        pictures.of(String(index)),
-                        RowTitles({
-                            bonus: () => row.entry.val.effect,
-                            name: () => `${row.entry.val.name} · ${row.entry.val.cost.toLocaleString("en-US")} points`,
-                            // Off again after it gave its thing: said before the flip, as on again gives no more.
-                            note: gives
-                                ? () => (row.entry.val.given && !row.owned.val ? `Already gave its ${gives}.` : "")
-                                : ROW_NOTES[index],
-                        }),
-                    ],
-                    controls: StateSwitch({
-                        checked: () => row.owned.val,
-                        // The word shows only when on: "Not owned" would repeat down the list.
-                        words: ["Owned", ""],
-                        name: () => row.entry.val.name,
-                        disabled: () => !ready.val,
-                        ownStatus: true,
-                        onFlip: (owned) => setOwnership(owned, [index]),
-                    }),
-                });
-                return row.node;
-            })
-        );
+        const now = JSON.stringify(entries.map(({ index, name, effect, cost }) => [index, name, effect, cost]));
+        if (now !== signature) {
+            signature = now;
+            side.forget();
+            if (!rows.has(Number(press.open.val))) press.close();
+            grid.replaceChildren(...entries.map((entry) => (rows.get(entry.index).node = itemTile(entry))));
+            catalog.val = entries;
+        }
         ready.val = true;
     };
 
-    const load = async () => {
+    // Refresh takes back why a save failed. A refused Undo reads the page again too, and its reason stays.
+    const load = async ({ fresh = false } = {}) => {
         if (busy.val) return;
         busy.val = true;
         ready.val = false;
         try {
             await runLoad(async () => {
                 const snapshot = await readSnapshot();
-                await pictures.load(snapshot.catalog.map(({ index }) => String(index)));
+                // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.
+                const first = snapshot.catalog.slice(0, 40).map(({ index }) => String(index));
+                await loadArt("event-shop", first);
+                pictures.val = first.some((index) => art.get(`event-shop:${index}`));
+                void press.again();
                 applySnapshot(snapshot);
+                if (fresh) for (const row of rows.values()) row.failed.val = null;
             });
         } finally {
             busy.val = false;
@@ -218,73 +267,115 @@ const EventShopTab = () => {
         );
 
     // The items the tools act on: every one, or the ones the top bar's search shows.
-    // `ready` follows each read, so the tray counts again once the rows are made.
-    const shown = () => (ready.val, [...rows.values()]).filter((row) => row.node && shownBySearch(row.node));
+    // `catalog` follows each read that changed the shop, so the tools count again once the tiles are made.
+    const shown = () => (catalog.val, [...rows.values()]).filter((row) => row.node && shownBySearch(row.node));
     const changing = (owned) => shown().filter((row) => row.owned.val !== owned);
     const itemWord = (n) => `item${n === 1 ? "" : "s"}`;
+
+    // ---- Nothing pressed: every item, or the ones the top bar's search shows. ----
+    const firstArt = (i) => {
+        const row = shown()[i];
+        return row ? picture(row.entry.val.index, stackScale(press.sizes.val.big)) : NOTHING;
+    };
+    const counted = () => {
+        const n = shown().length;
+        return isSearching() ? `${n} matching ${itemWord(n)}` : `All ${n} ${itemWord(n)}`;
+    };
+    const tray = ToolsTray({
+        activeId: van.state(""),
+        toolsLabel: counted,
+        // Owning only adds, so it runs on one press; Remove all takes items away, so it asks first.
+        tools: (_, ask) => [
+            ActionButton({
+                label: "Own all",
+                status: bulk.status,
+                disabled: () => !ready.val || !changing(true).length,
+                onClick: (e) => {
+                    e.preventDefault();
+                    return setOwnership(
+                        true,
+                        changing(true).map((row) => row.entry.val.index),
+                        bulk
+                    );
+                },
+            }),
+            ActionButton({
+                label: "Remove all",
+                variant: "danger",
+                status: bulk.status,
+                disabled: () => !ready.val || !changing(false).length,
+                onClick: (e) => {
+                    e.preventDefault();
+                    const from = e.currentTarget;
+                    const asked = () => changing(false).map((row) => row.entry.val.index);
+                    const askRemove = () => {
+                        const n = asked().length;
+                        return ask({
+                            question: `Remove ${n} owned ${itemWord(n)}? What they gave stays.`,
+                            confirmLabel: n === 1 ? "Remove it" : "Remove them",
+                            from,
+                            lowers: asked,
+                            again: askRemove,
+                            onConfirm: () => setOwnership(false, asked(), bulk),
+                        });
+                    };
+                    askRemove();
+                },
+            }),
+            span({ class: "press-values__line", "data-undo-line": "" }),
+        ],
+    });
+    const rest = div(
+        { class: "press-values press-values--all" },
+        div(
+            { class: "press-head__art press-stack", "aria-hidden": "true" },
+            ...[2, 1, 0].map((i) => img({ alt: "", hidden: () => !shown()[i], src: () => firstArt(i) }))
+        ),
+        div(
+            { class: "press-values__where", hidden: () => Boolean(tray.asking.val) },
+            () => `${shown().filter((row) => row.owned.val).length} owned`
+        ),
+        tray.node
+    );
+
+    const list = div(
+        { class: () => `tabbed-list no-tabs has-tools${isSearching() ? " is-searching" : ""}` },
+        div(
+            { class: "tabbed-list__head" },
+            div(
+                { class: "press-line", hidden: () => !press.sheet.val },
+                PressAll(press, () => `Change all ${shown().length} ${itemWord(shown().length)}`)
+            )
+        ),
+        div({ class: "tabbed-list__body" }, grid)
+    );
+    const side = PressSide({
+        press,
+        list,
+        name: "Event Shop item",
+        rest,
+        detail: (id) => itemDetail(Number(id)),
+        on: () => catalog.val.length > 0,
+    });
 
     load();
 
     return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+        rootClass: "tab-container scroll-container press-page",
         title: "Event Shop",
         description: "Event Shop items, owned without spending points. Turning one off keeps what it gave.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy.val }),
+        actions: RefreshButton({
+            onRefresh: () => load({ fresh: true }),
+            disabled: () => loading.val || busy.val,
+        }),
         state: { loading, error },
         loadingText: "Reading the Event Shop",
         errorTitle: "Couldn't read the Event Shop",
         initialWrapperClass: "account-list",
         body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                body: listNode,
-                // Owning only adds, so it runs on one press; Remove all takes items away, so it asks first.
-                tools: (_, ask) =>
-                    div(
-                        { class: "tabbed-list__tool-group" },
-                        ActionButton({
-                            label: "Own all",
-                            status: bulk.status,
-                            disabled: () => !ready.val || !changing(true).length,
-                            onClick: (e) => {
-                                e.preventDefault();
-                                return setOwnership(
-                                    true,
-                                    changing(true).map((row) => row.entry.val.index),
-                                    bulk
-                                );
-                            },
-                        }),
-                        ActionButton({
-                            label: "Remove all",
-                            variant: "danger",
-                            status: bulk.status,
-                            disabled: () => !ready.val || !changing(false).length,
-                            onClick: (e) => {
-                                e.preventDefault();
-                                const from = e.currentTarget;
-                                const asked = () => changing(false).map((row) => row.entry.val.index);
-                                const askRemove = () => {
-                                    const n = asked().length;
-                                    return ask({
-                                        question: `Remove ${n} owned ${itemWord(n)}? What they gave stays.`,
-                                        confirmLabel: n === 1 ? "Remove it" : "Remove them",
-                                        from,
-                                        lowers: asked,
-                                        again: askRemove,
-                                        onConfirm: () => setOwnership(false, asked(), bulk),
-                                    });
-                                };
-                                askRemove();
-                            },
-                        })
-                    ),
-                toolsLabel: () => {
-                    const n = shown().length;
-                    const owned = shown().filter((row) => row.owned.val).length;
-                    return `${isSearching() ? `${n} matching ${itemWord(n)}` : `All ${n} ${itemWord(n)}`} · ${owned} owned`;
-                },
-            })
+            { class: () => `account-list account-list--tabbed eventshop-page${pictures.val ? "" : " no-pictures"}` },
+            list,
+            side
         ),
     });
 };

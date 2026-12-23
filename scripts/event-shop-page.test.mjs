@@ -44,23 +44,36 @@ const owned = () => String(gga.OptionsListAccount[311]);
 const counters = () => [gga.OptionsListAccount[602], gga.Menagerie[0][1], gga.OptionsListAccount[625]];
 const open = async () => {
     const root = (await importRepo("src/ui/pages/account/event-shop/event-shop.js")).default.component();
-    const rowOf = (name) =>
-        byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]).startsWith(name));
-    await until(() => rowOf("Omega Balls"), "the items to load");
-    const box = (name) => elements(rowOf(name)).find((node) => node.attributes.role === "switch");
-    const noteOf = (name) => {
-        const note = byClass(rowOf(name), "account-row__note")[0];
-        return note && !isHidden(note) ? text(note) : "";
+    const tileOf = (name) =>
+        byClass(root, "press-tile").find((tile) => text(byClass(tile, "press-tile__name")[0]) === name);
+    await until(() => tileOf("Omega Balls"), "the items to load");
+    // A pressed item shows on the right, and keeps what it shows: pressed once, then found again.
+    const details = new Map();
+    const shown = () => byClass(root, "eventshop-item").find((row) => !isHidden(row.parentNode));
+    const press = async (name) => {
+        await tileOf(name).listeners.click({ currentTarget: tileOf(name), preventDefault() {} });
+        const row = () => byClass(shown() ?? root, "press-head__name").some((node) => text(node) === name) && shown();
+        await until(row, `${name} on the right`);
+        return row();
+    };
+    const detail = (name) => details.get(name) ?? details.set(name, press(name)).get(name);
+    const inDetail = async (name, part) => byClass(await detail(name), part)[0];
+    const says = async (name) => text(await inDetail(name, "state-switch__words"));
+    const noteOf = async (name) => {
+        const note = await inDetail(name, "eventshop-note");
+        return isHidden(note) ? "" : text(note);
     };
     const button = (name) => elements(root).find((node) => /^button$/i.test(node.nodeName) && text(node) === name);
+    const box = async (name) => elements(await detail(name)).find((node) => node.attributes.role === "switch");
     return {
         root,
-        rowOf,
+        tileOf,
+        detail,
         noteOf,
         button,
-        isOn: (name) => text(byClass(rowOf(name), "state-switch__words")[0]) === "Owned",
-        says: (name) => text(byClass(rowOf(name), "state-switch__words")[0]),
-        flip: (name, on) => box(name).listeners.change({ target: { checked: on } }),
+        says,
+        isOn: async (name) => (await says(name)) === "Owned",
+        flip: async (name, on) => (await box(name)).listeners.change({ target: { checked: on } }),
     };
 };
 const press = { preventDefault() {}, stopPropagation() {}, currentTarget: null };
@@ -74,18 +87,22 @@ for (const [name, index, gives, after] of [
     test(`${name}: on gives once, off keeps it and says so, on again gives nothing`, async () => {
         const page = await open();
         assert.equal(byClass(page.root, "account-row__warning").length, 0, "no warning: it gives what it should");
-        assert.equal(page.noteOf(name), "");
+        assert.equal(await page.noteOf(name), "");
         await page.flip(name, true);
         assert.equal(owned(), letters[index]);
         assert.deepEqual(counters(), after);
         assert.equal(gga.OptionsListAccount[310], 40, "no points spent");
-        assert.equal(page.noteOf(name), "");
+        assert.equal(await page.noteOf(name), "");
 
         await page.flip(name, false);
         assert.equal(owned(), "");
         assert.deepEqual(counters(), after, "what it gave stays");
-        assert.equal(page.noteOf(name), `Already gave its ${gives}.`);
-        assert.equal((await open()).noteOf(name), `Already gave its ${gives}.`, "a page opened again knows it too");
+        assert.equal(await page.noteOf(name), `Already gave its ${gives}.`);
+        assert.equal(
+            await (await open()).noteOf(name),
+            `Already gave its ${gives}.`,
+            "a page opened again knows it too"
+        );
 
         await page.flip(name, true);
         assert.equal(owned(), letters[index]);
@@ -94,7 +111,7 @@ for (const [name, index, gives, after] of [
 
 test("an ordinary item only gets owned", async () => {
     const page = await open();
-    await page.flip("Item 5 ", true);
+    await page.flip("Item 5", true);
     assert.equal(owned(), letters[5]);
     assert.deepEqual(counters(), [3, 2, 7]);
 });
@@ -113,7 +130,7 @@ test("an Undo takes the item and what it gave back as one, and owning it again g
     assert.equal(owned(), "");
     assert.deepEqual(counters(), [3, 2, 7]);
     const again = await open();
-    assert.equal(again.noteOf("Omega Balls"), "");
+    assert.equal(await again.noteOf("Omega Balls"), "");
     await again.flip("Omega Balls", true);
     assert.deepEqual(counters(), [3, 2, 17]);
 });
@@ -138,7 +155,10 @@ test("Own all gives all three once, Remove all takes nothing back, one Undo take
     byClass(later.root, "tabbed-list__yes")[0].listeners.click(press);
     await until(() => owned() === "", "every item removed");
     assert.deepEqual(counters(), [11, 7, 17], "Remove all takes nothing back");
-    await until(() => later.noteOf("Menagerie Shell") === "Already gave its Shells.", "the rows to say so");
+    await until(
+        async () => (await later.noteOf("Menagerie Shell")) === "Already gave its Shells.",
+        "the rows to say so"
+    );
     await later.button("Own all").listeners.click(press);
     await until(() => owned().length === 73, "every item owned once more");
     assert.deepEqual(counters(), [11, 7, 17], "nothing twice");
@@ -150,10 +170,10 @@ test("a gift the game won't keep leaves the item off, says so, and works on the 
     Object.defineProperty(ola, 625, { get: () => 7, set() {}, configurable: true, enumerable: true });
     await page.flip("Omega Balls", true);
     assert.equal(owned(), "");
-    assert.equal(page.says("Omega Balls"), "game kept old value");
+    assert.equal(await page.says("Omega Balls"), "game kept old value");
     Object.defineProperty(ola, 625, { value: 7, writable: true, configurable: true, enumerable: true });
     await page.flip("Omega Balls", true);
-    assert.equal(page.isOn("Omega Balls"), true);
+    assert.equal(await page.isOn("Omega Balls"), true);
     assert.deepEqual(counters(), [3, 2, 17]);
 });
 
@@ -162,7 +182,7 @@ test("a counter that can't be read keeps only its item off", async () => {
     const page = await open();
     await page.flip("Menagerie Shell", true);
     assert.equal(owned(), "");
-    assert.equal(page.says("Menagerie Shell"), "Can't read your Shells. Menagerie Shell stays off.");
+    assert.equal(await page.says("Menagerie Shell"), "Can't read your Shells. Menagerie Shell stays off.");
     await page.button("Own all").listeners.click(press);
     await until(() => owned().length === 72, "the others to be owned");
     await until(
@@ -180,7 +200,7 @@ test("a counter that moves while the save is on its way gives nothing twice and 
         return realFetch(url, options);
     };
     await page.flip("Omega Balls", true);
-    assert.equal(page.says("Omega Balls"), "Changed meanwhile. Try again.");
+    assert.equal(await page.says("Omega Balls"), "Changed meanwhile. Try again.");
     assert.deepEqual([owned(), gga.OptionsListAccount[625]], ["", 8]);
     globalThis.fetch = realFetch;
     await page.flip("Omega Balls", true);
@@ -217,7 +237,7 @@ test("a lost answer is a save like any other: owned, in History, and Undo takes 
         return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
     };
     await page.flip("Omega Balls", true);
-    assert.equal(page.isOn("Omega Balls"), true);
+    assert.equal(await page.isOn("Omega Balls"), true);
     assert.deepEqual(counters(), [3, 2, 17]);
     const first = (await newest()).id;
     await page.button("Own all").listeners.click(press);
@@ -241,7 +261,7 @@ test("an answer lost before the game took the writes says so and gives nothing",
             ? new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 })
             : realFetch(url, options);
     await page.flip("Omega Balls", true);
-    assert.match(page.says("Omega Balls"), /./);
+    assert.match(await page.says("Omega Balls"), /./);
     assert.deepEqual([owned(), ...counters()], ["", 3, 2, 7]);
     assert.equal((await newest())?.id, before, "nothing in History");
     globalThis.fetch = realFetch;
@@ -258,4 +278,36 @@ test("a changed list: another item in Omega Balls' place gives nothing, Omega Ba
     assert.deepEqual(counters(), [3, 2, 7]);
     await page.flip("Omega Balls", true);
     assert.deepEqual(counters(), [3, 2, 17]);
+});
+
+test("the shop is its pictures' grid: every item in the game's order, the owned ones clear, the others dim", async () => {
+    gga.OptionsListAccount[311] = letters[0];
+    const page = await open();
+    const tiles = byClass(page.root, "press-tile");
+    assert.equal(tiles.length, 73);
+    assert.deepEqual(
+        tiles.slice(0, 3).map((tile) => text(byClass(tile, "press-tile__name")[0])),
+        ["Item 0", "Item 1", "Item 2"]
+    );
+    const dim = (name) => classes(page.tileOf(name)).split(" ").includes("is-bare");
+    assert.deepEqual([dim("Item 0"), dim("Item 1")], [false, true]);
+    assert.match(text(page.tileOf("Item 1")), /Not owned/, "said in words for a screen reader");
+    await page.flip("Item 1", true);
+    await until(() => !dim("Item 1"), "the picture to be clear once owned");
+});
+
+test("a pressed item says what it does and its price", async () => {
+    const page = await open();
+    const row = text(await page.detail("Item 5"));
+    assert.match(row, /Does thing 5/);
+    assert.match(row, /10 points/);
+});
+
+test("a save that failed is said on the item's picture too, and Refresh takes it back", async () => {
+    gga.Menagerie = [];
+    const page = await open();
+    await page.flip("Menagerie Shell", true);
+    await until(() => /Not saved/.test(text(page.tileOf("Menagerie Shell"))), "the picture to say so");
+    await page.button("Refresh").listeners.click(press);
+    await until(() => !/Not saved/.test(text(page.tileOf("Menagerie Shell"))), "Refresh to take it back");
 });

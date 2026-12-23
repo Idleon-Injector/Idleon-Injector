@@ -373,7 +373,8 @@ switches, picking the first option each time.
 - **A search with no results** shows the shared empty state (`EmptyState`), and a save's error shows next to its field.
 
 Not switches, on purpose: picks with a limit or an order (the 2× doublers, Organic labels, palette stars, the cape
-vine, prayer slots) keep their buttons. Bundles are switches now, like the rest (Lumi, 2026-11-27).
+vine, prayer slots) keep their buttons. Bundles are switches now, like the rest (Lumi, 2026-11-27),
+each pack a card: its picture, then its name and switch under it on one line.
 
 ## Lists with tabs
 
@@ -474,8 +475,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 ### What you press shows on the right (Lumi picked it from pictures, 2026-12-23)
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
-Board's Achievements, Orion's and Poppy's upgrades). The pieces are `components/PressPage.js` and
-`styles/press-page.css`.
+Board's Achievements, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts). The pieces are
+`components/PressPage.js` and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
@@ -488,6 +489,10 @@ Board's Achievements, Orion's and Poppy's upgrades). The pieces are `components/
   the one thing outlined on the page. What belongs to the number is on the number's own line: its Max after the field.
   A thing that is only done or not (an achievement) has one quiet button there instead ("Mark as done", then "Mark as
   not done"), with ✓ and Undo under it like a number.
+- **Owned or not is a switch on the right** (the Event Shop): "Owned" at the left, the switch over the cheats' switches.
+  In the grid an owned one is clear and the others dim, with no word. What it does, its price and a note are on the right.
+- **A code is a name** (Daily Gifts): the code first and big, what it gives small under it, its picture made of the
+  things it gives. A used one is dim and says "Redeemed" there. One that gives nothing is a letter, "Just a message".
 - **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
   over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
   until one is typed (Lumi missed it when it only came with the number). A page whose things each have their own end

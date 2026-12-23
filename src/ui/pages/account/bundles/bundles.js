@@ -60,8 +60,8 @@ const createDeferred = () => {
 
 // A bundle: its picture and name, and a switch like every has-or-hasn't list (Lumi, 2026-11-27). On buys it (the game's
 // cheat, then a few seconds until the game shows it received), off un-buys it (the game's unbuy): its items stay, and
-// the slots it gave go as if never bought. The switch's word says "Buying" while a buy waits on the game and "Owned"
-// once it has it. A single flip's failure is said on the switch; a Buy all's on the row's line under the name, which
+// the slots it gave go as if never bought. The switch's word says "Buying" while a buy waits on the game; "Owned" is for
+// a screen reader, as the switch shows it. A single flip's failure is said on the switch; a Buy all's on the row's line under the name, which
 // the tray's line points to.
 // A pack the game lists but doesn't sell yet (the catalog's `notOutYet`: no picture in its files) can't be bought.
 const notOutYet = (bundle, state) => bundle.notOutYet && !isOwned(state.owned.val);
@@ -89,8 +89,8 @@ const BundlePicture = (bundle) => {
 
 const BundleRow = ({ bundle, state, buyAllStatus, onBuy, onUnbuy }) =>
     AccountRow({
-        // A starter pack is a card, its name and switch under its picture, like the game's offers menu (bundles.css).
-        rowClass: bundle.starter ? "bundle-row bundle-card" : "bundle-row",
+        // Each pack is a card: its picture as the game shows it, its name and switch right under it (bundles.css).
+        rowClass: "bundle-row bundle-card",
         // The game's code stays off the page; the row keeps it for the page search ("bun_a") and its own tests.
         rowProps: { "data-change-label": bundle.name, "data-code": bundle.code, "data-search": bundle.code },
         info: div(
@@ -133,7 +133,7 @@ const BundlesTab = () => {
     const { status: buyAllStatus, run: runBuyAll } = useWriteStatus();
     const lists = new Map(
         TABS.map((tab) => {
-            const node = div({ class: tab.id === "starter" ? "bundle-cards" : "account-item-stack bundles-list" });
+            const node = div({ class: tab.id === "starter" ? "bundle-cards" : "bundle-cards bundle-cards--banners" });
             return [tab.id, { node, reconcile: createStaticRowReconciler(node) }];
         })
     );

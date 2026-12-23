@@ -5,6 +5,7 @@
 export const PAGE_PARTS = {
     "account.bubba": [["Free levels", ""]],
     "account.cards": [["Other cards", ""]],
+    "account.dailygifts": [["Redeem all", ""]],
     "account.map": [["Open all", ""]],
     "account.orion": [
         ["Feathers", ""],

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pressDim, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -273,9 +273,9 @@ test("event shop: a write that can't be checked holds the switches until a Refre
     const root = await openPage("src/ui/pages/account/event-shop/event-shop.js", (r) =>
         /^All \d+ items/.test(trayLine(r))
     );
-    const switches = () => elements(root).filter((node) => node.attributes.role === "switch");
     const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
-    const box = switches().find((node) => !isOn(node));
+    const [item] = await pressDim(root, 1);
+    const box = elements(item).find((node) => node.attributes.role === "switch");
     let wrote = false;
     globalThis.fetch = async (url, options) => {
         const path = options?.body ? JSON.parse(options.body).path : null;
