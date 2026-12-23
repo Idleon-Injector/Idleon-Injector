@@ -5,6 +5,7 @@ import { importRepo, loadGame } from "./known-bugs/index.mjs";
 
 const { context, state } = await loadGame({ setupDone: false });
 const { cheatConfig } = state;
+const window = (globalThis.window ??= {});
 
 // The game's round, as in its own code: steps and overlays, then the stage places its pictures and draws them.
 const seen = { rounds: 0, steps: 0, overlays: 0, placed: 0, drawn: 0, lost: 0 };
@@ -64,6 +65,8 @@ function run(hz, seconds = 10) {
 beforeEach(() => {
     fail = null;
     cheatConfig.fpsLimit = true;
+    cheatConfig.restMinimized = true;
+    Object.assign(window, { outerHeight: 720, innerHeight: 572 });
 });
 
 test("its hooks install", () => {
@@ -146,4 +149,53 @@ test("a pause, as with a hidden window, is followed by a picture at once", () =>
     const before = seen.drawn;
     app.handleApplicationEvent(clock);
     assert.equal(seen.drawn, before + 1);
+});
+
+for (const fpsLimit of [true, false]) {
+    test(`minimized, limit ${fpsLimit ? "on" : "off"}: one picture a second, everything else as always`, () => {
+        cheatConfig.fpsLimit = fpsLimit;
+        for (const hz of [60, 144]) {
+            const shown = run(hz);
+            window.outerHeight = 36;
+            const resting = run(hz);
+            window.outerHeight = 720;
+            for (const key of ["rounds", "steps", "overlays"]) assert.equal(resting[key], shown[key], key);
+            assert.equal(resting.drawn, 10);
+            assert.equal(resting.placed, 10);
+        }
+    });
+
+    test(`back from minimized, limit ${fpsLimit ? "on" : "off"}: the first round draws, then as before`, () => {
+        cheatConfig.fpsLimit = fpsLimit;
+        window.outerHeight = 36;
+        run(60, 1.5);
+        window.outerHeight = 720;
+        const before = seen.drawn;
+        clock += 1000 / 60;
+        app.handleApplicationEvent(clock);
+        assert.equal(seen.drawn, before + 1);
+        assert.ok(!stage.dirty);
+        assert.equal(run(60, 1).drawn, 60);
+    });
+}
+
+test("minimized with resting off in config, and a page that doesn't know its window: drawn as always", () => {
+    window.outerHeight = 36;
+    cheatConfig.restMinimized = false;
+    assert.equal(run(60, 1).drawn, 60);
+    cheatConfig.restMinimized = true;
+    for (const height of [0, undefined, 60, 300]) {
+        window.outerHeight = height;
+        assert.equal(run(60, 1).drawn, 60, `height ${height}`);
+    }
+});
+
+test("a visible window dragged to a thin strip is drawn as always", () => {
+    for (const [outerHeight, innerHeight] of [
+        [59, 59], // the Steam window has no title bar
+        [59, 28],
+    ]) {
+        Object.assign(window, { outerHeight, innerHeight });
+        assert.equal(run(60, 1).drawn, 60, `${outerHeight} outside, ${innerHeight} inside`);
+    }
 });
