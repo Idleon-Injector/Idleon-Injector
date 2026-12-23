@@ -31,7 +31,8 @@ function readIdle(key) {
     const union = document.createElement("canvas");
     union.width = width;
     union.height = height;
-    const pen = union.getContext("2d");
+    // Kept off the graphics card: reading a canvas back from there makes the game wait about 2 ms a monster.
+    const pen = union.getContext("2d", { willReadFrequently: true });
     canvases.forEach((canvas) => pen.drawImage(canvas, 0, 0));
     const pixels = new Uint32Array(pen.getImageData(0, 0, width, height).data.buffer);
     const bounds = { left: width, top: height, right: 0, bottom: 0 };
@@ -123,7 +124,7 @@ function monsterPicture(spriteOf, idle) {
         const strip = document.createElement("canvas");
         strip.width = width * frames.length;
         strip.height = height;
-        const draw = strip.getContext("2d");
+        const draw = strip.getContext("2d", { willReadFrequently: true });
         frames.forEach((canvas, index) =>
             draw.drawImage(canvas, left, top, width, height, index * width, 0, width, height)
         );
