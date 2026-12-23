@@ -1077,9 +1077,9 @@ export const STRENGTH_WORDS = {
  * `cheat` that cheat's strength ends in a way to Raw settings.
  */
 export const LEFT_OUT = {
-    "cheatConfig.fpsLimit": { why: "A switch, not a strength." },
     "cheatConfig.unlock.islands": { why: "Text: which islands.", cheat: "unlock islands" },
     "cheatConfig.wide.perfectobols.preferredstat": { why: "Text: which stat.", cheat: "wide perfectobols" },
+    "cheatConfig.fpsLimit": { why: "A switch, not a strength." },
     "cheatConfig.wide.votebonus": { why: "A list: which bonuses.", page: "account.votebonus" },
     "cheatConfig.wide.attire.outfits": { why: "Text: which outfits.", page: "account.attire-rack" },
     "cheatConfig.wide.wardrobe.loadouts": { why: "A list: saved loadouts.", page: "account.wardrobe" },
