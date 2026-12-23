@@ -142,6 +142,36 @@ const DOTS = { here: "'", open: "[", locked: "]", townhere: "\u00a5", townopen: 
 // The signs the Sushi Station's screen writes as letters: beside its Bucks and its Fuel, and on a perfect sushi, each
 // [font, letter] (checked 2026-12-22, game 146).
 const SUSHI_SIGNS = { Bucks: [472, "\u7b52"], Fuel: [223, "\u501f"], Perfect: [650, "\u8077"] };
+// The clickers' upgrades (clicker) are letters of a font, a letter each in the order of the game's lists: "Orion0" is
+// Owlz[0], "Poppy0" Owlz[9], "TarPit0" Owlz[21], "Bubba0" BubbaUpg[0], "Attribute0" Bubba's first one (Spelunky[36][0]).
+// The first three have the shade of the tile the game puts them on, in the tile's own colour, which goes (clearShade).
+const CLICKER_UPGRADES = {
+    Orion: { font: 652, letters: "\u00e7\u00ea\u00d9\u00e6\u00ce\u00ee\u00df\u00ff\u00f6", shade: [116, 56, 49] },
+    Poppy: {
+        font: 652,
+        letters: "\u8eb2\u8eab\u8e7f\u8e72\u8e69\u8e66\u8e44\u8680\u865a\u8654\u8611\u7ec8",
+        shade: [40, 75, 113],
+    },
+    TarPit: { font: 652, letters: "\u3072\u306f\u306d\u306c\u306b\u306a\u3068\u3061", shade: [81, 72, 74] },
+    // The last column of Bubba's "t" (Bubba20) is a red line in the game's font, which stays out.
+    Bubba: { font: 739, letters: "_abcdefghijklmnopqrstuvwxyzA", widths: { 20: 57 } },
+    Attribute: { font: 739, letters: "OPQRST" },
+};
+// What the clickers make, as their screens show it beside the number: letters too ([font, letter]), or a square of a
+// bigger file: the shiny feathers' on a ground of one colour (clearShade), the shiny fish on the end of its bar, whose
+// first px of each row from the 8th on are the bar's (checked in the code and files of game 146).
+const CLICKER_SIGNS = {
+    Feathers: [336, "\u00ed"],
+    FeathersMade: [652, "\u00f9"],
+    Bluefin: [336, "\u00c7"],
+    BluefinCaught: [652, "\u00c4"],
+    Tartar: [336, "\u00fa"],
+};
+const CLICKER_SQUARES = { ShinyFeathers: ["OwlBG", 463, 429, 20], ShinyBar: ["RooBars2", 58, 0, 21] };
+const SHINY_FEATHERS_GROUND = [51, 33, 28];
+const SHINY_BAR = { from: 7, widths: [1, 1, 2, 2, 3, 4, 5] };
+// The sign of Poppy's reset points stands on her Bonuses button, before its word.
+const RESET_POINTS = { font: 652, letter: "`", width: 20 };
 // The menu pages' own pictures, by name. PAGE_FILES are a file each in assets/data; the ones in TOWN stand in the game's
 // towns, each the first frame of one animation of one of the game's sprites. The cards, items and other kinds above
 // cover the rest of the pages (Cards: card A0, Stamps: item StampA1). Checked 2026-12-22 (web, game 146).
@@ -236,6 +266,27 @@ const sushiPicture = (name) => {
     return letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
 };
 
+/** A clicker's upgrade ("Orion0") or what it makes ("Feathers"). */
+const clickerPicture = (name) => {
+    const own = (list) => (Object.prototype.hasOwnProperty.call(list, name) ? list[name] : null);
+    const letterOf = (font, letter) => letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
+    const [, clicker, n] = name.match(/^(Orion|Poppy|TarPit|Bubba|Attribute)(\d{1,2})$/) ?? [];
+    if (clicker) {
+        const { font, letters, widths } = CLICKER_UPGRADES[clicker];
+        const letter = letters[n] ? letterOf(font, letters[n]) : null;
+        return letter && { ...letter, width: Math.min(letter.width, widths?.[n] ?? letter.width) };
+    }
+    if (own(CLICKER_SIGNS)) return letterOf(...CLICKER_SIGNS[name]);
+    if (own(CLICKER_SQUARES)) {
+        const [file, x, y, size] = CLICKER_SQUARES[name];
+        const whole = filePicture(`assets/data/${file}.png`);
+        return whole && { ...whole, x, y, width: size, height: size };
+    }
+    if (name !== "ResetPoints") return null;
+    const button = letterOf(RESET_POINTS.font, RESET_POINTS.letter);
+    return button && { ...button, width: RESET_POINTS.width };
+};
+
 /** A file of one of FILES' kinds, without the words some have on them. */
 const kindPicture = (kind, name) => {
     const file = `${FILES[kind]}${name}`;
@@ -307,6 +358,15 @@ const clearTile = (pen, { x, width, height }) => {
     pen.putImageData(pixels, x, 0);
 };
 
+/** Takes a tile's shade off a clicker's picture in the strip: whatever has about the shade's colour. */
+const clearShade = (pen, { x, width, height }, shade) => {
+    const pixels = pen.getImageData(x, 0, width, height);
+    const { data } = pixels;
+    for (let at = 0; at < data.length; at += 4)
+        if (shade.every((colour, c) => Math.abs(data[at + c] - colour) <= 8)) data[at + 3] = 0;
+    pen.putImageData(pixels, x, 0);
+};
+
 /**
  * Takes the rank's bar off a star in the strip: from the right edge inwards, whatever has about its row's colour there and
  * touches bar already taken off. The star's own greens are close to the bar's, so what it holds in stays.
@@ -342,14 +402,16 @@ const clearBar = (pen, { x, width, height }) => {
  * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
  * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
  *
- * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat" or
- * "background"
+ * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat",
+ * "clicker" or "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ png: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function getGamePictures(kind, names) {
     const known =
-        ["mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat", "background"].includes(kind) ||
+        ["mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat", "clicker", "background"].includes(
+            kind
+        ) ||
         Object.prototype.hasOwnProperty.call(PARTS, kind) ||
         Object.prototype.hasOwnProperty.call(FILES, kind);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
@@ -365,6 +427,7 @@ export function getGamePictures(kind, names) {
             if (kind === "royal-statue") return royalStatuePicture(name);
             if (kind === "captain") return captainPicture(name);
             if (kind === "boat") return boatPicture(name);
+            if (kind === "clicker") return clickerPicture(name);
             if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
             if (kind in PARTS) return partPicture(kind, name);
             if (kind === "sushi") return kindPicture(kind, name) ?? sushiPicture(name);
@@ -386,6 +449,14 @@ export function getGamePictures(kind, names) {
         });
         if (kind === "ninja-upgrade")
             pictures.forEach((place, i) => place && Number(names[i]) >= FIRST_TILED_UPGRADE && clearTile(pen, place));
+        if (kind === "clicker")
+            pictures.forEach((place, i) => {
+                const { shade } = CLICKER_UPGRADES[names[i]?.replace(/\d+$/, "")] ?? {};
+                if (place && shade) clearShade(pen, place, shade);
+                if (place && names[i] === "ShinyFeathers") clearShade(pen, place, SHINY_FEATHERS_GROUND);
+                if (place && names[i] === "ShinyBar")
+                    SHINY_BAR.widths.forEach((width, row) => pen.clearRect(place.x, SHINY_BAR.from + row, width, 1));
+            });
         if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
         return { png: strip.toDataURL("image/png"), pictures };
     } catch {
