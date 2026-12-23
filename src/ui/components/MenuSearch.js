@@ -18,6 +18,7 @@ import { IS_ELECTRON, VIEWS } from "../state/constants.js";
 import { Icons } from "../assets/icons.js";
 import { menuTree } from "../menu/pageRegistry.js";
 import { placeEntries, readLines } from "../menu/pageLines.js";
+import { idle } from "../services/pagePictures.js";
 import { cheatSearchEntries, optionSearchEntries, primeSearch, searchMenu } from "../menu/menuModel.js";
 import { createPageSearch } from "../menu/pageSearch.js";
 import { PAGE_CHEATS, pageOfCheat } from "../menu/pageCheats.js";
@@ -175,21 +176,28 @@ export const MenuSearch = () => {
     const pageSearch = createPageSearch();
 
     /* ---- What can be found ---- */
+    // Walking the ~9,500 cheats waits until the menu has painted, or for the search's first use if that comes sooner.
+    // One state for both, so the second of them doesn't walk the list again.
+    const wanted = van.state(false);
+    const used = van.state(false);
     // ponytail: the Cheats page's own list (loaded at start), so a cheat the game adds is found without a list here.
-    const cheatEntries = van.derive(() => cheatSearchEntries(store.data.cheats, configDescriptions, menuTree.val));
+    const cheatEntries = van.derive(() =>
+        wanted.val ? cheatSearchEntries(store.data.cheats, configDescriptions, menuTree.val) : []
+    );
     // Account Options' slots by the names the page shows (the slot list it reads too), never by reading the game.
     const optionEntries = van.derive(() => optionSearchEntries(store.data.accountSchema));
     const entries = van.derive(() => [...placeEntries.val, ...cheatEntries.val, ...optionEntries.val]);
     // The newest entries that were read ahead: what a search looks through; null before the first.
     const ready = van.state(null);
-    const used = van.state(false);
     van.derive(() => {
         const list = entries.val;
         const isNewest = () => list === entries.rawVal;
         if (used.val) void primeSearch(list, isNewest).then(() => isNewest() && (ready.val = list));
     });
     van.derive(() => {
-        if (menuTree.val && store.data.cheats.length) setTimeout(readLines, LINES_WAIT_MS);
+        if (!menuTree.val || !store.data.cheats.length) return;
+        idle(() => (wanted.val = true));
+        setTimeout(readLines, LINES_WAIT_MS);
     });
     const pages = van.derive(
         () =>
@@ -201,6 +209,7 @@ export const MenuSearch = () => {
     );
     // Every cheat's row, the one its page or the Cheats area has.
     const cheatRows = van.derive(() => {
+        if (!wanted.val) return new Map();
         const rows = [
             ...Object.values(PAGE_CHEATS),
             ...cheatGroups(store.data.cheats).map(([, group]) => group),
@@ -251,6 +260,7 @@ export const MenuSearch = () => {
         if (open.rawVal) return;
         place();
         open.val = true;
+        wanted.val = true;
         used.val = true;
         void readLines();
         loadOptionNames();
