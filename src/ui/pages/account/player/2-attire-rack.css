@@ -1,34 +1,55 @@
-/* The outfits, two to a line where the page is wide: the name, under it what it gives, its bonuses before its stats. */
-.attire-outfits {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
-    gap: 0 32px;
+/* The outfits five to a line (three on a phone), clear once their bonuses are given (PressPage.js). */
+.viewport .attire-outfits {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 18px 2px;
 }
-.viewport .attire-outfits .account-row__name {
-    font-size: 1.0625rem;
-    font-weight: 600;
+.viewport .attire-outfits .press-tile img {
+    width: 144px;
+    height: 144px;
 }
-.attire-line {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1px 16px;
-    margin-top: 3px;
-    font-size: 0.875rem;
+.viewport .attire-outfits .press-tile__name {
+    max-width: 100%;
+    margin-right: 0;
+    margin-left: 0;
+}
+.attire-outfits .press-tile__note {
+    padding: 0 6px;
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
+}
+.attire-outfits .press-tile:not(.is-failed) .press-tile__note {
     color: var(--c-text-body);
 }
-.attire-line.is-quiet {
-    color: var(--c-text-muted);
+/* A long bonus takes a second line, whose room is kept: the notes of a line start beside each other. */
+.viewport [data-narrow-tiles] .attire-outfits .press-tile img {
+    width: 108px;
+    height: 108px;
 }
-.attire-gives {
-    white-space: nowrap;
+[data-narrow-tiles] .attire-outfits .press-tile__note {
+    min-height: 2.25rem;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    white-space: normal;
 }
-.attire-gives b {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--c-text-main);
+.viewport [data-press-sheet] .attire-outfits .press-tile img {
+    width: 72px;
+    height: 72px;
 }
-.is-quiet .attire-gives b {
-    font-weight: 550;
+@media (max-width: 480px) {
+    .viewport .attire-outfits {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+/* One height for every outfit and for all of them, so the switch and All on stay where they are. */
+.press-page:not([data-press-sheet]) .attire-outfit .press-head,
+.press-page:not([data-press-sheet]) .attire-all-outfits .press-stack {
+    min-height: 200px;
+}
+.attire-page .attire-outfit .press-head__art {
+    --art-scale: max(3, var(--press-big) - 1);
+}
+.attire-outfit__bonus {
+    font-size: 0.9375rem;
     color: var(--c-text-body);
 }
 

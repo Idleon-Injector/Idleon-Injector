@@ -551,6 +551,8 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 - **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
   for each, a switch at the line's end (`PressSwitch`) with what it means under its word. Why a flip failed takes that
   line, and a switch that can't be used says why there.
+- **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
+  another page has its one button.
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
   the right side keeps the last 12 things pressed: otherwise every one ever shown stays in memory.
 
@@ -814,8 +816,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   other, each under its name. The row of regions, with the game's own picture for each, jumps to one and follows the
   scroll. A tier is
   picked as the card itself in the game's six frames, each with the amount it needs; it sets the amount to that.
-- **Outfit bonuses are a switch list** ("Worn" beside the one the character in play wears), with All on and All off:
-  the name, under it its bonuses, and under those its stats. Stats of the same amount are one ("+10 STR, AGI, WIS, LUK").
+- **Outfits are pictures too, clear while their bonuses are given** (What you press shows on the right), the first bonus
+  under each. A pressed one says its bonuses, then its stats, with one switch; stats of the same amount are one ("+10
+  STR, AGI, WIS, LUK"). With none pressed the same place has All on and All off beside each other.
 - **Characters are pictures of what they wear** (What you press shows on the right), as big as all of them fit. An outfit
   is picked as its picture; with no one pressed the same place is Give everyone, which asks before it replaces.
 - **The Wardrobe is a grid of goals** (What you press shows on the right): each ready-made set is a picture of what it is
