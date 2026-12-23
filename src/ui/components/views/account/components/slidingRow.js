@@ -15,7 +15,7 @@ export const slidingRow = (row, openOne, { still = false } = {}) => {
         row.classList.toggle("is-cut-end", slides && row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
     };
     // In sight is clear of the fades, too.
-    const FADE = 44;
+    const FADE = 68;
     const inSight = (one) =>
         (one.offsetLeft >= row.scrollLeft + FADE || row.scrollLeft <= 2) &&
         one.offsetLeft >= row.scrollLeft &&

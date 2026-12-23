@@ -27,6 +27,7 @@
     max-width: calc(100% + 2 * var(--row-pad));
 }
 .picture-row__line {
+    --fade-end: 12px;
     position: relative;
     display: flex;
     /* The keyboard's ring needs its room. */
@@ -34,34 +35,50 @@
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
-    scroll-padding-inline: 48px;
+    scroll-padding-inline: calc(var(--fade-end) + 36px);
     scrollbar-width: none;
 }
 .picture-row__line::-webkit-scrollbar {
     display: none;
 }
 .picture-row__line.is-cut-end {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 12px));
-    mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 12px));
+    -webkit-mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - var(--fade-end) - 44px),
+        transparent calc(100% - var(--fade-end))
+    );
+    mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - var(--fade-end) - 44px),
+        transparent calc(100% - var(--fade-end))
+    );
 }
 .picture-row__line.is-cut-start {
-    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 64px), transparent calc(100% - 12px));
-    mask-image: linear-gradient(to left, #000 calc(100% - 64px), transparent calc(100% - 12px));
+    -webkit-mask-image: linear-gradient(
+        to left,
+        #000 calc(100% - var(--fade-end) - 44px),
+        transparent calc(100% - var(--fade-end))
+    );
+    mask-image: linear-gradient(
+        to left,
+        #000 calc(100% - var(--fade-end) - 44px),
+        transparent calc(100% - var(--fade-end))
+    );
 }
 .picture-row__line.is-cut-start.is-cut-end {
     -webkit-mask-image: linear-gradient(
         to right,
-        transparent 12px,
-        #000 64px,
-        #000 calc(100% - 64px),
-        transparent calc(100% - 12px)
+        transparent var(--fade-end),
+        #000 calc(var(--fade-end) + 44px),
+        #000 calc(100% - var(--fade-end) - 44px),
+        transparent calc(100% - var(--fade-end))
     );
     mask-image: linear-gradient(
         to right,
-        transparent 12px,
-        #000 64px,
-        #000 calc(100% - 64px),
-        transparent calc(100% - 12px)
+        transparent var(--fade-end),
+        #000 calc(var(--fade-end) + 44px),
+        #000 calc(100% - var(--fade-end) - 44px),
+        transparent calc(100% - var(--fade-end))
     );
 }
 
@@ -172,7 +189,7 @@
     z-index: 1;
 }
 
-/* The arrows, for a mouse: over the fade where something is cut off. */
+/* The arrows, for a mouse, where something is cut off: what slides under one has faded out before it. */
 .viewport .picture-row__more {
     position: absolute;
     top: 20px;
@@ -198,6 +215,9 @@
     height: 24px;
 }
 @media (hover: hover) {
+    .picture-row__line {
+        --fade-end: 32px;
+    }
     .picture-row__line.is-cut-start ~ .picture-row__more.is-start,
     .picture-row__line.is-cut-end ~ .picture-row__more.is-end {
         display: grid;

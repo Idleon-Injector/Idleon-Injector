@@ -19,8 +19,9 @@ export function collectBoxes(doc) {
     const ids = new Map();
     const idOf = (el) => ids.get(el) ?? ids.set(el, ids.size).get(el);
     const CONTROL = "button, a[href], select, textarea, input, .number-input-wrapper, .toggle-switch, [role=switch]";
-    // A cheat row's Autostart takes the end of its command's line, which fades out before it (system-cheats.css).
-    const OVER = ".auto-start";
+    // A cheat row's Autostart takes the end of its command's line, which fades out before it (system-cheats.css); so
+    // does a picture row before its arrows (picture-row.css).
+    const OVER = ".auto-start, .picture-row__more";
     const solid = (style) => /^rgb\(|, 1\)$/.test(style.backgroundColor);
     const filled = (style) =>
         !/, 0\)$/.test(style.backgroundColor) ||
