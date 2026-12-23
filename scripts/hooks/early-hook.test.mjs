@@ -36,14 +36,15 @@ test("installing an early hook reads its class once per hook, not again and agai
     hooks.installEarlyHooks();
     const registry = (window.__idleon_cheats__ = {});
     let reads = 0;
-    let prototype;
-    registry["scripts.ActorEvents_8"] = {
+    const game = {
+        methods: {},
         get prototype() {
             reads++;
-            return prototype ?? {};
+            return this.methods;
         },
     };
-    prototype = { init: () => "init" };
+    registry["scripts.ActorEvents_8"] = game;
+    game.methods = { init: () => "init" };
     reads = 0;
     assert.equal(registry["scripts.ActorEvents_8"].prototype.init(), "init");
     assert.ok(reads < 10, `the class was read ${reads} times`);
