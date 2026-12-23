@@ -9,11 +9,14 @@
 const http = require("http");
 const net = require("net");
 const path = require("path");
+const { createHash } = require("crypto");
 const fs = require("fs").promises;
 const TinyRouter = require("./tinyRouter");
+const { sendText } = require("./compress");
 const { initWebSocket, closeWebSocket } = require("./wsServer");
 const { setupPageRoutes } = require("./routes/pages");
 const { createLogger } = require("../utils/logger");
+const { version } = require("../../../package.json");
 
 const log = createLogger("WebServer");
 
@@ -29,6 +32,31 @@ const MIME_TYPES = {
     ".woff2": "font/woff2",
 };
 
+const TEXT_FILES = [".html", ".js", ".css", ".json", ".svg"];
+
+// The menu is about 300 files, so a phone waits for 300 answers at each open. The menu page is never kept by a browser
+// and names its files under /v-<version>/, which a browser keeps for good: the version is made from every file's size
+// and time, so any changed file (an update, an edit while the injector runs) gives all of them new addresses.
+let menuFiles = { version: null, stamps: new Map() };
+const stampOf = (stats) => `${stats.size} ${stats.mtimeMs}`;
+
+async function readMenuFiles(dir) {
+    const stamps = new Map();
+    const walk = async (folder) => {
+        const names = await fs.readdir(folder);
+        const readOne = async (name) => {
+            const file = path.join(folder, name);
+            const stats = await fs.stat(file);
+            if (stats.isDirectory()) await walk(file);
+            else stamps.set(file, stampOf(stats));
+        };
+        await Promise.all(names.map(readOne));
+    };
+    await walk(dir);
+    const all = JSON.stringify([version, [...stamps].sort()]);
+    return { version: createHash("sha256").update(all).digest("hex").slice(0, 16), stamps };
+}
+
 /**
  * Serves static files from the specified directory
  * @param {Object} req - Request object
@@ -38,7 +66,7 @@ const MIME_TYPES = {
  */
 async function serveStatic(req, res, staticDir) {
     const url = new URL(req.url, `http://${req.headers.host}`);
-    const pathname = url.pathname;
+    const [, asked, pathname] = /^(?:\/v-(\w+)(?=\/))?(.*)$/.exec(url.pathname);
     const isRootPath = pathname === "/" || pathname === "/index.html";
     let filePath = path.join(staticDir, isRootPath ? "entry/index.html" : pathname);
     if (!filePath.startsWith(staticDir + path.sep)) return false;
@@ -50,13 +78,21 @@ async function serveStatic(req, res, staticDir) {
         }
 
         const ext = path.extname(filePath).toLowerCase();
-        const content = await fs.readFile(filePath);
+        let content = await fs.readFile(filePath);
         const headers = { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" };
         if ([".html", ".js", ".css"].includes(ext)) {
             headers["Cache-Control"] = "no-store";
         }
-        res.writeHead(200, headers);
-        res.end(content);
+        if (isRootPath) {
+            menuFiles = await readMenuFiles(staticDir);
+            content = content.toString("utf8").replace(/(["'])\/(?=\w)/g, `$1/v-${menuFiles.version}/`);
+        } else if (asked && asked === menuFiles.version && menuFiles.stamps.get(filePath) === stampOf(stats)) {
+            // Only while it is the very file the version was made from; anything else is asked for again each time.
+            headers["Cache-Control"] = "private, max-age=31536000, immutable";
+        }
+        for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+        if (TEXT_FILES.includes(ext)) sendText(req, res, content);
+        else res.end(content);
         return true;
     } catch {
         return false;

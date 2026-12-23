@@ -565,3 +565,20 @@ Trade-off: which page owns a cheat is a hand-kept list (`src/ui/menu/pageCheats.
 it is real and every cheat outside it is in one of the nine groups.
 
 Source: [page cheats](../src/ui/menu/pageCheats.js), [panel](../src/ui/components/SystemCheats.js).
+
+## Let browsers keep the menu's files by version
+
+Decision: the server hands out the menu page with a version in every file's address (`/v-<version>/`), and a browser
+keeps those files for good. The version is made from the size and time of every file under `src/ui`, read again each
+time the page opens; the page itself is never kept. Text goes out compressed to other devices, not to this computer.
+
+Why: the menu is about 300 modules and styles without a bundler, and a phone asked for all of them at every open.
+
+Alternative: ask with an ETag each time (still 300 round trips, and a restored tab skips the asking, so it could mix old
+files with new ones), or bundle the menu (a build step for every source run).
+
+Trade-off: a file named without the version is another module with its own state, so UI code imports by relative path
+only (a test checks it), and a script that reaches into the open page imports from the page's own address
+(`MENU_FILES` in [shoot.mjs](../scripts/page-shots/shoot.mjs)).
+
+Source: [web server](../src/modules/server/webServer.js), [menu pages](../src/ui/menu/pageRegistry.js).
