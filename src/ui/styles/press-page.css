@@ -484,7 +484,8 @@
 /* A number on a line of its own: its word, the field, Max, and under it the line for what a save says. */
 .viewport .press-values.press-field {
     grid-template-rows: 40px 28px;
-    grid-template-columns: 104px minmax(0, 1fr) auto;
+    /* On a narrow side a long word takes two lines, and the number keeps its room. */
+    grid-template-columns: clamp(76px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr) auto;
 }
 .viewport .press-values.press-field[hidden] {
     display: none;
@@ -501,6 +502,16 @@
 .viewport .press-values.press-field > .account-row__controls > .account-btn {
     grid-row: 1;
     margin-top: 0;
+}
+.viewport .press-values.press-field .number-input-wrapper {
+    min-width: 0;
+}
+.viewport .press-values.press-field .number-input-wrapper input {
+    min-width: 0;
+    font-size: clamp(0.9375rem, calc(var(--press-side, 400px) * 0.0425), 1.0625rem);
+}
+.viewport .press-values.press-field .number-input-wrapper .number-input-btn {
+    margin: 0 clamp(2px, calc(var(--press-side, 400px) * 0.0125), 5px);
 }
 .viewport .press-values.press-field .save-state {
     grid-row: 2;
