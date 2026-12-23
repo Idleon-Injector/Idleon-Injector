@@ -6,7 +6,7 @@
  * - Values map (free revives)
  * - W5: gaming snail mail, divinity unlinks, rift unlock, blinding lantern
  * - Currencies (teleports, tickets, obol fragments, silver pens)
- * - Cloud save (pause cloud saving)
+ * - Cloud save (pause cloud saving, seconds of play for the cloud save watch)
  * - Monster respawn time
  * - Options list account (unban, event items, minigames, quick ref, etc.)
  * - Alchemy (vial attempts)
@@ -17,6 +17,7 @@
 
 import { cheatConfig, cheatState } from "../core/state.js";
 import { cList, events, gga } from "../core/globals.js";
+import { cloudSaveTimer } from "../core/cloudSave.js";
 import { defineHook } from "../core/hooks.js";
 import { rackDefinitions, rackEquipment } from "../helpers/attire/rack.js";
 
@@ -149,6 +150,8 @@ defineHook(
         },
     }
 );
+
+defineHook({ id: "cloudSave", target: () => gga, property: "CloudsaveTimer" }, { set: cloudSaveTimer });
 
 // Monster respawn time - intercept the array's element writes
 defineHook(
