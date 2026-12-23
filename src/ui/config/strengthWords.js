@@ -110,6 +110,7 @@ export const STRENGTH_WORDS = {
     unban: [["", [["cheatConfig.unban", "Ban protection", "Can't stop every kind."]]]],
     ingameui: [["", [["cheatConfig.ingameUI", "Menu in the game"]]]],
     steamachieve: [["", [["cheatConfig.steamachieve", "Steam achievements"]]]],
+    fpslimit: [["", [["cheatConfig.fpsLimit", "60 fps limit"]]]],
     chng: [["", [["cheatConfig.chng_enabled", "Allow this command", "Can break your save."]]]],
     "godlike respawn": at("godlike", [["", [["respawn", "Respawn", "1 second at most."]]]]),
     "minigame fishing": at("minigame.fishing", [["", [["skipWhale", "Skip the whale", "Off to farm the megalodon."]]]]),
@@ -1077,7 +1078,9 @@ export const STRENGTH_WORDS = {
  * `cheat` that cheat's strength ends in a way to Raw settings.
  */
 export const LEFT_OUT = {
+    "cheatConfig.freezeGuard": { why: "Always on; only off for a test." },
     "cheatConfig.unlock.islands": { why: "Text: which islands.", cheat: "unlock islands" },
+    "cheatConfig.fewerDrops": { why: "Always on; only off for a test." },
     "cheatConfig.wide.perfectobols.preferredstat": { why: "Text: which stat.", cheat: "wide perfectobols" },
     "cheatConfig.wide.votebonus": { why: "A list: which bonuses.", page: "account.votebonus" },
     "cheatConfig.wide.attire.outfits": { why: "Text: which outfits.", page: "account.attire-rack" },

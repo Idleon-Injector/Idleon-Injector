@@ -70,7 +70,7 @@ test("every row is a setting there is, once, under a command there is", () => {
     );
     assert.equal(new Set(rows.map(({ key }) => key)).size, rows.length, "a setting stands twice");
     // The injector's own switches are on the Settings page, no command of their own.
-    const own = ["unban", "ingameui", "steamachieve"];
+    const own = ["unban", "ingameui", "steamachieve", "fpslimit"];
     assert.deepEqual(
         Object.keys(STRENGTH_WORDS).filter((command) => !cheats[command] && !own.includes(command)),
         []

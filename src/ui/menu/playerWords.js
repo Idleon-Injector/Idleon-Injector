@@ -89,6 +89,7 @@ export const PLAYER_WORDS = {
 
     "injectorConfig.webUiOnNetwork": ["Phone", "Mobile", "Tablet", "Wifi", "LAN"],
     "cheatConfig.ingameUI": ["Overlay", "In-game menu"],
+    "cheatConfig.fpsLimit": ["Frame rate", "Lag", "Performance"],
 };
 
 export const SHORT_FORMS = {

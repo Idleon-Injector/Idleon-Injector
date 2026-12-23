@@ -29,7 +29,8 @@ const log = createLogger("API");
  * @param {number} config.cdpPort - Chrome DevTools Protocol port
  * @param {string} [config.saveCopiesDir] - Where save copies go (the injector's folder by default)
  * @param {string} [config.configCopiesDir] - Where config copies are (the injector's folder by default)
- * @returns {() => Promise<void>} stops the routes' timers; resolves once a save copy being taken is stored
+ * @returns {(() => Promise<void>) & {pullSaveCopy: () => Promise<void>}} stops the routes' timers; resolves once a save
+ *   copy being taken is stored. `pullSaveCopy` stores the copy the game still holds, for a page about to be reloaded
  */
 function setupApiRoutes(app, context, client, config) {
     const gameBridge = createGameBridge(client.Runtime, context);
@@ -116,7 +117,7 @@ function setupApiRoutes(app, context, client, config) {
         });
     });
 
-    return stop;
+    return Object.assign(stop, { pullSaveCopy: saveCopies.pullSaveCopy });
 }
 
 module.exports = { setupApiRoutes };

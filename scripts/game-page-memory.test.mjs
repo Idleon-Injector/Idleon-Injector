@@ -24,7 +24,7 @@ test("the game's page keeps no downloads and no logged objects for the injector"
     const { setupIntercept } = loadCommonJs("src/modules/game/cheatInjection.js", {
         "chrome-remote-interface": async () => client,
         "../server/wsServer": { gameKey: "key", automationSwitched() {} },
-        "../utils/logger": { createLogger: () => ({ debug() {}, info() {}, warn() {}, error() {} }) },
+        "../utils/logger": { createLogger: () => ({ debug() {}, info() {}, warn() {}, error() {}, file() {} }) },
         fs: { promises: { readFile: async () => "" } },
     });
     await setupIntercept(undefined, { interceptPattern: "" }, [], {}, 1);

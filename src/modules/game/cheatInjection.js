@@ -85,7 +85,9 @@ async function intercept(client, config, startupCheats, cheatConfig) {
     Runtime.exceptionThrown(({ exceptionDetails: details }) => {
         letGo();
         const frame = details.stackTrace?.callFrames?.[0] ?? (details.url ? details : null);
-        noteGameError(details.exception?.description ?? details.text, frameOf(frame) ?? "");
+        const text = details.exception?.description ?? details.text;
+        // Whole, with its stack, in the log file: once each, as one can come back every few seconds.
+        if (noteGameError(text, frameOf(frame) ?? "")) log.file("warn", "The game had an error:", text);
     });
 
     // Network is on for the switched-off cache only. By default it also keeps a copy of everything the game downloads, in
