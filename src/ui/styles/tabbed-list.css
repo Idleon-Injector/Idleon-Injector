@@ -846,6 +846,8 @@
 .viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child {
     display: none;
 }
+.sailing-captains .number-input-wrapper:not([data-signs="few"])::before,
+.meals-table .number-input-wrapper:not([data-signs="few"])::before,
 .value-cells .number-input-wrapper[data-signs="most"]::before,
 .statue-cells .number-input-wrapper[data-signs="most"]::before {
     content: "";
@@ -859,11 +861,55 @@
     background: var(--c-here);
     opacity: 0;
 }
-.value-row:hover .number-input-wrapper[data-signs="most"]::before,
+.value-row:hover .number-input-wrapper:not([data-signs="few"])::before,
 .statue-row:hover .number-input-wrapper[data-signs="most"]::before,
-.value-row:focus-within .number-input-wrapper[data-signs="most"]::before,
+.value-row:focus-within .number-input-wrapper:not([data-signs="few"])::before,
 .statue-row:focus-within .number-input-wrapper[data-signs="most"]::before {
     opacity: 1;
+}
+/* The narrowest columns, a captain's and a meal's, beside the cheats: a number shows whole there from three digits on. From
+   five on it has no −, and a captain's level or bonus of four is written smaller beside it. */
+@media (min-width: 1280px) {
+    .viewport .sailing-captains .value-cells .number-input-wrapper,
+    .viewport .meals-table .value-cells .number-input-wrapper {
+        overflow: visible;
+    }
+    .viewport
+        .sailing-captains.sailing-captains.sailing-captains
+        .value-cells.value-cells
+        .number-input-wrapper
+        > input,
+    .viewport .meals-table.meals-table.meals-table .value-cells.value-cells .number-input-wrapper > input {
+        flex-shrink: 0;
+        width: calc(max(var(--chars, 1), 2) * 1ch + 2px);
+    }
+    .viewport .sailing-captains .number-input-wrapper:not([data-signs="few"]) > input,
+    .viewport .meals-table .number-input-wrapper:not([data-signs="few"]) > input {
+        font-size: max(0.6875rem, min(var(--cell-text, var(--size-value)), calc(6.4rem / var(--chars, 1))));
+    }
+    .viewport .sailing-captains .value-cells > :nth-child(2) .number-input-wrapper[data-signs="few"] > input,
+    .viewport .sailing-captains .value-cells > :nth-child(n + 4) .number-input-wrapper[data-signs="few"] > input {
+        font-size: min(var(--size-value), calc(3.2rem / var(--chars, 1)));
+    }
+    .viewport
+        .sailing-captains
+        .number-input-wrapper:not([data-signs="few"])
+        > .number-input-btn.number-input-btn:first-child,
+    .viewport
+        .meals-table
+        .number-input-wrapper:not([data-signs="few"])
+        > .number-input-btn.number-input-btn:first-child {
+        display: none;
+    }
+    /* A bonus without a max has its max's room for that. */
+    .viewport
+        .sailing-captains
+        .value-cells
+        > :nth-child(n + 4)
+        .number-input-wrapper:not(.number-input-wrapper--capped):not([data-signs="few"])
+        > .number-input-btn.number-input-btn:last-child {
+        margin-left: 3px;
+    }
 }
 .value-head__label {
     font-size: 0.8125rem;
