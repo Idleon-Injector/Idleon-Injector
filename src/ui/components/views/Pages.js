@@ -8,6 +8,7 @@ import { Icons } from "../../assets/icons.js";
 import { Loader } from "../Loader.js";
 import { menuTree, menuError } from "../../menu/pageRegistry.js";
 import { pageLeft, pageShown } from "../../menu/menuModel.js";
+import { pageOnScreen } from "../../menu/openPage.js";
 import { VIEWS } from "../../state/constants.js";
 import { renderLazyPanes } from "./account/tabShared.js";
 import { frameSoon } from "../PageFrame.js";
@@ -39,6 +40,7 @@ const WorldFrame = (tree) => {
         const now = store.app.activeTab === VIEWS.PAGES.id ? activePage.val : null;
         if (onScreen && onScreen !== now) pageLeft(onScreen);
         onScreen = now;
+        pageOnScreen.val = now;
         if (now) pageShown(now);
     });
 

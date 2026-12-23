@@ -17,6 +17,7 @@
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
+import { openPagePane, openView } from "../menu/openPage.js";
 import { searchHits } from "../menu/pageSearch.js";
 import { SIDE } from "./SystemCheats.js";
 import { PageLight } from "./PageLight.js";
@@ -40,7 +41,8 @@ export const titleOnBar = van.state(false);
 const shown = (node) => node.getClientRects().length > 0;
 // A notice with nothing to say stands there empty.
 const says = (node) => shown(node) && node.textContent.trim() !== "";
-const openView = () => document.querySelector("#tab-content > .tab-pane.active");
+// What the frame looks through: the open page, never the ones opened before it, or the view when it has no pages.
+const openBox = (view) => (view.id === VIEWS.PAGES.id && openPagePane()) || view;
 
 /** Works the frame out again; set once the bar is made. */
 let relayout = () => {};
@@ -267,10 +269,12 @@ export const PageBar = ({ bar, panel }, close) => {
         const view = viewport && openView();
         if (!view) return;
         const desktop = window.matchMedia(DESKTOP).matches;
-        const header = [...view.querySelectorAll(".account-tab-header")].find(shown) ?? null;
+        const box = openBox(view);
+        const header = [...box.querySelectorAll(".account-tab-header")].find(shown) ?? null;
         dock(desktop ? header : null);
         viewport.classList.toggle("pages-frame", desktop);
-        const page = (docked && view.querySelector(".world-sub-pane.active > .tab-container")) || view;
+        const page =
+            (docked && box !== view && [...box.children].find((node) => node.matches(".tab-container"))) || view;
         if (watched !== page) {
             // The page left behind goes back to its own width, for a narrower window.
             watched?.style.removeProperty("--page-measure");
@@ -293,14 +297,14 @@ export const PageBar = ({ bar, panel }, close) => {
         fit();
         // A list first, then the box it scrolls with: what stands there is the box's to say. One that is no longer such a
         // box lets go of it.
-        for (const box of [...view.querySelectorAll(LIST_SCROLLERS)].filter(shown).reverse()) standHeads(box);
-        const loading = [...view.querySelectorAll(".account-loader")].some(shown);
+        for (const list of [...box.querySelectorAll(LIST_SCROLLERS)].filter(shown).reverse()) standHeads(list);
+        const loading = [...box.querySelectorAll(".account-loader")].some(shown);
         // The page's own list, not a short one over it.
         const list =
-            [...view.querySelectorAll(".tabbed-list__body")]
+            [...box.querySelectorAll(".tabbed-list__body")]
                 .filter((body) => shown(body) && !body.closest(".system-cheats"))
                 .sort((a, b) => b.scrollHeight - a.scrollHeight)[0] ??
-            [...view.querySelectorAll(".account-list")].find(shown);
+            [...box.querySelectorAll(".account-list")].find(shown);
         pageLight.show({
             world: view.id === VIEWS.PAGES.id ? store.app.menuWorld : null,
             light: header?.dataset.light,
@@ -346,7 +350,7 @@ const scrolls = (node) =>
 const pageScroll = () => {
     const view = openView();
     if (!view) return null;
-    return [view, ...view.querySelectorAll(SCROLLERS)]
+    return [view, ...openBox(view).querySelectorAll(SCROLLERS)]
         .filter((node) => shown(node) && !node.matches(".system-cheats__rows") && scrolls(node))
         .sort((a, b) => b.clientHeight - a.clientHeight)[0];
 };

@@ -17,6 +17,7 @@
  */
 
 import van from "../vendor/van-1.6.0.js";
+import { paneOf } from "./openPage.js";
 import { tabRequest } from "./pageRegistry.js";
 
 // The rows the search leaves on the open page, or null while it isn't searching. Set only when it changes, so a tray
@@ -43,8 +44,6 @@ const normalize = (text) =>
 // A cheat's strength open beside the page isn't the page's, and a picked square's card is that square's: the search
 // leaves them as they are.
 const BESIDE = ".strength-pane, .board-card, .field-card";
-const paneOf = (pageId) =>
-    document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`);
 
 const textsIn = (box, text) =>
     [...box.querySelectorAll("*")].filter((el) => !el.firstElementChild && normalize(el.textContent) === text);

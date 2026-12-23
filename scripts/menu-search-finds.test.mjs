@@ -155,6 +155,7 @@ test("a found part is its row on the open page, its tab opened first, and nothin
     const hiddenPane = { getAttribute: () => "tab-2", dataset: { tab: "well" } };
     const pane = {
         offsetParent: {},
+        getAttribute: () => "account.bubba",
         querySelectorAll: () => [
             node("Free levels", true, { row }),
             node("Kill (count)", false, { pane: hiddenPane }),
@@ -162,7 +163,7 @@ test("a found part is its row on the open page, its tab opened first, and nothin
         ],
     };
     globalThis.document = {
-        querySelector: () => pane,
+        querySelector: () => ({ children: [pane] }),
         getElementById: (id) => ({ click: () => clicked.push(id) }),
     };
     t.after(() => delete globalThis.document);
@@ -193,8 +194,11 @@ test("a line the game names is its own row, not a picture slot that holds it fur
     };
     const slot = row(".item-slot", "1_Fiona Slot 1 +10% Total Defence · Grounded Nanochip");
     const owned = row(".account-row", "Grounded Nanochip +10% Total Defence");
-    const pane = { offsetParent: {}, querySelectorAll: () => [slot, owned] };
-    globalThis.document = { querySelector: () => pane, createTreeWalker: () => ({ nextNode: () => null }) };
+    const pane = { offsetParent: {}, getAttribute: () => "w4.lab.chips", querySelectorAll: () => [slot, owned] };
+    globalThis.document = {
+        querySelector: () => ({ children: [pane] }),
+        createTreeWalker: () => ({ nextNode: () => null }),
+    };
     globalThis.NodeFilter = { SHOW_TEXT: 4 };
     t.after(() => {
         delete globalThis.document;
