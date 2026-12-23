@@ -52,8 +52,8 @@ export const eventShopGifts = () =>
 
 /**
  * Write a batch (writePaths), and keep track of the gifts in it. An item that comes with its counter gave its gift; one
- * that goes with its counter (an Undo) took it back. A restored save copy (`restore`) that writes the owned items or a
- * counter takes back the gift of every item it leaves off.
+ * that goes with its counter (an Undo) took it back. After a restored save copy (`restore`) that writes the owned items,
+ * those owned count as given and the others don't; one that writes only a counter takes back the gift of an item that's off.
  */
 export const writeEventShop = (writes, restore = false) => {
     // A write of what holds the value (`Menagerie[0]`, from a save copy) is a write of the value.
@@ -68,7 +68,8 @@ export const writeEventShop = (writes, restore = false) => {
     for (const { letter, path } of gifts) {
         const owned = now.includes(letter);
         if (restore) {
-            if (!owned && (landed(OWNED) || landed(path))) gave().delete(letter);
+            if (owned && landed(OWNED)) gave().add(letter);
+            else if (!owned && (landed(OWNED) || landed(path))) gave().delete(letter);
         } else if (owned !== before.includes(letter) && landed(path)) {
             if (owned) gave().add(letter);
             else gave().delete(letter);
