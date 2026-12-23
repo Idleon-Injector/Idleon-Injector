@@ -182,8 +182,11 @@ for (const [file, tab, kind] of TABS) {
         const seen = askGame({ pictures: false });
         const root = await open(file, tab);
         assert.equal(rowsOf(root).filter(shows).length, 0);
-        // Stamps' own picture, beside its title, is a stamp too, asked on its own.
-        const strips = () => seen.filter(([k, ...names]) => k === kind && names.length > 1).length;
+        // Stamps' own picture, beside its title, is a stamp too, asked on its own; the row of characters asks for its
+        // classes with the white figure (class 1) first.
+        const strips = () =>
+            seen.filter(([k, ...names]) => k === kind && names.length > 1 && !(k === "class" && names[0] === "1"))
+                .length;
         await until(() => strips() > 0, "the strip");
         assert.equal(strips(), 1);
         assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));
@@ -843,9 +846,11 @@ for (const [file, tabs] of WORLDS) {
         const asked = askGame({});
         const root = (await importRepo(page)).default.component();
         await until(() => allRowsOf(root).length > 0, "the rows");
-        // The menu asks for a mob of its own now and then.
+        // The menu asks for a mob of its own now and then, and Caverns for its row of caverns.
         const names = () =>
-            asked.flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)));
+            asked
+                .flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)))
+                .filter((name) => !(file.endsWith("caverns.js") && name.startsWith("hole:POI")));
         for (const [i, [tab, wanted, name, picture]] of tabs.entries()) {
             if (i) {
                 asked.length = 0;
@@ -896,7 +901,12 @@ test("Caverns and Villagers opened on a tab without pictures: the next tab has i
         click(button(before, tab));
         art.clear();
         const asked = askGame({});
-        const holes = () => asked.filter(([kind]) => kind === "hole").flatMap(([, ...names]) => names);
+        // Not the row of caverns' own.
+        const holes = () =>
+            asked
+                .filter(([kind]) => kind === "hole")
+                .flatMap(([, ...names]) => names)
+                .filter((name) => !(file.endsWith("caverns.js") && name.startsWith("POI")));
         const root = (await importRepo(`src/ui/pages/${file}`)).default.component();
         await until(() => holes().length > 0, `${tab}: whether the game hands pictures over`);
         await until(() => allRowsOf(root).length > 0 && allRowsOf(root).every(shows), "every tab's boxes");

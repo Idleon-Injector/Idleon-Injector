@@ -49,7 +49,11 @@ const type = (input, value) => {
 };
 const enter = (row, input) => row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
 const pickOption = (root, label) =>
-    click(byClass(root, "pick-in-place__option").find((node) => text(node).includes(label)));
+    click(
+        [...byClass(root, "picture-row__item"), ...byClass(root, "pick-in-place__option")].find((node) =>
+            text(node).includes(label)
+        )
+    );
 // The tray's Set all: its number, then its button; and the tray's line (what it acts on, or its question).
 const setAll = (root, value) => {
     type(inputs(byClass(root, "account-setall-row")[0])[0], value);
