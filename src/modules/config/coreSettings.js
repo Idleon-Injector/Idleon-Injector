@@ -16,12 +16,29 @@ module.exports = {
             default: true,
             description: "Keeps the game going when one of its timers fails, instead of freezing for good",
         },
+        fastHpText: {
+            default: true,
+            description: "Shows your HP and MP without working out the maximums twice a frame",
+        },
+        fastQuestList: { default: true, description: "Sorts the quest list without a freeze on map changes" },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
+        smallSave: {
+            default: true,
+            description: "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
+        },
         fpsLimit: {
             default: false,
             description: "Draws the game 60 times a second at most. Game speed stays the same",
         },
+        restMinimized: { default: true, description: "Draws one picture a second while the game is minimized" },
+        fastActors: { default: true, description: "Makes monsters and items faster and with less memory" },
+        sharedTints: { default: true, description: "Recolors monsters of the same color only once" },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
+        quickStart: {
+            default: true,
+            description:
+                "Loads songs and animation pictures when they're first used, for a faster start on less memory",
+        },
         fewerDrops: {
             default: true,
             description: "Draws only some of the items on a crowded floor. All of them stay there",
