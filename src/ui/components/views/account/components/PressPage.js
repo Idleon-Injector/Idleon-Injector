@@ -544,6 +544,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         void press.made.val;
         requestAnimationFrame(settle);
     });
+    // And as Tab is pressed, before it moves: what shows may have changed since (another of the page's tabs).
+    document.addEventListener("keydown", (e) => e.key === "Tab" && settle(), true);
 
     // ---- Escape closes it, unless it only took back what was typed. ----
     let typed = null;

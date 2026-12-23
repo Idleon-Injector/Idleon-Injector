@@ -317,6 +317,8 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
                 lines: () => now().map((field) => line.get(field)),
                 word,
                 placeholder: "Same for all",
+                // A search can leave only what the clicker has, which it never sets.
+                disabled: () => !now().length,
                 onDone: (result, all) => {
                     if (result?.ok) for (const { index } of all) failureOf({ index }).val = "";
                     void readGives();

@@ -24,7 +24,7 @@ export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClas
     const parseInputValue = (raw, strict = false) =>
         resolveNumberInput(raw, { formatted: isFormatted, float: isFloat, min: 0, strict });
 
-    return EditableNumberRow({
+    const node = EditableNumberRow({
         valueState: fieldState,
         normalize: (rawValue) => parseInputValue(rawValue, true),
         write: async (nextValue) => {
@@ -57,4 +57,7 @@ export const ClickerRow = ({ field, fieldState, onWrite, warnBadgeClass, rowClas
         },
         ...row,
     });
+    // Words the page's search finds it by, besides its name.
+    if (field.search) node.setAttribute("data-search", field.search);
+    return node;
 };

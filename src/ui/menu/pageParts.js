@@ -8,8 +8,8 @@ export const PAGE_PARTS = {
     "account.map": [["Open all", ""]],
     "account.orion": [
         ["Feathers", ""],
-        ["Feathers This Run", ""],
-        ["Shiny Feathers Owned", ""],
+        ["Feathers This Run", "Feathers Made This Run"],
+        ["Shiny Feathers Owned", "Shiny Feathers (count)"],
         ["Feather Generation", ""],
         ["Bonuses of Orion", ""],
         ["Feather Multiplier", ""],
@@ -22,9 +22,9 @@ export const PAGE_PARTS = {
     ],
     "account.poppy": [
         ["Bluefin Fish", ""],
-        ["Lifetime Bluefin", ""],
+        ["Lifetime Bluefin", "Lifetime Bluefin Caught"],
         ["Reset Points", ""],
-        ["Shiny Progress", ""],
+        ["Shiny Progress", "Shiny Progress Bar"],
         ["Tasty Fishbait", ""],
         ["Quick Reeling", ""],
         ["Shiny Lure", ""],

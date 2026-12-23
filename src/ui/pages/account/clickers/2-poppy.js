@@ -13,9 +13,16 @@ import { amountText, ClickerPage } from "../../../components/views/account/compo
 
 const POPPY_VALUES = [
     { index: 267, label: "Bluefin Fish", picture: "clicker:Bluefin", live: true, formatted: true },
-    { index: 280, label: "Lifetime Bluefin", picture: "clicker:BluefinCaught", live: true, formatted: true },
+    {
+        index: 280,
+        label: "Lifetime Bluefin",
+        search: "Lifetime Bluefin Caught",
+        picture: "clicker:BluefinCaught",
+        live: true,
+        formatted: true,
+    },
     { index: 290, label: "Reset Points", picture: "clicker:ResetPoints", formatted: true },
-    { index: 289, label: "Shiny Progress", picture: "clicker:ShinyBar", float: true },
+    { index: 289, label: "Shiny Progress", search: "Shiny Progress Bar", picture: "clicker:ShinyBar", float: true },
 ];
 const POPPY_UPGRADES = [
     { index: 268, label: "Tasty Fishbait" },

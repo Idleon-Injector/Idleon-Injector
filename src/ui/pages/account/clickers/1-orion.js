@@ -13,8 +13,21 @@ import { ClickerPage } from "../../../components/views/account/components/Clicke
 const VALUES = [
     { index: 253, label: "Feathers", picture: "clicker:Feathers", live: true, formatted: true },
     // The next upgrade unlocks at its target.
-    { index: 263, label: "Feathers This Run", picture: "clicker:FeathersMade", live: true, formatted: true },
-    { index: 264, label: "Shiny Feathers Owned", picture: "clicker:ShinyFeathers", formatted: true },
+    {
+        index: 263,
+        label: "Feathers This Run",
+        search: "Feathers Made This Run",
+        picture: "clicker:FeathersMade",
+        live: true,
+        formatted: true,
+    },
+    {
+        index: 264,
+        label: "Shiny Feathers Owned",
+        search: "Shiny Feathers (count)",
+        picture: "clicker:ShinyFeathers",
+        formatted: true,
+    },
 ];
 
 const UPGRADES = [

@@ -130,9 +130,12 @@ test("orion: a save that failed is said under its picture too, and whatever save
     }
     await setAll(root, 2000);
     await until(() => note(root, "Feather Restart") === "Lv 2,000", "Set all to save it instead");
-    save("1,234");
-    await until(() => note(root, "Feather Restart") === "Lv 1,234", "the next try");
-    assert.equal(ola[258], 1234, "a number written with its comma is that number");
+    save("1,234,567");
+    await until(() => note(root, "Feather Restart") === "Lv 1.23M", "the next try");
+    assert.equal(ola[258], 1234567, "a number written with its commas is that number");
+    // The field shows it in full, so its short form was typed.
+    save("1.23M");
+    await until(() => ola[258] === 1230000, "the short form to save too");
 });
 
 test("the names these had before still find them on the page", async () => {
@@ -144,4 +147,14 @@ test("the names these had before still find them on the page", async () => {
         ["Bonuses from Poppy", "Poppy Permanent Bonus"],
     ])
         assert.ok(search.includes(`${name} ${old}`), old);
+    const values = [...byClass(root, "clicker-values"), ...byClass(await open(ORION), "clicker-values")]
+        .flatMap((line) => byClass(line, "account-row"))
+        .map((row) => row.attributes["data-search"]);
+    for (const old of [
+        "Lifetime Bluefin Caught",
+        "Shiny Progress Bar",
+        "Feathers Made This Run",
+        "Shiny Feathers (count)",
+    ])
+        assert.ok(values.includes(old), old);
 });
