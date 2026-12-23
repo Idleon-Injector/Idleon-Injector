@@ -573,7 +573,7 @@ Source: [game side](../src/cheats/helpers/petPictures.js), [packs](../src/cheats
 
 ## Load songs and animation frames when they're used
 
-Decision: just before the game loads its files, three of its loading steps change. Songs load when they're first
+Decision: as the game loads its first file, three of its loading steps change. Songs load when they're first
 played, a picture reaches the browser as text instead of a file of its own, and an animation's frame is cut out of its
 sheet when its picture is first used. Everything they rely on is checked first; when one part is missing or different,
 none of them is made and the help report says so.
