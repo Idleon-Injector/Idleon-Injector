@@ -62,6 +62,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import {
+    buildNodes,
     bonusText,
     cleanName,
     joinClasses,
@@ -1250,7 +1251,7 @@ const CogsTab = () => {
         queueMicrotask(() => {
             // Focus in a row that goes stays in the editor.
             const focused = host.contains(document.activeElement);
-            host.replaceChildren(...render());
+            host.replaceChildren(...buildNodes(render));
             if (focused) editor.focus({ preventScroll: true });
         });
     };

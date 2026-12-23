@@ -20,6 +20,7 @@ import {
     switchAutomation,
     useStillWaiting,
 } from "./views/account/automation.js";
+import { buildNodes } from "./views/account/accountShared.js";
 
 const { button, div, h3, li, p, section, span, ul } = van.tags;
 
@@ -166,17 +167,12 @@ export const HomeAutomations = ({ config, load }) => {
             load();
             return { ok: entry.val.on === on };
         };
-        card = Card({
-            entry,
-            settings,
-            said: late.over(said),
-            flip,
-            openPage: () => {
-                close();
-                const { page, tab = null } = aboutOf(cheat);
-                store.openMenu({ world: "automation", page: `automation.${page}`, tab });
-            },
-        });
+        const openPage = () => {
+            close();
+            const { page, tab = null } = aboutOf(cheat);
+            store.openMenu({ world: "automation", page: `automation.${page}`, tab });
+        };
+        [card] = buildNodes(() => Card({ entry, settings, said: late.over(said), flip, openPage }));
         all.append(card);
         place(nodeOf(cheat));
         card.focus({ preventScroll: true });
@@ -220,7 +216,8 @@ export const HomeAutomations = ({ config, load }) => {
             if (known) known.entry.val = automation;
             else {
                 const entry = van.state(automation);
-                shown.set(automation.cheat, { entry, node: Entry(entry) });
+                const [node] = buildNodes(() => Entry(entry));
+                shown.set(automation.cheat, { entry, node });
             }
             const { node } = shown.get(automation.cheat);
             if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);
