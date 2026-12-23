@@ -1,6 +1,6 @@
 /*
- * Home (views/Home.js): the save's problems, the automations that run (HomeAutomations.js), then the cheats that are on
- * and the pinned ones (HomeLists.js), one under the other and scrolling together. All three stand in the same columns, as
+ * Home (views/Home.js): what is wrong with the save, the automations that run (HomeAutomations.js), then the cheats
+ * that are on and the pinned ones (HomeLists.js), one under the other and scrolling together. The three lists stand in the same columns, as
  * many as fit, and every switch and Run ends its column, so they share one line down the page.
  */
 .viewport #home-tab.active {
@@ -54,7 +54,8 @@
     overflow: visible;
 }
 
-/* The save's problems: one quiet line over everything, there only while there are any. */
+/* The save's problems, and cloud saves that don't get through: one quiet line each over everything, there only while
+   it is so. */
 .home-save {
     display: flex;
     align-items: center;
@@ -63,6 +64,14 @@
     padding: 0 var(--row-pad);
     font-size: var(--size-body);
     color: var(--c-text-body);
+}
+.home-save:not([hidden]) + .home-save {
+    margin-top: -10px;
+}
+/* Narrow, the reason takes a line of its own. */
+.home-save__why {
+    display: inline-block;
+    color: var(--c-text-muted);
 }
 .home-save svg {
     flex: none;

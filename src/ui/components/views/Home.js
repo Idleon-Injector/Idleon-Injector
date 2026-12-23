@@ -1,16 +1,17 @@
 /**
- * Home, from top to bottom: the save's problems while there are any, the automations that run (HomeAutomations.js), the
- * cheats that are on and the pinned ones (HomeLists.js). The sidebar lists every world and page, so Home
- * doesn't. It stands in the pages' frame (PageFrame.js); its parts scroll together.
+ * Home, from top to bottom: the save's problems while there are any, cloud saves that no longer get through, the
+ * automations that run (HomeAutomations.js), the cheats that are on and the pinned ones (HomeLists.js). The sidebar
+ * lists every world and page, so Home doesn't. It stands in the pages' frame (PageFrame.js); its parts scroll together.
  */
 
 import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
-import { fetchAccountCheck, readConfigInTurn } from "../../services/api.js";
+import { fetchAccountCheck, readComputed, readConfigInTurn } from "../../services/api.js";
 import { Icons } from "../../assets/icons.js";
 import { HomeAutomations } from "../HomeAutomations.js";
 import { HomeLists } from "../HomeLists.js";
+import { cheatName } from "../../menu/cheatNames.js";
 import { askAgain } from "../../services/pagePictures.js";
 import { useCheatsConfig } from "../SystemCheats.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
@@ -69,6 +70,40 @@ const SaveProblems = (resting) => {
     );
 };
 
+/** Why, by the game side's word for it (src/cheats/core/cloudSave.js). */
+const NO_SAVE_BECAUSE = {
+    internet: "Check your internet.",
+    cheat: `"${cheatName({ value: "cloudz" }).label}" is on.`,
+    account: "Another account signed in.",
+    refused: "The server refused it.",
+};
+
+/** One line while the game's cloud saves don't get through. Asked for only as Home opens, so it never comes later. */
+const NoCloudSave = (resting) => {
+    const found = van.state(null);
+    const shown = van.state(null);
+    van.derive(() => {
+        if (resting.val) shown.val = store.app.heartbeat ? found.val : null;
+    });
+    let reads = 0;
+    const ask = async () => {
+        if (store.app.activeTab !== VIEWS.HOME.id || !store.app.heartbeat) return;
+        const read = ++reads;
+        const trouble = await readComputed("cloudSave", "trouble").catch(() => null);
+        if (read === reads) found.val = trouble;
+    };
+    van.derive(() => void ask());
+    // The menu opened in the game with Home still on it.
+    window.addEventListener("focus", ask);
+    const words = () => {
+        const { minutes, why } = shown.val ?? {};
+        const time = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
+        const because = NO_SAVE_BECAUSE[why];
+        return span(`No cloud save for ${time}. `, because ? span({ class: "home-save__why" }, because) : "");
+    };
+    return div({ class: "home-save", hidden: () => !shown.val, role: "status" }, Icons.Warning(), words);
+};
+
 export const Home = () => {
     const cheats = useCheatsConfig(readConfigInTurn);
     // Read now, and again when the player comes back to Home or to the window: a page, Settings or the other window may
@@ -108,6 +143,7 @@ export const Home = () => {
                     onpointerleave: () => (resting.val = true),
                 },
                 SaveProblems(resting),
+                NoCloudSave(resting),
                 HomeAutomations({ load: cheats.load, settled }),
                 ...HomeLists(cheats, resting)
             )
