@@ -75,8 +75,8 @@ const WARDROBE = {
     preview: wardrobePreview,
     compare: wardrobeCompare,
     gain: wardrobeGain,
-    capture: () => {
-        characterInPlay();
+    capture: ({ character } = {}) => {
+        characterInPlay(character);
         return captureWardrobe();
     },
     food: wardrobeFood,
