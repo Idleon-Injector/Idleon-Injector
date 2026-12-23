@@ -106,6 +106,9 @@ function bonusText(menu, cauldron, bubble, row) {
     return text.split("$").join(y6).split("{").join(String(shown));
 }
 
+/** A bubble's % of its max at this level; null for bubbles without a max. */
+const percentOf = (row, level) => (DECAY.includes(row[3]) ? (100 * level) / (level + Number(row[2])) : null);
+
 /**
  * One bubble's level, % of max, next cost per slot and particle option. The menu offers a particle buy when
  * the atom collider is on, the first cost slot is 1e8 or more and not Bits or a W6 currency; it pays only the
@@ -138,8 +141,7 @@ function readBubble(owned, cauldron, bubble) {
         id: `${cauldron}:${bubble}`,
         name: String(row[0]),
         level,
-        // null for bubbles without a max.
-        percent: DECAY.includes(row[3]) ? (100 * level) / (level + Number(row[2])) : null,
+        percent: percentOf(row, level),
         costs,
         particle,
     };
@@ -202,7 +204,7 @@ export function getAutomationBubbles() {
  * over stop-at. Without one, % of max over the target for decay bubbles, and level over the linear level for the
  * others. null when a bubble without a max has neither.
  */
-function progress({ percent, level }, stopAt, target, linear) {
+function progress(percent, level, stopAt, target, linear) {
     const goal = stopAt ?? (percent === null ? linear : null);
     if (goal !== null) return goal > 0 ? level / goal : 1;
     if (percent === null) return null;
@@ -228,61 +230,81 @@ export function noteBubblePopup(actor) {
 }
 
 /**
- * The bubbles that may buy now, each with its progress as the cost, so the engine's cheapest-first buys the one
- * furthest behind. The menu's buy event skips its affordability check with the menu closed (that check only covers
- * cost icons on screen) and would take currencies below 0, so every slot is checked here; a Particles row only buys
- * with particles, once the particle buy is open and affordable.
+ * Whether a bubble's next level can be paid. The menu's buy event skips its affordability check with the menu closed
+ * (that check only covers cost icons on screen) and would take currencies below 0, so every slot is checked here; a
+ * Particles row only buys with particles, once the particle buy is open and affordable.
  */
-function buyable(menu, settings, target, linear) {
-    const owned = ownedItems(menu);
-    return [0, 1, 2, 3].flatMap((cauldron) =>
-        bubbleRows(cauldron).flatMap((bubble) => {
-            const entry = settings.get(`${cauldron}:${bubble}`);
-            // Level 0 is undiscovered: the menu doesn't let it be picked, so neither does this.
-            if (!entry?.on || !(gga.CauldronInfo[cauldron][bubble] > 0)) return [];
-            const data = readBubble(owned, cauldron, bubble);
-            const done = progress(data, entry.stopAt, target, linear);
-            if (done === null || done >= 1) return [];
-            const particles = entry.pay === "particles";
-            const affordable = particles
-                ? data.particle.liquids && !data.particle.waiting
-                : data.costs.every(({ cost, owned: have }) => have >= cost);
-            if (!affordable) return [];
-            return [
-                {
-                    cost: done,
-                    buy: () => {
-                        const before = gga.CauldronInfo[cauldron][bubble];
-                        menu._GenINFO[39] = [cauldron, bubble];
-                        menu._TRIGGERtext2 = particles ? "bubbleParticle" : "bubbleNormal";
-                        // The event wants the particle flag the open panel computes; the checks above stand in for it.
-                        menu._ParticleAfford = 1;
-                        buyWithoutPopup(menu);
-                        const now = Number(gga.CauldronInfo[cauldron][bubble]);
-                        bought += now - before;
-                        if (now > before) logDone("Raised", data.name, { to: now, many: "bubbles" });
-                    },
-                },
-            ];
-        })
-    );
+function affordable(owned, cauldron, bubble, particles) {
+    if (particles) {
+        const { particle } = readBubble(owned, cauldron, bubble);
+        return particle.liquids && !particle.waiting;
+    }
+    const row = cList.AlchemyDescription[cauldron][bubble];
+    return [5, 6, 7, 8].every((field, slot) => {
+        const item = String(row[field]);
+        return item === "Blank" || (Number(owned[item]) || 0) >= stats("CauldronCosts", cauldron, bubble, slot);
+    });
+}
+
+/** The switched-on bubbles not at their goal yet, the furthest behind first: { cauldron, bubble, done, particles }. */
+function behind(settings, target, linear) {
+    return [0, 1, 2, 3]
+        .flatMap((cauldron) =>
+            bubbleRows(cauldron).flatMap((bubble) => {
+                const entry = settings.get(`${cauldron}:${bubble}`);
+                const level = Number(gga.CauldronInfo[cauldron][bubble]);
+                // Level 0 is undiscovered: the menu doesn't let it be picked, so neither does this.
+                if (!entry?.on || !(level > 0)) return [];
+                const percent = percentOf(cList.AlchemyDescription[cauldron][bubble], level);
+                const done = progress(percent, level, entry.stopAt, target, linear);
+                if (done === null || done >= 1) return [];
+                return [{ cauldron, bubble, done, particles: entry.pay === "particles" }];
+            })
+        )
+        .sort((a, b) => a.done - b.done);
+}
+
+function buy(menu, { cauldron, bubble, particles }) {
+    const before = gga.CauldronInfo[cauldron][bubble];
+    menu._GenINFO[39] = [cauldron, bubble];
+    menu._TRIGGERtext2 = particles ? "bubbleParticle" : "bubbleNormal";
+    // The event wants the particle flag the open panel computes; affordable() stands in for it.
+    menu._ParticleAfford = 1;
+    buyWithoutPopup(menu);
+    const now = Number(gga.CauldronInfo[cauldron][bubble]);
+    bought += now - before;
+    const name = String(cList.AlchemyDescription[cauldron][bubble][0]);
+    if (now > before) logDone("Raised", name, { to: now, many: "bubbles" });
 }
 
 export const startBubbles = () => {
     bought = 0;
 };
 
-/** One tick: raise what qualifies, the bubble furthest behind first, re-reading after every buy. */
+/**
+ * One tick: raise what qualifies, the bubble furthest behind first, re-reading after every buy. Prices are asked in
+ * that order and only up to the first bubble that can be paid, so the engine gets that one, its progress as the cost.
+ */
 export function runBubbles() {
     const { bubbles: items, bubblesTarget: target, bubblesLinearLevel: linear } = cheatConfig.automation;
     if (!items.some((entry) => entry.on) || waiting()) return;
     const settings = new Map(items.map((entry) => [String(entry.id), entry]));
-    onBubblesTab((menu) =>
+    onBubblesTab((menu) => {
+        let used = null; // the owned-items map the last buy was picked from
         buyCheapestFirst(
-            () => buyable(menu, settings, targetOf(target), linearOf(linear)),
+            () => {
+                const waitingBubbles = behind(settings, targetOf(target), linearOf(linear));
+                if (!waitingBubbles.length) return [];
+                // The game's buy ends with the same recount, into a new map: then it isn't done twice.
+                if (!used || menu._ItemsAndStorageOWNED === used) ownedItems(menu);
+                used = menu._ItemsAndStorageOWNED;
+                const owned = used.h;
+                const next = waitingBubbles.find((one) => affordable(owned, one.cauldron, one.bubble, one.particles));
+                return next ? [{ cost: next.done, buy: () => buy(menu, next) }] : [];
+            },
             () => Infinity
-        )
-    );
+        );
+    });
 }
 
 export const bubblesWaiting = () =>
