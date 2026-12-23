@@ -47,8 +47,11 @@ const PlayerTab = () => {
     const unavailable = () => loading.val || Boolean(error.val);
     const characterSelector = createCharacterSelector({
         id: "player-character",
+        className: "picture-row--long-info",
         selected,
         disabled: () => loading.val || inTurn.busy(),
+        // A save that failed says so over the rows: they stay.
+        stay: () => Boolean(message.val),
         onChange: (event) => {
             selected.val = event.target.value;
             load();
@@ -180,7 +183,10 @@ const PlayerTab = () => {
                 throw new Error("Player data is incomplete. Refresh after entering the game.");
             }
             const picture = Number.isFinite(playerClass) ? String(playerClass) : "";
-            await pictures.load([picture, ...levels.slice(1, 21).map((_, i) => String(42 + i))].filter(Boolean));
+            await Promise.all([
+                characterSelector.setCharacters(names),
+                pictures.load([picture, ...levels.slice(1, 21).map((_, i) => String(42 + i))].filter(Boolean)),
+            ]);
             await readCharacterInPlay(active);
             current.val = active;
             classPicture.val = picture;
@@ -202,7 +208,6 @@ const PlayerTab = () => {
                         fields.push({ index, title: `${skill.replace(/_/g, " ")} level`, value: levels[index] });
                     }
                 });
-            characterSelector.setCharacters(names);
             reconcileMoney(name, () => [renderRow(name, null, "Money")]);
             const levelFields = fields.filter(({ index }) => index !== null);
             reconcileRows(JSON.stringify([name, levelFields.map(({ index, title }) => [index, title])]), () =>

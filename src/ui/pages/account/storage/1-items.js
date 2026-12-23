@@ -674,6 +674,8 @@ const createHolder = ({ kind, inTurn }) => {
         info,
         read,
         openAt: async (slot, how) => (await leave()) && openAt(slot, how),
+        /** Whether the open card says why a change failed, or keeps an amount that couldn't be saved. */
+        failed: () => open.val >= 0 && Boolean(said.val?.failed || typed?.status.val === "error"),
         used: () => mine().filter((tile) => tile.item.val).length,
         firstFree: () => mine().findIndex((tile) => !tile.item.val && tile.state.val === "open"),
         matching: () => tiles.filter((tile) => shownBySearch(tile.node)).length,
@@ -696,8 +698,8 @@ const ItemsPage = () => {
             inTurn(async () => {
                 await holders.chests.read(asked ?? character.val);
                 const { owner, characters } = await holders.bags.read(asked ?? character.val);
+                await selector.setCharacters(characters);
                 character.val = owner;
-                selector.setCharacters(characters);
             })
         );
     // Waits, as Refresh does, while a read or change runs.
@@ -705,6 +707,8 @@ const ItemsPage = () => {
         id: "storage-items-character",
         selected: character,
         disabled: () => loading.val || inTurn.busy(),
+        // A change that failed says so on its card: it stays.
+        stay: () => holders.bags.failed() || holders.chests.failed(),
         // The chest is everyone's, so picking a character is about its inventory.
         onChange: (event) => {
             openTab.val = "bags";

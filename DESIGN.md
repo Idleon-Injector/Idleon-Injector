@@ -101,7 +101,8 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 - **Fields:** a value is typed into the shared field (`NumberInput`, through the shared rows), never one drawn by
   hand, so its cap, Max, − / + and saving come with it; also in what a row or a cog opens. _test (each opener pressed)_
 - **Picks:** a pick out of a list opens in place (`PickInPlace`), never a dropdown; also in what a row or a cog
-  opens. _test (each opener pressed)_
+  opens. _test (each opener pressed)_ The region, character, world or cavern a whole page shows is a row of pictures
+  instead (`PictureRow`).
 - **Layout:** down a list the fields, switches, a table's columns and opening rows' arrows each line up; − / + sit
   inside their field and a field inside its column; nothing lies over a control or a name; nothing moves when a row's
   controls show; nothing scrolls sideways at 400 px. _shots; a PR fails its summary check on a break on a page it
@@ -477,13 +478,13 @@ Achievements, Orion's upgrades). The pieces are `components/PressPage.js` and `s
 - **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
   over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
   until one is typed (Lumi missed it when it only came with the number).
-- **A page in groups has "All" as the first entry of its group list** ("All regions"): the right side then says "All 290
+- **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
   stay where they are: what a thing doesn't have leaves its room empty. The right side stands still while the grid
   scrolls.
 - **Under 1024 px, or where the page has under 760 px, it is a sheet** over the page's foot, beside the sidebar: the
-  cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. "Change all" (or "Give
+  cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. "Change all 16 cards" (or "Give
   everyone") on the page opens it for everything.
 - **Keys:** Tab reaches the grid once, arrows move in it, Enter opens and goes on in what it opened, Escape goes back to
   the picture.
@@ -561,10 +562,16 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   (or a row's own title), the list opens under it on the page's ground, the picked one in lavender, with a search when
   the list is long. Up, Down, Enter and Escape work in it. A 3D Printer slot's item is picked this way, under its row,
   and saves at once.
-- **One character picker** (`createCharacterSelector`, built on it) sits on the line under the title wherever a page
-  shows one character's things: Prayers, Traps. Never tabs per character. Its list opens over the page
-  (nothing below moves), across the page's width in columns (4 on desktop, 2 on a phone), each name with its class
-  under it (Lumi's pick of two concepts, 2026-11-22).
+- **What a whole page shows is picked from a row of pictures** (`PictureRow`; Lumi's pick, 2026-12-23): always there
+  under the title, one press each, nothing that opens. Each is the game's own picture, its name in the ink of a row's
+  name and one quiet line (a class, how many cards). The picked one has the ring of a pressed picture, and its name is
+  lavender: the name alone was hardly seen (Lumi, 2026-12-23). Pictures, names and quiet lines
+  each stand on one line, whatever the names' length; few stand at the left and don't stretch, 15 fit a 1920 px window.
+  With less room the row slides, by touch, wheel, arrow buttons and keys, the picked one in sight and the cut end faded.
+- **A press on it while a save runs waits for the save's end**, so a number lands on the one it was typed for. A save
+  that failed keeps the page where it is.
+- **One character row** (`createCharacterSelector`, built on it) wherever a page shows one character's things: Levels,
+  Items, Bags & Chests, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character.
 - **A cog opens its editor in place, under the board** (Lumi's pick, #251), the way a row's pick opens under its
   row: one group of the page's value rows, its line saying the slot and cog, the slot's state in plain words
   ("Unlocking 2K / 33K · Flag placed") and only the change it can take (Lock or Unlock). The same cog again or Escape
@@ -615,7 +622,7 @@ World 5 uses the same pieces; two shared pages moved onto them:
   the sidebar (Lumi: "gaming needs subtabs instead of the submenus"). A tab keeps what its page had, its tools show on
   it only, and search finds each tab by its old name and words (`tabs` in `definePage`) and opens the page on it. A
   tab's own parts (Superbits' boards) are groups in its list. The Hole is two pages, like the game's village on top and caverns below:
-  Villagers (tabs Villagers, Opals, Engineer, Conjuror, Measurer, Librarian) and Caverns (one "Cavern" pick, its 18
+  Villagers (tabs Villagers, Opals, Engineer, Conjuror, Measurer, Librarian) and Caverns (one row of pictures, its 18
   caverns in the game's order; Lumi, #28). A cavern with parts of its own (Fountain) shows them as groups in its list, never tabs in a tab.
 - **The Slab holds the Greenstacks** as its second tab (the game shows them on the Slab); each tab keeps its list, its
   "Missing only" filter and its tools. A captain's opened row can remove it, asking in place first; it does what the
@@ -629,9 +636,8 @@ World 5 uses the same pieces; two shared pages moved onto them:
   aligned"). A number beside a control (the Rat King's "3 / 10") keeps one width for the same reason.
 - **Many tabs wrap** (`TabbedList`'s `wrap`, Death Note's eight on a phone): the rows of tabs fill the panel's width. The
   open tab is never a bubble (Lumi, 2026-11-25).
-- **Far more parts than tabs hold** (Caverns' 18) are one pick instead (`TabbedList`'s `pick`): "Cavern [The Well]",
-  the caverns opening over the page like a character's names. While the top bar searches the page, each cavern in the
-  list and the pick itself say how many of its rows match ("Fountain · 12 matching").
+- **Far more parts than tabs hold** (Caverns' 18) are a row of pictures instead (`TabbedList`'s `pick`, each part
+  with its `art`). While the top bar searches the page, each cavern says how many of its rows match ("12 matching").
 - **A limited gem shop buy sits on its system's page** in a quiet "Gem shop" group: Davey Jones Training on Boats,
   Rupie Slugs on The Jars, both found by "gem shop", "limited" and "fomo".
 
@@ -746,7 +752,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **A number the list's Set all must not touch** (a character's money) sits in its own short panel above the list. Main
   level isn't a Set all line either: raising it gets you shadowbanned, said in amber under its name.
 - **Cards are the game's card screen** (What you press shows on the right): eight to a line, all regions one under the
-  other. Region ("Region [Blunder Hills]", named as the game names them) jumps to one and follows the scroll. A tier is
+  other, each under its name. The row of regions, with the game's own picture for each, jumps to one and follows the
+  scroll. A tier is
   picked as the card itself in the game's six frames, each with the amount it needs; it sets the amount to that.
 - **Outfit bonuses are a switch list** ("Worn" beside the one the character in play wears), with All on and All off:
   the name, under it its bonuses, and under those its stats. Stats of the same amount are one ("+10 STR, AGI, WIS, LUK").
@@ -807,8 +814,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   between their words, never cut. A lower window gets smaller slots; a narrower one a line per character, with the open
   slot's line and the chips to pick right under it.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
-  beside the menu, as dark as the page needs and melting into it, so nothing has a box. One line lies over its sky: the
-  worlds as tabs, then who, Undo, Open all and Lock all. The game's dots are the places, yellow open and grey locked. The
+  beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
+  each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the
+  picture row lying flat, no taller than words: as tall as the characters' it took a tenth of the map. The game's dots are the places, yellow open and grey locked. The
   hand gets a ring and a name; a press opens the only card, beside its dot, with the place's one switch. Where the way
   there is locked too, the switch's room asks "Only this one" or "All up to here", and the dots it means get the ring.
   Locking says first what it clears in the Death Note. A window too small for the map slides it under the line.

@@ -49,18 +49,9 @@ const useAll = (root, index) => elements(toolsOf(root, index)).find((node) => no
 const noteBeside = (root, index) => text(byClass(toolsOf(root, index), "tabbed-list__tools-note")[0]);
 const press = (button) => shows(button.listeners.click({ preventDefault() {}, currentTarget: button }));
 const refresh = (root) => elements(root).find((node) => node.nodeName === "button" && text(node) === "Refresh");
-const opener = (root) => byClass(root, "character-picker__opener")[0];
-const pickerOff = (root) => Boolean(opener(root).disabled ?? opener(root).attributes.disabled);
-// The picker waits while a read or change runs, so a pick waits for it too.
-const pick = async (root, name) => {
-    await until(() => !pickerOff(root), "the picker to take a pick");
-    await press(opener(root));
-    await press(
-        byClass(root, "pick-in-place__option").find(
-            (node) => text(byClass(node, "pick-in-place__option-label")[0]) === name
-        )
-    );
-};
+const who = (root, name) => byClass(root, "picture-row__item").find((node) => node.attributes["data-id"] === name);
+const chosen = (root) => byClass(root, "is-picked")[0]?.attributes["data-id"];
+const pick = (root, name) => press(who(root, name));
 // Mine again, once the page shows them.
 const pickBack = async (root) => {
     await pick(root, ME);
@@ -122,7 +113,7 @@ test("each bag and chest is a row with its slots and a switch; the tray counts t
         text(byClass(root, "account-tab-header__desc")[0]),
         /^Each character's inventory bags, and the storage chests every character shares\./
     );
-    assert.equal(text(opener(root)), ME, "the one in play at first");
+    assert.equal(chosen(root), ME, "the one in play at first");
 });
 
 test("a bag switches on and off for the character in play only, with its slots", async () => {
@@ -279,7 +270,7 @@ test("another character in play: the bag shown still switches for the character 
     assert.deepEqual([7 in bagsOf(ME), 7 in bagsOf(OTHER)], [true, false], "my saved bags, not the one in play's");
     await press(refresh(root));
     await until(() => pageRead(root), "Refresh");
-    assert.deepEqual([text(opener(root)), isOn(rowOf(root, "InvBag6"))], [ME, true], "still mine");
+    assert.deepEqual([chosen(root), isOn(rowOf(root, "InvBag6"))], [ME, true], "still mine");
     await flip(rowOf(root, "InvBag8"), false);
     assert.equal(7 in bagsOf(ME), false);
 });
@@ -302,7 +293,7 @@ test("the character in play changes just before the game runs a flip: it still g
 test("another character picked: their bags show, and a switch changes theirs only, its items kept", async (t) => {
     t.after(() => pickBack(root));
     await pick(root, OTHER);
-    await until(() => text(opener(root)) === OTHER && !isOn(rowOf(root, "InvBag6")), "their bags");
+    await until(() => chosen(root) === OTHER && !isOn(rowOf(root, "InvBag6")), "their bags");
     assert.equal(isOn(rowOf(root, "InvBag4")), true, "the four bags they use");
     assert.equal(tray(root), "All 30 bags · 6 used · 29 inventory slots");
     ran.length = 0;
@@ -327,7 +318,7 @@ test("a flip pressed on one character's rows, run once another's show, changes n
     const bag = flip(row, true);
     held.release();
     await bag;
-    assert.equal(text(opener(root)), OTHER);
+    assert.equal(chosen(root), OTHER);
     assert.equal(wordsOf(rowOf(root, "InvBag8")), "Character changed. Refresh.", "said on the row now shown");
     assert.deepEqual([7 in bagsOf(OTHER), 7 in bagsOf(ME)], [false, false]);
 });
@@ -337,7 +328,7 @@ test("a pick whose read fails leaves the picker on the rows shown, so a switch c
     t.after(async () => {
         game.page.readComputedValue = readComputedValue;
         delete gga.InvBagsUsed.h[7];
-        await pickBack(root);
+        await press(refresh(root)); // still mine
     });
     game.page.readComputedValue = (ns, ...rest) => {
         if (ns !== "storage") return readComputedValue(ns, ...rest);
@@ -345,24 +336,28 @@ test("a pick whose read fails leaves the picker on the rows shown, so a switch c
         return { error: "gone" };
     };
     await pick(root, OTHER);
-    await until(() => !pickerOff(root), "the failed read to end");
-    assert.equal(text(opener(root)), ME, "still the one whose rows show");
+    await until(() => !inTurnBusy(root), "the failed read to end");
+    assert.equal(chosen(root), ME, "still the one whose rows show");
     ran.length = 0;
     await flip(rowOf(root, "InvBag8"), true);
     assert.deepEqual(ran, [`bags on InvBag8 ${ME}`]);
     assert.deepEqual([7 in gga.InvBagsUsed.h, 7 in bagsOf(OTHER)], [true, false]);
 });
 
-test("the picker waits while a switch runs, as Refresh does", async (t) => {
+test("a character pressed while a switch runs shows once it ended, and the switch stays the first one's", async (t) => {
     const held = holdRequests(t, (url) => url.includes("/toggle") && held.count === 0);
     const row = rowOf(root, "InvBag8");
     const saving = flip(row, true);
     await until(() => held.count === 1, "the command to leave");
-    assert.deepEqual([pickerOff(root), refresh(root).attributes.disabled], [true, true]);
+    await pick(root, OTHER);
+    assert.deepEqual([chosen(root), refresh(root).attributes.disabled], [ME, true]);
+    assert.ok(classes(who(root, OTHER)).includes("is-next"), "the pressed one shows it's on its way");
     held.release();
     await saving;
-    await until(() => !pickerOff(root), "the picker to take picks again");
-    await flip(row, false);
+    await until(() => chosen(root) === OTHER && !inTurnBusy(root), "the pressed one");
+    assert.deepEqual([7 in gga.InvBagsUsed.h, 7 in bagsOf(OTHER)], [true, false]);
+    await pickBack(root);
+    await flip(rowOf(root, "InvBag8"), false);
 });
 
 test("a flip without an answer isn't called done because the next character has that bag", async (t) => {

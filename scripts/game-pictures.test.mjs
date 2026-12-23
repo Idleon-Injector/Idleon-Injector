@@ -15,6 +15,7 @@ const files = {
     "assets/data/CardsB3.png": picture("B3", 28, 36),
     "assets/data/CardsBlank.png": picture("Blank", 28, 36),
     "assets/data/CardsBorder2.png": picture("Border2", 31, 43),
+    "assets/data/CardSet0.png": picture("Set0", 28, 36),
     // In the game's files but not loaded.
     "assets/data/CardsC9.png": null,
     "assets/data/EquipmentHats38.png": picture("Hats38", 36, 36),
@@ -246,6 +247,11 @@ test("cards side by side in one strip, each name's place in it, null for one the
     assert.deepEqual(getGamePictures("card-frame", ["2"]), {
         png: "data:image/png;31x43;Border2@0,0",
         pictures: [{ x: 0, width: 31, height: 43 }],
+    });
+    // A card region by its own picture, the one file whose name goes on differently (CardSet, not CardsSet).
+    assert.deepEqual(getGamePictures("card-set", ["0", "99"]), {
+        png: "data:image/png;28x36;Set0@0,0",
+        pictures: [{ x: 0, width: 28, height: 36 }, null],
     });
 });
 

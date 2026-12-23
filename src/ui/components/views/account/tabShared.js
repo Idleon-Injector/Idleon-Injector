@@ -8,7 +8,8 @@ import { searchHits } from "../../../menu/pageSearch.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
 import { SetAllTool, setAllLines, trayLabel } from "./BulkActionBar.js";
 import { StepPicker } from "./components/StepPicker.js";
-import { PickInPlace } from "./components/PickInPlace.js";
+import { PictureRow } from "./components/PictureRow.js";
+import { slidingRow } from "./components/slidingRow.js";
 import { EmptyState } from "../../EmptyState.js";
 import { saveFailureReason } from "./autoSave.js";
 
@@ -73,37 +74,6 @@ const buildTabNav = ({
     return { nav, buttons };
 };
 
-/**
- * A row of tabs that slides where it is wider than its page (a phone, tabbed-list.css): a fade at each edge that cuts
- * tabs off, and the open tab brought to the middle, at once when the list first shows. Returns `reveal(glide)`, for when
- * another tab opens.
- */
-const slideTabs = (nav, openTab) => {
-    const markCuts = () => {
-        const slides = nav.scrollWidth > nav.clientWidth + 2;
-        nav.classList.toggle("is-cut-start", slides && nav.scrollLeft > 2);
-        nav.classList.toggle("is-cut-end", slides && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
-    };
-    const reveal = (glide) => {
-        const tab = openTab();
-        if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first size brings it in
-        const left = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
-        const glides = glide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        nav.scrollTo({ left: Math.max(0, left), behavior: glides ? "smooth" : "auto" });
-    };
-    nav.addEventListener("scroll", markCuts, { passive: true });
-    // The row and each tab: a label can change its width (a count while searching).
-    let laidOut = false;
-    const resized = new ResizeObserver(() => {
-        markCuts();
-        if (laidOut || !nav.offsetWidth) return;
-        laidOut = true;
-        reveal(false);
-    });
-    [nav, ...nav.childNodes].forEach((node) => resized.observe(node));
-    return reveal;
-};
-
 /** A page's tabs where they don't stand on a list (the Map's worlds): TabbedList's row, sliding and all. */
 export const SlidingTabs = ({ tabs, activeId, label }) => {
     const { nav, buttons } = buildTabNav({
@@ -113,7 +83,7 @@ export const SlidingTabs = ({ tabs, activeId, label }) => {
         navClass: "tabbed-list__tabs",
         buttonClass: "tabbed-list__tab",
     });
-    const reveal = slideTabs(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
+    const reveal = slidingRow(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
     let first = true;
     van.derive(() => {
         void activeId.val;
@@ -150,7 +120,7 @@ let listCount = 0;
  * @param {string} [opts.page] the page id whose `tabs` (definePage) these are: a search hit on one opens it
  * @param {boolean} [opts.wrap] more tabs than a row holds (six on a phone): the tabs wrap onto rows instead of
  *   scrolling sideways
- * @param {string} [opts.pick] far more parts than a tab row holds (Hole's 18 caverns): one pick named for them
+ * @param {string} [opts.pick] far more parts than a tab row holds (Hole's 18 caverns): a row of pictures named for them
  *   ("Cavern") in place of the tabs; while the top bar searches, each part says how many of its rows match
  * @param {{val: string}} [opts.activeId] the open tab's id, when the page shows something of it outside the list (the
  *   stats beside its title)
@@ -317,41 +287,24 @@ export const TabbedList = ({
     });
     if (wrap) nav.classList.add("tabbed-list__tabs--wrap");
 
-    // The pick in place of the tabs: "Cavern [The Well]", the parts opening over the page like a character's names.
-    let picker = null;
-    if (pick) {
-        const matching = (tab) => {
-            if (!searchHits.val) return "";
-            const pane = body.childNodes[tabs.indexOf(tab)];
-            return `${[...searchHits.val].filter((row) => pane.contains(row)).length} matching`;
-        };
-        const labelNow = () => tabs.find((tab) => tab.id === activeId.val)?.label ?? "";
-        const choice = PickInPlace({
-            name: pick,
-            opener: () => {
-                const tab = tabs.find((t) => t.id === activeId.val);
-                return tab && matching(tab) ? `${tab.label} · ${matching(tab)}` : labelNow();
-            },
-            label: labelNow,
-            options: () => tabs.map((tab) => ({ id: tab.id, label: tab.label, note: matching(tab) })),
-            picked: () => activeId.val,
-            onPick: (id) => (activeId.val = id),
-        });
-        // A click on the list's own ground keeps it open; anywhere else (or Tab past the end) closes it.
-        choice.panel.tabIndex = -1;
-        picker = div(
-            {
-                class: "character-picker tabbed-list__pick",
-                onfocusout: (e) => {
-                    if (choice.isOpen() && !picker.contains(e.relatedTarget)) choice.close();
-                },
-            },
-            div({ class: "character-picker__line" }, span({ class: "character-picker__label" }, pick), choice.opener),
-            choice.panel
-        );
-    }
+    // The pick in place of the tabs: the parts as a row of pictures (the Hole's caverns), each tab's own `art`.
+    const matching = (tab) => {
+        if (!searchHits.val) return "";
+        const pane = body.childNodes[tabs.indexOf(tab)];
+        return `${[...searchHits.val].filter((row) => pane.contains(row)).length} matching`;
+    };
+    const picker = pick
+        ? PictureRow({
+              name: pick,
+              options: () =>
+                  tabs.map((tab) => ({ id: tab.id, label: tab.label, art: tab.art, note: () => matching(tab) })),
+              picked: () => activeId.val,
+              onPick: (id) => (activeId.val = id),
+              className: "tabbed-list__pick",
+          })
+        : null;
 
-    const reveal = slideTabs(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
+    const reveal = slidingRow(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
 
     // A tab's pane holds the rows its Set all acts on.
     const paneNow = (id) => body.childNodes[tabs.findIndex((tab) => tab.id === id)];

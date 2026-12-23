@@ -20,7 +20,8 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { UNDO_MS, saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { PLACE_NAMES } from "../../../components/views/account/placeNames.js";
-import { SlidingTabs } from "../../../components/views/account/tabShared.js";
+import { PictureRow } from "../../../components/views/account/components/PictureRow.js";
+import { PagePicture } from "../../../components/PagePicture.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
@@ -84,6 +85,7 @@ const MapTab = () => {
     const read = async () => {
         const asked = world.val;
         const answer = await readComputed("map", "places", [Number(asked)]);
+        await selector.setCharacters([ALL, ...answer.characters]);
         if (asked !== world.val) return; // the next read is this world's
         // The character shown before can be gone, and at first it's the one in play.
         if (who.val !== EVERYONE && !answer.characters.includes(who.val)) who.val = answer.inPlay;
@@ -93,7 +95,6 @@ const MapTab = () => {
             if (places.has(place.id)) places.get(place.id).val = place;
             else places.set(place.id, van.state(place));
         info.val = answer;
-        selector.setCharacters([ALL, ...answer.characters]);
         showPlaces(shown.map(({ id }) => id));
     };
     const load = async () => {
@@ -572,10 +573,16 @@ const MapTab = () => {
     };
     const line = div(
         { class: "map-line" },
-        SlidingTabs({ tabs: WORLDS, activeId: world, label: "World" }),
+        // The worlds' portals, lying flat: a second row as tall as the characters' would take a tenth of the map.
+        PictureRow({
+            name: "World",
+            className: "map-worlds",
+            options: () => WORLDS.map(({ id, label }) => ({ id, label, art: PagePicture(label, 25) })),
+            picked: () => world.val,
+            onPick: (id) => (world.val = id),
+        }),
         div(
             { class: "map-tools" },
-            selector.node,
             undoButton,
             ActionButton({
                 label: "Open all",
@@ -584,6 +591,7 @@ const MapTab = () => {
             }),
             lockAll
         ),
+        selector.node,
         span({ class: "map-notice" }, () => (said.val ? "" : notice())),
         Said({ said, className: "map-said" })
     );
@@ -605,6 +613,8 @@ const MapTab = () => {
     // Another world: its places and its picture, nothing of the last one's.
     let asked = null; // the place a search hit is for, until its world is read
     const pickAsked = () => {
+        // The world before ended its reading: the hit's own is still to come.
+        if (!ids.val.length) return;
         const id = asked && ids.val.find((id) => places.get(id).val.name === asked);
         asked = null;
         if (id !== null && id !== undefined) pick(id);

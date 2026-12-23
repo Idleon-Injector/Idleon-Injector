@@ -103,10 +103,12 @@ const StorageTab = () => {
     // one asked for is gone.
     const read = async (asked = character.val) => {
         const status = await readComputed("storage", "status", [asked]);
-        await Promise.all(TABS.map(({ id }) => parts[id].pictures.load(status[id].items.map(({ item }) => item))));
+        await Promise.all([
+            selector.setCharacters(status.characters),
+            ...TABS.map(({ id }) => parts[id].pictures.load(status[id].items.map(({ item }) => item))),
+        ]);
         known = true;
         character.val = status.character;
-        selector.setCharacters(status.characters);
         for (const { id } of TABS) {
             const { items } = status[id];
             for (const entry of items) {
@@ -224,6 +226,8 @@ const StorageTab = () => {
         id: "storage-character",
         selected: character,
         disabled: () => loading.val || inTurn.busy(),
+        // A flip that failed says so on its row: it stays.
+        stay: () => [...rows.values()].some(({ failed }) => failed.val),
         onChange: (event) => {
             void load(event.target.value);
         },
