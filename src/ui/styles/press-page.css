@@ -157,7 +157,7 @@
 .viewport .press-tile.is-open:focus-visible {
     box-shadow:
         0 0 0 2px var(--c-accent),
-        0 0 0 4px var(--c-bg),
+        0 0 0 4px var(--c-void),
         0 0 0 5px var(--c-accent);
 }
 

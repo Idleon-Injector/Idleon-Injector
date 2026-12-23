@@ -477,6 +477,21 @@ test("cards: the right side keeps the last cards pressed, not every one there wa
     await until(() => note(all[0]) === "7", "a card made anew to save");
 });
 
+test("cards: with many failed saves kept on the right side, the card pressed next still opens", async () => {
+    gga.Cards[0].h.mob0 = 1;
+    const root = await openCards();
+    await pickRegion(root, "All regions");
+    const all = tiles(root);
+    assert.ok(all.length > 14, "enough cards to press");
+    for (const tile of all.slice(0, 13)) {
+        const row = await openCard(root, tile);
+        // As a save that failed marks it.
+        row.setAttribute("class", `${row.attributes.class ?? row.className} is-save-failed`);
+    }
+    await openCard(root, all[13]);
+    assert.equal(byClass(root, "is-save-failed").length, 13, "the failed ones keep saying why");
+});
+
 // Game v145 put Extreme Resources in at region 10 (#491): a region goes by its first card picture's letter, not its place.
 test("card regions: a region the game puts in shifts no names, and one the page doesn't know shows in Other cards", async () => {
     const lists = gga.CustomLists.h;
@@ -1456,6 +1471,38 @@ test("levels: fields stay enabled while a save runs, and a second field's save w
     assert.match(saveState(mining), /save-state--success/);
     assert.equal(gga.Money, 1234);
     assert.equal(gga.Lv0[2], level);
+});
+
+test("levels: a second number typed while the first one saves is saved before another character shows", async () => {
+    const root = await openPage("src/ui/pages/account/player/1-levels.js");
+    const mining = byClass(root, "account-row").find(
+        (node) => text(byClass(node, "account-row__name")[0]) === "Mining level"
+    );
+    const people = () => byClass(root, "picture-row__item");
+    const picked = () => people().find((node) => classes(node).includes("is-picked"));
+    await until(() => people().length > 1 && picked(), "the characters");
+    const first = picked();
+    const other = people().find((node) => node !== first);
+    const writes = holdFirstWrite();
+    const level = gga.Lv0[2];
+    const type = (value) => {
+        const input = field(mining);
+        input.value = String(value);
+        input.listeners.input({ target: input });
+        mining.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    };
+    try {
+        type(level + 3);
+        await until(writes.held, "the first number's write to start");
+        type(level + 7);
+        press(other);
+        await until(() => classes(other).includes("is-next"), "the press to wait");
+        writes.release();
+        await until(() => picked() === other, "the other character");
+    } finally {
+        writes.restore();
+    }
+    assert.equal(gga.Lv0[2], level + 7, "the second number is saved, and for the character it was typed for");
 });
 
 test("levels: a save that waited its turn keeps the warning of the failed save before it", async () => {

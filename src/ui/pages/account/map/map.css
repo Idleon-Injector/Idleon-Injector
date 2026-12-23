@@ -141,16 +141,8 @@
     gap: 4px 20px;
     min-width: 0;
 }
-.map-line .tabbed-list__tabs,
 .map-tools {
     pointer-events: auto;
-}
-.map-line .tabbed-list__tabs {
-    display: flex;
-    max-width: calc(100% + 12px);
-    margin-left: -12px;
-    overflow-x: auto;
-    scrollbar-width: none;
 }
 .map-tools {
     display: flex;
@@ -170,6 +162,30 @@
 }
 .map-line .picture-row__note {
     display: none;
+}
+/* The worlds: each portal beside its name, no taller than words alone. */
+.map-line .map-worlds {
+    flex: 1 1 520px;
+    margin-right: 0;
+}
+.map-worlds .picture-row__item {
+    flex: none;
+    flex-direction: row;
+    gap: 6px;
+    min-width: 0;
+    max-width: none;
+    height: 34px;
+    padding: 0 12px 0 9px;
+}
+.map-worlds .picture-row__art {
+    display: flex;
+    margin: 0;
+}
+.map-worlds .picture-row__name {
+    white-space: nowrap;
+}
+.map-worlds .picture-row__more {
+    top: 4px;
 }
 .map-tools .btn-sm {
     height: 36px;
@@ -319,9 +335,12 @@
     }
 }
 @media (max-width: 760px) {
-    .map-line .tabbed-list__tabs {
-        max-width: calc(100% + var(--row-pad) * 2);
-        margin: 0 calc(-1 * var(--row-pad));
+    .map-line .map-worlds {
+        flex: 1 1 100%;
+        margin-right: calc(-1 * var(--row-pad));
+    }
+    .map-worlds .picture-row__item {
+        height: 40px;
     }
     .map-tools {
         flex: 1 1 100%;
