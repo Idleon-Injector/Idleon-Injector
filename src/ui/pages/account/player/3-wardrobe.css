@@ -192,6 +192,23 @@
     padding: 0 18px;
     font-size: 1rem;
 }
+/* The buttons are as wide as the side, which cuts off what stands out of it: the keyboard's ring goes inside, with a dark
+   line where the button has the ring's own colour. */
+.wardrobe-page .press-side .account-btn:focus-visible {
+    box-shadow: inset 0 0 0 4px var(--c-bg);
+    outline-offset: -2px;
+}
+/* Three answers fit side by side on a phone, and the one that takes nothing away looks like it. */
+.viewport .wardrobe-page .wardrobe-do .tabbed-list__answer .account-btn {
+    padding: 0 12px;
+}
+.wardrobe-page .wardrobe-do .tabbed-list__other {
+    background-color: var(--c-btn);
+    color: var(--c-text-main);
+}
+.wardrobe-page .wardrobe-do .tabbed-list__other:hover {
+    background-color: var(--c-btn-hover);
+}
 .viewport .wardrobe-page .wardrobe-do .account-btn[hidden] {
     display: none;
 }

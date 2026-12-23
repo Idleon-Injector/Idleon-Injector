@@ -290,6 +290,8 @@ const WardrobePage = () => {
             say(id, "failed", caught.message);
             return then?.();
         }
+        // An Undo all still up is about an earlier change, not this one.
+        doneOn.val = "";
         await load();
         // A set that isn't one of the new character's closed: said where nothing is pressed.
         const on = press.open.rawVal === null ? null : id;
