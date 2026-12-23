@@ -12,6 +12,7 @@ import {
     isSharedUi,
     layoutGate,
     layoutOf,
+    missingShots,
     pageIds,
     parseNameStatus,
     post,
@@ -381,4 +382,12 @@ test("a shared piece of the menu has every page's layout checked", () => {
         renderComment({ data, rules, check: "success", runUrl: RUN.html_url, shotsUrl: null }),
         /Layout of every page \(it changes a shared piece\): follows the page standards\./
     );
+});
+
+// Review of #652: a slow page's tabs weren't there yet, so Clickers' Poppy and Bubba went unmeasured and the gate passed.
+test("a tab measured at one window width and not at another is named", () => {
+    const both = ["1440/automation/clickers/orion", "400/automation/clickers/orion"];
+    assert.deepEqual(missingShots(both), []);
+    assert.deepEqual(missingShots([...both, "1440/automation/clickers/poppy"]), ["400/automation/clickers/poppy"]);
+    assert.deepEqual(missingShots([]), []);
 });

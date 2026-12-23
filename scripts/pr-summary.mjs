@@ -292,6 +292,19 @@ export function layoutGate({ pages = [], shared = false, layout = null }) {
     return { pass: true, message: `${which} follow the layout rules.` };
 }
 
+/**
+ * The shots one window width has and another hasn't, from every part's shot names ("800/world-1/anvil"): a page has the
+ * same tabs at each width, so one that is missing went unmeasured.
+ */
+export function missingShots(names) {
+    const split = names.map((name) => [name.slice(0, name.indexOf("/")), name.slice(name.indexOf("/") + 1)]);
+    const widths = [...new Set(split.map(([width]) => width))];
+    const has = new Set(names);
+    return [...new Set(split.map(([, shot]) => shot))].flatMap((shot) =>
+        widths.map((width) => `${width}/${shot}`).filter((name) => !has.has(name))
+    );
+}
+
 // The pages are measured in parts, a few browsers at a time; each takes the next part once it is done with one, so none
 // is left with the slow pages. A browser waits for its page more than it computes, so there are more than cores.
 const PARTS = 16;
@@ -332,8 +345,9 @@ async function collect({ base: baseRef, out, shots }) {
             const layouts = [];
             const all = path.join(out, "shots");
             fs.rmSync(all, { recursive: true, force: true });
-            // Two widths a page: no more parts than that.
-            const parts = data.shared ? PARTS : Math.min(PARTS, data.pages.length * 2);
+            // Three widths a page: no more parts than that.
+            const parts = data.shared ? PARTS : Math.min(PARTS, data.pages.length * 3);
+            const names = [];
             const next = Array.from({ length: parts }, (_, i) => i + 1);
             const browse = async () => {
                 for (let part = next.shift(); part; part = next.shift()) {
@@ -345,13 +359,16 @@ async function collect({ base: baseRef, out, shots }) {
                         spawn(process.execPath, shoot, { stdio: "inherit" }).on("exit", done).on("error", done);
                     });
                     const report = path.join(dir, "report.json");
-                    layouts.push(fs.existsSync(report) ? layoutOf(JSON.parse(fs.readFileSync(report, "utf8"))) : null);
+                    const measured = fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, "utf8")) : null;
+                    layouts.push(measured && layoutOf(measured));
+                    names.push(...(measured?.shots ?? []).map(({ name }) => name));
                     // One folder of pictures and reports to upload, as one run would leave it.
                     if (fs.existsSync(report)) fs.renameSync(report, path.join(dir, `report-${part}.json`));
                     if (fs.existsSync(dir)) fs.cpSync(dir, all, { recursive: true });
                 }
             };
             await Promise.all(Array.from({ length: BROWSERS }, browse));
+            layouts.push(missingShots(names).map((name) => `${name}: not measured, other window widths have it`));
             data.layout = layouts.includes(null) ? null : layouts.flat().slice(0, LIMITS.layout);
         }
         fs.mkdirSync(out, { recursive: true });
