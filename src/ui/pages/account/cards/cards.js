@@ -113,7 +113,7 @@ const paintCard = (cardKey, frameKey, scale) => {
     }
     return paintAt(`${cardKey}|${frameKey}`, CARD_WIDTH * scale, CARD_HEIGHT * scale, () => {
         const base = canvas({ width: CARD_WIDTH, height: CARD_HEIGHT });
-        const pen = base.getContext("2d");
+        const pen = base.getContext("2d", { willReadFrequently: true });
         pen.drawImage(card.image, card.x, 0, card.width, card.height, 0, 0, card.width, card.height);
         // The blank card is see-through black, drawn for the game's light card screen: on that light it's a grey card,
         // which stays plain on the menu's dark page.
@@ -515,6 +515,7 @@ const CardsTab = () => {
                 lines: allLines,
                 word: cardWord,
                 placeholder: "Same for all",
+                disabled: () => !allLines().length,
                 write: writeAll,
             });
             // Enter in the field is its button.
@@ -598,11 +599,7 @@ const CardsTab = () => {
             await loadArt("card", ["Blank"]);
             pictures.val = Boolean(art.get("card:Blank")) && FRAMES.every((name) => art.get(`card-frame:${name}`));
             void press.again();
-            for (const part of read)
-                for (const card of part.cards) {
-                    amountOf(card).val = card.amount;
-                    failureOf(card).val = "";
-                }
+            for (const part of read) for (const card of part.cards) amountOf(card).val = card.amount;
             const keyOf = ({ monsterId, name, baseRequirement, picture, bonus, perLevel }) => [
                 monsterId,
                 name,
@@ -634,12 +631,17 @@ const CardsTab = () => {
             void readLevels(data.regions.flatMap((part) => part.cards));
         });
     load();
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        for (const failure of failures.values()) failure.val = "";
+        return load();
+    };
 
     return PersistentAccountListPage({
         rootClass: "tab-container scroll-container press-page",
         title: "Cards",
         description: "Card amounts and tiers, by the game's card regions.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || bulk.status.val === "loading" }),
+        actions: RefreshButton({ onRefresh: refresh, disabled: () => loading.val || bulk.status.val === "loading" }),
         state: { loading, error },
         loadingText: "Reading cards",
         errorTitle: "Couldn't read cards",
