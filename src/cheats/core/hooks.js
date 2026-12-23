@@ -170,6 +170,9 @@ function watchEarlyClass(registry, key) {
         set(cls) {
             classRef = cls;
             tryHook();
+            // A class the game never looks up here: its prototype is there when the game's script has ended, and only the
+            // page's next script starts the game.
+            queueMicrotask(tryHook);
         },
     });
     tryHook();
