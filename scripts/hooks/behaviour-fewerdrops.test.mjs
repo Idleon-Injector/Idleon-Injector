@@ -126,6 +126,36 @@ test("dungeon items and items on their way to the player always show", () => {
     assert.equal(seen(floor.slice(100)), 20);
 });
 
+test("an item the player dropped by hand always shows, also on a full floor and as the newest of its pile", () => {
+    floor = items(100);
+    frame();
+    const own = item("Copper", { _PlayerDroppedItem: 1 });
+    floor.push(own);
+    frame();
+    assert.deepEqual([own.visible, own.changes], [true, 0]);
+    assert.equal(seen(floor.slice(0, 100)), 60);
+});
+
+const Script = () => context["com.stencyl.behavior.Script"];
+for (const name of ["getActorsOfType", "getActorType", "getBehavior"]) {
+    test(`without ${name} after a game update, the game goes on with all items drawn, and it is said once`, (t) => {
+        const said = t.mock.method(console, "error", () => {});
+        floor = items(100);
+        frame();
+        assert.equal(seen(), 60);
+        const owners = name === "getBehavior" ? floor.map((one) => one.behaviors) : [Script()];
+        // A value of undefined, since the double makes up a method for every name it doesn't have.
+        for (const owner of owners) Object.defineProperty(owner, name, { value: undefined, configurable: true });
+        for (let i = 0; i < 3; i++) assert.equal(frame(), "drawn");
+        for (const owner of owners) delete owner[name];
+        assert.equal(said.mock.callCount(), 1);
+        assert.equal(seen(), 100);
+        floor = items(100);
+        frame();
+        assert.equal(seen(), 60, "it works again once it can");
+    });
+}
+
 test("a hidden item's actor, picked up and reused for a new drop, is visible again", () => {
     floor = items(100);
     frame();
