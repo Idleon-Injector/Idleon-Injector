@@ -294,7 +294,7 @@ defineCheat({
         { name: "revive", category: "Costs & limits", message: "unlimited revives" },
         {
             name: "eventshop",
-            message: "unlocks all eventshop items, with what they give once",
+            message: "unlocks all eventshop items",
             fn: () => ownEventShop(),
         },
         {

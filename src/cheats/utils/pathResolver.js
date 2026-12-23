@@ -290,7 +290,7 @@ export function writePaths(writes = []) {
     const guardsHold = writes.every((entry) => !hasExpect(entry) || guardHolds(entry));
     const togetherHold = writes.every((entry) => !entry?.together || !hasExpect(entry) || guardHolds(entry));
 
-    const undo = []; // puts a `together` entry's old value back, by its place in the batch
+    const olds = []; // each written `together` entry's old value and where it goes, by its place in the batch
     const results = writes.map((entry, index) => {
         const path = entry?.path;
         if (!path || typeof path !== "string") {
@@ -314,8 +314,7 @@ export function writePaths(writes = []) {
                     return { path, ok: false, error: "changed since" };
                 }
             }
-            const before = target[prop];
-            if (entry.together) undo[index] = () => (target[prop] = before);
+            if (entry.together) olds[index] = { target, prop, old: target[prop] };
             target[prop] = entry.value;
             const { value } = readPath(path);
             // Keep a non-serializable value from failing the entire CDP response.
@@ -337,10 +336,11 @@ export function writePaths(writes = []) {
     if (at >= 0) {
         const error = failure(writes[at], results[at]);
         // Last first, so a value written twice ends as it was.
-        for (let index = undo.length - 1; index >= 0; index--) {
-            if (!undo[index]) continue;
+        for (let index = olds.length - 1; index >= 0; index--) {
+            if (!olds[index]) continue;
+            const { target, prop, old } = olds[index];
             try {
-                undo[index]();
+                target[prop] = old;
             } catch {
                 // The one that failed may refuse its old value too: it still has it.
             }
