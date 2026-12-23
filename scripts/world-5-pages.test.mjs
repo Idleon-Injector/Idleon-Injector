@@ -13,7 +13,7 @@ const GAMING = "src/ui/pages/world-5/gaming/gaming.js";
 const DIVINITY = "src/ui/pages/world-5/divinity/god.js";
 
 const { router, game } = await createFakeApi(fakeGameData());
-await loadUi(router);
+await loadUi(router, { pagesEnd: true });
 const gga = game.gga;
 const { largeFormatter } = await importRepo("src/ui/components/views/account/accountShared.js");
 const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
