@@ -158,6 +158,18 @@ tests use controlled adapters without exercising socket transport.
 
 Source: [Server Monitors](../src/modules/server/monitor.js).
 
+## Share Royal Guard behavior outside views
+
+Decision: keep Royal Guard unit rules and reset operations in a shared domain module.
+
+Why: Armory and Outposts need the same behavior without importing each other's view implementation.
+
+Alternative: keep shared behavior exported from the Outposts view.
+
+Trade-off: the domain module still uses the existing account helpers and game API.
+
+Source: [Royal Guard domain](../src/ui/components/views/account/royalGuardDomain.js).
+
 ## Limit the drawing, not the game's rounds
 
 Decision: the 60 fps limit runs every round of the game's loop and leaves out only the last part, placing and drawing
@@ -170,18 +182,6 @@ Alternative: the game's own frame time (`framePeriod`), which skips whole rounds
 Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
 
 Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
-
-## Share Royal Guard behavior outside views
-
-Decision: keep Royal Guard unit rules and reset operations in a shared domain module.
-
-Why: Armory and Outposts need the same behavior without importing each other's view implementation.
-
-Alternative: keep shared behavior exported from the Outposts view.
-
-Trade-off: the domain module still uses the existing account helpers and game API.
-
-Source: [Royal Guard domain](../src/ui/components/views/account/royalGuardDomain.js).
 
 ## Decode game catalogs in focused helpers
 
