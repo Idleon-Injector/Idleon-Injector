@@ -847,9 +847,11 @@ for (const [file, tabs] of WORLDS) {
         const asked = askGame({});
         const root = (await importRepo(page)).default.component();
         await until(() => allRowsOf(root).length > 0, "the rows");
-        // The menu asks for a mob of its own now and then.
+        // The menu asks for a mob and items of its own now and then.
         const names = () =>
-            asked.flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)));
+            asked.flatMap(([kind, ...batch]) =>
+                kind === "mob" ? [] : batch.filter((name) => !MENU.has(name)).map((name) => `${kind}:${name}`)
+            );
         for (const [i, [tab, wanted, name, picture]] of tabs.entries()) {
             if (i) {
                 asked.length = 0;
