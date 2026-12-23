@@ -111,6 +111,8 @@ const PrayersTab = () => {
         id: "prayers-character",
         selected,
         disabled: () => busy.val || loading.val || Boolean(error.val),
+        // A change that failed says so over the prayers: they stay.
+        stay: () => Boolean(message.val),
         onChange: (event) => {
             if (!busy.val) selected.val = event.target.value;
         },
@@ -210,10 +212,15 @@ const PrayersTab = () => {
     const load = async () => {
         if (busy.val) return;
         busy.val = true;
+        message.val = "";
         try {
             await runLoad(async () => {
                 const next = await readSnapshot();
-                await pictures.load(next.definitions.map(({ id }) => String(id)));
+                // The row over the prayers too, or it would push them down when it comes in.
+                await Promise.all([
+                    pictures.load(next.definitions.map(({ id }) => String(id))),
+                    characterSelector.setCharacters(next.players.map((player) => player.name)),
+                ]);
                 applySnapshot(next);
             });
         } finally {

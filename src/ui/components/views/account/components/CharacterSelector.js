@@ -2,6 +2,7 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { readCList, readGgaEntries } from "../../../../services/api.js";
 import { toIndexedArray } from "../../../../utils/index.js";
 import { normalCase } from "../accountShared.js";
+import { rowSaving } from "../autoSave.js";
 import { GamePicture, loadPictures } from "./GamePicture.js";
 import { PictureRow, ROW_PICTURE } from "./PictureRow.js";
 
@@ -76,7 +77,8 @@ export const createCharacterSelector = ({
             })),
         picked: () => String(selected.val),
         onPick: (value) => onChange({ target: { value } }),
-        busy: disabled,
+        // A row's save loop too: a second number typed while the first one writes belongs to this character.
+        busy: () => disabled() || rowSaving(),
         stay,
         info,
         className,

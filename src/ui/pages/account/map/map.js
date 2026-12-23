@@ -15,7 +15,8 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import { createStaticRowReconciler, joinClasses, oneAtATime } from "../../../components/views/account/accountShared.js";
 import { UNDO_MS, saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { PLACE_NAMES } from "../../../components/views/account/placeNames.js";
-import { SlidingTabs } from "../../../components/views/account/tabShared.js";
+import { PictureRow } from "../../../components/views/account/components/PictureRow.js";
+import { PagePicture } from "../../../components/PagePicture.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
@@ -567,7 +568,14 @@ const MapTab = () => {
     };
     const line = div(
         { class: "map-line" },
-        SlidingTabs({ tabs: WORLDS, activeId: world, label: "World" }),
+        // The worlds' portals, lying flat: a second row as tall as the characters' would take a tenth of the map.
+        PictureRow({
+            name: "World",
+            className: "map-worlds",
+            options: () => WORLDS.map(({ id, label }) => ({ id, label, art: PagePicture(label, 25) })),
+            picked: () => world.val,
+            onPick: (id) => (world.val = id),
+        }),
         div(
             { class: "map-tools" },
             undoButton,
