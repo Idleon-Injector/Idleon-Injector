@@ -457,6 +457,7 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
             for (const child of children) this.insertBefore(child, first);
         }
         replaceChildren(...children) {
+            for (const child of this.childNodes) if (child.parentNode === this) child.parentNode = null;
             this.childNodes = [];
             this.append(...children);
         }

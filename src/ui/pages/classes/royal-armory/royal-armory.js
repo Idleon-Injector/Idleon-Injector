@@ -78,12 +78,14 @@ const worldOfMap = (m) => Math.floor(m / 50) + 1;
 // Some shelves add or remove map units (militia, Kingdom Sovereignty): the units are built again from the levels.
 const rebuildsUnits = (upgrades) => upgrades.some((upgrade) => UNIT_REBUILD_DISPLAY_SHELVES.has(upgrade.shelf));
 
-const UpgradesTab = ({ pending, reload, bulk, pictures }) =>
+const UpgradesTab = ({ pending, reload, bulk, pictures, rowsOf, share }) =>
     UpgradesPart({
         levelsPath: "RoyalG[2]",
         definitions: "ArmoryUpg",
         orderPath: "Research[43]",
         pictures: pictures({ kind: "armory" }),
+        rowsOf,
+        share,
         words: ["upgrade", "upgrades"],
         // In the outposts' unit queue, so a rebuild and an outpost's unit change never interleave.
         afterSave: (upgrade) => (rebuildsUnits([upgrade]) ? unitWrites(resetRoyalGuardUnitsToVanilla) : null),
@@ -108,13 +110,13 @@ const readNodes = async () => {
 // The resource as the game shows it (RGres<r>.png), on its line and on the lines of the nodes that give it.
 const RESOURCE_PICTURES = { kind: "royal", box: 42, size: 33, most: 39 };
 
-const ResourcesTab = ({ pictures: picturesOf }) => {
+const ResourcesTab = ({ pictures: picturesOf, share }) => {
     const pictures = picturesOf(RESOURCE_PICTURES);
     const list = NumberList({ pictures });
     return {
         content: list.node,
         load: async () => {
-            const [nodes, rawOwned] = await Promise.all([readNodes(), gga("RoyalG[1]")]);
+            const [nodes, rawOwned] = await Promise.all([share(readNodes, readNodes), gga("RoyalG[1]")]);
             const owned = toIndexedArray(rawOwned ?? []);
             const nameOf = new Map(nodes.map((node) => [node.resource, node.resourceName]));
             const kinds = [...nameOf.keys()].sort((a, b) => a - b);
@@ -140,7 +142,7 @@ const EMPTY = -1;
 const collectedOf = (raw) => toInt(raw, { min: EMPTY, mode: "floor" });
 
 // `bulk` is the page's, so the nodes' tools and Set all never write at once.
-const NodesTab = ({ pending, reload, bulk, pictures: picturesOf }) => {
+const NodesTab = ({ pending, reload, bulk, pictures: picturesOf, share }) => {
     const nodes = van.state([]);
     const pictures = picturesOf(RESOURCE_PICTURES);
     const states = new Map();
@@ -215,7 +217,7 @@ const NodesTab = ({ pending, reload, bulk, pictures: picturesOf }) => {
         busy: () => bulk.status.val === "loading",
         load: async () => {
             const [found, rawCollected, rawGrades] = await Promise.all([
-                readNodes(),
+                share(readNodes, readNodes),
                 gga("RoyalG[4]"),
                 gga("RoyalG[5]"),
             ]);
@@ -387,13 +389,13 @@ const builtByWorldOf = (rawMaps) => {
     return builtByWorld;
 };
 
-const readOutposts = async () => {
+const readOutposts = async (share) => {
     const [rawMaps, rawRoyalG, rawNames, order, rules] = await Promise.all([
         gga("RoyalMaps"),
         gga("RoyalG"),
         readCList("MapDispName"),
         // The shelves' order, which Reset to the game's builds the units from.
-        readCList("Research[43]"),
+        share("CustomLists.h.Research[43]", () => readCList("Research[43]")),
         // The kills each map asks for, the worlds the kingdom reaches and the World Map's outpost button, as the
         // game works them out.
         readComputed("royal", "outpostRules"),
@@ -499,15 +501,16 @@ const withUnitTotals = (task) => async () => {
     await refreshRoyalGuardUnitCaches();
 };
 
-const OutpostsTab = ({ pending, reload }) => {
+const OutpostsTab = ({ pending, reload, rowsOf, share }) => {
     const openMap = van.state(-1);
     const read = van.state({ outposts: [], royalG: [], order: [], builtByWorld: {} });
-    // mapId -> { kind, node, update }: a reload keeps each row, and what is typed or said in it.
+    // mapId -> { kind, outpost, row }: a reload keeps each row ({ node, update }), and what is typed or said in it.
+    // `outpost` is the last read of it; `row` is null until its turn to be made.
     const rows = new Map();
     const worldNodes = Array.from({ length: WORLDS }, () => ({ built: div(), kills: div({ class: "outpost-kills" }) }));
     const reconcilers = worldNodes.map(({ built, kills }) => ({
-        built: createStaticRowReconciler(built),
-        kills: createStaticRowReconciler(kills),
+        built: rowsOf(built),
+        kills: rowsOf(kills),
     }));
     const counts = worldNodes.map(() => ({ built: van.state(0), kills: van.state(0) }));
 
@@ -1013,22 +1016,27 @@ const OutpostsTab = ({ pending, reload }) => {
         // A reload waits for the unit and slot changes queued or running (#470).
         busy: () => unitsBulk.status.val === "loading" || unitWrites.busy(),
         load: async () => {
-            const next = await readOutposts();
+            const next = await readOutposts(share);
             worldNodes.forEach((_, w) => {
                 for (const kind of ["built", "kills"]) {
                     const own = next.outposts.filter((outpost) => outpost.world === w + 1 && outpost.kind === kind);
                     // A row is kept across reloads while its map stays the same kind of row.
-                    for (const outpost of own)
-                        if (rows.get(outpost.mapId)?.kind !== kind)
-                            rows.set(outpost.mapId, {
-                                kind,
-                                ...(kind === "built" ? BuiltRow(outpost) : KillsRow(outpost)),
-                            });
+                    for (const outpost of own) {
+                        if (rows.get(outpost.mapId)?.kind !== kind) rows.set(outpost.mapId, { kind, row: null });
+                        rows.get(outpost.mapId).outpost = outpost;
+                    }
                     reconcilers[w][kind](own.map((outpost) => `${outpost.mapId}:${kind}`).join("|"), () =>
-                        own.map((outpost) => rows.get(outpost.mapId).node)
+                        own.map(({ mapId }) => () => {
+                            const entry = rows.get(mapId);
+                            if (!entry.row) {
+                                entry.row = (kind === "built" ? BuiltRow : KillsRow)(entry.outpost);
+                                entry.row.update(entry.outpost);
+                            }
+                            return entry.row.node;
+                        })
                     );
                     counts[w][kind].val = own.length;
-                    own.forEach((outpost) => rows.get(outpost.mapId).update(outpost));
+                    own.forEach((outpost) => rows.get(outpost.mapId).row?.update(outpost));
                 }
             });
             read.val = next;
@@ -1099,11 +1107,13 @@ const OutpostsTab = ({ pending, reload }) => {
 
 // ---- Lil' Orblet Shop --------------------------------------------------------------------------------------------
 
-const OrbletTab = ({ pending, reload, bulk }) =>
+const OrbletTab = ({ pending, reload, bulk, rowsOf, share }) =>
     UpgradesPart({
         levelsPath: "RoyalG[23]",
         definitions: "OrbletMarket",
         maxAt: 3,
+        rowsOf,
+        share,
         words: ["upgrade", "upgrades"],
         pending,
         reload,
@@ -1131,16 +1141,21 @@ const TABS = [
     },
 ];
 
-// Its lines, for the menu's search.
+// Its lines, for the menu's search, each with its tab: a hit opens there, with all of that tab's rows.
 const lines = async () => [
     ...(await readUpgrades({ definitions: "ArmoryUpg", orderPath: "Research[43]" })).map(({ name, bonus }) => [
         name,
         bonus,
+        "upgrades",
     ]),
     ...toIndexedArray((await readCList("Research[40]")) ?? [])
         .filter((name) => !isStatueToCome(name))
-        .map((name) => [statueName(name)]),
-    ...(await readUpgrades({ definitions: "OrbletMarket", maxAt: 3 })).map(({ name, bonus }) => [name, bonus]),
+        .map((name) => [statueName(name), "", "statues"]),
+    ...(await readUpgrades({ definitions: "OrbletMarket", maxAt: 3 })).map(({ name, bonus }) => [
+        name,
+        bonus,
+        "orblets",
+    ]),
 ];
 
 export default definePage({

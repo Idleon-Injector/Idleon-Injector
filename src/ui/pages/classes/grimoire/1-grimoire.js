@@ -27,11 +27,13 @@ const forgetTotal = () => deleteGga("DNSM.h.GrimoireTotLV");
 
 // ---- Upgrades ----------------------------------------------------------------------------------------------------
 
-const UpgradesTab = ({ pending, reload, bulk, pictures }) =>
+const UpgradesTab = ({ pending, reload, bulk, pictures, rowsOf, share }) =>
     UpgradesPart({
         levelsPath: "Grimoire",
         definitions: "GrimoireUpg",
         pictures: pictures({ kind: "grimoire" }),
+        rowsOf,
+        share,
         words: ["upgrade", "upgrades"],
         afterSave: forgetTotal,
         afterBulk: forgetTotal,
@@ -95,8 +97,9 @@ const TABS = [
     { id: "bones", label: "Bones", part: BonesTab, keywords: ["Bone currency", "Femur", "Ribcage", "Cranium"] },
 ];
 
-// Its lines, for the menu's search.
-const lines = async () => (await readUpgrades({ definitions: "GrimoireUpg" })).map(({ name, bonus }) => [name, bonus]);
+// Its lines, for the menu's search, each with its tab: a hit opens there, with all of that tab's rows.
+const lines = async () =>
+    (await readUpgrades({ definitions: "GrimoireUpg" })).map(({ name, bonus }) => [name, bonus, "upgrades"]);
 
 export default definePage({
     id: "classes.grimoire",

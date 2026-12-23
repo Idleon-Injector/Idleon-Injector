@@ -10,6 +10,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
@@ -84,8 +85,12 @@ const SneakingAutomationTab = () => {
                     });
                 })
             );
-            for (const upgrade of data.upgrades) getOrCreateState(upgrades, String(upgrade.id), {}).val = upgrade;
-            ids.val = data.upgrades.map(({ id }) => String(id));
+            for (const upgrade of data.upgrades)
+                setIfChanged(getOrCreateState(upgrades, String(upgrade.id), {}), upgrade);
+            setIfChanged(
+                ids,
+                data.upgrades.map(({ id }) => String(id))
+            );
         },
     });
     const [automation] = tab.entries;

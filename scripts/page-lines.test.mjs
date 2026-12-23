@@ -51,6 +51,16 @@ test("a page that lists what the game names gives its lines to the search", () =
         assert.ok(!reasons.some((reason) => reason.test(id)), `${id} has lines now, so take it off NO_LINES`);
 });
 
+// Their closed tabs' rows come after the open tab's (rowSlices.js): a hit that doesn't name its tab could find a weaker
+// match on the open one first.
+test("the Classes pages say which tab each line stands on", async () => {
+    for (const page of pages.filter(({ id }) => id.startsWith("classes."))) {
+        const ids = page.tabs.map(({ id }) => id);
+        const without = (await page.lines()).filter(([, , tab]) => !ids.includes(tab));
+        assert.deepEqual(without, [], page.id);
+    }
+});
+
 // The Map's places stand on it once a hit opens their card: map-page.test.mjs, which has the game's maps.
 for (const page of pages.filter(({ id, lines }) => lines && id !== "account.map"))
     test(`${page.id}: every line it gives stands on it`, async () => {

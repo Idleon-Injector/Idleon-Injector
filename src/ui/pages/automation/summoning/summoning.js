@@ -14,6 +14,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
@@ -99,7 +100,7 @@ const SummoningAutomationTab = () => {
             placement.sync(automation.summonPlayPlacement);
             for (const [key, setting] of switches) setting.sync(automation[key]);
             // The rows read these states as they are made, so they hold the game's entries first.
-            for (const upgrade of data.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
+            for (const upgrade of data.upgrades) setIfChanged(getOrCreateState(upgrades, upgrade.id, {}), upgrade);
             ESSENCES.forEach((_, colour) => {
                 const rows = data.upgrades.filter((upgrade) => upgrade.colour === colour);
                 reconcilers[colour](rows.map(({ id }) => id).join("|"), () =>
@@ -125,8 +126,11 @@ const SummoningAutomationTab = () => {
                 );
             });
             data.essences.forEach((essence, i) => (essences[i].val = essence));
-            waiting.val = data.waiting;
-            ids.val = data.upgrades.map(({ id }) => String(id));
+            setIfChanged(waiting, data.waiting);
+            setIfChanged(
+                ids,
+                data.upgrades.map(({ id }) => String(id))
+            );
         },
     });
     const [automation] = tab.entries;

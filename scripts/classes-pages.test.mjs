@@ -22,6 +22,7 @@ const { requests } = await loadUi(router, { pagesEnd: true });
 globalThis.document.body = globalThis.document.createElement("body");
 globalThis.document.body.appendChild = (child) => globalThis.document.body.append(child);
 const gga = game.gga;
+const { allRowsMade } = await importRepo("src/ui/components/views/account/rowSlices.js");
 const { requestLimit } = await importRepo("src/ui/services/api.js");
 const unhandled = [];
 process.on("unhandledRejection", (error) => unhandled.push(String(error?.message ?? error)));
@@ -49,6 +50,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const pageRead = (root) =>
     byClass(root, "account-row").length > 0 &&
+    allRowsMade() &&
     !byClass(root, "account-page-shell__body").some((node) =>
         String(node.attributes.class).includes("is-hidden-until-ready")
     );
@@ -674,6 +676,31 @@ test("compass: each path is its tab, and the abominations still to come stay out
     await until(() => rowsIn(abominations).length, "the abominations");
     assert.equal(rowsIn(abominations).length, 35, "XXXVI to XLVI are the game's placeholders");
     assert.equal(text(byClass(rowsIn(abominations)[2], "account-row__bonus")[0]), "Tempest Move Speed %");
+});
+
+test("compass: its five paths ask the game for their one list once, and again on Refresh", async () => {
+    const asked = [];
+    const fetch = globalThis.fetch;
+    globalThis.fetch = (url, options) => {
+        for (const path of ["CompassUpg", "CompassIconz", "Compass[0]"])
+            if (`${decodeURIComponent(url)} ${options?.body ?? ""}`.includes(path)) asked.push(path);
+        return fetch(url, options);
+    };
+    try {
+        const { root } = await openPane(COMPASS, "Fighter");
+        assert.deepEqual([...asked].sort(), ["CompassIconz", "CompassUpg", "Compass[0]"]);
+        asked.length = 0;
+        byTag(root, "button")
+            .find((node) => text(node).trim() === "Refresh")
+            .listeners.click({ preventDefault() {} });
+        await until(
+            () => asked.length === 3,
+            () => `the second read: ${asked}`
+        );
+        assert.deepEqual([...asked].sort(), ["CompassIconz", "CompassUpg", "Compass[0]"]);
+    } finally {
+        globalThis.fetch = fetch;
+    }
 });
 
 // ---- Medallions --------------------------------------------------------------------------------------------------

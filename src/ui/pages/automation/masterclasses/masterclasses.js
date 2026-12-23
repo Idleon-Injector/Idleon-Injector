@@ -12,6 +12,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
@@ -29,12 +30,14 @@ import {
     automationColumns,
     createAutomationPicks,
     createAutomationSetting,
+    inTurn,
     useAutomationTab,
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
+import { rowsInSlices } from "../../../components/views/account/rowSlices.js";
 import { readCompassPictures } from "../../../components/views/account/masterclassParts.js";
 
 const { div, span } = van.tags;
@@ -95,6 +98,7 @@ const STATUE_COLUMNS = automationColumns({ values: ["Level", "Odds"], stopAt: "S
 const MasterclassesPage = () => {
     const activeTab = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeTab);
+    const rowsOf = rowsInSlices(activeTab);
     // Each tab shows its own automation's switch, made once the first read found it.
     const switchNodes = TABS.map(() => div());
     const tab = useAutomationTab({
@@ -102,14 +106,31 @@ const MasterclassesPage = () => {
         cheats: TABS.map(({ cheat }) => cheat),
         switchColumn: COLUMNS.on,
         shownIn: switchNodes,
+        // The game works out every upgrade's cost and bonus for a tab's read, so after the first one only the open tab
+        // is read; another one is read when it opens.
         read: async (saved) => {
-            const reads = await Promise.all(TABS.map(({ id }) => readComputed("automation", id)));
-            await Promise.all(parts.map((part, i) => part.loadPictures(reads[i])));
-            parts.forEach((part, i) => part.show(saved, reads[i]));
+            const reads = await Promise.all(
+                TABS.map(({ id }) => (id === activeTab.val || !seen.has(id) ? readComputed("automation", id) : null))
+            );
+            await Promise.all(parts.map((part, i) => reads[i] && part.loadPictures(reads[i])));
+            parts.forEach((part, i) => {
+                part.sync(saved);
+                if (!reads[i]) return;
+                part.show(reads[i]);
+                seen.add(TABS[i].id);
+            });
         },
     });
+    const seen = new Set(); // the tabs shown once
+    let opened = activeTab.val;
+    van.derive(() => {
+        const id = activeTab.val;
+        if (id === opened) return;
+        opened = id;
+        if (seen.has(id)) void inTurn(() => tab.afterSave());
+    });
     const parts = TABS.map((spec, i) =>
-        MasterclassPart({ spec, tab, entry: tab.entries[i], switchNode: switchNodes[i], picturesOf })
+        MasterclassPart({ spec, tab, entry: tab.entries[i], switchNode: switchNodes[i], picturesOf, rowsOf })
     );
     const busy = () => tab.loading.val || parts.some((part) => part.bulk.busy());
     const open = () => parts[TABS.findIndex(({ id }) => id === activeTab.val)];
@@ -139,9 +160,9 @@ const MasterclassesPage = () => {
 
 /**
  * One masterclass's tab: its automation's switch, a line per currency it buys with, the saving %, then its upgrades
- * (and on the Royal Armory, its statues). `show(saved, data)` takes a read of the game.
+ * (and on the Royal Armory, its statues). `sync(saved)` takes what the config holds, `show(data)` a read of the game.
  */
-const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf }) => {
+const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf, rowsOf }) => {
     const pictures = picturesOf(spec.id, { kind: spec.id });
     let pictureOf = String;
     const upgrades = new Map(); // id -> state of the upgrade as the game last read it
@@ -149,7 +170,7 @@ const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf }) => {
     const ids = van.state([]);
     const currencies = van.state([]); // [{ name, owned, goal }]
     const listNode = div();
-    const reconcile = createStaticRowReconciler(listNode);
+    const reconcile = rowsOf(spec.id, listNode);
     const currencyNode = div();
     const reconcileCurrencies = createStaticRowReconciler(currencyNode);
 
@@ -265,22 +286,34 @@ const MasterclassPart = ({ spec, tab, entry, switchNode, picturesOf }) => {
                 statues?.pictures.load(data.statues.map(({ id }) => String(id))),
             ]);
         },
-        show: (saved, data) => {
+        sync: (saved) => {
             picks.sync(saved[spec.id]);
             saving.sync(saved[`${spec.id}Saving`]);
+            statues?.picks.sync(saved.statues);
+        },
+        show: (data) => {
             for (const upgrade of data.upgrades) {
                 names.set(upgrade.id, upgradeName(upgrade.name));
-                getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
+                setIfChanged(getOrCreateState(upgrades, upgrade.id, {}), upgrade);
             }
-            currencies.val = data.currencies;
+            setIfChanged(currencies, data.currencies);
             if (!switchNode.firstChild)
                 switchNode.append(AutomationRow({ entry, onSwitched: tab.load, column: COLUMNS.on }));
             reconcileCurrencies(data.currencies.map(({ name }) => name).join("|"), () =>
                 data.currencies.map(({ name }) => CurrencyRow(name))
             );
-            reconcile(data.upgrades.map(({ id }) => id).join("|"), () => data.upgrades.map(({ id }) => UpgradeRow(id)));
-            ids.val = data.upgrades.map(({ id }) => String(id));
-            statues?.show(saved, data);
+            reconcile(data.upgrades.map(({ id }) => id).join("|"), () =>
+                data.upgrades.map(
+                    ({ id }) =>
+                        () =>
+                            UpgradeRow(id)
+                )
+            );
+            setIfChanged(
+                ids,
+                data.upgrades.map(({ id }) => String(id))
+            );
+            statues?.show(data);
         },
     };
 };
@@ -330,14 +363,16 @@ const StatuesPart = ({ tab, entry, pictures }) => {
             STATUE_COLUMNS.head("Statue"),
             listNode
         ),
-        show: (saved, data) => {
-            picks.sync(saved.statues);
+        show: (data) => {
             parchments.val = data.parchments;
-            for (const statue of data.statues) getOrCreateState(statues, statue.id, {}).val = statue;
+            for (const statue of data.statues) setIfChanged(getOrCreateState(statues, statue.id, {}), statue);
             reconcile(data.statues.map(({ id }) => id).join("|"), () =>
                 data.statues.map(({ id, line }) => StatueRow(id, normalCase(line.replace(/^.*千/, ""))))
             );
-            ids.val = data.statues.map(({ id }) => String(id));
+            setIfChanged(
+                ids,
+                data.statues.map(({ id }) => String(id))
+            );
         },
     };
 };
