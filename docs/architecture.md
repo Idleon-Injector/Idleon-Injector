@@ -35,6 +35,7 @@ back. How is in the files under Change log and Undo below.
 | HTTP and WebSocket contracts      | [apiRoutes.js](../src/modules/server/apiRoutes.js), [wsServer.js](../src/modules/server/wsServer.js)                                                      |
 | Server Monitor lifecycle          | [monitor.js](../src/modules/server/monitor.js)                                                                                                            |
 | Save copies                       | [saveCopies.js](../src/modules/saveCopies.js), [core/saveCopy.js](../src/cheats/core/saveCopy.js)                                                         |
+| Small save                        | [core/smallSave.js](../src/cheats/core/smallSave.js)                                                                                                      |
 | Config history                    | [configCopies.js](../src/modules/configCopies.js), [routes](../src/modules/server/routes/configHistory.js)                                                |
 | Change log and Undo               | [changeLog.js](../src/ui/services/changeLog.js), [undo.js](../src/ui/components/views/account/undo.js), [routes](../src/modules/server/routes/changes.js) |
 | Console interaction               | [cliInterface.js](../src/modules/cli/cliInterface.js), [board.js](../src/modules/cli/board.js) (the status board at the top of the window)                |
