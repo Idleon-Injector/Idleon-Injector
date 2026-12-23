@@ -8,6 +8,8 @@ const API_BASE = "/api";
 
 /** How long a request waits for the server's answer before it fails like any other failed request. Tests lower it. */
 export const requestLimit = { timeoutMs: 10000 };
+/** How many requests wait for their answer right now, saves among them. */
+export const running = { requests: 0 };
 
 /**
  * Generic internal request helper
@@ -25,6 +27,7 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
     if (!isRead) sendReads();
     const controller = new AbortController();
     let timer = null;
+    running.requests++;
 
     const answer = (async () => {
         const response = await fetch(url, { ...options, signal: controller.signal });
@@ -62,6 +65,7 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
         throw error;
     } finally {
         clearTimeout(timer);
+        running.requests--;
         answer.catch(() => {}); // the aborted request's own rejection, once the race is over
     }
 }

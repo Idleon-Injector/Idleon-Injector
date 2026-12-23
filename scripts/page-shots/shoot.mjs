@@ -119,6 +119,12 @@ async function launchBrowser() {
     return { client, close };
 }
 
+/**
+ * In the page: where it loaded its own modules from (/v-<version>/, webServer.js). The same file from another address
+ * is another module, with a state of its own.
+ */
+const MENU_FILES = `new URL("..", document.querySelector('link[href$="/entry/style.css"]').href).href`;
+
 /** Runs in the page: helpers the crawl calls through Runtime.evaluate. */
 const PAGE_HELPERS = String.raw`(() => {
     const visible = (el) => el.getClientRects().length > 0;
@@ -344,7 +350,7 @@ async function main() {
             await evaluate("localStorage.clear()");
             await open(api.url);
             await evaluate(`(async () => {
-                const { menuTree } = await import("/menu/pageRegistry.js");
+                const { menuTree } = await import(${MENU_FILES} + "menu/pageRegistry.js");
                 for (let i = 0; i < 200 && !menuTree.val; i++) await new Promise((r) => setTimeout(r, 50));
             })()`);
             await evaluate(PAGE_HELPERS);
@@ -353,7 +359,7 @@ async function main() {
 
             // A world's pages are its list in the sidebar, so each one is opened by its id.
             const worlds = await evaluate(
-                `import("/menu/pageRegistry.js").then((r) => r.menuTree.val.map((w) => ({
+                `import(${MENU_FILES} + "menu/pageRegistry.js").then((r) => r.menuTree.val.map((w) => ({
                     name: w.folder,
                     open: { world: w.id },
                     pages: w.systems.flatMap((s) =>
@@ -418,7 +424,7 @@ async function main() {
                 for (const page of area.pages?.length ? area.pages : [null]) {
                     const open = page ? { ...area.open, page: page.id } : area.open;
                     await evaluate(
-                        `import("/state/store.js").then((m) => m.default.openMenu(${JSON.stringify(open)}))`
+                        `import(${MENU_FILES} + "state/store.js").then((m) => m.default.openMenu(${JSON.stringify(open)}))`
                     );
                     await settle();
                     await crawl([area.name, ...(page ? page.path.map(slug) : [])], []);

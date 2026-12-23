@@ -221,7 +221,7 @@ export const MenuSearch = () => {
     const loadOptionNames = () => {
         if (optionsLoading || Object.keys(store.data.accountSchema).length) return;
         optionsLoading = true;
-        fetch("/config/optionsAccountSchema.json")
+        fetch(new URL("../config/optionsAccountSchema.json", import.meta.url).href)
             .then((response) => (response.ok ? response.json() : null))
             .then((schema) => {
                 if (schema && !Object.keys(store.data.accountSchema).length)

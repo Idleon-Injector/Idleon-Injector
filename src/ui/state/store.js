@@ -300,7 +300,9 @@ const AccountService = {
             const [schemaRes, dataRes] = await Promise.all([
                 hasSchema
                     ? Promise.resolve(null)
-                    : fetch("/config/optionsAccountSchema.json").catch(() => ({ ok: false })),
+                    : fetch(new URL("../config/optionsAccountSchema.json", import.meta.url).href).catch(() => ({
+                          ok: false,
+                      })),
                 API.gga("OptionsListAccount"),
             ]);
 
