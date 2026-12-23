@@ -773,7 +773,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
   them, in places kept for them. Under the goals come "What <character> wears now" (Make it perfect, Save as a set) and
   Your sets.
 - **What a goal costs shows beside what it brings:** Also better in green, Gets worse in the soft red, the four biggest of
-  each. It is the one place where a lower number is coloured, since the choice is about it.
+  each. It is the one place where a lower number is coloured, since the choice is about it. A set of the player's own has
+  no main stat above it, so there it says Gets better.
 - **A page with one button per thing keeps it in one place** on the right, full width, with one line under it: the
   question, what it did with Undo at the line's end, or why it couldn't. The answers stand where the button stood.
 - **Parts of one press are pictures side by side, each on by itself** (`PressChoices` with `on`): the press leaves one

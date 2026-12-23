@@ -454,6 +454,7 @@ test("Save as a set keeps what the character wears under its own tile, which can
     await settle();
     assert.match(noteOf(page, "Drop farm"), /^\d+ changes$/);
     await show("Drop farm");
+    assert.match(text(detail(page)), /Gets better/);
     await equip();
     await until(() => line(page) === "Equipped on Lumi_Main.", "the own set to land");
     // The sword is a warrior's: the planner leaves it out for a mage.

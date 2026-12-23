@@ -287,7 +287,7 @@ test("cards: after Set all and its undo an opened card shows what the game holds
     Object.assign(cards, { mob0: 3, mob1: 4 });
     const root = await openCards();
     const rows = [];
-    for (const tile of tiles(root).slice(0, 2)) rows.push(await openCard(root, tile));
+    for (const tile of tiles(root).slice(0, 2)) rows.push(await openTile(root, tile));
     const showsTheGame = async (when) => {
         for (const [i, row] of rows.entries()) {
             await until(() => field(row).value === String(cards[`mob${i}`]), `card ${i}'s field, ${when}`);

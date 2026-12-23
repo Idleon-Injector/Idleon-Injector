@@ -1010,7 +1010,7 @@ const WardrobePage = () => {
         const rest = stats.filter((stat) => moved(stat) && stat.label !== goal.main).sort((x, y) => size(y) - size(x));
         return div(
             { class: "wardrobe-both" },
-            moves("Also better", "is-up", rest.filter(isUp).slice(0, 4)),
+            moves(goal.main ? "Also better" : "Gets better", "is-up", rest.filter(isUp).slice(0, 4)),
             moves("Gets worse", "is-down", rest.filter((stat) => !isUp(stat)).slice(0, 4))
         );
     };
