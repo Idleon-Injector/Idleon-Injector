@@ -295,7 +295,7 @@
 }
 
 .cogs-add .pick-in-place {
-    flex: 1 0 100%;
+    flex: 1 0 calc(100% - 8px);
     margin: 0 4px 8px;
 }
 
@@ -365,5 +365,21 @@
     .cogs-editor .number-input-wrapper {
         width: auto;
         flex: 1 1 auto;
+    }
+}
+
+/* A cog's kinds and types fold onto more lines in a narrow window: at rest they keep that room, as a captain's bonus kinds do
+   (sailing.css). */
+@media (hover: hover) and (max-width: 1023px) {
+    .viewport .cogs-tab .account-row:not(:hover):not(:focus-within) .step-picker {
+        flex-direction: row-reverse;
+    }
+    .viewport .cogs-tab .account-row:not(:hover):not(:focus-within) .step-picker__step:not(.is-picked) {
+        display: block;
+        visibility: hidden;
+    }
+    .viewport .cogs-tab .account-row:not(:hover):not(:focus-within) .step-picker__step.is-picked {
+        order: -1;
+        margin-right: -4px;
     }
 }

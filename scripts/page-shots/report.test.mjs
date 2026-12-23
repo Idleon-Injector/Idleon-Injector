@@ -1,7 +1,7 @@
 // What the page screenshots flag, from made-up shots.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DIFF_THRESHOLD, areaOf, flagsFor, summarize } from "./report.mjs";
+import { DIFF_THRESHOLD, NO_DATA, areaOf, flagsFor, summarize } from "./report.mjs";
 
 const shot = (name, extra = {}) => ({ name, errors: [], overflow: null, diff: { ratio: 0 }, ...extra });
 
@@ -17,19 +17,26 @@ test("errors are flagged with how many and the first", () => {
     ]);
 });
 
-test("a page the fake game has no data for: its errors aren't flagged, its layout still is", () => {
-    const unfed = {
-        errors: ["Failed to load resource: the server responded with a status of 500"],
-        misses: { "gga.Tasks": "Cannot resolve path segment: Tasks" },
-    };
-    assert.deepEqual(flagsFor(shot("1440/account/task-board", unfed)), []);
+test("only a page on the list may miss its data, with those errors alone, and its layout still counts", () => {
+    const api = "API Error [/game/computed/read]: Error: Cannot read properties of undefined (reading '0')";
+    const misses = { "gga.Tasks": "Cannot resolve path segment: Tasks" };
+    assert.deepEqual(
+        flagsFor(shot("1440/account/task-board", { errors: [api], misses })),
+        [`1 error, first: ${api}`],
+        "a page that isn't on the list fails, whatever it missed"
+    );
+    assert.deepEqual(flagsFor(shot("1440/account/map/world-1", { errors: [api] })), []);
+    assert.deepEqual(flagsFor(shot("1440/account/map/world-1", { errors: [api, "TypeError: x"] })), [
+        "1 error, first: TypeError: x",
+    ]);
+    assert.match(flagsFor(shot("1440/account/map/world-1"))[0], /it has its data now: take it off NO_DATA/);
     const overflow = { viewport: 400, boxes: [{ box: "the page", by: 8, culprit: "" }] };
-    assert.deepEqual(flagsFor(shot("400/account/task-board", { ...unfed, overflow })), [
+    assert.deepEqual(flagsFor(shot("400/account/map/world-1", { errors: [api], overflow })), [
         "the page is 8px too wide for the 400px window",
     ]);
-    const summary = summarize([shot("1440/account/task-board", unfed)], []);
-    assert.deepEqual(summary.unfed, ["1440/account/task-board"]);
-    assert.match(summary.text, /1 show a page the fake game has no data for/);
+    const summary = summarize([shot("1440/account/map/world-1", { errors: [api] })], []);
+    assert.deepEqual(summary.unfed, ["1440/account/map/world-1"]);
+    assert.ok(summary.text.includes(NO_DATA["account/map"].why));
 });
 
 test("each box that is too wide for the window is flagged, with what sticks out", () => {

@@ -7,6 +7,10 @@ const focusedValueSetters = new WeakMap();
 // −/+ change the value without taking focus from the field being edited.
 const keepFocus = (e) => e.preventDefault();
 
+// How long the shown text is, for a field that can't grow: it gives a long number the room of its − and +, and which
+// length is long goes by its width (number-input.css, tabbed-list.css). Four signs, six, eight, more.
+const signs = (chars) => (chars > 8 ? "most" : chars > 6 ? "many" : chars > 4 ? "some" : "few");
+
 let capIds = 0;
 
 // A cap's number, or null for none: null, empty, Infinity and NaN are no cap.
@@ -273,7 +277,7 @@ export const NumberInput = ({
         };
 
         return div(
-            { class: capped.wrapperClass, style: () => `--chars: ${chars.val}` },
+            { class: capped.wrapperClass, style: () => `--chars: ${chars.val}`, "data-signs": () => signs(chars.val) },
             Step("Lower", step(onDecrement), restInputProps.disabled),
             inputEl,
             capped.node,
@@ -322,8 +326,13 @@ export const NumberInput = ({
         ...restInputProps,
     });
 
+    const chars = () => Math.max(String(value.val ?? "").length, 1);
     return div(
-        { class: capped.wrapperClass, style: () => `--chars: ${Math.max(String(value.val ?? "").length, 1)}` },
+        {
+            class: capped.wrapperClass,
+            style: () => `--chars: ${chars()}`,
+            "data-signs": () => signs(chars()),
+        },
         Step("Lower", onDecrement, restInputProps.disabled),
         inputEl,
         capped.node,

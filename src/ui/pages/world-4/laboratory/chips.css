@@ -227,6 +227,7 @@
     opacity: 0.28;
 }
 .chip-tile .number-input-wrapper {
+    --fits: 4.5rem;
     width: 5.25rem;
     max-width: 100%;
     min-height: 28px;

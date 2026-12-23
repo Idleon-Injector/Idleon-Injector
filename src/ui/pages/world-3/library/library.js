@@ -118,7 +118,6 @@ const TalentRow = ({
         renderBadge: () => (maxState.val === -1 ? "Locked" : ""),
         unset: -1,
         rowClass: () => `talent-row ${pictureRow(pictures)}`,
-        controlsClass: () => (maxState.val === -1 ? "account-row__controls--locked" : ""),
     });
 
 const buildStaticMeta = async () => {

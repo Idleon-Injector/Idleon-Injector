@@ -8,8 +8,8 @@
    names keep room. */
 .sailing-captains {
     --captain-column: calc(var(--page-measure) * 0.125);
-    /* An EXP runs to "10.8K", a bonus to "12 / 79". */
-    --value-columns: repeat(2, max(5.5rem, var(--captain-column))) repeat(3, max(6.5rem, var(--captain-column)));
+    /* An EXP runs to "10.8K", a bonus to "79 / 79". */
+    --value-columns: repeat(2, max(5.5rem, var(--captain-column))) repeat(3, max(7rem, var(--captain-column)));
 }
 
 /* Why a captain can't be removed (on a boat, the last one): a short amber line beside the button, like a row's warning. */
@@ -17,4 +17,20 @@
     font-size: 0.8125rem;
     font-weight: 550;
     color: var(--c-warning);
+}
+
+/* A captain's bonus kinds fold onto two lines in a narrow window: at rest they keep that room, out of sight, behind the
+   picked one, so the row is as high before the mouse is on it. */
+@media (hover: hover) and (max-width: 1023px) {
+    .viewport .account-row:not(:hover):not(:focus-within) .captain-kinds {
+        flex-direction: row-reverse;
+    }
+    .viewport .account-row:not(:hover):not(:focus-within) .captain-kinds .step-picker__step:not(.is-picked) {
+        display: block;
+        visibility: hidden;
+    }
+    .viewport .account-row:not(:hover):not(:focus-within) .captain-kinds .step-picker__step.is-picked {
+        order: -1;
+        margin-right: -4px;
+    }
 }

@@ -37,7 +37,7 @@
     position: absolute;
     z-index: 5;
     box-sizing: border-box;
-    width: 19rem;
+    width: 20.5rem; /* a full stack (1,050,000,000) and Remove side by side */
     max-width: 100%;
     padding: 12px;
     border-radius: var(--radius-group);
@@ -112,15 +112,16 @@
     line-height: 1.25;
     color: var(--c-text-muted);
 }
+/* What doesn't fit beside the amount goes under it, never over it. */
 .item-card__row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
 }
 .item-card__amount {
     flex: 1 1 auto;
-    min-width: 0;
 }
 .item-card__quiet {
     padding: 0 2px;

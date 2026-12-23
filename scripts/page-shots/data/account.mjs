@@ -100,6 +100,13 @@ const inventory = (seed) => {
     const [InventoryOrder, ItemQuantity, ItemMap] = slots(112, sizeOf(16, used), 12);
     return { InvBagsUsed: used, InventoryOrder, ItemQuantity, ItemMap };
 };
+// The chest as a grown account has it: full stacks in the first slots, the last ones not opened yet.
+const FULL_STACK = 1050000000;
+const chest = () => {
+    const [ChestOrder, , ChestMap] = slots(72, 60, 20);
+    const ChestQuantity = ChestOrder.map((item, i) => (i < 10 ? FULL_STACK : item.startsWith("item") ? 10 * i : 0));
+    return { ChestOrder, ChestQuantity, ChestMap, ChestSlotsOwned: 60 };
+};
 const storageItem =
     (type) =>
     ([item, ID, displayName, n]) => [item, h({ displayName, ID, Type: type, lvReqToCraft: String(n) })];
@@ -210,6 +217,8 @@ export default () => ({
             )
         ),
         ...inventory(0),
+        InventorySlotsOwned: sizeOf(16, bagsUsed(0)),
+        ...chest(),
         InvStorageUsed: usedSlots(CHESTS, 12),
         // The live copy of the character in play (world-3.mjs sets its EquipmentOrder).
         EquipmentQuantity: [...attireSlot(WORN[0]).EquipmentQuantity.slice(0, 2), [25000, 800, ...list(14, () => 0)]],
@@ -350,6 +359,7 @@ export default () => ({
                     ["aPick", "aHatchet", "aFishingRod", "aBugNet", "aTrap", "aSkull"],
                 ],
                 ItemToCraftNAME: [["EquipmentShirts36", "EquipmentPants27"]],
+                ItemToCraftEXP: [[120, 0]],
                 CardSets: list(CARD_REGIONS.length, (r) => [`{%_${fakeName(r + 9)}_Set`, "6"]),
                 ObolShapes: ["Circle", "Square", "Hexagon", "Sparkle"],
                 ObolXYcoords: [list(4, (i) => [0, 0, String(i)]), list(4, (i) => [0, 0, String(i)])],
@@ -417,6 +427,8 @@ export default () => ({
             UpgCost: bubbaCost,
             MeatProdREQ: bubbaUnlock,
         },
+        // The most of one kind a character carries in a slot.
+        _customBlock_MaxCapacity: { MATERIAL: FULL_STACK },
         ...wardrobeComputed(),
     },
     cheatStates: { wide: { attire: true } },

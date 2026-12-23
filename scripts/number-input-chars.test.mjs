@@ -45,3 +45,22 @@ test("a formatted field counts the text it shows, not the number behind it", asy
     await drawn();
     assert.equal(chars(field), 1);
 });
+
+test("both kinds of field say how long their text is, so a narrow one keeps − and + up to six signs", async () => {
+    const signs = (wrapper) => String(wrapper.attributes["data-signs"] ?? wrapper.dataset?.signs);
+    for (const more of [{}, { formatter: String, parser: (text) => text }]) {
+        const value = van.state("0");
+        const field = NumberInput({ value, ...more });
+        for (const [shown, says] of [
+            ["0", "few"],
+            ["7500", "few"],
+            ["999999", "some"],
+            ["1234567", "many"],
+            ["2147483647", "most"],
+        ]) {
+            value.val = shown;
+            await drawn();
+            assert.equal(signs(field), says, `${shown}, ${more.formatter ? "formatted" : "plain"}`);
+        }
+    }
+});

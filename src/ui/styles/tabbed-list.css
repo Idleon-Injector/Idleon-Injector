@@ -226,13 +226,15 @@
  */
 .step-picker {
     display: flex;
-    height: 36px;
+    flex-wrap: wrap; /* more words than fit one line (a captain's bonuses) take a second */
+    min-height: 36px;
     border-radius: 11px;
     background: var(--c-panel-dim);
 }
 .step-picker__step {
     flex: 1 1 0;
-    min-width: 0;
+    min-width: min-content; /* never over the step beside it */
+    min-height: 36px;
     padding: 0 10px;
     border: 0;
     border-radius: 11px;
@@ -545,6 +547,11 @@
         width: 9.5rem;
         padding: 0;
     }
+    /* What the row opens (a list to pick from) goes under the whole row, never into its line. */
+    .has-more > .row-detail {
+        flex: 1 0 100%;
+        order: 3;
+    }
     .has-more > .row-more.btn-quiet {
         display: inline-flex;
         order: 2;
@@ -552,7 +559,8 @@
         margin-right: -6px;
         color: var(--c-text-muted);
     }
-    .has-more > .account-row__controls--locked + .row-more.btn-quiet {
+    .has-more > .account-row__controls--locked + .row-more.btn-quiet,
+    .has-more > .account-row__controls--said + .row-more.btn-quiet {
         display: none;
     }
     .has-more.is-more {
@@ -662,7 +670,7 @@
 }
 /* A value that only supports the line's main one (a meal's amount): a step smaller and muted (one main number a row). */
 .value-cell--quiet .number-input-wrapper input {
-    font-size: 0.9375rem;
+    --cell-text: 0.9375rem;
     font-weight: 450;
     color: var(--c-text-muted);
 }
@@ -703,9 +711,15 @@
     min-width: 0;
     max-width: none;
 }
-/* The column keeps its width, so a longer number scrolls inside it and the + stays in reach. */
-.viewport .value-cells .number-input-wrapper input {
+/* The column keeps its width: a number of more than eight signs takes the room of its − and + and is written smaller, down to 11px. */
+.viewport .value-cells .number-input-wrapper input,
+.viewport .statue-cells .number-input-wrapper input {
     min-width: 0;
+    font-size: max(0.6875rem, min(var(--cell-text, var(--size-value)), calc(9.2rem / var(--chars, 1))));
+}
+.viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn,
+.viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn {
+    display: none;
 }
 .value-head__label {
     font-size: 0.8125rem;
@@ -973,6 +987,7 @@
 }
 .pick-in-place__option {
     position: relative;
+    flex: none; /* a long list scrolls; its options with two lines aren't pressed together */
     min-height: 36px;
     padding: 0 10px 0 24px;
     border: 0;

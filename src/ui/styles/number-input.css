@@ -53,6 +53,38 @@ input[type="number"] {
 }
 
 /*
+ * A field that can't grow (a tile's, a small card's: number-input-wrapper in a .number-fits) has a slim − and +, and its
+ * text shrinks to the room they leave, down to 11px, the smallest still read. Up to six signs fit beside them (four in a
+ * --tile, five or more there and seven or more elsewhere take their room). --fits is the field's width, --fits-text its
+ * text at rest. Past 11px the text scrolls inside its box; what can get that long is written short (SimpleNumberRow's
+ * `shortFrom`).
+ */
+.number-fits .number-input-wrapper {
+    --signs: 40px;
+}
+.viewport .number-fits .number-input-wrapper > .number-input-btn.number-input-btn {
+    width: 20px;
+    margin: 0;
+}
+.number-fits .number-input-wrapper[data-signs="many"],
+.number-fits .number-input-wrapper[data-signs="most"],
+.number-fits--tile .number-input-wrapper[data-signs="some"] {
+    --signs: 0px;
+}
+.viewport .number-fits .number-input-wrapper[data-signs="many"] > .number-input-btn.number-input-btn,
+.viewport .number-fits .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn,
+.viewport .number-fits--tile .number-input-wrapper[data-signs="some"] > .number-input-btn.number-input-btn {
+    display: none;
+}
+.viewport .number-fits.number-fits .number-input-wrapper > input {
+    min-width: 0;
+    font-size: max(
+        0.6875rem,
+        min(var(--fits-text, 0.9375rem), calc((var(--fits) - var(--signs)) * 1.55 / var(--chars)))
+    );
+}
+
+/*
  * The cap ("2 / 15"): the most the value can be, inside the same box after it, muted and a step smaller so it reads
  * as the limit at a glance. It is never part of the typed text. The value and its cap stand in the middle as one: the
  * number is as wide as its text (NumberInput's --chars), with equal room on either side.

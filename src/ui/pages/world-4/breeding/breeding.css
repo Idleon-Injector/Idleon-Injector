@@ -133,8 +133,8 @@
         gap: 2px;
     }
     .yard-slot {
-        height: 104px;
-        padding: 0 2px 8px;
+        height: 112px;
+        padding: 0 2px 16px;
     }
     .yard-slot .monster-picture {
         width: 64px;

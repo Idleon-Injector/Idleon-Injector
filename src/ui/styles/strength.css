@@ -338,7 +338,15 @@
 @media (hover: hover) {
     .system-cheats.is-narrow .strength__row:not(:hover):not(:focus-within) .number-input-btn,
     .system-cheats.is-narrow .strength__row:not(:hover):not(:focus-within) .strength__free,
+    .system-cheats.is-narrow .strength__row .strength__free.is-off,
     .system-cheats.is-narrow .strength__row.can-free .number-input-btn {
         display: none;
+    }
+    /* A note keeps out of their room, or it would take a line more under the mouse and push the rows below. */
+    .system-cheats.is-narrow .strength__row--value:not(:hover):not(:focus-within) .account-row__note {
+        margin-right: 72px;
+    }
+    .system-cheats.is-narrow .strength__row--value.can-free:not(:hover):not(:focus-within) .account-row__note {
+        margin-right: 55px;
     }
 }

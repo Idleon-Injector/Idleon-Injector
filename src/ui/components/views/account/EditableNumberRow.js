@@ -22,8 +22,8 @@ const { div, span } = van.tags;
  *   real cap, the value Max fills up to; a number that isn't a limit never gets the slash. A row with a cap has Max
  *   (DESIGN.md's Page standards), filling up to the cap, unless `maxAction` names its own.
  * - `renderBadge(value)` is a state (Equipped, Locked), a plain muted word just before the field.
- * - `unset` is a stored value that means "not set" (a locked talent's -1); the field shows it empty, and leaving the
- *   empty field untouched saves nothing.
+ * - `unset` is a stored value that means "no number here" (a locked talent's or a complete achievement's -1): the row
+ *   shows no field and no buttons, its badge says it, and only what the last save said (Undo) stays.
  * - `setAll` makes the row a line its list's Set all acts on (`linesIn`): `{ min, path }`, where `path` (the one place
  *   the value lives) lets many lines save in one write; without it each line saves through `write`. Only for a row
  *   whose `write` takes the value as the field shows it. `refuse(value)`, when given, names a value `write` can't take
@@ -115,12 +115,9 @@ export const EditableNumberRow = ({
     };
     // A real cap is what Max fills up to, so a capped row has Max; it steps aside while the cap is unknown.
     const max = maxAction ?? (cap === null ? null : { value: capNow, hidden: () => capNow() === null });
+    const isUnset = (value) => unset !== null && value === unset;
     const formatCommittedValue = (value) =>
-        unset !== null && value === unset
-            ? ""
-            : typeof formatter === "function"
-              ? formatter(value ?? 0)
-              : String(value ?? 0);
+        isUnset(value) ? "" : typeof formatter === "function" ? formatter(value ?? 0) : String(value ?? 0);
     const { inputValue, status, reason, undo, handlers, run, isDisabled, applyValue, focus, blur, cancel } =
         useNumericEditor({
             valueState,
@@ -192,7 +189,8 @@ export const EditableNumberRow = ({
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     saveStateClass(status.val, undo),
                     oneLine.val && "account-row--one-line",
-                    rowMore && (rowMore.open() ? "has-more is-more" : "has-more")
+                    // A row that just lost its field (Done) has nothing open any more, and no "…" to close it with.
+                    rowMore && (rowMore.open() && !isUnset(valueState.val) ? "has-more is-more" : "has-more")
                 ),
             ...handlers,
         },
@@ -215,6 +213,8 @@ export const EditableNumberRow = ({
                 class: () =>
                     joinClasses(
                         "account-row__controls",
+                        isUnset(valueState.val) &&
+                            `account-row__controls--${status.val || undo.offer.val ? "said" : "locked"}`,
                         typeof controlsClass === "function" ? controlsClass() : controlsClass
                     ),
             },

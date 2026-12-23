@@ -284,3 +284,10 @@
         right: 64px;
     }
 }
+
+/* A long price ("20.8K W1 resource 5") takes a second line on a phone. */
+@media (max-width: 600px) {
+    .viewport .automation-value {
+        white-space: normal;
+    }
+}

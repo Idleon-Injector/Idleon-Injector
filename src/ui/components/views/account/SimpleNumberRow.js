@@ -14,6 +14,9 @@ const { div, span } = van.tags;
 /**
  * Shared single-value account row backed by one writable GGA path.
  *
+ * An entry's `shortFrom` keeps a `formatted` value whole below it (7500, and − / + go by one) and writes it short from
+ * there on (2.15B): for a narrow field.
+ *
  * @param {{ entry: object, valueState: object }} props
  * @returns {HTMLElement}
  */
@@ -22,6 +25,15 @@ export const SimpleNumberRow = ({ entry, valueState, renderExtraActions = null }
     const min = entry.min ?? 0;
     const max = entry.max ?? Infinity;
     const float = entry.float ?? false;
+    const shortFrom = entry.shortFrom ?? 0;
+    const plainStep = (rawValue, delta, currentValue) =>
+        Math.max(
+            min,
+            Math.min(
+                max,
+                resolveNumberInput(rawValue, { formatted, float, min, max, fallback: currentValue ?? 0 }) + delta
+            )
+        );
 
     return EditableNumberRow({
         valueState,
@@ -61,20 +73,9 @@ export const SimpleNumberRow = ({ entry, valueState, renderExtraActions = null }
         renderBadge: typeof entry.badge === "function" ? entry.badge : null,
         cap: entry.cap ?? null,
         adjustInput: (rawValue, delta, currentValue) =>
-            formatted
+            formatted && plainStep(rawValue, 0, currentValue) >= shortFrom
                 ? adjustFormattedIntInput(rawValue, delta, currentValue ?? 0, { min, max })
-                : Math.max(
-                      min,
-                      Math.min(
-                          max,
-                          resolveNumberInput(rawValue, {
-                              float,
-                              min,
-                              max,
-                              fallback: currentValue ?? 0,
-                          }) + delta
-                      )
-                  ),
+                : plainStep(rawValue, delta, currentValue),
         maxAction: entry.maxAction ?? null,
         resetAction: entry.resetAction ?? null,
         renderExtraActions,
@@ -83,7 +84,10 @@ export const SimpleNumberRow = ({ entry, valueState, renderExtraActions = null }
         controlsClass: entry.controlsClass ?? "account-row__controls--xl",
         inputMode: entry.inputMode ?? (float ? "float" : "int"),
         inputProps: {
-            ...(formatted && { formatter: largeFormatter, parser: largeParser }),
+            ...(formatted && {
+                formatter: (raw) => (Number(raw) < shortFrom ? String(raw) : largeFormatter(raw)),
+                parser: largeParser,
+            }),
             ...entry.inputProps,
         },
         // A row with `afterWrite` saves through its own write in a Set all too, so the cache follows.

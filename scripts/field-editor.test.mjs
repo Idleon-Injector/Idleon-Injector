@@ -382,3 +382,23 @@ test("Max on a whole-number row holding 198.82 saves the cap of 199, though the 
     assert.deepEqual(writes, [199]);
     assert.equal(valueState.val, 199);
 });
+
+// Review of #652: Done took the field and the "…" away, and the phone's highlight of an opened row stayed.
+test("a row opened on a phone isn't marked open any more once Done took its field away", async () => {
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const { EditableNumberRow } = await importRepo("src/ui/components/views/account/EditableNumberRow.js");
+    const COMPLETE = -1;
+    const valueState = van.state(7);
+    const row = EditableNumberRow({
+        valueState,
+        normalize: Number,
+        write: async (next) => next,
+        unset: COMPLETE,
+        renderInfo: () => "Achievement",
+    });
+    byClass(row, "row-more")[0].listeners.click({ currentTarget: null, preventDefault() {}, stopPropagation() {} });
+    await until(() => classes(row).includes("is-more"), "the row to open");
+    valueState.val = COMPLETE;
+    await until(() => byClass(row, "account-row__controls--locked").length > 0, "the field to go");
+    assert.ok(!classes(row).includes("is-more"), classes(row));
+});
