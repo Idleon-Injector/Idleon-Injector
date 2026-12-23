@@ -685,7 +685,7 @@ test("an undo that puts back only some values still has the page read the game a
     [ola[253], ola[254]] = old;
 });
 
-test("an undo whose History bookkeeping fails still has the page read the game again", async () => {
+test("an undo is marked with its write: History knows it though nothing else gets through, and the page reads again", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const old = ola[254];
     await withAction({ label: "test" }, () => writeVerified("OptionsListAccount[254]", old + 1));
@@ -695,11 +695,12 @@ test("an undo whose History bookkeeping fails still has the page read the game a
     globalThis.fetch = async (url, options = {}) =>
         String(url).endsWith("/changes/undone") ? new Response("{}", { status: 500 }) : realFetch(url, options);
     try {
-        await assert.rejects(undoAction(action.id));
+        await undoAction(action.id);
     } finally {
         globalThis.fetch = realFetch;
     }
     assert.equal(ola[254], old, "the value is back");
+    assert.ok((await newest()).entries[0].undone);
     assert.notEqual(reloadPlace.val, asked, "so the page reads the game again");
 });
 

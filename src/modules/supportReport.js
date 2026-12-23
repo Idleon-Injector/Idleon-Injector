@@ -111,7 +111,12 @@ function changeLine(action, characterOf) {
         one && typeof one.after === "number" && (!one.hasBefore || typeof one.before === "number")
             ? `${one.hasBefore ? one.before : "nothing"} → ${one.after}`
             : plural(entries.length, "value");
-    const undone = entries.length && entries.every((entry) => entry.undone) ? ", undone" : "";
+    const undone =
+        entries.length && entries.every((entry) => entry.undone)
+            ? ", undone"
+            : entries.some((entry) => entry.unsure || entry.waiting)
+              ? ", the game didn't answer"
+              : "";
     return `${hhmm(action.time)} ${what}: ${values}${who.length === 1 ? ` (${who[0]})` : ""}${undone}`;
 }
 

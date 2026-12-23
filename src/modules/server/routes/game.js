@@ -1,5 +1,6 @@
 const { createLogger } = require("../../utils/logger");
-const { createChangeLog } = require("./changes");
+const { createChangeLog, NO_ANSWER } = require("./changes");
+const { valuesMatch } = require("../valuesMatch");
 
 const log = createLogger("API");
 
@@ -28,7 +29,10 @@ async function writeGamePaths(gameBridge, writes, character, { restore = false }
     );
     if (result.error) {
         const reason = `Batch write failed: ${result.error.text}`;
-        throw Object.assign(new Error(reason), { reason });
+        throw Object.assign(new Error(reason), {
+            reason,
+            written: isMissingHelper(result.error.text) ? false : undefined,
+        });
     }
     const data = result.value;
     if (!data || typeof data !== "object") throw new Error("Batch write returned no data");
@@ -36,8 +40,8 @@ async function writeGamePaths(gameBridge, writes, character, { restore = false }
     return data;
 }
 
-// What the page says when a write's answer from the game got lost (api.js says the same when it can't ask any more).
-const NO_ANSWER = "No answer from the game. It may have saved.";
+// The game's page reloads and its helpers aren't there yet: nothing ran.
+const isMissingHelper = (text) => /^ReferenceError: \w+ is not defined$/.test(text);
 /** The answer to a write that failed with `error`: nothing written, or nobody knows. */
 const failedWrite = (error) =>
     error.written === false
@@ -420,7 +424,13 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
         const { status, body } = await changes.run({ write, change }, writes, async () => {
             try {
                 const result = await gameBridge.callHelper("writeGamePath", [path, value]);
-                if (result.error) throw Object.assign(new Error("Write failed"), { reason: result.error.text });
+                if (result.error) {
+                    const { text } = result.error;
+                    throw Object.assign(new Error(text), {
+                        reason: text,
+                        written: isMissingHelper(text) ? false : undefined,
+                    });
+                }
 
                 const data = result.value;
                 if (!data || typeof data !== "object") throw new Error("Write returned no data");
@@ -428,7 +438,8 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
 
                 log.debug(`Write path: ${path} = ${serialized}`);
                 // `value` is read back in the game's same call, before any game tick (writePath).
-                return { status: 200, body: { ok: true, value: normalizeReadValue(data.value) }, landed: [true] };
+                const kept = normalizeReadValue(data.value);
+                return { status: 200, body: { ok: true, value: kept }, landed: [valuesMatch(value, kept)] };
             } catch (err) {
                 log.error("Error in /api/game/gga/write:", err);
                 return failedWrite(err);
@@ -465,7 +476,7 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
     });
 
     app.post("/api/game/gga/write-many", async (req, res) => {
-        const { writes, character, write, change } = await req.json();
+        const { writes, character, write, change, undo } = await req.json();
         if (!Array.isArray(writes) || writes.length === 0) {
             return res.status(400).json({ error: "Missing or invalid writes (must be a non-empty array)" });
         }
@@ -497,18 +508,35 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
             return res.status(400).json({ error: "Invalid change" });
         }
 
-        const { status, body } = await changes.run({ write, change }, writes, async () => {
+        if (undo !== undefined && !changes.undoFits(undo, writes)) {
+            return res.status(400).json({ error: "Invalid undo" });
+        }
+
+        // The game's cached totals of what an Undo puts back (a delete makes the game count them again). Here, not on
+        // the page: a page that never gets the answer can't clear them.
+        const clearTotals = async () => {
+            const cleared = (undo?.clear ?? []).map((path) =>
+                gameBridge.callHelper("deleteGamePath", [path]).then((result) => !result.error && !result.value?.error)
+            );
+            return (await Promise.all(cleared.map((one) => one.catch(() => false)))).every(Boolean);
+        };
+
+        const { status, body } = await changes.run({ write, change, undo }, writes, async () => {
             try {
                 const data = await writeGamePaths(gameBridge, writes, character);
                 log.debug(`Batch write: ${writes.length} paths`);
                 const results = data.results.map((entry) =>
                     entry.ok ? { ...entry, value: normalizeReadValue(entry.value) } : entry
                 );
-                return { status: 200, body: { ...data, results }, landed: results.map((entry) => entry.ok) };
+                const landed = results.map((entry, i) => entry.ok && valuesMatch(writes[i].value, entry.value));
+                // A value the game kept differently was still written, so the totals built from it go too.
+                const cleared = !results.some((entry, i) => entry.ok && undo?.entries[i]) || (await clearTotals());
+                return { status: 200, body: { ...data, results, ...(undo && { cleared }) }, landed };
             } catch (err) {
                 // A refusal (another character in play) is an answer, not a fault: 409, and the reason for the page.
                 if (err.refused) log.warn(`Batch write refused: ${err.message}`);
                 else log.error("Error in /api/game/gga/write-many:", err);
+                if (err.written !== false) void clearTotals();
                 return failedWrite(err);
             }
         });
