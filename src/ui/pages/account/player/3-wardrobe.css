@@ -1,124 +1,353 @@
-/* ── Wardrobe: the loadout picked under the title, what it changes slot by slot, and its tools ── */
-
-/* A slot's line: its name, then what the loadout puts there; a slot it leaves as it is is muted. */
-.viewport .wardrobe-slot .account-row__controls {
-    min-width: 0;
-    justify-content: flex-end;
+/* The Wardrobe on the press page's parts (press-page.css). Its pictures come from all over the game, each in the middle
+   of a square. */
+.wardrobe-page {
+    --square: 84px;
+    --slot: 72px;
+    --part: 42px;
+    --head: calc(var(--press-big) * 30px);
+}
+.wardrobe-page[class] .press-tile img {
+    width: var(--square);
+    height: var(--square);
+}
+.wardrobe-page[class] .wardrobe-slot img {
+    width: var(--slot);
+    height: var(--slot);
+}
+.wardrobe-page[class] .press-head__art img {
+    width: var(--head);
+    height: var(--head);
+}
+.viewport .wardrobe-page[class] .press-choice__art,
+.wardrobe-page[class] .press-choice__art img {
+    width: var(--part);
+    height: var(--part);
+}
+.viewport .wardrobe-page .press-tile {
+    padding-top: 8px;
+}
+.wardrobe-page .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin: 7px 0 0;
+}
+.wardrobe-page .press-tile__note {
+    min-height: 1.125rem;
+}
+.wardrobe-page .press-tile__note b {
+    font-weight: 600;
+    color: var(--c-text-main);
+}
+.wardrobe-page .wardrobe-worn {
+    color: var(--c-accent);
+}
+.wardrobe-goals > .press-part:first-child > .account-section__header,
+.wardrobe-every > .press-part:first-child > .account-section__header {
+    padding-top: 0;
+}
+.wardrobe-page .press-part > .account-section__header {
+    padding-bottom: 8px;
+}
+.wardrobe-none {
+    margin: 0;
+    padding: 8px var(--row-pad) 24px;
+    font-size: 0.9375rem;
+    color: var(--c-text-muted);
 }
 
-.viewport .wardrobe-slot__item {
-    min-width: 0;
-    color: var(--c-text-body);
+/* ---- The right side: what it brings, one button, what it changes. ---- */
+.wardrobe-page .press-head {
+    min-height: var(--head);
+}
+.wardrobe-page .press-head__art {
+    width: var(--head);
+    height: var(--head);
+}
+.wardrobe-page .press-head .press-head__name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+.wardrobe-page .wardrobe-rest .press-head__name {
+    font-size: 1.5rem;
+}
+/* Its question has no cross to stay clear of. */
+.wardrobe-rest .press-head__words {
+    padding-right: 0;
+}
+.wardrobe-page .wardrobe-rest .press-head__line {
+    margin-right: 0;
+}
+/* The cross stands beside the name, above these. */
+.wardrobe-page .press-head__line {
+    margin-right: -28px;
+    min-height: 1.3125rem;
+}
+.wardrobe-lead {
+    font-size: 1.0625rem;
+}
+.wardrobe-lead b {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-success);
+}
+.wardrobe-lead.is-down b {
+    color: var(--c-danger-soft-text);
+}
+.wardrobe-page h3 {
+    margin: 0;
     font-size: 0.875rem;
-    text-align: right;
-    overflow-wrap: anywhere;
-}
-
-.viewport .wardrobe-slot__item--kept {
+    font-weight: 400;
+    line-height: 1.25rem;
     color: var(--c-text-muted);
 }
-
-.viewport .wardrobe-slot__count {
-    color: var(--c-text-muted);
+/* The most there can be, a heading and four lines: the button under it stands still from one goal to the next. */
+.wardrobe-both {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+    margin-top: 24px;
+}
+.wardrobe-both[hidden] {
+    display: none;
+}
+.wardrobe-moves,
+.wardrobe-both:empty {
+    min-height: 136px;
+}
+.wardrobe-moves {
+    min-width: 0;
+}
+.wardrobe-moves h3 {
+    margin-bottom: 4px;
+}
+.wardrobe-move {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    /* The longest name and its number fit in half of the side's width. */
+    font-size: clamp(0.71875rem, calc(var(--press-side) * 0.0335), 0.875rem);
+    line-height: 1.75rem;
     white-space: nowrap;
+    color: var(--c-text-body);
+}
+.wardrobe-move span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.wardrobe-move b,
+.wardrobe-number b {
+    font-weight: 550;
     font-variant-numeric: tabular-nums;
 }
-
-.viewport .wardrobe-empty {
-    padding: 14px var(--row-pad);
-    color: var(--c-text-muted);
-    font-size: 0.875rem;
+.is-up .wardrobe-move b,
+.wardrobe-number .is-up {
+    color: var(--c-success);
+}
+.is-down .wardrobe-move b,
+.wardrobe-number .is-down {
+    color: var(--c-danger-soft-text);
 }
 
-.viewport .wardrobe-empty:empty {
+/* The button, and under it the line for its question, what it did and why it couldn't, kept while it is empty. An
+   answer stands where the button stood. */
+.wardrobe-doing {
+    margin-top: 24px;
+}
+.wardrobe-page .wardrobe-do .tabbed-list__tools {
+    position: relative;
+    display: grid;
+    padding: 0;
+}
+.wardrobe-page .wardrobe-do .tabbed-list__tools-label {
+    grid-row: 2;
+    box-sizing: border-box;
+    min-height: 56px;
+    padding: 8px 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+}
+.wardrobe-page .wardrobe-do.is-failed .tabbed-list__tools-label:not(.is-question) {
+    color: var(--c-danger-soft-text);
+}
+.wardrobe-page .wardrobe-do .tabbed-list__tools-row {
+    grid-row: 1;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0;
+}
+.wardrobe-page .wardrobe-do .tabbed-list__tools-row[hidden] {
+    display: none;
+}
+.viewport .wardrobe-page .wardrobe-do .account-btn {
+    flex: none;
+    height: 44px;
+    padding: 0 18px;
+    font-size: 1rem;
+}
+.viewport .wardrobe-page .wardrobe-do .account-btn[hidden] {
+    display: none;
+}
+.viewport .wardrobe-page .wardrobe-do .account-btn.btn-main,
+.viewport .wardrobe-page .wardrobe-do .tabbed-list__yes {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.wardrobe-page .wardrobe-do .btn-main:not(:disabled):not([aria-disabled="true"]),
+.wardrobe-page .wardrobe-do .btn-main.account-btn--loading {
+    background-color: var(--c-accent);
+    color: var(--c-accent-ink);
+}
+.wardrobe-page .wardrobe-do .btn-main:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--c-accent-hover);
+}
+.viewport .wardrobe-page .wardrobe-do .wardrobe-name ~ .btn-main {
+    flex: none;
+}
+.viewport .wardrobe-name {
+    flex: 1 1 0;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 1rem;
+}
+.viewport .wardrobe-name[hidden] {
+    display: none;
+}
+/* Undo stands at the end of the line under the button, for as long as what it undoes is what is open. */
+.wardrobe-undo {
+    position: absolute;
+    top: 62px;
+    right: 0;
+}
+.wardrobe-do.is-elsewhere .undo-all {
     display: none;
 }
 
-/* The name for a new loadout, typed beside its tool in the menu's field. */
-.viewport .wardrobe-add .wardrobe-name {
-    width: 11rem;
-    min-width: 0;
-    height: 36px;
-    padding: 0 12px;
-    font-size: 0.875rem;
-}
-
-.viewport .wardrobe-add .wardrobe-name::placeholder {
-    color: var(--c-text-muted);
-    opacity: 1;
-}
-
-@media (max-width: 560px) {
-    .viewport .wardrobe-add {
-        flex: 1 1 100%;
-        min-width: 0;
-    }
-
-    .viewport .wardrobe-add .wardrobe-name {
-        flex: 1 1 0;
-        width: auto;
-    }
-
-    .viewport .wardrobe-add .account-btn {
-        flex: none;
-    }
-}
-
-/* What Equip changes: a switch per part, in columns, so the plan under them starts on the first screen. */
-.viewport .wardrobe-parts {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0 32px;
-    padding: 6px var(--row-pad) 22px;
-}
-.viewport .wardrobe-comparison {
-    padding-bottom: 22px;
-}
-
-.viewport .wardrobe-part {
+.wardrobe-parts__head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
-    min-height: 40px;
+    gap: 12px;
+    margin-bottom: 14px;
 }
-
-.viewport .wardrobe-part__name {
-    color: var(--c-text-body);
-    font-size: 0.9375rem;
+.wardrobe-parts__head span {
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--c-text-faint);
 }
-
-.viewport .wardrobe-part--kept .wardrobe-part__name {
-    color: var(--c-text-muted);
+.viewport .wardrobe-choices .press-choice {
+    flex: 1 1 0;
 }
-
-/* The switch has no word; only why a flip wasn't saved shows there, on the line under the name when it needs it. */
-.viewport .wardrobe-part .state-switch {
-    margin-left: auto;
-}
-
-.viewport .wardrobe-part .state-switch__words {
-    min-width: 0;
-    white-space: normal;
-}
-
-@media (max-width: 760px) {
-    .viewport .wardrobe-parts {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0 24px;
-    }
-}
-
-/* A stat the loadout moves: its value as worn, with the loadout on, then by how much, up or down. */
-.viewport .wardrobe-compare__change {
-    font-variant-numeric: tabular-nums;
+.wardrobe-choices .press-choice__name {
+    margin-top: 6px;
+    font-size: 0.8125rem;
+    font-weight: 500;
     white-space: nowrap;
 }
-
-.viewport .wardrobe-compare__change--up {
-    color: var(--c-success);
+/* Each part is on or off by itself: one that is left out steps back. */
+.wardrobe-choices .press-choice.is-on .press-choice__art {
+    opacity: 1;
+}
+.wardrobe-choices .press-choice:not(.is-on) .press-choice__art {
+    opacity: 0.22;
+}
+.wardrobe-choices .press-choice:not(.is-on):not(:disabled):hover .press-choice__art {
+    opacity: 0.45;
+}
+.wardrobe-choices .press-choice:not(.is-on) .press-choice__name {
+    color: var(--c-text-muted);
+}
+.viewport .wardrobe-choices .press-choice:disabled {
+    cursor: default;
+}
+.wardrobe-more {
+    margin-top: 24px;
 }
 
-.viewport .wardrobe-compare__change--down {
+/* ---- Every slot ---- */
+.viewport .wardrobe-page .wardrobe-slot.press-tile {
+    cursor: default;
+    background: none;
+}
+.wardrobe-slot .press-tile__name {
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+}
+.wardrobe-numbers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 0 24px;
+    padding: 0 var(--row-pad) 12px;
+}
+.wardrobe-number {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 50px;
+    gap: 10px;
+    align-items: baseline;
+    font-size: 0.875rem;
+    line-height: 2rem;
+}
+.wardrobe-number__name {
+    font-weight: 550;
+    white-space: nowrap;
+    color: var(--c-text-main);
+}
+.wardrobe-number__values {
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
     color: var(--c-text-muted);
+}
+.wardrobe-number b {
+    text-align: right;
+}
+.wardrobe-notes {
+    padding: 0 var(--row-pad) 24px;
+    font-size: 0.875rem;
+    line-height: 1.5rem;
+    color: var(--c-text-muted);
+}
+.wardrobe-notes p {
+    margin: 0;
+}
+
+/* ---- The sheet ---- */
+[data-press-sheet] .wardrobe-page {
+    --square: 72px;
+    --slot: 64px;
+}
+[data-press-sheet] .wardrobe-every {
+    margin: 20px calc(-1 * var(--row-pad)) 0;
+}
+[data-press-sheet] .is-tight .wardrobe-number {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding: 5px 0;
+    line-height: 1.25rem;
+}
+[data-press-sheet] .is-tight .wardrobe-number__values {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
+
+/* ---- A narrow right side: the same, closer together. ---- */
+.is-tight .wardrobe-both {
+    grid-template-columns: auto auto;
+    gap: 0 16px;
+    margin-top: 14px;
+}
+.is-tight .wardrobe-moves,
+.is-tight .wardrobe-both:empty {
+    min-height: 120px;
+}
+.is-tight .wardrobe-move {
+    line-height: 1.5rem;
+}
+.is-tight .wardrobe-doing {
+    margin-top: 14px;
+}
+.is-tight .wardrobe-choices .press-choice__name {
+    font-size: 0.6875rem;
 }

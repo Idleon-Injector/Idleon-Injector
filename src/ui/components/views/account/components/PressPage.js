@@ -280,33 +280,37 @@ export const PressHead = ({ art, name, lines = [] }) =>
  *
  * @param {object} opts
  * @param {string} opts.name what is picked, for assistive technology
- * @param {{ id: *, art: Node, label: string, note?: string, say?: string }[]} opts.options `say`: the label in full
- *   where it is short ("Tier 1")
+ * @param {{ id: *, art: Node, label: string | (() => string), note?: string, say?: string }[]} opts.options `say`: the
+ *   label in full where it is short ("Tier 1")
  * @param {() => *} opts.picked
+ * @param {(id: *) => boolean} [opts.on] in `picked`'s place where each choice is on or off by itself (a loadout's parts):
+ *   every press counts then, and one that is on has the class `is-on`
  * @param {(id: *, button: HTMLElement) => *} opts.onPick
  * @param {boolean} [opts.again] whether a press on the picked one counts too (a pick that failed is tried again)
- * @param {() => boolean} [opts.disabled]
+ * @param {(id: *) => boolean} [opts.disabled]
  */
 export const PressChoices = ({
     name,
     options,
     picked,
+    on = null,
     onPick,
-    again = false,
+    again = Boolean(on),
     disabled = () => false,
     className = "",
 }) => {
+    const isOn = on ?? ((id) => picked() === id);
     const buttons = options.map(({ id, art, label, note, say }) =>
         button(
             {
                 type: "button",
                 "data-id": id,
-                class: () => joinClasses("press-choice", picked() === id && "is-picked"),
-                "aria-pressed": () => String(picked() === id),
+                class: () => joinClasses("press-choice", isOn(id) && (on ? "is-on" : "is-picked")),
+                "aria-pressed": () => String(isOn(id)),
                 ...(say && { "aria-label": say }),
-                disabled: () => disabled(),
+                disabled: () => disabled(id),
                 onclick: (e) => {
-                    if (again || picked() !== id) onPick(id, e.currentTarget);
+                    if (again || !isOn(id)) onPick(id, e.currentTarget);
                 },
             },
             span({ class: "press-choice__art", "aria-hidden": "true" }, art),
