@@ -48,7 +48,7 @@ export const INJECTOR_NAMES = {
     logLevel: "What the log keeps",
 };
 // The injector's own switches that are kept beside the cheats' settings.
-const OWN_SWITCHES = ["cheatConfig.unban", "cheatConfig.ingameUI", "cheatConfig.steamachieve"];
+const OWN_SWITCHES = ["cheatConfig.unban", "cheatConfig.ingameUI", "cheatConfig.steamachieve", "cheatConfig.fpsLimit"];
 // Nothing in the menu shows these: Home keeps the pins, and the path is only for a config file of one's own.
 const NOWHERE = ["injectorConfig.pinnedCheats", "injectorConfig.gameExePath"];
 

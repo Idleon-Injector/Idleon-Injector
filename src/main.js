@@ -16,6 +16,7 @@ const { runSetupWizard } = require("./modules/config/setupWizard");
 const { attachToTarget, releaseMenuFrame } = require("./modules/game/gameAttachment");
 
 const { setupIntercept, createCheatContext } = require("./modules/game/cheatInjection");
+const { watchForCrash } = require("./modules/game/crashRescue");
 const { createWebServer, startServer, stopServer } = require("./modules/server/webServer");
 const { broadcastCheatStates, connectGame } = require("./modules/server/wsServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
@@ -359,13 +360,17 @@ async function main() {
                 const afterReload = reloadArrived;
                 const context = createCheatContext();
                 const hasCheats = await handlePageLoad({ Runtime, Page, context, client }, config, app);
-                if (!hasCheats && afterReload && !servicesStarted) {
-                    handleError(new Error("The game loaded without the cheats. Close the game and start again."));
+                if (!hasCheats && afterReload) {
+                    const without = "The game loaded without the cheats. Close the game and start again.";
+                    if (servicesStarted) log.warn(without);
+                    else handleError(new Error(without));
                 }
             } catch (loadEventError) {
                 log.error("Page load handler failed:", loadEventError);
             }
         });
+        await watchForCrash(client, config.injectorConfig, async () => stopApi?.pullSaveCopy());
+
         // add small delay to fix ERR_CERT_VERIFIER_CHANGED
         if (target === "web") {
             await new Promise((resolve) => setTimeout(resolve, 250));

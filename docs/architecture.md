@@ -30,6 +30,7 @@ the game session (a Web UI reload keeps them, a restart doesn't), and Undo write
 | Task area                         | Source                                                                                                                                                    |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Platform attachment and injection | [game modules](../src/modules/game/)                                                                                                                      |
+| Crash rescue                      | [crashRescue.js](../src/modules/game/crashRescue.js), [core/frameWatch.js](../src/cheats/core/frameWatch.js)                                              |
 | Configuration loading             | [configManager.js](../src/modules/config/configManager.js)                                                                                                |
 | HTTP and WebSocket contracts      | [apiRoutes.js](../src/modules/server/apiRoutes.js), [wsServer.js](../src/modules/server/wsServer.js)                                                      |
 | Server Monitor lifecycle          | [monitor.js](../src/modules/server/monitor.js)                                                                                                            |

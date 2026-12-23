@@ -17,6 +17,8 @@ import { gga } from "./globals.js";
 import { cheatState } from "./state.js";
 
 const KEPT = 3;
+const SECOND = 1000;
+const APART = 30; // ms, about two frames
 const automations = [];
 let running = null; // the automation whose tick, start or stop runs now: logDone() writes for it
 const doing = new Map(); // what it did in this go, by its words
@@ -132,6 +134,53 @@ function tick(automation) {
 }
 
 /**
+ * How long an automation waits before its loop starts, so that it doesn't tick in the same frame as another. Those
+ * switched on together (every one of the startup cheats) would otherwise share a frame every second for as long as the
+ * game runs. Their intervals are whole seconds, so a place in the second, once free, stays free. The fast ones (under a
+ * second) can't have a place of their own and start at once.
+ */
+function startDelay({ interval }, now) {
+    if (interval < SECOND) return 0;
+    const taken = automations.filter((other) => other.timer !== null && other.interval >= SECOND);
+    let best = { delay: 0, gap: -1 }; // without a place APART from all others, the one furthest from them
+    for (let delay = 0; delay < SECOND && best.gap < APART; delay += 10) {
+        const gaps = taken.map((other) => Math.abs(((now + delay) % SECOND) - other.place));
+        const gap = Math.min(APART, ...gaps.map((ms) => Math.min(ms, SECOND - ms)));
+        if (gap > best.gap) best = { delay, gap };
+    }
+    return best.delay;
+}
+
+/**
+ * Starts the loop at its place in the second. A busy game (loading, building the menu) fires every start it held up at
+ * once, and loops started then would tick together for good: a late one waits for its place to come round again. Only a
+ * few times, since a hidden page's timers are always late. Switching off clears the wait like the loop: timeouts and
+ * intervals share their ids.
+ */
+function startLoop(automation) {
+    const start = (now) => {
+        automation.place = now % SECOND;
+        automation.timer = setInterval(() => tick(automation), automation.interval);
+    };
+    const wait = (due, tries) => {
+        automation.timer = setTimeout(
+            () => {
+                const now = Math.round(performance.now());
+                const late = now - due;
+                if (late <= APART / 2 || tries === 1) start(now);
+                else wait(due + Math.ceil(late / SECOND) * SECOND, tries - 1);
+            },
+            due - Math.round(performance.now())
+        );
+    };
+    const now = Math.round(performance.now());
+    const delay = startDelay(automation, now);
+    if (!delay) return start(now);
+    automation.place = (now + delay) % SECOND;
+    wait(now + delay, 5);
+}
+
+/**
  * Tells the injector that an automation went on or off, wherever that was done: a button in the game, a page, a
  * command. It hears the game's console (src/modules/game/cheatInjection.js), with the menu on or off, and sends the
  * new lists to the console window and every open menu.
@@ -156,7 +205,7 @@ export function switchAutomation(id, on) {
         }
         const message = run(automation, () => automation.start?.()) ?? `Started ${id}.`;
         automation.error = automation.tickFailed = null;
-        automation.timer = setInterval(() => tick(automation), automation.interval);
+        startLoop(automation);
         tellSwitched(automation);
         return { ok: true, message };
     } catch (error) {

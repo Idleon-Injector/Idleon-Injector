@@ -56,6 +56,22 @@ swap is part of the handler, not a hook of its own.
 
 Source: [hook core](../src/cheats/core/hooks.js), [example hook](../src/cheats/hooks/_example.js).
 
+## Let the game go on after a one-off timer failure, never with a broken save
+
+Decision: catch an error in a game timer, tell it like any uncaught one, and let the game go on. Let the error stop the
+game as it always did while a character loads, while the local or the cloud save is written, and when one timer has
+failed for 5 seconds' worth of its turns in a row (at least 3). The crash rescue then loads the game again.
+
+Why: the game catches errors in its events but not in its timers, so one failing timer, the game's own or one of our
+hooks', froze it for good. But its regular cloud save is the last thing a one-second timer does, and a cloud save that
+breaks off keeps later ones from working: going on there would look fine and lose hours.
+
+Alternative: guard every timer all the time, or only our own hooks.
+
+Trade-off: a freeze is still possible, and with the crash rescue switched off it stays one.
+
+Source: [Freeze guard](../src/cheats/core/freezeGuard.js).
+
 ## One row per cheat, and a generated config.js
 
 Decision: a cheat is a `defineCheat` row in a file under `src/cheats/cheats/`, found by the build the way hooks are.
@@ -158,6 +174,21 @@ tests use controlled adapters without exercising socket transport.
 
 Source: [Server Monitors](../src/modules/server/monitor.js).
 
+## Bring a crashed game back, never a slow one
+
+Decision: the injector loads the game page again when its process died, or when its picture loop has ended (two checks,
+10 seconds apart). After two reloads less than 10 minutes apart it stops and says so.
+
+Why: neither state heals by itself, and nothing saves in it, so a reload loses nothing more. The loop is asked, not
+timed, so a slow, loading or saving game is never taken for a dead one.
+
+Alternative: reload after a time without an answer, or when the picture stays white.
+
+Trade-off: a white picture whose loop still runs looks the same as loading, so it is left to the player.
+`injectorConfig.crashRescue` turns it off.
+
+Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js).
+
 ## Share Royal Guard behavior outside views
 
 Decision: keep Royal Guard unit rules and reset operations in a shared domain module.
@@ -169,6 +200,19 @@ Alternative: keep shared behavior exported from the Outposts view.
 Trade-off: the domain module still uses the existing account helpers and game API.
 
 Source: [Royal Guard domain](../src/ui/components/views/account/royalGuardDomain.js).
+
+## Limit the drawing, not the game's rounds
+
+Decision: the 60 fps limit runs every round of the game's loop and leaves out only the last part, placing and drawing
+the pictures. It sits in the cheats' core: it belongs to the game's loop, not to a game system.
+
+Why: some of the game's counters go by its rounds, not by time. Fewer rounds would slow those down.
+
+Alternative: the game's own frame time (`framePeriod`), which skips whole rounds.
+
+Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
+
+Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
 
 ## Decode game catalogs in focused helpers
 

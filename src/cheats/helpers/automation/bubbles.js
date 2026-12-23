@@ -11,7 +11,7 @@
  */
 
 import { logDone } from "../../core/automations.js";
-import { behavior, cList, events, gga, itemDefs } from "../../core/globals.js";
+import { cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { buyCheapestFirst, countOn, inMap } from "./engine.js";
 
@@ -41,7 +41,7 @@ const currencyName = (item) => {
 };
 
 let bought = 0; // levels raised since the automation turned on
-let popups = null; // while a buy runs: the actors it spawned
+let buying = false; // while the game's buy event runs
 
 /** The alchemy menu's behavior: its buy event, its owned-items cache and the selection fields the buy reads. */
 function alchemy() {
@@ -106,6 +106,9 @@ function bonusText(menu, cauldron, bubble, row) {
     return text.split("$").join(y6).split("{").join(String(shown));
 }
 
+/** A bubble's % of its max at this level; null for bubbles without a max. */
+const percentOf = (row, level) => (DECAY.includes(row[3]) ? (100 * level) / (level + Number(row[2])) : null);
+
 /**
  * One bubble's level, % of max, next cost per slot and particle option. The menu offers a particle buy when
  * the atom collider is on, the first cost slot is 1e8 or more and not Bits or a W6 currency; it pays only the
@@ -138,8 +141,7 @@ function readBubble(owned, cauldron, bubble) {
         id: `${cauldron}:${bubble}`,
         name: String(row[0]),
         level,
-        // null for bubbles without a max.
-        percent: DECAY.includes(row[3]) ? (100 * level) / (level + Number(row[2])) : null,
+        percent: percentOf(row, level),
         costs,
         particle,
     };
@@ -202,7 +204,7 @@ export function getAutomationBubbles() {
  * over stop-at. Without one, % of max over the target for decay bubbles, and level over the linear level for the
  * others. null when a bubble without a max has neither.
  */
-function progress({ percent, level }, stopAt, target, linear) {
+function progress(percent, level, stopAt, target, linear) {
     const goal = stopAt ?? (percent === null ? linear : null);
     if (goal !== null) return goal > 0 ? level / goal : 1;
     if (percent === null) return null;
@@ -210,79 +212,118 @@ function progress({ percent, level }, stopAt, target, linear) {
     return target > 0 ? percent / target : Infinity;
 }
 
-/** The game's buy with the menu closed; the "+n" level popup it spawns at the panel's spot is taken away after. */
-function buyWithoutPopup(menu) {
-    popups = [];
+/** Whether the game's buy event runs for the automation now: the hooks leave out what only its open menu needs. */
+export const buyingBubble = () => buying;
+
+/**
+ * What a bubble's next level takes, as [item, amount] pairs, or null while it can't be paid. The menu's buy event skips
+ * its affordability check with the menu closed (that check only covers cost icons on screen) and would take currencies
+ * below 0, so every slot is checked here; a Particles row only buys with particles, once the particle buy is open and
+ * affordable.
+ */
+function priceOf(owned, { cauldron, bubble, particles }) {
+    if (particles) {
+        const { liquids, waiting: short } = readBubble(owned, cauldron, bubble).particle;
+        return liquids && !short ? liquids.map(({ item, cost }) => [item, cost]) : null;
+    }
+    const row = cList.AlchemyDescription[cauldron][bubble];
+    const price = [];
+    for (let slot = 0; slot < 4; slot++) {
+        const item = String(row[5 + slot]);
+        if (item === "Blank") continue;
+        const cost = stats("CauldronCosts", cauldron, bubble, slot);
+        if (!((Number(owned[item]) || 0) >= cost)) return null;
+        price.push([item, cost]);
+    }
+    return price;
+}
+
+/** A switched-on bubble that isn't at its goal yet, as [{ cauldron, bubble, done, particles }]; [] for any other. */
+function behind(settings, target, linear, cauldron, bubble) {
+    const entry = settings.get(`${cauldron}:${bubble}`);
+    const level = Number(gga.CauldronInfo[cauldron][bubble]);
+    // Level 0 is undiscovered: the menu doesn't let it be picked, so neither does this.
+    if (!entry?.on || !(level > 0)) return [];
+    const percent = percentOf(cList.AlchemyDescription[cauldron][bubble], level);
+    const done = progress(percent, level, entry.stopAt, target, linear);
+    if (done === null || done >= 1) return [];
+    return [{ cauldron, bubble, done, particles: entry.pay === "particles" }];
+}
+
+const furthestBehind = (a, b) => a.done - b.done || a.cauldron - b.cauldron || a.bubble - b.bubble;
+
+/** Raises a bubble with the game's buy event. Returns whether the game took it. */
+function buy(menu, { cauldron, bubble, particles }) {
+    const before = gga.CauldronInfo[cauldron][bubble];
+    menu._GenINFO[39] = [cauldron, bubble];
+    menu._TRIGGERtext2 = particles ? "bubbleParticle" : "bubbleNormal";
+    // The event wants the particle flag the open panel computes; priceOf() stands in for it.
+    menu._ParticleAfford = 1;
+    buying = true;
     try {
         menu._customEvent_BubbleHoldDown();
     } finally {
-        const spawned = popups;
-        popups = null;
-        spawned.forEach((actor) => behavior.recycleActor(actor));
+        buying = false;
     }
-}
-
-/** The createRecycledActor hook hands every actor the game creates here; only those a bubble buy spawned are kept. */
-export function noteBubblePopup(actor) {
-    if (popups && actor) popups.push(actor);
-}
-
-/**
- * The bubbles that may buy now, each with its progress as the cost, so the engine's cheapest-first buys the one
- * furthest behind. The menu's buy event skips its affordability check with the menu closed (that check only covers
- * cost icons on screen) and would take currencies below 0, so every slot is checked here; a Particles row only buys
- * with particles, once the particle buy is open and affordable.
- */
-function buyable(menu, settings, target, linear) {
-    const owned = ownedItems(menu);
-    return [0, 1, 2, 3].flatMap((cauldron) =>
-        bubbleRows(cauldron).flatMap((bubble) => {
-            const entry = settings.get(`${cauldron}:${bubble}`);
-            // Level 0 is undiscovered: the menu doesn't let it be picked, so neither does this.
-            if (!entry?.on || !(gga.CauldronInfo[cauldron][bubble] > 0)) return [];
-            const data = readBubble(owned, cauldron, bubble);
-            const done = progress(data, entry.stopAt, target, linear);
-            if (done === null || done >= 1) return [];
-            const particles = entry.pay === "particles";
-            const affordable = particles
-                ? data.particle.liquids && !data.particle.waiting
-                : data.costs.every(({ cost, owned: have }) => have >= cost);
-            if (!affordable) return [];
-            return [
-                {
-                    cost: done,
-                    buy: () => {
-                        const before = gga.CauldronInfo[cauldron][bubble];
-                        menu._GenINFO[39] = [cauldron, bubble];
-                        menu._TRIGGERtext2 = particles ? "bubbleParticle" : "bubbleNormal";
-                        // The event wants the particle flag the open panel computes; the checks above stand in for it.
-                        menu._ParticleAfford = 1;
-                        buyWithoutPopup(menu);
-                        const now = Number(gga.CauldronInfo[cauldron][bubble]);
-                        bought += now - before;
-                        if (now > before) logDone("Raised", data.name, { to: now, many: "bubbles" });
-                    },
-                },
-            ];
-        })
-    );
+    const now = Number(gga.CauldronInfo[cauldron][bubble]);
+    bought += now - before;
+    const name = String(cList.AlchemyDescription[cauldron][bubble][0]);
+    if (now > before) logDone("Raised", name, { to: now, many: "bubbles" });
+    return now > before;
 }
 
 export const startBubbles = () => {
     bought = 0;
 };
 
-/** One tick: raise what qualifies, the bubble furthest behind first, re-reading after every buy. */
+/**
+ * One tick: raise what qualifies, the bubble furthest behind first. A buy changes that bubble's level and takes its
+ * price, nothing else, so only those are brought up to date after it. A bubble that can't be paid is out for this tick:
+ * what is owned only goes down, and no other bubble's price falls, but for the achievement that makes all of them
+ * cheaper (AchieveReg 108, for a level of one bubble). The engine gets the first bubble that can be paid, its progress
+ * as the cost.
+ */
 export function runBubbles() {
-    const { bubbles: items, bubblesTarget: target, bubblesLinearLevel: linear } = cheatConfig.automation;
+    const { bubbles: items, bubblesTarget, bubblesLinearLevel } = cheatConfig.automation;
     if (!items.some((entry) => entry.on) || waiting()) return;
-    const settings = new Map(items.map((entry) => [String(entry.id), entry]));
-    onBubblesTab((menu) =>
-        buyCheapestFirst(
-            () => buyable(menu, settings, targetOf(target), linearOf(linear)),
+    const goals = [
+        new Map(items.map((entry) => [String(entry.id), entry])),
+        targetOf(bubblesTarget),
+        linearOf(bubblesLinearLevel),
+    ];
+    const allBehind = () =>
+        [0, 1, 2, 3]
+            .flatMap((cauldron) => bubbleRows(cauldron).flatMap((bubble) => behind(...goals, cauldron, bubble)))
+            .sort(furthestBehind);
+    let queue = allBehind();
+    if (!queue.length) return;
+    onBubblesTab((menu) => {
+        const owned = ownedItems(menu);
+        let discount = gga.AchieveReg[108];
+        const raise = (one, price) => {
+            if (!buy(menu, one)) return;
+            for (const [item, cost] of price) owned[item] -= cost;
+            queue = [...queue.slice(1), ...behind(...goals, one.cauldron, one.bubble)].sort(furthestBehind);
+        };
+        const raised = buyCheapestFirst(
+            () => {
+                if (gga.AchieveReg[108] !== discount) {
+                    discount = gga.AchieveReg[108];
+                    queue = allBehind();
+                }
+                while (queue.length) {
+                    const [one] = queue;
+                    const price = priceOf(owned, one);
+                    if (price) return [{ cost: one.done, buy: () => raise(one, price) }];
+                    queue.shift();
+                }
+                return [];
+            },
             () => Infinity
-        )
-    );
+        );
+        // The recount the game does after a buy, once for all of them (the hook in hooks/events232.js leaves it out).
+        if (raised) ownedItems(menu);
+    });
 }
 
 export const bubblesWaiting = () =>

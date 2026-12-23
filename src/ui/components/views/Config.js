@@ -125,7 +125,8 @@ export const Config = () => {
                     Own("target"),
                     Switch("ingameUI", "A tab at the edge of the game opens this menu."),
                     Switch("unban", "It can't stop every kind of ban."),
-                    Switch("steamachieve", "Off: nothing new unlocks on Steam.")
+                    Switch("steamachieve", "Off: nothing new unlocks on Steam."),
+                    Switch("fpsLimit", "Less work for your PC. Game speed stays the same.")
                 ),
                 Group("Phone", Own("webUiOnNetwork", { note: phoneNote })),
                 div(
