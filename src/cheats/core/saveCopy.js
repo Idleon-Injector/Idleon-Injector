@@ -42,8 +42,11 @@ const SAVE_KEYS = [
 ];
 
 // Haxe numbers each map it hands to a closure (__id__) and keeps bound closures on objects (hx__closures__): neither
-// is save data. Infinity and NaN become null, as they do in the game's own JSON saves.
-const dropHaxeFields = (key, value) => (key === "__id__" || key === "hx__closures__" ? undefined : value);
+// is save data. The closures are functions, which JSON leaves out, so that object is always empty here. Both are cut from
+// the finished text: a JSON.stringify filter runs once per value of the save, 3 times as slow, in the middle of play. Text
+// in the save can't match, its quotes are escaped. Infinity and NaN become null, as they do in the game's own JSON saves.
+const HAXE_FIELD = '"(?:__id__":\\d+|hx__closures__":\\{\\})';
+const HAXE_FIELDS = new RegExp(`${HAXE_FIELD},|,?${HAXE_FIELD}`, "g");
 
 /**
  * The save as it is now, as JSON: `{ character, players, save }`, `character` being the one in play.
@@ -52,7 +55,10 @@ const dropHaxeFields = (key, value) => (key === "__id__" || key === "hx__closure
 export function readSave() {
     const save = {};
     for (const key of SAVE_KEYS) if (key in gga) save[key] = gga[key];
-    return JSON.stringify({ character: gga.UserInfo[0], players: gga.GetPlayersUsernames, save }, dropHaxeFields);
+    return JSON.stringify({ character: gga.UserInfo[0], players: gga.GetPlayersUsernames, save }).replace(
+        HAXE_FIELDS,
+        ""
+    );
 }
 
 // Item amounts are whole numbers from 0; anything else breaks the item (#411), and a worn or held item with a broken one
