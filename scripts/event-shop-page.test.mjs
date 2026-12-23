@@ -27,6 +27,7 @@ const { fetchChanges } = await importRepo("src/ui/services/api.js");
 const { gga } = game;
 const [CARDIFIERS, SHELL, OMEGA] = [50, 63, 71];
 const letters = Array.from({ length: 80 }, (_, index) => String.fromCharCode(0x100 + index));
+let accounts = 0;
 beforeEach(() => {
     const items = Array.from({ length: 73 }, (_, index) => [`Item_${index}_@_Does_thing_${index}`, "10"]);
     items[CARDIFIERS] = ["6_Star_Cardifiers_@_Gives_cardifiers", "200"];
@@ -36,7 +37,7 @@ beforeEach(() => {
     gga.Number2Letter = letters;
     Object.assign(gga.OptionsListAccount, { 310: 40, 311: "", 602: 3, 625: 7 });
     gga.Menagerie = [[100, 2, 4]];
-    delete gga.DNSM.h.EventShopGave;
+    gga.GetPlayersUsernames = [`Account_${accounts++}`]; // each test is another account: nothing given yet
 });
 
 const owned = () => String(gga.OptionsListAccount[311]);
@@ -101,7 +102,7 @@ test("an ordinary item only gets owned", async () => {
 test("an Undo takes the item and what it gave back as one, and owning it again gives it again", async () => {
     const page = await open();
     await page.flip("Omega Balls", true);
-    await until(async () => (await newest())?.entries.length === 3, "the save in History");
+    await until(async () => (await newest())?.entries.length === 2, "the save in History");
     const { id } = await newest();
     gga.OptionsListAccount[625] = 16; // one was used
     await assert.rejects(undoAction(id), /changed since/);
@@ -123,7 +124,7 @@ test("Own all gives all three once, Remove all takes nothing back, one Undo take
     await ownAll();
     await until(() => owned().length === 73, "every item owned");
     assert.deepEqual(counters(), [11, 7, 17]);
-    await until(async () => (await newest())?.entries.length === 5, "one action in History");
+    await until(async () => (await newest())?.entries.length === 4, "one action in History");
     const { id } = await newest();
     await undoAction(id);
     assert.equal(owned(), "");
@@ -186,7 +187,27 @@ test("a counter that moves while the save is on its way gives nothing twice and 
     assert.equal(gga.OptionsListAccount[625], 18);
 });
 
-test("a lost answer shows the item owned, as it landed with its gift", async (t) => {
+// On #649's review: an Undo was refused ("1 of 3 changed since") once the game had emptied its scratch values.
+test("an Undo still works after the player was at character select", async () => {
+    const page = await open();
+    await page.flip("Omega Balls", true);
+    await until(async () => (await newest())?.entries.length === 2, "the save in History");
+    gga.DNSM = { h: {} };
+    await undoAction((await newest()).id);
+    assert.deepEqual([owned(), ...counters()], ["", 3, 2, 7]);
+});
+
+test("a switch flipped fast, over and over, gives once", async () => {
+    const page = await open();
+    const flips = [true, false, true, false, true].map((on) => page.flip("Omega Balls", on));
+    await Promise.all(flips);
+    await until(() => page.isOn("Omega Balls"), "the last flip to land");
+    for (const on of [false, true, false, true]) await page.flip("Omega Balls", on);
+    assert.equal(owned(), letters[OMEGA]);
+    assert.deepEqual(counters(), [3, 2, 17]);
+});
+
+test("a lost answer is a save like any other: owned, in History, and Undo takes it all back", async (t) => {
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
     const page = await open();
@@ -197,6 +218,34 @@ test("a lost answer shows the item owned, as it landed with its gift", async (t)
     };
     await page.flip("Omega Balls", true);
     assert.equal(page.isOn("Omega Balls"), true);
+    assert.deepEqual(counters(), [3, 2, 17]);
+    const first = (await newest()).id;
+    await page.button("Own all").listeners.click(press);
+    await until(() => owned().length === 73, "every item owned");
+    await until(async () => (await newest()).id !== first, "Own all in History");
+    assert.equal((await newest()).entries.length, 3);
+    globalThis.fetch = realFetch;
+    await undoAction((await newest()).id);
+    assert.deepEqual([owned(), ...counters()], [letters[OMEGA], 3, 2, 17]);
+    await undoAction(first);
+    assert.deepEqual([owned(), ...counters()], ["", 3, 2, 7]);
+});
+
+test("an answer lost before the game took the writes says so and gives nothing", async (t) => {
+    const realFetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = realFetch));
+    const page = await open();
+    const before = (await newest())?.id;
+    globalThis.fetch = async (url, options) =>
+        String(url).endsWith("/gga/write-many")
+            ? new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 })
+            : realFetch(url, options);
+    await page.flip("Omega Balls", true);
+    assert.match(page.says("Omega Balls"), /./);
+    assert.deepEqual([owned(), ...counters()], ["", 3, 2, 7]);
+    assert.equal((await newest())?.id, before, "nothing in History");
+    globalThis.fetch = realFetch;
+    await page.flip("Omega Balls", true);
     assert.deepEqual(counters(), [3, 2, 17]);
 });
 

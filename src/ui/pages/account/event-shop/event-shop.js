@@ -210,8 +210,6 @@ const EventShopTab = () => {
                         throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
                     }
                     applySnapshot(now);
-                    // Only the answer was lost: the items are owned, and what they give landed with them.
-                    if (owned && targets.every((entry) => now.ownership.includes(entry.code))) return undefined;
                     throw caught;
                 } finally {
                     busy.val = false;

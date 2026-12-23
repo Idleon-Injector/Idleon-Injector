@@ -394,7 +394,8 @@ export const readCharacterInPlay = (expected) =>
  * The values that land go in the change log as one action, unless `log` is false (an undo's own writes).
  * `character`, the one the writes were planned for: when another one is in play by the time the game writes, nothing
  * is written and it rejects saying who is in play.
- * A lost answer isn't read back: callers read each entry's own result (`error.results`), which a read can't give.
+ * A lost answer reads the values again: when the game holds every one, the batch landed and is logged like any other.
+ * Otherwise, or with a `character` (a read can't tell whose value it is), the write's own error stands.
  *
  * @param {Array<{ path: string, value: any }>} writes
  * @param {{ log?: boolean, character?: string }} [options]
@@ -408,7 +409,12 @@ export const writeManyVerified = (writes, { log = true, character } = {}) => {
 
 const writeManyLogged = async (writes, change, character) => {
     if (change) await change;
-    const result = await ggaMany(writes, { character }).catch((error) => {
+    const result = await ggaMany(writes, { character }).catch(async (error) => {
+        if (character === undefined) {
+            const now = await readGgaMany(writes.map((entry) => entry.path)).catch(() => []);
+            if (writes.every((entry, i) => now[i]?.ok && matchesVerifiedValue(entry.value, now[i].value)))
+                return { ok: true, results: now.map(({ path, value }) => ({ path, ok: true, actual: value })) };
+        }
         writes.forEach((entry) => countFail(entry.path));
         throw error;
     });
