@@ -390,10 +390,17 @@ test("gain and compare read nothing for another character than the one the page 
 test("a saved loadout is for no one stat: gain says only how much it changes", () => {
     reset();
     const gain = read("gain", { loadout: savedLoadout() });
-    assert.deepEqual(Object.keys(gain), ["character", "changes"]);
+    assert.deepEqual(Object.keys(gain), ["character", "changes", "worn"]);
     assert.ok(gain.changes > 0);
     save(read("preview", { loadout: savedLoadout() }).writes);
-    assert.equal(read("gain", { loadout: savedLoadout() }).changes, 0, "worn now");
+    const on = read("gain", { loadout: savedLoadout() });
+    assert.deepEqual([on.changes, on.worn], [0, true]);
+    assert.equal(read("preview", { loadout: savedLoadout() }).worn, true);
+    // Nothing left to change isn't worn.
+    const parts = Object.fromEntries(
+        ["gear", "tools", "food", "prayers", "chips", "cards", "obols"].map((p) => [p, false])
+    );
+    assert.deepEqual(read("gain", { loadout: "rare-drops", parts }).worn, false);
     reset();
 });
 
