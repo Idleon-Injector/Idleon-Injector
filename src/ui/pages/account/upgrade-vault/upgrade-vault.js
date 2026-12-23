@@ -153,10 +153,7 @@ const UpgradeVaultTab = () => {
                 const last = part[part.length - 1].name;
                 const tiles = part.map(upgradeTile);
                 return div(
-                    {
-                        class: "account-section press-part",
-                        hidden: () => isSearching() && !tiles.some((tile) => shownBySearch(tile)),
-                    },
+                    { class: "account-section press-part" },
                     div(
                         { class: "account-section__header" },
                         h2(

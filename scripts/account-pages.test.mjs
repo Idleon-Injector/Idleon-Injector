@@ -1724,6 +1724,21 @@ test("upgrade vault: after a Refresh, an undo elsewhere leaves why a level wasn'
     }
 });
 
+test("upgrade vault: a search that finds nothing doesn't make the page hide its upgrades from the next search", async () => {
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const root = await openVault();
+    searchHits.val = new Set();
+    try {
+        await until(() => /^0 matching/.test(trayLine(root)), "the search");
+        const parts = byClass(root, "press-part");
+        assert.ok(parts.length > 0);
+        // The search reads no row in a box the page hides (pageSearch.js), and hides empty parts itself.
+        assert.ok(parts.every((part) => !part.attributes.hidden));
+    } finally {
+        searchHits.val = null;
+    }
+});
+
 test("bubba: an upgrade's level saves and clears the game's cached level total after it", async () => {
     const root = await openPage("src/ui/pages/account/clickers/3-bubba.js");
     const row = byClass(root, "value-row")[0];
