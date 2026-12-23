@@ -14,19 +14,19 @@
  */
 import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
-import { NOTHING } from "../../../../services/gamePictures.js";
+import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
 
-const { aside, button, div, h2, img, p, span, wbr } = van.tags;
+const { aside, button, canvas, div, h2, img, p, span, wbr } = van.tags;
 
 /** How big the right side draws, from what the window gives it: the pressed thing and its choices, in steps of the game's pixels. */
 const SIZES = { tile: 2, big: 5, choice: 2 };
 /** The right side needs this much page beside the sidebar; under it, it is a sheet. */
 const SIDE_FROM = 760;
-/** The pictures painted in one go. */
-const AT_ONCE = 8;
+/** The pictures painted in one go: one takes up to 16 ms, and a step longer than 50 ms can be felt. */
+const AT_ONCE = 2;
 /** The pressed things whose right side is kept, the last ones pressed: all of a page's would add up to thousands of nodes. */
 const KEPT = 12;
 
@@ -47,6 +47,17 @@ export const paintAt = (key, width, height, source) => {
     const url = out.toDataURL("image/png");
     painted.set(name, url);
     return url;
+};
+
+/** One of the game's pictures ("kind:name") as it is, as paintAt's URL; NOTHING while it's on its way or without one. */
+export const pictureAt = (key, width, height) => {
+    const pic = art.get(key);
+    if (!pic) return (void artReady.val, NOTHING);
+    return paintAt(key, width, height, () => {
+        const own = canvas({ width: pic.width, height: pic.height });
+        own.getContext("2d").drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
+        return own;
+    });
 };
 
 const visible = (node) => node.getClientRects().length > 0;
@@ -94,13 +105,15 @@ export const usePress = ({ want = () => {} } = {}) => {
     const sizes = van.state(SIZES);
     /** The list's room in px, for a page that sizes its tiles to fit. */
     const room = van.state({ width: 0, height: 0 });
+    /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
+    const narrow = van.state(false);
     const tiles = new Map(); // id -> { node, picture, near }
     /** Goes up as tiles are made. */
     const made = van.state(0);
     const byNode = new WeakMap();
     let observer = null;
 
-    // Asked first, then painted a line at a time with a pause after each: all of a screen's at once hold the page up.
+    // Asked first, then painted a few at a time with a pause after each: all of a screen's at once hold the page up.
     const waiting = new Set();
     const bringNear = async (came) => {
         came.forEach((tile) => waiting.add(tile));
@@ -125,6 +138,7 @@ export const usePress = ({ want = () => {} } = {}) => {
         sheet,
         sizes,
         room,
+        narrow,
         tiles,
         made,
         close,
@@ -497,8 +511,9 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const body = list.querySelector(".tabbed-list__body");
         const room = { width: body.clientWidth, height: body.clientHeight };
         if (room.width !== press.room.rawVal.width || room.height !== press.room.rawVal.height) press.room.val = room;
-        // Tiles narrower than a long name in its full size take a smaller one, on two lines.
-        list.toggleAttribute("data-narrow-tiles", (room.width - 42) / 8 < 122);
+        // Narrow tiles take a smaller name, on up to three lines.
+        press.narrow.val = (room.width - 42) / 8 < 122;
+        list.toggleAttribute("data-narrow-tiles", press.narrow.rawVal);
     };
     const sized = new ResizeObserver(measure);
     const start = () => {

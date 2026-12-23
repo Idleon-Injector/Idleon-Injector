@@ -156,7 +156,11 @@ test("a save the game took part of reads the game again even when History can't 
 // A reload rebuilds the rows on some pages (Upgrade Vault), which took the reason and the typed value away.
 test("a save the game refused outright keeps its reason and the typed value, and reads nothing again", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const root = await openPage("src/ui/pages/account/upgrade-vault/upgrade-vault.js", "Natural Talent");
+    const root = (await importRepo("src/ui/pages/account/upgrade-vault/upgrade-vault.js")).default.component();
+    const tile = () => byClass(root, "press-tile").find((node) => text(node).startsWith("Natural Talent"));
+    await until(() => Boolean(tile()), "the vault to load");
+    tile().listeners.click({});
+    await until(() => Boolean(findRow(root, "Natural Talent")), "the right side");
     const row = findRow(root, "Natural Talent");
     const [input] = inputs(row);
     const restore = refuseWrites(game.gga.UpgVault, 1);

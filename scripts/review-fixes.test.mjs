@@ -104,39 +104,6 @@ test("levels: Set all keeps a skill level at 1 or more", async (t) => {
     await until(() => gga.Lv0.slice(2, 8).every((level) => level === 1), "the skill levels to go to 1");
 });
 
-test("task board: a Set all question asked for one world asks again once another is picked", async (t) => {
-    const before = structuredClone([gga.Tasks[1][0], gga.Tasks[1][1]]);
-    t.after(() => ([gga.Tasks[1][0], gga.Tasks[1][1]] = before));
-    gga.Tasks[1][0] = gga.Tasks[1][0].map(() => 3);
-    gga.Tasks[1][1] = gga.Tasks[1][1].map(() => 3);
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    setAll(root, 1);
-    await until(() => /^Lower/.test(trayLine(root)), "Set all to ask about lowering");
-
-    pickOption(root, "World 2");
-    await until(
-        () => pageRead(root) && /World 2/.test(text(byClass(root, "character-picker__opener")[0])),
-        "World 2 to show"
-    );
-    click(byClass(root, "tabbed-list__yes")[0]);
-    await wait(300);
-    assert.match(trayLine(root), /^Lower/, "it asks again");
-    assert.deepEqual(
-        [...gga.Tasks[1][0]],
-        before[0].map(() => 3),
-        "World 1's tasks are untouched"
-    );
-    assert.deepEqual(
-        [...gga.Tasks[1][1]],
-        before[1].map(() => 3),
-        "World 2's tasks wait for the new answer"
-    );
-    click(button(root, "Cancel"));
-});
-
 test("task board: a task saved, then another world and back, shows what was saved", async (t) => {
     const before = [...gga.Tasks[1][0]];
     t.after(() => (gga.Tasks[1][0] = before));
@@ -154,12 +121,9 @@ test("task board: a task saved, then another world and back, shows what was save
     assert.equal(gga.Tasks[1][0][0], 2);
 
     pickOption(root, "World 2");
-    await until(
-        () => pageRead(root) && /World 2/.test(text(byClass(root, "character-picker__opener")[0])),
-        "World 2 to show"
-    );
+    await until(() => pageRead(root) && /World 2/.test(text(byClass(root, "is-picked")[0])), "World 2 to show");
     pickOption(root, "World 1");
-    await until(() => /World 1/.test(text(byClass(root, "character-picker__opener")[0])), "World 1 to show");
+    await until(() => /World 1/.test(text(byClass(root, "is-picked")[0])), "World 1 to show");
     await until(() => shown() === "2", "the saved 2 to show");
 });
 

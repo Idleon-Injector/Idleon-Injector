@@ -256,6 +256,16 @@ export const bonusText = (template = "", number = null) => {
     return percent && text && text.split(" ").length <= 5 ? `${text.replace(/!$/, "")} %` : text;
 };
 
+/** The sentences of a game description, its "Lv." kept in one piece. */
+export const sentencesOf = (raw) =>
+    String(raw ?? "")
+        .replace(/_/g, " ")
+        .replace(/\bLv\./g, "LV")
+        .replace(/\s+/g, " ")
+        .trim()
+        .split(/(?<=[.!?])\s+/)
+        .filter(Boolean);
+
 /** An upgrade's max, null where the game writes a placeholder for none (9,999, 99,999): its level then shows alone. */
 export const realMax = (raw) => {
     const max = toInt(raw, { min: 0 });

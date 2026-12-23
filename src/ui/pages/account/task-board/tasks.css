@@ -1,0 +1,88 @@
+/*
+ * The Task Board's achievements (components/PressPage.js lays them out): each in its world's frame, 54 px in the game,
+ * clear once it's done.
+ */
+.task-board {
+    --art-w: 54;
+    --art-h: 54;
+    --art-scale: 1.5;
+}
+.task-board .press-head__art {
+    --art-scale: max(2, var(--press-big) - 2);
+    /* Closer where the room is narrow: "achievements" needs what is left. */
+    --art-stack: clamp(14, var(--press-big) * 14 - 42, 28);
+}
+/* Room between two long names beside each other. */
+.task-board .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin-right: 0;
+    margin-left: 0;
+}
+/* Eight to a narrow line: smaller, so the ring round a pressed one stays clear of its frame. */
+.task-board [data-narrow-tiles] .press-tile {
+    --art-scale: 68 / 54;
+}
+.task-board [data-narrow-tiles] .press-tile__name {
+    max-width: 100%;
+}
+/* Things without a picture to stand for all of them: words, and the button right under them. */
+.task-board .press-values--all.is-plain {
+    column-gap: 0;
+}
+.task-board .is-plain .press-stack {
+    display: none;
+}
+/* The cheats stay where they are from one tab, world or achievement to the next (all but a few long ones). */
+.press-page:not([data-press-sheet]) .task-board-rest {
+    min-height: 325px;
+}
+
+/* Done, or done at once: no number, and one button where it stood. */
+.viewport .task-board .is-numberless .press-values__label,
+.viewport .task-board .is-numberless .number-input-wrapper {
+    display: none;
+}
+.viewport .task-board .press-values > .account-row__controls > .achievement-mark {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-width: 160px;
+    margin-left: 0;
+}
+
+/* Where the right side is a sheet the worlds and tabs take half the window: the page scrolls as one, so the grid gets
+   all of it (as every page does in a short window, _world-tabs.css). */
+.viewport .task-board-page[data-press-sheet] {
+    overflow-y: auto;
+}
+.viewport .task-board-page[data-press-sheet] > .account-page-shell__body {
+    flex: none;
+}
+.viewport .task-board-page[data-press-sheet] .account-list {
+    overflow: visible;
+}
+.viewport .task-board-page[data-press-sheet] .account-list > .tabbed-list {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+}
+.viewport .task-board-page[data-press-sheet] .account-list > .tabbed-list > .tabbed-list__body {
+    flex: none;
+    overflow: visible;
+}
+
+/* A world's task keeper in the room the row gives a picture, all standing on one line (or its portal). */
+.task-board-keeper {
+    display: grid;
+    place-items: end center;
+    width: 56px;
+    height: 56px;
+}
+.task-board-worlds .page-picture {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+}
+.task-board-worlds .picture-row__note {
+    padding: 0 8px;
+}

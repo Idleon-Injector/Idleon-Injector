@@ -473,9 +473,10 @@
 }
 
 /* A row's quiet controls (Max, Exalted) come up beside its value once the row is pointed at or used; their room is kept, so
-   nothing moves. What is on, and a press's answer, stay. */
+   nothing moves. What is on, and a press's answer, stay. Beside a grid (PressPage.js) there is one row and it is what
+   the player asked for: its Max shows. */
 @media (hover: hover) {
-    .account-row:not(:hover):not(:focus-within)
+    .account-row:not(.press-values):not(:hover):not(:focus-within)
         .number-input-wrapper
         ~ .account-btn:not([aria-pressed="true"]):not(.account-btn--error):not(.account-btn--loading),
     .account-row:not(:hover):not(:focus-within)

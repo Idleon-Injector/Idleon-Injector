@@ -50,11 +50,11 @@ const real = {
     image: globalThis.Image,
     fetch: globalThis.fetch,
 };
-const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => {
+const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = null }) => {
     const asked = [];
     const strips = new Map();
     game.page.getGamePictures = (kind, names) => {
-        if (kind === "page" || kind === "town") return null; // the pages' own pictures, beside their titles
+        if (kind === "page" || (kind === "town" && !names.some((name) => town.includes(name)))) return null; // the pages' own pictures, beside their titles
         asked.push([kind, ...names]);
         if (!pictures) return null;
         const png = `data:image/png;base64,${Buffer.from(`${kind}:${names.join(",")}`).toString("base64")}`;
@@ -136,13 +136,11 @@ const TABS = [
     [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
-    ["src/ui/pages/account/upgrade-vault/upgrade-vault.js", undefined, "vault"],
     ["src/ui/pages/account/event-shop/event-shop.js", undefined, "event-shop"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
     ["src/ui/pages/account/player/1-levels.js", undefined, "class"],
     ["src/ui/pages/account/player/2-attire-rack.js", "Outfit bonuses", "item"],
-    ["src/ui/pages/account/task-board/tasks.js", "Achievements", "task"],
     ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Ballot", "ballot"],
     ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Meritocracy", "meritocracy"],
     ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
@@ -1060,4 +1058,38 @@ test("a strip's pictures are painted together, each its own; at another size onl
     assert.equal(painted, 3);
     assert.equal(src("Own4", 96), "painted:item:Own4");
     assert.equal(painted, 4);
+});
+
+// The pages that show what is pressed on the right: their things are pictures in a grid, asked as they come near.
+for (const [file, kind, page] of [
+    ["src/ui/pages/account/upgrade-vault/upgrade-vault.js", "vault", "vault-page"],
+    ["src/ui/pages/account/task-board/tasks.js", "task", "task-board"],
+])
+    test(`${page}: a picture is asked near the screen, once; without any, no room is kept`, async () => {
+        const load = async () => {
+            const root = (await importRepo(file)).default.component();
+            await until(() => byClass(root, "press-tile").length > 0, "the grid");
+            return root;
+        };
+        const roomKept = (root) => !byClass(root, "no-pictures").length;
+        askGame({ pictures: false });
+        assert.ok(!roomKept(await load()));
+        art.clear();
+        const asked = askGame({});
+        const root = await load();
+        await until(() => roomKept(root), "the pictures");
+        const names = asked.filter(([of]) => of === kind).flatMap(([, ...batch]) => batch);
+        assert.ok(names.length <= 40, "only what the first screen shows");
+        assert.equal(new Set(names).size, names.length, "each asked once");
+    });
+
+test("task board: each world's keeper at the game's own size, its portal where the game has none for it", async () => {
+    art.clear();
+    askGame({ town: ["Desert_Davey"], missing: ["Grasslands_Gary", "Lava_Larry"] });
+    const root = (await importRepo("src/ui/pages/account/task-board/tasks.js")).default.component();
+    const keepers = () => byClass(root, "task-board-keeper");
+    const drawn = (node) => elements(node).filter(({ nodeName }) => nodeName === "img");
+    await until(() => drawn(keepers()[1]).length === 1, "the keepers");
+    assert.equal(drawn(keepers()[1])[0].attributes.width, 10);
+    assert.equal(byClass(keepers()[4], "page-picture").length, 1, "Lava Larry's world keeps its portal");
 });
