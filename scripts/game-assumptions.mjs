@@ -495,7 +495,13 @@ export const ASSUMPTIONS = [
     {
         where: "src/cheats/helpers/gamePictures.js (SKULL_FONT)",
         what: "the font the Death Note writes its skulls in, letters 0 to 7",
-        actual: (game) => game.match(/_DummyText2="7"\)\),\w\.setFont\(\w\.getFont\((\d+)\)\)/)?.[1] ?? null,
+        // The first font set after the game picks the letter "7", and the one it then writes the letter in.
+        actual: (game) =>
+            game
+                .replace(/\n/g, "")
+                .match(
+                    /_DummyText2="7"\)(?:(?!getFont).){0,900}getFont\((\d+)\)\);[\w$]+\.drawString\(this\._DummyText2,/
+                )?.[1] ?? null,
         expected: (src) => src("src/cheats/helpers/gamePictures.js").match(/\bSKULL_FONT = (\d+)/)[1],
     },
     {

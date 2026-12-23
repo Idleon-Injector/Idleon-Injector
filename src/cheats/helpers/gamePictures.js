@@ -368,7 +368,8 @@ export function getGamePictures(kind, names) {
         const strip = document.createElement("canvas");
         strip.width = images.reduce((sum, image) => sum + (image?.width ?? 0), 0);
         strip.height = Math.max(...images.map((image) => image?.height ?? 0));
-        const pen = strip.getContext("2d");
+        // Read back right after it's drawn, so kept off the graphics card, where the game would wait for it.
+        const pen = strip.getContext("2d", { willReadFrequently: true });
         let at = 0;
         const pictures = images.map((image) => {
             if (!image) return null;
