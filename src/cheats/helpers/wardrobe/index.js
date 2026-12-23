@@ -99,6 +99,12 @@ function createPlan(loadout, parts) {
     );
 }
 
+// What the planner says of a slot it leaves as it is.
+const KEPT = /^(Keep|Keep current item|Locked - unchanged)$/;
+/** Whether a plan changes nothing because its loadout is on: not when none of it can go on, or every part is left out. */
+const isWorn = (plan) =>
+    !plan.changes && plan.sections.some(({ kept, items }) => !kept && items.some((item) => !KEPT.test(item)));
+
 /** Who is in play, the loadouts their class can take, and the food stack sizes a loadout's food gets. */
 export function wardrobeStatus({ goldenFood = {} } = {}) {
     const character = characterInPlay();
@@ -161,6 +167,7 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts } = {}) {
         foodLimits,
         writes: plan.writes,
         changes: plan.changes,
+        worn: isWorn(plan),
         parts: plan.parts,
         fingerprint: JSON.stringify([
             plan.character,
@@ -187,7 +194,7 @@ function readBothWays({ loadout, goldenFood = {}, parts, character: asked }, rea
             ? withWrites(foodStackWrites(gga, itemDefs, foodStackLimits(gga, itemDefs, foodCapacity(), golden)), read)
             : read()
     );
-    return { character, changes: plan.changes, before, after };
+    return { character, changes: plan.changes, worn: isWorn(plan), before, after };
 }
 
 /**
@@ -202,12 +209,15 @@ export function wardrobeCompare(args = {}) {
 /**
  * The same for the one stat a predefined loadout is for (its `main`), and nothing else, so it is short: the page asks for
  * its goals one at a time, and the game runs on between two of them. A saved loadout is for no one stat: only how much it
- * changes.
+ * changes, and whether it is on.
  */
 export function wardrobeGain(args = {}) {
     const main = wardrobePresets.find(({ id }) => id === args.loadout)?.main;
-    if (!main)
-        return { character: characterInPlay(args.character), changes: createPlan(args.loadout, args.parts).changes };
+    if (!main) {
+        const character = characterInPlay(args.character);
+        const plan = createPlan(args.loadout, args.parts);
+        return { character, changes: plan.changes, worn: isWorn(plan) };
+    }
     const unit = comparedUnit(main);
     return { ...readBothWays(args, () => readComparedStat(main)), label: main, ...(unit ? { unit } : {}) };
 }
