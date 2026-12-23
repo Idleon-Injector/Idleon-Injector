@@ -61,7 +61,19 @@ async function intercept(client, config, startupCheats, cheatConfig) {
     const frameOf = (frame) =>
         frame &&
         `${frame.functionName || "(anonymous)"} (${String(frame.url).split(/[\\/]/).pop()}:${frame.lineNumber + 1}:${frame.columnNumber + 1})`;
+    // While the injector listens, the game's page keeps every object it logged and every error it threw, so an error each
+    // frame would fill it over hours. Everything needed is in the event itself, so the page may let go of them.
+    let letsGo = false;
+    const letGo = () => {
+        if (letsGo) return;
+        letsGo = true;
+        setTimeout(() => {
+            letsGo = false;
+            Runtime.releaseObjectGroup({ objectGroup: "console" }).catch(() => {}); // the game closed
+        }, 1000).unref();
+    };
     Runtime.consoleAPICalled((entry) => {
+        if (entry.args.some((arg) => arg.objectId)) letGo();
         log.debug(entry.args.map((arg) => arg.value).join(" "));
         if (entry.args[0]?.value === "[Automations] switched") void automationSwitched();
         if (entry.type === "error")
@@ -71,11 +83,15 @@ async function intercept(client, config, startupCheats, cheatConfig) {
             );
     });
     Runtime.exceptionThrown(({ exceptionDetails: details }) => {
+        letGo();
         const frame = details.stackTrace?.callFrames?.[0] ?? (details.url ? details : null);
         noteGameError(details.exception?.description ?? details.text, frameOf(frame) ?? "");
     });
 
-    await Promise.all([Runtime.enable(), Page.enable(), Network.enable(), DOM.enable()]);
+    // Network is on for the switched-off cache only. By default it also keeps a copy of everything the game downloads, in
+    // the game's own memory; nothing here reads those.
+    const keepNothing = { maxTotalBufferSize: 0, maxResourceBufferSize: 0 };
+    await Promise.all([Runtime.enable(), Page.enable(), Network.enable(keepNothing), DOM.enable()]);
 
     Fetch.requestPaused(
         async ({
