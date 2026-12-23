@@ -150,7 +150,9 @@ const TOWN = {
     Scenery2: "Doggy Skull Raft Weekly1 AC Mirror RiftRock Tome Computer Slab bs Owl Kangaroo Seal",
     Scenery3:
         "OreMunchA OreMunchB OreMunchC OreMunchD OreMunchE OreMunchF OreMunchG Hatrack Hatrack2 LilC JellyCube butler Whale CoralBoi ButtonG Ballot2",
-    NPCs: "Telescope Postboy_Pablob Zenelith Musselini Glimbo Grasslands_Gary",
+    NPCs:
+        "Telescope Postboy_Pablob Zenelith Musselini Glimbo Grasslands_Gary Desert_Davey Iceland_Irwin Nebula_Neddy " +
+        "Lava_Larry Spirit_Sungmin Wavey_Wayne",
     Portal: "green orange blue purple red w6 w7",
 };
 // The big pictures: the worlds' backgrounds the menu shows and the worlds' maps, World 1 to 7.
