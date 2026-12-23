@@ -104,7 +104,10 @@ const ORDER = Object.keys(PICTURES);
 /** The tiles that aren't loadouts: what the character wears now, made perfect or saved. */
 const PERFECT = "own:perfect";
 const SAVE = "own:save";
-const OWN_PICTURES = { [PERFECT]: "vault:53", [SAVE]: "item:Quest93" };
+const WORN = [
+    { key: PERFECT, label: "Make it perfect", note: "Best rolls", search: "Perfect equipped", picture: "vault:53" },
+    { key: SAVE, label: "Save as a set", note: "Your own", search: "Add loadout", picture: "item:Quest93" },
+];
 
 /**
  * A loadout's parts in the game's order: the word on its picture, its heading among the slots, its pictures' kind, and
@@ -281,10 +284,10 @@ const WardrobePage = () => {
         if (kind !== "done") announce(text);
     };
     // The game refused another character than the one shown before it did anything; the page turns to that one.
-    const sayFailed = (id, caught) => {
+    const sayFailed = (id, caught, then) => {
         const other = caught.message === CHARACTER_CHANGED;
         say(id, "failed", other ? "Another character is in play now. Nothing changed." : caught.message);
-        if (other) void load();
+        void (other ? load() : then?.());
     };
     const saving = () =>
         [equipWrite, deleteWrite, saveWrite, perfectWrite].some(({ status: state }) => state.val === "loading");
@@ -401,16 +404,8 @@ const WardrobePage = () => {
             note: () => gainNote(goal),
             failed: () => (failedOn.val === goal.id ? "Not equipped" : ""),
         });
-    const ownTile = (id, label, note, search) =>
-        PressTile({
-            press,
-            id,
-            name: label,
-            search,
-            picture: OWN_PICTURES[id],
-            art: tilePicture(OWN_PICTURES[id]),
-            note: () => note,
-        });
+    const wornTile = ({ key, label, note, search, picture }) =>
+        PressTile({ press, id: key, name: label, search, picture, art: tilePicture(picture), note: () => note });
     const section = (title, note, ...body) =>
         div(
             { class: "account-section press-part" },
@@ -470,15 +465,7 @@ const WardrobePage = () => {
                     fights.length + efficiency.length + experience.length
                         ? null
                         : p({ class: "wardrobe-none" }, "No ready-made set fits this class yet."),
-                    section(
-                        `What ${now.character} wears now`,
-                        null,
-                        PressGrid(
-                            {},
-                            ownTile(PERFECT, "Make it perfect", "Best rolls", "Perfect equipped"),
-                            ownTile(SAVE, "Save as a set", "Your own", "Add loadout")
-                        )
-                    ),
+                    section(`What ${now.character} wears now`, null, PressGrid({}, ...WORN.map(wornTile))),
                 ].filter(Boolean)
             ),
             ownView
@@ -691,9 +678,10 @@ const WardrobePage = () => {
             },
             {
                 onError: (caught) => {
-                    failedOn.val = goal.id;
-                    sayFailed(goal.id, caught);
-                    void catchUp();
+                    sayFailed(goal.id, caught, () => {
+                        failedOn.val = goal.id;
+                        return catchUp();
+                    });
                 },
             }
         );
@@ -816,8 +804,7 @@ const WardrobePage = () => {
             },
             {
                 onError: (caught) => {
-                    sayFailed(PERFECT, caught);
-                    void catchUp();
+                    sayFailed(PERFECT, caught, catchUp);
                 },
             }
         );
@@ -1077,17 +1064,17 @@ const WardrobePage = () => {
             // A sheet lies over the page, so there the slots stand in the sheet itself.
             () => (press.sheet.val && press.open.val === goal.id ? slotsOf(goal) : div())
         );
-    const ownDetail = (id, title, words) =>
-        div(
+    const wornDetail = (id, words) => {
+        const { label, picture } = WORN.find(({ key }) => key === id);
+        return div(
             { class: "wardrobe-goal" },
-            PressHead({ art: HeadArt(OWN_PICTURES[id]), name: title, lines: [words] }),
+            PressHead({ art: HeadArt(picture), name: label, lines: [words] }),
             doingHere(id)
         );
+    };
     const detail = (id) => {
-        if (id === PERFECT)
-            return ownDetail(id, "Make it perfect", "The same gear, with the best upgrades and rolls it can have.");
-        if (id === SAVE)
-            return ownDetail(id, "Save as a set", () => `Everything ${who()} wears now, to put on again later.`);
+        if (id === PERFECT) return wornDetail(id, "The same gear, with the best upgrades and rolls it can have.");
+        if (id === SAVE) return wornDetail(id, () => `Everything ${who()} wears now, to put on again later.`);
         return goalDetail(goalOf(id));
     };
 

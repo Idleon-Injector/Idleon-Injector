@@ -1152,7 +1152,7 @@
     color: var(--c-text-muted);
 }
 
-/* A heading over a run of options of one kind (the Wardrobe's Skilling, Masterclass, Yours): the whole row. */
+/* A heading over a run of options of one kind (a farm's seeds): the whole row. */
 .pick-in-place__group {
     grid-column: 1 / -1;
     padding: 10px 10px 4px;
