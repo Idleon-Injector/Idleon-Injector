@@ -28,7 +28,11 @@ function play(t, { crashRescue = true, freezeGuard = true } = {}) {
     globalThis.queueMicrotask = () => {}; // the error told: tested in freeze-guard.test.mjs
     let refreshes = [];
     globalThis.requestAnimationFrame = (callback) => refreshes.push(callback);
-    t.after(() => delete globalThis.requestAnimationFrame);
+    globalThis.cancelAnimationFrame = () => (refreshes = []);
+    t.after(() => {
+        delete globalThis.requestAnimationFrame;
+        delete globalThis.cancelAnimationFrame;
+    });
     const client = new EventEmitter();
     const game = { running: true, reloads: 0, seconds: 0 };
     /** A page just loaded: at character select, its loop running, no timers of a map yet. */
@@ -57,7 +61,7 @@ function play(t, { crashRescue = true, freezeGuard = true } = {}) {
         "../utils/logger": logger,
         "../supportReport": { noteGameError() {} },
     });
-    watchForCrash(client, { crashRescue });
+    watchForCrash(client, { crashRescue }, async () => {});
     /** The player picks a character; its map's one-second timer runs `turn`. */
     const enter = (turn) => {
         gga.PixelHelperActor = [{ actor: "menu" }, 0, 0];
