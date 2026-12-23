@@ -800,7 +800,6 @@ test("bundles: a Buy whose first ownership read fails reads the game again, so t
     const row = rowWith(root, "Buy");
     const code = ownedFlag(row);
     const received = gga.BundlesReceived.h;
-    const before = received[code];
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) => {
         if (!String(url).includes("/toggle")) return realFetch(url, options);
@@ -818,7 +817,7 @@ test("bundles: a Buy whose first ownership read fails reads the game again, so t
     } finally {
         restore();
         globalThis.fetch = realFetch;
-        received[code] = before;
+        delete received[code]; // never received again: the game has no key for it
     }
 });
 
@@ -955,7 +954,7 @@ test("bundles: an Unbuy that fails while the read after another failure runs get
     } finally {
         globalThis.fetch = realFetch;
         release();
-        received[code] = 0;
+        delete received[code];
         received[ownedFlag(first)] = 1;
     }
 });
@@ -994,7 +993,7 @@ test("bundles: the read after a failure that answers after another bundle's Unbu
     } finally {
         globalThis.fetch = realFetch;
         release();
-        received[code] = 0;
+        delete received[code];
         received[ownedFlag(first)] = 1;
     }
 });
@@ -1036,7 +1035,7 @@ test("bundles: Buy all ends when its ownership poll fails after another read sho
     } finally {
         globalThis.fetch = realFetch;
         // Every bundle back as it was, the ones this test bought first included.
-        for (const code of Object.keys(received)) received[code] = before[code] ?? 0;
+        for (const code of Object.keys(received)) if (!(code in before)) delete received[code];
     }
 });
 
@@ -1339,8 +1338,7 @@ test("bundles: every pack the game lists is in the catalog, in the game's order,
 
 test("bundles: a pack the game didn't give says the free slots it needs, not a time-out", async () => {
     const received = gga.BundlesReceived.h;
-    const before = received.bun_b;
-    received.bun_b = 0; // an earlier test's Buy all bought it
+    delete received.bun_b; // an earlier test's Buy all bought it
     const root = await openPage(BUNDLES);
     const row = byClass(root, "account-row").find((node) => ownedFlag(node) === "bun_b");
     const realFetch = globalThis.fetch;
@@ -1359,7 +1357,7 @@ test("bundles: a pack the game didn't give says the free slots it needs, not a t
     } finally {
         globalThis.fetch = realFetch;
         globalThis.setTimeout = realTimeout;
-        received.bun_b = before;
+        delete received.bun_b;
     }
 });
 
@@ -1429,7 +1427,7 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
         await until(() => spoken() === "Buy all: done", "the done read out");
     } finally {
         globalThis.fetch = realFetch;
-        for (const code of bought) received[code] = 0;
+        for (const code of bought) delete received[code];
         typeSearch("");
     }
 });

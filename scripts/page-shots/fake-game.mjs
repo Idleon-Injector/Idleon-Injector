@@ -79,6 +79,8 @@ export async function createFakeGame(fixture = fakeGameData()) {
                     setTimeout(() => (fixture.follower = entry ?? fixture.follower), 20);
                 },
                 messageQueue: [],
+                // What the server has of the account: 1 for a pack bought with money.
+                getLoad: (key) => fixture.server?.[key],
             },
         },
         {
