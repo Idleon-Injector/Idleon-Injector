@@ -142,23 +142,42 @@ function tick(automation) {
 function startDelay({ interval }, now) {
     if (interval < SECOND) return 0;
     const taken = automations.filter((other) => other.timer !== null && other.interval >= SECOND);
-    for (let delay = 0; delay < SECOND; delay += APART) {
-        const free = taken.every((other) => {
-            const gap = Math.abs(((now + delay) % SECOND) - other.place);
-            return Math.min(gap, SECOND - gap) >= APART;
-        });
-        if (free) return delay;
+    let best = { delay: 0, gap: -1 }; // without a place APART from all others, the one furthest from them
+    for (let delay = 0; delay < SECOND && best.gap < APART; delay += 10) {
+        const gaps = taken.map((other) => Math.abs(((now + delay) % SECOND) - other.place));
+        const gap = Math.min(APART, ...gaps.map((ms) => Math.min(ms, SECOND - ms)));
+        if (gap > best.gap) best = { delay, gap };
     }
-    return 0; // more automations than places
+    return best.delay;
 }
 
-/** Starts the loop; clearInterval stops it, waiting to start or not (timeouts and intervals share their ids). */
+/**
+ * Starts the loop at its place in the second. A busy game (loading, building the menu) fires every start it held up at
+ * once, and loops started then would tick together for good: a late one waits for its place to come round again. Only a
+ * few times, since a hidden page's timers are always late. Switching off clears the wait like the loop: timeouts and
+ * intervals share their ids.
+ */
 function startLoop(automation) {
+    const start = (now) => {
+        automation.place = now % SECOND;
+        automation.timer = setInterval(() => tick(automation), automation.interval);
+    };
+    const wait = (due, tries) => {
+        automation.timer = setTimeout(
+            () => {
+                const now = Math.round(performance.now());
+                const late = now - due;
+                if (late <= APART / 2 || tries === 1) start(now);
+                else wait(due + Math.ceil(late / SECOND) * SECOND, tries - 1);
+            },
+            due - Math.round(performance.now())
+        );
+    };
     const now = Math.round(performance.now());
     const delay = startDelay(automation, now);
-    const loop = () => setInterval(() => tick(automation), automation.interval);
+    if (!delay) return start(now);
     automation.place = (now + delay) % SECOND;
-    automation.timer = delay ? setTimeout(() => (automation.timer = loop()), delay) : loop();
+    wait(now + delay, 5);
 }
 
 /**
