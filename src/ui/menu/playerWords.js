@@ -12,6 +12,7 @@
 export const PLAYER_WORDS = {
     "Account › Player › Levels": ["Character level", "Level up", "Class level", "Skill level", "Coins", "EXP"],
     "Account › Player › Wardrobe": ["Best gear", "Gear sets", "Outfits"],
+    "Account › Player › Wardrobe › Make it perfect": ["Perfect Equipped"],
     "Account › Bundles": ["Gem packs", "Shop packs"],
     "Account › Bags & Chests › Bags": ["Inventory space", "Bag slots", "Carry bags"],
     "Account › Bags & Chests › Chests": ["Chest space", "Storage slots"],

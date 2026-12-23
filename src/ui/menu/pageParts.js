@@ -61,11 +61,8 @@ export const PAGE_PARTS = {
     ],
     "account.storage-items": [["Add item", ""]],
     "account.wardrobe": [
-        ["What Equip changes", ""],
-        ["An hour of AFK, with this loadout", ""],
-        ["Equip", ""],
-        ["Perfect equipped", ""],
-        ["Add loadout", ""],
+        ["Make it perfect", "Best rolls"],
+        ["Save as a set", "Your own"],
     ],
     "automation.alchemy": [["Target", ""]],
     "automation.clickers": [

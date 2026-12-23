@@ -490,8 +490,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 ### What you press shows on the right (Lumi picked it from pictures, 2026-12-23)
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
-Board's Achievements, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels). The pieces are
-`components/PressPage.js` and `styles/press-page.css`.
+Board's Achievements, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
+goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
@@ -798,7 +798,8 @@ The Account pages use the World 7 pieces and the Page standards. The menu stays 
 and Wardrobe and the three Clickers stay sidebar entries.
 
 - **A second way a page is split sits under the title, like a character:** the Task Board's worlds in a row of
-  pictures (`PictureRow`), each its own task keeper at the game's size, feet on one line, and the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
+  pictures (`PictureRow`), each its own task keeper at the game's size, feet on one line. The game's screens stay the
+  tabs (Tasks, Achievements, Merit Shop).
 - **A quiet fact sits under a row's name** (`RowTitles`' `note`): muted, the name's size, wrapping rather than cut off.
   The Event Shop's "Reenter town to see the 12 new storage slots".
 - **A number the list's Set all must not touch** (a character's main level and money) stands on its own line above the
@@ -811,13 +812,23 @@ and Wardrobe and the three Clickers stay sidebar entries.
   the name, under it its bonuses, and under those its stats. Stats of the same amount are one ("+10 STR, AGI, WIS, LUK").
 - **Characters are pictures of what they wear** (What you press shows on the right), as big as all of them fit. An outfit
   is picked as its picture; with no one pressed the same place is Give everyone, which asks before it replaces.
-- **A loadout shows what it changes slot by slot**, a slot it keeps muted ("Kept"). Equip, Delete and Perfect equipped
-  ask in the tray. A name for a new loadout is typed in the tray, joined to Add loadout: the one text field, since a
-  name isn't a value (`data-name-field`, which the Fields check lets through).
-- **The Wardrobe's parts are a small block of switches** (four across, two on a phone), not a row each, so the plan
-  starts on the first screen. They have no words: the heading ("What Equip changes") says what on means. A part the
-  picked loadout never changes is off and locked, and the heading's line says which ones it does ("This loadout changes
-  only gear"). A stat that goes down is muted, never red.
+- **The Wardrobe is a grid of goals** (What you press shows on the right): each ready-made set is a picture of what it is
+  for, with how much it raises the one stat it is for ("+180%"). The pictures stand at once and the numbers fill in after
+  them, in places kept for them. Under the goals come "What <character> wears now" (Make it perfect, Save as a set) and
+  Your sets.
+- **What a goal costs shows beside what it brings:** Also better in green, Gets worse in the soft red, the four biggest of
+  each. It is the one place where a lower number is coloured, since the choice is about it. A set of the player's own has
+  no main stat above it, so there it says Gets better.
+- **A page with one button per thing keeps it in one place** on the right, full width, with one line under it: the
+  question, what it did with Undo at the line's end, or why it couldn't. The answers stand where the button stood.
+- **Parts of one press are pictures side by side, each on by itself** (`PressChoices` with `on`): the press leaves one
+  out, its picture steps back and its word is "Left out". A set that only has some parts shows the others stepped back
+  and locked ("The rest stays on").
+- **More than the right side holds takes the grid's place** ("See every slot", then "Back to all goals"), under the same
+  headings and in the same tiles; in a sheet it opens in the sheet. The numbers before and after and an hour of AFK stand
+  there.
+- **A name for something new is the one text field** (`data-name-field`, which the Fields check lets through), on one
+  line with its Save.
 - **A level is typed up to its real max** on the Upgrade Vault (#28: the max was only a note before). Its upgrades stand
   in the game's order, parted where the game parts them: after each Vault Mastery. An upgrade's text is the game's two
   lines as one; a part of it about something the game counts live is left out whole, never cut in the middle.
