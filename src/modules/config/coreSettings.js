@@ -21,6 +21,7 @@ module.exports = {
             default: false,
             description: "Draws the game 60 times a second at most. Game speed stays the same",
         },
+        restMinimized: { default: true, description: "Draws one picture a second while the game is minimized" },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
         fewerDrops: {
             default: true,

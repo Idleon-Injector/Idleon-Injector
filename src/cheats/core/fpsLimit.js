@@ -4,6 +4,9 @@
  * Only the drawing is left out. The game does one round of everything at each screen refresh: its steps (always 100 a
  * second), the text and overlays, then the picture. Some of its counters go by those rounds, so every round still runs
  * and only its last part, placing and drawing the pictures, is skipped.
+ *
+ * A minimized game draws one picture a second, with or without the limit, and at once when it comes back. Not none: the
+ * game lets go of removed pictures only while it draws.
  */
 import { cheatConfig } from "./state.js";
 import { gameContext } from "./globals.js";
@@ -13,7 +16,10 @@ const FRAME_MS = 1000 / 60;
 // A refresh this close to its time counts as on time, so a 60 Hz screen never misses one, and the rhythm stays even.
 const NEAR_MS = 2;
 
+const RESTING_MS = 1000;
+
 let due = 0;
+let drawn = -Infinity; // when the last picture was drawn
 
 /** Whether the refresh at `now` draws. On a screen faster than 60 Hz it's every second one or so, 60 a second in all. */
 function draws(now) {
@@ -22,6 +28,10 @@ function draws(now) {
     due = late <= NEAR_MS || late >= FRAME_MS ? now + FRAME_MS : due + FRAME_MS;
     return true;
 }
+
+// Windows leaves a minimized window only the height of its title bar. The page's own size doesn't change, and it isn't
+// told in any other way, because the game asks the browser to keep going in the background.
+const minimized = () => window.outerHeight > 0 && window.outerHeight < 60;
 
 let skipping = false;
 let kept = null; // the stage and its renderer, set aside for a refresh that doesn't draw
@@ -36,7 +46,9 @@ defineHook(
     },
     // `time` is the browser's own time of the refresh, the same distance apart each time however late the game gets it.
     (callOriginal, time = performance.now()) => {
-        skipping = cheatConfig.fpsLimit && !draws(time);
+        const resting = cheatConfig.restMinimized && minimized();
+        skipping = resting ? time - drawn < RESTING_MS : cheatConfig.fpsLimit && !draws(time);
+        if (!skipping) drawn = time;
         try {
             return callOriginal();
         } finally {
