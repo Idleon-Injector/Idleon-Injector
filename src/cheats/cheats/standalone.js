@@ -10,7 +10,7 @@
 
 import { defineCheat } from "../core/registration.js";
 import { cheatState, cheatConfig } from "../core/state.js";
-import { firebase, itemDefs, monsterDefs, events, gga, cList } from "../core/globals.js";
+import { firebase, itemDefs, monsterDefs, events, gga } from "../core/globals.js";
 import { deepCopy } from "../utils/deepCopy.js";
 import { dropAmount, dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
