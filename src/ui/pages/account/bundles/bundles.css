@@ -1,129 +1,162 @@
-/* Items an Unbuy couldn't move, waiting in the pack's chest slots: a quiet line under its name. */
-.bundle-row__waiting {
+/*
+ * The packs as the game's own pictures (PressPage.js): the gem shop's banners at half the game's size (most are 711x130),
+ * the starter packs' cards up to the game's own (268x446). Under each its name, and at that line's end what is with it.
+ */
+.viewport .bundle-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 304px), 1fr));
+    gap: 8px 6px;
+}
+.viewport .bundle-grid.is-cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 288px));
+}
+.viewport .bundle-grid .press-tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-content: start;
+    align-items: baseline;
+    padding: 8px 8px 9px;
+    text-align: left;
+}
+.bundle-grid .press-tile__art {
+    grid-column: 1 / -1;
+}
+/* The picture's room is there before it comes (Chromium 87 has no aspect-ratio). */
+.bundle-grid .press-tile__art,
+.bundle-pack .press-head__art {
+    position: relative;
+    max-width: 356px;
+}
+.bundle-grid .press-tile__art::before,
+.bundle-pack .press-head__art::before {
     display: block;
-    font-size: 0.8125rem;
+    padding-top: 18.284%; /* 130 / 711 */
+    content: "";
+}
+.bundle-grid.is-cards .press-tile__art::before,
+.bundle-pack.is-card .press-head__art::before {
+    padding-top: 166.418%; /* 446 / 268 */
+}
+.viewport .bundle-grid .press-tile img,
+.viewport .bundle-pack .press-head__art img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: left;
+}
+.bundle-grid.is-cards .press-tile__art {
+    max-width: 268px;
+}
+.viewport .bundle-grid.is-cards .press-tile img,
+.viewport .bundle-pack.is-card .press-head__art img {
+    border-radius: 6px;
+}
+.viewport .bundle-grid .press-tile__name {
+    max-width: none;
+    margin: 7px 2px 0;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+}
+
+/* One height for every pack and for all of them, so the cheats under it stay where they are. */
+.press-page:not([data-press-sheet]) .bundle-pack,
+.press-page:not([data-press-sheet]) .bundle-all {
+    box-sizing: border-box;
+    min-height: 446px;
+}
+/* The pressed pack: its picture across the side, clear of the cross, then its name. */
+.bundle-pack {
+    padding-top: 6px;
+}
+.bundle-pack .press-head {
+    display: block;
+}
+.bundle-pack .press-head__art {
+    width: calc(100% - 40px);
+    max-width: 480px;
+    margin: 0 0 18px;
+}
+.bundle-pack.is-card .press-head__art {
+    width: 150px;
+}
+/* What it gives: each item's picture with its name and how many. */
+.bundle-item {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: center;
+    min-height: 48px;
+    margin-top: 10px;
+}
+.bundle-item .game-picture {
+    margin: 0;
+}
+.bundle-item__name {
+    font-size: 0.9375rem;
+    font-weight: 550;
+    line-height: 1.25rem;
+    color: var(--c-text-main);
+}
+.bundle-item__amount {
+    font-size: 0.875rem;
+    line-height: 1.2rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-muted);
+}
+.bundle-items {
+    margin-top: 6px;
+}
+.bundle-items.is-many {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 10px;
+}
+.is-many .bundle-item {
+    column-gap: 10px;
+}
+.bundle-about {
+    margin: 14px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
     color: var(--c-text-muted);
 }
 
-/* It takes its own line under the name and switch. */
-.bundle-card .bundle-row__waiting {
-    flex-basis: 100%;
-    order: 1;
+/* All packs: no picture beside the name, so it starts at the side's edge. */
+.viewport .bundle-all {
+    grid-template-rows: none;
+    align-content: start;
+    grid-template-columns: 0 minmax(0, 1fr);
+    column-gap: 0;
+    padding-top: 6px;
 }
-
-/* Why a Buy all left a bundle without it, under its name. Empty, it takes no room. */
-.bundle-row__said.said--empty {
-    position: absolute;
+.viewport .bundle-all .tabbed-list__tools-row:not(.tabbed-list__answer) {
+    grid-template-rows: none;
 }
-
-/*
- * A pack's picture, the gem shop's banner from the running game, at half the game's size (bundles.js sets the width
- * once it's in; most are 711 px wide). Too wide for the row, it shrinks whole.
- */
-.bundle-picture {
-    display: block;
-    width: var(--bundle-picture-w, 355.5px);
-    max-width: 100%;
-    height: auto;
+.bundle-all .bundle-about {
+    grid-row: 6;
+    grid-column: 1 / -1;
 }
-
-/*
- * The packs side by side, each a card with its name and switch right under its picture: the starter packs as the
- * offers menu shows them, up to the game's own size (268 px), one centred column on a phone; the gem shop's packs with
- * their banners.
- */
-.viewport .bundle-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-    gap: 12px;
-    padding: 6px calc(var(--row-pad) - 10px) 4px; /* the pictures on the text line, the hover ground past it */
-}
-
-.viewport .tabbed-list__body .bundle-cards > .account-row.bundle-card {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    align-content: flex-start;
-    justify-self: center;
-    width: 100%;
-    max-width: 18rem; /* the card at the game's own size, with the hover ground round it */
-    gap: 10px 8px;
-    min-height: 0;
-    margin: 0;
-    padding: 10px 10px 8px;
-    border: 0;
-    border-radius: var(--radius-group);
-}
-
-.viewport .bundle-cards--banners {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: 6px 12px;
-}
-.viewport .tabbed-list__body .bundle-cards--banners > .account-row.bundle-card {
-    justify-self: start;
-    max-width: calc(355.5px + 20px); /* a banner's width, with the hover ground round it */
-    gap: 6px 8px;
-}
-
-/*
- * The card's own pieces take the tile's places: the picture across the top, the name and the switch under it. Why a
- * flip failed widens the switch's side, which then drops to its own line rather than squeezing the name.
- */
-.bundle-card .account-row__info,
-.bundle-card .account-row__name-group {
-    display: contents;
-}
-
-.bundle-card .bundle-picture {
-    flex-basis: 100%;
-    width: 100%;
-    max-width: 268px;
-    margin-inline: auto;
-    border-radius: 6px;
-}
-
-.bundle-cards--banners .bundle-picture {
-    flex-basis: auto;
-    width: var(--bundle-picture-w, 355.5px);
-    max-width: 100%;
-    margin-inline: 0;
-    border-radius: 0;
-}
-
-.viewport .bundle-card .account-row__name {
-    flex: 1 1 0;
-    padding-left: 2px;
-    font-size: 0.9375rem;
-    font-weight: 550;
-    color: var(--c-text-main);
-}
-
-.viewport .bundle-card .account-row__controls {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin-left: auto;
-}
-
-.viewport .bundle-card .state-switch {
-    flex: 0 1 auto;
-    min-width: 0;
-}
-
-.bundle-card .bundle-row__said {
-    flex-basis: 100%;
-}
-
-/* On a card the switch needn't line up with others, so its word keeps no room while empty. */
-.viewport .bundle-card .account-row__controls .state-switch__words {
-    min-width: 0;
-}
-.bundle-card .state-switch.is-on:not(.is-failed) .state-switch__words {
-    display: none;
-}
-
-.viewport .bundle-card .state-switch.is-failed .state-switch__words {
-    flex: 0 1 auto;
-    max-width: none;
-    white-space: normal;
-    line-height: 1.3;
+/* A small window: a card stands beside its words, so the switch is in sight. */
+@media (max-width: 1100px) {
+    .bundle-pack.is-card {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        grid-template-columns: 112px minmax(0, 1fr);
+        column-gap: 28px;
+    }
+    .bundle-pack.is-card .press-head {
+        display: contents;
+    }
+    .bundle-pack.is-card .press-head__art {
+        grid-row: 1 / 3;
+        align-self: start;
+        width: 112px;
+        margin: 0;
+    }
+    .bundle-pack.is-card .press-head__words {
+        margin-bottom: 16px;
+    }
 }
