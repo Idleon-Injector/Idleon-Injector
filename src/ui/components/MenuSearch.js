@@ -177,12 +177,12 @@ export const MenuSearch = () => {
 
     /* ---- What can be found ---- */
     // Walking the ~9,500 cheats waits until the menu has painted, or for the search's first use if that comes sooner.
-    const settled = van.state(false);
+    // One state for both, so the second of them doesn't walk the list again.
+    const wanted = van.state(false);
     const used = van.state(false);
-    const wanted = () => settled.val || used.val;
     // ponytail: the Cheats page's own list (loaded at start), so a cheat the game adds is found without a list here.
     const cheatEntries = van.derive(() =>
-        wanted() ? cheatSearchEntries(store.data.cheats, configDescriptions, menuTree.val) : []
+        wanted.val ? cheatSearchEntries(store.data.cheats, configDescriptions, menuTree.val) : []
     );
     // Account Options' slots by the names the page shows (the slot list it reads too), never by reading the game.
     const optionEntries = van.derive(() => optionSearchEntries(store.data.accountSchema));
@@ -196,7 +196,7 @@ export const MenuSearch = () => {
     });
     van.derive(() => {
         if (!menuTree.val || !store.data.cheats.length) return;
-        idle(() => (settled.val = true));
+        idle(() => (wanted.val = true));
         setTimeout(readLines, LINES_WAIT_MS);
     });
     const pages = van.derive(
@@ -209,7 +209,7 @@ export const MenuSearch = () => {
     );
     // Every cheat's row, the one its page or the Cheats area has.
     const cheatRows = van.derive(() => {
-        if (!wanted()) return new Map();
+        if (!wanted.val) return new Map();
         const rows = [
             ...Object.values(PAGE_CHEATS),
             ...cheatGroups(store.data.cheats).map(([, group]) => group),
@@ -260,6 +260,7 @@ export const MenuSearch = () => {
         if (open.rawVal) return;
         place();
         open.val = true;
+        wanted.val = true;
         used.val = true;
         void readLines();
         loadOptionNames();

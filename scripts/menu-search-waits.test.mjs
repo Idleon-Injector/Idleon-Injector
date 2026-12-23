@@ -71,4 +71,8 @@ test("a search used before that moment doesn't wait for it", async () => {
     await turns();
     assert.ok(waiting.length > 0, "no idle moment came yet");
     assert.equal(often(search), 1);
+    assert.ok(reads > 0, "the first use walked the list");
+    reads = 0;
+    await idleNow();
+    assert.equal(reads, 0, "so the idle moment doesn't walk it again");
 });
