@@ -9,6 +9,8 @@ exports.cheatConfig = {
     freezeGuard: true, // Keeps the game going when one of its timers fails, instead of freezing for good
     ingameUI: true, // Enables the in-game UI overlay
     fpsLimit: false, // Draws the game 60 times a second at most. Game speed stays the same
+    fastActors: true, // Makes monsters and items faster and with less memory
+    sharedTints: true, // Recolors monsters of the same color only once
     steamachieve: true, // Allows unlocking Steam achievements
     fewerDrops: true, // Draws only some of the items on a crowded floor. All of them stay there
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does

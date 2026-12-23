@@ -201,6 +201,21 @@ Trade-off: the domain module still uses the existing account helpers and game AP
 
 Source: [Royal Guard domain](../src/ui/components/views/account/royalGuardDomain.js).
 
+## Make an actor's parts when they are asked for
+
+Decision: an actor's pictures and hit boxes are made by the game's own code, but only when the game reads them, and
+monsters of one color share a recolored frame. Both sit in the cheats' core: they change nothing a player sees and need
+nothing from a cheat.
+
+Why: the game makes 253 of each for every monster and recolors every frame of every monster again. That is a freeze on
+each map change and most of the memory an actor takes.
+
+Alternative: keep removed actors and use them again, which also has to reset everything the game left on them.
+
+Trade-off: both rely on how the game's engine reads those parts. They check that first and step aside when it changed.
+
+Source: [actor parts](../src/cheats/core/actorParts.js) and [shared tints](../src/cheats/core/sharedTints.js).
+
 ## Limit the drawing, not the game's rounds
 
 Decision: the 60 fps limit runs every round of the game's loop and leaves out only the last part, placing and drawing
