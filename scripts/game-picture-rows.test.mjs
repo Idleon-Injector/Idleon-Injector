@@ -50,11 +50,11 @@ const real = {
     image: globalThis.Image,
     fetch: globalThis.fetch,
 };
-const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => {
+const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = null }) => {
     const asked = [];
     const strips = new Map();
     game.page.getGamePictures = (kind, names) => {
-        if (kind === "page" || kind === "town") return null; // the pages' own pictures, beside their titles
+        if (kind === "page" || (kind === "town" && !names.some((name) => town.includes(name)))) return null; // the pages' own pictures, beside their titles
         asked.push([kind, ...names]);
         if (!pictures) return null;
         const png = `data:image/png;base64,${Buffer.from(`${kind}:${names.join(",")}`).toString("base64")}`;
@@ -1049,3 +1049,14 @@ for (const [file, kind, page] of [
         assert.ok(names.length <= 40, "only what the first screen shows");
         assert.equal(new Set(names).size, names.length, "each asked once");
     });
+
+test("task board: each world's keeper at the game's own size, its portal where the game has none for it", async () => {
+    art.clear();
+    askGame({ town: ["Desert_Davey"], missing: ["Grasslands_Gary", "Lava_Larry"] });
+    const root = (await importRepo("src/ui/pages/account/task-board/tasks.js")).default.component();
+    const keepers = () => byClass(root, "task-board-keeper");
+    const drawn = (node) => elements(node).filter(({ nodeName }) => nodeName === "img");
+    await until(() => drawn(keepers()[1]).length === 1, "the keepers");
+    assert.equal(drawn(keepers()[1])[0].attributes.width, 10);
+    assert.equal(byClass(keepers()[4], "page-picture").length, 1, "Lava Larry's world keeps its portal");
+});

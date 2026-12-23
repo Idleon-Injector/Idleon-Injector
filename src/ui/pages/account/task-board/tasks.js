@@ -45,6 +45,7 @@ import {
     PressHead,
     PressSide,
     PressTile,
+    pictureAt,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import { TabbedList, ToolsTray, toolsPerTab } from "../../../components/views/account/tabShared.js";
@@ -56,6 +57,11 @@ const WORLDS = MENU_WORLDS.filter((world) => typeof world.id === "number").map((
     label: world.label,
     note: world.name,
 }));
+/** Who keeps each world's task board, in its town and beside the game's own board: the board and all in one picture. */
+const KEEPERS = "Grasslands_Gary Desert_Davey Iceland_Irwin Nebula_Neddy Lava_Larry Spirit_Sungmin Wavey_Wayne".split(
+    " "
+);
+
 const TABS = [
     { id: "tasks", label: "Tasks" },
     { id: "achievements", label: "Achievements" },
@@ -249,6 +255,8 @@ const buildMeritShopEntries = (worldIndex, rawPurchases, rawDefinitions) => {
             return {
                 says,
                 more: more.join(" "),
+                // Both sentences, for the menu's search.
+                all: cleanNameEffect(text, `Merit ${localIndex + 1}`),
                 name: bonusText(says) || cleanNameEffect(says, `Merit ${localIndex + 1}`),
                 perPurchase: Number(definition[11]) || 0,
                 // What each purchase brings in turn (the recipe for Amarok Shoes, then Pants).
@@ -310,7 +318,7 @@ const MeritShopRow = ({ entry, valueState, picture }) => {
         maxAction: true,
     });
     // Found by the words without its number too, as the menu's search says it.
-    row.setAttribute("data-search", entry.name);
+    row.setAttribute("data-search", entry.all);
     return row;
 };
 
@@ -384,18 +392,19 @@ const TaskBoardTab = () => {
         });
 
     // A pressed one: what it asks for and gives. One not done has its number, which completes it at the end (the game
-    // keeps -1 for it then), or "Mark as done" where once is enough. A done one has only the way back; the game gives
+    // keeps -1 for it then), or "Mark as done" where once is enough or the number is there already. A done one has only the way back; the game gives
     // nothing twice for it: its items hang on the Steam achievement's own list, the rest are things it switched on.
     const achievementDetail = (item) => {
         const { entry } = item;
         const value = stateOf(item);
         const once = entry.needed === 1;
-        const numberless = () => once || isDone(item);
+        const numberless = () => once || isDone(item) || value.val >= entry.needed;
         let mark = null;
         const row = ClampedLevelRow({
             valueState: {
                 get val() {
-                    return isDone(item) ? entry.needed : value.val;
+                    // The number needed means done: one that has it and isn't, hidden then, still saves.
+                    return isDone(item) ? entry.needed : Math.min(value.val, entry.needed - 1);
                 },
                 set val(next) {
                     value.val = next >= entry.needed ? COMPLETE : next;
@@ -503,6 +512,7 @@ const TaskBoardTab = () => {
     // Refresh takes back why a save failed. A refused Undo reads the page again too, and its reason stays.
     const load = ({ fresh = false } = {}) =>
         run(async () => {
+            void loadArt("town", KEEPERS);
             const [
                 progress,
                 completions,
@@ -631,12 +641,23 @@ const TaskBoardTab = () => {
         )
     );
 
-    // The world: its portal, always there under the title (PictureRow).
+    // The world: who keeps its board, always there under the title (PictureRow). As big as the game draws them, so all
+    // have one scale; where the game doesn't hand one over, the world's portal.
+    const keepers = WORLDS.map(({ label }, i) => {
+        const key = `town:${KEEPERS[i]}`;
+        const picture = van.derive(() => (void artReady.val, art.get(key)));
+        return span({ class: "task-board-keeper" }, () => {
+            const pic = picture.val;
+            if (pic === null) return PagePicture(label, ROW_PICTURE.size);
+            if (!pic) return span();
+            const { width, height } = pic;
+            return img({ alt: "", width, height, src: pictureAt(key, width, height) });
+        });
+    });
     const worldPicker = PictureRow({
         name: "World",
         className: "task-board-worlds",
-        options: () =>
-            WORLDS.map(({ id, label, note }) => ({ id, label, note, art: PagePicture(label, ROW_PICTURE.size) })),
+        options: () => WORLDS.map(({ id, label, note }, i) => ({ id, label, note, art: keepers[i] })),
         picked: () => world.val,
         // The world's rows at once, then the game read again: a value saved since the last read shows what landed.
         onPick: (id) => {
@@ -734,7 +755,7 @@ const lines = async () => {
     return WORLDS.flatMap(({ id }, w) => [
         ...lines("tasks", id, buildTaskEntries(w, [], [], toIndexedArray(tasks ?? [])[w])),
         ...lines("achievements", id, buildAchievementEntries(w, [], achievements, ordering)),
-        ...lines("merit-shop", id, buildMeritShopEntries(w, [], merits)),
+        ...buildMeritShopEntries(w, [], merits).map(({ all }) => [all, "", "merit-shop", id]),
     ]);
 };
 
