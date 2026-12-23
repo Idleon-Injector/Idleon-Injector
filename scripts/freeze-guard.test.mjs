@@ -15,6 +15,17 @@ const engine = Object.create(
         },
     })
 );
+// The game's cloud save: it sets three lists aside, empties them, and puts them back at its end. `failAt` breaks it off.
+let failAt = null;
+const v = (context["scripts.ActorEvents_266"] = {
+    _customBlock_CloudSAVE() {
+        if (failAt === "start") throw new Error("the cloud save broke off");
+        const kept = gga.OptionsList[11];
+        gga.OptionsList[11] = 0;
+        if (failAt === "middle") throw new Error("the cloud save broke off");
+        gga.OptionsList[11] = kept;
+    },
+});
 let running;
 const frame = () => {
     running = false;
@@ -61,6 +72,9 @@ beforeEach((t) => {
     state.cheatConfig.freezeGuard = true;
     gga.PixelHelperActor = [{ actor: "menu" }, 0, 0];
     gga.FamilyValuesMap = { h: { SwapPlayerStatus: "Login" } };
+    gga.OptionsList = Array(20).fill(0);
+    gga.OptionsList[11] = [710, 10];
+    failAt = null;
 });
 
 test("a failing timer doesn't stop the game, and the others and its own next turns go on", () => {
@@ -90,9 +104,10 @@ test("a timer that runs once is done after its error", () => {
     assert.deepEqual([running, engine.tasks.length, told.length], [true, 0, 1]);
 });
 
-test("a timer that always fails is told every 5 s, not at each turn", (t) => {
+test("a timer that fails often is told every 5 s, not at each turn", (t) => {
+    let turn = 0;
     every(10, () => {
-        throw new Error("always");
+        if (++turn % 2) throw new Error("often");
     });
     frames(100);
     assert.equal(told.length, 1);
@@ -100,6 +115,77 @@ test("a timer that always fails is told every 5 s, not at each turn", (t) => {
     frames(100);
     assert.equal(told.length, 2);
     assert.equal(running, true);
+});
+
+test("two failures with the same text from different places are both told", () => {
+    const text = "Cannot read property 'h' of undefined";
+    every(10, () => {
+        throw new TypeError(text);
+    });
+    every(20, () => {
+        throw new TypeError(text);
+    });
+    frames(10);
+    assert.equal(told.length, 2);
+    assert.notEqual(told[0].stack, told[1].stack);
+});
+
+for (const [interval, turns] of [
+    [10, 500],
+    [250, 20],
+    [1000, 5],
+    [30000, 3],
+]) {
+    test(`a timer of ${interval} ms that fails ${turns} times in a row stops the game: it would never do its work again`, () => {
+        let failed = 0;
+        every(interval, () => {
+            failed++;
+            throw new Error("for good");
+        });
+        assert.equal(frames((interval / 10) * (turns - 1)), undefined);
+        assert.deepEqual([running, failed], [true, turns - 1]);
+        assert.equal(frames(interval / 10)?.message, "for good");
+        assert.deepEqual([running, failed], [false, turns]);
+    });
+}
+
+test("a timer without an interval runs at each step, and counts as one of 10 ms", () => {
+    every(0, () => {
+        throw new Error("for good");
+    });
+    assert.equal(frames(499), undefined);
+    assert.equal(frames(1)?.message, "for good");
+});
+
+test("a turn that works starts the count again, and each timer has its own", () => {
+    let turn = 0;
+    every(1000, () => {
+        if (++turn % 5) throw new Error("four of five"); // four in a row, never five
+    });
+    every(1000, () => {
+        if (turn % 5 === 1) throw new Error("one of five");
+    });
+    assert.equal(frames(100 * 60), undefined);
+    assert.deepEqual([running, turn], [true, 60]);
+});
+
+for (const where of ["start", "middle"]) {
+    test(`an error in the cloud save (${where}) stops the game at once: no later one would get through`, () => {
+        failAt = where;
+        every(1000, () => v._customBlock_CloudSAVE());
+        assert.equal(frames(200)?.message, "the cloud save broke off");
+        assert.equal(running, false);
+    });
+}
+
+test("after a cloud save that worked, the guard is there as before", () => {
+    let turn = 0;
+    every(1000, () => {
+        v._customBlock_CloudSAVE();
+        if (++turn === 2) throw new Error("after the save");
+    });
+    assert.equal(frames(400), undefined);
+    assert.deepEqual([running, turn, gga.OptionsList[11]], [true, 4, [710, 10]]);
 });
 
 test("the timer gets what the game gives it", () => {
