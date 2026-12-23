@@ -357,17 +357,23 @@ const WardrobePage = () => {
     // --- The goals ---
 
     const byOrder = (a, z) => (ORDER.indexOf(a.id) + 1 || Infinity) - (ORDER.indexOf(z.id) + 1 || Infinity) || 0;
+    /** A saved set the game can't wear any more (edited by hand, say): it stays on the page, so it can be deleted. */
+    const isDamaged = (set) => ![set.classes, set.equipment, set.tools].every(Array.isArray);
     /** The status's loadouts and the player's own for this class, each with its picture. */
     const goalsOf = (now) => {
+        // An entry without its id or name can't be shown or picked: it stays in the config as it is.
         const own = saved.val.filter(
-            (loadout) =>
-                loadout.classes?.includes(now.baseClass) &&
-                (loadout.characterClass === undefined || loadout.characterClass === now.characterClass)
+            (set) =>
+                typeof set?.id === "string" &&
+                typeof set.name === "string" &&
+                (!Array.isArray(set.classes) || set.classes.includes(now.baseClass)) &&
+                (set.characterClass === undefined || set.characterClass === now.characterClass)
         );
         const faces = new Set();
-        const pictureOf = ({ equipment = [], tools = [] }) => {
-            const items = [...FACES.map((slot) => equipment[slot]), ...tools].filter(
-                (id) => id && !/^(Blank|Keep)$/.test(id)
+        const listOr = (value) => (Array.isArray(value) ? value : []);
+        const pictureOf = ({ equipment, tools }) => {
+            const items = [...FACES.map((slot) => listOr(equipment)[slot]), ...listOr(tools)].filter(
+                (id) => typeof id === "string" && id && !/^(Blank|Keep)$/.test(id)
             );
             const face = items.find((id) => !faces.has(id)) ?? items[0];
             faces.add(face);
@@ -389,6 +395,7 @@ const WardrobePage = () => {
     // A predefined loadout: how much it raises the stat it is for. An own one is for no one stat: how much it changes.
     const gainNote = (goal) => {
         const gain = gainOf(goal.id).val;
+        if (goal.saved && isDamaged(goal.saved)) return "Damaged";
         if (!gain) return " ";
         if (gain.worn) return span({ class: "wardrobe-worn" }, "Worn now");
         // The character's level or class is in the way of every part of it.
@@ -739,7 +746,7 @@ const WardrobePage = () => {
                 said.clear();
                 await persist((wardrobe) => ({
                     ...wardrobe,
-                    loadouts: wardrobe.loadouts.filter(({ id }) => id !== goal.id),
+                    loadouts: wardrobe.loadouts.filter((entry) => entry?.id !== goal.id),
                 }));
                 press.close();
                 await readStatus();
@@ -790,8 +797,8 @@ const WardrobePage = () => {
                 const full = `${MAX_SAVED} sets saved. Delete one first.`;
                 try {
                     await persist((wardrobe) => {
-                        const loadouts = wardrobe.loadouts.some(({ id }) => id === loadout.id)
-                            ? wardrobe.loadouts.map((entry) => (entry.id === loadout.id ? loadout : entry))
+                        const loadouts = wardrobe.loadouts.some((entry) => entry?.id === loadout.id)
+                            ? wardrobe.loadouts.map((entry) => (entry?.id === loadout.id ? loadout : entry))
                             : [...wardrobe.loadouts, loadout];
                         if (loadouts.length > MAX_SAVED) throw Object.assign(new Error(full), { full: true });
                         return { ...wardrobe, loadouts };
