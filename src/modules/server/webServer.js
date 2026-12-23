@@ -97,7 +97,10 @@ async function serveStatic(req, res, staticDir) {
             // Read again before a no: the injector may have started again with the same files, and not read them yet.
             if (!isCurrent()) menuFiles = await readMenuFiles(staticDir);
             if (!isCurrent()) return false;
-            headers["Cache-Control"] = "private, max-age=31536000, immutable";
+            // A browser with its cache off (the game's, cheatInjection.js) keeps nothing, and says so: told it may, it
+            // still does the work for it, a tenth of a second for the whole menu.
+            if (req.headers["cache-control"] !== "no-cache")
+                headers["Cache-Control"] = "private, max-age=31536000, immutable";
         }
         for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
         if (TEXT_FILES.includes(ext)) sendText(req, res, content);

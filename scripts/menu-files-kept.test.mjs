@@ -55,6 +55,8 @@ test("the menu page names its files by version, and only those addresses are kep
         assert.equal(kept.status, 200, file);
         assert.equal(kept.headers["cache-control"], KEPT, file);
     }
+    const off = await get(`${at}components/App.js`, { "Cache-Control": "no-cache" });
+    assert.equal(off.headers["cache-control"], "no-store", "a browser with its cache off isn't told to keep it");
     assert.equal(await openMenu(), at, "the same files keep their addresses");
     const plain = await get("/components/App.js");
     assert.equal(plain.headers["cache-control"], "no-store");
