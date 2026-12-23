@@ -2,9 +2,10 @@
  * ActorEvents_44 hooks: item drops
  *
  * - Auto loot (instant item pickup and chest management)
+ * - Fewer items drawn on a crowded floor
  */
 
-import { behavior, events, gga, itemDefs } from "../core/globals.js";
+import { behavior, events, gameContext, gga, itemDefs } from "../core/globals.js";
 import { cheatConfig, cheatState } from "../core/state.js";
 import { lootableItemTypes } from "../constants.js";
 import { defineHook } from "../core/hooks.js";
@@ -16,6 +17,55 @@ defineHook({ id: "wide.autoloot", target: () => events(44).prototype, method: "i
     if (processAutoLoot(this)) return;
     return base;
 });
+
+// A normal floor stays below this. Each item drawn costs about 15 µs a frame, so 250 of them take a fifth of the frames.
+const DRAWN_ITEMS = 60;
+const onFloor = new Set(); // the items lying there, oldest first
+let hidden = new Set();
+
+/**
+ * Draw only DRAWN_ITEMS of a crowded floor's items, before each frame is painted. The rest are only invisible: they lie
+ * there, get picked up under the mouse and count in every search, and show as others go. Each pile (one kind on one
+ * platform) keeps at least one in sight and all piles share the room, so a rare drop isn't lost among the common ones.
+ * The oldest stay, so nothing flickers as new ones fall.
+ */
+defineHook(
+    { id: "fewerDrops", target: () => gameContext["com.stencyl.Engine"].prototype, method: "draw" },
+    function (base) {
+        // The game's list decides: a map change empties it without marking the old map's items as gone.
+        const items = behavior.getActorsOfType(behavior.getActorType(44));
+        const lying = new Set(items.filter((item) => item && !item.dead && !item.recycled));
+        for (const item of onFloor) if (!lying.has(item)) onFloor.delete(item);
+        for (const item of lying) onFloor.add(item);
+        const nowHidden = new Set();
+        if (cheatConfig.fewerDrops && onFloor.size > DRAWN_ITEMS) {
+            const piles = new Map();
+            for (const item of onFloor) {
+                const drop = item.behaviors.getBehavior("ActorEvents_44");
+                // Dungeon items are part of the room, and one being picked up flies to the player: always drawn.
+                if (!drop || drop._DungItemStatus !== 0 || drop._CollectedStatus > 0) continue;
+                const name = `${drop._ItemNODE} ${drop._DropType}`;
+                const pile = piles.get(name);
+                if (pile) pile.push(item);
+                else piles.set(name, [item]);
+            }
+            let room = DRAWN_ITEMS;
+            const most = Math.max(0, ...[...piles.values()].map((pile) => pile.length));
+            for (let turn = 0; turn < most; turn++) {
+                for (const pile of piles.values()) {
+                    if (turn >= pile.length) continue;
+                    if (turn === 0 || room > 0) room--;
+                    else nowHidden.add(pile[turn]);
+                }
+            }
+        }
+        // The game reuses a picked-up item's actor for the next drop, and never makes it visible itself.
+        for (const item of hidden) if (!nowHidden.has(item)) item.set_visible(true);
+        for (const item of nowHidden) if (!hidden.has(item)) item.set_visible(false);
+        hidden = nowHidden;
+        return base;
+    }
+);
 
 /**
  * Processes auto-loot logic for an item drop.

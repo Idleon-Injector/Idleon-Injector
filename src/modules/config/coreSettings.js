@@ -14,6 +14,10 @@ module.exports = {
         },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
+        fewerDrops: {
+            default: true,
+            description: "Draws only some of the items on a crowded floor. All of them stay there",
+        },
         chng_enabled: {
             default: false,
             description: "Makes the risky chng command available. Leave it off unless you know what chng does",
