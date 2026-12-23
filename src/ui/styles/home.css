@@ -232,6 +232,10 @@
 .home-list .my-cheat > .account-row__info > .row-opener {
     width: 100%;
 }
+/* The command's line is as wide as the column, or it would fade out where nothing stands. */
+.home-list .my-cheat > .account-row__info .system-cheats__titles {
+    flex: 1;
+}
 .home-list .my-cheat > .account-row__info .account-row__titles,
 .home-list .my-cheat > .account-row__info .account-row__bonus {
     font-size: var(--size-body);
