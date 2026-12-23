@@ -111,8 +111,10 @@ async function serveStatic(req, res, staticDir) {
         if (TEXT_FILES.includes(ext)) sendText(req, res, content);
         else res.end(content);
         return true;
-    } catch {
-        return false;
+    } catch (error) {
+        // Only a file that isn't there is a 404: an open menu takes that as an update (ws.js) and loads again.
+        if (["ENOENT", "ENOTDIR"].includes(error.code)) return false;
+        throw error;
     }
 }
 

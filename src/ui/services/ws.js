@@ -5,6 +5,8 @@
  * Handles connection lifecycle, auto-reconnect, and message dispatching.
  */
 
+import { running } from "./api.js";
+
 /** @type {WebSocket|null} */
 let ws = null;
 
@@ -60,9 +62,14 @@ function handleMessage(event) {
  */
 async function reloadIfUpdated() {
     const own = await fetch(import.meta.url, { method: "HEAD", cache: "no-store" }).catch(() => null);
-    if (own?.status === 404) window.location.reload();
     // No clear answer: ask again. Without a connection, the next one asks.
-    else if (!own?.ok && isConnected) setTimeout(reloadIfUpdated, RECONNECT_INTERVAL);
+    if (own?.status !== 404) return !own?.ok && isConnected && setTimeout(reloadIfUpdated, RECONNECT_INTERVAL);
+    // Not under somebody's typing or a save, but after a minute at the latest.
+    const latest = Date.now() + 60000;
+    const isBusy = () => running.requests || document.activeElement?.matches("input, textarea, select");
+    while (isBusy() && Date.now() < latest) await new Promise((resolve) => setTimeout(resolve, 1000));
+    // Gone again meanwhile: a reload would find nothing, and the next connection asks.
+    if (isConnected) window.location.reload();
 }
 
 /**

@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { importRepo } from "./known-bugs/index.mjs";
 import { gunzipSync } from "node:zlib";
 
 const require = createRequire(import.meta.url);
@@ -142,7 +143,7 @@ async function openWs(t) {
     const names = ["window", "document", "WebSocket", "fetch"];
     const was = Object.fromEntries(names.map((name) => [name, globalThis[name]]));
     t.after(() => Object.assign(globalThis, was));
-    t.mock.timers.enable({ apis: ["setTimeout"] });
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
     Object.assign(globalThis, {
         window: { location: { protocol: "http:", host: "localhost", reload: () => menu.reloads++ } },
         document: page,
@@ -184,6 +185,67 @@ test("a menu that stayed open loads again when the injector comes back with othe
     menu.answer = 404;
     await menu.comesBack();
     assert.equal(menu.reloads, 1);
+});
+
+test("a file another program holds for a moment is no update: the menu isn't told its version is gone", async (t) => {
+    const at = await openMenu();
+    const { readFile } = fs;
+    let code = "EBUSY";
+    t.mock.method(fs, "readFile", async (file, ...rest) => {
+        if (file === join(ui, "services", "ws.js")) throw Object.assign(new Error(code), { code });
+        return readFile(file, ...rest);
+    });
+    assert.equal((await get(`${at}services/ws.js`)).status, 500);
+    assert.equal(await openMenu(), at);
+    code = "ENOENT";
+    assert.equal((await get(`${at}services/ws.js`)).status, 404);
+});
+
+test("a menu doesn't load again under somebody's typing or a save, but after a minute at the latest", async (t) => {
+    const { running } = await importRepo("src/ui/services/api.js");
+    t.after(() => (running.requests = 0));
+    const field = { matches: () => true };
+    const menu = await openWs(t);
+    menu.answer = 404;
+    const seconds = async (count) => {
+        for (let i = 0; i < count; i++) await menu.waits(1000);
+    };
+    menu.page.activeElement = field;
+    await menu.opens();
+    await seconds(20);
+    assert.equal(menu.reloads, 0, "typing");
+    menu.page.activeElement = { matches: () => false };
+    running.requests = 1;
+    await seconds(20);
+    assert.equal(menu.reloads, 0, "then saving");
+    running.requests = 0;
+    await seconds(1);
+    assert.equal(menu.reloads, 1, "then neither");
+    menu.page.activeElement = field;
+    await menu.comesBack();
+    await seconds(59);
+    assert.equal(menu.reloads, 1);
+    await seconds(1);
+    assert.equal(menu.reloads, 2, "a minute");
+    await menu.comesBack();
+    menu.closes();
+    await seconds(9);
+    menu.page.activeElement = null;
+    await seconds(1);
+    assert.equal(menu.reloads, 2, "the injector is gone again: no reload onto nothing");
+});
+
+test("the menu counts a request until its answer or its failure", async (t) => {
+    const { checkHeartbeat, fetchCheatStates, running } = await importRepo("src/ui/services/api.js");
+    t.mock.method(console, "error", () => {});
+    const answers = [];
+    t.mock.method(globalThis, "fetch", () => new Promise((resolve, reject) => answers.push({ resolve, reject })));
+    const both = Promise.allSettled([checkHeartbeat(), fetchCheatStates()]);
+    assert.equal(running.requests, 2);
+    answers[0].resolve(new Response("{}", { headers: { "content-type": "application/json" } }));
+    answers[1].reject(new TypeError("Failed to fetch"));
+    await both;
+    assert.equal(running.requests, 0);
 });
 
 test("a menu whose injector was updated before its first connection loads again", async (t) => {
