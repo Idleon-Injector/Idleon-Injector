@@ -227,6 +227,9 @@ Alternative: the game's own frame time (`framePeriod`), which skips whole rounds
 
 Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
 
+A minimized game draws once a second in the same way, not never: the game lets go of removed pictures only while it
+draws. A window that is only covered isn't told so on Steam, so it draws as usual.
+
 Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
 
 ## Hand the game its quests in order, not a finished list

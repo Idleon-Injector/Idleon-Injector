@@ -8,6 +8,7 @@ export const configDescriptions = {
     "cheatConfig.smallSave":
         "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
     "cheatConfig.fpsLimit": "Draws the game 60 times a second at most. Game speed stays the same",
+    "cheatConfig.restMinimized": "Draws one picture a second while the game is minimized",
     "cheatConfig.fastActors": "Makes monsters and items faster and with less memory",
     "cheatConfig.sharedTints": "Recolors monsters of the same color only once",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
