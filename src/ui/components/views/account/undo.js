@@ -11,12 +11,11 @@ import {
     readGgaMany,
 } from "../../../services/api.js";
 import {
-    LIVE_TO_SAVED,
     SAVED_TO_LIVE,
     changesVersion,
     parseSavedPath,
     reloadPlace,
-    rootKey,
+    savedPlaceOf,
 } from "../../../services/changeLog.js";
 import { MOVED_PAGES } from "../../../menu/menuModel.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
@@ -40,9 +39,10 @@ const targetPath = async (entry, active) => {
     if (entry.character === null) return entry.path;
     if (!ADDRESSABLE.test(entry.character)) throw new Error(`can't address ${entry.character}`);
     if (entry.live) {
-        if (active === entry.character) return entry.path;
-        const key = rootKey(entry.path);
-        return `PlayerDATABASE.h[${entry.character}].h.${LIVE_TO_SAVED[key] ?? key}${entry.path.slice(key.length)}`;
+        const place = savedPlaceOf(entry.path);
+        return active === entry.character || place === null
+            ? entry.path
+            : `PlayerDATABASE.h[${entry.character}].h.${place}`;
     }
     const saved = parseSavedPath(entry.path);
     if (active !== saved.name) return entry.path;

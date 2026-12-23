@@ -13,13 +13,19 @@ import { AREAS, pageTitle } from "../menu/menuModel.js";
 import { menuTree } from "../menu/pageRegistry.js";
 import { logChanges, readGgaMany } from "./api.js";
 
-/** The active character's live copy of a PlayerDATABASE field, where the game names them differently. */
-export const LIVE_TO_SAVED = { PrayersActive: "Prayers", PlacedTraps: "PldTraps" };
+/**
+ * Where the character in play has a PlayerDATABASE field live, when that isn't the top-level key of the same name. From
+ * the game's own code that saves and loads a character. The rest of such a key is the account's: the card levels
+ * (Cards[0]), the family obols (ObolEquippedOrder[1]).
+ */
 export const SAVED_TO_LIVE = {
-    ...Object.fromEntries(Object.entries(LIVE_TO_SAVED).map(([live, saved]) => [saved, live])),
-    // The game saves these fields of the character in play from part of a live key (its cloud save code).
     CardEquip: "Cards[2]",
     CSetEq: "Cards[3]",
+    ObolEquippedMap: "ObolEquippedMap[0]",
+    ObolEquippedOrder: "ObolEquippedOrder[0]",
+    PldTraps: "PlacedTraps",
+    PostOfficeInfo: "PostOfficeInfo[3]",
+    Prayers: "PrayersActive",
 };
 const SAVED_PATH = /^PlayerDATABASE\.h\[([^\]]+)\]\.h\.([^.[]+)(.*)$/;
 
@@ -28,14 +34,25 @@ export const parseSavedPath = (path) => {
     const match = SAVED_PATH.exec(path);
     return match ? { name: match[1], field: match[2], rest: match[3] } : null;
 };
-export const rootKey = (path) => /^[^.[]*/.exec(path)[0];
+const rootKey = (path) => /^[^.[]*/.exec(path)[0];
+const SPLIT_KEYS = new Set(Object.values(SAVED_TO_LIVE).map(rootKey));
+
+/** Where a live path is in a character's PlayerDATABASE entry, `Cards[2][5]` as `CardEquip[5]`; null: the account's. */
+export const savedPlaceOf = (path) => {
+    for (const [field, live] of Object.entries(SAVED_TO_LIVE))
+        if (path.startsWith(live) && /^([.[]|$)/.test(path.slice(live.length))) return field + path.slice(live.length);
+    return SPLIT_KEYS.has(rootKey(path)) ? null : path;
+};
 
 // Top-level save keys that are the active character's own data (true) or the account's (false), learned once
 // per key by asking whether the active character's PlayerDATABASE entry has the same field.
 const perCharacterKey = new Map();
-/** True when a top-level save key is the active character's live copy of a PlayerDATABASE field. */
-export const isLiveCharacterKey = async (key, active) => {
-    if (LIVE_TO_SAVED[key]) return true;
+/** True when a top-level path is the active character's live copy of a PlayerDATABASE field. */
+export const isLiveCharacterPath = async (path, active) => {
+    const place = savedPlaceOf(path);
+    if (place === null) return false;
+    const key = rootKey(place);
+    if (SAVED_TO_LIVE[key]) return true;
     if (!perCharacterKey.has(key)) {
         const [read] = await readGgaMany([`PlayerDATABASE.h[${active}].h.${key}`]);
         // No answer is not "the account's": this save gets no Undo (startChange), and the next one asks again.
@@ -305,11 +322,30 @@ export const startChange = (rawPaths) => {
             const reads = await readGgaMany([...paths, "UserInfo[0]"]);
             const activeRead = reads[paths.length];
             const active = activeRead?.ok && typeof activeRead.value === "string" ? activeRead.value : null;
+            // A page that writes both copies of the character in play leaves out the one that has the value already.
+            // The saved one may still have what an Undo took back, until the game saves: the old value is the live one.
+            const savedCopies = paths.flatMap((path, index) => {
+                const saved = parseSavedPath(path);
+                return saved && saved.name === active ? [{ index, saved }] : [];
+            });
+            if (savedCopies.length) {
+                const lives = await readGgaMany([
+                    ...savedCopies.map(({ saved }) => (SAVED_TO_LIVE[saved.field] ?? saved.field) + saved.rest),
+                    "UserInfo[0]",
+                ]);
+                const still = lives.pop()?.value === active;
+                savedCopies.forEach(({ index }, i) => {
+                    // Another character came into play in between: these are that one's, and the old value is unknown.
+                    if (!still) reads[index] = { ok: false };
+                    // Only the saved copy has some fields: those keep their own.
+                    else if (lives[i]?.ok && lives[i].value !== undefined) reads[index] = lives[i];
+                });
+            }
             const entries = [];
             for (const [index, path] of paths.entries()) {
                 const read = reads[index];
                 const saved = parseSavedPath(path);
-                const live = !saved && active !== null && (await isLiveCharacterKey(rootKey(path), active));
+                const live = !saved && active !== null && (await isLiveCharacterPath(path, active));
                 // Without who is in play, a top-level key may be a character's (Money): its old value is kept as
                 // unknown, so no Undo puts it back on whoever is in play then.
                 const owned = Boolean(saved) || active !== null;
