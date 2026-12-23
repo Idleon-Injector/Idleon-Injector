@@ -74,6 +74,7 @@ export const refuseSetAll = (value) => {
     replay(field, "refused");
     showTooltip(field, why);
     setTimeout(() => hideTooltip(field), 4000);
+    field.addEventListener("input", () => hideTooltip(field), { once: true });
 };
 
 /**
@@ -111,7 +112,7 @@ export const SetAllNumberControl = ({
     });
     fieldByValue.set(value, field);
     return div(
-        { class: () => `account-setall-row${value.val === "" ? "" : " is-typed"}` },
+        { class: () => `account-setall-row${isNumber(value) ? " is-typed" : ""}` },
         label ? span({ class: "account-setall-row__label" }, label) : null,
         div({ class: "account-setall-row__input" }, field),
         SetAllApplyButton({

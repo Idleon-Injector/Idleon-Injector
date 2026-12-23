@@ -494,6 +494,8 @@ test("a stat update the game refused after the attire landed runs again when the
     assert.equal(await pick("Lumi_Main", "EquipmentGown8"), "error");
     assert.equal(gga.EquipmentOrder[0][15], "EquipmentGown8", "the attire landed");
     assert.match(text(row(page, "Lumi_Main")), /The game is busy/);
+    const said = () => text(byClass(tile(page, "Lumi_Main"), "press-tile__note")[0]);
+    assert.equal(said(), "Stats not updated", "the attire is saved, so its picture doesn't say it isn't");
     const ran = commands.length;
     assert.equal(await pick("Lumi_Main", "EquipmentGown8"), "success");
     assert.deepEqual(commands.slice(ran), ["wide attirestats"]);
@@ -723,6 +725,10 @@ test("Refresh runs a stat update an undo left owed, and its failure line goes on
         await undoAction(action.id);
         showTab(root, "Appearance");
         await until(() => /Undone, but the stats weren't worked out again/.test(trayLine(root)), "the failure");
+        const owed = byClass(node, "attire-values__owed")[0];
+        assert.equal(owed.attributes.hidden, false, "said with the character open too");
+        assert.match(text(owed), /The game is busy/);
+        assert.match(text(tile(root, "Lumi_Main")), /Stats not updated/, "and under its picture");
     } finally {
         refuseStats = 0;
     }
@@ -1101,6 +1107,26 @@ test("an undo's stat failure belongs to the character it ran for, though another
     await button(root, "Refresh").listeners.click({}); // Main in play again: Refresh runs the update it owes
     await until(() => commands.slice(ran).includes("wide attirestats"), "Refresh to run Main's owed stat update");
     await until(() => !/Undone, but the stats/.test(trayLine(root)), "the failure line to go once Main's update ran");
+});
+
+test("a pick that didn't save says so under its picture until Give everyone saves another", async () => {
+    const root = await open();
+    const said = () => text(byClass(tile(root, "Lumi_Alt"), "press-tile__note")[0]);
+    const slot = gga.PlayerDATABASE.h.Lumi_Alt.h.EquipmentOrder[0];
+    const wears = slot[15];
+    Object.defineProperty(slot, 15, { get: () => wears, set() {}, configurable: true });
+    try {
+        const [field] = pickerOf(row(root, "Lumi_Alt"));
+        field.listeners.change({ target: { value: wears === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4" } });
+        await until(() => said() === "Not saved", "the refusal under its picture");
+    } finally {
+        Object.defineProperty(slot, 15, { value: wears, writable: true, configurable: true });
+    }
+    await giveEveryone(root, "EquipmentGown7");
+    await until(() => /\?/.test(trayLine(root)), "the question");
+    await answerYes(root);
+    await until(() => said() !== "Not saved" && said() !== "", "its attire again");
+    assert.equal(slot[15], "EquipmentGown7");
 });
 
 // #113 (CodeRabbit on #110): a stat update that worked takes back a row's failure only when that character owed it.
