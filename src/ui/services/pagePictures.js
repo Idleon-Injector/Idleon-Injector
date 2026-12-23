@@ -386,11 +386,10 @@ const scaleTo = (name, pixels) => {
 export const pagePicture = (name, size) => {
     const own = placeOf(name);
     if (!own || !artOf(own)) return null;
-    const density = Math.min(3, window.devicePixelRatio || 1);
-    const picture = scaleTo(own, Math.round(size * density));
+    const picture = scaleTo(own, pixelsOf(size));
     if (!picture) return null;
     const canvas = makeCanvas(picture.width, picture.height);
-    canvas.style.width = `${picture.width / density}px`;
+    canvas.style.width = `${picture.width / Math.min(3, window.devicePixelRatio || 1)}px`;
     canvas.getContext("2d").drawImage(picture, 0, 0);
     return canvas;
 };
@@ -402,63 +401,108 @@ export const picturesReady = van.state(0);
 export const idle = (fn) =>
     window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 1000 }) : setTimeout(fn, 50);
 
-/** Asks the game for places' pictures, a kind at a time, and cuts each one while the menu has nothing else to do; each kind shows once it's in. */
-const load = async (names) => {
+// The sizes each picture is shown at, in pixels, so it is scaled before it shows, not all of them as they show.
+const sizes = new Map();
+const pixelsOf = (size) => Math.round(size * Math.min(3, window.devicePixelRatio || 1));
+
+// Pictures to cut in the menu's idle moments: as many in each as it has room for, and on a busy or slow machine for
+// WORK_MS at least. What a page waits for goes before the rest.
+const WORK_MS = 8;
+const [soon, later] = [[], []];
+let cutting = false;
+const cutSome = (deadline) => {
+    const until = performance.now() + WORK_MS;
+    while (soon.length || later.length) {
+        (soon.shift() ?? later.shift())();
+        if (performance.now() >= until && !(deadline?.timeRemaining() > 4)) break;
+    }
+    cutting = soon.length + later.length > 0;
+    if (cutting) idle(cutSome);
+};
+const cut = (name, line) =>
+    new Promise((done) => {
+        line.push(() => {
+            try {
+                if (artOf(name)) for (const pixels of sizes.get(name) ?? []) scaleTo(name, pixels);
+                if (artOf(name)) cutOut(name);
+            } catch (error) {
+                console.error(`The picture of ${name} can't be cut:`, error);
+            }
+            done();
+        });
+        if (!cutting) idle(cutSome);
+        cutting = true;
+    });
+
+/** Asks the game for places' pictures, every kind at once, and cuts them; they show together once all are in. */
+const load = async (names, line) => {
     const kinds = new Map();
     for (const name of names) {
         const [kind, own] = partsOf(name);
         kinds.set(kind, [...(kinds.get(kind) ?? []), own]);
     }
-    for (const [kind, list] of kinds) {
-        await loadArt(kind, list);
-        const come = names.filter((name) => partsOf(name)[0] === kind && artOf(name));
-        for (const name of come)
-            await new Promise((done) =>
-                idle(() => {
-                    if (artOf(name)) cutOut(name);
-                    done();
-                })
-            );
-        if (come.length) picturesReady.val++;
-    }
+    await Promise.all([...kinds].map(([kind, list]) => loadArt(kind, list)));
+    const come = names.filter(artOf);
+    await Promise.all(come.map((name) => cut(name, line)));
+    if (come.length) picturesReady.val++;
 };
 
 // What the game doesn't have yet (it isn't up, no character is in) is asked again, at growing intervals, then its line
 // icon stays.
 const AGAIN = [3000, 8000, 20000, 60000];
 const wanted = new Set();
-let asking = null;
+const lacking = new Set();
+let gathering = false;
+let loading = 0;
+let again = null;
 let tries = 0;
+
 const ask = async () => {
-    // Everything the sidebar's list and the page ask for in one go, once the page's own reads are on their way.
+    // Everything the sidebar's list and the page ask for in one go, once the page's own reads are on their way. What is
+    // wanted after that is its own ask: it doesn't wait for this one's pictures.
     await new Promise(idle);
     const names = [...wanted];
     wanted.clear();
+    gathering = false;
     // A portal is cut with World 7's.
     if (names.some((name) => PICTURES[name]?.oval)) names.push("World 7");
-    await load([...new Set(names)]);
-    asking = null;
-    if (wanted.size) {
-        for (const name of names) if (!artOf(name)) wanted.add(name);
-        return (asking = ask());
-    }
+    loading++;
+    await load([...new Set(names)], soon);
+    loading--;
     const missing = names.filter((name) => !artOf(name));
-    for (const name of missing) wanted.add(name);
-    if (missing.length && tries < AGAIN.length) setTimeout(() => (asking ??= ask()), AGAIN[tries++]);
-    if (missing.length === names.length) return;
+    for (const name of missing) lacking.add(name);
+    if (missing.length && !again && tries < AGAIN.length) again = setTimeout(askForLacking, AGAIN[tries++]);
+    if (missing.length === names.length || loading) return;
     // The rest while nothing else goes on, so the next list opens with its pictures in.
     const rest = Object.keys(PICTURES).filter((name) => !art.has(keyOf(name)));
-    if (rest.length) idle(() => load(rest));
+    if (rest.length) idle(() => load(rest, later));
 };
-/** Asks for a place's picture, once; `picturesReady` ticks when it's in. */
-export const wantPicture = (name) => {
+const gather = () => {
+    if (!gathering) ask();
+    gathering = true;
+};
+const askForLacking = () => {
+    clearTimeout(again);
+    again = null;
+    if (!lacking.size) return;
+    for (const name of lacking) wanted.add(name);
+    lacking.clear();
+    gather();
+};
+
+/** Asks for a place's picture, once, shown in a box `size` points wide; `picturesReady` ticks when it's in. */
+export const wantPicture = (name, size) => {
     const own = placeOf(name);
-    if (!own || artOf(own)) return;
+    if (!own) return;
+    sizes.set(own, (sizes.get(own) ?? new Set()).add(pixelsOf(size)));
+    if (artOf(own) || (again && lacking.has(own))) return;
     wanted.add(own);
-    asking ??= ask();
+    gather();
+    if (!again) askForLacking(); // no wait for it runs any more, so it comes along
 };
+
 /** The game is back: what it didn't have is asked for again. */
 export const askAgain = () => {
     tries = 0;
-    if (wanted.size) asking ??= ask();
+    askForLacking();
 };
