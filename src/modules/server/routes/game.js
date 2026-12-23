@@ -128,6 +128,8 @@ const PICTURE_KINDS = [
     "sushi",
     "jelly",
     "menagerie",
+    "cog",
+    "summon-unit",
 ];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);

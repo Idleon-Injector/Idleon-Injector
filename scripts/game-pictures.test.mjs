@@ -89,6 +89,9 @@ const files = {
     "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
     "assets/graphics/1x/sprite-673-49.png": picture("Fires", 376, 329),
     "assets/data/Sushi12.png": picture("Sushi12", 40, 40),
+    "assets/data/Cog1B2.png": picture("Cog1B2", 36, 36),
+    "assets/data/SummMob7.png": picture("SummMob7", 70, 66),
+    "assets/graphics/1x/sprite-84-7.png": picture("Scripticus", 207, 156),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -141,7 +144,7 @@ const animation = (id, name, across, down) => ({
     getDown: () => down,
 });
 const sprites = {
-    840: [animation(35, "Secret", 1, 1), animation(36, "Postboy_Pablob", 3, 2)],
+    840: [animation(35, "Secret", 1, 1), animation(36, "Postboy_Pablob", 3, 2), animation(7, "Scripticus", 3, 3)],
     3590: [
         animation(42, "Raft", 1, 1),
         animation(85, "Owl", 3, 3),
@@ -351,6 +354,19 @@ test("World 3's and 6's pictures, each by the number its own screen draws it wit
         ["charm", "22", "Charm22", 56, 56],
         ["summon-upgrade", "81", "Summon81", 42, 42],
         ["essence", "8", "Stone8", 25, 26],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("what stands for a cheat on Home: a cog, a unit of the summoning battle, and Scripticus as he stands in town", () => {
+    for (const [kind, name, label, width, height] of [
+        ["cog", "1B2", "Cog1B2", 36, 36],
+        ["summon-unit", "7", "SummMob7", 70, 66],
+        ["town", "Scripticus", "Scripticus", 69, 52],
     ]) {
         assert.deepEqual(getGamePictures(kind, [name, "999"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,

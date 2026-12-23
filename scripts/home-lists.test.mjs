@@ -1,4 +1,4 @@
-// Home's two lists and the pins on every cheat row. Each cheat shows once: Pinned holds the pins, On every other cheat
+// Home's two lists and the pins on every cheat row. Each cheat shows once: Pinned holds the pins, Cheats every other one
 // that is on, but no automation (they have their own list, home-automations.test.mjs). A pin is saved in the config file
 // and read back, each list is A to Z by command, a row that loses its reason to be where it is stays until the pointer
 // leaves, and a failed save is said on its row. Autostart on the rows: autostart.test.mjs.
@@ -36,6 +36,7 @@ router.routes.GET.set("/api/config", async (req, res) => {
 const { store } = await loadUi(router);
 // The pins and Home read the config again when the window comes back.
 globalThis.window = { addEventListener() {} };
+globalThis.document.addEventListener ??= () => {};
 // Pin a cheat's search takes focus a frame after it opens.
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
@@ -61,7 +62,7 @@ const reset = async () => {
 const cheats = useCheatsConfig();
 await cheats.load();
 const resting = van.state(true); // no pointer on Home
-const [pinned, active] = HomeLists(cheats, resting);
+const [active, pinned] = HomeLists(cheats, resting);
 const listed = (list) =>
     find(list, (node) => node.attributes?.["data-cheat"]).map((row) => row.attributes["data-cheat"]);
 const rowIn = (list, cheat) => find(list, (node) => node.attributes?.["data-cheat"] === cheat)[0];
@@ -125,7 +126,7 @@ test("a pinned command the list has only by its values keeps its danger", async 
     assert.equal(find(row, (n) => /\bbtn-danger\b/.test(classOf(n))).length, 1, "its Run asks first");
 });
 
-test("an empty On says why: nothing on, only pinned ones on, or no game", async () => {
+test("an empty Cheats says why: nothing on or only pinned ones on; without a game it is not there", async () => {
     await reset();
     const says = () =>
         emptyOf(active).attributes.hidden ? "" : text(find(emptyOf(active), (n) => n.nodeName === "p")[0]);
@@ -138,7 +139,7 @@ test("an empty On says why: nothing on, only pinned ones on, or no game", async 
         store.data.activeCheatStates = {};
         await until(() => says() === "No cheat is on.", "none on");
         store.app.heartbeat = false;
-        await until(() => says() === "Not connected to the game.", "no game");
+        await until(() => active.attributes.hidden === true, "no game, which the automations over it say");
     } finally {
         store.app.heartbeat = connected;
         store.data.activeCheatStates = states;
@@ -254,7 +255,7 @@ test("Pin a cheat searches every cheat that isn't pinned, and a pick pins it; a 
     const options = () =>
         find(pinned, (node) => node.attributes?.role === "option").map((node) => node.attributes["data-id"]);
     const optionOf = (cheat) => find(pinned, (node) => node.attributes?.["data-id"] === cheat)[0];
-    const line = () => text(find(pinned, (node) => /said--line/.test(classOf(node)))[0] ?? "");
+    const line = () => text(find(pinned, (node) => /\bsaid\b/.test(classOf(node)))[0] ?? "");
     const search = (words) =>
         find(pinned, (node) => /pick-in-place__search/.test(classOf(node)))[0].listeners.input({
             target: { value: words },
@@ -267,7 +268,7 @@ test("Pin a cheat searches every cheat that isn't pinned, and a pick pins it; a 
 
     failSaves = 1;
     press(optionOf(OFF));
-    await until(() => line() === PIN_FAILED, "the failure under Pin a cheat");
+    await until(() => line() === PIN_FAILED, "the failure beside Pin a cheat");
     press(opener);
     search("food");
     await until(() => options().includes(OFF), "the search open again");
@@ -349,7 +350,7 @@ test("the save line shows only while the save has problems, never under the poin
     store.app.activeTab = VIEWS.HOME.id;
     const page = Home();
     const line = find(page, (node) => /home-save/.test(classOf(node)))[0];
-    const lists = find(page, (node) => classOf(node) === "home-lists")[0];
+    const lists = find(page, (node) => /\bhome-lists\b/.test(classOf(node)))[0];
     const shown = () => (line.attributes.hidden ? "" : text(line));
     const news = () => (store.app.saveBroken = !store.app.saveBroken);
     assert.equal(shown(), "");
@@ -365,6 +366,7 @@ test("the save line shows only while the save has problems, never under the poin
     await until(() => shown() === "Your save has 1 problemFix", "one problem");
     press(find(line, (node) => node.nodeName === "button")[0]);
     assert.equal(store.app.activeTab, VIEWS.SUPPORT.id);
+    await new Promise((resolve) => setTimeout(resolve, 20)); // Home sees the player go
     store.app.activeTab = VIEWS.HOME.id;
     problems = [];
     news();

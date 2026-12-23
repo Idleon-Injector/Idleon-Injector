@@ -37,6 +37,8 @@ const rowsOf = (root) => {
     const closed = new Set(byClass(root, "account-page-pane--hidden").flatMap((pane) => byClass(pane, "account-row")));
     return allRowsOf(root).filter((row) => !closed.has(row));
 };
+// The items beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
+const MENU = new Set(["StampA1", "Quest91", "Quest89", "Quest52", "PremiumGem", "PureWater", "Quest57"]);
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
@@ -80,15 +82,16 @@ const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = 
     globalThis.document.createElement = (name) => {
         const node = real.create(name);
         if (name !== "canvas") return node;
+        // The menu's own pictures are cut in between, nameless and never blank.
         // What stands where on it, by its left edge: a strip is painted on one sheet, then cut up (paintUrls).
         const things = {};
         node.getContext = () => ({
             drawImage: (source, x, ...rest) => {
-                node.thing = source.thing ?? strips.get(source.src)[x / 10];
+                node.thing = source.thing ?? strips.get(source.src)?.[x / 10];
                 things[rest.length === 3 ? x : 0] = node.thing;
             },
             getImageData: (x, y, w, h) => ({
-                data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing.split(":")[1]) ? 0 : 255),
+                data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing?.split(":")[1]) ? 0 : 255),
                 things,
             }),
             putImageData: (pixels, x) => (node.thing = pixels.things[-x]),
@@ -186,11 +189,12 @@ for (const [file, tab, kind] of TABS) {
         const seen = askGame({ pictures: false });
         const root = await open(file, tab);
         assert.equal(rowsOf(root).filter(shows).length, 0);
-        // Stamps' own picture, beside its title, is a stamp too, asked on its own; the row of characters asks for its
-        // classes with the white figure (class 1) first.
+        // The menu's own pictures (Stamps' is a stamp, Bundles' an item) are asked beside it, and again while missing.
         const strips = () =>
-            seen.filter(([k, ...names]) => k === kind && names.length > 1 && !(k === "class" && names[0] === "1"))
-                .length;
+            seen.filter(
+                ([k, ...names]) =>
+                    k === kind && !names.every((name) => MENU.has(name)) && !(k === "class" && names[0] === "1")
+            ).length;
         await until(() => strips() > 0, "the strip");
         assert.equal(strips(), 1);
         assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));
