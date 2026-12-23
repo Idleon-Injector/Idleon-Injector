@@ -40,6 +40,7 @@ test("Settings holds the injector's own settings, and none of the cheats'", () =
     assert.deepEqual(
         settings().sort(),
         [
+            "cheatConfig.fpsLimit",
             "cheatConfig.ingameUI",
             "cheatConfig.steamachieve",
             "cheatConfig.unban",
