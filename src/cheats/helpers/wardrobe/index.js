@@ -24,20 +24,19 @@ import { comparedUnit, compareReadings, readComparedStat, readComparedStats, war
 const foodCapacity = () => Math.floor(events(12)._customBlock_MaxCapacity("cFood"));
 
 /**
- * `read()` as it would come out once `writes` land: the plan is put on and the stats worked out, as Equip does, then
- * every value goes back and the stats are worked out again. It is one synchronous call: no game frame, save, map change
- * or other cheat runs meanwhile.
+ * What `run(putOn)` reads with other gear on: `putOn(writes)` puts a plan on and works the stats out, as Equip does, and
+ * at the end every value goes back and the stats are worked out again. It is one synchronous call: no game frame, save,
+ * map change or other cheat runs meanwhile.
  *
  * The game counts the armor sets worn once and keeps the count, and where the player bought their unlock, counting a set
- * unlocks it for good (OptionsListAccount[379]). The reading counts them anew, for the gear that is on, and puts the
- * count and the unlocked sets back too, so looking at a loadout never unlocks its set.
+ * unlocks it for good (OptionsListAccount[379]). `putOn` counts them anew, for the gear that is on (with no writes: for
+ * what is worn), and the count and the unlocked sets go back too, so looking at a loadout never unlocks its set.
  */
-function withWrites(writes, read) {
-    if (!writes.length) return read();
+function tryOn(run) {
     const taken = [];
     const { SetBonusTOTz: sets } = gga.DNSM.h;
     const unlocked = gga.OptionsListAccount[379];
-    try {
+    const putOn = (writes) => {
         for (const { path, value } of writes) {
             const keys = parsePath(path);
             const parent = keys.slice(0, -1).reduce((node, key) => node[key], gga);
@@ -47,7 +46,9 @@ function withWrites(writes, read) {
             parent[key] = JSON.parse(JSON.stringify(value));
         }
         recalculateEquipped();
-        return read();
+    };
+    try {
+        return run(putOn);
     } finally {
         for (const [parent, key, old] of taken.reverse()) parent[key] = old;
         if (sets) gga.DNSM.h.SetBonusTOTz = sets;
@@ -58,7 +59,13 @@ function withWrites(writes, read) {
 }
 
 /** The food capacity the character will have once `writes` land (#336): the game works it out from what is worn. */
-const foodCapacityWith = (writes) => withWrites(writes, foodCapacity);
+const foodCapacityWith = (writes) =>
+    writes.length
+        ? tryOn((putOn) => {
+              putOn(writes);
+              return foodCapacity();
+          })
+        : foodCapacity();
 
 /** The largest golden food stack recorded for the character in play, from the page's saved `goldenFood` map. */
 const recorded = (goldenFood, character) => {
@@ -98,12 +105,6 @@ function createPlan(loadout, parts) {
         loadoutParts(preset, parts)
     );
 }
-
-// What the planner says of a slot it leaves as it is.
-const KEPT = /^(Keep|Keep current item|Locked - unchanged)$/;
-/** Whether a plan changes nothing because its loadout is on: not when none of it can go on, or every part is left out. */
-const isWorn = (plan) =>
-    !plan.changes && plan.sections.some(({ kept, items }) => !kept && items.some((item) => !KEPT.test(item)));
 
 /** Who is in play, the loadouts their class can take, and the food stack sizes a loadout's food gets. */
 export function wardrobeStatus({ goldenFood = {} } = {}) {
@@ -167,7 +168,7 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts, character } =
         foodLimits,
         writes: plan.writes,
         changes: plan.changes,
-        worn: isWorn(plan),
+        worn: plan.worn,
         parts: plan.parts,
         fingerprint: JSON.stringify([
             plan.character,
@@ -175,7 +176,8 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts, character } =
             Number(gga.CharacterClass),
             plan.world,
             Boolean(cheatState.w3.prayer),
-            plan.writes.filter((write) => !write.path.startsWith("EquipmentQuantity[2]")),
+            // Not the saved copy of what the live one has: the game's own save brings it up to date at any moment.
+            plan.writes.filter(({ path }) => !/^(EquipmentQuantity\[2\]|PlayerDATABASE\.)/.test(path)),
         ]),
     };
 }
@@ -184,17 +186,23 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts, character } =
 function readBothWays({ loadout, goldenFood = {}, parts, character: asked }, read) {
     const character = characterInPlay(asked);
     const plan = createPlan(loadout, parts);
-    // The game's stat caches may be older than what is worn: worked out again first, as the reading with the plan is.
-    recalculateWardrobe();
-    const before = read();
     // The golden stack of what is worn now: the plan puts new food on at 1.
     const { golden } = foodStackLimits(gga, itemDefs, 0, recorded(goldenFood, character));
-    const after = withWrites(plan.writes, () =>
-        plan.parts.food && plan.changes
-            ? withWrites(foodStackWrites(gga, itemDefs, foodStackLimits(gga, itemDefs, foodCapacity(), golden)), read)
-            : read()
-    );
-    return { character, changes: plan.changes, worn: isWorn(plan), before, after };
+    return tryOn((putOn) => {
+        // Worked out anew for what is worn too: the game's own counts may be older than the last change of gear.
+        putOn([]);
+        const before = read();
+        let after = before;
+        if (plan.changes) {
+            putOn(plan.writes);
+            if (plan.parts.food) {
+                const limits = foodStackLimits(gga, itemDefs, foodCapacity(), golden);
+                putOn(foodStackWrites(gga, itemDefs, limits));
+            }
+            after = read();
+        }
+        return { character, changes: plan.changes, worn: plan.worn, before, after };
+    });
 }
 
 /**
@@ -216,7 +224,7 @@ export function wardrobeGain(args = {}) {
     if (!main) {
         const character = characterInPlay(args.character);
         const plan = createPlan(args.loadout, args.parts);
-        return { character, changes: plan.changes, worn: isWorn(plan) };
+        return { character, changes: plan.changes, worn: plan.worn };
     }
     const unit = comparedUnit(main);
     return { ...readBothWays(args, () => readComparedStat(main)), label: main, ...(unit ? { unit } : {}) };
