@@ -203,7 +203,7 @@ const PAGE_HELPERS = String.raw`(() => {
         enter() { opened = new Set(); named = []; },
         // Whether the page's pick of its parts (a row of pictures or a picker, in place of tabs) stands on this one.
         picked(name) {
-            const on = [...pane().querySelectorAll("button[aria-expanded], .picture-row__item.is-picked")].some((b) => visible(b) && b.textContent.trim().startsWith(name));
+            const on = [...pane().querySelectorAll("button[aria-expanded], .picture-row__item.is-picked")].some((b) => visible(b) && (b.querySelector(".picture-row__name") ?? b).textContent.trim().startsWith(name));
             if (on) named.push(name);
             return on;
         },
@@ -364,6 +364,8 @@ async function main() {
             if (type === "error") errors.push(a.map((x) => x.value ?? x.description?.split("\n")[0] ?? "").join(" "));
         });
         Log.entryAdded(({ entry }) => {
+            // The fake game hands out no pictures (fake-api.test.mjs), so a card asking for its monster's gets a 404.
+            if (/\/api\/game\/\w+-picture\?/.test(entry.url ?? "")) return;
             if (entry.level === "error")
                 errors.push(`${entry.text}${entry.url ? ` (${entry.url.replace(api.url, "/")})` : ""}`);
         });

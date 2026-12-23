@@ -25,18 +25,18 @@ test("only a page on the list may miss its data, with those errors alone, and it
         [`1 error, first: ${api}`],
         "a page that isn't on the list fails, whatever it missed"
     );
-    assert.deepEqual(flagsFor(shot("1440/account/map/world-1", { errors: [api] })), []);
-    assert.deepEqual(flagsFor(shot("1440/account/map/world-1", { errors: [api, "TypeError: x"] })), [
+    assert.deepEqual(flagsFor(shot("1440/account/player/wardrobe", { errors: [api] })), []);
+    assert.deepEqual(flagsFor(shot("1440/account/player/wardrobe", { errors: [api, "TypeError: x"] })), [
         "1 error, first: TypeError: x",
     ]);
-    assert.match(flagsFor(shot("1440/account/map/world-1"))[0], /it has its data now: take it off NO_DATA/);
+    assert.match(flagsFor(shot("1440/account/player/wardrobe"))[0], /it has its data now: take it off NO_DATA/);
     const overflow = { viewport: 400, boxes: [{ box: "the page", by: 8, culprit: "" }] };
-    assert.deepEqual(flagsFor(shot("400/account/map/world-1", { errors: [api], overflow })), [
+    assert.deepEqual(flagsFor(shot("400/account/player/wardrobe", { errors: [api], overflow })), [
         "the page is 8px too wide for the 400px window",
     ]);
-    const summary = summarize([shot("1440/account/map/world-1", { errors: [api] })], []);
-    assert.deepEqual(summary.unfed, ["1440/account/map/world-1"]);
-    assert.ok(summary.text.includes(NO_DATA["account/map"].why));
+    const summary = summarize([shot("1440/account/player/wardrobe", { errors: [api] })], []);
+    assert.deepEqual(summary.unfed, ["1440/account/player/wardrobe"]);
+    assert.ok(summary.text.includes(NO_DATA["account/player/wardrobe"].why));
 });
 
 test("each box that is too wide for the window is flagged, with what sticks out", () => {

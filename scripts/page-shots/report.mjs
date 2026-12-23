@@ -17,10 +17,6 @@ export const DIFF_THRESHOLD = 0.001;
  * take it off; one that has its data and still stands here is flagged.
  */
 export const NO_DATA = {
-    "account/map": {
-        errors: /\/game\/computed\/read|\[account-load\] Map load failed/,
-        why: "the fake game has none of the worlds' maps (map.places)",
-    },
     "account/player/wardrobe": {
         errors: /\/game\/computed\/read/,
         why: "the fake game has no worn attire to read (wardrobe.status)",
