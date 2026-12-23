@@ -468,7 +468,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 40px;
+    min-height: 42px;
 }
 .press-switch__note.is-failed {
     color: var(--c-danger-soft-text);
