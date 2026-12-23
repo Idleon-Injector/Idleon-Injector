@@ -4,11 +4,15 @@
  * Which Event Shop items the account owns: OptionsListAccount[311] holds one letter per owned item (Number2Letter),
  * edited without spending event points. One list in the game's order, the bonus first, each with an Owned switch. Own
  * all and Remove all sit in the tray and act on the items the top bar's search shows; Remove all asks in the tray.
+ *
+ * Three items' real buy also gives something once (cardifiers, Shells, Omega Balls). The game side plans what owning an
+ * item writes (src/cheats/helpers/eventShop.js, as `unlock eventshop` does), and the page saves that as one: the item
+ * and what it gives land together or not at all, and Undo takes both back.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readCList } from "../../../services/api.js";
+import { gga, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
@@ -25,6 +29,7 @@ import {
     oneAtATime,
     unwrapH,
     useWriteStatus,
+    writeManyVerified,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
@@ -37,19 +42,13 @@ const ROW_NOTES = {
     11: "Reenter town to see the 16 new storage slots.",
     16: "Gilded Vote Button adds another 17%, for 30% in all.",
 };
-// Items whose real buy also gives something once (the game's Event Shop buy code), which owning here doesn't: shown
-// while the item is off, before the switch is flipped.
-const BUY_WARNINGS = {
-    50: "Owned here, it gives no cardifiers.",
-    63: "Owned here, it gives no Shells.",
-    71: "Owned here, it gives no Omega Balls.",
-};
 
 const readSnapshot = async () => {
-    const [rawCatalog, rawCodes, rawOwnership] = await Promise.all([
+    const [rawCatalog, rawCodes, rawOwnership, gifts] = await Promise.all([
         readCList("NinjaInfo[39]"),
         gga("Number2Letter"),
         gga(OWNERSHIP_PATH),
+        readComputed("eventShop", "gifts"),
     ]);
     const definitions = toIndexedArray(unwrapH(rawCatalog));
     const codes = toIndexedArray(unwrapH(rawCodes));
@@ -81,7 +80,9 @@ const readSnapshot = async () => {
             throw new Error(`The game's Event Shop item ${index + 1} can't be read. Refresh.`);
         }
         usedCodes.add(code);
-        catalog.push({ index, code, name, effect, cost: Number(cost) });
+        // What it gives once ("Shells"), and whether owning it here gave that already since the game started.
+        const { gives, given } = gifts.find((gift) => gift.index === index) ?? {};
+        catalog.push({ index, code, name, effect, cost: Number(cost), gives, given });
     }
     return { catalog, ownership };
 };
@@ -109,7 +110,7 @@ const EventShopTab = () => {
             row.owned.val = ownership.includes(entry.code);
         }
         reconcileRows(catalog.map((entry) => entry.index).join(","), () =>
-            catalog.map(({ index }) => {
+            catalog.map(({ index, gives }) => {
                 const row = rows.get(index);
                 row.node = AccountRow({
                     rowClass: () => `eventshop-row ${pictures.rowClass()}`,
@@ -118,10 +119,10 @@ const EventShopTab = () => {
                         RowTitles({
                             bonus: () => row.entry.val.effect,
                             name: () => `${row.entry.val.name} · ${row.entry.val.cost.toLocaleString("en-US")} points`,
-                            note: ROW_NOTES[index],
-                            warning: BUY_WARNINGS[index]
-                                ? () => (row.owned.val ? null : BUY_WARNINGS[index])
-                                : undefined,
+                            // Off again after it gave its thing: said before the flip, as on again gives no more.
+                            note: gives
+                                ? () => (row.entry.val.given && !row.owned.val ? `Already gave its ${gives}.` : "")
+                                : ROW_NOTES[index],
                         }),
                     ],
                     controls: StateSwitch({
@@ -155,40 +156,60 @@ const EventShopTab = () => {
         }
     };
 
+    // Owns the items with what they give once, and shows them owned. One whose counter can't be read stays off.
+    const own = async (targets, { catalog, ownership }) => {
+        const { writes, left } = await readComputed("eventShop", "plan", [targets.map((entry) => entry.index)]);
+        if (writes.length > 1)
+            await writeManyVerified(writes).catch((error) => {
+                throw error.message === "changed since" ? new Error("Changed meanwhile. Try again.") : error;
+            });
+        else if (writes.length) await writeVerified(writes[0].path, writes[0].value);
+        const stays = (entry) => left.some(({ index }) => index === entry.index);
+        const landed = new Set(targets.filter((entry) => !stays(entry)));
+        applySnapshot({
+            catalog: catalog.map((entry) => (landed.has(entry) && entry.gives ? { ...entry, given: true } : entry)),
+            ownership: writes.length ? writes[writes.length - 1].value : ownership, // the ownership goes last
+        });
+        if (left.length) {
+            const names = targets.filter(stays).map((entry) => entry.name);
+            throw new Error(
+                `Can't read your ${left.map(({ gives }) => gives).join(" and ")}. ${names.join(" and ")} stay${names.length === 1 ? "s" : ""} off.`
+            );
+        }
+    };
+
     // Owns (or removes) the items `indexes` names, from the letters the game holds now. Returns the save's outcome, so a
     // switch can say why it failed.
     const setOwnership = (owned, indexes, write = useWriteStatus()) =>
         inTurn(() =>
             write.run(async () => {
                 busy.val = true;
-                let attempted = false;
+                let targets = null; // set once the save is under way
                 try {
                     const snapshot = await readSnapshot();
                     applySnapshot(snapshot);
-                    const targets = snapshot.catalog.filter(
+                    const changed = snapshot.catalog.filter(
                         (entry) => indexes.includes(entry.index) && snapshot.ownership.includes(entry.code) !== owned
                     );
-                    if (!targets.length) return { cancelled: true };
+                    if (!changed.length) return { cancelled: true };
+                    targets = changed;
+                    if (owned) return await own(targets, snapshot);
                     const codes = new Set(targets.map((entry) => entry.code));
-                    const next = owned
-                        ? snapshot.ownership + targets.map((entry) => entry.code).join("")
-                        : Array.from(snapshot.ownership)
-                              .filter((code) => !codes.has(code))
-                              .join("");
-                    attempted = true;
+                    const next = Array.from(snapshot.ownership)
+                        .filter((code) => !codes.has(code))
+                        .join("");
                     await writeVerified(OWNERSHIP_PATH, next);
                     applySnapshot({ catalog: snapshot.catalog, ownership: next });
                 } catch (caught) {
                     // A write that failed may have landed: the list shows what the game holds now. When that can't
                     // be read either, the switches wait for a Refresh instead of showing what may be old.
-                    if (!attempted) throw caught;
-                    const read = await readSnapshot()
-                        .then(applySnapshot)
-                        .then(
-                            () => true,
-                            () => (ready.val = false)
-                        );
-                    if (!read) throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
+                    if (!targets) throw caught;
+                    const now = await readSnapshot().catch(() => null);
+                    if (!now) {
+                        ready.val = false;
+                        throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
+                    }
+                    applySnapshot(now);
                     throw caught;
                 } finally {
                     busy.val = false;

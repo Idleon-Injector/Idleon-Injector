@@ -54,6 +54,40 @@ test("a balance that holds saves the claims and the points together", async () =
     }
 });
 
+// On #650's review: the values landed, but the page's save failed and History didn't have it, so no Undo.
+test("a batch whose answer is lost is logged once when the game holds all of it, and fails when it holds a part", async (t) => {
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const realFetch = globalThis.fetch;
+    const saved = [g.OptionsListAccount[300], g.OptionsListAccount[301]];
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        [g.OptionsListAccount[300], g.OptionsListAccount[301]] = saved;
+    });
+    const batch = [
+        { path: "OptionsListAccount[300]", value: 41 },
+        { path: "OptionsListAccount[301]", value: 42 },
+    ];
+    let meanwhile = () => {};
+    globalThis.fetch = async (url, options) => {
+        const answer = await realFetch(url, options);
+        if (!String(url).endsWith("/game/gga/write-many")) return answer;
+        meanwhile();
+        return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
+    };
+    const logged = async () => (await fetchChanges()).actions.flatMap(({ entries }) => entries).length;
+    const before = await logged();
+    assert.equal((await writeManyVerified(batch)).ok, true);
+    assert.equal(await logged(), before + 2);
+
+    meanwhile = () => (g.OptionsListAccount[301] = 5);
+    await assert.rejects(writeManyVerified(batch));
+    assert.equal(await logged(), before + 2);
+
+    // Whose value a read finds can't be told, so a character's batch isn't read back.
+    meanwhile = () => {};
+    await assert.rejects(writeManyVerified(batch, { character: g.UserInfo[0] }));
+});
+
 // CodeRabbit on #248 (#250): a bulk write that partly failed left the rows whose write landed on their old value.
 test("a bulk set that partly fails shows what the game holds on every row it wrote", async () => {
     const { runBulkSet } = await importRepo("src/ui/components/views/account/accountShared.js");
