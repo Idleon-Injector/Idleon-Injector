@@ -754,8 +754,13 @@ const firstMobRow = (root) => byClass(root, "dn-mob-row")[0];
 const skullOpener = (row) => byClass(row, "dn-skull-opener")[0];
 const skullOption = (row, id) =>
     elements(row).find((node) => node.attributes.role === "option" && node.attributes["data-id"] === id);
-const pickSkull = (row, id) => {
+// The skulls are made when the pick first opens.
+const openSkullPick = (row) => {
     click(skullOpener(row));
+    return until(() => skullOption(row, "0"), "the skulls to pick from");
+};
+const pickSkull = async (row, id) => {
+    await openSkullPick(row);
     return click(skullOption(row, id));
 };
 const rowSaved = (row) => /save-state--success/.test(classes(byClass(row, "save-state")[0]));
@@ -779,6 +784,8 @@ test("Death Note: a mob's skull shows what its kills earned on every character, 
     const second = byClass(root, "dn-mob-row")[1];
     assert.ok(classes(byClass(skullOpener(second), "dn-skull")[0]).includes("is-none"));
     assert.equal(skullOpener(second).attributes["aria-label"].endsWith("skull: None"), true);
+    assert.equal(skullOption(row, "0"), undefined, "a pick nobody opened has no skulls to draw");
+    await openSkullPick(row);
     // The pick lists none and the seven skulls, each with the kills it needs; the earned one is marked.
     const options = elements(row).filter((node) => node.attributes.role === "option");
     assert.deepEqual(
@@ -798,6 +805,7 @@ test("Death Note: past 1B kills a mob's skull is Eclipse once the rift's bonus i
         gga.Rift[0] = 20;
         const root = await openDeathNote();
         assert.equal(skullWord(root), "Eclipse");
+        await openSkullPick(firstMobRow(root));
         assert.equal(text(skullOption(firstMobRow(root), "7")), "Eclipse1B");
     } finally {
         gga.Rift[0] = 0;
@@ -926,7 +934,8 @@ test("Death Note: picks made quickly one after another end on the last one", asy
     setMobKills({ Lumi_Main: 1_000 });
     const root = await openDeathNote();
     const row = firstMobRow(root);
-    const picks = ["1", "3", "5", "4"].map((id) => pickSkull(row, id)); // Copper, Gold, Dementia, then Platinum
+    await openSkullPick(row);
+    const picks = ["1", "3", "5", "4"].map((id) => click(skullOption(row, id))); // Copper, Gold, Dementia, then Platinum
     await Promise.all(picks);
     await until(() => liveKills() === 1_000_000 && rowSaved(row), "the last pick to land");
     assert.equal(total(row), "1M");
@@ -965,6 +974,7 @@ test("Death Note: a miniboss's skull follows its own steps, and every miniboss h
             rows.map((row) => (classes(skull(row)).includes("is-none") ? "none" : text(skull(row)))),
             ["none", "none", "Normal", "Lava"]
         );
+        await openSkullPick(rows[0]);
         assert.deepEqual(
             elements(rows[0])
                 .filter((node) => node.attributes.role === "option")
@@ -972,11 +982,10 @@ test("Death Note: a miniboss's skull follows its own steps, and every miniboss h
             ["None0", "Normal100", "Copper250", "Iron1K", "Gold5K", "Platinum25K", "Dementia100K", "Lava1M"]
         );
         // Up: saves at once, said by the row.
-        click(skullOpener(rows[0]));
         await pressed(inPick(skullOption(rows[0], "3")));
         await until(() => gga.Ninja[105][0] === 5_000, "Gold's kills");
         // Down: asks first.
-        click(skullOpener(rows[3]));
+        await openSkullPick(rows[3]);
         clicks.listeners.pointerdown({ target: inPick(skullOption(rows[3], "0")) });
         await click(skullOption(rows[3], "0"));
         await until(() => !isHidden(question(rows[3])), "the question");

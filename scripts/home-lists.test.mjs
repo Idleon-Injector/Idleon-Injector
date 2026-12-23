@@ -259,6 +259,7 @@ test("Pin a cheat searches every cheat that isn't pinned, and a pick pins it; a 
         find(pinned, (node) => /pick-in-place__search/.test(classOf(node)))[0].listeners.input({
             target: { value: words },
         });
+    assert.deepEqual(options(), [], "no cheats listed before it first opens");
     press(opener);
     search("godlike");
     await until(() => options().includes(OFF), "the cheats to pick from");
