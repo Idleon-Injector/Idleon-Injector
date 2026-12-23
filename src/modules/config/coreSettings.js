@@ -26,6 +26,8 @@ module.exports = {
             default: false,
             description: "Draws the game 60 times a second at most. Game speed stays the same",
         },
+        fastActors: { default: true, description: "Makes monsters and items faster and with less memory" },
+        sharedTints: { default: true, description: "Recolors monsters of the same color only once" },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
         fewerDrops: {
             default: true,
