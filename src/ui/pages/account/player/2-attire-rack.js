@@ -337,6 +337,13 @@ const AttireRackPage = () => {
 
     // --- Appearance ---
 
+    // The game holds `item` now: the shown pick goes along, unless it's one of the player's own not saved yet. Leaving a
+    // character saves a pick that differs, so one left behind here would write the old outfit back.
+    const nowWears = (state, item) => {
+        if (state.draft.val === state.item.val) state.draft.val = item;
+        state.item.val = item;
+    };
+
     // Shows what the game holds. A pick still saving keeps its draft.
     const show = (status) => {
         current.val = status.current;
@@ -364,8 +371,7 @@ const AttireRackPage = () => {
                 rowStates.set(character.name, state);
             }
             const state = rowStates.get(character.name);
-            if (state.draft.val === state.item.val) state.draft.val = character.item;
-            state.item.val = character.item;
+            nowWears(state, character.item);
             state.character.val = character;
         }
         for (const name of rowStates.keys())
@@ -477,7 +483,7 @@ const AttireRackPage = () => {
             await readStatus().catch(() => {});
             throw caught;
         });
-        // The game holds it now, whatever the stat update or the next read says.
+        // The game holds it now, whatever the stat update or the next read says. A newer pick made meanwhile stays.
         rowStates.get(name).item.val = item;
         await afterChange([character]);
     };
@@ -574,6 +580,16 @@ const AttireRackPage = () => {
         );
     };
 
+    // Everyone has `item`, the ones who wore it before too: a pick of their own that didn't save is over, or leaving
+    // that character would still write it.
+    const everyoneWears = (characters, item) => {
+        for (const { name } of characters.filter(changeable)) {
+            const state = rowStates.get(name);
+            if (state.write.status.val === "error" && state.draft.val !== state.item.val) state.write.cancel();
+            nowWears(state, item);
+        }
+    };
+
     // Everyone gets one outfit: picked in the tray, then asked about there, since it replaces what they wear.
     const askGiveEveryone = async (item, ask, from) => {
         if (busy()) return;
@@ -584,6 +600,7 @@ const AttireRackPage = () => {
             const { characters, current } = await readStatus();
             inPlay = current;
             targets = characters.filter((character) => changeable(character) && slotWrites(character, item).length);
+            if (!targets.length) everyoneWears(characters, item);
         } catch (caught) {
             bulkSaid.say("failed", caught.message);
             return;
@@ -635,13 +652,7 @@ const AttireRackPage = () => {
                     throw caught;
                 });
                 wrote = true;
-                // A pick of their own that didn't save is over: the game holds this one.
-                for (const { name } of targets) {
-                    const state = rowStates.get(name);
-                    const unsaved = state.write.status.val === "error" && state.draft.val !== state.item.val;
-                    state.item.val = item;
-                    if (unsaved) state.write.cancel();
-                }
+                everyoneWears(characters, item);
                 await afterChange(targets);
             } catch (caught) {
                 // Everyone has the outfit and only the stat update failed: the line goes once one runs.
