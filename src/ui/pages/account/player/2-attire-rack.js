@@ -726,7 +726,7 @@ const AttireRackPage = () => {
         const target = reloadPlace.val;
         if (!target || target === undone) return;
         undone = target;
-        if (target.view !== place.view || target.page !== place.page) return;
+        if (target.unsure || target.view !== place.view || target.page !== place.page) return;
         // The character the update runs for owes it, though another may be in play by the time it fails.
         const name = current.rawVal;
         void updateStats(name).catch((caught) =>

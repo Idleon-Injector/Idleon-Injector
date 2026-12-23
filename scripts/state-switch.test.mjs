@@ -1031,18 +1031,17 @@ test("killroy: a failed flip the player already took back isn't said", async () 
     }
 });
 
-// The game takes the write but its answer is lost on the way back. `restore.lost()` counts the answers it replaced.
-const loseAnswers = (path) => {
+// The game takes the write but its answer is lost on the way back, and with `forGood` it can't be asked for again
+// either. `restore.lost()` counts the lost answers.
+const loseAnswers = (path, { forGood = false } = {}) => {
     const realFetch = globalThis.fetch;
     let lost = 0;
     globalThis.fetch = async (url, options) => {
         const response = await realFetch(url, options);
+        if (forGood && String(url).includes("/changes/answer")) throw new TypeError("connection lost");
         if (!String(url).includes("/write") || !String(options?.body).includes(path)) return response;
         lost++;
-        return new Response(JSON.stringify({ error: "connection lost" }), {
-            status: 500,
-            headers: { "content-type": "application/json" },
-        });
+        throw new TypeError("connection lost");
     };
     return Object.assign(() => (globalThis.fetch = realFetch), { lost: () => lost });
 };
@@ -1163,15 +1162,8 @@ test("forge: Escape during a save whose answer is lost shows the level the game 
     }
 });
 
-test("forge: a level whose answer was lost and which the game didn't keep reads it again and says failed", async () => {
+test("forge: a level whose answer was lost and which the game didn't keep says so", async () => {
     const restore = loseAnswers("FurnaceLevels[2]");
-    const lostFetch = globalThis.fetch;
-    let readsAfter = 0; // reads of the level after its answer was lost
-    globalThis.fetch = async (url, options) => {
-        if (String(url).endsWith("/gga/read") && String(options?.body).includes("FurnaceLevels[2]"))
-            readsAfter += restore.lost();
-        return lostFetch(url, options);
-    };
     try {
         const { row, levels, before } = await openForgeSpeed();
         cleanups.push(refuseWrites(levels, 2));
@@ -1181,19 +1173,17 @@ test("forge: a level whose answer was lost and which the game didn't keep reads 
         await until(() => saveEnded(row), "the save to end");
         assert.equal(restore.lost(), 1, "the write's answer was lost");
         assert.equal(levels[2], before, "the game kept the old level");
-        assert.equal(readsAfter, 1, "it read the game again");
-        assert.equal(saveWordsOf(row), "connection lost", "said as failed, in the write's own words");
+        assert.equal(saveWordsOf(row), "game kept old value", "said as failed, as if the answer had come");
         assert.deepEqual(await forgeSpeedLogged(logged), [], "nothing in History");
     } finally {
-        globalThis.fetch = lostFetch;
         restore();
         await runCleanups();
     }
 });
 
 // #112: with no read either, the row says failed and keeps the old level; it shows no unknown value.
-test("forge: a lost answer whose read-back fails too says failed and keeps the old level", async () => {
-    const restore = loseAnswers("FurnaceLevels[2]");
+test("forge: an answer lost for good, whose read-back fails too, says so and keeps the old level", async () => {
+    const restore = loseAnswers("FurnaceLevels[2]", { forGood: true });
     const lostFetch = globalThis.fetch;
     // The read after the write fails too (the old values, read before it, still come).
     globalThis.fetch = async (url, options) =>
@@ -1210,8 +1200,8 @@ test("forge: a lost answer whose read-back fails too says failed and keeps the o
         row.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
         await until(() => saveEnded(row), "the save to end");
         assert.equal(levels[2], before + 1, "the game kept it, unseen");
-        assert.equal(saveWordsOf(row), "connection lost", "said as failed");
-        assert.deepEqual(await forgeSpeedLogged(logged), [], "nothing in History");
+        assert.equal(saveWordsOf(row), "No answer from the game. It may have saved.");
+        assert.deepEqual(await forgeSpeedLogged(logged), [{ before, after: before + 1 }], "in History, for its Undo");
         row.listeners.keydown({ key: "Escape", target: field, preventDefault() {} });
         await until(
             () => field.attributes.value === String(before),

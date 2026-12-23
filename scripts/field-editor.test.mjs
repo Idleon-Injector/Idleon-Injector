@@ -128,9 +128,7 @@ test("a save the game took part of reads the game again even when History can't 
     const restore = refuseWrites(kitchen, 7);
     const realFetch = globalThis.fetch;
     globalThis.fetch = (url, options) =>
-        options?.method === "POST" && String(url).endsWith("/changes")
-            ? Promise.reject(new TypeError("History is down"))
-            : realFetch(url, options);
+        String(url).includes("/changes/") ? Promise.reject(new TypeError("History is down")) : realFetch(url, options);
     const reread = readAfterWrite();
     try {
         focus(speed);

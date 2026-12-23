@@ -586,7 +586,7 @@ const WardrobePage = () => {
             const target = reloadPlace.rawVal;
             if (target && target !== undone) {
                 undone = target;
-                if (target.view === place.view && target.page === place.page) {
+                if (!target.unsure && target.view === place.view && target.page === place.page) {
                     // "Equipped" isn't true any more.
                     said.clear();
                     await updateStats().catch((caught) =>
