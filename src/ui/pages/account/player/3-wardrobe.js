@@ -285,9 +285,8 @@ const WardrobePage = () => {
     };
     // The game refused another character than the one shown before it did anything; the page turns to that one.
     const sayFailed = (id, caught, then) => {
-        const other = caught.message === CHARACTER_CHANGED;
-        say(id, "failed", other ? "Another character is in play now. Nothing changed." : caught.message);
-        void (other ? load() : then?.());
+        say(id, "failed", caught.message);
+        void (caught.message === CHARACTER_CHANGED ? load() : then?.());
     };
     const saving = () =>
         [equipWrite, deleteWrite, saveWrite, perfectWrite].some(({ status: state }) => state.val === "loading");

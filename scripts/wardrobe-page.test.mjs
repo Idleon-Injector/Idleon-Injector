@@ -586,7 +586,7 @@ test("a loadout never lands on another character than the one shown", async () =
     gga.UserInfo[0] = "Lumi_Alt";
     try {
         await equip();
-        await until(() => /Another character is in play now\. Nothing changed\./.test(line(page)), "the refusal");
+        await until(() => /Character changed\. Refresh\./.test(line(page)), "the refusal");
         assert.deepEqual(after(since, "write"), []);
         assert.equal(JSON.stringify(gga.EquipmentOrder), kept);
         // The page turns to the one in play now: its name stands wherever the old one did.
@@ -613,7 +613,7 @@ test("Make it perfect and Save as a set refuse another character than the one sh
         try {
             await click(page, words);
             if (asking(page)) answer(page);
-            await until(() => /Another character is in play now\. Nothing changed\./.test(line(page)), tile);
+            await until(() => /Character changed\. Refresh\./.test(line(page)), tile);
             assert.deepEqual(after(since, "write"), []);
             assert.equal(((await wardrobeConfig()).loadouts ?? []).length, 0);
             await settle();
@@ -655,7 +655,7 @@ test("a player who switches characters as Equip or Make it perfect writes gets n
         switchAtNextWrite();
         await click(page, words);
         answer(page);
-        await until(() => /Another character is in play now\. Nothing changed\./.test(line(page)), tile);
+        await until(() => /Character changed\. Refresh\./.test(line(page)), tile);
         await settle();
     }
     assert.equal(gga.EquipmentOrder[0][1], "EquipmentSword5");
