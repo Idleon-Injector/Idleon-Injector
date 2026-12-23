@@ -395,16 +395,33 @@ export const PressChoices = ({
  * @param {string} opts.label
  * @param {string} opts.thing whose switch it is, for History and assistive technology ("Mining")
  * @param {() => string} [opts.note] what it means or why it can't be changed now
+ * @param {Node} [opts.action] a button at the end of that line, for what the switch waits for ("Turn on"): its room is
+ *   kept while it is hidden
  * @param {() => boolean} opts.checked as `StateSwitch` takes it, and `onFlip`, `disabled`
  * @param {object} [opts.failed] the switch's last failed save (a van.state(null)), when its tile says it too
  */
-export const PressSwitch = ({ label, thing, note = () => "", checked, failed = van.state(null), ...own }) => {
+export const PressSwitch = ({
+    label,
+    thing,
+    note = () => "",
+    action = null,
+    checked,
+    failed = van.state(null),
+    ...own
+}) => {
     const reason = () => failedFlip(failed, checked());
     const row = AccountRow({
         rowClass: "press-switch",
         info: [
             span({ class: "press-switch__word" }, label),
-            p({ class: () => joinClasses("press-switch__note", reason() && "is-failed") }, () => reason() || note()),
+            div(
+                { class: joinClasses("press-switch__line", action && "has-action") },
+                p(
+                    { class: () => joinClasses("press-switch__note", reason() && "is-failed") },
+                    () => reason() || note()
+                ),
+                action
+            ),
         ],
         controls: StateSwitch({
             ...own,
