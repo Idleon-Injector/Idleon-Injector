@@ -36,7 +36,8 @@ const TEXT_FILES = [".html", ".js", ".css", ".json", ".svg"];
 
 // The menu is about 300 files, so a phone waits for 300 answers at each open. The menu page is never kept by a browser
 // and names its files under /v-<version>/, which a browser keeps for good: the version is made from every file's size
-// and time, so any changed file (an update, an edit while the injector runs) gives all of them new addresses.
+// and time, so any changed file (an update, an edit while the injector runs) gives all of them new addresses. An old
+// version's address answers 404, so a menu that stayed open never mixes in a newer file (ws.js reloads it).
 let menuFiles = { version: null, stamps: new Map() };
 const stampOf = (stats) => `${stats.size} ${stats.mtimeMs}`;
 
@@ -86,8 +87,11 @@ async function serveStatic(req, res, staticDir) {
         if (isRootPath) {
             menuFiles = await readMenuFiles(staticDir);
             content = content.toString("utf8").replace(/(["'])\/(?=\w)/g, `$1/v-${menuFiles.version}/`);
-        } else if (asked && asked === menuFiles.version && menuFiles.stamps.get(filePath) === stampOf(stats)) {
-            // Only while it is the very file the version was made from; anything else is asked for again each time.
+        } else if (asked) {
+            const isCurrent = () => asked === menuFiles.version && menuFiles.stamps.get(filePath) === stampOf(stats);
+            // Read again before a no: the injector may have started again with the same files, and not read them yet.
+            if (!isCurrent()) menuFiles = await readMenuFiles(staticDir);
+            if (!isCurrent()) return false;
             headers["Cache-Control"] = "private, max-age=31536000, immutable";
         }
         for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);

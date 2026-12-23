@@ -15,7 +15,7 @@ let worker = null;
 const answers = new Map();
 const paint = (key, message) =>
     new Promise((done) => {
-        worker ??= Object.assign(new Worker("/services/landscapeWorker.js"), {
+        worker ??= Object.assign(new Worker(new URL("./landscapeWorker.js", import.meta.url)), {
             onmessage: ({ data }) => answers.get(`${data.world}:${data.wide}`)(data.bitmap),
             onerror: () => answers.forEach((answer) => answer(null)),
         });

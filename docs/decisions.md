@@ -570,7 +570,8 @@ Source: [page cheats](../src/ui/menu/pageCheats.js), [panel](../src/ui/component
 
 Decision: the server hands out the menu page with a version in every file's address (`/v-<version>/`), and a browser
 keeps those files for good. The version is made from the size and time of every file under `src/ui`, read again each
-time the page opens; the page itself is never kept. Text goes out compressed to other devices, not to this computer.
+time the page opens; the page itself is never kept. An address of another version answers 404, and a menu that was open
+while the injector restarted with other files loads again, so no menu ever runs files of two versions. Text goes out compressed to other devices, not to this computer.
 
 Why: the menu is about 300 modules and styles without a bundler, and a phone asked for all of them at every open.
 

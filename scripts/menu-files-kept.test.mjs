@@ -1,13 +1,14 @@
 // A browser keeps the menu's files between opens (a phone asked for 300 of them each time), and never an old one after
-// an update or an edit. A phone gets text compressed; this computer gets it as it is.
+// an update or an edit; a menu that stayed open meanwhile gets no newer file, and loads again. A phone gets text compressed; this computer gets it as it is.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { importRepo } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const fs = require("fs").promises;
@@ -62,7 +63,7 @@ test("the menu page names its files by version, and only those addresses are kep
     assert.equal((await get(`${at}../../package.json`)).status, 404);
 });
 
-test("a changed file gives every file a new address, and its old address is no longer kept", async (t) => {
+test("a changed file gives every file a new address, and the old ones are gone", async (t) => {
     const old = await openMenu();
     const { stat } = fs;
     const changed = join(ui, "components", "App.js");
@@ -71,20 +72,72 @@ test("a changed file gives every file a new address, and its old address is no l
         if (file === changed) stats.mtimeMs += 1;
         return stats;
     });
-    // Before the page is opened again: a tab that still loads files gets this one, but doesn't keep it.
-    assert.equal((await get(`${old}components/App.js`)).headers["cache-control"], "no-store");
+    // Before the page is opened again, as after a restart: a menu still open gets none of the new files.
+    assert.equal((await get(`${old}components/App.js`)).status, 404);
+    assert.equal((await get(`${old}components/Sidebar.js`)).status, 404);
     const now = await openMenu();
     assert.notEqual(now, old);
     assert.equal((await get(`${now}components/App.js`)).headers["cache-control"], KEPT);
-    assert.equal((await get(`${old}components/Sidebar.js`)).headers["cache-control"], "no-store");
+    assert.equal((await get(`${old}components/Sidebar.js`)).status, 404);
 });
 
 // A module loaded from two addresses runs twice, each with a state of its own: the menu would split in two.
-test("the menu's modules name each other by relative paths only", () => {
-    const absolute = readdirSync(ui, { recursive: true })
-        .filter((file) => file.endsWith(".js"))
-        .filter((file) => /(?:\bfrom|\bimport)\s*\(?\s*["'`]\//.test(readFileSync(join(ui, file), "utf8")));
-    assert.deepEqual(absolute, []);
+test("the menu's code names its files by relative paths only", () => {
+    const folders = readdirSync(ui, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    const byPlainPath = new RegExp(
+        `["'\`]/(?:${folders.map((entry) => entry.name).join("|")})/[^"'\`]*\\.(?:js|css|json|woff2)\\b`
+    );
+    const found = readdirSync(ui, { recursive: true })
+        .filter((file) => /\.(js|css)$/.test(file))
+        .filter((file) => {
+            const text = readFileSync(join(ui, file), "utf8");
+            return byPlainPath.test(text) || /(?:\bfrom|\bimport)\s*\(?\s*["'`]\//.test(text);
+        });
+    assert.deepEqual(found, []);
+});
+
+test("a menu that stayed open loads again when the injector comes back with other files, and only then", async () => {
+    let [status, reloads] = [200, 0];
+    const asked = [];
+    const sockets = [];
+    const was = { window: globalThis.window, WebSocket: globalThis.WebSocket, fetch: globalThis.fetch };
+    const timers = mock.timers;
+    timers.enable({ apis: ["setTimeout"] });
+    Object.assign(globalThis, {
+        window: { location: { protocol: "http:", host: "localhost", reload: () => reloads++ } },
+        WebSocket: class {
+            static OPEN = 1;
+            constructor() {
+                sockets.push(this);
+            }
+        },
+        fetch: async (url, options) => {
+            asked.push([url, options.method]);
+            return { status };
+        },
+    });
+    try {
+        const { initWebSocket } = await importRepo("src/ui/services/ws.js");
+        const back = async () => {
+            sockets.at(-1).onclose();
+            timers.tick(10000);
+            sockets.at(-1).onopen();
+            await new Promise((resolve) => setImmediate(resolve));
+        };
+        initWebSocket();
+        sockets[0].onopen();
+        assert.deepEqual(asked, [], "the first connection asks nothing");
+        await back();
+        assert.equal(asked.length, 1);
+        assert.match(String(asked[0]), /services\/ws\.js,HEAD$/, "its own address");
+        assert.equal(reloads, 0, "the same files: it stays as it is");
+        status = 404;
+        await back();
+        assert.equal(reloads, 1);
+    } finally {
+        timers.reset();
+        Object.assign(globalThis, was);
+    }
 });
 
 test("a phone gets text compressed, this computer as it is", async () => {

@@ -23,6 +23,9 @@ let monitorUpdateHandler = null;
 /** @type {Map<string, string>} */
 const desiredMonitorSubscriptions = new Map();
 
+/** Whether this menu had a connection before: the next one may be to an updated injector. */
+let wasConnected = false;
+
 /** Reconnect interval in milliseconds (same as heartbeat) */
 const RECONNECT_INTERVAL = 10000;
 
@@ -54,6 +57,15 @@ function handleMessage(event) {
 }
 
 /**
+ * After the injector was away: when it came back with other menu files (an update), this menu's own address is gone, so
+ * the page loads again, all of it from the new version.
+ */
+async function reloadIfUpdated() {
+    const own = await fetch(import.meta.url, { method: "HEAD", cache: "no-store" }).catch(() => null);
+    if (own?.status === 404) window.location.reload();
+}
+
+/**
  * Attempts to reconnect to the WebSocket server
  */
 function scheduleReconnect() {
@@ -82,6 +94,8 @@ function connect() {
 
         ws.onopen = () => {
             isConnected = true;
+            if (wasConnected) void reloadIfUpdated();
+            wasConnected = true;
             console.log("[WebSocket] Connected to server");
 
             for (const [id, path] of desiredMonitorSubscriptions.entries()) {
