@@ -4,6 +4,7 @@
  * Contains the main setup function that initializes all cheats and game hooks.
  */
 
+import "./quickStart.js";
 import { markSetupDone, setupDone, cheatConfig, startupCheats } from "./state.js";
 import { gameReady, gameContext } from "./globals.js";
 import { runCheat } from "./registration.js";

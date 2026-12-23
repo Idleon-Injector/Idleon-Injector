@@ -12,6 +12,8 @@ export const configDescriptions = {
     "cheatConfig.fastActors": "Makes monsters and items faster and with less memory",
     "cheatConfig.sharedTints": "Recolors monsters of the same color only once",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
+    "cheatConfig.quickStart":
+        "Loads songs and animation pictures when they're first used, for a faster start on less memory",
     "cheatConfig.fewerDrops": "Draws only some of the items on a crowded floor. All of them stay there",
     "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
     "cheatConfig.automation.pets":

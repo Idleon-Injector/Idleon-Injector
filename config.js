@@ -15,6 +15,7 @@ exports.cheatConfig = {
     fastActors: true, // Makes monsters and items faster and with less memory
     sharedTints: true, // Recolors monsters of the same color only once
     steamachieve: true, // Allows unlocking Steam achievements
+    quickStart: true, // Loads songs and animation pictures when they're first used, for a faster start on less memory
     fewerDrops: true, // Draws only some of the items on a crowded floor. All of them stay there
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
     automation: {

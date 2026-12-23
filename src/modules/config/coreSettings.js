@@ -30,6 +30,11 @@ module.exports = {
         fastActors: { default: true, description: "Makes monsters and items faster and with less memory" },
         sharedTints: { default: true, description: "Recolors monsters of the same color only once" },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
+        quickStart: {
+            default: true,
+            description:
+                "Loads songs and animation pictures when they're first used, for a faster start on less memory",
+        },
         fewerDrops: {
             default: true,
             description: "Draws only some of the items on a crowded floor. All of them stay there",

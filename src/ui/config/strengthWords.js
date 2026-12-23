@@ -1087,6 +1087,7 @@ export const LEFT_OUT = {
     "cheatConfig.sharedTints": { why: "Always on; only off for a test." },
     "cheatConfig.fewerDrops": { why: "Always on; only off for a test." },
     "cheatConfig.wide.perfectobols.preferredstat": { why: "Text: which stat.", cheat: "wide perfectobols" },
+    "cheatConfig.quickStart": { why: "Always on; only off for a test." },
     "cheatConfig.wide.votebonus": { why: "A list: which bonuses.", page: "account.votebonus" },
     "cheatConfig.wide.attire.outfits": { why: "Text: which outfits.", page: "account.attire-rack" },
     "cheatConfig.wide.wardrobe.loadouts": { why: "A list: saved loadouts.", page: "account.wardrobe" },
