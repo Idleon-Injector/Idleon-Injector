@@ -691,7 +691,7 @@ export const wardrobePresets = [
         id: "afkfightgmushdb",
         name: "AFK GMush",
         description: "For Gloomie Mushrooms while you are away. Best on a Death Bringer.",
-        main: "Multikill",
+        main: "AFK kills",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching7",
@@ -781,7 +781,7 @@ export const wardrobePresets = [
         id: "afkexp",
         name: "AFK Class EXP",
         description: "For leveling while you are away.",
-        main: "Class EXP",
+        main: "AFK class EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching7",

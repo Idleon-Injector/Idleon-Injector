@@ -457,6 +457,103 @@ test("looking at a loadout never unlocks its armor set, and its reading counts t
     reset();
 });
 
+test("a count of armor sets older than the last change of gear is no gain of the loadout", () => {
+    reset();
+    game.returns._customBlock_TotalStats = (key) => {
+        if (key !== "Drop_Rarity") return 0;
+        // Neither what is worn nor the loadout has the set; the game still has the count of the gear worn before.
+        if (!Object.hasOwn(gga.DNSM.h, "SetBonusTOTz")) gga.DNSM.h.SetBonusTOTz = { h: { MAGE_SET: 0 } };
+        return 100 + gga.DNSM.h.SetBonusTOTz.h.MAGE_SET;
+    };
+    const old = { h: { MAGE_SET: 50 } };
+    try {
+        gga.DNSM.h.SetBonusTOTz = old;
+        const { before, after } = read("gain", { loadout: "rare-drops" });
+        assert.deepEqual([before, after], [100, 100]);
+        assert.equal(gga.DNSM.h.SetBonusTOTz, old, "the game's own count is back");
+    } finally {
+        delete game.returns._customBlock_TotalStats;
+        delete gga.DNSM.h.SetBonusTOTz;
+    }
+    reset();
+});
+
+test("a loadout of which nothing can go on isn't worn, whichever part it is", () => {
+    const only = (part) =>
+        Object.fromEntries(
+            ["gear", "tools", "food", "prayers", "chips", "cards", "obols"].map((name) => [name, name === part])
+        );
+    const plan = (part, fields) => {
+        const { changes, worn } = read("preview", { loadout: savedLoadout(fields), parts: only(part) });
+        return [changes, worn];
+    };
+    const none = (n, id) => Array(n).fill(id);
+    reset();
+    gga.PrayersUnlocked.fill(0);
+    gga.PrayersActive.fill(-1);
+    assert.deepEqual(plan("prayers"), [0, false], "no prayer unlocked");
+    assert.deepEqual(plan("prayers", { prayers: none(12, -1) }), [0, true], "it asks for none, and none is on");
+    reset();
+    gga.Lab[15].fill(0);
+    assert.deepEqual(plan("chips"), [0, false], "no chip owned");
+    reset();
+    for (const id of Object.keys(gga.Cards[0].h)) gga.Cards[0].h[id] = 0;
+    gga.Cards[2].fill("B");
+    gga.CardPreset[0].fill("B");
+    const level = game.returns._customBlock_RunCodeOfTypeXforThingY;
+    game.returns._customBlock_RunCodeOfTypeXforThingY = () => 0;
+    try {
+        assert.deepEqual(plan("cards"), [0, false], "no card owned");
+    } finally {
+        game.returns._customBlock_RunCodeOfTypeXforThingY = level;
+    }
+    reset();
+    gga.ObolEquippedOrder = gga.ObolEquippedOrder.map((row) => row.map(() => "LockedC"));
+    assert.deepEqual(plan("obols"), [0, false], "every obol slot locked");
+    reset();
+    for (const part of ["prayers", "chips", "cards", "obols"]) {
+        save(read("preview", { loadout: savedLoadout(), parts: only(part) }).writes);
+        assert.deepEqual(plan(part), [0, true], `${part} on`);
+    }
+    reset();
+});
+
+test("the loadouts for being away count the game's AFK rate, which their cards raise", () => {
+    reset();
+    game.returns._customBlock_AFKgainrates = (kind) =>
+        kind === "Fighting" ? (gga.Cards[2].includes("wolfB") ? 1.5 : 1) : 0;
+    game.returns._customBlock_ExpMulti = () => 200;
+    gga.Cards[2].fill("B");
+    const parts = { gear: false, tools: false, food: false, chips: false, obols: false, prayers: false };
+    try {
+        for (const loadout of ["afkexp", "afkfightgmushdb"]) {
+            const { before, after, label } = read("gain", { loadout, parts });
+            assert.ok(before > 0, label);
+            assert.equal(after / before, 1.5, label);
+        }
+        assert.equal(read("gain", { loadout: "afkexp", parts }).before, 200);
+    } finally {
+        delete game.returns._customBlock_AFKgainrates;
+        delete game.returns._customBlock_ExpMulti;
+    }
+    reset();
+});
+
+test("the game saving the character between a preview and Equip is no other plan", () => {
+    reset();
+    // The live copy moved on and the game hasn't saved yet: after an Undo, or a card put on by hand.
+    const saved = gga.PlayerDATABASE.h[gga.UserInfo[0]].h;
+    saved.CardEquip[0] = "w7b7";
+    saved.Prayers[0] = 0;
+    const shown = read("preview", { loadout: savedLoadout() }).fingerprint;
+    saved.CardEquip = gga.Cards[2].slice();
+    saved.Prayers = gga.PrayersActive.slice();
+    assert.equal(read("preview", { loadout: savedLoadout() }).fingerprint, shown);
+    gga.Cards[2][1] = "wolfB";
+    assert.notEqual(read("preview", { loadout: savedLoadout() }).fingerprint, shown, "a card put on meanwhile is");
+    reset();
+});
+
 test("a reading that fails halfway puts every value back", () => {
     reset();
     const before = snapshot();
