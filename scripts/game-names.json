@@ -196,6 +196,7 @@
             "guildPointAdjust",
             "messageQueue",
             "playButton",
+            "saveStatus",
             "setCompanionFollower",
             "swapCompanionOrder"
         ],

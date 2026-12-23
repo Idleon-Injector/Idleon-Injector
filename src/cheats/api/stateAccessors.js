@@ -10,6 +10,7 @@
 
 import { cheatState } from "../core/state.js";
 import { getAutomations, withAutomations } from "../core/automations.js";
+import { cloudSaveTrouble } from "../core/cloudSave.js";
 import { events } from "../core/globals.js";
 import { getPlayerExpRequired } from "../helpers/player.js";
 import { getPetTokens } from "../helpers/petTokens.js";
@@ -175,6 +176,9 @@ export function readComputed(namespace, name, args = []) {
             return { error: error.message };
         }
     }
+
+    // Cloud saves that no longer get through, for Home's line.
+    if (namespace === "cloudSave" && name === "trouble") return { value: cloudSaveTrouble() };
 
     // The royal resources' names, the ones Automation's Armory uses, for Classes > Royal Armory.
     if (namespace === "royal" && name === "resourceNames") return { value: ROYAL_RESOURCES };
