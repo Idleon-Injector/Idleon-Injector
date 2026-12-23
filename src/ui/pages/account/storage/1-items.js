@@ -360,7 +360,8 @@ const createHolder = ({ kind, inTurn }) => {
         const top = () => Math.max(most, amount.rawVal);
         const editor = useNumericEditor({
             valueState: amount,
-            normalize: (raw) => resolveNumberInput(noCommas(raw), { formatted: true, min: 1, max: top(), strict: true }),
+            normalize: (raw) =>
+                resolveNumberInput(noCommas(raw), { formatted: true, min: 1, max: top(), strict: true }),
             write: (value) => setAmount(slot, item, owner, value),
             format: exact,
             whole: true,
