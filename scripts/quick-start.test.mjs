@@ -127,12 +127,8 @@ function gameClasses(change = () => {}) {
     }
     Animation.UNLOADED = new BitmapData(1, 1);
     Animation.UNLOADED.image.buffer.__srcCanvas = canvas();
-    class Preloader {
-        load() {
-            this.started = true;
-            return "loading";
-        }
-    }
+    function Preloader() {}
+    Preloader.prototype = { load: () => "loading" };
     const classes = {
         "lime.media.AudioBuffer": AudioBuffer,
         "lime.app.Future": Future,
@@ -160,8 +156,15 @@ async function open(change) {
     (await importRepo("src/cheats/core/hooks.js")).installEarlyHooks();
     window.__idleon_cheats__ = {};
     const registry = window.__idleon_cheats__;
-    for (const [name, value] of Object.entries(classes)) registry[name] = value;
-    const Preloader = registry["lime.utils.Preloader"];
+    for (const [name, value] of Object.entries(classes)) {
+        // As the game's script does it: the class first, its methods after.
+        const { prototype } = value;
+        if (name === "lime.utils.Preloader") value.prototype = {};
+        registry[name] = value;
+        if (name === "lime.utils.Preloader") value.prototype = prototype;
+    }
+    await null; // the game's script has ended; the page's next one starts the game
+    const Preloader = classes["lime.utils.Preloader"]; // the game makes this one itself, without looking it up
     if (Preloader?.prototype?.load) assert.equal(new Preloader().load(), "loading", "the game always starts loading");
     return classes;
 }
@@ -300,7 +303,7 @@ for (const [what, change] of Object.entries(updates))
 test("that is said once", () => assert.equal(said, 1));
 
 test("when the game starts loading in another place, nothing is changed and the hook is reported", async () => {
-    const classes = await open((all) => (all["lime.utils.Preloader"] = class {}));
+    const classes = await open((all) => (all["lime.utils.Preloader"] = function Preloader() {}));
     gamesOwn(classes);
     const { installHooks, getHookFailures } = await importRepo("src/cheats/core/hooks.js");
     installHooks();
