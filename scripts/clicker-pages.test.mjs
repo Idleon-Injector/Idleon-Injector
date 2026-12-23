@@ -45,7 +45,7 @@ const part = (first, count) => Array.from({ length: count }, (_, i) => ola[first
 
 test("orion: his nine upgrades in the game's order, and his feathers over them, not among them", async () => {
     const root = await open(ORION);
-    assert.deepEqual(names(root), [
+    assert.deepEqual(names(byClass(root, "clicker-part")[0]), [
         "Feather Generation",
         "Bonuses of Orion",
         "Feather Multiplier",
@@ -57,11 +57,7 @@ test("orion: his nine upgrades in the game's order, and his feathers over them, 
         "The Great Mega Reset",
     ]);
     const values = byClass(root, "clicker-values")[0];
-    assert.deepEqual(byClass(values, "account-row__name").map(text), [
-        "Feathers",
-        "Feathers This Run",
-        "Shiny Feathers Owned",
-    ]);
+    assert.deepEqual(names(values), ["Feathers", "Feathers This Run", "Shiny Feathers Owned"]);
 });
 
 test("poppy: three groups with their names, the Tar Pit on its own tab", async () => {
@@ -148,13 +144,30 @@ test("the names these had before still find them on the page", async () => {
     ])
         assert.ok(search.includes(`${name} ${old}`), old);
     const values = [...byClass(root, "clicker-values"), ...byClass(await open(ORION), "clicker-values")]
-        .flatMap((line) => byClass(line, "account-row"))
-        .map((row) => row.attributes["data-search"]);
+        .flatMap((line) => byClass(line, "press-tile"))
+        .map((tile) => tile.attributes["data-search"]);
     for (const old of [
         "Lifetime Bluefin Caught",
         "Shiny Progress Bar",
         "Feathers Made This Run",
         "Shiny Feathers (count)",
     ])
-        assert.ok(values.includes(old), old);
+        assert.ok(
+            values.some((words) => String(words).endsWith(old)),
+            old
+        );
+});
+
+test("what a clicker has is changed on the right too, in its own words and with its own number", async () => {
+    ola[253] = 8.42e12;
+    const root = await open(ORION);
+    const has = () => pressedRow(root, "Feathers");
+    await until(has, "the feathers on the right");
+    const input = elements(has()).find((node) => node.nodeName === "input");
+    assert.equal(text(byClass(has(), "press-values__label")[0]), "Count");
+    input.value = "9.5T";
+    input.listeners.input({ target: input });
+    has().listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    await until(() => ola[253] === 9.5e12, "the short form to save");
+    await until(() => note(root, "Feathers") === "9.5T", "its tile to show it");
 });

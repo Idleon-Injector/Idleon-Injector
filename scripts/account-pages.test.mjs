@@ -2,7 +2,7 @@
 // where the player acted, and what a row shows follows each read of the game.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -287,7 +287,7 @@ test("cards: after Set all and its undo an opened card shows what the game holds
     Object.assign(cards, { mob0: 3, mob1: 4 });
     const root = await openCards();
     const rows = [];
-    for (const tile of tiles(root).slice(0, 2)) rows.push(await openCard(root, tile));
+    for (const tile of tiles(root).slice(0, 2)) rows.push(await openTile(root, tile));
     const showsTheGame = async (when) => {
         for (const [i, row] of rows.entries()) {
             await until(() => field(row).value === String(cards[`mob${i}`]), `card ${i}'s field, ${when}`);
@@ -1416,11 +1416,15 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
     }
 });
 
+// A tile pressed: the line on the right, which stays its own while others are pressed.
+const opened = async (root, name) => {
+    await until(() => pressedRow(root, name), `${name} on the right`);
+    return pressedRow(root, name);
+};
+
 test("levels: 0 in Main level says its lowest is 1 and saves nothing", async () => {
-    const root = await openPage("src/ui/pages/account/player/1-levels.js");
-    const main = byClass(root, "account-row").find(
-        (node) => text(byClass(node, "account-row__name")[0]) === "Main level"
-    );
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
+    const main = await opened(root, "Main level");
     const before = gga.Lv0[0];
     const input = field(main);
     input.value = "0";
@@ -1436,10 +1440,8 @@ test("levels: a whole-number field shows the stored 198.82 as 199, saves nothing
     const before = gga.Lv0[2];
     gga.Lv0[2] = 198.82;
     try {
-        const root = await openPage("src/ui/pages/account/player/1-levels.js");
-        const mining = byClass(root, "account-row").find(
-            (node) => text(byClass(node, "account-row__name")[0]) === "Mining level"
-        );
+        const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
+        const mining = await opened(root, "Mining level");
         const input = field(mining);
         assert.equal(input.attributes.value, "199");
         const start = requests.length;
@@ -1465,11 +1467,9 @@ test("levels: a whole-number field shows the stored 198.82 as 199, saves nothing
 });
 
 test("levels: fields stay enabled while a save runs, and a second field's save waits its turn", async () => {
-    const root = await openPage("src/ui/pages/account/player/1-levels.js");
-    const row = (label) =>
-        byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
-    const money = row("Money");
-    const mining = row("Mining level");
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
+    const money = await opened(root, "Money");
+    const mining = await opened(root, "Mining level");
     const writes = holdFirstWrite();
     const level = gga.Lv0[2] + 3;
     try {
@@ -1498,11 +1498,9 @@ test("levels: fields stay enabled while a save runs, and a second field's save w
 });
 
 test("levels: a save that waited its turn keeps the warning of the failed save before it", async () => {
-    const root = await openPage("src/ui/pages/account/player/1-levels.js");
-    const row = (label) =>
-        byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
-    const money = row("Money");
-    const mining = row("Mining level");
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
+    const money = await opened(root, "Money");
+    const mining = await opened(root, "Mining level");
     const warning = () => text(byClass(root, "write-status")[0]);
     let release;
     const gate = new Promise((resolve) => (release = resolve));
@@ -1537,6 +1535,39 @@ test("levels: a save that waited its turn keeps the warning of the failed save b
     assert.match(saveState(mining), /save-state--error/);
     assert.match(saveState(money), /save-state--success/);
     assert.match(warning(), /Some values may have saved/);
+});
+
+test("levels: what is risky about the main level shows before it is pressed, and Set all is for the skills", async () => {
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
+    const tile = (name) => byClass(root, "press-tile").find((node) => text(node).includes(name));
+    assert.match(text(byClass(tile("Main level"), "press-tile__warning")[0]), /shadowbanned/);
+    assert.equal(byClass(root, "press-tile__warning").length, 1);
+    assert.match(text(byClass(root, "tabbed-list__tools-label")[0]), /^All \d+ skill levels$/);
+    const row = await opened(root, "Main level");
+    assert.match(text(byClass(row, "is-warning")[0]), /shadowbanned/);
+});
+
+test("levels: a number typed for one character never lands on another picked before it saved", async () => {
+    const [first, other] = gga.GetPlayersUsernames;
+    const db = gga.PlayerDATABASE.h;
+    const before = [gga.Lv0[2], db[other].h.Lv0[2]];
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
+    const row = await opened(root, "Mining level");
+    const input = field(row);
+    input.value = "77";
+    input.listeners.input({ target: input });
+    const pick = byClass(root, "picture-row__item").find((node) => text(node).includes(other));
+    pick.listeners.click({ preventDefault() {}, currentTarget: pick });
+    await until(() => {
+        const now = pressedRow(root, "Mining level");
+        return now !== row && String(field(now).attributes.value) === String(before[1]);
+    }, `${other}'s own level in a new field`);
+    // The old field is left as it goes: its number is still for the first character, or nowhere.
+    row.listeners.focusout({ target: input, currentTarget: row, relatedTarget: null });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(db[other].h.Lv0[2], before[1], `${other} keeps their level`);
+    assert.ok([before[0], 77].includes(gga.Lv0[2]), `${first}'s own level at most`);
+    gga.Lv0[2] = before[0];
 });
 
 test("upgrade vault: a failed Max all says why on the tray's line until the next press", async () => {

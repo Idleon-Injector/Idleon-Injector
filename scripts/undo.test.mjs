@@ -149,8 +149,11 @@ test("a bulk action is one action, and Undo all puts every value back", async ()
 test("a change made on one character goes back to that character while another is in play", async () => {
     const [first, second] = gga.GetPlayersUsernames;
     assert.equal(gga.UserInfo[0], first);
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", rowLoaded("Mining level"));
-    const row = findRow(root, "Mining level");
+    const root = await openPage(
+        "src/ui/pages/account/player/1-levels.js",
+        (r) => pageRead(r) && pressedRow(r, "Mining level")
+    );
+    const row = pressedRow(root, "Mining level");
     const oldLevel = gga.Lv0[2];
     const oldExp = gga.Exp0[2];
     await saveRow(row, oldLevel + 5);
@@ -210,6 +213,7 @@ test("a field focused through a refused undo's reload, then left untouched, save
     ola[253] = 100;
     const root = await openPage(OWL, rowLoaded(FEATHERS));
     const row = findRow(root, FEATHERS);
+    await until(() => findRow(root, "Feathers"), "the feathers on the right");
     const other = findRow(root, "Feathers");
     const [input] = elements(other).filter((node) => node.nodeName === "input");
     await saveRow(row, 47);

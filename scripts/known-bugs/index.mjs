@@ -134,7 +134,9 @@ export function pressedRow(root, name) {
     const text = (node) =>
         typeof node === "string" ? node : (node?.data ?? [...(node?.childNodes ?? [])].map(text).join(""));
     const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
-    const tile = find(root, "press-tile").find((node) => text(find(node, "press-tile__name")[0]) === name);
+    // A tile's warning stands in its name.
+    const nameOf = (tile) => text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), "");
+    const tile = find(root, "press-tile").find((node) => nameOf(node) === name);
     if (!tile) return undefined;
     if (!find(tile, "is-open").length) tile.listeners.click({ detail: 1, preventDefault() {}, currentTarget: tile });
     return find(root, "press-values").find((node) => text(find(node, "press-head__name")[0]) === name);

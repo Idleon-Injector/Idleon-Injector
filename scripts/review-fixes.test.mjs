@@ -4,7 +4,7 @@
 // run a dangerous button. On the fake game, through the listeners a player triggers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -61,7 +61,7 @@ const setAll = (root, value) => {
 };
 const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
 
-test("levels: a Set all question asked for one character asks again once another is picked", async (t) => {
+test("levels: a Set all question goes once another character is picked, and changes neither", async (t) => {
     const db = gga.PlayerDATABASE.h;
     const [first, other] = gga.GetPlayersUsernames;
     const before = { live: [...gga.Lv0], other: [...db[other].h.Lv0] };
@@ -72,16 +72,18 @@ test("levels: a Set all question asked for one character asks again once another
     // Every skill above 10 on both, so the same lines would go down on either.
     gga.Lv0 = gga.Lv0.map((level, i) => (i ? 50 : level));
     db[other].h.Lv0 = db[other].h.Lv0.map((level, i) => (i ? 60 : level));
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
-    const lastRow = () => byClass(root, "account-row").at(-1);
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
+    const last = () => text(byClass(byClass(root, "press-tile").at(-1), "press-tile__note")[0]);
     setAll(root, 10);
     await until(() => /^Lower/.test(trayLine(root)), "Set all to ask about lowering");
 
+    const yes = byClass(root, "tabbed-list__yes")[0];
     pickOption(root, other);
-    await until(() => String(attrOf(inputs(lastRow())[0], "value")) === "60", `${other}'s levels to show`);
-    click(byClass(root, "tabbed-list__yes")[0]);
+    await until(() => last() === "60", `${other}'s levels to show`);
+    assert.match(trayLine(root), /^All/, "the question goes with its character");
+    assert.equal(attrOf(inputs(byClass(root, "account-setall-row")[0])[0], "value"), "", "and so does its number");
+    click(yes);
     await wait(300);
-    assert.match(trayLine(root), /^Lower/, "it asks again");
     assert.deepEqual(
         [...db[other].h.Lv0],
         db[other].h.Lv0.map((level, i) => (i ? 60 : level)),
@@ -91,14 +93,13 @@ test("levels: a Set all question asked for one character asks again once another
         gga.Lv0.slice(1).every((level) => level === 50),
         `${first} untouched`
     );
-    click(button(root, "Cancel"));
 });
 
 test("levels: Set all keeps a skill level at 1 or more", async (t) => {
     const before = [...gga.Lv0];
     t.after(() => (gga.Lv0 = before));
     gga.Lv0 = gga.Lv0.map((level, i) => (i ? 0 : level));
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
     // Every skill at 0: a Set all of 0 raises them to 1, the lowest a skill level goes.
     setAll(root, 0);
     await until(() => gga.Lv0.slice(2, 8).every((level) => level === 1), "the skill levels to go to 1");
@@ -188,8 +189,9 @@ test("levels: a level typed that the game already moved to shows, instead of the
     const before = [...gga.Lv0];
     t.after(() => (gga.Lv0 = before));
     gga.Lv0[2] = 10;
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
-    const row = byClass(root, "account-row").find((node) => /Mining level/.test(text(node)));
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
+    await until(() => pressedRow(root, "Mining level"), "the skill on the right");
+    const row = pressedRow(root, "Mining level");
     const field = () => inputs(row)[0];
     await until(() => String(attrOf(field(), "value")) === "10", "the level to show 10");
     gga.Lv0[2] = 12; // the game moved on

@@ -2,7 +2,7 @@
 // in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -133,7 +133,6 @@ const TABS = [
     ["src/ui/pages/account/event-shop/event-shop.js", undefined, "event-shop"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
-    ["src/ui/pages/account/player/1-levels.js", undefined, "class"],
     ["src/ui/pages/account/player/2-attire-rack.js", "Outfit bonuses", "item"],
     ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Ballot", "ballot"],
     ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Meritocracy", "meritocracy"],
@@ -403,28 +402,36 @@ test("Bubba: a die shows the side it is on, a gift slot the gift in it, and None
 
 test("Orion and Poppy: every upgrade, fish and Spiral asks for its own, and each kind once", async () => {
     const asked = askGame({});
-    await open("src/ui/pages/account/clickers/2-poppy.js");
+    const poppy = (await importRepo("src/ui/pages/account/clickers/2-poppy.js")).default.component();
     const names = (kind) => asked.filter(([each]) => each === kind).flatMap(([, ...each]) => each);
+    await until(() => byClass(poppy, "press-tile").length > 0 && names("poppy").includes("Reset4"), "Poppy");
     for (let i = 0; i < 12; i++) assert.ok(names("clicker").includes(`Poppy${i}`), `Poppy${i}`);
     for (let i = 0; i < 8; i++) assert.ok(names("clicker").includes(`TarPit${i}`), `TarPit${i}`);
     assert.deepEqual(
         names("poppy").sort(),
         [0, 1, 2, 3, 4, 5].map((i) => `FishS${i}`).concat([0, 1, 2, 3, 4].map((i) => `Reset${i}`))
     );
-    await open("src/ui/pages/account/clickers/1-orion.js");
+    const orion = (await importRepo("src/ui/pages/account/clickers/1-orion.js")).default.component();
+    await until(() => byClass(orion, "press-tile").length > 0 && names("clicker").includes("Orion8"), "Orion");
     for (let i = 0; i < 9; i++) assert.ok(names("clicker").includes(`Orion${i}`), `Orion${i}`);
 });
 
-test("Levels: the class beside the main level, the skill's icon beside its own", async () => {
+test("Levels: the class for the main level and the skill's icon for its own, big on the right", async () => {
     askGame({});
-    const root = await open("src/ui/pages/account/player/1-levels.js");
-    await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:")), "every picture");
-    assert.equal(drawn(rowNamed(root, "Main level")), `painted:class:${game.gga.CharacterClass}`);
-    assert.equal(
-        drawn(rowNamed(root, "Mining level")),
-        `painted:class:${42 + game.gga.CustomLists.h.SkillNames.indexOf("Mining")}`
-    );
-    assert.equal(rowNamed(root, "Money"), undefined);
+    const root = (await importRepo("src/ui/pages/account/player/1-levels.js")).default.component();
+    for (const [name, picture] of [
+        ["Main level", game.gga.CharacterClass],
+        ["Mining level", 42 + game.gga.CustomLists.h.SkillNames.indexOf("Mining")],
+    ]) {
+        const drawn = () => {
+            const row = pressedRow(root, name);
+            return row && value(elements(row).find(({ nodeName }) => nodeName === "img").attributes.src);
+        };
+        await until(
+            () => drawn() === `painted:class:${picture}`,
+            () => `${name}'s picture (${drawn()})`
+        );
+    }
 });
 
 test("Worlds 3 and 6: each row's picture is its own thing's, by the place the game draws it from", async () => {
@@ -1036,6 +1043,7 @@ test("Lore: a boss that didn't come shows after Refresh", async () => {
 for (const [file, kind, page] of [
     ["src/ui/pages/account/upgrade-vault/upgrade-vault.js", "vault", "vault-page"],
     ["src/ui/pages/account/task-board/tasks.js", "task", "task-board"],
+    ["src/ui/pages/account/player/1-levels.js", "class", "levels-page"],
 ])
     test(`${page}: a picture is asked near the screen, once; without any, no room is kept`, async () => {
         const load = async () => {

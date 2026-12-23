@@ -3,7 +3,7 @@
 // test: two edits, the second queued behind the first, then a reload asked for while the first still writes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -105,8 +105,13 @@ test("Player Levels: a reload asked for while two level edits save waits for bot
     // A skill's level is Lv0[its place in SkillNames + 1].
     const skills = ["Mining", "Smithing", "Chopping"];
     const [a, b, c] = skills.map((skill) => gga.CustomLists.h.SkillNames.indexOf(skill) + 1);
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => findRow(r, "Chopping level"));
-    const [first, second, third] = skills.map((skill) => findRow(root, `${skill} level`));
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => pressedRow(r, "Chopping level"));
+    const [first, second, third] = await Promise.all(
+        skills.map(async (skill) => {
+            await until(() => pressedRow(root, `${skill} level`), `${skill} on the right`);
+            return pressedRow(root, `${skill} level`);
+        })
+    );
     const [one, two] = [before[a] + 3, before[b] + 4];
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
@@ -131,8 +136,8 @@ test("Player Levels: two edits on one row both save when a reload is asked for b
     const before = gga.Lv0.slice();
     t.after(() => gga.Lv0.splice(0, before.length, ...before));
     const a = gga.CustomLists.h.SkillNames.indexOf("Mining") + 1;
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => findRow(r, "Mining level"));
-    const row = findRow(root, "Mining level");
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => pressedRow(r, "Mining level"));
+    const row = pressedRow(root, "Mining level");
     const [one, two] = [before[a] + 3, before[a] + 4];
 
     await reloadDuringTwoEdits(t, {

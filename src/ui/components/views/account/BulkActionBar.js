@@ -152,7 +152,7 @@ export const setAllLines = (container) => linesIn(container, shownBySearch);
  * @param {(result: object, lines: Array) => void} [opts.onDone] called with how the write went (useWriteStatus' run
  *   result) and the lines it was for
  * @param {() => *} [opts.askedFor] what else the question is about (the character in play): when it differs at the
- *   answer, the tool asks again
+ *   answer, the tool asks again, and a number typed for it goes with it
  */
 export const SetAllTool = ({
     ask,
@@ -169,6 +169,17 @@ export const SetAllTool = ({
     onDone = null,
 }) => {
     const typed = van.state("");
+    let typedFor;
+    van.derive(() => {
+        let now = null;
+        try {
+            now = askedFor();
+        } catch {
+            // Nobody in play: writing says so.
+        }
+        if (now !== typedFor) typed.val = "";
+        typedFor = now;
+    });
     const maxUnder = (line, n) => {
         const max = maxOf(line);
         return max !== null && max !== undefined && Number.isFinite(Number(max)) && Number(max) < n;

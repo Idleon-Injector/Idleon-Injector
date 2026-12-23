@@ -1,5 +1,21 @@
-/* Money sits in its own short panel over the levels, a step apart, so the levels' tray speaks only for them. */
-.viewport .tabbed-list.player-money {
-    flex: none;
-    margin-bottom: 12px;
+/* The levels (components/PressPage.js lays the page out): two rows of small tiles with room between them. */
+.press-grid.levels-grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(145px, calc((100% - 24px) / 4)), 1fr));
+    gap: 8px;
+}
+@media (max-width: 1500px) {
+    .press-grid.levels-grid {
+        grid-template-columns: repeat(auto-fill, minmax(max(145px, calc((100% - 16px) / 3)), 1fr));
+    }
+}
+.levels-grid--skills {
+    margin-top: 32px;
+}
+.press-line:not([hidden]) + .levels-grid--skills {
+    margin-top: 0;
+}
+.viewport .levels-grid .press-tile {
+    justify-content: start;
+    min-height: 72px;
+    padding: 6px 10px 6px 6px;
 }
