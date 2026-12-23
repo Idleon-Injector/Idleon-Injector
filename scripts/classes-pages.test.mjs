@@ -18,7 +18,7 @@ const setIntervalReal = globalThis.setInterval;
 globalThis.setInterval = (...args) => setIntervalReal(...args).unref();
 const fixture = fakeGameData();
 const { router, game } = await createFakeApi(fixture);
-const { requests } = await loadUi(router);
+const { requests } = await loadUi(router, { pagesEnd: true });
 globalThis.document.body = globalThis.document.createElement("body");
 globalThis.document.body.appendChild = (child) => globalThis.document.body.append(child);
 const gga = game.gga;

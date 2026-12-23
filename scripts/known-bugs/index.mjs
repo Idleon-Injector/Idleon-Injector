@@ -269,16 +269,23 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
  *   A test's result is final only once its own after hooks ran too (they run after afterEach), so its lines wait for
  *   the next test or the file's end. A line that comes later still (a request still running) is printed then, under
  *   that test's name, if that test failed. Anything else logs at once, as before.
+ * - With loadUi's `pagesEnd`, a page a test opened ends with it, as a page taken out of the document does: its elements
+ *   then say they are off the page and VanJS lets go of them. Without it every page a file ever opened is drawn again at
+ *   each change, so a file's later tests get slower and slower. A page opened outside a test stays for the file.
  * The hooks go on the file's root when this module loads, not on a test.
  */
 const uiLogs = new Map(); // test -> its lines, until its result is final
-const testsEnded = new Set(); // afterEach ran; its after hooks may still fail it
+const testsEnded = new Map(); // test -> its pages; afterEach ran, its after hooks may still fail it or use a page
 const testsFinal = new Set();
 const testOf = Symbol("test");
 let currentTest = null;
+const wholeFile = { isConnected: true };
+let pagesOfTest = wholeFile; // what the elements made now ask whether their page is still open
+let pagesEnd = false;
 const inTestFile = /\.test\.mjs$/.test(process.argv[1] ?? "");
 const settleUiLogs = () => {
-    for (const t of testsEnded) {
+    for (const [t, pages] of testsEnded) {
+        if (pages !== wholeFile) pages.isConnected = false;
         testsFinal.add(t);
         for (const write of uiLogs.get(t) ?? []) if (!t.passed) write();
         uiLogs.delete(t);
@@ -293,11 +300,13 @@ if (inTestFile) {
         if (running++ === 0) keepUp = setIntervalReal(() => {}, 60_000);
         settleUiLogs();
         currentTest = t;
+        if (pagesEnd) pagesOfTest = { isConnected: true };
     });
     afterEach((t) => {
         if (--running === 0) clearIntervalReal(keepUp);
         currentTest = null;
-        testsEnded.add(t);
+        testsEnded.set(t, pagesOfTest);
+        pagesOfTest = wholeFile;
     });
     after(() => {
         settleUiLogs();
@@ -334,11 +343,34 @@ function containUi() {
 }
 
 /**
- * Import WebUI modules in Node: a minimal DOM for VanJS, an in-memory localStorage, and fetch answered
- * by the given API router.
+ * VanJS keeps what a component derives for as long as the element it is in, and outside every element (a test calls
+ * component() itself) for good. While a page is built (definePage), such a derive goes with the test's pages instead.
  */
-export async function loadUi(router) {
+async function endPages() {
+    if (pagesEnd) return;
+    pagesEnd = true;
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const model = await importRepo("src/ui/menu/menuModel.js");
+    const { derive } = van;
+    const probe = van.state(0);
+    van.derive = (f, s, dom) => {
+        if (!dom && model.buildingSystem !== null) {
+            // VanJS numbers a derive made inside an element until the element is there.
+            derive(() => probe.val);
+            if (typeof probe._listeners.pop()._dom !== "number") dom = pagesOfTest;
+        }
+        return derive(f, s, dom);
+    };
+}
+
+/**
+ * Import WebUI modules in Node: a minimal DOM for VanJS, an in-memory localStorage, and fetch answered
+ * by the given API router. `pagesEnd` is for a file whose tests each open their own page: a page then ends with its test,
+ * and pressing something on it later fails.
+ */
+export async function loadUi(router, { pagesEnd: ends = false } = {}) {
     containUi();
+    if (ends) await endPages();
     // A page that reads the game again every few seconds (Farming's field) doesn't keep the test alive.
     const setIntervalReal = globalThis.setInterval;
     globalThis.setInterval = (...args) => {
@@ -348,7 +380,18 @@ export async function loadUi(router) {
     };
     // Re-renders swap the node in its parent, so a test can read what a page shows after a change.
     class Node {
-        isConnected = true;
+        madeFor = pagesOfTest;
+        get isConnected() {
+            if (this.madeFor.isConnected) return true;
+            // A row drawn during a test on a page the whole file shares stays as long as that page.
+            let page = this;
+            while (page.parentNode) page = page.parentNode;
+            return page.madeFor.isConnected;
+        }
+        // A test takes a node off the page by hand (it was replaced, which nothing here says).
+        set isConnected(on) {
+            Object.defineProperty(this, "isConnected", { value: on, writable: true });
+        }
         replaceWith(next) {
             const siblings = this.parentNode?.childNodes ?? [];
             const index = siblings.indexOf(this);
@@ -446,7 +489,13 @@ export async function loadUi(router) {
         // listeners[type](event) runs every listener and returns the first one's result (a click handler's promise).
         addEventListener(type, listener) {
             (this.handlers[type] ??= []).push(listener);
-            this.listeners[type] ??= (event) => this.handlers[type].map((handler) => handler(event))[0];
+            this.listeners[type] ??= (event) => {
+                assert.ok(
+                    this.isConnected,
+                    `a ${type} on a page of an earlier test: open it in this test, or above the first one`
+                );
+                return this.handlers[type].map((handler) => handler(event))[0];
+            };
         }
         removeEventListener(type, listener) {
             this.handlers[type] = this.handlers[type]?.filter((handler) => handler !== listener);
@@ -502,6 +551,7 @@ export async function loadUi(router) {
     }
     // A page always has a body: the UI's one live region (inPlace's announce) goes there.
     const body = new Element("body");
+    body.madeFor = wholeFile;
     body.appendChild = (child) => body.append(child);
     globalThis.document = {
         nodeType: 9,

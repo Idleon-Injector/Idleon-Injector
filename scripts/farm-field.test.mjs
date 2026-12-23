@@ -8,7 +8,7 @@ import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
 const fixture = fakeGameData();
 const { router, game } = await createFakeApi(fixture);
-await loadUi(router);
+await loadUi(router, { pagesEnd: true });
 globalThis.requestAnimationFrame = () => {};
 // The page's Escape and press outside are heard on the document.
 const heard = new Map();
