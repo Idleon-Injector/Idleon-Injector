@@ -2,6 +2,7 @@
 // sources as config.js; don't edit it.
 export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
+    "cheatConfig.freezeGuard": "Keeps the game going when one of its timers fails, instead of freezing for good",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
     "cheatConfig.fpsLimit": "Draws the game 60 times a second at most. Game speed stays the same",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",

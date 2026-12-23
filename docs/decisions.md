@@ -56,6 +56,22 @@ swap is part of the handler, not a hook of its own.
 
 Source: [hook core](../src/cheats/core/hooks.js), [example hook](../src/cheats/hooks/_example.js).
 
+## Let the game go on after a one-off timer failure, never with a broken save
+
+Decision: catch an error in a game timer, tell it like any uncaught one, and let the game go on. Let the error stop the
+game as it always did while a character loads, while the local or the cloud save is written, and when one timer has
+failed for 5 seconds' worth of its turns in a row (at least 3). The crash rescue then loads the game again.
+
+Why: the game catches errors in its events but not in its timers, so one failing timer, the game's own or one of our
+hooks', froze it for good. But its regular cloud save is the last thing a one-second timer does, and a cloud save that
+breaks off keeps later ones from working: going on there would look fine and lose hours.
+
+Alternative: guard every timer all the time, or only our own hooks.
+
+Trade-off: a freeze is still possible, and with the crash rescue switched off it stays one.
+
+Source: [Freeze guard](../src/cheats/core/freezeGuard.js).
+
 ## One row per cheat, and a generated config.js
 
 Decision: a cheat is a `defineCheat` row in a file under `src/cheats/cheats/`, found by the build the way hooks are.
