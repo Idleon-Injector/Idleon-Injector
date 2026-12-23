@@ -260,7 +260,7 @@ const save = async (name, root = page) => {
     if (!String(attrOf(tileOf(root, "Save as a set"), "class")).includes("is-open")) press(root, "Save as a set");
     await pause(10);
     typeName(root, name);
-    await click(root, /^Save$/);
+    await click(root, /^Save it$/);
     await settle();
 };
 const equip = async (root = page) => {
@@ -427,7 +427,7 @@ test("a write the game refuses is said at the button and on its picture, and wha
 test("Save as a set keeps what the character wears under its own tile, which can be equipped and deleted", async () => {
     press(page, "Save as a set");
     await pause(10);
-    await click(page, /^Save$/);
+    await click(page, /^Save it$/);
     assert.equal(line(page), "Give the set a name first.");
     const count = saves.length;
     await save("Drop farm");
@@ -479,7 +479,7 @@ test("a name typed while a set saves stays in the field for the next one", async
     await pause(10);
     typeName(page, "First");
     onSave = () => typeName(page, "Second");
-    await click(page, /^Save$/);
+    await click(page, /^Save it$/);
     await settle();
     assert.equal(attrOf(nameField(page), "value"), "Second");
     typeName(page, "");
@@ -602,7 +602,7 @@ test("a loadout never lands on another character than the one shown", async () =
 test("Make it perfect and Save as a set refuse another character than the one shown", async () => {
     for (const [tile, words] of [
         ["Make it perfect", PERFECT],
-        ["Save as a set", /^Save$/],
+        ["Save as a set", /^Save it$/],
     ]) {
         press(page, tile);
         await pause(10);
@@ -835,7 +835,7 @@ test("Save counts the list as it is now, not as the page read it", async () => {
         assert.equal(line(page), "100 sets saved. Delete one first.");
         assert.equal(saves.length, count, "nothing went to the file");
         await setWardrobe({ loadouts: others.slice(1) }); // another tab
-        await click(page, /^Save$/);
+        await click(page, /^Save it$/);
         await settle();
         assert.equal(line(page), "Saved under Your sets.");
         assert.equal((await wardrobeConfig()).loadouts.length, 100);
@@ -863,7 +863,7 @@ test("a set whose file save failed is said and read out, and saved once when Sav
             (await wardrobeConfig()).loadouts.map((loadout) => loadout.name),
             ["Theirs"]
         );
-        await click(page, /^Save$/);
+        await click(page, /^Save it$/);
         await settle();
         const written = saves.at(-1).cheatConfig.wide.wardrobe.loadouts.map((loadout) => loadout.name);
         assert.deepEqual(written.sort(), ["Mine", "Theirs"], "the file gets one Mine");

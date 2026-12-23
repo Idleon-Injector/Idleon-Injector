@@ -933,7 +933,7 @@ const WardrobePage = () => {
                 },
             }),
             ActionButton({
-                label: "Save",
+                label: "Save it",
                 variant: "main",
                 status: saveWrite.status,
                 disabled: () => busy() || !status.val,
@@ -1269,7 +1269,7 @@ export default definePage({
     world: "account",
     system: "Player",
     tab: "Wardrobe",
-    description: "Ready-made sets of gear, food, cards and more, each for one goal, and Perfect Equipped.",
-    keywords: ["Wardrobe", "Loadouts", "Perfect Equipped", "Equipment", "Gear", "perfectequipped"],
+    description: "Ready-made sets of gear, food, cards and more, each for one goal.",
+    keywords: ["Wardrobe", "Loadouts", "Perfect Equipped", "Equipment", "Gear"],
     component: WardrobePage,
 });
