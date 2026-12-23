@@ -72,7 +72,7 @@ test("nothing picked yet shows every switch on; while the cheat is off only the 
     assert.match(noteOf(tile(GP)), /Doesn't count/, "in words too, for a screen reader");
     assert.equal(await note(GP), "Weekly bonuses are off: nothing here counts.");
     assert.match(await note(SHINY), /^This week's bonus/);
-    assert.deepEqual(byClass(page, "votes-now").map(shown), ["This week All stats", "This week Shiny Critters"]);
+    assert.deepEqual(byClass(page, "votes-now").map(shown), ["This week All Stats", "This week Shiny Critters"]);
 });
 
 test("the main switch turns wide votebonus on and off, now and at start", async () => {
