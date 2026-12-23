@@ -74,3 +74,19 @@ test("an entry shows its drawing while the game has no picture of it, in the men
     const head = find(Sidebar(), (el) => /drill-title/.test(el.className ?? el.attributes?.class ?? ""))[0];
     assert.equal(codeOf(head).nodeName, "svg");
 });
+
+test("a list that closed stops following the open page", async () => {
+    globalThis.document.body.append(Sidebar());
+    const { default: vanX } = await importRepo("src/ui/vendor/van-x-0.6.3.js");
+    // VanJS lets go of what follows a state once its node has left the page; what no node owns, it keeps for good.
+    const keptForGood = () =>
+        vanX.stateFields(store.app).activeTab._listeners.filter((l) => l._dom && !l._dom.nodeType).length;
+    menuLevel.val = null;
+    await settle();
+    const before = keptForGood();
+    for (const level of [2, null, "automation", null]) {
+        menuLevel.val = level;
+        await settle();
+    }
+    assert.equal(keptForGood(), before);
+});
