@@ -894,10 +894,11 @@ test("Caverns and Villagers opened on a tab without pictures: the next tab has i
         ["world-5/hole/1-villagers.js", "Measurer", "Opals", 18],
     ]) {
         // The page is built again on the tab it was left on.
+        askGame({});
         const before = (await importRepo(`src/ui/pages/${file}`)).default.component();
-        await until(() => allRowsOf(before).length > 0, "the rows");
-        // Its own pictures asked for first, so they don't count as the next page's.
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await until(() => allRowsOf(before).length > 0 && allRowsOf(before).every(shows), "the rows");
+        // Its own pictures are in first, so they don't count as the next page's.
+        await until(() => rowsOf(before).every((row) => drawn(row).startsWith("painted:")), "its own pictures");
         click(button(before, tab));
         art.clear();
         const asked = askGame({});
