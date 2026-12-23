@@ -1290,6 +1290,30 @@ test("an Equip nobody knows the end of says so, leaves its food to the next pres
     assert.deepEqual(gga.EquipmentQuantity, quantity);
 });
 
+// Equip puts the food on at 1 and then sets its size, so its action saves those stacks twice.
+test("an Undo of an Equip whose answer gets lost is finished by the next press", async () => {
+    await show("Rare Drops");
+    const kept = JSON.stringify([gga.EquipmentOrder, gga.EquipmentMap, gga.EquipmentQuantity]);
+    const { evaluate } = game.runtime;
+    for (const runs of [true, false]) {
+        await equip();
+        await until(() => line(page) === "Equipped on Lumi_Main.", "the set to land");
+        await settle();
+        const { id } = (await fetchChanges()).actions[0];
+        game.runtime.evaluate = async (request) => {
+            if (!/^writeGamePaths\(/.test(request.expression)) return evaluate.call(game.runtime, request);
+            game.runtime.evaluate = evaluate;
+            if (runs) await evaluate.call(game.runtime, request);
+            throw new Error("Target closed");
+        };
+        await assert.rejects(undoAction(id), /It may be undone/);
+        await undoAction(id);
+        await settle();
+        assert.equal(JSON.stringify([gga.EquipmentOrder, gga.EquipmentMap, gga.EquipmentQuantity]), kept);
+        assert.ok((await fetchChanges()).actions.find((action) => action.id === id).entries.every((e) => e.undone));
+    }
+});
+
 test("a failed Equip isn't said of the next character", async () => {
     await show("Rare Drops");
     switchAtNextWrite(1); // the gear lands, the food doesn't
