@@ -185,6 +185,19 @@ Trade-off: the domain module still uses the existing account helpers and game AP
 
 Source: [Royal Guard domain](../src/ui/components/views/account/royalGuardDomain.js).
 
+## Limit the drawing, not the game's rounds
+
+Decision: the 60 fps limit runs every round of the game's loop and leaves out only the last part, placing and drawing
+the pictures. It sits in the cheats' core: it belongs to the game's loop, not to a game system.
+
+Why: some of the game's counters go by its rounds, not by time. Fewer rounds would slow those down.
+
+Alternative: the game's own frame time (`framePeriod`), which skips whole rounds.
+
+Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
+
+Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
+
 ## Decode game catalogs in focused helpers
 
 Decision: share jar-gem catalog decoding between command execution, list output, and autocomplete.

@@ -13,6 +13,10 @@ module.exports = {
             description: "Prevents accounts from being banned. May not work due to multiple ban methods",
         },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
+        fpsLimit: {
+            default: false,
+            description: "Draws the game 60 times a second at most. Game speed stays the same",
+        },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
         chng_enabled: {
             default: false,
