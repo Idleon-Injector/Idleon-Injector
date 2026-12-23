@@ -110,6 +110,7 @@ export const STRENGTH_WORDS = {
     unban: [["", [["cheatConfig.unban", "Ban protection", "Can't stop every kind."]]]],
     ingameui: [["", [["cheatConfig.ingameUI", "Menu in the game"]]]],
     steamachieve: [["", [["cheatConfig.steamachieve", "Steam achievements"]]]],
+    fpslimit: [["", [["cheatConfig.fpsLimit", "60 fps limit"]]]],
     chng: [["", [["cheatConfig.chng_enabled", "Allow this command", "Can break your save."]]]],
     "godlike respawn": at("godlike", [["", [["respawn", "Respawn", "1 second at most."]]]]),
     "minigame fishing": at("minigame.fishing", [["", [["skipWhale", "Skip the whale", "Off to farm the megalodon."]]]]),
