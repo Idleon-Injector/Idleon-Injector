@@ -210,11 +210,9 @@ const rowsByCommand = new Map(
 
 /** The longest page command `value` runs ("w4 chips Copper 5" -> "w4 chips"), or "". */
 const pageCommandOf = (value) => {
-    const words = value.split(" ");
-    for (let i = words.length; i > 0; i--) {
-        const command = words.slice(0, i).join(" ");
+    // Asked several times for each of the list's ~9,500 cheats: cut a word off the end, nothing built per call.
+    for (let command = value; command; command = command.slice(0, Math.max(0, command.lastIndexOf(" "))))
         if (rowsByCommand.has(command) || command in PAGE_RUNS) return command;
-    }
     return "";
 };
 
