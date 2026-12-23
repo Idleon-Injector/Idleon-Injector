@@ -25,8 +25,8 @@ const { aside, button, canvas, div, h2, img, p, span, wbr } = van.tags;
 const SIZES = { tile: 2, big: 5, choice: 2 };
 /** The right side needs this much page beside the sidebar; under it, it is a sheet. */
 const SIDE_FROM = 760;
-/** The pictures painted in one go. */
-const AT_ONCE = 8;
+/** The pictures painted in one go: one takes up to 16 ms, and a step longer than 50 ms can be felt. */
+const AT_ONCE = 2;
 /** The pressed things whose right side is kept, the last ones pressed: all of a page's would add up to thousands of nodes. */
 const KEPT = 12;
 
@@ -113,7 +113,7 @@ export const usePress = ({ want = () => {} } = {}) => {
     const byNode = new WeakMap();
     let observer = null;
 
-    // Asked first, then painted a line at a time with a pause after each: all of a screen's at once hold the page up.
+    // Asked first, then painted a few at a time with a pause after each: all of a screen's at once hold the page up.
     const waiting = new Set();
     const bringNear = async (came) => {
         came.forEach((tile) => waiting.add(tile));

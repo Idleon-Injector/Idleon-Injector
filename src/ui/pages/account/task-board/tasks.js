@@ -662,7 +662,10 @@ const TaskBoardTab = () => {
             { class: "press-part" },
             div(
                 { class: "press-line", hidden: () => !press.sheet.val || !all("achievements").length },
-                PressAll(press, "Change all")
+                PressAll(press, () => {
+                    const n = shown("achievements").length;
+                    return `Change all ${n} ${word("achievements", n)}`;
+                })
             ),
             grid,
             () =>
