@@ -78,6 +78,9 @@
 .wardrobe-page .wardrobe-rest .press-head__line {
     margin-right: 0;
 }
+.wardrobe-page .wardrobe-rest .press-head__line.is-failed {
+    color: var(--c-danger-soft-text);
+}
 /* The cross stands beside the name, above these. */
 .wardrobe-page .press-head__line {
     margin-right: -28px;
@@ -170,6 +173,9 @@
 }
 .wardrobe-page .wardrobe-do.is-failed .tabbed-list__tools-label:not(.is-question) {
     color: var(--c-danger-soft-text);
+}
+.wardrobe-page .wardrobe-do.is-result .tabbed-list__tools-label:not(.is-question) {
+    padding-right: 88px;
 }
 .wardrobe-page .wardrobe-do .tabbed-list__tools-row {
     grid-row: 1;

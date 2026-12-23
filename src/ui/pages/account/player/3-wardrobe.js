@@ -284,9 +284,15 @@ const WardrobePage = () => {
         if (kind !== "done") announce(text);
     };
     // The game refused another character than the one shown before it did anything; the page turns to that one.
-    const sayFailed = (id, caught, then) => {
+    const sayFailed = async (id, caught, then) => {
         say(id, "failed", caught.message);
-        void (caught.message === CHARACTER_CHANGED ? load() : then?.());
+        if (caught.message !== CHARACTER_CHANGED) return then?.();
+        await load();
+        // A set that isn't one of the new character's closed: said where nothing is pressed.
+        if (press.open.rawVal === null && saidOn === id) {
+            saidOn = null;
+            said.say("failed", caught.message);
+        }
     };
     const saving = () =>
         [equipWrite, deleteWrite, saveWrite, perfectWrite].some(({ status: state }) => state.val === "loading");
@@ -401,7 +407,8 @@ const WardrobePage = () => {
             picture: goal.picture,
             art: tilePicture(goal.picture),
             note: () => gainNote(goal),
-            failed: () => (failedOn.val === goal.id ? "Not equipped" : ""),
+            // Its gear landed all the same: only the food is left to do.
+            failed: () => (failedOn.val !== goal.id ? "" : gainOf(goal.id).val?.worn ? "Food not set" : "Not equipped"),
         });
     const wornTile = ({ key, label, note, search, picture }) =>
         PressTile({ press, id: key, name: label, search, picture, art: tilePicture(picture), note: () => note });
@@ -441,6 +448,7 @@ const WardrobePage = () => {
         if (!ids.includes(press.open.rawVal)) press.close();
         if (key === madeFor) return showOwn(next);
         madeFor = key;
+        failedOn.val = "";
         gains.clear();
         plans.clear();
         // What the right side keeps is about the goals there were.
@@ -656,8 +664,15 @@ const WardrobePage = () => {
                     return { cancelled: true };
                 }
                 const thisRun = runOf(plan.character, goal.id);
-                if (plan.writes.length) await writeManyVerified(plan.writes, { character: plan.character });
+                // Set before the write: when its answer is lost, the gear may be on, and the food is still to do.
+                const before = unfinishedFood.rawVal;
                 unfinishedFood.val = thisRun;
+                if (plan.writes.length)
+                    await writeManyVerified(plan.writes, { character: plan.character }).catch((caught) => {
+                        const none = caught.results?.every(({ ok }) => !ok);
+                        if (none || caught.message === CHARACTER_CHANGED) unfinishedFood.val = before;
+                        throw caught;
+                    });
                 await updateStats();
                 // Food kept as worn keeps its stacks too.
                 if (plan.parts?.food !== false) {
@@ -687,6 +702,8 @@ const WardrobePage = () => {
 
     // --- The parts ---
 
+    // The failure of one of the presses still on their way: another one that works doesn't take it away.
+    let flipFailed = false;
     const flipPart = async (goal, part) => {
         // A question still open is about the parts as they were.
         tray.drop();
@@ -699,10 +716,14 @@ const WardrobePage = () => {
         } catch (caught) {
             failure = caught;
         }
-        // Two flipped in a row: the last save's answer has both.
-        if (!--flips.val) flipped.val = {};
+        flipFailed ||= Boolean(failure);
         if (failure) say(goal.id, "failed", failure.message);
-        else said.clear();
+        else if (!flipFailed) said.clear();
+        // Two flipped in a row: the last save's answer has both.
+        if (!--flips.val) {
+            flipped.val = {};
+            flipFailed = false;
+        }
         if (!flips.val) await readAgain();
     };
 
@@ -723,8 +744,8 @@ const WardrobePage = () => {
         );
 
     // A save whose file save failed may still be in the session's list (another tab's list kept it): Save pressed again
-    // with that name replaces that entry, by its id, so the file gets one copy. Two loadouts may share a name, so only
-    // that attempt's entry is replaced.
+    // with that name for the same character replaces that entry, by its id, so the file gets one copy. Two loadouts may
+    // share a name, so only that attempt's entry is replaced.
     let unsaved = null;
     const saveCurrent = () => {
         const label = name.val.trim();
@@ -739,7 +760,8 @@ const WardrobePage = () => {
                     ...(await readComputed("wardrobe", "capture", [{ character: who() }])),
                     name: label,
                 };
-                if (unsaved?.label === label) loadout.id = unsaved.id;
+                const mine = unsaved?.label === label && unsaved.character === who();
+                if (mine) loadout.id = unsaved.id;
                 // Counted again on the list just read: another tab may have saved meanwhile.
                 const full = `${MAX_SAVED} sets saved. Delete one first.`;
                 try {
@@ -753,7 +775,7 @@ const WardrobePage = () => {
                     unsaved = null;
                 } catch (caught) {
                     if (!caught.full) {
-                        unsaved = { label, id: loadout.id };
+                        unsaved = { label, character: who(), id: loadout.id };
                         throw caught;
                     }
                     say(SAVE, "refused", full);
@@ -957,7 +979,9 @@ const WardrobePage = () => {
                 joinClasses(
                     "wardrobe-do",
                     said.said.val?.kind === "failed" && saidOn === press.open.val && "is-failed",
-                    doneOn.val !== press.open.val && "is-elsewhere"
+                    doneOn.val !== press.open.val && "is-elsewhere",
+                    // Undo can stand at the end of its line: the words keep clear of it.
+                    said.said.val && saidOn === press.open.val && doneOn.val === press.open.val && "is-result"
                 ),
             // What History calls it: the set, not only its button.
             "data-change-label": () => openGoal()?.name ?? "Worn gear",
@@ -1174,6 +1198,7 @@ const WardrobePage = () => {
     // The buttons wait here while nothing is pressed.
     const parked = div({ class: "wardrobe-doing", hidden: true }, doing);
     const hasGoals = () => goals.val.length > 0;
+    const saidHere = () => said.said.val?.kind === "failed" && saidOn === null;
     const rest = div(
         { class: "wardrobe-goal wardrobe-rest" },
         div(
@@ -1187,8 +1212,12 @@ const WardrobePage = () => {
                 h2({ class: "press-head__name" }, () =>
                     hasGoals() ? `What should ${who()} be good at?` : `What ${who()} wears`
                 ),
-                p({ class: "press-head__line is-quiet" }, () =>
-                    hasGoals() ? "Press a goal to see what gets better." : "Make it perfect, or save it as a set."
+                p({ class: () => `press-head__line is-quiet${saidHere() ? " is-failed" : ""}` }, () =>
+                    saidHere()
+                        ? upper(saveFailureReason(said.said.val.text))
+                        : hasGoals()
+                          ? "Press a goal to see what gets better."
+                          : "Make it perfect, or save it as a set."
                 )
             )
         ),
@@ -1204,15 +1233,27 @@ const WardrobePage = () => {
     const side = PressSide({ press, list, name: "Goal", rest, detail });
 
     // Another thing pressed: its plan is read, and the buttons stand on its side. A question is about the one before.
+    let was = null;
     van.derive(() => {
         const id = press.open.val;
         const here = goals.val && places.get(id);
         tray.drop();
-        if (id === null) every.val = false;
-        (here ?? parked).append(doing);
+        if (id === null && every.rawVal) {
+            every.val = false;
+            // Its tile was hidden behind the slots as they closed, so it couldn't take the focus.
+            const tile = press.tiles.get(was)?.node;
+            requestAnimationFrame(() => {
+                if (document.activeElement === document.body) tile?.focus({ preventScroll: true });
+            });
+        }
+        // Put where it already is, it would lose the focus inside it.
+        const spot = here ?? parked;
+        if (doing.parentNode !== spot) spot.append(doing);
         const goal = goals.rawVal.find((each) => each.id === id);
-        if (goal && !loading.rawVal && planOf(id).rawVal?.round !== round.rawVal)
+        // A load reads the goal that is open as it ends; one pressed since then is read here.
+        if (goal && (id !== was || !loading.rawVal) && planOf(id).rawVal?.round !== round.rawVal)
             void Promise.resolve().then(() => readGoal(goal));
+        was = id;
         if (goal) void want(PART_IDS.map((part) => `${PARTS[part].kind}:${PARTS[part].face}`));
         if (id === null) void want([`class:${status.rawVal?.characterClass ?? 0}`]);
     });

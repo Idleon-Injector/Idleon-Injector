@@ -1124,3 +1124,164 @@ test("no game: the page says why, and a Refresh once it is back shows the goals"
     await refreshed(root);
     assert.ok(tileOf(root, "Rare Drops"));
 });
+
+// The review of #671.
+test("a goal pressed while the page reads again gets its own plan", async () => {
+    await setWardrobe({ loadouts: [savedLoadout()] });
+    await refreshed();
+    await show("Rare Drops");
+    let release;
+    holdPreview = new Promise((resolve) => (release = resolve));
+    const done = refresh(page).listeners.click({ currentTarget: refresh(page), preventDefault() {} });
+    await until(() => holdPreview === null, "the open goal's plan to wait");
+    press(page, "Drop farm");
+    await pause(20);
+    release();
+    await done;
+    await settle();
+    assert.match(text(detail(page)), /Drop farm/);
+    await until(() => usable(tool(page, EQUIP)), "its Equip to be ready");
+    const since = log.length;
+    await click(page, EQUIP);
+    assert.ok(asking(page), "a press asks");
+    assert.equal(log.slice(since).length, 0);
+    press(page, "Drop farm");
+    await setWardrobe({ loadouts: [] });
+    await refreshed();
+});
+
+test("the buttons stay where they are when the page reads again, so the focus in them stays", async () => {
+    await show("Rare Drops");
+    const spot = doing(page).parentNode;
+    const { append } = spot;
+    let moved = 0;
+    spot.append = (...nodes) => {
+        moved++;
+        return append.apply(spot, nodes);
+    };
+    await refreshed();
+    spot.append = append;
+    assert.equal(doing(page).parentNode, spot);
+    assert.equal(moved, 0);
+});
+
+test("a set that closes as another character comes into play says so where nothing is pressed", async () => {
+    await setWardrobe({ loadouts: [savedLoadout()] });
+    await refreshed();
+    await show("Drop farm");
+    const { CharacterClass } = gga;
+    try {
+        gga.UserInfo[0] = "Lumi_Alt";
+        gga.CharacterClass = 7;
+        await equip();
+        await until(() => /What Lumi_Alt wears now/.test(text(page)), "the other character");
+        await settle();
+        assert.equal(tileOf(page, "Drop farm"), undefined);
+        const rest = byClass(page, "wardrobe-rest")[0];
+        assert.match(text(byClass(rest, "press-head__line")[0]), /^Character changed\. Refresh\.$/);
+    } finally {
+        gga.UserInfo[0] = "Lumi_Main";
+        gga.CharacterClass = CharacterClass;
+        await setWardrobe({ loadouts: [] });
+        await refreshed();
+    }
+});
+
+test("a set saved again on another character is a second one, though the first save was said to have failed", async () => {
+    const now = router.routes.POST.get("/api/config/save");
+    router.routes.POST.set("/api/config/save", async (req, res) => {
+        router.routes.POST.set("/api/config/save", now);
+        await now(req, { status: () => ({ json() {} }), json() {} });
+        res.status(500).json({ error: "The answer was lost" });
+    });
+    try {
+        await save("Bossing");
+        assert.ok(failedLine());
+        gga.UserInfo[0] = "Lumi_Alt";
+        await refreshed();
+        await save("Bossing");
+        assert.equal(line(page), "Saved under Your sets.");
+        assert.deepEqual(
+            (await wardrobeConfig()).loadouts.map((loadout) => loadout.name),
+            ["Bossing", "Bossing"]
+        );
+    } finally {
+        router.routes.POST.set("/api/config/save", now);
+        gga.UserInfo[0] = "Lumi_Main";
+        await setWardrobe({ loadouts: [] });
+        await refreshed();
+    }
+});
+
+test("an Equip whose answer is lost leaves its food to the next press, and its tile says that", async () => {
+    await show("Rare Drops");
+    const route = router.routes.POST.get("/api/game/gga/write-many");
+    router.routes.POST.set("/api/game/gga/write-many", async (req, res) => {
+        router.routes.POST.set("/api/game/gga/write-many", route);
+        await route(req, { status: () => ({ json() {} }), json() {} });
+        return res.status(500).json({ error: "The answer was lost" });
+    });
+    const kept = {
+        order: structuredClone(gga.EquipmentOrder),
+        map: structuredClone(gga.EquipmentMap),
+        quantity: structuredClone(gga.EquipmentQuantity),
+    };
+    try {
+        await equip();
+        await until(() => failedLine(), "the failure to be said");
+        await settle();
+        assert.equal(gga.EquipmentOrder[0][1], "EquipmentWands9", "the gear landed");
+        assert.equal(noteOf(page, "Rare Drops"), "Food not set");
+        assert.ok(usable(tool(page, EQUIP)), "Equip finishes it");
+        await click(page, EQUIP);
+        assert.ok(!asking(page), "nothing is replaced, so nothing is asked");
+        await until(() => line(page) === "Equipped on Lumi_Main.", "the food to be set");
+        await settle();
+        assert.ok(!usable(tool(page, /^Worn now$/)));
+        assert.ok(gga.EquipmentQuantity[2].some((amount) => amount > 1));
+    } finally {
+        router.routes.POST.set("/api/game/gga/write-many", route);
+        gga.EquipmentOrder = kept.order;
+        gga.EquipmentMap = kept.map;
+        gga.EquipmentQuantity = kept.quantity;
+        await refreshed();
+    }
+});
+
+test("a failed Equip isn't said of the next character", async () => {
+    await show("Rare Drops");
+    switchAtNextWrite(1); // the gear lands, the food doesn't
+    await equip();
+    await until(() => /food stacks weren't set/.test(line(page)), "the failure to be said");
+    await settle();
+    try {
+        gga.UserInfo[0] = "Lumi_Alt";
+        await refreshed();
+        assert.doesNotMatch(noteOf(page, "Rare Drops"), /Not equipped|Food not set/);
+    } finally {
+        gga.UserInfo[0] = "Lumi_Main";
+        await undoLast();
+        await refreshed();
+    }
+});
+
+test("a part whose save failed is said, though another part pressed right after it was saved", async () => {
+    await show("Rare Drops");
+    failSaves = 1;
+    try {
+        flip(page, "Gear");
+        flip(page, "Cards");
+        await settle();
+        assert.ok(partOn(page, "Gear"), "Gear is on again");
+        assert.ok(!partOn(page, "Cards"));
+        assert.match(line(page), /config file is locked/);
+        // The next one that works takes it away.
+        flip(page, "Cards");
+        await settle();
+        assert.equal(line(page), "");
+    } finally {
+        failSaves = 0;
+        await setWardrobe({ loadouts: [], parts: {} });
+        await refreshed();
+    }
+});
