@@ -158,6 +158,19 @@ tests use controlled adapters without exercising socket transport.
 
 Source: [Server Monitors](../src/modules/server/monitor.js).
 
+## Limit the drawing, not the game's rounds
+
+Decision: the 60 fps limit runs every round of the game's loop and leaves out only the last part, placing and drawing
+the pictures. It sits in the cheats' core: it belongs to the game's loop, not to a game system.
+
+Why: some of the game's counters go by its rounds, not by time. Fewer rounds would slow those down.
+
+Alternative: the game's own frame time (`framePeriod`), which skips whole rounds.
+
+Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
+
+Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
+
 ## Share Royal Guard behavior outside views
 
 Decision: keep Royal Guard unit rules and reset operations in a shared domain module.
