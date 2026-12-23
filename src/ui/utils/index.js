@@ -135,19 +135,25 @@ export function copyToClipboard(text) {
     }
 }
 
-/**
- * One frame of a picture (frame `index` of a strip of `width`-wide frames) drawn at the canvas's size: grown by the
- * smallest whole step that reaches it with no smoothing, then shrunk smoothly to the exact size, so the pixels stay
- * crisp at any size. The pets and cards pages draw the game's pictures with it.
- */
-export const paintFrame = (canvas, source, index, width, height) => {
-    const step = Math.max(1, Math.ceil(Math.max(canvas.width / width, canvas.height / height)));
+/** A frame of a picture grown, with no smoothing, by the smallest whole step that reaches `outWidth` x `outHeight`. */
+const grownFrame = (source, index, width, height, outWidth, outHeight) => {
+    const step = Math.max(1, Math.ceil(Math.max(outWidth / width, outHeight / height)));
     const grown = document.createElement("canvas");
     grown.width = width * step;
     grown.height = height * step;
     const grow = grown.getContext("2d");
     grow.imageSmoothingEnabled = false;
     grow.drawImage(source, index * width, 0, width, height, 0, 0, grown.width, grown.height);
+    return grown;
+};
+
+/**
+ * One frame of a picture (frame `index` of a strip of `width`-wide frames) drawn at the canvas's size: grown by the
+ * smallest whole step that reaches it with no smoothing, then shrunk smoothly to the exact size, so the pixels stay
+ * crisp at any size. The pets and cards pages draw the game's pictures with it.
+ */
+export const paintFrame = (canvas, source, index, width, height) => {
+    const grown = grownFrame(source, index, width, height, canvas.width, canvas.height);
     const pen = canvas.getContext("2d");
     pen.imageSmoothingEnabled = true;
     pen.imageSmoothingQuality = "high";
@@ -161,4 +167,36 @@ export const paintFrame = (canvas, source, index, width, height) => {
  */
 export const setIfChanged = (state, next) => {
     if (JSON.stringify(state.rawVal) !== JSON.stringify(next)) state.val = next;
+};
+
+/**
+ * Whole pictures drawn as paintFrame draws one, each as a PNG data URL. All go on one sheet that's read back from the
+ * graphics card once: a canvas each took 3 ms a picture, which held the menu up for 0.1 s a strip (measured 2026-12-23).
+ *
+ * @param {Array<{ source: CanvasImageSource, width: number, height: number, outWidth: number, outHeight: number }>} pictures
+ * @returns {string[]}
+ */
+export const paintUrls = (pictures) => {
+    if (!pictures.length) return [];
+    const sheet = document.createElement("canvas");
+    sheet.width = pictures.reduce((sum, { outWidth }) => sum + outWidth, 0);
+    sheet.height = Math.max(...pictures.map(({ outHeight }) => outHeight));
+    const pen = sheet.getContext("2d");
+    pen.imageSmoothingEnabled = true;
+    pen.imageSmoothingQuality = "high";
+    let at = 0;
+    const places = pictures.map(({ source, width, height, outWidth, outHeight }) => {
+        const grown = grownFrame(source, 0, width, height, outWidth, outHeight);
+        pen.drawImage(grown, at, 0, outWidth, outHeight);
+        at += outWidth;
+        return at - outWidth;
+    });
+    const pixels = pen.getImageData(0, 0, sheet.width, sheet.height);
+    return pictures.map(({ outWidth, outHeight }, i) => {
+        const own = document.createElement("canvas");
+        own.width = outWidth;
+        own.height = outHeight;
+        own.getContext("2d", { willReadFrequently: true }).putImageData(pixels, -places[i], 0);
+        return own.toDataURL("image/png");
+    });
 };

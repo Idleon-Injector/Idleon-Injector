@@ -80,12 +80,18 @@ const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => 
     globalThis.document.createElement = (name) => {
         const node = real.create(name);
         if (name !== "canvas") return node;
+        // What stands where on it, by its left edge: a strip is painted on one sheet, then cut up (paintUrls).
+        const things = {};
         node.getContext = () => ({
-            drawImage: (source, sx) => (node.thing = source.thing ?? strips.get(source.src)[sx / 10]),
+            drawImage: (source, x, ...rest) => {
+                node.thing = source.thing ?? strips.get(source.src)[x / 10];
+                things[rest.length === 3 ? x : 0] = node.thing;
+            },
             getImageData: (x, y, w, h) => ({
                 data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing.split(":")[1]) ? 0 : 255),
+                things,
             }),
-            putImageData: () => {},
+            putImageData: (pixels, x) => (node.thing = pixels.things[-x]),
             clearRect: () => {},
         });
         node.toDataURL = () => `painted:${node.thing}`;
@@ -1016,4 +1022,31 @@ test("Lore: a boss that didn't come shows after Refresh", async () => {
     askGame({});
     click(button(root, "Refresh"));
     await until(() => hidden() === 0, "its picture");
+});
+
+test("a strip's pictures are painted together, each its own; at another size only the one that's asked", async () => {
+    askGame({ missing: ["Own2"], blank: ["Own3"] });
+    const { GamePicture, loadPictures } = await importRepo("src/ui/components/views/account/components/GamePicture.js");
+    let painted = 0;
+    const make = globalThis.document.createElement;
+    globalThis.document.createElement = (name) => {
+        const node = make(name);
+        const url = node.toDataURL;
+        if (url) node.toDataURL = () => (painted++, url());
+        return node;
+    };
+    const shown = { val: false };
+    await loadPictures("item", ["Own0", "Own1", "Own2", "Own3", "Own4"], shown);
+    const src = (name, size) =>
+        value(
+            byClass(GamePicture({ kind: "item", name, shown, box: 100, size }), "game-picture__art")[0].attributes.src
+        );
+    assert.equal(src("Own4", 40), "painted:item:Own4");
+    assert.equal(painted, 3, "the three with something on them");
+    assert.equal(src("Own0", 40), "painted:item:Own0");
+    assert.equal(src("Own1", 40), "painted:item:Own1");
+    assert.ok(!src("Own2", 40).startsWith("painted:") && !src("Own3", 40).startsWith("painted:"));
+    assert.equal(painted, 3);
+    assert.equal(src("Own4", 96), "painted:item:Own4");
+    assert.equal(painted, 4);
 });

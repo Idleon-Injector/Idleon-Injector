@@ -192,6 +192,9 @@ const makeCanvas = (width, height) => {
     return canvas;
 };
 
+// For a canvas whose pixels are read: kept off the graphics card, where each read takes 3 to 5 ms (measured 2026-12-23).
+const READ = { willReadFrequently: true };
+
 /** Only the largest connected part of a picture stays. */
 const largestPart = ({ data, width, height }) => {
     const part = new Uint32Array(width * height);
@@ -268,7 +271,7 @@ const cutOut = (name) => {
     const [left, top, right, bottom] = box ?? [0, 0, width, height];
     const scale = half ? 0.5 : 1;
     const canvas = makeCanvas((right - left) * scale + room * 2, (bottom - top) * scale + room * 2);
-    const pen = canvas.getContext("2d");
+    const pen = canvas.getContext("2d", READ);
     pen.imageSmoothingEnabled = false;
     if (outline) {
         pen.beginPath();
@@ -311,7 +314,7 @@ const cutPortal = () => {
     const seventh = artOf("World 7");
     if (stencil || !seventh) return stencil;
     const canvas = makeCanvas(seventh.width, seventh.height);
-    const pen = canvas.getContext("2d");
+    const pen = canvas.getContext("2d", READ);
     pen.drawImage(seventh.image, -seventh.x, 0);
     const pixels = pen.getImageData(0, 0, canvas.width, canvas.height);
     largestPart(pixels);

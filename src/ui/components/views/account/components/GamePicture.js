@@ -1,6 +1,6 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { art, artReady, loadArt, NOTHING } from "../../../../services/gamePictures.js";
-import { paintFrame } from "../../../../utils/index.js";
+import { paintUrls } from "../../../../utils/index.js";
 import { resolveValue } from "../accountShared.js";
 import { CUTOUTS } from "./arcadeCutouts.js";
 
@@ -97,18 +97,11 @@ export const tabPictures = (activeId) => {
     };
 };
 
-const painted = new Map();
 /**
- * A picture as { url, width, height }: cut to the part it fills (alpha above 8), then drawn at an even size (the area
- * of a `size`-px square, its longest side at most `most`) as the pets page draws its pets (paintFrame), crisp at any
- * screen scale. Undefined while it's on its way, null when there's none or the game's file is blank.
+ * A picture cut to the part it fills (alpha above 8), and the even size to draw it at (the area of a `size`-px square,
+ * its longest side at most `most`), for paintUrls. Null when the game's file is blank.
  */
-const paint = (kind, name, size, most) => {
-    const pic = art.get(`${kind}:${name}`);
-    if (!pic) return pic;
-    const ratio = window.devicePixelRatio || 1;
-    const key = `${kind}:${name}|${size}|${most}|${ratio}`;
-    if (painted.has(key)) return painted.get(key);
+const cut = (kind, pic, size, most, ratio) => {
     const cell = document.createElement("canvas");
     cell.width = pic.width;
     cell.height = pic.height;
@@ -131,22 +124,61 @@ const paint = (kind, name, size, most) => {
             bottom = y;
         }
     }
-    let result = null;
-    if (right >= 0) {
-        const crop = document.createElement("canvas");
-        crop.width = right - left + 1;
-        crop.height = bottom - top + 1;
-        crop.getContext("2d").drawImage(cell, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
-        const scale = Math.min(size / Math.sqrt(crop.width * crop.height), most / Math.max(crop.width, crop.height));
-        const out = document.createElement("canvas");
-        out.width = Math.max(1, Math.round(crop.width * scale * ratio));
-        out.height = Math.max(1, Math.round(crop.height * scale * ratio));
-        out.getContext("2d", { willReadFrequently: true });
-        paintFrame(out, crop, 0, crop.width, crop.height);
-        result = { url: out.toDataURL("image/png"), width: out.width / ratio, height: out.height / ratio };
+    if (right < 0) return null;
+    const crop = document.createElement("canvas");
+    crop.width = right - left + 1;
+    crop.height = bottom - top + 1;
+    crop.getContext("2d", { willReadFrequently: true }).drawImage(
+        cell,
+        left,
+        top,
+        crop.width,
+        crop.height,
+        0,
+        0,
+        crop.width,
+        crop.height
+    );
+    const scale = Math.min(size / Math.sqrt(crop.width * crop.height), most / Math.max(crop.width, crop.height));
+    return {
+        source: crop,
+        width: crop.width,
+        height: crop.height,
+        outWidth: Math.max(1, Math.round(crop.width * scale * ratio)),
+        outHeight: Math.max(1, Math.round(crop.height * scale * ratio)),
+    };
+};
+
+const painted = new Map();
+// The strips painted once already.
+const begun = new WeakSet();
+/**
+ * A picture as { url, width, height }, drawn as the pets page draws its pets, crisp at any screen scale. Undefined while
+ * it's on its way, null when there's none or it's blank. The first one asked for paints its whole strip, whose rows show
+ * together; at another size after that (an item's opened card) each is painted by itself.
+ */
+const paint = (kind, name, size, most) => {
+    const pic = art.get(`${kind}:${name}`);
+    if (!pic) return pic;
+    const ratio = window.devicePixelRatio || 1;
+    const keyOf = (picture) => `${picture}|${size}|${most}|${ratio}`;
+    const key = keyOf(`${kind}:${name}`);
+    if (!painted.has(key)) {
+        const together = begun.has(pic.image) ? [[`${kind}:${name}`, pic]] : art;
+        begun.add(pic.image);
+        const cuts = new Map();
+        for (const [picture, other] of together) {
+            if (other?.image !== pic.image) continue;
+            const own = cut(kind, other, size, most, ratio);
+            if (own) cuts.set(keyOf(picture), own);
+            else painted.set(keyOf(picture), null);
+        }
+        const urls = paintUrls([...cuts.values()]);
+        [...cuts].forEach(([picture, { outWidth, outHeight }], i) =>
+            painted.set(picture, { url: urls[i], width: outWidth / ratio, height: outHeight / ratio })
+        );
     }
-    painted.set(key, result);
-    return result;
+    return painted.get(key);
 };
 
 /**
