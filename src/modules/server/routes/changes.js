@@ -4,13 +4,16 @@
  * the injector serves one game session (nothing re-attaches after the game closes), so a restart starts it empty.
  *
  * A page's write brings its entries along: they are in the log before the game gets the write, and leave it again
- * when the game says a value didn't land. So a save whose answer gets lost on the way back is in History too.
+ * when the game says a value didn't land. So a save whose answer gets lost on the way back is in History too. An Undo's
+ * write names the entries it puts back in the same way, and they are marked here once the game answered.
  */
 
 // ponytail: oldest actions drop past this; the History page shows a session, not an archive.
 const MAX_ACTIONS = 300;
-// The answers to the newest writes, for a page that didn't get its own (it asks right away).
-const MAX_ANSWERS = 50;
+// How long a write's answer is kept for a page that didn't get its own: it asks within seconds.
+const ANSWER_MS = 60000;
+// What the page says when a write's answer from the game got lost (api.js says the same when it can't ask any more).
+const NO_ANSWER = "No answer from the game. It may have saved.";
 
 const isEntry = (entry) =>
     entry &&
@@ -19,11 +22,26 @@ const isEntry = (entry) =>
     entry.path.length > 0 &&
     (entry.character === null || typeof entry.character === "string");
 
+const plainPath = (path) => path.replace(/^gga\./, "");
+/** The same path, or one inside the other (`CogMap[3].h.a` and `CogMap[3].h`). */
+const overlap = (a, b) => {
+    const [short, long] = a.length < b.length ? [a, b] : [b, a];
+    return long.startsWith(short) && /^([.[]|$)/.test(long.slice(short.length));
+};
+/** Whether two entries are of the same value, live or in the character's saved copy; in doubt whose it is, they are. */
+const sameValue = (a, b) =>
+    a.character === b.character
+        ? overlap(a.slot, b.slot)
+        : (a.character === null || b.character === null) && overlap(a.path, b.path);
+
 function createChangeLog() {
-    // Oldest first; each { id, page, label, place, time, entries: [{ index, path, before, hasBefore, after, character,
-    // live, undone, still, unless, waiting?, unsure? }] }. `index` is an entry's own number, higher for a later one.
+    // Oldest first; each { id, page, label, place, time, entries: [{ index, path, slot, before, hasBefore, after,
+    // character, live, undone, still, unless, waiting?, unsure?, undo? }] }. `index` is an entry's own number, higher
+    // for a later one. `waiting`: the game hasn't answered its save yet; `unsure`: it never did. `undo` ({ value,
+    // waiting? }): an Undo wrote `value` there, and the game hasn't answered that yet, or never did.
     const actions = [];
-    const answers = new Map(); // a write's id -> { answer: Promise<{ status, body }>, logged }
+    const answers = new Map(); // a write's id -> { answer: Promise<{ status, body }>, at }, null once that is too old
+    const unlogged = new Map(); // path -> the number of the newest write there that isn't in the log (Search)
     let entryCount = 0;
 
     const put = ({ action, entries }, writes) => {
@@ -46,6 +64,8 @@ function createChangeLog() {
             const kept = {
                 index: entryCount++,
                 path: entry.path,
+                // Where the character's value is, live or saved (`Lv0[2]`); the account's: its path.
+                slot: typeof entry.slot === "string" ? entry.slot : entry.path,
                 before: entry.before,
                 hasBefore: entry.hasBefore === true,
                 after: writes[i].value,
@@ -73,10 +93,72 @@ function createChangeLog() {
         if (!stored.entries.length && actions.includes(stored)) actions.splice(actions.indexOf(stored), 1);
     };
 
+    /**
+     * What an Undo's write puts back, per write, or why it may not: a value with a newer save stays as it is. Asked as
+     * the write is sent: a save that came here before it reaches the game before it too.
+     */
+    const takeBack = ({ id, entries, back }, writes) => {
+        const stored = actions.find((action) => action.id === id);
+        const found = entries.map((indexes) =>
+            (indexes ?? []).map((index) => stored?.entries.find((entry) => entry.index === index))
+        );
+        const all = found.flat();
+        if (all.some((entry) => !entry)) return { refused: "no longer in History" };
+        if (all.some((entry) => entry.undone)) return { refused: "already undone" };
+        if (all.some((entry) => entry.waiting)) return { refused: "still saving" };
+        if (all.some((entry) => entry.undo?.waiting)) return { refused: "still undoing" };
+        const isBack = (entry) => back.includes(entry.index);
+        const others = actions
+            .flatMap((action) => action.entries)
+            .filter((entry) => !entry.undone && !all.includes(entry) && !isBack(entry));
+        const isNewer = (entry) =>
+            others.some((other) => other.index > entry.index && sameValue(entry, other)) ||
+            [...unlogged].some(([path, index]) => index > entry.index && overlap(path, entry.path));
+        const written = found.some((list, i) =>
+            list.some((entry) =>
+                [...unlogged].some(([path, index]) => index > entry.index && overlap(path, plainPath(writes[i].path)))
+            )
+        );
+        if (written || all.some(isNewer)) return { refused: "changed since" };
+        return { stored, found, back: stored.entries.filter(isBack) };
+    };
+
+    const settleUndo = ({ stored, found, back }, landed) => {
+        found.forEach((list, i) => {
+            for (const entry of list) {
+                delete entry.undo.waiting;
+                if (!landed) continue;
+                delete entry.undo;
+                if (landed[i]) entry.undone = true;
+            }
+        });
+        if (!landed?.some((ok, i) => ok && found[i].length)) return;
+        for (const entry of back) entry.undone = true;
+        stored.undoneAt = Date.now();
+    };
+
+    /** A write that isn't in the log counts as a newer save of its path all the same. */
+    const noteUnlogged = (writes) => {
+        const index = entryCount++;
+        const paths = writes.map((write) => plainPath(write.path));
+        const old = paths.map((path) => unlogged.get(path));
+        for (const path of paths) unlogged.set(path, index);
+        return (landed) =>
+            paths.forEach((path, i) => {
+                if (!landed || landed[i] || unlogged.get(path) !== index) return;
+                if (old[i] === undefined) unlogged.delete(path);
+                else unlogged.set(path, old[i]);
+            });
+    };
+
     return {
         actions,
-        answers,
-        drop,
+
+        /** The answer to a write sent here, once there is one; null when it never came here. */
+        answerTo: (write) => {
+            if (!answers.has(write)) return null;
+            return answers.get(write)?.answer ?? { status: 500, body: { error: NO_ANSWER, unsure: true } };
+        },
 
         /** Whether `change` ({ action: { id }, entries }) names one entry, or null for a mere check, per write. */
         fits: (change, writes) =>
@@ -88,29 +170,62 @@ function createChangeLog() {
             change.entries.every((entry) => entry === null || isEntry(entry)),
 
         /**
-         * Run a page's write with its entries in the log.
-         * @param {{ write?: string, change?: object }} request - the write's id, and what to log (none for an Undo's)
-         * @param {Array<{ value: any }>} writes
+         * Whether `undo` ({ id, entries, back, clear }) names the entries, by their numbers, that each write puts
+         * back, those whose old value the game has already, and the game's cached totals to clear after.
+         */
+        undoFits: (undo, writes) =>
+            typeof undo?.id === "string" &&
+            Array.isArray(undo.back) &&
+            Array.isArray(undo.clear) &&
+            undo.clear.every((path) => typeof path === "string") &&
+            Array.isArray(undo.entries) &&
+            undo.entries.length === writes.length &&
+            undo.entries.every((list) => list === null || (Array.isArray(list) && list.every(Number.isInteger))),
+
+        /**
+         * Run a page's write with its entries in the log, or an Undo's with the entries it puts back marked.
+         * @param {{ write?: string, change?: object, undo?: object }} request - the write's id, and what to log or
+         *   what it undoes
+         * @param {Array<{ path: string, value: any }>} writes
          * @param {() => Promise<{ status: number, body: object, landed: Array<boolean>|null }>} send - never rejects;
-         *   `landed` says it per write, and is null when nobody knows: those entries stay, marked `unsure`
+         *   `landed` says it per write, and is null when nobody knows
          * @returns {Promise<{ status: number, body: object }>}
          */
-        run({ write, change }, writes, send) {
-            const entries = change ? put(change, writes) : [];
-            const answer = send().then(({ status, body, landed }) => {
-                entries.forEach((entry, i) => {
-                    if (!entry) return;
-                    delete entry.kept.waiting;
-                    if (!landed) entry.kept.unsure = true;
-                    else if (!landed[i]) drop(entry);
-                });
+        run({ write, change, undo }, writes, send) {
+            let settle;
+            let answer = null;
+            if (undo) {
+                const taken = takeBack(undo, writes);
+                if (taken.refused) answer = Promise.resolve({ status: 409, body: { error: taken.refused } });
+                else {
+                    taken.found.forEach((list, i) =>
+                        list.forEach((entry) => (entry.undo = { value: writes[i].value, waiting: true }))
+                    );
+                    settle = (landed) => settleUndo(taken, landed);
+                }
+            } else if (change) {
+                const entries = put(change, writes);
+                settle = (landed) =>
+                    entries.forEach((entry, i) => {
+                        if (!entry) return;
+                        delete entry.kept.waiting;
+                        if (!landed) entry.kept.unsure = true;
+                        else if (!landed[i]) drop(entry);
+                    });
+            } else settle = noteUnlogged(writes);
+            const sent = { at: Infinity };
+            answer ??= send().then(({ status, body, landed }) => {
+                settle(landed);
                 return { status, body };
             });
-            if (typeof write === "string" && write) {
-                answers.set(write, { answer, logged: entries.filter(Boolean) });
-                if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value);
-            }
-            return answer;
+            sent.answer = answer.then((given) => {
+                sent.at = Date.now();
+                return given;
+            });
+            // ponytail: the ids stay for the session, so a late question isn't told that the write never came.
+            for (const [id, old] of answers) if (old && Date.now() - old.at > ANSWER_MS) answers.set(id, null);
+            if (typeof write === "string" && write) answers.set(write, sent);
+            return sent.answer;
         },
     };
 }
@@ -119,7 +234,7 @@ function createChangeLog() {
  * @param {object} app - TinyRouter
  * @param {ReturnType<typeof createChangeLog>} log - the log the write routes fill
  */
-function setupChangeRoutes(app, { actions, answers, drop }) {
+function setupChangeRoutes(app, { actions, answerTo }) {
     /** Every action this session, newest first. */
     app.get("/api/changes", (req, res) => {
         res.json({ actions: [...actions].reverse() });
@@ -127,31 +242,25 @@ function setupChangeRoutes(app, { actions, answers, drop }) {
 
     /** The answer to a write again, once the game gave it; 404 when that write never came here. */
     app.get("/api/changes/answer", async (req, res) => {
-        const sent = answers.get(new URL(req.url, "http://localhost").searchParams.get("write"));
-        if (!sent) return res.status(404).json({ error: "No such write" });
-        const { status, body } = await sent.answer;
+        const answer = answerTo(new URL(req.url, "http://localhost").searchParams.get("write"));
+        if (!answer) return res.status(404).json({ error: "No such write" });
+        const { status, body } = await answer;
         res.status(status).json(body);
     });
 
-    /** { write, missed } takes those entries of a write out: the page saw that the game kept another value. */
-    app.post("/api/changes/missed", async (req, res) => {
-        const { write, missed } = await req.json();
-        const sent = answers.get(write);
-        if (!sent || !Array.isArray(missed)) return res.status(404).json({ error: "No such write" });
-        for (const index of missed) if (sent.logged[index]) drop(sent.logged[index]);
-        res.json({ ok: true });
-    });
-
-    /** { id, indexes } marks those entries of the action as undone, or with `unsure` as maybe undone. */
+    /** { id, indexes } marks those entries of the action as undone: the game has their old values already. */
     app.post("/api/changes/undone", async (req, res) => {
-        const { id, indexes, unsure } = await req.json();
+        const { id, indexes } = await req.json();
         const stored = actions.find((entry) => entry.id === id);
         if (!stored || !Array.isArray(indexes)) return res.status(404).json({ error: "No such change" });
-        for (const entry of stored.entries)
-            if (indexes.includes(entry.index)) entry[unsure === true ? "unsure" : "undone"] = true;
-        if (unsure !== true) stored.undoneAt = Date.now();
+        for (const entry of stored.entries) {
+            if (!indexes.includes(entry.index)) continue;
+            entry.undone = true;
+            delete entry.undo;
+        }
+        stored.undoneAt = Date.now();
         res.json({ ok: true });
     });
 }
 
-module.exports = { createChangeLog, setupChangeRoutes };
+module.exports = { createChangeLog, setupChangeRoutes, NO_ANSWER };

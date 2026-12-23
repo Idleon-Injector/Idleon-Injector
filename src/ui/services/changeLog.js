@@ -10,7 +10,7 @@ import van from "../vendor/van-1.6.0.js";
 import { VIEWS } from "../state/constants.js";
 import { AREAS, pageTitle } from "../menu/menuModel.js";
 import { menuTree } from "../menu/pageRegistry.js";
-import { dropChanges, readGgaMany } from "./api.js";
+import { readGgaMany } from "./api.js";
 
 /**
  * Where the character in play has a PlayerDATABASE field live, when that isn't the top-level key of the same name. From
@@ -311,6 +311,7 @@ export const startChange = (rawPaths) => {
                 const owned = Boolean(saved) || active !== null;
                 entries.push({
                     path,
+                    slot: saved ? `${saved.field}${saved.rest}` : (live && savedPlaceOf(path)) || path,
                     hasBefore: Boolean(owned && read?.ok && read.value !== undefined),
                     before: read?.ok ? read.value : undefined,
                     // Read, but the game has nothing there: a write can say what that counts as (`missing`).
@@ -322,7 +323,12 @@ export const startChange = (rawPaths) => {
             return { action, entries };
         } catch (error) {
             console.warn("[changes] Could not read the old values; Undo won't be offered for this save.", error);
-            return { action, entries: paths.map((path) => ({ path, hasBefore: false, character: null, live: false })) };
+            return {
+                action,
+                entries: paths.map((path) => ({ path, hasBefore: false, character: null, live: false })),
+                // The injector itself didn't answer, so a write after this that can't get there either never left.
+                unreachable: !error.status && !error.timedOut,
+            };
         }
     })();
 };
@@ -337,18 +343,13 @@ const countLogged = (action, count) => {
 };
 
 /**
- * After the game read the values back: they are in the log since the write, so only one the game kept differently
- * (`missed`, by its place in the change) is taken out of it here. `landed`: how many it took.
+ * After the game answered: `landed` of the change's values are in the log since the write; the server took out those
+ * the game refused or kept differently. An open History reads it again either way.
  */
-export const finishChange = async (change, landed, missed = []) => {
-    const { action, write } = change;
-    if (missed.length)
-        await dropChanges(write, missed).catch((error) =>
-            console.warn("[changes] The change log kept a value the game didn't take.", error)
-        );
-    if (!landed) return;
+export const finishChange = ({ action }, landed) => {
     action.landed += landed;
-    countLogged(action, landed);
+    if (landed) countLogged(action, landed);
+    else changesVersion.val++;
 };
 
 /** After a write nobody knows the end of (`error`): it stays in the log, and its page reads what the game holds now. */

@@ -1089,9 +1089,8 @@ test("an undo's stat failure belongs to the character it ran for, though another
         const alt = row(root, "Lumi_Alt");
         const [altField] = pickerOf(alt);
         const waiting = held.length;
-        altField.listeners.change({
-            target: { value: next === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4" },
-        });
+        // One neither of them wears, so there is something to change.
+        altField.listeners.change({ target: { value: "EquipmentGown2" } });
         await until(() => held.length > waiting, "Alt's pick to read Alt in play and wait on its stat update");
         holdStats = null;
         held.splice(0).forEach((release) => release({ ok: false, message: "The game is busy" }));
@@ -1290,6 +1289,8 @@ test("Give everyone, its answer lost: it worked, or the page says that nobody kn
         await until(() => /\?/.test(trayLine(root)), "the question");
     };
 
+    const ready = () => !attrOf(button(root, "Give everyone"), "disabled");
+
     // The page never hears the server's answer: it asks again, and goes on as if it had come.
     let before = attire();
     let item = other();
@@ -1310,7 +1311,7 @@ test("Give everyone, its answer lost: it worked, or the page says that nobody kn
     await undoAction((await fetchChanges()).actions[0].id);
     assert.equal(attire(), before);
     await until(() => commands.slice(ran).includes("wide attirestats"), "the stats after the undo");
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await until(ready, "the page to have read again");
 
     // The server never hears the game's: it says so, and the line stays through the page's own new read.
     before = attire();
@@ -1328,7 +1329,7 @@ test("Give everyone, its answer lost: it worked, or the page says that nobody kn
     await until(() => /No answer from the game\. It may have saved\./.test(trayLine(root)), "what happened");
     await until(() => shown(row(root, "Lumi_Third")) === shown(row(root, "Lumi_Main")), "the rows to show it");
     await until(() => after(ran, "/computed/read").length >= 3, "the page to read again");
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await until(ready, "the page to have read again");
     assert.match(trayLine(root), /No answer from the game\. It may have saved\./);
     await undoAction((await fetchChanges()).actions[0].id);
     assert.equal(attire(), before);

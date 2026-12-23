@@ -2,6 +2,7 @@
 // landed or when nobody knows, so Undo can bring the old value back; it isn't when it didn't land; and Undo never puts
 // an old value over something newer.
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { afterEach, beforeEach, test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
@@ -10,7 +11,8 @@ import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 const { router, game } = await createFakeApi(fakeGameData());
 await loadUi(router);
 const { gga } = game;
-const { fetchChanges } = await importRepo("src/ui/services/api.js");
+const { fetchChanges, gga: writeGame, matchesVerifiedValue } = await importRepo("src/ui/services/api.js");
+const { valuesMatch } = createRequire(import.meta.url)("../src/modules/server/valuesMatch.js");
 const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
 const { runBulkSet, writeManyVerified, writeVerified } = await importRepo(
     "src/ui/components/views/account/accountShared.js"
@@ -34,9 +36,15 @@ beforeEach(() => {
     gga.OptionsListAccount[41] = 1;
     gga.OptionsListAccount[42] = 2;
 });
-afterEach(() => {
+// An answer a page that is gone never gets; it ends with the test, so its action doesn't stay open for the next ones.
+let gone = [];
+const pageGone = () => new Promise((_resolve, reject) => gone.push(reject));
+afterEach(async () => {
     globalThis.fetch = realFetch;
     game.runtime.evaluate = evaluate;
+    for (const end of gone) end(new TypeError("Failed to fetch"));
+    gone = [];
+    await new Promise((resolve) => setTimeout(resolve, 20));
 });
 
 const isWrite = (url) => /\/game\/gga\/write(-many)?$/.test(String(url));
@@ -131,9 +139,9 @@ test("the page reloaded while it saved: the save is in History all the same", as
         if (!isWrite(url)) return realFetch(url, options);
         await realFetch(url, options);
         arrived();
-        return new Promise(() => {}); // the page that asked is gone
+        return pageGone(); // the page that asked is gone
     };
-    void save(TWO, "before the reload");
+    void save(TWO, "before the reload").catch(() => {});
     await landed;
     globalThis.fetch = realFetch;
     const action = await labelled("before the reload");
@@ -218,7 +226,7 @@ test("an Undo nobody knows the end of: the page reads again, and the next press 
         const { id } = await labelled(label);
         reloadPlace.val = null;
         loseGame({ runs });
-        await assert.rejects(undoAction(id), /^Error: No answer from the game\. It may have saved\.$/);
+        await assert.rejects(undoAction(id), /^Error: No answer from the game\. It may be undone\.$/);
         assert.ok(reloadPlace.val);
         assert.deepEqual([at(A), at(B)], runs ? [1, 2] : [10, 20]);
         await undoAction(id);
@@ -311,4 +319,288 @@ test("Set all, nobody knows: the rows show what the game holds, and Undo all put
     );
     await undoAction(lastBulkAction.val.action.id);
     assert.deepEqual([at(A), at(B)], [1, 2]);
+});
+
+/** The next write lands, and then nothing reaches the injector until the connection is back (the returned call). */
+const dropConnection = () => {
+    globalThis.fetch = async (url, options) => {
+        if (isWrite(url)) {
+            globalThis.fetch = async () => {
+                throw new TypeError("Failed to fetch");
+            };
+            await realFetch(url, options);
+        } else return realFetch(url, options);
+        throw new TypeError("Failed to fetch");
+    };
+    return () => (globalThis.fetch = realFetch);
+};
+/** The next write lands and its answer breaks off after its headers. */
+const cutAnswer = () => {
+    globalThis.fetch = async (url, options) => {
+        const response = await realFetch(url, options);
+        if (!isWrite(url)) return response;
+        globalThis.fetch = realFetch;
+        const body = new ReadableStream({ start: (stream) => stream.error(new TypeError("network error")) });
+        return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+    };
+};
+
+test("an answer cut off after its headers is a lost one", async () => {
+    for (const saveIt of [() => writeVerified(A, 10), () => writeManyVerified(ONE)]) {
+        gga.OptionsListAccount[41] = 1;
+        cutAnswer();
+        await withAction({ label: "cut short" }, saveIt);
+        const { id, entries } = await newest();
+        assert.deepEqual(
+            entries.map(({ before, after }) => [before, after]),
+            [[1, 10]]
+        );
+        await undoAction(id);
+        assert.equal(at(A), 1);
+    }
+});
+
+test("an Undo that landed while the connection went is marked as undone, and a newer save stays", async () => {
+    await save(ONE, "before it went");
+    const { id } = await labelled("before it went");
+    const back = dropConnection();
+    await assert.rejects(undoAction(id), /It may be undone/);
+    back();
+    assert.equal(at(A), 1);
+    assert.ok((await labelled("before it went")).entries.every(({ undone }) => undone));
+    await save(ONE, "saved again");
+    await assert.rejects(undoAction(id), /already undone/);
+    assert.equal(at(A), 10);
+});
+
+test("an Undo nobody knows the end of, then the same value saved again: the old one isn't put over it", async () => {
+    for (const runs of [true, false]) {
+        const label = `then again, ${runs}`;
+        gga.OptionsListAccount[41] = 1;
+        await save(ONE, label);
+        const { id } = await labelled(label);
+        loseGame({ runs });
+        await assert.rejects(undoAction(id), /It may be undone/);
+        await save(ONE, `${label}, newer`);
+        await assert.rejects(undoAction(id), /changed since/);
+        assert.equal(at(A), 10);
+    }
+});
+
+test("an Undo nobody knows the end of, of an action that saved one value twice: the next press ends it", async () => {
+    for (const runs of [true, false]) {
+        const label = `twice, ${runs}`;
+        await withAction({ label }, async () => {
+            await writeManyVerified(TWO);
+            await writeManyVerified([{ path: A, value: 20 }]);
+        });
+        const { id } = await labelled(label);
+        loseGame({ runs });
+        await assert.rejects(undoAction(id), /It may be undone/);
+        await undoAction(id);
+        assert.deepEqual([at(A), at(B)], [1, 2]);
+        assert.ok((await labelled(label)).entries.every(({ undone }) => undone));
+    }
+});
+
+test("the cached totals go with an Undo whose answer got lost, wherever it got lost", async () => {
+    const path = "OptionsListAccount[319]";
+    const old = gga.OptionsListAccount[319];
+    const totals = gga.DNSM.h;
+    for (const [name, lose] of [
+        ["the server's answer", loseAnswer],
+        ["the connection", dropConnection],
+        ["the game's answer", loseGame],
+    ]) {
+        await save([{ path, value: 7 }], name);
+        const { id } = await labelled(name);
+        totals.SummWinBonus = 99;
+        lose();
+        await undoAction(id).catch(() => {});
+        globalThis.fetch = realFetch;
+        await undoAction(id).catch(() => {});
+        assert.equal(gga.OptionsListAccount[319], old, name);
+        assert.equal("SummWinBonus" in totals, false, name);
+        assert.ok((await labelled(name)).entries[0].undone, name);
+    }
+});
+
+test("a value that runs on by itself goes back after an Undo whose answer got lost", async () => {
+    for (const runs of [true, false]) {
+        const label = `growth, ${runs}`;
+        gga.OptionsListAccount[41] = 1;
+        await save([{ path: A, value: 500, runs: true }], label);
+        const { id } = await labelled(label);
+        loseGame({ runs });
+        await assert.rejects(undoAction(id), /It may be undone/);
+        gga.OptionsListAccount[41] += 3;
+        await undoAction(id);
+        assert.equal(at(A), 1);
+    }
+});
+
+test("a newer save of the whole object around a value, or of one inside it, is newer too", async () => {
+    gga.OptionsListAccount[43] = { a: 11, b: 2 };
+    const inner = [{ path: "OptionsListAccount[43].a", value: 16 }];
+    const whole = [{ path: "OptionsListAccount[43]", value: { a: 16, b: 5 } }];
+    try {
+        loseGame({ runs: false });
+        await assert.rejects(save(inner, "one stat"), /No answer/);
+        await save(whole, "all stats");
+        await assert.rejects(undoAction((await labelled("one stat")).id), /changed since/);
+        assert.deepEqual({ ...gga.OptionsListAccount[43] }, { a: 16, b: 5 });
+        await undoAction((await labelled("all stats")).id);
+        assert.deepEqual({ ...gga.OptionsListAccount[43] }, { a: 11, b: 2 });
+        await undoAction((await labelled("one stat")).id);
+
+        await save(whole, "all stats, first");
+        await save(inner, "one stat, later");
+        await assert.rejects(undoAction((await labelled("all stats, first")).id), /changed since/);
+        assert.deepEqual({ ...gga.OptionsListAccount[43] }, { a: 16, b: 5 });
+    } finally {
+        gga.OptionsListAccount[43] = 0;
+    }
+});
+
+test("a newer save from Search, which isn't in the log, stays too; one that failed doesn't count", async () => {
+    loseGame({ runs: false });
+    await assert.rejects(save(ONE, "then Search"), /No answer/);
+    await writeGame(A, 10);
+    await assert.rejects(undoAction((await labelled("then Search")).id), /changed since/);
+    assert.equal(at(A), 10);
+
+    gga.OptionsListAccount[42] = 2;
+    await save([{ path: B, value: 20 }], "Search failed");
+    loseAnswer({ arrives: false });
+    await assert.rejects(writeGame(B, 30));
+    await undoAction((await labelled("Search failed")).id);
+    assert.equal(at(B), 2);
+});
+
+test("a save that lands between an Undo's look at the log and its write stays", async () => {
+    await save(ONE, "older");
+    const { id } = await labelled("older");
+    globalThis.fetch = async (url, options) => {
+        if (isWrite(url)) {
+            globalThis.fetch = realFetch;
+            await save(ONE, "just now");
+        }
+        return realFetch(url, options);
+    };
+    await assert.rejects(undoAction(id), /changed since/);
+    assert.equal(at(A), 10);
+    await undoAction((await labelled("just now")).id);
+    await undoAction(id);
+    assert.equal(at(A), 1);
+});
+
+test("an Undo asks the game for no more when the log is long", async () => {
+    const path = (field) => `PlayerDATABASE.h[Lumi_Main].h.${field}`;
+    for (let i = 0; i < 40; i++) await save([{ path: path("Lv0[2]"), value: 40 + i }], "older");
+    loseGame({ runs: true });
+    await assert.rejects(save([{ path: path("Lv0[3]"), value: 77 }], "unsure"), /No answer/);
+    const { id } = await labelled("unsure");
+    let sent = 0;
+    globalThis.fetch = (url, options) => (sent++, realFetch(url, options));
+    await undoAction(id).catch(() => {});
+    assert.ok(sent < 10, `${sent} requests`);
+});
+
+test("a page that is gone before the game kept another value leaves nothing in History", async () => {
+    let kept = 1;
+    Object.defineProperty(gga.OptionsListAccount, 41, {
+        get: () => kept,
+        set: (value) => {
+            kept = Math.min(5, value);
+        },
+        configurable: true,
+        enumerable: true,
+    });
+    try {
+        for (const saveIt of [() => writeVerified(A, 10), () => writeManyVerified(ONE)]) {
+            let arrived;
+            const landed = new Promise((resolve) => (arrived = resolve));
+            globalThis.fetch = async (url, options) => {
+                if (!isWrite(url)) return realFetch(url, options);
+                arrived(await realFetch(url, options));
+                return pageGone();
+            };
+            void withAction({ label: "page gone" }, saveIt).catch(() => {});
+            await landed;
+            assert.equal(await labelled("page gone"), undefined);
+        }
+    } finally {
+        Object.defineProperty(gga.OptionsListAccount, 41, {
+            value: 1,
+            writable: true,
+            configurable: true,
+            enumerable: true,
+        });
+    }
+});
+
+test("the injector closed since before the save: it fails as it did, with no Undo all", async () => {
+    const offered = lastBulkAction.val;
+    globalThis.fetch = async () => {
+        throw new TypeError("Failed to fetch");
+    };
+    for (const saveIt of [() => writeVerified(A, 10), () => writeManyVerified(ONE)])
+        await assert.rejects(withAction({ label: "closed" }, saveIt), /Failed to fetch/);
+    assert.equal(lastBulkAction.val, offered);
+});
+
+test("a game page without its helpers yet: nothing ran, so nothing is in History, and an open one reads again", async () => {
+    for (const saveIt of [() => writeVerified(A, 10), () => writeManyVerified(ONE)]) {
+        game.runtime.evaluate = async (request) =>
+            /^writeGamePaths?\(/.test(request.expression)
+                ? {
+                      exceptionDetails: {
+                          text: "Uncaught",
+                          exception: {
+                              description: `ReferenceError: ${/^\w+/.exec(request.expression)[0]} is not defined\n    at x`,
+                          },
+                      },
+                  }
+                : evaluate.call(game.runtime, request);
+        const seen = changesVersion.val;
+        await assert.rejects(withAction({ label: "no helpers" }, saveIt), /is not defined/);
+        assert.equal(await labelled("no helpers"), undefined);
+        assert.ok(changesVersion.val > seen);
+    }
+});
+
+test("many other writes before the page asks: the answer is still there, and an old one is no 'never came'", async (t) => {
+    globalThis.fetch = async (url, options) => {
+        if (!isWrite(url)) return realFetch(url, options);
+        await realFetch(url, options);
+        globalThis.fetch = realFetch;
+        for (let i = 0; i < 60; i++) await writeGame(B, 100 + i);
+        throw new TypeError("Failed to fetch");
+    };
+    await save(ONE, "in a crowd");
+    assert.equal((await labelled("in a crowd")).entries.length, 1);
+
+    globalThis.fetch = async (url, options) => {
+        if (!isWrite(url)) return realFetch(url, options);
+        await realFetch(url, options);
+        globalThis.fetch = realFetch;
+        const now = Date.now();
+        t.mock.method(Date, "now", () => now + 61000);
+        await writeGame(B, 5);
+        throw new TypeError("Failed to fetch");
+    };
+    await assert.rejects(save([{ path: A, value: 11 }], "much later"), /It may have saved/);
+    assert.equal((await labelled("much later")).entries.length, 1);
+});
+
+test("the server's rule for what the game kept is the page's", () => {
+    const values = [0, 1, 2, -1, 1.5, "", " ", "0", "1", "1.5", "a", "true", " False ", true, false, null];
+    values.push([], [1, "2"], ["1", 2], {}, { a: 1, b: [2] }, { b: [2], a: 1 }, { a: 1 }, "[object Object]");
+    for (const expected of values)
+        for (const actual of [...values, undefined])
+            assert.equal(
+                valuesMatch(expected, actual),
+                matchesVerifiedValue(expected, actual),
+                `${JSON.stringify(expected)} and ${JSON.stringify(actual)}`
+            );
 });
