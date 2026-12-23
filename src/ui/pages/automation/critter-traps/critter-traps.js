@@ -11,6 +11,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatTimeLeft } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import { createStaticRowReconciler, getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
@@ -62,7 +63,7 @@ const TrapsAutomationTab = () => {
         read: async (automation) => {
             const data = await readComputed("automation", "traps");
             minReady.sync(automation.trapsMinReady);
-            for (const traps of data.characters) getOrCreateState(characters, traps.name, null).val = traps;
+            for (const traps of data.characters) setIfChanged(getOrCreateState(characters, traps.name, null), traps);
             reconcile(data.characters.map(({ name }) => name).join("|"), () =>
                 data.characters.map(({ name }) => CharacterRow(name))
             );

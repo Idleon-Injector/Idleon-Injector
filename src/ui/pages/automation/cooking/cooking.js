@@ -147,7 +147,7 @@ const CookingAutomationTab = () => {
             foodLust.val = data.foodLust;
             maxMeal.val = data.maxMeal;
             for (const upgrade of data.upgrades) setIfChanged(getOrCreateState(upgrades, upgrade.id, {}), upgrade);
-            for (const meal of data.meals) getOrCreateState(meals, meal.id, {}).val = meal;
+            for (const meal of data.meals) setIfChanged(getOrCreateState(meals, meal.id, {}), meal);
 
             reconcileSpices(data.spices.map(({ spice }) => spice).join("|"), () =>
                 data.spices.map(({ spice }, n) =>
