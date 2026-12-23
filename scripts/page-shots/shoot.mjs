@@ -201,9 +201,9 @@ const PAGE_HELPERS = String.raw`(() => {
             return [...document.querySelectorAll(".loader-box")].some(visible) ? "a loader" : "";
         },
         enter() { opened = new Set(); named = []; },
-        // Whether the page's pick of its parts (Hole's caverns, in place of tabs) stands on this one.
+        // Whether the page's pick of its parts (a row of pictures or a picker, in place of tabs) stands on this one.
         picked(name) {
-            const on = [...pane().querySelectorAll("button[aria-expanded]")].some((b) => visible(b) && b.textContent.trim().startsWith(name));
+            const on = [...pane().querySelectorAll("button[aria-expanded], .picture-row__item.is-picked")].some((b) => visible(b) && b.textContent.trim().startsWith(name));
             if (on) named.push(name);
             return on;
         },
@@ -562,7 +562,7 @@ async function main() {
                         const tab = tabs.find((t) => t.label === label);
                         if (!tab || (await isPicked(label))) continue;
                         await evaluate(
-                            `import("/state/store.js").then((m) => m.default.openMenu(${JSON.stringify({ ...open, tab: tab.id })}))`
+                            `import(${MENU_FILES} + "state/store.js").then((m) => m.default.openMenu(${JSON.stringify({ ...open, tab: tab.id })}))`
                         );
                         await settle();
                         if (await isPicked(label)) await shoot([area.name, ...page.path.map(slug), slug(label)]);
