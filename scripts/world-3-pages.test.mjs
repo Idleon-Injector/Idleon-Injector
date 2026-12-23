@@ -528,6 +528,13 @@ const typeAndEnter = async (row, value) => {
     await until(() => /save-state--(success|error)/.test(classes(byClass(row, "save-state")[0])), "the save to finish");
 };
 
+// A mob's characters show, and are made, once its name opens them.
+const openDeathNote = () => openPage("src/ui/pages/world-3/death-note/death-note.js", (r) => firstMobRow(r));
+const firstMobRow = (root) => byClass(root, "dn-mob-row")[0];
+const openMob = (row) => click(byClass(row, "row-opener")[0]);
+const playerRow = (row, name) =>
+    byClass(row, "dn-player-row").find((r) => text(byClass(r, "account-row__name")[0]) === name);
+
 test("Death Note: a kill count saves to the character on its row, whoever is in play now", async () => {
     gga.UserInfo[0] = "Lumi_Main";
     // The real game keeps numbers for the kill requirement.
@@ -537,13 +544,11 @@ test("Death Note: a kill count saves to the character on its row, whoever is in 
     gga.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Main.h.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Alt.h.KillsLeft2Advance[0][0] = required - 5;
-    const root = await openPage("src/ui/pages/world-3/death-note/death-note.js", (r) =>
-        byClass(r, "dn-player-row").some((row) => text(row).includes("In play"))
-    );
-    const firstRowOf = (name) =>
-        byClass(root, "dn-player-row").find((row) => text(byClass(row, "account-row__name")[0]) === name);
-    const mainRow = firstRowOf("Lumi_Main");
-    const altRow = firstRowOf("Lumi_Alt");
+    const row = firstMobRow(await openDeathNote());
+    openMob(row);
+    const mainRow = playerRow(row, "Lumi_Main");
+    const altRow = playerRow(row, "Lumi_Alt");
+    assert.match(text(mainRow), /In play/);
 
     switchCharacter("Lumi_Alt");
     await typeAndEnter(mainRow, 7);
@@ -612,12 +617,9 @@ test("Death Note: a switch while the live kills save leaves the new character's 
     gga.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Main.h.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Alt.h.KillsLeft2Advance[0][0] = required - 5;
-    const root = await openPage("src/ui/pages/world-3/death-note/death-note.js", (r) =>
-        byClass(r, "dn-player-row").some((row) => text(row).includes("In play"))
-    );
-    const mainRow = byClass(root, "dn-player-row").find(
-        (row) => text(byClass(row, "account-row__name")[0]) === "Lumi_Main"
-    );
+    const row = firstMobRow(await openDeathNote());
+    openMob(row);
+    const mainRow = playerRow(row, "Lumi_Main");
     const hold = holdWrites();
     try {
         const save = quietly(() => typeAndEnter(mainRow, 7));
@@ -770,9 +772,6 @@ const setMobKills = (kills) => {
 const dbKills = (name) => gga.CustomLists.h.MapDetails[0][0][0] - gga.PlayerDATABASE.h[name].h.KillsLeft2Advance[0][0];
 const liveKills = () => gga.CustomLists.h.MapDetails[0][0][0] - gga.KillsLeft2Advance[0][0];
 const isHidden = (node) => Boolean(node.attributes.hidden);
-const openDeathNote = () =>
-    openPage(DEATH_NOTE, (r) => byClass(r, "dn-player-row").some((row) => text(row).includes("In play")));
-const firstMobRow = (root) => byClass(root, "dn-mob-row")[0];
 const skullOpener = (row) => byClass(row, "dn-skull-opener")[0];
 const skullOption = (row, id) =>
     elements(row).find((node) => node.attributes.role === "option" && node.attributes["data-id"] === id);
@@ -1196,7 +1195,8 @@ test("Death Note: a character's kills typed while a skull saves land after it", 
     setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
     const root = await openDeathNote();
     const row = firstMobRow(root);
-    const altRow = byClass(row, "dn-player-row").find((r) => text(byClass(r, "account-row__name")[0]) === "Lumi_Alt");
+    openMob(row);
+    const altRow = playerRow(row, "Lumi_Alt");
     // Only the skull's write is held on its way to the game; the typed one would overtake it.
     const realFetch = globalThis.fetch;
     let release;
@@ -1221,6 +1221,37 @@ test("Death Note: a character's kills typed while a skull saves land after it", 
         globalThis.fetch = realFetch;
     }
 });
+
+test("Death Note: a mob's characters are made when it opens, stay with their drafts while it's closed, and an open mob stays open through a rebuild", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
+    const root = await openDeathNote();
+    assert.equal(byClass(root, "dn-player-row").length, 0, "no character's row before a mob opens");
+    const row = firstMobRow(root);
+    openMob(row);
+    const altRow = playerRow(row, "Lumi_Alt");
+    assert.equal(byClass(root, "dn-player-row").length, PLAYERS.length, "only the opened mob's");
+    // A save made elsewhere on the row (a skull) shows on the characters' rows, closed or not.
+    openMob(row);
+    assert.ok(isHidden(altRow.parentNode), "closed");
+    await pickSkull(row, "1");
+    openMob(row);
+    assert.equal(playerRow(row, "Lumi_Alt"), altRow, "the same row, kept");
+    assert.equal(elements(altRow).find((node) => node.nodeName === "input").value, "33.3K");
+
+    // Another character in play makes the rows again: the open mob's come with it.
+    switchCharacter("Lumi_Alt");
+    try {
+        click(buttonIn(root, "Refresh"));
+        await until(() => firstMobRow(root) !== row, "the rows to be made again");
+        const again = firstMobRow(root);
+        assert.match(text(playerRow(again, "Lumi_Alt")), /In play/);
+        assert.ok(!isHidden(playerRow(again, "Lumi_Alt").parentNode), "still open");
+    } finally {
+        switchCharacter("Lumi_Main");
+    }
+});
+
 const DN_MOBS_W1 = () => gga.CustomLists.h.DeathNoteMobs[0].filter(Boolean).length;
 
 const openLibrary = async () => {
