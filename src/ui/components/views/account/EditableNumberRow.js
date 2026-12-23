@@ -195,6 +195,13 @@ export const EditableNumberRow = ({
                     rowMore && !max && !resetAction && !extraActions.length && "has-more--field"
                 ),
             ...handlers,
+            // While the number, its − or its + has the focus: on a phone the + stands where the row's "…" is.
+            onfocusin: (e) =>
+                row.toggleAttribute("data-in-number", row.querySelector(".number-input-wrapper").contains(e.target)),
+            onfocusout: (e) => {
+                row.removeAttribute("data-in-number");
+                handlers.onfocusout?.(e);
+            },
         },
         info,
         // The badge only adds what the field doesn't say, a state; the value and its cap show once, in the field.

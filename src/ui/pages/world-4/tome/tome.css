@@ -14,11 +14,11 @@
 @media (hover: none), (max-width: 600px) {
     .viewport .tome-row .account-row__controls {
         width: auto;
-        padding-right: 46px;
+        padding-right: 38px;
     }
 
     .viewport .tome-row__value {
-        width: 5.5rem;
-        padding-right: 2px;
+        width: auto;
+        padding-right: calc(var(--cap-room) + 2px);
     }
 }

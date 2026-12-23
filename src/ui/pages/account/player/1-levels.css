@@ -19,3 +19,8 @@
     min-height: 72px;
     padding: 6px 10px 6px 6px;
 }
+/* "Construction level" on a phone: no word breaks. */
+.viewport [data-narrow-tiles] .levels-grid .press-tile {
+    column-gap: 7px;
+    padding-right: 2px;
+}

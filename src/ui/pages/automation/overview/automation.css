@@ -249,6 +249,8 @@
         width: auto;
     }
 
+    /* The switches stand on the names' lines here too, so the head doesn't name them. */
+    .viewport .automation-rows.value-table--wide .value-head .value-cells > .column--switch:last-child,
     .viewport .automation-rows.value-table--wide .automation-row .value-cell__label,
     .viewport
         .automation-rows.value-table--wide
