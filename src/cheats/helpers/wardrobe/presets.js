@@ -1437,6 +1437,8 @@ export const wardrobePresets = [
         name: "Max Damage",
         description: "The highest damage the game shows.",
         main: "Damage",
+        // Its picks were the best on a finished account; another one can do more damage with Boss DPS, and gets that.
+        or: "bossdps",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",

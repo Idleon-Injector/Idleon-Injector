@@ -177,12 +177,17 @@ export function perfectEquippedWrites() {
         equipmentWorld(gga)
     );
     if (!gga.DNSM.h.TotStatMAP?.h) throw new Error("Equipment stat cache is unavailable. Nothing changed.");
+    // Only what isn't perfect yet: an item that is stays as it is, and isn't counted.
+    const equipment = plan.equipment.filter(({ group, slot, stats }) => {
+        const now = gga.EquipmentMap[group][slot].h;
+        return Object.keys(stats).some((key) => String(stats[key] ?? 0) !== String(now[key] ?? 0));
+    });
     return {
-        writes: plan.equipment.map(({ group, slot, stats }) => ({
+        writes: equipment.map(({ group, slot, stats }) => ({
             path: `EquipmentMap[${group}][${slot}].h`,
             value: stats,
         })),
-        items: plan.equipment.map(({ item }) => item),
+        items: equipment.map(({ item }) => item),
         skipped: plan.skipped,
         primaryStat: plan.primaryStat,
     };
