@@ -53,7 +53,7 @@ const visible = (node) => node.getClientRects().length > 0;
  * Arrow keys move through pictures laid out in lines: Left and Right one, Up and Down to the nearest one in the next
  * line, Home and End to the ends. They only move; Enter or Space presses.
  */
-const moveByKeys = (e, items) => {
+export const moveByKeys = (e, items) => {
     if (e.altKey || e.ctrlKey || e.metaKey || !/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)) return;
     const shown = items.filter(visible);
     const at = shown.indexOf(e.target);

@@ -34,8 +34,13 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
+import {
+    GamePicture,
+    loadPictures,
+    tabPictures,
+} from "../../../components/views/account/components/GamePicture.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import {
     bonusText,
@@ -526,16 +531,21 @@ const readCaverns = async () => {
     };
 };
 
+// A cavern as it stands in the Hole, by its place there (HolePOI<n>); the Jars by how many of them stand, 10_0 the first.
+const doorOf = (_, n) => `POI${n === 10 ? "10_0" : n}`;
+
 const CavernsTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Caverns" });
     const openTab = van.state(CAVERNS[0].id);
     const picturesOf = tabPictures(openTab);
     const pictures = CAVERNS.map(({ id }) => picturesOf(id, { kind: "hole" }));
     const lists = pictures.map((own) => NumberList({ pictures: own }));
+    const doors = van.state(false);
 
     const load = () =>
         run(async () => {
             const data = await readCaverns();
+            await loadPictures("hole", CAVERNS.map(doorOf), doors);
             await Promise.all(
                 CAVERNS.map(async (cavern, i) => {
                     const rows = cavern.rows(data);
@@ -567,6 +577,7 @@ const CavernsTab = () => {
                 tabs: CAVERNS.map((cavern, i) => ({
                     id: cavern.id,
                     label: cavern.label,
+                    art: GamePicture({ kind: "hole", name: doorOf(cavern, i), shown: doors, ...ROW_PICTURE }),
                     content: div({ class: "field-columns" }, lists[i].node),
                 })),
             })

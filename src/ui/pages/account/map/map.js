@@ -79,6 +79,7 @@ const MapTab = () => {
     const read = async () => {
         const asked = world.val;
         const answer = await readComputed("map", "places", [Number(asked)]);
+        await selector.setCharacters([ALL, ...answer.characters]);
         if (asked !== world.val) return; // the next read is this world's
         // The character shown before can be gone, and at first it's the one in play.
         if (who.val !== EVERYONE && !answer.characters.includes(who.val)) who.val = answer.inPlay;
@@ -88,7 +89,6 @@ const MapTab = () => {
             if (places.has(place.id)) places.get(place.id).val = place;
             else places.set(place.id, van.state(place));
         info.val = answer;
-        selector.setCharacters([ALL, ...answer.characters]);
         showPlaces(shown.map(({ id }) => id));
     };
     const load = async () => {
@@ -570,7 +570,6 @@ const MapTab = () => {
         SlidingTabs({ tabs: WORLDS, activeId: world, label: "World" }),
         div(
             { class: "map-tools" },
-            selector.node,
             undoButton,
             ActionButton({
                 label: "Open all",
@@ -579,6 +578,7 @@ const MapTab = () => {
             }),
             lockAll
         ),
+        selector.node,
         span({ class: "map-notice" }, () => (said.val ? "" : notice())),
         Said({ said, className: "map-said" })
     );

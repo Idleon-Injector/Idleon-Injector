@@ -197,7 +197,7 @@ const PrayersTab = () => {
     const applySnapshot = (next) => {
         if (!next.players.some((player) => player.name === selected.val)) selected.val = next.current;
         snapshot.val = next;
-        characterSelector.setCharacters(next.players.map((player) => player.name));
+        void characterSelector.setCharacters(next.players.map((player) => player.name));
         next.definitions.forEach(({ id, data }) => {
             getOrCreateState(levelStates, id).val = next.levels[id];
             getOrCreateState(metadataStates, id, data).val = data;
@@ -309,7 +309,11 @@ const PrayersTab = () => {
                     message.val += ` Prayer effect cache refresh failed: ${cacheError.message}`;
                 }
             }
-            await runLoad(async () => applySnapshot(await readSnapshot()));
+            await runLoad(async () => {
+                const next = await readSnapshot();
+                await characterSelector.setCharacters(next.players.map((player) => player.name));
+                applySnapshot(next);
+            });
             throw caught;
         } finally {
             busy.val = false;

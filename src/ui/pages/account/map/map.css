@@ -157,14 +157,19 @@
     align-items: center;
     gap: 2px;
 }
-.map-tools .character-picker {
-    margin-right: 6px;
+/* The characters, over the map's sky: without their class, whose picture says it, so the map keeps its size. */
+.map-line .picture-row {
+    flex: 1 1 100%;
+    max-width: calc(100% + 2 * var(--row-pad));
+    margin: 0 calc(-1 * var(--row-pad));
+    pointer-events: none;
 }
-/* The names open under the line's end, as wide as they need. */
-.map-tools .character-picker .pick-in-place {
-    right: 0;
-    left: auto;
-    width: 30rem;
+.map-line .picture-row__item,
+.map-line .picture-row__more {
+    pointer-events: auto;
+}
+.map-line .picture-row__note {
+    display: none;
 }
 .map-tools .btn-sm {
     height: 36px;
@@ -321,6 +326,7 @@
     .map-tools {
         flex: 1 1 100%;
         gap: 0;
+        justify-content: flex-end;
     }
     .map-tools .btn-sm {
         flex: none;
@@ -332,19 +338,6 @@
     }
     .map-tools .map-lock[data-again]::after {
         padding: 0 6px;
-    }
-    .map-tools .character-picker {
-        flex: 0 1 auto;
-        min-width: 0;
-        margin-right: auto;
-    }
-    .map-tools .character-picker__label {
-        display: none;
-    }
-    .map-tools .character-picker .pick-in-place {
-        right: auto;
-        left: 0;
-        width: calc(100vw - 100px);
     }
     /* The line is full here, so Undo stands on the title's. */
     .map-undo {
