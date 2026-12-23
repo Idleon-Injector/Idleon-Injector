@@ -362,7 +362,7 @@ test("Restore all writes everything restorable, the game's own progress too, and
 });
 
 // #649: the restore took the item and its balls back, and the game side still held them as given.
-test("a restore that takes an Event Shop item and its gift back lets the item give again", async () => {
+test("a restore that takes an Event Shop item and its gift back lets the item give again, and going back doesn't", async () => {
     const { readComputed, writePaths } = await importRepo("src/cheats/api/stateAccessors.js");
     gga.CustomLists.h.NinjaInfo = Object.assign([], { 39: ["Omega_Balls_@_Gives_Omega_Balls", "200"] });
     gga.Number2Letter = ["_"];
@@ -379,8 +379,17 @@ test("a restore that takes an Event Shop item and its gift back lets the item gi
     const res = await restore(app, id, ["OptionsListAccount"]);
     assert.equal(res.body.ok, true, JSON.stringify(res.body));
     assert.deepEqual([gga.OptionsListAccount[311], gga.OptionsListAccount[625]], ["", 7]);
+
+    // Back again with "Before restore": the item returns with its balls, so off and on gives no more.
+    assert.equal((await restore(app, res.body.before, ["OptionsListAccount"])).body.ok, true);
+    assert.deepEqual([gga.OptionsListAccount[311], gga.OptionsListAccount[625]], ["_", 17]);
+    gga.OptionsListAccount[311] = "";
     own();
-    assert.equal(gga.OptionsListAccount[625], 17);
+    assert.deepEqual([gga.OptionsListAccount[311], gga.OptionsListAccount[625]], ["_", 17]);
+
+    await restore(app, id, ["OptionsListAccount"]);
+    own();
+    assert.equal(gga.OptionsListAccount[625], 17, "taken back once more, it gives again");
 });
 
 test("a selection matching only protected values has nothing to restore", async () => {
