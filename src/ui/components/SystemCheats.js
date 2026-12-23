@@ -526,10 +526,9 @@ export const SystemCheats = (page, content) => {
             store.app.activeTab !== VIEWS.PAGES.id || (store.app.menuPage && store.app.menuPage !== page.id);
         if (!n || n === shownFocus || !hit || (hit.tab && hit.tab !== page.tab) || elsewhere) return;
         shownFocus = n;
-        // Once the panel is in the page (a page the hit opens places it a frame or two later): VanJS drops the bindings
-        // of a panel that isn't in the page yet when a state changes.
+        // Once the panel has its place (on a page the hit opens, a frame or two later) and is seen.
         const show = () => {
-            if (!panel.isConnected) return (showWhenPlaced = show);
+            if (panel.hidden) return (showWhenPlaced = show);
             open.val = true;
             const row = rows.querySelector(`[data-cheat="${CSS.escape(cheat)}"]`);
             // A setting the search found opens its cheat's strength and shows it there.
@@ -574,7 +573,8 @@ export const SystemCheats = (page, content) => {
         if (searchHits.val && openId.rawVal && !side.rawVal && !elsewhere) openId.val = null;
     });
     const shown = () => {
-        if (showWhenPlaced && panel.isConnected) {
+        panel.hidden = false;
+        if (showWhenPlaced) {
             const show = showWhenPlaced;
             showWhenPlaced = null;
             show();
@@ -620,6 +620,10 @@ export const SystemCheats = (page, content) => {
     // The page's header may come a frame or two after the page itself. A page not on screen by then (left at once, or
     // the menu hidden) stops asking every frame and is placed when it shows: its content grows from nothing.
     let frames = 60;
+    // It waits in the page, not outside the document: VanJS drops what follows a state on a node that is outside it when
+    // it cleans up (once a second), and the button then took every press and never opened.
+    panel.hidden = true;
+    content.append(panel);
     const tryPlace = () => place() || (--frames ? requestAnimationFrame(tryPlace) : watcher.observe(content));
     requestAnimationFrame(tryPlace);
     return panel;

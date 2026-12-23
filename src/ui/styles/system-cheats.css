@@ -8,6 +8,9 @@
     flex: none;
     min-height: 0;
 }
+.system-cheats[hidden] {
+    display: none;
+}
 .system-cheats .account-section__header {
     flex: none;
 }
