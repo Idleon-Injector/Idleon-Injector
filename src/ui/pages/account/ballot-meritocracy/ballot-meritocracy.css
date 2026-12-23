@@ -57,6 +57,10 @@
     grid-column: 1 / -1;
     margin-top: 20px;
 }
+/* "On, since a bonus was switched on" takes a second line: the buttons under it stay where they are. */
+.votes-main .automation-row__status {
+    min-height: 2.5rem;
+}
 .viewport .votes-page .press-values--all .tabbed-list__tools-row:not(.tabbed-list__answer) {
     display: block;
     grid-row: 6;
