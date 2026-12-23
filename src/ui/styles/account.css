@@ -127,6 +127,17 @@
     color: var(--c-text-muted);
 }
 
+/* A slot of words (a guild name, a list of ids) takes more room than a number, and says when it goes on. */
+.viewport .tabbed-list__body .account-row.option-item .option-text.option-text {
+    flex: none;
+    width: 17rem;
+    max-width: 100%;
+}
+.viewport .tabbed-list__body .option-item .option-text > input {
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
+}
+
 /* A slot's note runs long: it wraps before the room where the row's Undo and ✓ come up, so they never lie over it. */
 @media (min-width: 761px) {
     .option-item .account-row__info {

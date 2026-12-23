@@ -9,7 +9,7 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
 const { requests } = await loadUi(router);
-globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+globalThis.requestAnimationFrame = () => {};
 const { Sushi } = game.gga;
 const { tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
 

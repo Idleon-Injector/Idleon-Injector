@@ -251,6 +251,7 @@ input[type="number"] {
     .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
     .number-input-wrapper
     > input:only-child {
+    flex: 1 1 0;
     margin-right: calc(30px + var(--cap-room));
 }
 /* "No limit": the words of an empty field, in full. */

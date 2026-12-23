@@ -835,19 +835,34 @@
     min-width: 0;
     font-size: max(
         0.6875rem,
-        min(var(--cell-text, var(--size-value)), calc((9.2rem - var(--cap-room) * 1.6) / var(--chars, 1)))
+        min(
+            var(--cell-text, var(--size-value)),
+            calc((var(--long-number, 9.2rem) - var(--cap-room) * 1.6) / var(--chars, 1))
+        )
     );
 }
 .viewport .value-cells .number-input-wrapper[data-signs="most"],
 .viewport .statue-cells .number-input-wrapper[data-signs="most"] {
     overflow: visible;
 }
+@media (max-width: 600px) {
+    .value-cells {
+        --long-number: 7.6rem;
+    }
+    /* Half a phone's line is too narrow for it and an empty cap's room. */
+    .viewport
+        .tabbed-list__body
+        .value-cells
+        .number-input-wrapper[data-signs="most"]:not(.number-input-wrapper--capped)
+        > .number-input-btn.number-input-btn.number-input-btn:last-child:not(:first-child) {
+        margin-left: 3px;
+    }
+}
 .viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child,
 .viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child {
     display: none;
 }
-.sailing-captains .number-input-wrapper:not([data-signs="few"])::before,
-.meals-table .number-input-wrapper:not([data-signs="few"])::before,
+.value-table--wide .value-cells .number-input-wrapper:not([data-signs="few"])::before,
 .value-cells .number-input-wrapper[data-signs="most"]::before,
 .statue-cells .number-input-wrapper[data-signs="most"]::before {
     content: "";
@@ -867,28 +882,29 @@
 .statue-row:focus-within .number-input-wrapper[data-signs="most"]::before {
     opacity: 1;
 }
-/* The narrowest columns, a captain's and a meal's, beside the cheats: a number shows whole there from three digits on. From
-   five on it has no −, and a captain's level or bonus of four is written smaller beside it. */
+@media (max-width: 1279px) {
+    .value-table--wide .number-input-wrapper:not([data-signs="few"]):not([data-signs="most"])::before {
+        content: none;
+    }
+}
+/* A table of four or more columns has the narrowest ones (a captain's, a meal's, a cave's): its numbers show whole from
+   three digits on. From five on they have no −, and a captain's level or bonus of four is written smaller beside it. */
 @media (min-width: 1280px) {
-    .viewport .sailing-captains .value-cells .number-input-wrapper:not([data-signs="few"]),
-    .viewport .meals-table .value-cells .number-input-wrapper:not([data-signs="few"]) {
+    .viewport .value-table--wide .value-cells .number-input-wrapper:not([data-signs="few"]) {
         overflow: visible;
     }
-    .sailing-captains .value-cells .number-input-wrapper:not([data-signs="few"])::before,
-    .meals-table .value-cells .number-input-wrapper:not([data-signs="few"])::before {
+    .value-table--wide .value-cells .number-input-wrapper:not([data-signs="few"])::before {
         left: -9px;
     }
     .viewport
-        .sailing-captains.sailing-captains.sailing-captains
+        .value-table--wide.value-table--wide.value-table--wide
         .value-cells.value-cells
         .number-input-wrapper
-        > input,
-    .viewport .meals-table.meals-table.meals-table .value-cells.value-cells .number-input-wrapper > input {
+        > input:not(:placeholder-shown) {
         flex-shrink: 0;
         width: calc(var(--chars, 1) * 1ch + 2px);
     }
-    .viewport .sailing-captains .number-input-wrapper:not([data-signs="few"]) > input,
-    .viewport .meals-table .number-input-wrapper:not([data-signs="few"]) > input {
+    .viewport .value-table--wide .number-input-wrapper:not([data-signs="few"]) > input {
         font-size: max(0.6875rem, min(var(--cell-text, var(--size-value)), calc(6.4rem / var(--chars, 1))));
     }
     .viewport .sailing-captains .value-cells > :nth-child(2) .number-input-wrapper[data-signs="few"] > input,
@@ -896,16 +912,13 @@
         font-size: min(var(--size-value), calc(3.2rem / var(--chars, 1)));
     }
     .viewport
-        .sailing-captains
-        .number-input-wrapper:not([data-signs="few"])
-        > .number-input-btn.number-input-btn:first-child,
-    .viewport
-        .meals-table
+        .value-table--wide
+        .value-cells
         .number-input-wrapper:not([data-signs="few"])
         > .number-input-btn.number-input-btn:first-child {
         display: none;
     }
-    /* A bonus without a max has its max's room for that. */
+    /* A captain's bonus without a max has its max's room for that. */
     .viewport
         .sailing-captains
         .value-cells

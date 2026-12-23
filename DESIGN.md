@@ -452,7 +452,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **A column's digits end on one straight line, and its name ends over them** (Lumi, 2026-12-23; before, they stood in
   the middle). A max beside a number ("5 / 6") has room of its own after that line, as wide as the longest max on the
   open tab (`--cap-room`, counted by `NumberInput`), so neither "/ 6" nor "/ 1,000,000" pushes the digits off it. Over
-  its max a number has the warning colour. A long number in a table is written smaller, down to 11px, without its −, and
+  its max a number has the warning colour. A long number in a table (more than eight signs, more than four in a table of four or more columns) is written smaller, down to 11px, without its −, and
   runs out to the left, never over the line. A table folded two to a line (a phone) has one line for each of the two.
   A read-only number ends on the same line. A name column (Statue, Kitchen), a
   pick (Tier) and a switch column (Save for it, On) keep their name and words at the left, 12px in. Flair stays left
