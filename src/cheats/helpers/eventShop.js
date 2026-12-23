@@ -6,16 +6,15 @@
  * GIFTS, a number to a counter once; nothing reads those three as owned. It sits inside the shop's click handler,
  * behind the mouse's place and the open menu, so it can't be called and its writes are made here.
  *
- * The save can't tell whether an owned item gave its gift. What was given here is kept in DNSM (the game's scratch
- * values, never saved) and written with the gift, so switching an item off and on gives nothing twice while the game
- * runs, and an Undo that takes the gift back clears it too.
+ * The save can't tell whether an owned item gave its gift. What was given is kept here, in the script's own memory, so
+ * switching an item off and on gives nothing twice until the game restarts. Every batch of writes passes writeEventShop,
+ * so the mark follows what landed: a save, an Undo and a restored save copy alike, also when the answer is lost.
  */
 
 import { cList, gga } from "../core/globals.js";
 import { readPath, writePaths } from "../utils/pathResolver.js";
 
 const OWNED = "OptionsListAccount[311]";
-const GAVE = "DNSM.h.EventShopGave";
 
 // Pinned to the game's buy code in scripts/game-assumptions.mjs. By name: a changed list gives nothing by mistake.
 const GIFTS = [
@@ -26,16 +25,57 @@ const GIFTS = [
 
 const giftOf = (line) => GIFTS.find(({ item }) => String(line).startsWith(`${item}_@`));
 const lettersOf = (value) => (typeof value === "string" ? value : "");
-const itemCount = () => Math.floor(cList.NinjaInfo[39].length / 2);
+const shopList = () => cList.NinjaInfo?.[39] ?? [];
+const itemCount = () => Math.floor(shopList().length / 2);
+const giftItems = () =>
+    Array.from({ length: itemCount() }, (_, index) => ({
+        index,
+        letter: gga.Number2Letter[index],
+        ...giftOf(shopList()[2 * index]),
+    })).filter(({ gives }) => gives);
 
-/** The items that give something once: [{ index, gives, given }], `given` once this session gave it. */
+const gaveLetters = new Set();
+let account; // whose: the account's first character
+/** The letters of the items that gave their gift. Signing in as someone else doesn't reload the game's page. */
+const gave = () => {
+    const now = gga.GetPlayersUsernames?.[0];
+    if (now && now !== account) {
+        gaveLetters.clear();
+        account = now;
+    }
+    return gaveLetters;
+};
+
+/** The items that give something once: [{ index, gives, given }], `given` once it was given since the game started. */
 export const eventShopGifts = () =>
-    Array.from({ length: itemCount() }, (_, index) => ({ index, gives: giftOf(cList.NinjaInfo[39][2 * index])?.gives }))
-        .filter(({ gives }) => gives)
-        .map((gift) => ({
-            ...gift,
-            given: lettersOf(gga.DNSM.h.EventShopGave).includes(gga.Number2Letter[gift.index]),
-        }));
+    giftItems().map(({ index, letter, gives }) => ({ index, gives, given: gave().has(letter) }));
+
+/**
+ * Write a batch (writePaths), and keep track of the gifts in it. An item that comes with its counter gave its gift; one
+ * that goes with its counter (an Undo) took it back. A restored save copy (`restore`) that writes the owned items or a
+ * counter takes back the gift of every item it leaves off.
+ */
+export const writeEventShop = (writes, restore = false) => {
+    // A write of what holds the value (`Menagerie[0]`, from a save copy) is a write of the value.
+    const covers = (written, path) =>
+        `gga.${path}` === written || ["[", "."].some((next) => `gga.${path}`.startsWith(`${written}${next}`));
+    const touches = (path) => Array.isArray(writes) && writes.some((entry) => covers(entry?.path, path));
+    const gifts = touches(OWNED) || (restore && GIFTS.some(({ path }) => touches(path))) ? giftItems() : [];
+    const before = lettersOf(gga.OptionsListAccount?.[311]);
+    const answer = writePaths(writes);
+    const now = lettersOf(gga.OptionsListAccount?.[311]);
+    const landed = (path) => answer.results?.some((entry) => entry.ok && covers(entry.path, path));
+    for (const { letter, path } of gifts) {
+        const owned = now.includes(letter);
+        if (restore) {
+            if (!owned && (landed(OWNED) || landed(path))) gave().delete(letter);
+        } else if (owned !== before.includes(letter) && landed(path)) {
+            if (owned) gave().add(letter);
+            else gave().delete(letter);
+        }
+    }
+    return answer;
+};
 
 /**
  * The writes that own the items at `indexes` (those owned already are left alone) with what each gives, all or none of
@@ -46,21 +86,17 @@ export const eventShopGifts = () =>
 export const planEventShop = (indexes) => {
     const raw = gga.OptionsListAccount[311];
     const held = lettersOf(raw);
-    // Made before it is first written, so the change log knows what an Undo puts back.
-    if (typeof gga.DNSM.h.EventShopGave !== "string") gga.DNSM.h.EventShopGave = "";
-    const gave = gga.DNSM.h.EventShopGave;
     const writes = [];
     const given = [];
     const left = [];
     let owned = "";
-    let marks = "";
     for (const index of new Set(indexes)) {
         const letter = gga.Number2Letter[index];
         if (!Number.isInteger(index) || index < 0 || index >= itemCount() || !letter)
             throw new Error(`The Event Shop has no item ${Number(index) + 1}. Refresh.`);
         if (held.includes(letter)) continue;
-        const gift = giftOf(cList.NinjaInfo[39][2 * index]);
-        if (gift && !gave.includes(letter)) {
+        const gift = giftOf(shopList()[2 * index]);
+        if (gift && !gave().has(letter)) {
             const now = readPath(`gga.${gift.path}`).value;
             if (now === null || now === undefined || now === "" || !Number.isFinite(Number(now))) {
                 left.push({ index, gives: gift.gives });
@@ -69,11 +105,9 @@ export const planEventShop = (indexes) => {
             const value = Math.round(Number(now) + gift.amount);
             writes.push({ path: gift.path, value, expect: now, together: true });
             given.push(`${gift.amount} ${gift.gives}`);
-            marks += letter;
         }
         owned += letter;
     }
-    if (marks) writes.push({ path: GAVE, value: gave + marks, expect: gave, together: true });
     if (owned) writes.push({ path: OWNED, value: held + owned, expect: raw, together: true });
     return { writes, given, left };
 };
@@ -83,7 +117,7 @@ export const ownEventShop = () => {
     const count = itemCount();
     const { writes, given, left } = planEventShop(Array.from({ length: count }, (_, index) => index));
     if (writes.length) {
-        const { results } = writePaths(writes.map((entry) => ({ ...entry, path: `gga.${entry.path}` })));
+        const { results } = writeEventShop(writes.map((entry) => ({ ...entry, path: `gga.${entry.path}` })));
         const failed = results.find(({ ok }) => !ok);
         if (failed) throw new Error(`Couldn't unlock the event shop (${failed.error}). Nothing changed. Try again.`);
     }

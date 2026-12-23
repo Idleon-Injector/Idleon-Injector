@@ -361,6 +361,28 @@ test("Restore all writes everything restorable, the game's own progress too, and
     assert.equal((await listCopies(app.dir))[0].label.what, "all");
 });
 
+// #649: the restore took the item and its balls back, and the game side still held them as given.
+test("a restore that takes an Event Shop item and its gift back lets the item give again", async () => {
+    const { readComputed, writePaths } = await importRepo("src/cheats/api/stateAccessors.js");
+    gga.CustomLists.h.NinjaInfo = Object.assign([], { 39: ["Omega_Balls_@_Gives_Omega_Balls", "200"] });
+    gga.Number2Letter = ["_"];
+    gga.OptionsListAccount[311] = "";
+    gga.OptionsListAccount[625] = 7;
+    const own = () => {
+        const { writes } = readComputed("eventShop", "plan", [[0]]).value;
+        writePaths(writes.map((write) => ({ ...write, path: `gga.${write.path}` })));
+    };
+    const app = server();
+    const id = await cloudSave(app);
+    own();
+    assert.equal(gga.OptionsListAccount[625], 17);
+    const res = await restore(app, id, ["OptionsListAccount"]);
+    assert.equal(res.body.ok, true, JSON.stringify(res.body));
+    assert.deepEqual([gga.OptionsListAccount[311], gga.OptionsListAccount[625]], ["", 7]);
+    own();
+    assert.equal(gga.OptionsListAccount[625], 17);
+});
+
 test("a selection matching only protected values has nothing to restore", async () => {
     const app = server();
     const id = await cloudSave(app);

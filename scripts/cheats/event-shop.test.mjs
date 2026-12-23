@@ -19,6 +19,8 @@ const plan = (indexes) => readComputed("eventShop", "plan", [indexes]);
 const save = ({ writes }) =>
     writePaths(JSON.parse(JSON.stringify(writes)).map((entry) => ({ ...entry, path: `gga.${entry.path}` })));
 const own = (...indexes) => save(plan(indexes).value);
+const given = (index) => readComputed("eventShop", "gifts").value.find((gift) => gift.index === index).given;
+let accounts = 0;
 const turnOff = (index) => (gga.OptionsListAccount[311] = owned().replace(letter(index), ""));
 
 beforeEach(() => {
@@ -30,7 +32,7 @@ beforeEach(() => {
     gga.Number2Letter = Array.from({ length: 80 }, (_, index) => String.fromCharCode(0x100 + index));
     gga.OptionsListAccount = Object.assign(Array(700).fill(0), { 310: 40, 602: 3, 625: "7" });
     gga.Menagerie = [[100, 2.5, 4]];
-    gga.DNSM = { h: {} };
+    gga.GetPlayersUsernames = [`Account_${accounts++}`]; // each test is another account: nothing given yet
 });
 
 for (const [name, index, after] of [
@@ -49,7 +51,7 @@ for (const [name, index, after] of [
         assert.equal(own(index).ok, true);
         assert.equal(owned(), letter(index), "off and on again owns it");
         assert.deepEqual(counters(), after, "and gives nothing a second time");
-        assert.equal(readComputed("eventShop", "gifts").value.find((gift) => gift.index === index).given, true);
+        assert.equal(given(index), true);
     });
 
 test("an ordinary item gives nothing, and naming an item twice gives once", () => {
@@ -76,18 +78,81 @@ test("all or nothing: a value that moved since the plan, or that the game won't 
     const stale = plan([OMEGA]).value;
     gga.OptionsListAccount[625] = 9; // spent or earned meanwhile
     assert.equal(save(stale).ok, false);
-    assert.deepEqual([owned(), gga.OptionsListAccount[625], gga.DNSM.h.EventShopGave], ["0", 9, ""]);
+    assert.deepEqual([owned(), gga.OptionsListAccount[625], given(OMEGA)], ["0", 9, false]);
 
     for (const refused of [625, 311]) {
         const kept = gga.OptionsListAccount[refused];
         Object.defineProperty(gga.OptionsListAccount, refused, { get: () => kept, set() {}, configurable: true });
         const result = own(OMEGA);
         assert.ok(result.results.every(({ ok, error }) => !ok && error === "Write mismatch"));
-        assert.deepEqual([owned(), gga.OptionsListAccount[625], gga.DNSM.h.EventShopGave], ["0", 9, ""]);
+        assert.deepEqual([owned(), gga.OptionsListAccount[625], given(OMEGA)], ["0", 9, false]);
         Object.defineProperty(gga.OptionsListAccount, refused, { value: kept, writable: true, configurable: true });
     }
     assert.equal(own(OMEGA).ok, true, "and it can be tried again");
     assert.equal(gga.OptionsListAccount[625], 19);
+});
+
+// On #649's review: kept in the game's scratch values, the mark was gone once the player went to character select.
+test("what was given is remembered when the game empties its scratch values, and is no value an Undo has to check", () => {
+    const { writes } = plan([OMEGA]).value;
+    assert.deepEqual(
+        writes.map(({ path }) => path),
+        ["OptionsListAccount[625]", "OptionsListAccount[311]"]
+    );
+    save({ writes });
+    gga.DNSM = { h: {} };
+    turnOff(OMEGA);
+    own(OMEGA);
+    assert.equal(gga.OptionsListAccount[625], 17);
+});
+
+test("another account's items give theirs, and signing out for a moment forgets nothing", () => {
+    own(OMEGA);
+    turnOff(OMEGA);
+    const [name] = gga.GetPlayersUsernames;
+    gga.GetPlayersUsernames = [];
+    assert.equal(given(OMEGA), true);
+    gga.GetPlayersUsernames = [name];
+    assert.equal(given(OMEGA), true);
+    gga.GetPlayersUsernames = ["Someone_Else"];
+    own(OMEGA);
+    assert.equal(gga.OptionsListAccount[625], 27);
+});
+
+for (const [name, off, writes] of [
+    ["the item and its counter", false, { "OptionsListAccount[311]": "", "OptionsListAccount[625]": 7 }],
+    ["the counter, the item being off already", true, { "OptionsListAccount[625]": 7 }],
+    ["the item, its balls used up meanwhile", false, { "OptionsListAccount[311]": "" }],
+])
+    test(`a restored save copy that puts back ${name} lets the item give again`, () => {
+        own(OMEGA);
+        if (off) turnOff(OMEGA);
+        if (!("OptionsListAccount[625]" in writes)) gga.OptionsListAccount[625] = 7;
+        const batch = Object.entries(writes).map(([path, value]) => ({ path: `gga.${path}`, value }));
+        assert.equal(writePaths(batch, undefined, true).ok, true);
+        assert.equal(given(OMEGA), false);
+        own(OMEGA);
+        assert.equal(gga.OptionsListAccount[625], 17);
+    });
+
+test("a restore of a list that holds the counter counts too, one that leaves the item on or is of other values doesn't", () => {
+    own(SHELL, OMEGA);
+    turnOff(SHELL);
+    writePaths([{ path: "gga.OptionsListAccount[310]", value: 1 }], undefined, true);
+    assert.equal(given(SHELL), true, "other values");
+    writePaths([{ path: "gga.OptionsListAccount[625]", value: 12 }], undefined, true);
+    assert.equal(given(OMEGA), true, "still on: the copy has it with what it gave");
+    writePaths([{ path: "gga.Menagerie[0]", value: [100, 2.5, 4] }], undefined, true);
+    assert.equal(given(SHELL), false);
+    assert.equal(given(OMEGA), true);
+});
+
+test("a counter set by hand in a batch forgets nothing", () => {
+    own(OMEGA);
+    turnOff(OMEGA);
+    writePaths([{ path: "gga.OptionsListAccount[625]", value: 2 }]);
+    own(OMEGA);
+    assert.equal(gga.OptionsListAccount[625], 2);
 });
 
 test("an item whose counter can't be read is left, the others are owned", () => {
