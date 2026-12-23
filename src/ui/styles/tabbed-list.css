@@ -716,10 +716,6 @@
     min-width: 0;
     font-size: min(var(--cell-text, var(--size-value)), calc(9.2rem / var(--chars, 1)));
 }
-/* No number to show (an Empty node's collected amount): no empty field either, the row says why. */
-.value-cells .number-input-wrapper[data-signs="none"]:not(:focus-within) {
-    visibility: hidden;
-}
 .viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn,
 .viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn {
     display: none;

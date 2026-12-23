@@ -206,7 +206,7 @@ export const NumberInput = ({
         // The shown text's length, for the wrapper's --chars: a capped value is as wide as its text, so the value and
         // its cap can sit in the middle of the field as one unit. Only this field's style reads it.
         const chars = van.state(1);
-        const countChars = () => (chars.val = inputEl.value.length);
+        const countChars = () => (chars.val = Math.max(inputEl.value.length, 1));
         const inputEl = input({
             type: "text",
             ...capped.inputAttrs,
@@ -273,11 +273,7 @@ export const NumberInput = ({
         };
 
         return div(
-            {
-                class: capped.wrapperClass,
-                style: () => `--chars: ${Math.max(chars.val, 1)}`,
-                "data-signs": () => (chars.val ? "few" : "none"),
-            },
+            { class: capped.wrapperClass, style: () => `--chars: ${chars.val}` },
             Step("Lower", step(onDecrement), restInputProps.disabled),
             inputEl,
             capped.node,
@@ -326,13 +322,13 @@ export const NumberInput = ({
         ...restInputProps,
     });
 
-    const chars = () => String(value.val ?? "").length;
+    const chars = () => Math.max(String(value.val ?? "").length, 1);
     return div(
         {
             class: capped.wrapperClass,
-            style: () => `--chars: ${Math.max(chars(), 1)}`,
+            style: () => `--chars: ${chars()}`,
             // A field that can't grow gives a long number the room of − and + (number-input.css, tabbed-list.css).
-            "data-signs": () => (chars() > 8 ? "most" : chars() > 3 ? "many" : chars() ? "few" : "none"),
+            "data-signs": () => (chars() > 8 ? "most" : chars() > 3 ? "many" : "few"),
         },
         Step("Lower", onDecrement, restInputProps.disabled),
         inputEl,
