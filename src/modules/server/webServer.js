@@ -16,7 +16,6 @@ const { sendText } = require("./compress");
 const { initWebSocket, closeWebSocket } = require("./wsServer");
 const { setupPageRoutes } = require("./routes/pages");
 const { createLogger } = require("../utils/logger");
-const { version } = require("../../../package.json");
 
 const log = createLogger("WebServer");
 
@@ -35,27 +34,33 @@ const MIME_TYPES = {
 const TEXT_FILES = [".html", ".js", ".css", ".json", ".svg"];
 
 // The menu is about 300 files, so a phone waits for 300 answers at each open. The menu page is never kept by a browser
-// and names its files under /v-<version>/, which a browser keeps for good: the version is made from every file's size
-// and time, so any changed file (an update, an edit while the injector runs) gives all of them new addresses. An old
-// version's address answers 404, so a menu that stayed open never mixes in a newer file (ws.js reloads it).
-let menuFiles = { version: null, stamps: new Map() };
-const stampOf = (stats) => `${stats.size} ${stats.mtimeMs}`;
+// and names its files under /v-<version>/, which a browser keeps for good: the version is made from what is in every
+// file, so any changed one (an update, an edit while the injector runs) gives all of them new addresses. An old version's
+// address answers 404, so a menu that stayed open never mixes in a newer file (ws.js reloads it).
+let menuFiles = { version: null, hashes: new Map() };
+const hashOf = (content) => createHash("sha256").update(content).digest("hex");
+// What each file held at its last read, and its size and time then: only one that changed is read again. In the packaged
+// injector every file has the program's own time, but there none can change while it runs.
+const lastRead = new Map();
 
 async function readMenuFiles(dir) {
-    const stamps = new Map();
+    const hashes = new Map();
     const walk = async (folder) => {
         const names = await fs.readdir(folder);
         const readOne = async (name) => {
             const file = path.join(folder, name);
             const stats = await fs.stat(file);
-            if (stats.isDirectory()) await walk(file);
-            else stamps.set(file, stampOf(stats));
+            if (stats.isDirectory()) return walk(file);
+            const stamp = `${stats.size} ${stats.mtimeMs}`;
+            if (lastRead.get(file)?.stamp !== stamp)
+                lastRead.set(file, { stamp, hash: hashOf(await fs.readFile(file)) });
+            hashes.set(file, lastRead.get(file).hash);
         };
         await Promise.all(names.map(readOne));
     };
     await walk(dir);
-    const all = JSON.stringify([version, [...stamps].sort()]);
-    return { version: createHash("sha256").update(all).digest("hex").slice(0, 16), stamps };
+    const all = [...hashes].map(([file, hash]) => [path.relative(dir, file), hash]).sort();
+    return { version: hashOf(JSON.stringify(all)).slice(0, 16), hashes };
 }
 
 /**
@@ -88,7 +93,7 @@ async function serveStatic(req, res, staticDir) {
             menuFiles = await readMenuFiles(staticDir);
             content = content.toString("utf8").replace(/(["'])\/(?=\w)/g, `$1/v-${menuFiles.version}/`);
         } else if (asked) {
-            const isCurrent = () => asked === menuFiles.version && menuFiles.stamps.get(filePath) === stampOf(stats);
+            const isCurrent = () => asked === menuFiles.version && menuFiles.hashes.get(filePath) === hashOf(content);
             // Read again before a no: the injector may have started again with the same files, and not read them yet.
             if (!isCurrent()) menuFiles = await readMenuFiles(staticDir);
             if (!isCurrent()) return false;
@@ -158,6 +163,8 @@ function createWebServer(config) {
  */
 function startServer(router, port, wsConfig = null, { lan = false } = {}) {
     const staticDir = path.join(__dirname, "../../ui");
+    // Read once ahead, so the first open doesn't wait for it; one that fails is read again then.
+    if (router.enableUI) readMenuFiles(staticDir).catch(() => {});
 
     const server = http.createServer(async (req, res) => {
         try {

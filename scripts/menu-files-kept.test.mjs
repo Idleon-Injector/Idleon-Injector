@@ -65,13 +65,21 @@ test("the menu page names its files by version, and only those addresses are kep
 
 test("a changed file gives every file a new address, and the old ones are gone", async (t) => {
     const old = await openMenu();
-    const { stat } = fs;
+    const { stat, readFile } = fs;
     const changed = join(ui, "components", "App.js");
+    let edited = false;
     t.mock.method(fs, "stat", async (file) => {
         const stats = await stat(file);
-        if (file === changed) stats.mtimeMs += 1;
+        if (file === changed) stats.mtimeMs += edited ? 2 : 1;
         return stats;
     });
+    // As long as before: a file's size alone doesn't tell.
+    t.mock.method(fs, "readFile", async (file, ...rest) => {
+        const content = await readFile(file, ...rest);
+        return file === changed && edited ? content.fill("/", 0, 1) : content;
+    });
+    assert.equal(await openMenu(), old, "a newer time alone (the same files unpacked again) changes nothing");
+    edited = true;
     // Before the page is opened again, as after a restart: a menu still open gets none of the new files.
     assert.equal((await get(`${old}components/App.js`)).status, 404);
     assert.equal((await get(`${old}components/Sidebar.js`)).status, 404);
