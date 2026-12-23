@@ -16,12 +16,7 @@ export const DIFF_THRESHOLD = 0.001;
  * shot may have, and what shows there with its data isn't measured. Give the page its data (scripts/page-shots/data/) and
  * take it off; one that has its data and still stands here is flagged.
  */
-export const NO_DATA = {
-    "account/player/wardrobe": {
-        errors: /\/game\/computed\/read/,
-        why: "the fake game has no worn attire to read (wardrobe.status)",
-    },
-};
+export const NO_DATA = {};
 const noDataOf = (name) => {
     const page = name.slice(name.indexOf("/") + 1);
     return Object.entries(NO_DATA).find(([path]) => page === path || page.startsWith(`${path}/`))?.[1] ?? null;

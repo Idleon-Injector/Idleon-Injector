@@ -20,23 +20,25 @@ test("errors are flagged with how many and the first", () => {
 test("only a page on the list may miss its data, with those errors alone, and its layout still counts", () => {
     const api = "API Error [/game/computed/read]: Error: Cannot read properties of undefined (reading '0')";
     const misses = { "gga.Tasks": "Cannot resolve path segment: Tasks" };
+    // The list may be empty: this test brings its own page.
+    NO_DATA["account/unfed"] = { errors: /\/game\/computed\/read/, why: "made up" };
     assert.deepEqual(
         flagsFor(shot("1440/account/task-board", { errors: [api], misses })),
         [`1 error, first: ${api}`],
         "a page that isn't on the list fails, whatever it missed"
     );
-    assert.deepEqual(flagsFor(shot("1440/account/player/wardrobe", { errors: [api] })), []);
-    assert.deepEqual(flagsFor(shot("1440/account/player/wardrobe", { errors: [api, "TypeError: x"] })), [
+    assert.deepEqual(flagsFor(shot("1440/account/unfed", { errors: [api] })), []);
+    assert.deepEqual(flagsFor(shot("1440/account/unfed", { errors: [api, "TypeError: x"] })), [
         "1 error, first: TypeError: x",
     ]);
-    assert.match(flagsFor(shot("1440/account/player/wardrobe"))[0], /it has its data now: take it off NO_DATA/);
+    assert.match(flagsFor(shot("1440/account/unfed"))[0], /it has its data now: take it off NO_DATA/);
     const overflow = { viewport: 400, boxes: [{ box: "the page", by: 8, culprit: "" }] };
-    assert.deepEqual(flagsFor(shot("400/account/player/wardrobe", { errors: [api], overflow })), [
+    assert.deepEqual(flagsFor(shot("400/account/unfed", { errors: [api], overflow })), [
         "the page is 8px too wide for the 400px window",
     ]);
-    const summary = summarize([shot("1440/account/player/wardrobe", { errors: [api] })], []);
-    assert.deepEqual(summary.unfed, ["1440/account/player/wardrobe"]);
-    assert.ok(summary.text.includes(NO_DATA["account/player/wardrobe"].why));
+    const summary = summarize([shot("1440/account/unfed", { errors: [api] })], []);
+    assert.deepEqual(summary.unfed, ["1440/account/unfed"]);
+    assert.ok(summary.text.includes(NO_DATA["account/unfed"].why));
 });
 
 test("each box that is too wide for the window is flagged, with what sticks out", () => {

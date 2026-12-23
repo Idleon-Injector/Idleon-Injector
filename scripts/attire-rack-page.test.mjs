@@ -180,7 +180,7 @@ const giveEveryone = async (root, item) => {
 
 const open = async () => {
     const root = (await importRepo(PAGE)).default.component();
-    await until(() => byClass(root, "attire-outfit-row").length === 8 && tile(root, "Lumi_Third"), "the page to load");
+    await until(() => byClass(root, "attire-outfit-row").length === 9 && tile(root, "Lumi_Third"), "the page to load");
     for (const name of PLAYERS) {
         await tile(root, name).listeners.click({ detail: 1 });
         await until(() => row(root, name), `${name} on the right`);
@@ -213,8 +213,8 @@ async function pick(name, item) {
 }
 
 test("the cards are the outfits; with all saved and the cheat on, every bonus shows on", () => {
-    assert.equal(names.length, 8, "EquipmentGown0 is no outfit");
-    assert.equal(new Set(names).size, 8);
+    assert.equal(names.length, 9, "EquipmentGown0 is no outfit");
+    assert.equal(new Set(names).size, 9);
     assert.ok(names.every((name) => pressed(page, name)));
     assert.match(trayLine(page), /every bonus on, new outfits too/);
     assert.match(text(outfitRow(page, names[2])), /Worn/, "the outfit the character in play wears");
@@ -226,13 +226,13 @@ test("a card click turns its bonus off: config file, session config and cheat, a
     const since = requests.length;
     await flipCard(page, names[0]);
     await until(() => !pressed(page, names[0]), "the card to show off");
-    const ids = Array.from({ length: 7 }, (_, i) => `EquipmentGown${i + 2}`).join(",");
+    const ids = Array.from({ length: 8 }, (_, i) => `EquipmentGown${i + 2}`).join(",");
     assert.equal(await savedOutfits(), ids);
     assert.deepEqual(
         requests.slice(since).filter((entry) => entry.startsWith("POST")),
         ["POST /api/config/save", "POST /api/toggle"]
     );
-    assert.match(trayLine(page), /^All 8 outfits · 7 on$/);
+    assert.match(trayLine(page), /^All 9 outfits · 8 on$/);
     assert.deepEqual(startup(), ["wide attire"], "chosen outfits turn the cheat on at start");
     // Only what it changed: a whole config read before another page's change would put that change back.
     assert.deepEqual(saves.at(-1).cheatConfig, { wide: { attire: { outfits: ids } } });
@@ -262,7 +262,7 @@ test("All off asks in the tray, then turns the cheat off, now and at start", asy
     assert.deepEqual(startup(), []);
     assert.equal(commands.at(-1), "wide attire");
     assert.equal(fixture.cheatStates.wide.attire, false);
-    assert.match(trayLine(page), /^All 8 outfits · 0 on$/);
+    assert.match(trayLine(page), /^All 9 outfits · 0 on$/);
     await flipCard(page, names[3]);
     await until(() => pressed(page, names[3]), "the card to show on");
     assert.equal(await savedOutfits(), "EquipmentGown4");
@@ -530,7 +530,7 @@ test("a card click does what the card shows, though the choice changed behind th
     const root = await open();
     await until(() => names.every((name) => pressed(root, name)), "every card on");
     // Raw settings turns the first outfit off; this page still shows it on.
-    const rest = Array.from({ length: 7 }, (_, i) => `EquipmentGown${i + 2}`).join(",");
+    const rest = Array.from({ length: 8 }, (_, i) => `EquipmentGown${i + 2}`).join(",");
     await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: rest } } } });
     await flipCard(root, names[0]);
     await until(() => !pressed(root, names[0]), "the card to show off");

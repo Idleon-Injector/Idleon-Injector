@@ -2,7 +2,8 @@
  * General pages: tasks, achievements, merit shop, cards, upgrade vault, bubba, event shop, masterclasses, attire rack,
  * wardrobe.
  */
-import { wardrobeComputed, wardrobeDefinitions } from "../../wardrobe-fixture.mjs";
+import { importRepo } from "../../known-bugs/index.mjs";
+import { everyLoadoutsItems, wardrobeComputed } from "../../wardrobe-fixture.mjs";
 import { fakeName, h, level, list, upgradeDefs, upgradeLevels } from "./helpers.mjs";
 import { MAPS, MONSTERS, PLAYERS } from "./shared.mjs";
 import { PREMIUM_HATS } from "./world-3-game.mjs";
@@ -18,6 +19,8 @@ import {
     MERITOCRACY,
     UPGRADE_VAULT,
 } from "./account-game.mjs";
+
+const { wardrobePresets } = await importRepo("src/cheats/helpers/wardrobe/presets.js");
 
 const WORLDS = 7;
 const TASKS = 8;
@@ -44,12 +47,15 @@ const BALLOT_MENU = { _GenINFO: Object.assign([], { 36: 2 }) };
 const ballotMenu = () => BALLOT_MENU;
 
 // Attire Rack: outfits (EquipmentGown1..), their stats and bonuses, and the attire slot (row 0, slot 15).
-const OUTFITS = 8;
+const OUTFITS = 9;
 const outfit = (i) =>
     h({
         displayName: `${fakeName(i + 50)}_Robe`,
         Type: "PREMIUM_GOWN",
         typeGen: "aGown",
+        Class: "ALL",
+        lvReqToEquip: 1,
+        Upgrade_Slots_Left: 0,
         STR: i % 3 === 0 ? 0 : i + 2,
         AGI: i % 2 ? 3 : 0,
         WIS: i % 4 === 1 ? 5 : 0,
@@ -82,6 +88,7 @@ const WORN_CARDS = [MONSTERS[0], MONSTERS[3], "B", "B", "B", "B", "B", "B"];
 const stone = (displayName, Effect) => h({ displayName, typeGen: "dStone", Trigger: 1, Effect });
 // One function for every build of the data, so two builds compare equal.
 const statCaches = () => ({ _GenINFO: { 45: h({}) } });
+const obolStats = () => ({ _ScrollCircleINFO: { 43: ["Weapon_Power", "STR"].map((stat) => [stat, 0, 0, 0]) } });
 const wardrobePlayer = () => ({ CardEquip: WORN_CARDS.slice(), CardPreset: [WORN_CARDS.slice()], CSetEq: h({}) });
 
 // Storage: the bags each character used (the gem shop's and the anniversary one are everyone's) and the chests, as
@@ -198,15 +205,20 @@ export default () => ({
         KillsLeft2Advance: { 100: [0, 0], 150: [0, 0] },
         ItemDefinitionsGET: h({
             ...Object.fromEntries([...BAGS.map(storageItem("INVENTORY_")), ...CHESTS.map(storageItem("STORAGE_"))]),
+            ...Object.fromEntries(
+                Object.entries(everyLoadoutsItems(wardrobePresets)).filter(([id]) => !id.startsWith("EquipmentGown"))
+            ),
             ...Object.fromEntries(list(OUTFITS + 1, (i) => [`EquipmentGown${i}`, outfit(i)])),
-            ...wardrobeDefinitions(),
-            // The loadout's outfit, kept off the Attire Rack's cards (an outfit is typeGen aGown) so that page stays as
-            // its shots and tests know it.
-            EquipmentGown9: h({ ...wardrobeDefinitions().EquipmentGown9.h, typeGen: "aWardrobeOutfit" }),
-            StoneW9: stone("Weapon_Upgrade|Stone_IX", "Weapon_Power,9.Main_Stat,9"),
-            StoneA8: stone("Armor_Upgrade|Stone_VIII", "Defence,16.Main_Stat,9"),
-            StoneT8: stone("Tool_Upgrade|Stone_VIII", "Weapon_Power,9.Main_Stat,9"),
-            StonePremSTR: stone("Premium_Stone", "Main_Stat,3"),
+            ...Object.fromEntries(
+                list(9, (i) => [
+                    [`StoneW${i + 1}`, stone(`Weapon_Upgrade|Stone_${i + 1}`, "Weapon_Power,9.Main_Stat,9")],
+                    [`StoneA${i + 1}`, stone(`Armor_Upgrade|Stone_${i + 1}`, "Defence,16.Main_Stat,9")],
+                    [`StoneT${i + 1}`, stone(`Tool_Upgrade|Stone_${i + 1}`, "Weapon_Power,9.Main_Stat,9")],
+                ]).flat()
+            ),
+            ...Object.fromEntries(
+                ["STR", "AGI", "WIS", "LUK"].map((stat) => [`StonePrem${stat}`, stone("Premium_Stone", "Main_Stat,3")])
+            ),
         }),
         PlayerDATABASE: h(
             Object.fromEntries(
@@ -229,14 +241,14 @@ export default () => ({
         Money: 48250000,
         CurrentMap: 0,
         ObolEquippedOrder: [
-            ["ObolBronzePop", "Blank", "Blank", "LockedSparkle"],
-            ["Blank", "Blank", "LockedHexagon", "LockedSparkle"],
+            ["ObolBronzePop", "Blank", "Blank", "ObolLockedSparkle"],
+            ["Blank", "Blank", "ObolLockedHexagon", "ObolLockedSparkle"],
         ],
         ObolEquippedMap: [list(4, () => h({})), list(4, () => h({}))],
         // The game's stat caches, ready once Cards was opened.
         // Ballot & Meritocracy: the Ballot menu (25) holds this week's winner in field 36.
         PixelHelperActor: Object.assign(
-            list(7, (i) => (i === 6 ? { behaviors: { getBehavior: statCaches } } : {})),
+            list(7, (i) => (i % 6 ? {} : { behaviors: { getBehavior: i ? statCaches : obolStats } })),
             { 25: { behaviors: { getBehavior: ballotMenu } } }
         ),
         // [0] progress and [1] stages done per world's tasks, [2] merit shop purchases per world.
