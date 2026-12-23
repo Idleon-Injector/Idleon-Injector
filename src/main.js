@@ -360,14 +360,16 @@ async function main() {
                 const afterReload = reloadArrived;
                 const context = createCheatContext();
                 const hasCheats = await handlePageLoad({ Runtime, Page, context, client }, config, app);
-                if (!hasCheats && afterReload && !servicesStarted) {
-                    handleError(new Error("The game loaded without the cheats. Close the game and start again."));
+                if (!hasCheats && afterReload) {
+                    const without = "The game loaded without the cheats. Close the game and start again.";
+                    if (servicesStarted) log.warn(without);
+                    else handleError(new Error(without));
                 }
             } catch (loadEventError) {
                 log.error("Page load handler failed:", loadEventError);
             }
         });
-        await watchForCrash(client, config.injectorConfig);
+        await watchForCrash(client, config.injectorConfig, async () => stopApi?.pullSaveCopy());
 
         // add small delay to fix ERR_CERT_VERIFIER_CHANGED
         if (target === "web") {

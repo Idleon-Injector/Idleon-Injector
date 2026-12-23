@@ -9,7 +9,7 @@ const MINUTE = 60_000;
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 /** A watched fake game. `answers.stopped` is what the page says about its picture loop. */
-function watch(t, config = { crashRescue: true }) {
+function watch(t, config = { crashRescue: true }, keepCopy = async () => {}) {
     t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1e12 });
     const client = new EventEmitter();
     const answers = { stopped: async () => false, asked: 0 };
@@ -35,7 +35,7 @@ function watch(t, config = { crashRescue: true }) {
         "../utils/logger": logger,
         "../supportReport": { noteGameError: (text) => errors.push(text) },
     });
-    watchForCrash(client, config);
+    watchForCrash(client, config, keepCopy);
     const wait = async (ms) => {
         for (let left = ms; left > 0; left -= 1000) {
             t.mock.timers.tick(Math.min(left, 1000));
@@ -157,6 +157,55 @@ test("switched off, it only tells the help report", async (t) => {
     assert.deepEqual([reloads.length, answers.asked, errors.length], [0, 0, 1]);
 });
 
+test("switched off while a crash waits for its reload, or while a check is on its way, nothing is loaded", async (t) => {
+    const { client, answers, reloads, config, wait } = watch(t);
+    client.emit("crashed");
+    config.crashRescue = false;
+    await wait(3000);
+    assert.equal(reloads.length, 0);
+    config.crashRescue = true;
+    answers.stopped = async () => true;
+    await wait(10_000);
+    answers.stopped = async () => {
+        config.crashRescue = false;
+        return true;
+    };
+    await wait(10_000);
+    assert.equal(reloads.length, 0);
+});
+
+test("a frozen page's last save copy is kept before the reload; a dead page has none to give", async (t) => {
+    const order = [];
+    const { answers, reloads, crash, client, wait } = watch(t, undefined, async () => void order.push(reloads.length));
+    await crash();
+    assert.deepEqual([order, reloads.length], [[], 1]);
+    client.emit("load");
+    answers.stopped = async () => true;
+    await wait(20_000);
+    assert.deepEqual([order, reloads.length], [[1], 2]);
+});
+
+for (const [how, keepCopy] of [
+    ["never comes", () => new Promise(() => {})],
+    ["fails", () => Promise.reject(new Error("no game"))],
+]) {
+    test(`a save copy that ${how} doesn't hold up the reload for more than 5 s`, async (t) => {
+        const { answers, reloads, wait } = watch(t, undefined, keepCopy);
+        answers.stopped = async () => true;
+        await wait(26_000);
+        assert.equal(reloads.length, 1);
+    });
+}
+
+test("a game closed while its save copy is kept isn't opened again", async (t) => {
+    const { client, answers, reloads, wait } = watch(t, undefined, () => new Promise(() => {}));
+    answers.stopped = async () => true;
+    await wait(21_000);
+    client.emit("disconnect");
+    await wait(MINUTE);
+    assert.equal(reloads.length, 0);
+});
+
 // The page's own answer (core/frameWatch.js).
 test("the loop has ended only when the screen refreshes and the game doesn't", async (t) => {
     const { context, state } = await loadGame({ setupDone: false });
@@ -167,7 +216,11 @@ test("the loop has ended only when the screen refreshes and the game doesn't", a
     context["lime.app.Application"] = { current: { __backend: app } };
     const refresh = [];
     globalThis.requestAnimationFrame = (callback) => refresh.push(callback);
-    t.after(() => delete globalThis.requestAnimationFrame);
+    globalThis.cancelAnimationFrame = () => (refresh.length = 0);
+    t.after(() => {
+        delete globalThis.requestAnimationFrame;
+        delete globalThis.cancelAnimationFrame;
+    });
     /** `count` screen refreshes; `each` is what the game does in one. */
     const screen = (count, each = () => {}) => {
         for (let i = 0; i < count; i++) {
@@ -196,4 +249,9 @@ test("the loop has ended only when the screen refreshes and the game doesn't", a
     const hidden = gameStopped();
     t.mock.timers.tick(5000);
     assert.equal(await hidden, false);
+    assert.equal(refresh.length, 0, "a hidden page piles up no callbacks");
+
+    // A game update that renames the time of the newest frame must not look like a dead loop.
+    delete app.currentUpdate;
+    assert.equal(gameStopped(), false);
 });
