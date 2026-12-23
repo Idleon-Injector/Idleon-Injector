@@ -554,6 +554,30 @@ test("the game saving the character between a preview and Equip is no other plan
     reset();
 });
 
+test("a Watch on what a reading puts on for a moment reports nothing of it, and the next real change", async () => {
+    const { monitor } = await importRepo("src/cheats/core/valueMonitor.js");
+    reset();
+    const { ws } = monitor;
+    const { WebSocket: Socket } = globalThis;
+    globalThis.WebSocket = { OPEN: 1 };
+    const sent = [];
+    monitor.ws = { readyState: 1, send: (message) => sent.push(JSON.parse(message).value) };
+    try {
+        assert.ok(monitor.wrap("weapon", "gga.EquipmentOrder[0][1]").success);
+        const worn = gga.EquipmentOrder[0][1];
+        for (const name of ["gain", "compare", "preview"]) read(name, { loadout: "rare-drops" });
+        assert.equal(gga.EquipmentOrder[0][1], worn);
+        assert.deepEqual(sent, []);
+        gga.EquipmentOrder[0][1] = "EquipmentWands9";
+        assert.deepEqual(sent, ["EquipmentWands9"]);
+    } finally {
+        monitor.unwrap("weapon");
+        monitor.ws = ws;
+        globalThis.WebSocket = Socket;
+    }
+    reset();
+});
+
 test("a reading that fails halfway puts every value back", () => {
     reset();
     const before = snapshot();
