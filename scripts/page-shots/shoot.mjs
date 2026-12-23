@@ -10,7 +10,8 @@
  *   npm run page-shots -- --pages w1.anvil,w5.gaming   only these pages (a PR's summary shoots the pages it touches)
  *   npm run page-shots -- --widths 400,740,1024,1440   other window widths (default 1440,400)
  *   npm run page-shots -- --config-copies <dir>   History's config history from this folder (none by default)
- *   npm run page-shots -- --measure          only the layout rules on every page: no pictures, no comparing
+ *   npm run page-shots -- --measure          only the layout rules on every page: no pictures, no comparing;
+ *                                            --part=1/4 takes every fourth page, so four can run side by side
  *
  * Screenshots go to .scratch/page-shots/current (with report.json and, for changed shots, a diff image);
  * the baseline is .scratch/page-shots/baseline. Both stay outside git. Needs Chrome, Edge or Chromium
@@ -77,6 +78,7 @@ const { values: args } = parseArgs({
         widths: { type: "string" },
         "config-copies": { type: "string" },
         measure: { type: "boolean", default: false },
+        part: { type: "string", default: "1/1" },
     },
 });
 const widths = args.widths
@@ -431,8 +433,11 @@ async function main() {
                     await crawl([...path, slug(label)], [...opened, nav.key]);
                 }
             };
+            const [part, parts] = args.part.split("/").map(Number);
+            let turn = 0;
             for (const area of areas) {
                 for (const page of area.pages?.length ? area.pages : [null]) {
+                    if (turn++ % parts !== part - 1) continue;
                     const open = page ? { ...area.open, page: page.id } : area.open;
                     await evaluate(
                         `import("/state/store.js").then((m) => m.default.openMenu(${JSON.stringify(open)}))`

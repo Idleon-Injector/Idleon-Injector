@@ -188,11 +188,17 @@ export function fillFields(doc, on = true) {
         before.clear();
         return;
     }
+    // Every cap is read before the first number goes in: one can go by another field (a bonus by its captain's level).
+    const capOf = (field) =>
+        field.querySelector(".number-input__cap:not([hidden]) [aria-hidden]")?.textContent.slice(2);
+    const longest = [];
     for (const field of doc.querySelectorAll(".number-input-wrapper")) {
         const input = field.querySelector("input");
         if (before.has(input) || !field.getClientRects().length || input.disabled || !input.value) continue;
+        longest.push([input, capOf(field)]);
+    }
+    for (const [input, cap] of longest) {
         before.set(input, input.value);
-        const cap = field.querySelector(".number-input__cap:not([hidden]) [aria-hidden]")?.textContent.slice(2);
         type(input, cap ?? "2147483647");
     }
 }
@@ -304,11 +310,12 @@ export const sidewaysLists = (doc) =>
  */
 export async function pageBoxBreaks({ evaluate, settle, all = false, onOpen = async () => {} }) {
     const found = new Set();
-    const measure = async () => {
+    const measure = async (atRest = false) => {
         await evaluate(`(${fillFields})(document)`);
         const breaks = [
             ...boxBreaks(await evaluate(`(${collectBoxes})(document)`)),
-            ...(await evaluate(`(${unevenColumns})(document)`)),
+            // Only at rest: a row that is open shows more buttons than the ones around it.
+            ...(atRest ? await evaluate(`(${unevenColumns})(document)`) : []),
             ...(await evaluate(`(${sidewaysLists})(document)`)),
         ];
         return breaks.filter((b) => !found.has(b) && found.add(b));
@@ -327,7 +334,7 @@ export async function pageBoxBreaks({ evaluate, settle, all = false, onOpen = as
             }
         }
     };
-    await onOpen("", await measure());
+    await onOpen("", await measure(true));
     await open(await evaluate(`(${markOpeners})(document, ${all})`), 1);
     await evaluate(`(${fillFields})(document, false)`);
     return [...found];

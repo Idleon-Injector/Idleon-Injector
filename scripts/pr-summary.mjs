@@ -16,7 +16,7 @@
  *       the artifact. Posts the comment, or updates the one it posted before.
  */
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -290,7 +290,9 @@ export function layoutGate({ pages = [], shared = false, layout = null }) {
     return { pass: true, message: `${which} follow the layout rules.` };
 }
 
-function collect({ base: baseRef, out, shots }) {
+const MEASURERS = 4;
+
+async function collect({ base: baseRef, out, shots }) {
     const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
     const base = git("merge-base", baseRef, "HEAD").trim();
     const files = parseNameStatus(git("diff", "--name-status", "-z", "-M", base, "HEAD"));
@@ -318,19 +320,27 @@ function collect({ base: baseRef, out, shots }) {
         });
         // The touched pages' shots, and the layout rules they break. A flagged run still leaves its report; one that
         // didn't finish leaves none, and the layout stays unmeasured (null).
-        const shootInto = (dir, ...options) => {
+        const shootInto = async (dir, ...options) => {
             const report = path.join(dir, "report.json");
             // An old report from an earlier run here would pass for this one if this one fails before writing its own.
             fs.rmSync(report, { force: true });
-            spawnSync(process.execPath, [path.join(root, "scripts/page-shots/shoot.mjs"), ...options, `--out=${dir}`], {
-                stdio: "inherit",
+            const shoot = [path.join(root, "scripts/page-shots/shoot.mjs"), ...options, `--out=${dir}`];
+            await new Promise((done) => {
+                spawn(process.execPath, shoot, { stdio: "inherit" }).on("exit", done).on("error", done);
             });
             return fs.existsSync(report) ? layoutOf(JSON.parse(fs.readFileSync(report, "utf8"))) : null;
         };
         data.layout = null;
         if (shots && data.pages.length)
-            data.layout = shootInto(path.join(out, "shots"), `--pages=${data.pages.join(",")}`);
-        if (shots && data.shared) data.layout = shootInto(path.join(out, "measured"), "--measure");
+            data.layout = await shootInto(path.join(out, "shots"), `--pages=${data.pages.join(",")}`);
+        // Every page, in as many browsers as the runner has cores: one takes a quarter of an hour.
+        if (shots && data.shared) {
+            const parts = Array.from({ length: MEASURERS }, (_, i) => `${i + 1}/${MEASURERS}`);
+            const layouts = await Promise.all(
+                parts.map((part, i) => shootInto(path.join(out, `measured-${i + 1}`), "--measure", `--part=${part}`))
+            );
+            data.layout = layouts.includes(null) ? null : layouts.flat().slice(0, LIMITS.layout);
+        }
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, "summary.json"), JSON.stringify(data, null, 2));
         console.log(JSON.stringify(data, null, 2));
@@ -349,7 +359,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         },
     });
     const [command, dir] = positionals;
-    if (command === "collect") collect(values);
+    if (command === "collect") await collect(values);
     else if (command === "gate") {
         const { pass, message } = layoutGate(JSON.parse(fs.readFileSync(path.join(dir, "summary.json"), "utf8")));
         (pass ? console.log : console.error)(message);

@@ -136,9 +136,12 @@ function listBreaks(list, state) {
             .map((row) => ({ row, b: pick(row) }))
             .filter(({ b }) => b);
         if (having.length < 2) return;
+        const wide = usual(having.map(({ b }) => b.right - b.left));
         for (const edge of edges) {
             const want = usual(having.map(({ b }) => b[edge]));
-            const off = having.filter(({ b }) => Math.abs(b[edge] - want) > SLACK);
+            // A long number makes its field wider (number-input.css): it grows to the left, its end stays in line.
+            const grown = (b) => edge === "left" && b.left < want && b.right - b.left > wide + SLACK;
+            const off = having.filter(({ b }) => Math.abs(b[edge] - want) > SLACK && !grown(b));
             if (off.length)
                 breaks.push(
                     `${at}${what} don't line up: "${off[0].row.name}" ${edge === "left" ? "starts" : "ends"} at ${off[0].b[edge]}px, ` +
