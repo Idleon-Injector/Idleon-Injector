@@ -870,9 +870,13 @@
 /* The narrowest columns, a captain's and a meal's, beside the cheats: a number shows whole there from three digits on. From
    five on it has no −, and a captain's level or bonus of four is written smaller beside it. */
 @media (min-width: 1280px) {
-    .viewport .sailing-captains .value-cells .number-input-wrapper,
-    .viewport .meals-table .value-cells .number-input-wrapper {
+    .viewport .sailing-captains .value-cells .number-input-wrapper:not([data-signs="few"]),
+    .viewport .meals-table .value-cells .number-input-wrapper:not([data-signs="few"]) {
         overflow: visible;
+    }
+    .sailing-captains .value-cells .number-input-wrapper:not([data-signs="few"])::before,
+    .meals-table .value-cells .number-input-wrapper:not([data-signs="few"])::before {
+        left: -9px;
     }
     .viewport
         .sailing-captains.sailing-captains.sailing-captains
@@ -881,7 +885,7 @@
         > input,
     .viewport .meals-table.meals-table.meals-table .value-cells.value-cells .number-input-wrapper > input {
         flex-shrink: 0;
-        width: calc(max(var(--chars, 1), 2) * 1ch + 2px);
+        width: calc(var(--chars, 1) * 1ch + 2px);
     }
     .viewport .sailing-captains .number-input-wrapper:not([data-signs="few"]) > input,
     .viewport .meals-table .number-input-wrapper:not([data-signs="few"]) > input {
