@@ -4,7 +4,7 @@
 // run a dangerous button. On the fake game, through the listeners a player triggers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -172,7 +172,7 @@ test("caves: an object switched on shows discovered when the read after its save
     globalThis.fetch = async (url, options) => {
         const path = options?.body ? JSON.parse(options.body).path : null;
         if (String(url).endsWith("/gga/write") && path === "gga.Spelunk[6]") wrote = true;
-        else if (wrote && String(url).endsWith("/gga/read") && path === "gga.Spelunk[6]")
+        else if (wrote && pathsRead(url, options?.body).includes("gga.Spelunk[6]"))
             return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
         return realFetch(url, options);
     };

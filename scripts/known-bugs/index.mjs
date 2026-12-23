@@ -128,6 +128,35 @@ export async function until(check, what, ms = 10000) {
     }
 }
 
+/** The paths a request reads from the game, alone or with the tick's other reads (services/api.js); none for any other. */
+export const pathsRead = (url, body) => {
+    if (!/\/gga\/read(-many)?$/.test(String(url))) return [];
+    const { path, paths } = typeof body === "string" ? JSON.parse(body) : (body ?? {});
+    return paths ?? [path];
+};
+
+/**
+ * The game answers a read of a path `matches` picks with `answer`: {} for no value, { error } for one that fails. It is
+ * the same whether the path is read alone or in a batch, whose other paths read as ever. Returns what puts it back.
+ */
+export const answerReadsOf = (matches, answer) => {
+    const realFetch = globalThis.fetch;
+    const reply = (body, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    globalThis.fetch = async (url, options) => {
+        const paths = pathsRead(url, options?.body);
+        if (!paths.some(matches)) return realFetch(url, options);
+        if (String(url).endsWith("/read")) return reply(answer, answer.error ? 500 : 200);
+        const { results } = await (await realFetch(url, options)).json();
+        return reply({
+            results: results.map((read) =>
+                matches(read.path) ? { path: read.path, ok: !answer.error, ...answer } : read
+            ),
+        });
+    };
+    return () => (globalThis.fetch = realFetch);
+};
+
 /** Call a route the way TinyRouter would, and return the response. */
 export async function request(router, method, url, body = {}) {
     const response = {

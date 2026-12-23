@@ -2,7 +2,7 @@
 // character or slot it was asked for, and its result shows where the player acted.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -1239,7 +1239,7 @@ test("Library: a save whose check waits through a Refresh to another character r
     const gate = new Promise((resolve) => (release = resolve));
     let held = 0;
     globalThis.fetch = async (url, options) => {
-        if (String(url).endsWith("/gga/read") && ++held === 1) await gate;
+        if (pathsRead(url, options?.body).length && ++held === 1) await gate;
         return realFetch(url, options);
     };
     try {

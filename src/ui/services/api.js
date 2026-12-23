@@ -19,6 +19,10 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
     // Clean endpoint to prevent double slashes when joining with API_BASE
     const cleanEndpoint = endpoint.startsWith("/") ? endpoint.slice(1) : endpoint;
     const url = `${API_BASE}/${cleanEndpoint}`;
+    // Reads are the GETs and the POSTs that only read (gga/read-many, computed/read, ...).
+    const isRead = !options.method || options.method === "GET" || /\/read(-\w+)?$/.test(cleanEndpoint);
+    // Whatever may change the game goes after the reads that were asked for before it.
+    if (!isRead) sendReads();
     const controller = new AbortController();
     let timer = null;
 
@@ -35,7 +39,8 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
         }
 
         if (!response.ok) {
-            throw new Error(data.details || data.error || data.message || `HTTP Error ${response.status}`);
+            const reason = data.details || data.error || data.message || `HTTP Error ${response.status}`;
+            throw Object.assign(new Error(reason), { answered: true });
         }
 
         return data;
@@ -45,9 +50,7 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
     const noAnswer = new Promise((_resolve, reject) => {
         if (!(timeoutMs > 0)) return;
         timer = setTimeout(() => {
-            // Reads are the GETs and the POSTs that only read (gga/read-many, computed/read, ...).
-            const read = !options.method || options.method === "GET" || /\/read(-\w+)?$/.test(cleanEndpoint);
-            reject(new Error(read ? "Couldn't load. Try again." : "Couldn't save. Try again."));
+            reject(new Error(isRead ? "Couldn't load. Try again." : "Couldn't save. Try again."));
             controller.abort();
         }, timeoutMs);
     });
@@ -267,18 +270,70 @@ export async function searchGga(query, keys, options = null) {
     );
 }
 
+const readAlone = async (path) => {
+    const data = await _request("/game/gga/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path }),
+    });
+    return data.value;
+};
+
+/** The most paths one request asks the game for: it reads them in one go, between two of its frames. */
+export const MOST_READS = 40;
+// The reads asked for in this tick: each path with everyone who waits for it. Null when none are.
+let waitingReads = null;
+
+/** Send what is waiting now, instead of at the end of the tick. */
+const sendReads = () => {
+    if (!waitingReads) return;
+    const asked = [...waitingReads];
+    waitingReads = null;
+    for (let i = 0; i < asked.length; i += MOST_READS) void sendTogether(asked.slice(i, i + MOST_READS));
+};
+
+const sendTogether = async (asked) => {
+    const read = new Map();
+    try {
+        if (asked.length > 1)
+            for (const result of await readGgaMany(asked.map(([path]) => path))) read.set(result.path, result);
+    } catch (error) {
+        // No answer in time, or no injector: asking again for each path would only wait again.
+        if (!error.answered) return asked.forEach(([, askers]) => askers.forEach(({ reject }) => reject(error)));
+    }
+    for (const [path, askers] of asked) {
+        // Each gets a value of its own: a page may change what it was given.
+        const give = (value) =>
+            askers.forEach(({ resolve }, i) =>
+                resolve(i && value && typeof value === "object" ? JSON.parse(JSON.stringify(value)) : value)
+            );
+        // One that couldn't be read asks alone, so it fails by itself and with the reason a single read gives.
+        if (read.get(path)?.ok) give(read.get(path).value);
+        else readAlone(path).then(give, (error) => askers.forEach(({ reject }) => reject(error)));
+    }
+};
+
+/**
+ * Read one path. The reads of one tick go to the game as one request: a browser sends only six at a time, so a page
+ * with twenty loaded in waves. Nothing is kept: a read asked for after a write reads the game after it.
+ */
+const readTogether = (path) =>
+    new Promise((resolve, reject) => {
+        if (!waitingReads) {
+            waitingReads = new Map();
+            queueMicrotask(sendReads);
+        }
+        if (!waitingReads.has(path)) waitingReads.set(path, []);
+        waitingReads.get(path).push({ resolve, reject });
+    });
+
 /**
  * Read a value from cList (gga.CustomLists.h) by dot/bracket path.
  * @param {string} path - e.g. "Tome[27]" or "RANDOlist[16]"
  * @returns {Promise<any>} The resolved value (unwrapped from { value } envelope)
  */
 export async function readCList(path) {
-    const data = await _request("/game/gga/read", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: `gga.CustomLists.h.${path}` }),
-    });
-    return data.value;
+    return readTogether(`gga.CustomLists.h.${path}`);
 }
 
 /**
@@ -372,14 +427,7 @@ export async function gga(path, value) {
     const ggaPath = `gga.${path}`;
     const isWrite = arguments.length >= 2;
 
-    if (!isWrite) {
-        const data = await _request("/game/gga/read", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ path: ggaPath }),
-        });
-        return data.value;
-    }
+    if (!isWrite) return readTogether(ggaPath);
 
     // The game reads the value back in the same call as the write, before a game tick can change it (#78).
     // A write that didn't reach the game rejects with why; false is only the game keeping another value.

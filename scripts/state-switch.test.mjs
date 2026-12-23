@@ -2,7 +2,7 @@
 // holds, a failed save says why once, on the switch, and a save that waits keeps the click that asked for it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -1197,7 +1197,7 @@ test("forge: a lost answer whose read-back fails too says failed and keeps the o
     const lostFetch = globalThis.fetch;
     // The read after the write fails too (the old values, read before it, still come).
     globalThis.fetch = async (url, options) =>
-        String(url).endsWith("/gga/read") && String(options?.body).includes("FurnaceLevels[2]")
+        pathsRead(url, options?.body).some((path) => path.includes("FurnaceLevels[2]"))
             ? new Response(JSON.stringify({ error: "connection lost" }), {
                   status: 500,
                   headers: { "content-type": "application/json" },
