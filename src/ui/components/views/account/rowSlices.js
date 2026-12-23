@@ -1,4 +1,5 @@
 import van from "../../../vendor/van-1.6.0.js";
+import { capsAdded } from "../../NumberInput.js";
 import { buildNodes } from "./accountShared.js";
 
 const { div } = van.tags;
@@ -37,6 +38,7 @@ export const rowsInSlices = (activeId) => {
         make(list, Infinity);
         waiting.delete(list);
         list.container.replaceChildren(...list.made);
+        capsAdded(list.container);
     };
 
     const makeRest = async () => {

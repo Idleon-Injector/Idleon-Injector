@@ -55,12 +55,20 @@ const countCaps = () => {
         longest.forEach((signs, column) => list.style.setProperty(`--cap-${column}`, signs));
     }
 };
+const capChanged = (node) => {
+    if (!capsChanged.size) requestAnimationFrame(countCaps);
+    capsChanged.add(node);
+};
+// Rows made outside their list (rowSlices.js) have no list to count for until they are put in it.
+export const capsAdded = (container) => {
+    const cap = container.querySelector(".number-input__cap > [aria-hidden]");
+    if (cap) capChanged(cap);
+};
 const CapText = (text) => {
     const node = span({ "aria-hidden": "true" });
     return van.add(node, () => {
         const shown = text();
-        if (!capsChanged.size) requestAnimationFrame(countCaps);
-        capsChanged.add(node);
+        capChanged(node);
         return `/ ${shown}`;
     });
 };
