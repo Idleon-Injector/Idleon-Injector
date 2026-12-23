@@ -23,9 +23,6 @@ let monitorUpdateHandler = null;
 /** @type {Map<string, string>} */
 const desiredMonitorSubscriptions = new Map();
 
-/** Whether this menu had a connection before: the next one may be to an updated injector. */
-let wasConnected = false;
-
 /** Reconnect interval in milliseconds (same as heartbeat) */
 const RECONNECT_INTERVAL = 10000;
 
@@ -57,12 +54,15 @@ function handleMessage(event) {
 }
 
 /**
- * After the injector was away: when it came back with other menu files (an update), this menu's own address is gone, so
- * the page loads again, all of it from the new version.
+ * When the injector came back with other menu files (an update), this menu's own address is gone, so the page loads
+ * again, all of it from the new version. Asked at every connection, the first too: the injector can be replaced while
+ * the menu still loads.
  */
 async function reloadIfUpdated() {
     const own = await fetch(import.meta.url, { method: "HEAD", cache: "no-store" }).catch(() => null);
     if (own?.status === 404) window.location.reload();
+    // No clear answer: ask again. Without a connection, the next one asks.
+    else if (!own?.ok && isConnected) setTimeout(reloadIfUpdated, RECONNECT_INTERVAL);
 }
 
 /**
@@ -94,8 +94,7 @@ function connect() {
 
         ws.onopen = () => {
             isConnected = true;
-            if (wasConnected) void reloadIfUpdated();
-            wasConnected = true;
+            void reloadIfUpdated();
             console.log("[WebSocket] Connected to server");
 
             for (const [id, path] of desiredMonitorSubscriptions.entries()) {
@@ -127,6 +126,10 @@ function connect() {
  */
 export function initWebSocket() {
     connect();
+    // A phone that slept through the update can still think it's connected.
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") void reloadIfUpdated();
+    });
 }
 
 /**

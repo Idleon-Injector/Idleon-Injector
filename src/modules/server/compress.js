@@ -11,6 +11,7 @@ function sendText(req, res, body) {
     const local = /^(::1|(::ffff:)?127\..*)$/.test(req.socket?.remoteAddress);
     if (local || !/\bgzip\b/.test(req.headers["accept-encoding"])) return res.end(body);
     zlib.gzip(body, (error, small) => {
+        if (res.headersSent) return; // the route failed after this answer, and that was sent first
         if (error) return res.end(body);
         res.setHeader("Content-Encoding", "gzip");
         res.setHeader("Vary", "Accept-Encoding");

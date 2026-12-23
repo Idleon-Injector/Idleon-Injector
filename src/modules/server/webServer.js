@@ -56,7 +56,9 @@ async function readMenuFiles(dir) {
                 lastRead.set(file, { stamp, hash: hashOf(await fs.readFile(file)) });
             hashes.set(file, lastRead.get(file).hash);
         };
-        await Promise.all(names.map(readOne));
+        // An editor's hidden files aren't the menu's, and one file that can't be read doesn't take the whole menu down.
+        const own = names.filter((name) => !name.startsWith("."));
+        await Promise.all(own.map((name) => readOne(name).catch(() => {})));
     };
     await walk(dir);
     const all = [...hashes].map(([file, hash]) => [path.relative(dir, file), hash]).sort();
@@ -95,7 +97,10 @@ async function serveStatic(req, res, staticDir) {
         } else if (asked) {
             const isCurrent = () => asked === menuFiles.version && menuFiles.hashes.get(filePath) === hashOf(content);
             // Read again before a no: the injector may have started again with the same files, and not read them yet.
-            if (!isCurrent()) menuFiles = await readMenuFiles(staticDir);
+            if (!isCurrent()) {
+                lastRead.delete(filePath); // an edit can keep a file's size and time
+                menuFiles = await readMenuFiles(staticDir);
+            }
             if (!isCurrent()) return false;
             // A browser with its cache off (the game's, cheatInjection.js) keeps nothing, and says so: told it may, it
             // still does the work for it, a tenth of a second for the whole menu.

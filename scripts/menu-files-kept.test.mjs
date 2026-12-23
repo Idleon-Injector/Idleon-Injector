@@ -5,14 +5,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { after, before, beforeEach, mock, test } from "node:test";
+import { after, before, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { importRepo } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
 const fs = require("fs").promises;
 const { createWebServer, startServer } = require("../src/modules/server/webServer");
+const { sendText } = require("../src/modules/server/compress");
 const ui = fileURLToPath(new URL("../src/ui/", import.meta.url));
 
 let server;
@@ -106,48 +106,126 @@ test("the menu's code names its files by relative paths only", () => {
     assert.deepEqual(found, []);
 });
 
-test("a menu that stayed open loads again when the injector comes back with other files, and only then", async () => {
-    let [status, reloads] = [200, 0];
-    const asked = [];
-    const sockets = [];
-    const was = { window: globalThis.window, WebSocket: globalThis.WebSocket, fetch: globalThis.fetch };
-    const timers = mock.timers;
-    timers.enable({ apis: ["setTimeout"] });
+test("one file that can't be read, or an editor's hidden one, doesn't take the menu down or change its addresses", async (t) => {
+    const at = await openMenu();
+    const { readdir, stat } = fs;
+    let extra = "";
+    t.mock.method(fs, "readdir", async (dir, ...rest) => {
+        const names = await readdir(dir, ...rest);
+        return extra && dir === join(ui, "components") ? [...names, extra] : names;
+    });
+    t.mock.method(fs, "stat", async (file) => {
+        if (file.endsWith("App.js.swp")) return { size: 1, mtimeMs: 1, isDirectory: () => false };
+        return stat(file);
+    });
+    for (extra of [".App.js.swp", ".#App.js", "gone.js"]) assert.equal(await openMenu(), at, extra);
+});
+
+test("an edit that keeps a file's size and time still gives it a new address", async (t) => {
+    const old = await openMenu();
+    const { readFile } = fs;
+    t.mock.method(fs, "readFile", async (file, ...rest) => {
+        const content = await readFile(file, ...rest);
+        return file === join(ui, "components", "App.js") ? content.fill("/", 0, 1) : content;
+    });
+    assert.equal((await get(`${old}components/App.js`)).status, 404);
+    const now = await openMenu();
+    assert.notEqual(now, old);
+    assert.equal((await get(`${now}components/App.js`)).status, 200);
+});
+
+// The menu's side of an update: `answer` is what its own address says ("down": no answer at all).
+let menus = 0;
+async function openWs(t) {
+    const page = { visibilityState: "visible", addEventListener: (name, seen) => (menu.seen = seen) };
+    const menu = { page, answer: 200, asked: [], reloads: 0, sockets: [], seen: null };
+    const names = ["window", "document", "WebSocket", "fetch"];
+    const was = Object.fromEntries(names.map((name) => [name, globalThis[name]]));
+    t.after(() => Object.assign(globalThis, was));
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     Object.assign(globalThis, {
-        window: { location: { protocol: "http:", host: "localhost", reload: () => reloads++ } },
+        window: { location: { protocol: "http:", host: "localhost", reload: () => menu.reloads++ } },
+        document: page,
         WebSocket: class {
             static OPEN = 1;
             constructor() {
-                sockets.push(this);
+                menu.sockets.push(this);
             }
         },
         fetch: async (url, options) => {
-            asked.push([url, options.method]);
-            return { status };
+            menu.asked.push(`${options.method} ${options.cache} ${url}`);
+            if (menu.answer === "down") throw new TypeError("Failed to fetch");
+            return { status: menu.answer, ok: menu.answer === 200 };
         },
     });
-    try {
-        const { initWebSocket } = await importRepo("src/ui/services/ws.js");
-        const back = async () => {
-            sockets.at(-1).onclose();
-            timers.tick(10000);
-            sockets.at(-1).onopen();
-            await new Promise((resolve) => setImmediate(resolve));
-        };
-        initWebSocket();
-        sockets[0].onopen();
-        assert.deepEqual(asked, [], "the first connection asks nothing");
-        await back();
-        assert.equal(asked.length, 1);
-        assert.match(String(asked[0]), /services\/ws\.js,HEAD$/, "its own address");
-        assert.equal(reloads, 0, "the same files: it stays as it is");
-        status = 404;
-        await back();
-        assert.equal(reloads, 1);
-    } finally {
-        timers.reset();
-        Object.assign(globalThis, was);
-    }
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    menu.opens = () => (menu.sockets.at(-1).onopen(), settle());
+    menu.closes = () => menu.sockets.at(-1).onclose();
+    menu.waits = (ms = 10000) => (t.mock.timers.tick(ms), settle());
+    menu.comesBack = async () => {
+        menu.closes();
+        await menu.waits();
+        await menu.opens();
+    };
+    const { initWebSocket } = await import(`../src/ui/services/ws.js?menu=${++menus}`); // each menu has its own
+    initWebSocket();
+    return menu;
+}
+
+test("a menu that stayed open loads again when the injector comes back with other files, and only then", async (t) => {
+    const menu = await openWs(t);
+    await menu.opens();
+    await menu.comesBack();
+    assert.equal(menu.asked.length, 2, "asked once per connection");
+    assert.match(menu.asked[0], /^HEAD no-store .*services\/ws\.js/, "its own address, past what the browser keeps");
+    await menu.waits(60000);
+    assert.equal(menu.asked.length, 2, "a clear answer ends it");
+    assert.equal(menu.reloads, 0, "the same files: it stays as it is");
+    menu.answer = 404;
+    await menu.comesBack();
+    assert.equal(menu.reloads, 1);
+});
+
+test("a menu whose injector was updated before its first connection loads again", async (t) => {
+    const menu = await openWs(t);
+    menu.answer = 404;
+    await menu.comesBack(); // the first try failed, the next one reached the updated injector
+    assert.equal(menu.reloads, 1);
+});
+
+test("a menu whose injector was updated while it loaded, before a first connection that works, loads again", async (t) => {
+    const menu = await openWs(t);
+    menu.answer = 404;
+    await menu.opens();
+    assert.equal(menu.reloads, 1);
+});
+
+for (const unclear of ["down", 500])
+    test(`a check without a clear answer (${unclear}) is asked again until there is one`, async (t) => {
+        const menu = await openWs(t);
+        await menu.opens();
+        menu.answer = unclear;
+        await menu.comesBack();
+        await menu.waits();
+        assert.equal(menu.asked.length, 3);
+        assert.equal(menu.reloads, 0, "that alone doesn't load it again");
+        menu.answer = 404;
+        await menu.waits();
+        assert.equal(menu.reloads, 1);
+    });
+
+test("a phone that slept through the update, its dead connection still open to it, loads again when it's looked at", async (t) => {
+    const menu = await openWs(t);
+    await menu.opens();
+    menu.answer = 404;
+    menu.page.visibilityState = "hidden";
+    menu.seen();
+    await menu.waits(60000);
+    assert.equal(menu.reloads, 0);
+    menu.page.visibilityState = "visible";
+    menu.seen();
+    await menu.waits(0);
+    assert.equal(menu.reloads, 1);
 });
 
 test("a phone gets text compressed, this computer as it is", async () => {
@@ -167,4 +245,19 @@ test("a phone gets text compressed, this computer as it is", async () => {
         assert.deepEqual((await get(path)).body, here[i].body, "one that can't read gzip gets it as it is");
     }
     assert.equal((await get("/assets/fonts/geist/geist-latin-ext.woff2", asks)).headers["content-encoding"], undefined);
+});
+
+// A route that answers and then fails: the router answers once more. Nobody does this today; it would end the injector.
+test("a second answer to a phone is dropped, not an error outside any handler", async () => {
+    const { ServerResponse } = http;
+    const req = { method: "GET", socket: { remoteAddress: "192.168.1.20" }, headers: { "accept-encoding": "gzip" } };
+    const res = new ServerResponse(req);
+    sendText(req, res, "first");
+    sendText(req, res, "second");
+    const thrown = await new Promise((resolve) => {
+        process.once("uncaughtException", resolve);
+        setTimeout(() => (process.removeListener("uncaughtException", resolve), resolve(null)), 200);
+    });
+    assert.equal(thrown, null);
+    assert.equal(res.writableEnded, true);
 });
