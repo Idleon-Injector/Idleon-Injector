@@ -61,6 +61,45 @@ export const pictureAt = (key, width, height) => {
     });
 };
 
+// The game's pictures in whole steps of its pixels, and one and a half where two don't fit.
+const SCALES = [5, 4, 3, 2, 1.5, 1];
+/** The biggest step at which a picture of `[w, h]` fits the room; 1 where none does. */
+export const stepFor = ([w, h], width, height) =>
+    SCALES.find((scale) => w * scale <= width && h * scale <= height) ?? 1;
+
+/**
+ * A picture in the middle of a box of `[width, height]` px, `scale` times the game's size (as big as the box allows when
+ * not given), as an image URL: for a page whose pictures are of many sizes, so nothing under them moves.
+ */
+export const pictureIn = (key, [width, height], scale = null) => {
+    const pic = art.get(key);
+    if (!pic) return (void artReady.val, NOTHING);
+    const step = scale ?? stepFor([pic.width, pic.height], width, height);
+    return paintAt(`${key}|${step}`, width, height, () => {
+        const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
+        const left = Math.floor((box.width - pic.width) / 2);
+        const top = Math.floor((box.height - pic.height) / 2);
+        box.getContext("2d", { willReadFrequently: true }).drawImage(
+            pic.image,
+            pic.x,
+            0,
+            pic.width,
+            pic.height,
+            left,
+            top,
+            pic.width,
+            pic.height
+        );
+        return box;
+    });
+};
+
+const boxFor = (big) => (big >= 5 ? [170, 190] : big === 4 ? [130, 190] : [112, 150]);
+const stackFor = (big) => [big >= 5 ? 128 : 88, boxFor(big)[1]];
+/** The right side's box for such a picture, and the narrower one where three stand behind one another (`press-boxed`). */
+export const bigBox = (press) => boxFor(press.sizes.val.big);
+export const stackBox = (press) => stackFor(press.sizes.val.big);
+
 const visible = (node) => node.getClientRects().length > 0;
 
 /**
@@ -192,6 +231,9 @@ export const usePress = ({ want = () => {} } = {}) => {
  *   the note's place, so a save that failed after another thing was pressed isn't lost. The page takes it back once the
  *   tools for everything saved it, or on the player's own Refresh (not on every read: an undo reads too)
  * @param {() => boolean} [opts.bare] whether there is nothing on it (no attire): its picture stands back
+ * @param {boolean} [opts.small] a small one for a thing that is mostly a number (what a clicker has, a level): its picture
+ *   with the name and the number beside it
+ * @param {string} [opts.warning] what is risky about changing it: a small mark at rest, the words once it is pressed
  */
 export const PressTile = ({
     press,
@@ -203,6 +245,8 @@ export const PressTile = ({
     search = "",
     failed = () => "",
     bare = () => false,
+    small = false,
+    warning = "",
 }) => {
     const near = van.state(false);
     // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
@@ -216,6 +260,7 @@ export const PressTile = ({
                 class: () =>
                     joinClasses(
                         "press-tile",
+                        small && "press-tile--small",
                         press.open.val === id && "is-open",
                         failed() && "is-failed",
                         bare() && "is-bare"
@@ -233,7 +278,13 @@ export const PressTile = ({
                 { class: "press-tile__art", "aria-hidden": "true" },
                 img({ alt: "", src: () => (near.val ? (last = art()) : last) })
             ),
-            span({ class: "press-tile__name" }, name),
+            span(
+                { class: "press-tile__name" },
+                name,
+                warning
+                    ? span({ class: "press-tile__warning" }, Icons.Warning(), span({ class: "sr-only" }, warning))
+                    : null
+            ),
             note === null ? null : span({ class: "press-tile__note" }, () => failed() || note())
         )
     );
@@ -249,8 +300,11 @@ export const PressTile = ({
 export const PressGrid = ({ className = "", ...props } = {}, ...tiles) =>
     div({ ...props, class: joinClasses("press-grid", className) }, ...tiles);
 
-/** What the right side starts with: the thing's picture, its name, and lines under it (`lines`: text, or functions of it). */
-export const PressHead = ({ art, name, lines = [] }) =>
+/**
+ * What the right side starts with: the thing's picture, its name, and lines under it (`lines`: text, or functions of it).
+ * `warning` says first, in amber, what is risky about changing it.
+ */
+export const PressHead = ({ art, name, lines = [], warning = "" }) =>
     div(
         { class: "press-head" },
         div({ class: "press-head__art", "aria-hidden": "true" }, art),
@@ -261,6 +315,7 @@ export const PressHead = ({ art, name, lines = [] }) =>
                 { class: "press-head__name account-row__name" },
                 ...name.split("_").flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
             ),
+            warning ? p({ class: "press-head__line is-warning" }, warning) : null,
             ...lines.map((line, i) =>
                 p(
                     {
@@ -497,6 +552,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             box.style.setProperty("--press-gap", `${Math.round(Math.max(28, Math.min(50, width * 0.032)))}px`);
             box.style.setProperty("--press-big", String(sizes.big));
             box.style.setProperty("--press-choice", String(sizes.choice));
+            box.style.setProperty("--press-box-w", String(boxFor(big)[0]));
+            box.style.setProperty("--press-box-h", String(boxFor(big)[1]));
+            box.style.setProperty("--press-stack-w", String(stackFor(big)[0]));
+            box.style.setProperty("--press-stack-step", big >= 5 ? "30px" : "22px");
             const roomy = own >= 400 && !sheet;
             box.style.setProperty("--press-name", roomy ? "1.625rem" : "1.375rem");
             box.style.setProperty("--press-head-gap", roomy ? "24px" : "18px");

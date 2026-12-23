@@ -1,12 +1,14 @@
 /**
  * Orion's and Poppy's page, as their screens in the game show them: on a line of its own what the clicker has (feathers,
- * fish), and under it its upgrades as the game's pictures in the game's lines (PressPage.js). A pressed one shows on the
- * right: its picture, what it gives in the game's words, its level. With none pressed, the same place sets a whole group.
+ * fish) as small pictures with their number, and under it its upgrades as the game's pictures in the game's lines
+ * (PressPage.js). A pressed one shows on the right: its picture, what it gives in the game's words, its number. With none
+ * pressed, the same place sets a whole group, never what the clicker has.
  */
 import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { readGgaEntries } from "../../../../services/api.js";
-import { art, artReady, loadArt, NOTHING } from "../../../../services/gamePictures.js";
+import { art, loadArt, NOTHING } from "../../../../services/gamePictures.js";
+import { formattedStep } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
 import {
     getOrCreateState,
@@ -21,11 +23,22 @@ import { SetAllTool, trayLabel } from "../BulkActionBar.js";
 import { ClickerRow } from "../ClickerRow.js";
 import { ListPanel, TabbedList, ToolsTray } from "../tabShared.js";
 import { RefreshButton } from "./AccountPageChrome.js";
-import { rowPictures } from "./GamePicture.js";
 import { PersistentAccountListPage } from "./PersistentAccountListPage.js";
-import { paintAt, PressAll, PressChoices, PressGrid, PressHead, PressSide, PressTile, usePress } from "./PressPage.js";
+import {
+    bigBox,
+    pictureIn,
+    PressAll,
+    PressChoices,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressTile,
+    stackBox,
+    stepFor,
+    usePress,
+} from "./PressPage.js";
 
-const { canvas, div, h2, img, span } = van.tags;
+const { div, h2, img, span } = van.tags;
 
 /** A number under a picture: in full below 100,000, shortened above it (3.48T), as on Cards. */
 export const amountText = (raw) => {
@@ -37,38 +50,14 @@ export const amountText = (raw) => {
 const FULL_BELOW = 1e15;
 const fieldText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
 const noCommas = (raw) => String(raw).replace(/,/g, "");
-const toNumber = (raw, strict) => resolveNumberInput(noCommas(raw), { formatted: true, min: 0, strict });
-
-// The game's pictures in whole steps of its pixels, and one and a half where two don't fit.
-const SCALES = [5, 4, 3, 2, 1.5, 1];
-/** The biggest step at which a picture of `w` x `h` fits the room; 1 where none does. */
-const stepFor = ([w, h], width, height) => SCALES.find((scale) => w * scale <= width && h * scale <= height) ?? 1;
-
-/** A picture ("clicker:Orion0") in the middle of a box, `scale` times the game's size, as an image URL. */
-const pictureAt = (key, [width, height], scale) => {
-    const pic = art.get(key);
-    if (!pic) return (void artReady.val, NOTHING);
-    return paintAt(`${key}|${scale}`, width, height, () => {
-        const box = canvas({ width: Math.round(width / scale), height: Math.round(height / scale) });
-        const left = Math.floor((box.width - pic.width) / 2);
-        const top = Math.floor((box.height - pic.height) / 2);
-        box.getContext("2d", { willReadFrequently: true }).drawImage(
-            pic.image,
-            pic.x,
-            0,
-            pic.width,
-            pic.height,
-            left,
-            top,
-            pic.width,
-            pic.height
-        );
-        return box;
-    });
-};
+const toNumber = (raw, strict, float) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, strict });
 
 /** A group's picture on the right, where the group to set is picked. */
 const CHOICE = [96, 66];
+/** The picture of what the clicker has, in its small tile. */
+const SIGN = [52, 50];
+/** The narrowest small tile a name like "Lifetime Bluefin" fits in, on two lines. */
+const SIGN_FROM = 160;
 
 /** How a group's tiles fit the list's room: how many to a line, how wide each is, and its picture's box and step. */
 const fitTiles = ({ width, height }, { columns, narrow = columns, size, wide = null, tall = null }, count) => {
@@ -88,7 +77,8 @@ const fitTiles = ({ width, height }, { columns, narrow = columns, size, wide = n
  * @param {string} opts.name what the list is, for its tabs ("Kangaroo")
  * @param {string} opts.description
  * @param {{ page: string, tab: string }} opts.automation
- * @param {object[]} opts.tabs each { id, label, values, parts }. `values`: what the clicker has, no upgrade. `parts`: its
+ * @param {object[]} opts.tabs each { id, label, values, parts }. `values`: what the clicker has, no upgrade
+ *   (`amount`: its number's word, "Count" when not given). `parts`: its
  *   groups, each { id, label, word(n), fields, amount ("Level"), columns, narrow?, size: [w, h] of its biggest picture in
  *   the game's pixels, tall?: the most px a picture takes, wide?: the most px a tile takes }. A value or field is
  *   { index (OptionsListAccount), label, picture: "kind:name", formatted?, float?, search? }
@@ -128,7 +118,6 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
 
     // Whether the game hands the pictures over; without them (no game yet, an image it won't share) names stand alone.
     const pictures = van.state(false);
-    const signs = rowPictures({ kind: "clicker", box: 40, size: 34 });
     const loadPictures = async () => {
         const byKind = {};
         for (const { picture } of [...values, ...fields]) {
@@ -136,7 +125,6 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             (byKind[kind] ??= []).push(each);
         }
         await Promise.all(Object.entries(byKind).map(([kind, names]) => loadArt(kind, names)));
-        await signs.load(values.map(({ picture }) => picture.split(":")[1]));
         pictures.val = fields.every(({ picture }) => art.get(picture));
     };
 
@@ -158,25 +146,28 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
     const fits = new Map(
         parts.map((part) => [part, van.derive(() => fitTiles(press.room.val, part, part.fields.length))])
     );
+    const tileOf = (field, opts) =>
+        PressTile({
+            press,
+            id: String(field.index),
+            name: field.label,
+            note: () => amountText(stateOf(field).val ?? 0),
+            search: field.search,
+            failed: () => (failureOf(field).val ? "Not saved" : ""),
+            ...opts,
+        });
     const valueLine = (tab) =>
-        div(
+        PressGrid(
             {
-                // Each over a tile of the first group, or over two of them where a name needs it; a line each on a phone.
-                class: () => `clicker-values${fits.get(tab.parts[0]).val.phone ? " is-list" : ""}`,
+                className: "clicker-values",
+                // Each over a tile of the first group, or over two of them where a name needs it; two to a line on a phone.
                 style: () => {
-                    const { tile } = fits.get(tab.parts[0]).val;
-                    return `--value: ${tile < 170 ? 2 * tile : tile}px`;
+                    const { tile, across, phone } = fits.get(tab.parts[0]).val;
+                    const wide = phone ? Math.floor((tile * across) / 2) : tile < SIGN_FROM ? 2 * tile : tile;
+                    return `--value: ${wide}px; --art-w: ${SIGN[0]}; --art-h: ${SIGN[1]}`;
                 },
             },
-            ...tab.values.map((field) =>
-                ClickerRow({
-                    field: { ...field, leading: signs.of(field.picture.split(":")[1]) },
-                    fieldState: stateOf(field),
-                    onWrite,
-                    rowClass: signs.rowClass,
-                    more: false,
-                })
-            )
+            ...tab.values.map((field) => tileOf(field, { small: true, art: () => pictureIn(field.picture, SIGN) }))
         );
     const tiles = new Map(); // index -> tile
     // The group set at once with nothing pressed, by tab.
@@ -188,14 +179,9 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
         for (const field of part.fields)
             tiles.set(
                 field.index,
-                PressTile({
-                    press,
-                    id: String(field.index),
-                    name: field.label,
-                    note: () => `${levels ? "Lv " : ""}${amountText(stateOf(field).val ?? 0)}`,
-                    art: () => pictureAt(field.picture, fit.val.box, fit.val.scale),
-                    search: field.search,
-                    failed: () => (failureOf(field).val ? "Not saved" : ""),
+                tileOf(field, {
+                    ...(levels && { note: () => `Lv ${amountText(stateOf(field).val ?? 0)}` }),
+                    art: () => pictureIn(field.picture, fit.val.box, fit.val.scale),
                 })
             );
         const all = PressAll(press, "Change all");
@@ -223,16 +209,15 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
               })
             : ListPanel({ body: content(tabs[0]) });
 
-    // ---- The right side: the picture's box is one size for all of them, so nothing under it moves. ----
-    const bigBox = () => (press.sizes.val.big >= 5 ? [170, 190] : press.sizes.val.big === 4 ? [130, 190] : [112, 150]);
-    /** Three of them, one behind the other: a size smaller, so the words keep their room beside them. */
-    const stackBox = () => [press.sizes.val.big >= 5 ? 128 : 88, bigBox()[1]];
+    // ---- The right side ----
     const partOf = (field) => parts.find((part) => part.fields.includes(field));
-    const bigArt = (field, box = bigBox(), size = partOf(field).size) =>
-        pictureAt(field.picture, box, stepFor(size, ...box));
+    // An upgrade as big as the biggest of its group allows; what the clicker has as big as itself allows.
+    const bigArt = (field, box = bigBox(press)) =>
+        pictureIn(field.picture, box, partOf(field) ? stepFor(partOf(field).size, ...box) : null);
 
     const detail = (id) => {
-        const field = fields.find(({ index }) => String(index) === id);
+        const field = [...values, ...fields].find(({ index }) => String(index) === id);
+        const word = partOf(field)?.amount ?? field.amount ?? "Count";
         return ClickerRow({
             field,
             fieldState: stateOf(field),
@@ -240,16 +225,19 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             rowClass: "press-values",
             more: false,
             failure: failureOf(field),
-            normalize: (raw) => toNumber(raw, true),
+            normalize: (raw) => toNumber(raw, true, field.float),
             adjustInput: (raw, delta, current) => {
-                const from = toNumber(raw, false) ?? current;
+                const from = toNumber(raw, false, field.float) ?? current;
+                // Trillions of feathers go up by what their tile shows (1.69T to 1.7T), a bar by a tenth.
+                if (!partOf(field))
+                    return Math.max(0, from + delta * (field.float && from < 1000 ? 0.1 : formattedStep(from)));
                 return Math.max(0, from < FULL_BELOW ? from + delta : from * (1 + delta / 100));
             },
-            inputMode: "int",
+            inputMode: field.float ? "float" : "int",
             inputProps: {
                 formatter: fieldText,
                 parser: (text) => largeParser(noCommas(text)),
-                "aria-label": `${field.label} ${partOf(field).amount.toLowerCase()}`,
+                "aria-label": `${field.label} ${word.toLowerCase()}`,
             },
             renderInfo: () =>
                 PressHead({
@@ -257,8 +245,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
                     name: field.label,
                     lines: [() => lineOf(field).val],
                 }),
-            renderExtraActions: () =>
-                span({ class: "press-values__label", "aria-hidden": "true" }, partOf(field).amount),
+            renderExtraActions: () => span({ class: "press-values__label", "aria-hidden": "true" }, word),
         });
     };
 
@@ -286,11 +273,6 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
         const found = new Set(now().map(partOf));
         return found.size === 1 ? [...found][0].word(n) : n === 1 ? "line" : "lines";
     };
-    // The group's first picture, as big as itself allows (its group's biggest one may be wider).
-    const choiceArt = (field) => {
-        const pic = art.get(field.picture);
-        return bigArt(field, CHOICE, pic ? [pic.width, pic.height] : undefined);
-    };
     const groupChoices = (tab) =>
         div(
             { class: "clicker-groups", hidden: () => activeTab.val !== tab.id },
@@ -298,7 +280,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
                 name: "Change all of",
                 options: tab.parts.map((part) => ({
                     id: part.id,
-                    art: img({ alt: "", src: () => choiceArt(part.fields[0]) }),
+                    art: img({ alt: "", src: () => pictureIn(part.fields[0].picture, CHOICE) }),
                     label: part.label,
                 })),
                 picked: () => (isSearching() ? null : picked.get(tab.id).val),
@@ -351,7 +333,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
                 img({
                     alt: "",
                     hidden: () => !now()[i],
-                    src: () => (now()[i] ? bigArt(now()[i], stackBox()) : NOTHING),
+                    src: () => (now()[i] ? bigArt(now()[i], stackBox(press)) : NOTHING),
                 })
             )
         ),
@@ -374,9 +356,10 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
         body: div(
             {
                 class: () =>
-                    joinClasses("account-list account-list--tabbed clicker-page", !pictures.val && "no-pictures"),
-                style: () =>
-                    `--art-w: ${bigBox()[0]}; --art-h: ${bigBox()[1]}; --stack-w: ${stackBox()[0]}; --stack-step: ${press.sizes.val.big >= 5 ? 30 : 22}px`,
+                    joinClasses(
+                        "account-list account-list--tabbed clicker-page press-boxed",
+                        !pictures.val && "no-pictures"
+                    ),
             },
             list,
             side

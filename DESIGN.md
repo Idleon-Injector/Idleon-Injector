@@ -483,7 +483,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 ### What you press shows on the right (Lumi picked it from pictures, 2026-12-23)
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
-Board's Achievements, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts). The pieces are
+Board's Achievements, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels). The pieces are
 `components/PressPage.js` and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
@@ -523,9 +523,16 @@ Board's Achievements, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts)
   pictures from the game the same page shows names and numbers, with no room kept.
 - **A save that failed is said in both places:** the reason under its field, "Not saved" under its picture, so it isn't
   lost once another one is pressed.
-- **What the thing has is not one of its upgrades** (Orion's feathers, Poppy's fish and reset points): it stands on a
-  line of its own over the grid (`clicker-values`), its sign, its name and its number, changed where it stands. Set all
-  never touches it. On a phone these are rows.
+- **A thing that is mostly a number is a small tile** (`PressTile`'s `small`; Lumi, 2026-12-23): its picture, and beside
+  it its name with the number under it. No field and no line at rest: it is pressed and changed on the right like any
+  other. Two to a line on a phone. Every one has a picture from the game (Money: the gold coin); without the game's
+  pictures the words stand alone, with no room kept.
+- **What the thing has is not one of its upgrades** (Orion's feathers, Poppy's fish and reset points; a character's main
+  level and money): small tiles on a line of their own over the grid. Set all never touches them.
+- **What is risky to change says so twice:** a small amber "!" after its name at rest (`warning`), and pressed the words
+  in amber under its big name. Main level is the only one.
+- **A page about one character forgets what was typed when another is picked** (`side.forget()`, Set all's `askedFor`):
+  the pressed thing stays open with the new character's number, and an open question goes with its character.
 - **A page of a few groups shows them all under each other,** each with its name and the game's own number to a line;
   with nothing pressed the right side picks which group Set all changes (`ClickerPage.js`). A thing the game draws and
   doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
@@ -788,8 +795,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
   pictures (`PictureRow`), each its own task keeper at the game's size, feet on one line, and the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
 - **A quiet fact sits under a row's name** (`RowTitles`' `note`): muted, the name's size, wrapping rather than cut off.
   The Event Shop's "Reenter town to see the 12 new storage slots".
-- **A number the list's Set all must not touch** (a character's money) sits in its own short panel above the list. Main
-  level isn't a Set all line either: raising it gets you shadowbanned, said in amber under its name.
+- **A number the list's Set all must not touch** (a character's main level and money) stands on its own line above the
+  skills.
 - **Cards are the game's card screen** (What you press shows on the right): eight to a line, all regions one under the
   other, each under its name. The row of regions, with the game's own picture for each, jumps to one and follows the
   scroll. A tier is

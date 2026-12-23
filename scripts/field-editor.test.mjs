@@ -251,15 +251,15 @@ test("a focused choice shows the tier Set all gave it", async () => {
 // a reload changed that value while the field had focus.
 test("leaving a rounded field the reload changed while it had focus saves nothing", async () => {
     const ola = game.gga.OptionsListAccount;
-    ola[253] = 1234567;
+    ola[253] = 1234567e12;
     const root = await openPage("src/ui/pages/account/clickers/1-orion.js", "Feathers");
     const row = findRow(root, "Feathers");
     const [input] = inputs(row);
-    await until(() => input.value === "1.23M", "the page to show the value");
+    await until(() => /^1\.23\D/.test(input.value), "the page to show the value");
     focus(input);
-    ola[253] = 2345678;
+    ola[253] = 2345678e12;
     clickRefresh(root);
-    await until(() => input.value === "2.35M", "the field to show the reloaded value");
+    await until(() => /^2\.35\D/.test(input.value), "the field to show the reloaded value");
     const start = requests.length;
     leave(row, input);
     await tick();
@@ -268,7 +268,7 @@ test("leaving a rounded field the reload changed while it had focus saves nothin
         [],
         "no rounded copy is written"
     );
-    assert.equal(ola[253], 2345678);
+    assert.equal(ola[253], 2345678e12);
 });
 
 // #117: save 2, queue 3, then type 2 without Enter: once 3 lands, the field keeps the 2 the player typed.

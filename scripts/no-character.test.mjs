@@ -3,7 +3,7 @@
 // NO_CHARACTER instead of showing them, and refuse saves without changing the game; in a map all works as before.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -177,8 +177,8 @@ const LEVELS = "src/ui/pages/account/player/1-levels.js";
 test("Player levels: a Money save after going back to character select is refused, then lands in play", async () => {
     inPlay();
     const root = (await importRepo(LEVELS)).default.component();
-    await until(() => rowNamed(root, "Money") && pageRead(root), "Player to load");
-    const row = rowNamed(root, "Money");
+    await until(() => pageRead(root) && pressedRow(root, "Money"), "Player to load");
+    const row = pressedRow(root, "Money");
     const money = gga.Money;
     for (const userInfo of Object.values(AT_SELECT)) {
         atSelect(userInfo);

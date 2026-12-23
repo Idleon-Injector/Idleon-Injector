@@ -478,6 +478,8 @@ export async function pageBoxBreaks({ evaluate, settle, touch, point, screens, a
             }
             await onOpen(name, await measure());
             if (depth < 3) await open(await evaluate(`(${markOpeners})(document, ${all})`), depth + 1);
+            // The field it opened may have the focus, and closing it would save the long number.
+            await evaluate(`(${fillFields})(document, false)`);
             await press(opener, false);
         }
     };

@@ -264,18 +264,18 @@ test("a refused draft fixed before moving to the row's next field keeps the fix 
 });
 
 test("passing through a field that shows a rounded value keeps the exact value", async () => {
-    ola[253] = 1234567;
+    ola[253] = 1234567890123456800;
     const root = await openPage(OWL, rowLoaded("Feathers"));
     const row = findRow(root, "Feathers");
     const [input] = inputs(row);
     const start = requests.length;
     focus(input);
-    assert.equal(input.value, "1.23M");
+    assert.match(input.value, /^1\.23\D/);
     press(row, input, "Enter");
     leave(row, input);
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(writesSince(start), []);
-    assert.equal(ola[253], 1234567);
+    assert.equal(ola[253], 1234567890123456800);
 });
 
 // Lumi's call (2026-11-20): Max all lowers a level above its max; − and + don't jump it there. On a level above its
