@@ -8,6 +8,9 @@ const BUBBLES = 30;
 // Poppy's 12 upgrade levels and the Tar Pit's 8 (the Kangaroo page and its Automation tab).
 const POPPY_LEVELS = [22, 15, 8, 4, 11, 6, 2, 3, 0, 0, 0, 0];
 const TAR_PIT_LEVELS = [5, 3, 1, 0, 0, 0, 0, 0];
+// What each shiny fish and each Spiral multiplies.
+const shinyFishGives = (i) => 9.53 - 1.5 * i;
+const spiralGives = (i) => 41.5 / (i + 1);
 const rooCost = (i) => 12 * 3 ** i * 1.3 ** POPPY_LEVELS[i];
 const tarPitCost = (i) => 40 * 2 ** i * 1.25 ** TAR_PIT_LEVELS[i];
 
@@ -134,9 +137,8 @@ export default () => ({
             RooCost: rooCost,
             RooCost_T: tarPitCost,
             RooTarOwned: 3,
-            // What each shiny fish and Spiral multiplies.
-            RooShinyMulti: (i) => 9.53 - 1.5 * i,
-            RooRESETbon: (i) => 41.5 / (i + 1),
+            RooShinyMulti: shinyFishGives,
+            RooRESETbon: spiralGives,
         },
     },
 });
