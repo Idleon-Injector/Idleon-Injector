@@ -324,7 +324,7 @@ const EventShopTab = () => {
         ],
     });
     const rest = div(
-        { class: "press-values press-values--all" },
+        { class: "press-values press-values--all press-pair" },
         div(
             { class: "press-head__art press-stack", "aria-hidden": "true" },
             ...[2, 1, 0].map((i) => img({ alt: "", hidden: () => !shown()[i], src: () => firstArt(i) }))

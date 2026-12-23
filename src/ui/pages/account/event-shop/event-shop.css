@@ -45,20 +45,6 @@
     clip-path: inset(50%);
 }
 
-/* Own all and Remove all beside each other, where a pressed one has its switch. */
-.viewport .eventshop-page .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn {
-    grid-column: 1;
-}
-.viewport .eventshop-page .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn ~ .account-btn {
-    grid-column: 2;
-    margin-left: 8px;
-}
-/* The question's two answers beside each other too; where the place is too narrow, close under each other. */
-.viewport .eventshop-page .tabbed-list__answer > .account-btn {
-    margin-top: 0;
-    padding: 0 14px;
-}
-
 /* A pressed one's switch stands at the end of its line, over the cheats' switches; why a flip failed goes under it. */
 .eventshop-item .state-switch {
     position: relative;
