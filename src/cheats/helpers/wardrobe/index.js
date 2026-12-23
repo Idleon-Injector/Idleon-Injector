@@ -2,13 +2,14 @@
  * Wardrobe (VoidKitten's #2, #101): what the Wardrobe page reads through readComputed("wardrobe", name, args).
  * Nothing here changes the game (the preview puts its plan on only while it reads the food capacity, see
  * foodCapacityWith): the page saves a plan's writes through writeManyVerified (so the change log can undo them), then
- * runs `wide wardrobestats`, which works the stats out again (recalculateWardrobe).
+ * runs `wide wardrobestats`, which works the stats out again (recalculateEquipped).
  */
 import { cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatState } from "../../core/state.js";
 import { monitor } from "../../core/valueMonitor.js";
 import { parsePath } from "../../utils/pathResolver.js";
 import { characterInPlay, craftingBonuses, perfectEquippedWrites, perfectFoodWrites } from "./perfect.js";
+import { countObols, readObolTotals, setObolTotals } from "./obols.js";
 import { equippedSpecialRolls } from "./special.js";
 import { equipmentWorld } from "./stones.js";
 import {
@@ -31,12 +32,14 @@ const foodCapacity = () => Math.floor(events(12)._customBlock_MaxCapacity("cFood
  *
  * The game counts the armor sets worn once and keeps the count, and where the player bought their unlock, counting a set
  * unlocks it for good (OptionsListAccount[379]). `putOn` counts them anew, for the gear that is on (with no writes: for
- * what is worn), and the count and the unlocked sets go back too, so looking at a loadout never unlocks its set.
+ * what is worn), and the count and the unlocked sets go back too, so looking at a loadout never unlocks its set. The
+ * totals of the obols (obols.js) are counted and go back the same way.
  */
 function tryOn(run) {
     const taken = [];
     const { SetBonusTOTz: sets } = gga.DNSM.h;
     const unlocked = gga.OptionsListAccount[379];
+    const obols = readObolTotals();
     const putOn = (writes) => {
         for (const { path, value } of writes) {
             const keys = parsePath(path);
@@ -57,7 +60,8 @@ function tryOn(run) {
             if (sets) gga.DNSM.h.SetBonusTOTz = sets;
             else delete gga.DNSM.h.SetBonusTOTz;
             gga.OptionsListAccount[379] = unlocked;
-            recalculateWardrobe();
+            setObolTotals(obols);
+            recalculateStats();
         }
     });
 }
@@ -244,8 +248,8 @@ export function wardrobeFood({ goldenMaximum = 0, character } = {}) {
     return { limits, writes: foodStackWrites(gga, itemDefs, limits) };
 }
 
-/** Work out the stats of the character in play again after a loadout or Perfect Equipped changed its gear. */
-export function recalculateWardrobe() {
+/** Work out every stat again from what the game has counted of the gear. */
+function recalculateStats() {
     delete gga.DNSM.h.PrayNonEq;
     events(345)._customBlock_ActionBlock("RecalcChipBonuses", "0", 0, 0);
     events(124)._customBlock_TalentCalc(-4);
@@ -254,10 +258,15 @@ export function recalculateWardrobe() {
     events(12)._customBlock_TotalStats("calcEtcBonuses");
 }
 
-/** The same once other gear is on for good: the armor sets worn are counted anew as well, as the game does on hover. */
+/**
+ * Work out the stats of the character in play again once other gear is on: a loadout, Perfect Equipped or an Undo of
+ * them. The game counts the armor sets and the obols worn only at times, so both are counted anew first: the stats are
+ * right at once, without a map change.
+ */
 export function recalculateEquipped() {
     delete gga.DNSM.h.SetBonusTOTz;
-    recalculateWardrobe();
+    countObols();
+    recalculateStats();
 }
 
 /** The page's Perfect Equipped: its gear writes, then (after the stat update) its food writes. */

@@ -118,7 +118,7 @@ test("a saved loadout's plan is unique path writes that land as written and chan
     // Obols: "Keep" keeps, "Blank" empties, a locked slot stays locked.
     assert.deepEqual(gga.ObolEquippedOrder, [
         ["ObolHyper0", "ObolHyperB0", "Blank", "ObolKruk"],
-        ["Blank", "Blank", "LockedHexagon", "LockedSparkle"],
+        ["Blank", "Blank", "ObolLocked3", "ObolLocked4"],
     ]);
     assert.equal(gga.ObolEquippedMap[0][0].h.UQ1txt, "%_DROP_CHANCE");
     reset();
@@ -457,6 +457,65 @@ test("looking at a loadout never unlocks its armor set, and its reading counts t
     reset();
 });
 
+// The game adds the equipped obols up only as a map loads (SchiKrom1's Boss DPS: +39 promised and given, +71% after the
+// next map change), so the injector adds them up itself, in the game's own list.
+const inventory = () => gga.PixelHelperActor[0].behaviors.getBehavior("ActorEvents_29")._ScrollCircleINFO;
+const obolTotal = (stat) => inventory()[43].find((row) => row[0] === stat) ?? [stat, 0, 0, 0];
+
+test("obols count in the gain and at once after Equip and Undo, and a reading leaves the game's total alone", async () => {
+    reset();
+    game.returns._customBlock_TotalStats = (key) => (key === "Drop_Rarity" ? 100 + obolTotal("%_DROP_CHANCE")[3] : 0);
+    const before = inventory()[43];
+    const parts = Object.fromEntries(["cards", "chips", "prayers", "gear", "food", "tools"].map((id) => [id, false]));
+    try {
+        const { before: worn, after } = read("gain", { loadout: "rare-drops", parts });
+        assert.equal(worn, 100);
+        assert.ok(after > 100, "the obols are in the promise");
+        const { writes } = read("preview", { loadout: "rare-drops", parts });
+        read("compare", { loadout: "rare-drops", parts });
+        assert.equal(inventory()[43], before, "the game's own total is back");
+
+        const old = writes.map(({ path }) => ({ path, value: structuredClone(readPath(`gga.${path}`).value) }));
+        save(writes);
+        await cheat("wide wardrobestats");
+        assert.equal(100 + obolTotal("%_DROP_CHANCE")[3], after, "as promised, without a map change");
+        save(old);
+        await cheat("wide wardrobestats");
+        assert.equal(obolTotal("%_DROP_CHANCE")[3], 0, "after an Undo");
+    } finally {
+        delete game.returns._customBlock_TotalStats;
+    }
+    reset();
+});
+
+test("the obols add up as the game does it: per stat, personal and family, skill power to its skill", async () => {
+    reset();
+    const none = { Weapon_Power: 0, STR: 0, AGI: 0, WIS: 0, LUK: 0, Reach: 0, Defence: 0 };
+    const obol = (stats) => ({ h: { ...none, UQ1txt: "0", UQ1val: 0, UQ2txt: "0", UQ2val: 0, ...stats } });
+    Object.assign(gga.ItemDefinitionsGET.h, {
+        ObolTestA: obol({ Weapon_Power: 2, STR: 3, UQ1txt: "%_BOSS_DAMAGE", UQ1val: 4 }),
+        ObolTestMining: obol({ Weapon_Power: 5 }),
+    });
+    gga.ObolEquippedOrder = [
+        ["ObolTestA", "ObolTestMining", "Blank", "ObolLocked3"],
+        ["ObolTestA", "Blank", "ObolLocked3", "ObolLocked4"],
+    ];
+    gga.ObolEquippedMap[0][0].h = { STR: 7, UQ1val: 1, LUK: 0 };
+    try {
+        await cheat("wide wardrobestats");
+        assert.deepEqual(inventory()[43], [
+            ["Weapon_Power", 2, 2, 4],
+            ["STR", 10, 3, 13],
+            ["%_BOSS_DAMAGE", 5, 4, 9],
+            ["Mining_Power", 5, 0, 5],
+        ]);
+    } finally {
+        delete gga.ItemDefinitionsGET.h.ObolTestA;
+        delete gga.ItemDefinitionsGET.h.ObolTestMining;
+    }
+    reset();
+});
+
 test("a count of armor sets older than the last change of gear is no gain of the loadout", () => {
     reset();
     game.returns._customBlock_TotalStats = (key) => {
@@ -508,7 +567,7 @@ test("a loadout of which nothing can go on isn't worn, whichever part it is", ()
         game.returns._customBlock_RunCodeOfTypeXforThingY = level;
     }
     reset();
-    gga.ObolEquippedOrder = gga.ObolEquippedOrder.map((row) => row.map(() => "LockedC"));
+    gga.ObolEquippedOrder = gga.ObolEquippedOrder.map((row) => row.map(() => "ObolLocked1"));
     assert.deepEqual(plan("obols"), [0, false], "every obol slot locked");
     reset();
     for (const part of ["prayers", "chips", "cards", "obols"]) {
@@ -817,7 +876,7 @@ test("refusals: another class's loadout, a broken saved one, an unknown one, a n
     gga.GetPlayersUsernames = ["Lumi.Two"];
     assert.throws(() => read("preview", { loadout: savedLoadout() }), /can't be changed from the Wardrobe/);
     reset();
-    gga.PixelHelperActor = [{}, {}, {}, {}, {}, {}, { behaviors: { getBehavior: () => ({ _GenINFO: [] }) } }];
+    gga.PixelHelperActor[6] = { behaviors: { getBehavior: () => ({ _GenINFO: [] }) } };
     assert.throws(() => read("preview", { loadout: savedLoadout() }), /Open Cards once/);
     reset();
 });
