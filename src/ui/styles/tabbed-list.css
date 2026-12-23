@@ -721,6 +721,17 @@
 .viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn {
     display: none;
 }
+/* The narrowest columns, a captain's and a meal's, side by side: − and + make room from five digits on, and a captain's
+   four are written smaller beside them. */
+@media (min-width: 1280px) {
+    .viewport .sailing-captains .number-input-wrapper:not([data-signs="few"]) > .number-input-btn.number-input-btn,
+    .viewport .meals-table .number-input-wrapper:not([data-signs="few"]) > .number-input-btn.number-input-btn {
+        display: none;
+    }
+    .viewport .sailing-captains .value-cells .number-input-wrapper[data-signs="few"] input {
+        font-size: min(var(--cell-text, var(--size-value)), calc(3.2rem / var(--chars, 1)));
+    }
+}
 .value-head__label {
     font-size: 0.8125rem;
     font-weight: 450;
