@@ -2225,7 +2225,7 @@ test("the overview reads again each time it is shown, so a switch made on a syst
     await until(() => overviewStatus() === "Off", "the overview to read the switch-off");
 });
 
-test("the menu tells a page each time it is shown: picked, or the Pages view shown again", async () => {
+test("the menu tells a page each time it is shown again: picked, or the Pages view shown again", async () => {
     const store = (await importRepo("src/ui/state/store.js")).default;
     const { menuTree } = await importRepo("src/ui/menu/pageRegistry.js");
     const { buildMenuTree, whenShown } = await importRepo("src/ui/menu/menuModel.js");
@@ -2243,7 +2243,12 @@ test("the menu tells a page each time it is shown: picked, or the Pages view sho
     await settle();
     store.openMenu({ world: "automation", page: "automation.shops" });
     await settle();
-    assert.deepEqual(shown, ["shops"]);
+    assert.deepEqual(shown, [], "its first showing is its mount");
+    store.openMenu({ world: "automation", page: "automation.overview" });
+    await settle();
+    store.openMenu({ world: "automation", page: "automation.shops" });
+    await settle();
+    assert.deepEqual(shown, ["shops"], "picked again");
     store.openMenu({ view: "CHEATS" });
     await settle();
     store.openMenu({ world: "automation", page: "automation.shops" });

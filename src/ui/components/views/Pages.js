@@ -33,13 +33,20 @@ export const pageNow = (world) => pagesOf(world).find((page) => page.id === stor
 const WorldFrame = (tree) => {
     const allPages = tree.flatMap(pagesOf);
     const activePage = van.derive(() => (pageNow(worldNow(tree)) || { id: "" }).id);
-    // Each time a page is shown (picked, or the Pages view shown again) or left, the pages that asked are told.
+    // Each time a page is shown again (picked, or the Pages view shown again) or left, the pages that asked are told.
+    // The first time a page only mounts, which reads for itself.
+    const mounted = new Set();
     let onScreen = null;
     van.derive(() => {
-        const now = store.app.activeTab === VIEWS.PAGES.id ? activePage.val : null;
-        if (onScreen && onScreen !== now) pageLeft(onScreen);
+        const id = pageNow(worldNow(tree))?.id;
+        const now = (store.app.activeTab === VIEWS.PAGES.id && id) || null;
+        const again = mounted.has(id);
+        mounted.add(id);
+        // This also runs when something a told page read changes: it's still the same page then.
+        if (now === onScreen) return;
+        if (onScreen) pageLeft(onScreen);
         onScreen = now;
-        if (now) pageShown(now);
+        if (now && again) pageShown(now);
     });
 
     // No tab rows: a world's systems and a system's pages are its list in the sidebar (MenuLevels.js); this view is
