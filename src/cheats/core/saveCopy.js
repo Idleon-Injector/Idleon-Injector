@@ -44,8 +44,9 @@ const SAVE_KEYS = [
 // Haxe numbers each map it hands to a closure (__id__) and keeps bound closures on objects (hx__closures__): neither
 // is save data. The closures are functions, which JSON leaves out, so that object is always empty here. Both are cut from
 // the finished text: a JSON.stringify filter runs once per value of the save, 3 times as slow, in the middle of play. Text
-// in the save can't match, its quotes are escaped. Infinity and NaN become null, as they do in the game's own JSON saves.
-const HAXE_FIELD = '"(?:__id__":\\d+|hx__closures__":\\{\\})';
+// in the save can't match, its quotes are escaped. Each match is one whole field with one comma beside it, so the text
+// stays valid JSON. Infinity and NaN become null, as they do in the game's own JSON saves.
+const HAXE_FIELD = '"(?:__id__":\\d+(?=[,}])|hx__closures__":\\{\\})';
 const HAXE_FIELDS = new RegExp(`${HAXE_FIELD},|,?${HAXE_FIELD}`, "g");
 
 /**
