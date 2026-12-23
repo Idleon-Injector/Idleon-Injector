@@ -43,7 +43,8 @@ const partsOf = (code) => {
         if (node.type !== "ObjectExpression") return;
         const name = textOf(prop(node, "label")) || textOf(prop(node, "name"));
         if (!name || !FIELD_SIGNS.some((key) => prop(node, key))) return;
-        const about = ["tooltip", "description", "note"].map((key) => textOf(prop(node, key))).find(Boolean) ?? "";
+        const about =
+            ["tooltip", "description", "note", "search"].map((key) => textOf(prop(node, key))).find(Boolean) ?? "";
         parts.set(name, parts.get(name) || about);
     });
     return parts;

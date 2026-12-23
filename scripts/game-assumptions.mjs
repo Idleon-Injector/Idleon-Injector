@@ -575,6 +575,15 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/ui/pages/account/clickers/2-poppy.js (SPIRALS_GIVE)",
+        what: "what each of Poppy's Spirals gives, in the game's words",
+        actual: (game, src) => {
+            const words = src("src/ui/pages/account/clickers/2-poppy.js").match(/SPIRALS_GIVE =\s*"([^"]+)"/)[1];
+            return game.includes(words) ? words : null;
+        },
+        expected: (src) => src("src/ui/pages/account/clickers/2-poppy.js").match(/SPIRALS_GIVE =\s*"([^"]+)"/)[1],
+    },
+    {
         where: "src/cheats/helpers/gamePictures.js (SKULL_FONT)",
         what: "the font the Death Note writes its skulls in, letters 0 to 7",
         // The first font set after the game picks the letter "7", and the one it then writes the letter in.

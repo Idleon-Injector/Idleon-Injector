@@ -83,18 +83,24 @@ const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = 
         const node = real.create(name);
         if (name !== "canvas") return node;
         // The menu's own pictures are cut in between, nameless and never blank.
-        // What stands where on it, by its left edge: a strip is painted on one sheet, then cut up (paintUrls).
+        // A strip is read whole (`strip`: its things, 10 px each) and cut up, then painted on one sheet and cut up again
+        // (`things`: what stands where on it, by its left edge).
+        let strip = null;
         const things = {};
         node.getContext = () => ({
             drawImage: (source, x, ...rest) => {
-                node.thing = source.thing ?? strips.get(source.src)?.[x / 10];
+                if (strips.has(source.src)) strip = strips.get(source.src).slice(-x / 10);
+                node.thing = source.thing;
                 things[rest.length === 3 ? x : 0] = node.thing;
             },
             getImageData: (x, y, w, h) => ({
-                data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing?.split(":")[1]) ? 0 : 255),
+                data: new Uint8ClampedArray(w * h * 4).map((_, i) =>
+                    blank.includes(strip?.[Math.floor(((i >> 2) % w) / 10)]?.split(":")[1]) ? 0 : 255
+                ),
+                strip,
                 things,
             }),
-            putImageData: (pixels, x) => (node.thing = pixels.things[-x]),
+            putImageData: (pixels, x) => (node.thing = pixels.strip?.[Math.floor(-x / 10)] ?? pixels.things[-x]),
             clearRect: () => {},
         });
         node.toDataURL = () => `painted:${node.thing}`;
@@ -400,7 +406,7 @@ test("Bubba: a die shows the side it is on, a gift slot the gift in it, and None
         askGame({});
         const dice = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Dice");
         await until(() => drawn(rowNamed(dice, "Die 1")) === "painted:bubba:Dice7", "the die");
-        assert.ok(shows(rowNamed(dice, "Die 2")) && drawn(rowNamed(dice, "Die 2")).startsWith("data:image/gif"));
+        await until(() => drawn(rowNamed(dice, "Die 2")) === "painted:bubba:Dice1", "a die not cast yet");
         const gifts = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Gifts");
         await until(() => drawn(rowNamed(gifts, "Gift slot 1")) === "painted:bubba:Gift2", "the gift");
         const meat = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Meat");
@@ -411,13 +417,18 @@ test("Bubba: a die shows the side it is on, a gift slot the gift in it, and None
     }
 });
 
-test("Poppy: the shiny fish and the Spiral upgrades have theirs, the rest stay as they were", async () => {
+test("Orion and Poppy: every upgrade, fish and Spiral asks for its own, and each kind once", async () => {
     const asked = askGame({});
-    const root = await open("src/ui/pages/account/clickers/2-poppy.js", "Poppy");
-    await until(() => drawn(rowNamed(root, "Spiral Upgrade 5")) === "painted:poppy:Reset4", "the last one");
-    assert.equal(drawn(rowNamed(root, "Yellow Shiny Fish")), "painted:poppy:FishS0");
-    assert.equal(rowNamed(root, "Tasty Fishbait"), undefined);
-    assert.equal(asked.filter(([kind]) => kind === "poppy").length, 1);
+    await open("src/ui/pages/account/clickers/2-poppy.js");
+    const names = (kind) => asked.filter(([each]) => each === kind).flatMap(([, ...each]) => each);
+    for (let i = 0; i < 12; i++) assert.ok(names("clicker").includes(`Poppy${i}`), `Poppy${i}`);
+    for (let i = 0; i < 8; i++) assert.ok(names("clicker").includes(`TarPit${i}`), `TarPit${i}`);
+    assert.deepEqual(
+        names("poppy").sort(),
+        [0, 1, 2, 3, 4, 5].map((i) => `FishS${i}`).concat([0, 1, 2, 3, 4].map((i) => `Reset${i}`))
+    );
+    await open("src/ui/pages/account/clickers/1-orion.js");
+    for (let i = 0; i < 9; i++) assert.ok(names("clicker").includes(`Orion${i}`), `Orion${i}`);
 });
 
 test("Levels: the class beside the main level, the skill's icon beside its own", async () => {

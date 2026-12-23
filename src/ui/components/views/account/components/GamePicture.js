@@ -98,55 +98,53 @@ export const tabPictures = (activeId) => {
 };
 
 /**
- * A picture cut to the part it fills (alpha above 8), and the even size to draw it at (the area of a `size`-px square,
- * its longest side at most `most`), for paintUrls. Null when the game's file is blank.
+ * Pictures of one strip, each cut to the part it fills (alpha above 8), with the even size to draw it at (the area of a
+ * `size`-px square, its longest side at most `most`), for paintUrls. Null for one whose file is blank. The strip's
+ * pixels are read once: in the Steam game's Chromium each read waits for the graphics card (a read a picture held the
+ * menu up for 0.16 s a strip, one for all 0.09 s, measured 2026-12-23).
  */
-const cut = (kind, pic, size, most, ratio) => {
-    const cell = document.createElement("canvas");
-    cell.width = pic.width;
-    cell.height = pic.height;
-    // Read back right after it's drawn: kept off the graphics card, where reading each back takes a millisecond.
-    const pen = cell.getContext("2d", { willReadFrequently: true });
-    pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
-    const shot = pen.getImageData(0, 0, pic.width, pic.height);
+const cutAll = (kind, pics, size, most, ratio) => {
+    const from = Math.min(...pics.map(({ x }) => x));
+    const strip = document.createElement("canvas");
+    strip.width = Math.max(...pics.map(({ x, width }) => x + width)) - from;
+    strip.height = Math.max(...pics.map(({ height }) => height));
+    const pen = strip.getContext("2d", { willReadFrequently: true });
+    pen.drawImage(pics[0].image, -from, 0);
+    const shot = pen.getImageData(0, 0, strip.width, strip.height);
     const pixels = shot.data;
-    if (CUTOUTS[kind]) {
-        CUTOUTS[kind](pixels, pic.width, pic.height);
-        pen.putImageData(shot, 0, 0);
-    }
-    let [left, top, right, bottom] = [pic.width, pic.height, -1, -1];
-    for (let y = 0; y < pic.height; y++) {
-        for (let x = 0; x < pic.width; x++) {
-            if (pixels[(y * pic.width + x) * 4 + 3] <= 8) continue;
-            left = Math.min(left, x);
-            right = Math.max(right, x);
-            top = Math.min(top, y);
-            bottom = y;
+    return pics.map(({ x: at, width, height }) => {
+        const x0 = at - from;
+        if (CUTOUTS[kind]) {
+            const own = new Uint8ClampedArray(width * height * 4);
+            const line = (y) => (y * strip.width + x0) * 4;
+            for (let y = 0; y < height; y++) own.set(pixels.subarray(line(y), line(y) + width * 4), y * width * 4);
+            CUTOUTS[kind](own, width, height);
+            for (let y = 0; y < height; y++) pixels.set(own.subarray(y * width * 4, (y + 1) * width * 4), line(y));
         }
-    }
-    if (right < 0) return null;
-    const crop = document.createElement("canvas");
-    crop.width = right - left + 1;
-    crop.height = bottom - top + 1;
-    crop.getContext("2d", { willReadFrequently: true }).drawImage(
-        cell,
-        left,
-        top,
-        crop.width,
-        crop.height,
-        0,
-        0,
-        crop.width,
-        crop.height
-    );
-    const scale = Math.min(size / Math.sqrt(crop.width * crop.height), most / Math.max(crop.width, crop.height));
-    return {
-        source: crop,
-        width: crop.width,
-        height: crop.height,
-        outWidth: Math.max(1, Math.round(crop.width * scale * ratio)),
-        outHeight: Math.max(1, Math.round(crop.height * scale * ratio)),
-    };
+        let [left, top, right, bottom] = [width, height, -1, -1];
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                if (pixels[(y * strip.width + x0 + x) * 4 + 3] <= 8) continue;
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+                top = Math.min(top, y);
+                bottom = y;
+            }
+        }
+        if (right < 0) return null;
+        const crop = document.createElement("canvas");
+        crop.width = right - left + 1;
+        crop.height = bottom - top + 1;
+        crop.getContext("2d", { willReadFrequently: true }).putImageData(shot, -x0 - left, -top);
+        const scale = Math.min(size / Math.sqrt(crop.width * crop.height), most / Math.max(crop.width, crop.height));
+        return {
+            source: crop,
+            width: crop.width,
+            height: crop.height,
+            outWidth: Math.max(1, Math.round(crop.width * scale * ratio)),
+            outHeight: Math.max(1, Math.round(crop.height * scale * ratio)),
+        };
+    });
 };
 
 const painted = new Map();
@@ -166,13 +164,18 @@ const paint = (kind, name, size, most) => {
     if (!painted.has(key)) {
         const together = begun.has(pic.image) ? [[`${kind}:${name}`, pic]] : art;
         begun.add(pic.image);
+        const strip = [...together].filter(([, other]) => other?.image === pic.image);
         const cuts = new Map();
-        for (const [picture, other] of together) {
-            if (other?.image !== pic.image) continue;
-            const own = cut(kind, other, size, most, ratio);
-            if (own) cuts.set(keyOf(picture), own);
-            else painted.set(keyOf(picture), null);
-        }
+        cutAll(
+            kind,
+            strip.map(([, other]) => other),
+            size,
+            most,
+            ratio
+        ).forEach((own, i) => {
+            if (own) cuts.set(keyOf(strip[i][0]), own);
+            else painted.set(keyOf(strip[i][0]), null);
+        });
         const urls = paintUrls([...cuts.values()]);
         [...cuts].forEach(([picture, { outWidth, outHeight }], i) =>
             painted.set(picture, { url: urls[i], width: outWidth / ratio, height: outHeight / ratio })

@@ -2,7 +2,7 @@
 // focus. The real page modules on the fake game.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -20,6 +20,7 @@ const classes = (node) => String(typeof node.attributes.class === "function" ? "
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
 const inputs = (row) => elements(row).filter((node) => node.nodeName === "input");
 const findRow = (root, label) =>
+    pressedRow(root, label) ??
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 
 async function openPage(file, label) {
@@ -70,7 +71,8 @@ const leave = (row, input, to = null) => {
 const stateOf = (row) => /save-state--(\w+)/.exec(classes(byClass(row, "save-state")[0]))?.[1] ?? null;
 const settled = (row) => until(() => ["success", "error"].includes(stateOf(row)), "the save to finish");
 // This field binds its text to the draft; the test DOM records that binding as the value attribute.
-const shown = (input) => String(input.attributes.value);
+// A field that writes its number out (Orion) sets the value itself.
+const shown = (input) => String(input.attributes.value ?? input.value);
 // VanJS draws state changes on its next tick.
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const clickRefresh = (root) =>

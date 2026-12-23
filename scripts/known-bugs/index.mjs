@@ -157,6 +157,18 @@ export const answerReadsOf = (matches, answer) => {
     return () => (globalThis.fetch = realFetch);
 };
 
+/** The line on the right of what the page shows as pictures (PressPage.js), its picture pressed first; undefined for none. */
+export function pressedRow(root, name) {
+    const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
+    const text = (node) =>
+        typeof node === "string" ? node : (node?.data ?? [...(node?.childNodes ?? [])].map(text).join(""));
+    const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
+    const tile = find(root, "press-tile").find((node) => text(find(node, "press-tile__name")[0]) === name);
+    if (!tile) return undefined;
+    if (!find(tile, "is-open").length) tile.listeners.click({ detail: 1, preventDefault() {}, currentTarget: tile });
+    return find(root, "press-values").find((node) => text(find(node, "press-head__name")[0]) === name);
+}
+
 /** Call a route the way TinyRouter would, and return the response. */
 export async function request(router, method, url, body = {}) {
     const response = {

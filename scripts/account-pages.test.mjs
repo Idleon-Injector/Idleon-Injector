@@ -287,7 +287,7 @@ test("cards: after Set all and its undo an opened card shows what the game holds
     Object.assign(cards, { mob0: 3, mob1: 4 });
     const root = await openCards();
     const rows = [];
-    for (const tile of tiles(root).slice(0, 2)) rows.push(await openCard(root, tile));
+    for (const tile of tiles(root).slice(0, 2)) rows.push(await openTile(root, tile));
     const showsTheGame = async (when) => {
         for (const [i, row] of rows.entries()) {
             await until(() => field(row).value === String(cards[`mob${i}`]), `card ${i}'s field, ${when}`);
@@ -523,11 +523,11 @@ test("cards: with many failed saves kept on the right side, the card pressed nex
     const all = tiles(root);
     assert.ok(all.length > 14, "enough cards to press");
     for (const tile of all.slice(0, 13)) {
-        const row = await openCard(root, tile);
+        const row = await openTile(root, tile);
         // As a save that failed marks it.
         row.setAttribute("class", `${row.attributes.class ?? row.className} is-save-failed`);
     }
-    await openCard(root, all[13]);
+    await openTile(root, all[13]);
     assert.equal(byClass(root, "is-save-failed").length, 13, "the failed ones keep saying why");
 });
 
@@ -1690,6 +1690,14 @@ test("upgrade vault: a level at its max is quiet, one that can go up isn't; a fa
     }
     await saveRow(row, 7);
     await until(() => note(second) === "7 / 20", "the next try to clear it");
+});
+
+test("bubba: an upgrade starts with its name, what it gives smaller under it", async () => {
+    const root = await openPage("src/ui/pages/account/clickers/3-bubba.js");
+    const row = byClass(root, "value-row")[0];
+    const [name, gives] = byClass(row, "account-row__titles")[0].childNodes.filter((node) => node?.nodeType === 1);
+    assert.ok(String(name.attributes.class) === "account-row__name" && text(name));
+    assert.ok(String(gives.attributes.class) === "account-row__note" && text(gives));
 });
 
 test("bubba: an upgrade's level saves and clears the game's cached level total after it", async () => {

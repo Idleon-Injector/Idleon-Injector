@@ -142,7 +142,8 @@ const grownFrame = (source, index, width, height, outWidth, outHeight) => {
     const grown = document.createElement("canvas");
     grown.width = width * step;
     grown.height = height * step;
-    const grow = grown.getContext("2d");
+    // Off the graphics card: most are read back at once as an image, which waits for it for 10 ms and more each.
+    const grow = grown.getContext("2d", { willReadFrequently: true });
     grow.imageSmoothingEnabled = false;
     grow.drawImage(source, index * width, 0, width, height, 0, 0, grown.width, grown.height);
     return grown;
@@ -171,8 +172,9 @@ export const setIfChanged = (state, next) => {
 };
 
 /**
- * Whole pictures drawn as paintFrame draws one, each as a PNG data URL. All go on one sheet that's read back from the
- * graphics card once: a canvas each took 3 ms a picture, which held the menu up for 0.1 s a strip (measured 2026-12-23).
+ * Whole pictures drawn as paintFrame draws one, each as a PNG data URL. All go on one sheet, kept off the graphics
+ * card and read once: where a browser keeps it there all the same (the Steam game's Chromium 87), a canvas each waits
+ * for it once a picture (105 ms a strip of 40, this 85; measured 2026-12-23).
  *
  * @param {Array<{ source: CanvasImageSource, width: number, height: number, outWidth: number, outHeight: number }>} pictures
  * @returns {string[]}
@@ -182,7 +184,7 @@ export const paintUrls = (pictures) => {
     const sheet = document.createElement("canvas");
     sheet.width = pictures.reduce((sum, { outWidth }) => sum + outWidth, 0);
     sheet.height = Math.max(...pictures.map(({ outHeight }) => outHeight));
-    const pen = sheet.getContext("2d");
+    const pen = sheet.getContext("2d", { willReadFrequently: true });
     pen.imageSmoothingEnabled = true;
     pen.imageSmoothingQuality = "high";
     let at = 0;

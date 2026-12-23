@@ -42,9 +42,8 @@ import { TabbedList, toolsPerTab } from "../../../components/views/account/tabSh
 
 const { div } = van.tags;
 
-// Upgrades that never get free levels, and the ones whose level outlasts a reset.
+// Upgrades that never get free levels.
 const NO_FREE_LEVELS = new Set([3, 8, 9, 10, 12, 14, 15, 16]);
-const PERMANENT = new Set([3, 8, 9]);
 const TABS = [
     { id: "upgrades", label: "Upgrades" },
     { id: "meat", label: "Meat" },
@@ -67,8 +66,17 @@ const words = (name) => String(name).replace(/_/g, " ");
 
 // What a line shows of itself, from its value now: a smoked meat, the gift in a slot, the side a die fell on.
 const giftPicture = (value) => (value > 0 ? `Gift${value - 1}` : "");
-const diePicture = (value) => (value > 0 ? `Dice${value}` : "");
+// A die at 0 isn't rolled: it stands back, on its first side.
+const diePicture = (value) => `Dice${Math.max(1, value)}`;
+const upgradePicture = (index) => `Bubba${index}`;
+const attributePicture = (value) => (value > 0 ? `Attribute${value - 1}` : "");
+const CHARISMA = 6;
+const SMOKER = 15;
+// By tab; the smoker's age stands with the meats, its picture among the upgrades'.
 const PICTURES = {
+    upgrades: Array.from({ length: 28 }, (_, i) => upgradePicture(i)),
+    charisma: [...Array.from({ length: 6 }, (_, i) => attributePicture(i + 1)), upgradePicture(CHARISMA)],
+    smoker: [upgradePicture(SMOKER)],
     meat: Array.from({ length: 5 }, (_, i) => `Smokedmeat${i}`),
     gifts: Array.from({ length: 6 }, (_, i) => giftPicture(i + 1)),
     dice: Array.from({ length: 20 }, (_, i) => diePicture(i + 1)),
@@ -106,7 +114,6 @@ const createBubbaParts = (upgrades, traits, gifts, smokeBonuses) => {
             // 999 is the game's "no max" for a purchase.
             max: realMax(entry[4]),
             free: !NO_FREE_LEVELS.has(index),
-            permanent: PERMANENT.has(index),
         })),
         meat: [
             {
@@ -128,7 +135,12 @@ const createBubbaParts = (upgrades, traits, gifts, smokeBonuses) => {
                             picture: () => PICTURES.meat[index],
                         })
                     ),
-                    field(0, 14, "Smoker age in seconds", { formatted: true, float: true, picture: () => "" }),
+                    field(0, 14, "Smoker age in seconds", {
+                        formatted: true,
+                        float: true,
+                        picture: () => PICTURES.smoker[0],
+                        pictures: "smoker",
+                    }),
                 ],
             },
             {
@@ -142,12 +154,18 @@ const createBubbaParts = (upgrades, traits, gifts, smokeBonuses) => {
             {
                 title: "Attributes",
                 fields: [
-                    ...traits.map((name, index) => field(3, index, words(name), { max: 120 })),
-                    field(0, 8, "Charisma progress", { formatted: true, float: true }),
+                    ...traits.map((name, index) =>
+                        field(3, index, words(name), { max: 120, picture: () => attributePicture(index + 1) })
+                    ),
+                    field(0, 8, "Charisma progress", {
+                        formatted: true,
+                        float: true,
+                        picture: () => upgradePicture(CHARISMA),
+                    }),
                 ],
                 picks: [
-                    field(0, 6, "Selected attribute", { choices: choices(traits) }),
-                    field(0, 15, "Emulsified attribute", { choices: choices(traits) }),
+                    field(0, 6, "Selected attribute", { choices: choices(traits), picture: attributePicture }),
+                    field(0, 15, "Emulsified attribute", { choices: choices(traits), picture: attributePicture }),
                 ],
             },
         ],
@@ -167,7 +185,7 @@ const createBubbaParts = (upgrades, traits, gifts, smokeBonuses) => {
             {
                 title: "Dice",
                 fields: Array.from({ length: 8 }, (_, i) =>
-                    field(4, i, `Die ${i + 1}`, { max: 20, picture: diePicture })
+                    field(4, i, `Die ${i + 1}`, { max: 20, picture: diePicture, bare: true })
                 ),
             },
         ],
@@ -212,10 +230,18 @@ const BubbaTab = () => {
     const noFreeLevels = new WeakSet();
     const activeTab = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeTab);
-    const pictures = Object.fromEntries(Object.keys(PICTURES).map((id) => [id, picturesOf(id, { kind: "bubba" })]));
+    const pictures = {
+        upgrades: picturesOf("upgrades", { kind: "clicker" }),
+        meat: picturesOf("meat", { kind: "bubba" }),
+        smoker: picturesOf("meat", { kind: "clicker" }),
+        charisma: picturesOf("charisma", { kind: "clicker" }),
+        gifts: picturesOf("gifts", { kind: "bubba" }),
+        dice: picturesOf("dice", { kind: "bubba" }),
+    };
     const pictureOf = (tabId, field, valueState) =>
-        field.picture ? pictures[tabId].of(() => field.picture(Number(valueState.val))) : null;
-    const pictureClass = (tabId, field) => (field.picture ? pictures[tabId].rowClass() : "");
+        field.picture ? pictures[field.pictures ?? tabId].of(() => field.picture(Number(valueState.val))) : null;
+    const pictureClass = (tabId, field, valueState) =>
+        field.picture ? `${pictures[tabId].rowClass()}${field.bare && !Number(valueState.val) ? " is-bare" : ""}` : "";
 
     // The tab's lines Max all fills (the ones with a max the top bar's search shows), and its rows' count.
     const capped = new Map(TABS.map((tab) => [tab.id, []]));
@@ -244,7 +270,7 @@ const BubbaTab = () => {
                     return value;
                 }),
             renderInfo: () => [pictureOf(tabId, field, valueState), RowTitles({ name: field.name, note: field.note })],
-            rowClass: () => pictureClass(tabId, field),
+            rowClass: () => pictureClass(tabId, field, valueState),
             cap: Number.isFinite(field.max) ? field.max : null,
             inputMode: field.float ? "float" : "int",
             inputProps: field.formatted ? { formatter: largeFormatter, parser: largeParser } : {},
@@ -306,7 +332,7 @@ const BubbaTab = () => {
             panelClass: field.picture ? "row-detail pick-in-place--pictures" : "row-detail",
         });
         const row = AccountRow({
-            rowClass: () => `${saveStateClass(write.status.val, write.undo)} ${pictureClass(tabId, field)}`,
+            rowClass: () => `${saveStateClass(write.status.val, write.undo)} ${pictureClass(tabId, field, valueState)}`,
             // No write.handlers: only a pick saves. Leaving the row would save the last pick, or none, again.
             info: [pictureOf(tabId, field, valueState), pick.opener],
             controls: SaveState(write),
@@ -322,11 +348,10 @@ const BubbaTab = () => {
         const free = stateOf(`Bubba[2][${upgrade.index}]`);
         const row = ValueTableRow({
             name: upgrade.name,
-            info: RowTitles({
-                bonus: upgrade.bonus,
-                name: upgrade.name,
-                note: upgrade.permanent ? "Setting it doesn't reset the run" : null,
-            }),
+            info: [
+                pictures.upgrades.of(upgradePicture(upgrade.index)),
+                RowTitles({ name: upgrade.name, note: upgrade.bonus }),
+            ],
             fields: [
                 {
                     key: "level",

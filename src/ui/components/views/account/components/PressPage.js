@@ -43,6 +43,7 @@ export const paintAt = (key, width, height, source) => {
     const out = document.createElement("canvas");
     out.width = Math.round(width * ratio);
     out.height = Math.round(height * ratio);
+    out.getContext("2d", { willReadFrequently: true });
     paintFrame(out, from, 0, from.width, from.height);
     const url = out.toDataURL("image/png");
     painted.set(name, url);
@@ -559,6 +560,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         void press.made.val;
         requestAnimationFrame(settle);
     });
+    // And as Tab is pressed, before it moves: what shows may have changed since (another of the page's tabs).
+    document.addEventListener("keydown", (e) => e.key === "Tab" && settle(), true);
 
     // ---- Escape closes it, unless it only took back what was typed. ----
     let typed = null;
