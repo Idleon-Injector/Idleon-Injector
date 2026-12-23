@@ -367,3 +367,108 @@ test("each automation's tests say what it notes as done (did.mjs)", () => {
             `No test says what ${id} did. Call logDone() in it once the game has taken what it does, and check the line in its test with didOf("${id}") from scripts/automations/did.mjs.`
         );
 });
+
+test("automations switched on together tick once a second each, none in the same frame as another", (t) => {
+    const clock = Date.now();
+    t.mock.method(performance, "now", () => Date.now());
+    const at = {};
+    const ids = Array.from({ length: 25 }, (_, i) => `fixture.together${i}`);
+    for (const id of ids) {
+        at[id] = [];
+        const tick = () => at[id].push(Date.now() - clock);
+        const interval = id.endsWith("7") ? 2000 : 1000;
+        defineAutomation({ id, cheat: id, interval, tick, status: () => "", waiting: () => null, picks: () => [] });
+    }
+    for (const id of ids) switchAutomation(id, true);
+    for (let ms = 0; ms < 4000; ms += 10) mock.timers.tick(10);
+    assert.deepEqual(at[ids[0]], [1000, 2000, 3000, 4000], "the first one starts at once");
+    assert.deepEqual(at[ids[1]], [1030, 2030, 3030], "the next a little after it, and it keeps that place");
+    const places = ids.map((id) => at[id][0] % 1000).sort((a, b) => a - b);
+    assert.ok(
+        places.every((place, i) => i === 0 || place - places[i - 1] >= 30),
+        places.join()
+    );
+
+    for (const id of ids.slice(1)) switchAutomation(id, false);
+    const [, second] = ids;
+    switchAutomation(second, true);
+    switchAutomation(second, false);
+    const before = at[second].length;
+    mock.timers.tick(3000);
+    assert.equal(at[second].length, before, "switched off while it waits for its place, it never starts");
+    switchAutomation(ids[0], false);
+});
+
+const everySecond = (id, tick) =>
+    defineAutomation({ id, cheat: id, interval: 1000, tick, status: () => "", waiting: () => null, picks: () => [] });
+
+test("automations whose start a busy game held up still get their own places", (t) => {
+    // The game is busy: the clock moves on, and every timer due by then fires at that one moment.
+    let clock = 0;
+    let timers = [];
+    const add = (fn, ms, every) => {
+        timers.push({ fn, at: clock + ms, every });
+        return timers.at(-1);
+    };
+    const drop = (timer) => void (timers = timers.filter((one) => one !== timer));
+    const passes = (ms) => {
+        clock += ms;
+        for (let due; (due = timers.filter(({ at }) => at <= clock).sort((a, b) => a.at - b.at)[0]); ) {
+            if (!due.every) drop(due);
+            // As Chromium does: a late interval keeps its beat and leaves out the ones it missed.
+            else due.at += due.every * Math.ceil((clock - due.at + 1) / due.every);
+            due.fn();
+        }
+    };
+    t.mock.method(performance, "now", () => clock);
+    t.mock.method(globalThis, "setTimeout", (fn, ms) => add(fn, ms));
+    t.mock.method(globalThis, "setInterval", (fn, ms) => add(fn, ms, ms));
+    t.mock.method(globalThis, "clearInterval", drop);
+
+    for (const busy of [400, 1000, 2500]) {
+        const at = {};
+        const ids = Array.from({ length: 24 }, (_, i) => `fixture.busy${busy}.${i}`);
+        for (const id of ids) {
+            at[id] = [];
+            const tick = () => at[id].push(clock);
+            everySecond(id, tick);
+        }
+        for (const id of ids) switchAutomation(id, true);
+        passes(busy);
+        const last = ids.at(-1);
+        switchAutomation(last, false); // held up, so it waits for its place again
+        const later = `fixture.busy${busy}.later`;
+        at[later] = [];
+        everySecond(later, () => at[later].push(clock));
+        switchAutomation(later, true);
+        for (let ms = 0; ms < 5000; ms++) passes(1);
+
+        const running = [...ids.slice(0, -1), later];
+        const places = running.map((id) => at[id].at(-1) % 1000).sort((a, b) => a - b);
+        const gaps = places.map((place, i) => (places[i + 1] ?? places[0] + 1000) - place);
+        assert.ok(Math.min(...gaps) >= 15, `busy for ${busy} ms: ${places.join()}`);
+        assert.deepEqual(at[last], [], "switched off while it waits again, it never starts");
+        for (const id of running) switchAutomation(id, false);
+        assert.deepEqual(timers, [], "nothing is left running");
+    }
+});
+
+test("automations switched on at scattered moments don't run out of places", (t) => {
+    let now = 0;
+    t.mock.method(performance, "now", () => now);
+    const starts = [];
+    t.mock.method(globalThis, "setInterval", () => starts.push(now));
+    t.mock.method(globalThis, "setTimeout", (fn, ms) => starts.push(now + ms));
+    t.mock.method(globalThis, "clearInterval", () => {});
+    const ids = Array.from({ length: 28 }, (_, i) => `fixture.scattered${i}`);
+    ids.forEach((id, i) => {
+        // The first ones 59 ms apart: no room for another at 30 ms from both.
+        now = i < 17 ? i * 59 : 5000 + i;
+        everySecond(id, () => {});
+        switchAutomation(id, true);
+    });
+    const places = starts.map((at) => at % 1000).sort((a, b) => a - b);
+    const gaps = places.map((place, i) => (places[i + 1] ?? places[0] + 1000) - place);
+    assert.ok(Math.min(...gaps) >= 15, places.join());
+    for (const id of ids) switchAutomation(id, false);
+});

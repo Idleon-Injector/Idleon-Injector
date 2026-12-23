@@ -11,8 +11,10 @@ import { runCheat } from "./registration.js";
 
 // Imports for setup logic
 import { getHookFailures, installHooks } from "./hooks.js";
+import "./freezeGuard.js";
 import { injectWebUI, onMenuMessage } from "../ui/overlay.js";
 import { monitor } from "./valueMonitor.js";
+import "./fpsLimit.js";
 
 /** The setup run in progress, so calls that arrive while it waits for the game share it. */
 let running = null;

@@ -9,8 +9,10 @@
  *   currencies   the currency names, in the game's order
  *   upgrades()   the upgrade ids, the game's placeholders left out
  *   name(i), level(i), max(i), cost(i), currency(i), bonus(i)
- *   open(i)      whether the menu would let the upgrade be clicked now (unlocked, shown)
- *   buy(i)       the menu click: it checks again, then pays; returns true when it bought a level
+ *   open()       which upgrades the menu would let be clicked now (unlocked, shown): the check for one upgrade, its reads
+ *                done once for a whole scan
+ *   buy(i)       the menu click on an upgrade that is open: it checks the price and the max again, then pays; returns true
+ *                when it bought a level
  *   owned(c)     what is held of currency c
  *   paused()     why it waits, if it does (a menu that must be closed)
  *   extra(i)     more of an upgrade for the page (what unlocks it)
@@ -63,16 +65,26 @@ export function masterclass(game) {
         if (level(i) > before) logDone("Bought", game.name(i), { to: level(i), many: "upgrades" });
     };
 
-    /** The switched-on upgrades of currency c that may buy a level now. */
-    const upgradesFor = (c) => {
+    /** The switched-on upgrades by the currency they pay with (the Armory has 70), each { i, stopAt, save }. */
+    const switchedOn = () => {
         const picks = settings();
-        return upgrades().flatMap((i) => {
+        const byCurrency = new Map();
+        for (const i of upgrades()) {
             const entry = picks.get(String(i));
-            if (!entry?.on || currency(i) !== c || !open(i)) return [];
-            if (level(i) >= max(i) || !belowStopAt(level(i), entry.stopAt)) return [];
-            return [{ id: i, cost: cost(i), save: Boolean(entry.save), buy: () => buyOne(i) }];
-        });
+            if (!entry?.on) continue;
+            const c = currency(i);
+            if (!byCurrency.has(c)) byCurrency.set(c, []);
+            byCurrency.get(c).push({ i, stopAt: entry.stopAt, save: Boolean(entry.save) });
+        }
+        return byCurrency;
     };
+
+    /** Those of one currency's that may buy a level now. */
+    const buyable = (entries, isOpen) =>
+        entries.flatMap(({ i, stopAt, save }) => {
+            if (!isOpen(i) || level(i) >= max(i) || !belowStopAt(level(i), stopAt)) return [];
+            return [{ id: i, cost: cost(i), save, buy: () => buyOne(i) }];
+        });
 
     /** Why nothing buys, or null. */
     const waiting = (what = "upgrade") => {
@@ -81,7 +93,6 @@ export function masterclass(game) {
     };
 
     return {
-        upgradesFor,
         waiting: () => waiting(),
         picks: () => [countOn("upgrade", upgrades(), cheatConfig.automation[key])],
         start: () => {
@@ -91,12 +102,16 @@ export function masterclass(game) {
         run: () => {
             if (!inMap() || paused()) return;
             const saving = cheatConfig.automation[`${key}Saving`];
-            const picks = settings();
-            // Only the currencies a switched-on upgrade pays with (the Armory has 70).
-            const used = new Set(upgrades().flatMap((i) => (picks.get(String(i))?.on ? [currency(i)] : [])));
-            for (const c of used)
+            // What is open changes only with a buy, of any currency, so it is asked again after each.
+            let isOpen = open();
+            let askedAt = bought;
+            for (const [c, entries] of switchedOn())
                 buyCheapestFirst(
-                    () => upgradesFor(c),
+                    () => {
+                        if (askedAt !== bought) isOpen = open();
+                        askedAt = bought;
+                        return buyable(entries, isOpen);
+                    },
                     () => owned(c),
                     Array.isArray(saving) ? saving[c] : saving
                 );
@@ -111,25 +126,29 @@ export function masterclass(game) {
             return `${buying}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;
         },
         /** The currencies (held, and what each saves for) and every upgrade, for the Masterclasses page. */
-        read: () => ({
-            // The currencies some upgrade pays with, in the game's order.
-            currencies: [...new Set(upgrades().map(currency))]
-                .sort((a, b) => a - b)
-                .map((c) => {
-                    const goal = nextGoal(upgradesFor(c));
-                    return { name: currencies[c], owned: owned(c), goal: goal && { id: goal.id, cost: goal.cost } };
-                }),
-            upgrades: upgrades().map((i) => ({
-                id: i,
-                name: game.name(i),
-                currency: currencies[currency(i)],
-                level: level(i),
-                max: max(i) >= NO_MAX ? null : max(i),
-                cost: cost(i),
-                open: Boolean(open(i)),
-                bonus: game.bonus(i),
-                ...game.extra?.(i),
-            })),
-        }),
+        read: () => {
+            const isOpen = open();
+            const on = switchedOn();
+            return {
+                // The currencies some upgrade pays with, in the game's order.
+                currencies: [...new Set(upgrades().map(currency))]
+                    .sort((a, b) => a - b)
+                    .map((c) => {
+                        const goal = nextGoal(buyable(on.get(c) ?? [], isOpen));
+                        return { name: currencies[c], owned: owned(c), goal: goal && { id: goal.id, cost: goal.cost } };
+                    }),
+                upgrades: upgrades().map((i) => ({
+                    id: i,
+                    name: game.name(i),
+                    currency: currencies[currency(i)],
+                    level: level(i),
+                    max: max(i) >= NO_MAX ? null : max(i),
+                    cost: cost(i),
+                    open: Boolean(isOpen(i)),
+                    bonus: game.bonus(i),
+                    ...game.extra?.(i),
+                })),
+            };
+        },
     };
 }

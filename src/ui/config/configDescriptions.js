@@ -2,10 +2,13 @@
 // sources as config.js; don't edit it.
 export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
+    "cheatConfig.freezeGuard": "Keeps the game going when one of its timers fails, instead of freezing for good",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
+    "cheatConfig.fpsLimit": "Draws the game 60 times a second at most. Game speed stays the same",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
     "cheatConfig.quickStart":
         "Loads songs and animation pictures when they're first used, for a faster start on less memory",
+    "cheatConfig.fewerDrops": "Draws only some of the items on a crowded floor. All of them stay there",
     "cheatConfig.chng_enabled": "Makes the risky chng command available. Leave it off unless you know what chng does",
     "cheatConfig.automation.pets":
         'Automation: what Pets pulls, { id: "daily", on }; its box: "legacy" for Legacy, left out for the current set.',
@@ -731,6 +734,8 @@ export const configDescriptions = {
     "injectorConfig.webPort": "Port for the webui",
     "injectorConfig.webUiOnNetwork":
         "Let phones and other devices on your network open the webui. Anyone on that network can then control the injector and your PC.",
+    "injectorConfig.crashRescue":
+        "Loads the game again when it crashes or its picture stops for good, twice in a row at most",
     "injectorConfig.onLinuxTimeout": "Timeout in milliseconds for Linux-specific operations",
     "injectorConfig.target": "Injection target platform (steam or web)",
     "injectorConfig.webUrl": "Idleon web URL when using browser injection",
