@@ -27,15 +27,26 @@ function gameClasses(change = () => {}) {
     made = { canvases: 0, sheets: 0, sounds: [], urls: [] };
     class Howl {
         constructor(src) {
-            Object.assign(this, { src, _state: "unloaded", queue: [], plays: 0 });
+            Object.assign(this, { src, _state: "unloaded", _queue: [], _sounds: [], plays: 0, heard: [] });
+            Object.assign(this, { _webAudio: true, _html5: false });
+        }
+        on(event, listener) {
+            if (event === "loaderror") this.heard.push(listener);
         }
         load() {
             made.sounds.push(this.src[0]);
-            this._state = "loaded";
+            this._state = "loading";
+            if (!made.offline) this._state = "loaded";
+            else {
+                // Without a connection it tries once more as a plain audio element, then says so and stays as it is.
+                Object.assign(this, { _webAudio: false, _html5: true, _sounds: ["broken"] });
+                queueMicrotask(() => this.heard.forEach((listener) => listener.call(this, null, 2)));
+            }
         }
         play(id) {
-            assert.equal(this._state, "loaded", "a sound that isn't loaded would never be heard");
-            this.plays++;
+            assert.notEqual(this._state, "unloaded", "a sound that never loads would never be heard");
+            if (this._state === "loaded") this.plays++;
+            else this._queue.push("play");
             return id ?? 7;
         }
     }
@@ -185,6 +196,19 @@ test("songs load when they're first played, short sounds at the start", async ()
     assert.equal(song.play(), 7);
     assert.deepEqual([song.plays, hit.plays], [2, 0]);
     assert.deepEqual(made.sounds, ["assets/sfx/sound-12.ogg", "assets/music/sound-363.ogg"], "each once");
+});
+
+test("a song that couldn't load is loaded again the next time it's played", async () => {
+    const song = load(await open(), "assets/music/sound-363.ogg");
+    made.offline = true;
+    song.play();
+    await null;
+    assert.equal(song.plays, 0);
+    made.offline = false;
+    song.play();
+    assert.equal(song.plays, 1);
+    assert.equal(made.sounds.length, 2);
+    assert.deepEqual([song._webAudio, song._html5, song._sounds], [true, false, []], "as the first time");
 });
 
 test("pictures are read from their own bytes, big ones too", async () => {

@@ -166,7 +166,13 @@ defineHook(
     (callOriginal, paths) => {
         const buffer = ready() && LONG_SOUND.test(paths?.[0]) ? all.AudioBuffer.fromFiles(paths) : null;
         const sound = buffer?.__srcHowl;
-        if (sound?._state !== "unloaded" || !sound.load || !sound.play) return callOriginal();
+        if (sound?._state !== "unloaded" || !sound.load || !sound.play || !sound.on) return callOriginal();
+        // A failed load leaves a sound "loading" for good, tried as a plain audio element at the end. Put back as it was
+        // made, it loads again the next time it's played.
+        const { _webAudio, _html5 } = sound;
+        sound.on("loaderror", () => {
+            Object.assign(sound, { _state: "unloaded", _queue: [], _sounds: [], _webAudio, _html5 });
+        });
         const play = sound.play;
         // The sound keeps a play that comes before it's loaded, and starts then.
         sound.play = function (...args) {
