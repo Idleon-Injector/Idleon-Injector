@@ -68,7 +68,7 @@ test("nothing picked yet shows every switch on; while the cheat is off only the 
     assert.equal(await isOn(GP), true);
     assert.equal(mainLine(), "Off. Only this week's bonuses count.");
     assert.equal(Boolean(checkbox(main()).attributes.checked), false);
-    assert.deepEqual(counting(), ["All stats", SHINY]);
+    assert.deepEqual(counting(), ["All Stats", SHINY]);
     assert.match(noteOf(tile(GP)), /Doesn't count/, "in words too, for a screen reader");
     assert.equal(await note(GP), "Weekly bonuses are off: nothing here counts.");
     assert.match(await note(SHINY), /^This week's bonus/);
