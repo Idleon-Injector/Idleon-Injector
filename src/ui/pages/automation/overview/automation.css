@@ -184,6 +184,12 @@
         grid-column: 1 / -1;
     }
 
+    /* Its choices show under the mouse, beside each other: in a window of 900px and more (tabbed-list.css) the column is
+       as wide as all of them. */
+    .viewport .automation-rows--steps .value-cells {
+        grid-auto-columns: minmax(0, 12rem);
+    }
+
     .viewport .automation-rows .automation-pick .value-cells > .value-cell:last-child {
         position: absolute;
         top: 12px;

@@ -874,6 +874,7 @@ export const automationColumns = ({ values = [], selects = [], save = false, sto
         widths: columns.map(([, width]) => width).join(" "),
         // Five columns (four values and the switch) need about 1280px beside the sidebar: the list folds below that.
         wide: columns.length >= 5,
+        steps: selects.length > 0,
         head: (name) => ValueTableHead({ name, columns: columns.map(([label, , column]) => ({ label, column })) }),
     };
 };
@@ -1308,6 +1309,7 @@ export const AutomationPage = ({
                 class: joinClasses(
                     "automation-rows",
                     cols?.wide && "value-table--wide",
+                    cols?.steps && "automation-rows--steps",
                     cols?.action && "automation-rows--action"
                 ),
                 style: cols ? `--value-columns: ${cols.widths}` : null,
