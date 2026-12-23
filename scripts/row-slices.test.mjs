@@ -104,3 +104,24 @@ test("a row still follows its state when it changes while the row waits, new or 
         node.remove();
     }
 });
+
+test("rows that were replaced stop following the page's states, in the open tab and in a closed one", async () => {
+    for (const open of ["a", "b"]) {
+        const level = van.state(1);
+        const node = div();
+        document.body.append(node);
+        const reconcile = rowsInSlices(van.state(open))("a", node);
+        let drawn = 0;
+        const rows = () =>
+            Array.from({ length: 30 }, () => () => div({ class: () => (drawn++, `level-${level.val}`) }));
+        for (let i = 0; i < 4; i++) {
+            reconcile(String(i), rows);
+            await until(allRowsMade, "every row");
+        }
+        drawn = 0;
+        level.val = 2;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.equal(drawn, 30, `tab ${open} open: only the rows on the page follow`);
+        node.remove();
+    }
+});

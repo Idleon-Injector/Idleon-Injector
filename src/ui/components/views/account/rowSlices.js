@@ -1,5 +1,5 @@
 import van from "../../../vendor/van-1.6.0.js";
-import { toNodes } from "./accountShared.js";
+import { buildNodes } from "./accountShared.js";
 
 const { div } = van.tags;
 
@@ -26,7 +26,8 @@ export const rowsInSlices = (activeId) => {
     // Made rows wait here, in the document: VanJS lets go of what follows a state on a node that is outside it.
     const room = div({ hidden: true });
     const make = (list, count) => {
-        const rows = list.makers.splice(0, count).flatMap((maker) => toNodes(maker()));
+        const makers = list.makers.splice(0, count);
+        const rows = buildNodes(() => makers.map((maker) => maker()));
         room.append(...rows);
         list.made.push(...rows);
     };
