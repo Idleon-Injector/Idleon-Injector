@@ -611,6 +611,29 @@
 .viewport .press-page[data-press-sheet] .press-values--all .tabbed-list__tools-label {
     padding-right: 28px;
 }
+/* A row of pictures over the list ends where the list does, clear of the right side. */
+.viewport .press-page:not([data-press-sheet]) .account-page-toolbar {
+    margin-right: calc(var(--press-side, 0px) + var(--press-gap, 0px));
+}
+/* The title, the rows and the tabs would take half of such a window: the page scrolls as one, so the grid gets all of it
+   (as every page does in a short window, _world-tabs.css, where the list's own flex would leave it no height). */
+.viewport .press-page[data-press-sheet] {
+    overflow-y: auto;
+}
+.viewport .press-page[data-press-sheet] > .account-page-shell__body {
+    flex: none;
+}
+.viewport .press-page[data-press-sheet] .account-list {
+    /* Not as wide as its longest row of pictures: that one slides. */
+    min-width: 0;
+    overflow: visible;
+}
+.viewport .press-page[data-press-sheet] .account-list > .tabbed-list,
+.viewport .press-page[data-press-sheet] .account-list > .tabbed-list > .tabbed-list__body {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+}
 /* The list scrolls clear of it. */
 .viewport .press-page .account-list > .tabbed-list[data-under-sheet] > .tabbed-list__body {
     padding-bottom: var(--press-sheet, 60vh);

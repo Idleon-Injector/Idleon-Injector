@@ -60,7 +60,8 @@ The window the injector starts in, in the same black and greys as the menu (`src
 ## Page standards
 
 Every page follows these, the same way. `test`: `npm test` renders every page on the shared look on the fake game and
-checks it (`scripts/page-standards/`). `shots`: `npm run page-shots` measures it at 1440 and 400 px, at rest and with
+checks it (`scripts/page-standards/`). `shots`: `npm run page-shots` measures it at 1440 and 400 px and in
+the Steam game's first window (960 x 572, what most players see), at rest and with
 every row's controls showing, and fails the run on a break (`scripts/page-shots/layout.mjs`). `review`: a person checks.
 A world joins the checks when its pages move to the shared pieces (`ON_STANDARDS` in `checks.mjs`); a break that needs
 more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list only shrinks.
@@ -513,7 +514,8 @@ Board's Achievements, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts)
   stay where they are: what a thing doesn't have leaves its room empty. The right side stands still while the grid
   scrolls.
 - **Under 1024 px, or where the page has under 760 px, it is a sheet** over the page's foot, beside the sidebar: the
-  cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. "Change all 16 cards" (or "Give
+  cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. The page scrolls as one there, title and rows too, so
+  the grid gets the window. "Change all 16 cards" (or "Give
   everyone") on the page opens it for everything.
 - **Keys:** Tab reaches the grid once, arrows move in it, Enter opens and goes on in what it opened, Escape goes back to
   the picture.
