@@ -49,6 +49,12 @@ const normalizeRackIds = (rawRack) =>
         .map((entry) => String(entry ?? "").trim())
         .filter((entry) => entry.length > 0);
 
+// Every premium hat is an EquipmentHats, by number or this one by name (game version 146). Read by these keys and fields:
+// the whole item list froze the game for about 80 ms.
+const HAT_KEYS = [...itemKeys("EquipmentHats"), "EquipmentHatsBeg1"];
+const readItemDefs = (itemIds) =>
+    readGgaEntries(ITEM_DEFS_PATH, itemIds, ["displayName", "UQ1txt", "UQ2txt", "Type", "typeGen", "ID"]);
+
 const isEligibleHat = (raw) => {
     const def = unwrapH(raw);
     return def?.Type === "PREMIUM_HELMET" && def?.typeGen === "aHelmetMTX";
@@ -189,17 +195,24 @@ const HatRackTab = () => {
         hats.val = next;
     };
 
+    // Anything on the rack that isn't one of the hats is read once by its own id, for its name.
+    const readOtherDefs = async (rackIds) => {
+        const others = normalizeRackIds(rackIds).filter((itemId) => !(itemId in itemDefsCache));
+        if (!others.length) return;
+        const defs = await readItemDefs(others);
+        for (const itemId of others) {
+            itemDefsCache[itemId] = defs[itemId];
+            // A row drawn while this read failed shows the id; it is made again with the name.
+            rowOf.get(itemId)?.remove();
+            rowOf.delete(itemId);
+        }
+    };
+
     const load = async () => {
         return run(async () => {
-            let nextItemDefs = itemDefsCache;
-            if (!nextItemDefs) {
-                const defs = await gga(ITEM_DEFS_PATH);
-                nextItemDefs = defs && typeof defs === "object" ? defs : {};
-            }
-
-            const rawRack = await gga(RACK_PATH);
-
-            itemDefsCache = nextItemDefs;
+            const [defs, rawRack] = await Promise.all([itemDefsCache ?? readItemDefs(HAT_KEYS), gga(RACK_PATH)]);
+            itemDefsCache = defs;
+            await readOtherDefs(rawRack);
             applyRackState(rawRack);
             await loadPictures(
                 "item",
@@ -223,7 +236,10 @@ const HatRackTab = () => {
     const showGame = async () => {
         try {
             const { rack } = await readLists();
-            if (JSON.stringify(rack) !== JSON.stringify(currentRackIds.val)) applyRackState(rack);
+            if (JSON.stringify(rack) === JSON.stringify(currentRackIds.val)) return;
+            // Without its name an item shows by its id, until a later read gets the name.
+            await readOtherDefs(rack).catch(() => {});
+            applyRackState(rack);
         } catch {
             // ponytail: the picture stays as it was; the next change reads the game again before it writes.
         }
@@ -327,14 +343,7 @@ const HatRackTab = () => {
 
 // Its lines, for the menu's search.
 const lines = async () => {
-    const hats = await readGgaEntries(ITEM_DEFS_PATH, itemKeys("EquipmentHats"), [
-        "displayName",
-        "UQ1txt",
-        "UQ2txt",
-        "Type",
-        "typeGen",
-        "ID",
-    ]);
+    const hats = await readItemDefs(HAT_KEYS);
     return buildHatRackState([], hats).eligible.map((hat) => [hat.name, hat.bonus]);
 };
 

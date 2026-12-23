@@ -143,11 +143,12 @@ const PrayersTab = () => {
         ]);
         const roster = toIndexedArray(rawNames);
         const names = roster.filter((name) => typeof name === "string" && name && !name.startsWith("__"));
-        const entries = await readGgaEntries("PlayerDATABASE.h", names, ["Prayers", "CharacterClass", "Lv0"]);
         const trials = toIndexedArray(rawTrials).map((raw) => toIndexedArray(raw)[2]);
         const trialKeys = [...new Set(trials.filter((key) => typeof key === "string" && key.length > 0))];
-        const trialMonsters =
-            trialKeys.length > 0 ? await readGgaEntries("MonsterDefinitionsGET.h", trialKeys, ["Name"]) : {};
+        const [entries, trialMonsters] = await Promise.all([
+            readGgaEntries("PlayerDATABASE.h", names, ["Prayers", "CharacterClass", "Lv0"]),
+            trialKeys.length > 0 ? readGgaEntries("MonsterDefinitionsGET.h", trialKeys, ["Name"]) : {},
+        ]);
         if (!names.includes(current)) throw new Error(CHARACTER_CHANGED);
         await readCharacterInPlay(current);
         const levels = toIndexedArray(rawLevels).map(Number);
