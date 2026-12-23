@@ -32,6 +32,7 @@ async function startInjector(setupResult) {
         "./modules/config/setupWizard": { runSetupWizard: async () => {} },
         "./modules/game/gameAttachment": { attachToTarget: async () => "fixture-hook" },
         "./modules/game/cheatInjection": { setupIntercept: async () => client, createCheatContext: () => "window" },
+        "./modules/game/crashRescue": { watchForCrash: async () => {} },
         "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
         "./modules/server/wsServer": { connectGame() {}, broadcastCheatStates: async () => {} },
         "./modules/server/apiRoutes": { setupApiRoutes() {} },

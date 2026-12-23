@@ -33,6 +33,10 @@ module.exports = {
             description:
                 "Let phones and other devices on your network open the webui. Anyone on that network can then control the injector and your PC.",
         },
+        crashRescue: {
+            default: true,
+            description: "Loads the game again when it crashes or its picture stops for good, twice in a row at most",
+        },
         onLinuxTimeout: { default: 60000, description: "Timeout in milliseconds for Linux-specific operations" },
         target: { default: "web", description: "Injection target platform (steam or web)" },
         webUrl: {

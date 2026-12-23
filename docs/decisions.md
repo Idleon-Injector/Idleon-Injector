@@ -158,6 +158,21 @@ tests use controlled adapters without exercising socket transport.
 
 Source: [Server Monitors](../src/modules/server/monitor.js).
 
+## Bring a crashed game back, never a slow one
+
+Decision: the injector loads the game page again when its process died, or when its picture loop has ended (two checks,
+10 seconds apart). After two reloads less than 10 minutes apart it stops and says so.
+
+Why: neither state heals by itself, and nothing saves in it, so a reload loses nothing more. The loop is asked, not
+timed, so a slow, loading or saving game is never taken for a dead one.
+
+Alternative: reload after a time without an answer, or when the picture stays white.
+
+Trade-off: a white picture whose loop still runs looks the same as loading, so it is left to the player.
+`injectorConfig.crashRescue` turns it off.
+
+Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js).
+
 ## Share Royal Guard behavior outside views
 
 Decision: keep Royal Guard unit rules and reset operations in a shared domain module.
