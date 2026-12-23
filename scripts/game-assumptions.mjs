@@ -83,6 +83,19 @@ const sushiSigns = (src) =>
     );
 const placeNames = (src) =>
     [...src("src/ui/components/views/account/placeNames.js").matchAll(/"([^"]{2,})"/g)].map((m) => m[1]);
+/** The items of a type whose names aren't its prefix with a number from 1 to 400, which is what the pages' itemKeys reads. */
+const oddItems = (game, typeGen, prefix) => {
+    const ids = [];
+    let type = "";
+    // The game writes an item's type, then adds the item by name.
+    for (const [, setType, id] of game.matchAll(/typeGen="(\w+)"|addNewEquip\("(\w+)"/g)) {
+        if (setType) type = setType;
+        else if (type === typeGen) ids.push(id);
+    }
+    if (!ids.length) throw new Error(`no ${typeGen} items in the game's code`);
+    return ids.filter((id) => !(id.replace(prefix, "") >= 1 && id.replace(prefix, "") <= 400));
+};
+const oddKeys = (src, file, name, prefix) => stringsOf(src(file), name).filter((id) => id !== prefix);
 
 export const ASSUMPTIONS = [
     {
@@ -102,6 +115,20 @@ export const ASSUMPTIONS = [
             for (const pack of ["bon_w", "bon_x", "bon_y"]) delete slots[pack];
             return slots;
         },
+    },
+    {
+        where: "src/ui/pages/world-4/cape-vine/cape-vine.js (CAPE_KEYS)",
+        what: "capes that aren't EquipmentCape1 to 400",
+        actual: (game) => oddItems(game, "aCape", "EquipmentCape"),
+        expected: (src) => oddKeys(src, "src/ui/pages/world-4/cape-vine/cape-vine.js", "CAPE_KEYS", "EquipmentCape"),
+    },
+    {
+        where: "src/ui/pages/world-7/gallery/2-nametag.js (NAMETAG_KEYS)",
+        what: "nametags that aren't EquipmentNametag1 to 400",
+        // A replica isn't a nametag the Gallery shows.
+        actual: (game) => oddItems(game, "aNametag", "EquipmentNametag").filter((id) => !id.includes("Replica")),
+        expected: (src) =>
+            oddKeys(src, "src/ui/pages/world-7/gallery/2-nametag.js", "NAMETAG_KEYS", "EquipmentNametag"),
     },
     {
         where: "src/cheats/helpers/storageSlots.js (SHARED_BAGS)",

@@ -88,10 +88,9 @@ const capesOf = (defs) =>
 
 // Only the capes, and what decides about them: the game's whole item table is most of a megabyte.
 // Capes count from 0.
-const readCapes = async () => {
-    const keys = ["EquipmentCape0", ...itemKeys("EquipmentCape")];
-    return capesOf(await readGgaEntries(ITEM_DEFS_PATH, keys, ["displayName", "typeGen", "lvReqToCraft"]));
-};
+const CAPE_KEYS = ["EquipmentCape0", ...itemKeys("EquipmentCape")];
+const readCapes = async () =>
+    capesOf(await readGgaEntries(ITEM_DEFS_PATH, CAPE_KEYS, ["displayName", "typeGen", "lvReqToCraft"]));
 
 const CapeVineTab = () => {
     // Changes run one at a time, each from the vine the game holds when its turn comes. A reload waits for them.

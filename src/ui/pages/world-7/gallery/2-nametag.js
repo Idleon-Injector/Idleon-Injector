@@ -43,10 +43,9 @@ const buildNametagCatalog = (rawItemDefs) =>
         .sort((a, b) => a.nametagNumber - b.nametagNumber);
 
 // Only the nametags' names: the game's whole item table is most of a megabyte.
-const readNametags = async () => {
-    const keys = [...itemKeys("EquipmentNametag"), "EquipmentNametag6b"];
-    return buildNametagCatalog(await readGgaEntries(ITEM_DEFS_PATH, keys, ["displayName", "desc_line1"]));
-};
+const NAMETAG_KEYS = [...itemKeys("EquipmentNametag"), "EquipmentNametag6b"];
+const readNametags = async () =>
+    buildNametagCatalog(await readGgaEntries(ITEM_DEFS_PATH, NAMETAG_KEYS, ["displayName", "desc_line1"]));
 
 const NametagRow = ({ row, amountState, pictures }) =>
     SimpleNumberRow({
