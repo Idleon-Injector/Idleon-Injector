@@ -191,7 +191,6 @@ export const PageBar = ({ bar, panel }, close) => {
         viewport.style.setProperty("--side-width", `${side}px`);
         viewport.style.setProperty("--search-width", `${searchWidth}px`);
         viewport.style.setProperty("--page-inset", `${inset}px`);
-        viewport.style.setProperty("--frame-width", `${width}px`);
         page.style.setProperty("--page-measure", `${width / rem}rem`);
         return wide && isList;
     };
@@ -276,8 +275,9 @@ export const PageBar = ({ bar, panel }, close) => {
         const page =
             (docked && box !== view && [...box.children].find((node) => node.matches(".tab-container"))) || view;
         if (watched !== page) {
-            // The page left behind goes back to its own width, for a narrower window.
-            watched?.style.removeProperty("--page-measure");
+            // The page left behind keeps its width: opened again it has it already, and isn't styled twice. Only a view
+            // around this page gives its up, since the page would inherit it.
+            if (watched?.contains(page)) watched.style.removeProperty("--page-measure");
             watchPage.disconnect();
             watchPage.observe(page, {
                 childList: true,
@@ -292,7 +292,10 @@ export const PageBar = ({ bar, panel }, close) => {
         }
         const found = new Map();
         if (docked) markPage(page, found, place(viewport, view, page));
-        else page.style.removeProperty("--page-measure");
+        // Without the bar (a narrower window) both go back to their own width.
+        else
+            for (const node of [view, view.querySelector(".world-sub-pane.active > .tab-container")])
+                node?.style.removeProperty("--page-measure");
         say(found);
         fit();
         // A list first, then the box it scrolls with: what stands there is the box's to say. One that is no longer such a
