@@ -175,7 +175,7 @@
     color: var(--c-danger-soft-text);
 }
 .wardrobe-page .wardrobe-do.is-result .tabbed-list__tools-label:not(.is-question) {
-    padding-right: 88px;
+    padding-right: 120px;
 }
 .wardrobe-page .wardrobe-do .tabbed-list__tools-row {
     grid-row: 1;

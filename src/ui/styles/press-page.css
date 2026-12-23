@@ -23,12 +23,13 @@
     --side-top: 24px;
     position: absolute;
     top: var(--side-top);
-    right: 0;
+    right: -4px;
     bottom: 0;
     z-index: 5;
     box-sizing: border-box;
-    width: var(--press-side);
-    padding-bottom: 24px;
+    /* 4px on each side for the keyboard's ring around a button of full width, which the scrolling cuts off. */
+    width: calc(var(--press-side) + 8px);
+    padding: 0 4px 24px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
