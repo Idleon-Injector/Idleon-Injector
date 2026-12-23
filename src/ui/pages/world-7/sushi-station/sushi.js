@@ -700,7 +700,8 @@ function SushiStation() {
                 name,
                 subLabel: does,
                 path: `Sushi[4][${index}]`,
-                formatted,
+                // The shakers' fields are the narrow ones: whole to a million, then short.
+                shortFrom: formatted ? 0 : 1e6,
                 float: formatted,
                 leading: () => Picture(picture, { box: 40, size: formatted ? 30 : 38, most: 40 }),
                 rowClass: "account-row--wide-controls sushi-resource",

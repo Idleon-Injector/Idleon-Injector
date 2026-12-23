@@ -105,10 +105,11 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 - **Layout:** down a list the fields, switches, a table's columns and opening rows' arrows each line up; − / + sit
   inside their field and a field inside its column; nothing lies over a control or a name; nothing moves when a row's
   controls show; nothing scrolls sideways at 400 px. With the longest number typed and every kind of card, picker and
-  "…" opened (`boxes.mjs`): no two controls or words lie over each other, no number or word is cut, no field is empty,
-  and the switches and buttons of a list stand on one straight line, never right after a name. _shots; a PR fails its
-  summary check on a break on a page it touches, on any page when it changes a shared piece, and the summary comment
-  names each one_
+  "…" opened (`boxes.mjs`): no two controls or words lie over each other, no number or word is cut, no field is empty
+  or under 11 px, every opener opens, and the switches and buttons of a list stand on one straight line, never right
+  after a name. No page or part throws; the pages the fake game has no data for are named in `report.mjs` (NO*DATA).
+  \_shots; a PR fails its summary check on a break on a page it touches, on any page when it changes a shared piece, and
+  the summary comment names each one*
 - **Saving:** on Enter or on leaving the field, said by the row's `SaveState`; no Set or Save buttons. _test_
 - **Feedback:** no toasts and no `confirm()` popup; no "Coming soon"; no hover popup explains a row's button; no
   outline or ring left after a click (`:focus-visible` only). _test, no-toasts test_

@@ -189,30 +189,12 @@ function listBreaks(list, state) {
 
 /**
  * What breaks the layout rules, in plain words. `quiet` is the page at rest; `shown` the same page with every row's
- * controls showing (touch). `pointed` is a list again with the mouse on one of its rows (`{ list, now }`): nothing in it
- * may move.
+ * controls showing (touch). What moves under the mouse is boxes.mjs's.
  */
-export function layoutBreaks(quiet, shown, pointed = []) {
+export function layoutBreaks(quiet, shown) {
     const breaks = [
         ...quiet.flatMap((list) => listBreaks(list, "at rest")),
         ...shown.flatMap((list) => listBreaks(list, "controls showing")),
     ];
-    pointed.forEach(({ list: l, now: other }) => {
-        const list = quiet[l];
-        if (!other || other.rows.length !== list.rows.length) return;
-        const at = list.where ? `${list.where}: ` : "";
-        list.rows.forEach((row, r) => {
-            const then = other.rows[r];
-            const moved = [
-                ["its field", row.field, then.field],
-                ["its switch", row.toggle, then.toggle],
-                ...row.cells.map((cell, i) => [`column ${i + 1}`, cell, then.cells[i]]),
-            ].find(
-                ([, a, b]) =>
-                    a && b && ["left", "right", "top", "bottom"].some((side) => Math.abs(a[side] - b[side]) > SLACK)
-            );
-            if (moved) breaks.push(`${at}"${row.name}": ${moved[0]} moves when the row's controls show`);
-        });
-    });
     return [...new Set(breaks)];
 }

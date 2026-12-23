@@ -229,10 +229,12 @@
 .viewport .sushi-resource .row-more {
     display: none;
 }
-/* The shakers' fields and, in a sushi's card, its level and how many were made: this narrow. */
-.sushi-shakers,
-.sushi-card--sushi {
+/* The shakers' fields and, in a sushi's card, its level and how many were made: this narrow, and six digits beside − and +. */
+.sushi-shakers {
     --fits: 5.5rem;
+}
+.sushi-card--sushi {
+    --fits: 6rem;
 }
 .sushi-shakers {
     display: grid;
@@ -498,7 +500,7 @@
 /* A sushi's card: its state over the whole width, its level and XP side by side, their words over them. */
 .viewport .sushi-card .value-cells {
     grid-column: 1 / -1;
-    grid-template-columns: 5.5rem minmax(0, 1fr);
+    grid-template-columns: 6rem minmax(0, 1fr);
     gap: 10px 8px;
     width: 100%;
 }
@@ -530,7 +532,7 @@
 }
 .sushi-card__make {
     display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr);
+    grid-template-columns: 6rem minmax(0, 1fr);
     gap: 4px 8px;
     margin-top: 12px;
 }

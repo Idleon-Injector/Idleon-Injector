@@ -11,7 +11,32 @@
 /** Share of pixels that may differ from the baseline before a shot is flagged (text antialiasing, a caret). */
 export const DIFF_THRESHOLD = 0.001;
 
-const missCount = (shot) => Object.keys(shot.misses ?? {}).length;
+/**
+ * The pages the fake game can't fill yet, each with the errors that come from that and why: these are the only errors a
+ * shot may have, and what shows there with its data isn't measured. Give the page its data (scripts/page-shots/data/) and
+ * take it off; one that has its data and still stands here is flagged.
+ */
+export const NO_DATA = {
+    "account/map": {
+        errors: /\/game\/computed\/read|\[account-load\] Map load failed/,
+        why: "the fake game has none of the worlds' maps (map.places)",
+    },
+    "account/player/wardrobe": {
+        errors: /\/game\/computed\/read/,
+        why: "the fake game has no worn attire to read (wardrobe.status)",
+    },
+};
+const noDataOf = (name) => {
+    const page = name.slice(name.indexOf("/") + 1);
+    return Object.entries(NO_DATA).find(([path]) => page === path || page.startsWith(`${path}/`))?.[1] ?? null;
+};
+
+/** What went wrong while a shot's page loaded, was typed in and had its parts opened, without what NO_DATA names. */
+export function errorsOf({ name, errors = [] }) {
+    const known = noDataOf(name);
+    if (known && !errors.length) return ["it has its data now: take it off NO_DATA (scripts/page-shots/report.mjs)"];
+    return known ? errors.filter((error) => !known.errors.test(error)) : errors;
+}
 
 /**
  * The area a shot is in, from its path under the width folder: one of `names` it is (or is under, or a numbered
@@ -26,14 +51,13 @@ export const areaOf = (shot, names) =>
     ) ?? shot.split("/")[0];
 
 /**
- * Why a shot needs a look, in plain words; empty when it doesn't. A page the fake game lacks data for errors
- * because of that, so its errors aren't flagged (the summary counts it instead); its layout still is.
+ * Why a shot needs a look, in plain words; empty when it doesn't. A page on NO_DATA errors because of that, so those
+ * errors aren't flagged (the summary names it instead); its layout still is.
  */
 export function flagsFor(shot, threshold = DIFF_THRESHOLD) {
     const flags = [];
-    if (shot.errors.length && !missCount(shot)) {
-        flags.push(`${shot.errors.length} error${shot.errors.length > 1 ? "s" : ""}, first: ${shot.errors[0]}`);
-    }
+    const errors = errorsOf(shot);
+    if (errors.length) flags.push(`${errors.length} error${errors.length > 1 ? "s" : ""}, first: ${errors[0]}`);
     for (const { box, by, culprit } of shot.overflow?.boxes ?? []) {
         flags.push(
             `${box} is ${by}px too wide for the ${shot.overflow.viewport}px window${culprit ? ` (${culprit})` : ""}`
@@ -59,13 +83,13 @@ export function summarize(shots, baselineNames, threshold = DIFF_THRESHOLD) {
     const hasBaseline = baselineNames.length > 0;
     const added = hasBaseline ? shots.filter((shot) => !shot.diff).map((shot) => shot.name) : [];
     const gone = baselineNames.filter((name) => !names.has(name));
-    const unfed = shots.filter((shot) => shot.errors.length && missCount(shot)).map((shot) => shot.name);
+    const unfed = shots.filter((shot) => noDataOf(shot.name)).map((shot) => shot.name);
     const lines = [`${shots.length} screenshot${shots.length === 1 ? "" : "s"}, ${flagged.length} flagged.`];
     if (!hasBaseline) lines.push("No baseline for these pages yet, so nothing was compared.");
     if (unfed.length) {
         lines.push(
-            `${unfed.length} show a page the fake game has no data for, so their errors aren't flagged;`,
-            "report.json lists what each asked for (`misses`), to add to scripts/page-shots/data/."
+            `${unfed.length} show a page the fake game has no data for (NO_DATA in report.mjs), so it was measured empty:`,
+            ...unfed.map((name) => `  ${name}: ${noDataOf(name).why}`)
         );
     }
     if (flagged.length)

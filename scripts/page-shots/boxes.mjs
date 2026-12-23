@@ -119,6 +119,7 @@ export function collectBoxes(doc) {
         if (el.matches(CONTROL) && (input || el.tagName !== "INPUT"))
             add(el, input ? "field" : "control", input ? typed(el) : el.getBoundingClientRect(), {
                 empty: input && !el.value && !el.placeholder,
+                small: input && parseFloat(styleOf(el).fontSize) < 11,
                 cut: input && el !== doc.activeElement && el.scrollWidth > el.clientWidth + 1,
             });
         if (faded(el)) continue;
@@ -140,7 +141,7 @@ export function collectBoxes(doc) {
 const SLACK = 1.5; // px boxes may share: subpixel edges, and the room above and below a line's letters
 const LINE = 4; // px of height two things must share: a line's box is taller than its letters
 
-/** What breaks, in plain words: controls and words over each other, words past their box, empty and cut fields. */
+/** What breaks, in plain words: controls and words over each other, words past their box, empty, cut and tiny fields. */
 export function boxBreaks(boxes) {
     const breaks = new Set();
     const at = (b) => (b.place && b.place !== b.name ? `"${b.place}": ` : "");
@@ -149,6 +150,7 @@ export function boxBreaks(boxes) {
     const sorted = [...boxes].sort((a, b) => a.top - b.top);
     sorted.forEach((a, i) => {
         if (a.empty) breaks.add(`${at(a)}${say(a)} is empty`);
+        if (a.small) breaks.add(`${at(a)}${say(a)} is written too small to read (under 11px)`);
         const short = a.kind === "text" && !a.dots && !a.slides;
         if (a.cut || (short && (a.full.right > a.right + SLACK || a.full.left < a.left - SLACK)))
             breaks.add(`${at(a)}${say(a)} ${a.kind === "text" ? "are" : "is"} cut`);
@@ -172,7 +174,8 @@ export function boxBreaks(boxes) {
 
 /**
  * Runs in the browser: types the longest number each number field takes, as leaving it would show it, and saves nothing
- * (that needs Enter, or the focus to leave). A capped field takes its cap. `fill(doc, false)` puts back what they showed.
+ * (that needs Enter, or the focus to leave). A capped field takes its cap, and how many times as strong a cheat is ("5×
+ * faster") ten thousand. `fill(doc, false)` puts back what they showed.
  */
 export function fillFields(doc, on = true) {
     const before = (doc.filledFields ??= new Map());
@@ -198,20 +201,21 @@ export function fillFields(doc, on = true) {
         longest.push([input, capOf(field)]);
     }
     for (const [input, cap] of longest) {
+        const times = /×|^(Normal|Free)$/.test(input.value);
         before.set(input, input.value);
-        type(input, cap ?? "2147483647");
+        type(input, cap ?? (times ? "10000" : "2147483647"));
     }
 }
 
 /**
- * Runs in the browser: the buttons of the open page that open something (a slot's card, a row's own rows, a pick), one
- * of each kind: the first, or with `all` the first and the last. Each is marked `data-opens` with its number; those
- * marked before are left out.
+ * Runs in the browser: the buttons of the open page that open something (a slot's card, a row's own rows, a pick, a tile
+ * of a page of pictures, which says it with `aria-pressed`), one of each kind: the first, or with `all` the first and the
+ * last. Each is marked `data-opens` with its number; those marked before are left out.
  */
 export function markOpeners(doc, all = false) {
     const page = doc.querySelector(".tab-pane.active") ?? doc.body;
     const kinds = new Map();
-    for (const el of page.querySelectorAll("button[aria-expanded=false]")) {
+    for (const el of page.querySelectorAll("button[aria-expanded=false], button.press-tile[aria-pressed=false]")) {
         if (el.disabled || "opens" in el.dataset || !el.getClientRects().length) continue;
         const kind = `${el.className}|${el.closest(".account-row")?.className ?? el.parentElement.className}`;
         kinds.set(kind, [...(kinds.get(kind) ?? []), el]);
@@ -228,6 +232,103 @@ export function markOpeners(doc, all = false) {
         name: (el.getAttribute("aria-label") || el.textContent).replace(/\s+/g, " ").trim().slice(0, 40),
     }));
 }
+
+/**
+ * Runs in the browser: presses opener `id`, `on` to open it or to close it, unless it stands so already. A button the
+ * page drew again since it was marked is found by its name.
+ */
+export function pressOpener(doc, { id, name }, on) {
+    const nameOf = (el) => (el.getAttribute("aria-label") || el.textContent).replace(/\s+/g, " ").trim().slice(0, 40);
+    const isOpen = (el) => (el.getAttribute("aria-expanded") ?? el.getAttribute("aria-pressed")) === "true";
+    let el = doc.querySelector(`[data-opens="${id}"]`);
+    if (!el) {
+        const page = doc.querySelector(".tab-pane.active") ?? doc.body;
+        el = [...page.querySelectorAll("button[aria-expanded], button.press-tile")].find(
+            (b) => !b.dataset.opens && b.getClientRects().length && nameOf(b) === name
+        );
+        if (el) el.dataset.opens = String(id);
+    }
+    if (el && isOpen(el) !== on) el.click();
+}
+/** Runs in the browser: whether opener `id` stands open. */
+export const isOpened = (doc, id) =>
+    Boolean(doc.querySelector(`[data-opens="${id}"][aria-expanded=true], [data-opens="${id}"][aria-pressed=true]`));
+
+/**
+ * Runs in the browser: a row of each kind not in `seen`, to put the mouse on: where it is, and its name. A kind is what a
+ * row looks like and holds; its row with the most words is taken, since that one has the least room left.
+ */
+export function rowsToPoint(doc, seen) {
+    const page = doc.querySelector(".tab-pane.active") ?? doc.body;
+    const found = new Map();
+    for (const row of page.querySelectorAll(".account-row")) {
+        const r = row.getBoundingClientRect();
+        if (!r.width || r.bottom > doc.defaultView.innerHeight) continue;
+        const holds = [".number-input-wrapper", ".toggle-switch", ".step-picker", ".account-btn"].map(
+            (part) => row.querySelectorAll(part).length
+        );
+        const kind = [row.className, row.parentElement.className, ...holds].join("|");
+        const at = { x: r.left + 4, y: (r.top + r.bottom) / 2 };
+        if (
+            seen.includes(kind) ||
+            found.get(kind)?.length >= row.textContent.length ||
+            doc.elementFromPoint(at.x, at.y)?.closest(".account-row") !== row
+        )
+            continue;
+        const name = row.querySelector(".account-row__bonus, .account-row__name, .account-row__info") ?? row;
+        found.set(kind, {
+            ...at,
+            kind,
+            length: row.textContent.length,
+            name: name.textContent.replace(/\s+/g, " ").trim().slice(0, 40),
+        });
+    }
+    return [...found.values()];
+}
+
+/**
+ * Runs in the browser: where every row stands, and every number, switch and table cell in them. The number, not its box:
+ * a box may take in its − and + as they come up, as long as the number stays.
+ */
+export const rowPlaces = (doc) =>
+    [
+        ...doc.querySelectorAll(
+            ".account-row, .account-row .number-input-wrapper > input, .account-row .toggle-switch, .account-row .value-cell"
+        ),
+    ].map((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        const row = el.closest(".account-row");
+        const name = row.querySelector(".account-row__bonus, .account-row__name, .account-row__info") ?? row;
+        const what =
+            el === row
+                ? "row"
+                : el.matches(".toggle-switch")
+                  ? "switch"
+                  : el.matches(".value-cell")
+                    ? "column"
+                    : "number";
+        return {
+            left,
+            right,
+            top,
+            bottom,
+            what: `the ${what} "${name.textContent.replace(/\s+/g, " ").trim().slice(0, 40)}"`,
+        };
+    });
+
+/**
+ * What stands elsewhere than before, "" for nothing: two of `rowPlaces`' lists. A pixel is rounding, and what only shows
+ * under the mouse (a setting's − and +) comes up where nothing was.
+ */
+export const moved = (before, after) =>
+    after.length !== before.length
+        ? "the page"
+        : (after.find(
+              (r, i) =>
+                  r.right > r.left &&
+                  before[i].right > before[i].left &&
+                  ["left", "right", "top", "bottom"].some((side) => Math.abs(r[side] - before[i][side]) > 1)
+          )?.what ?? "");
 
 /**
  * Runs in the browser: the switches and buttons that don't stand on one straight line down their list, as behind names
@@ -313,15 +414,39 @@ export const sidewaysLists = (doc) =>
  * opens inside that. `evaluate` runs an expression in the page, `settle` waits until it is quiet; `onOpen(name, breaks)`
  * hears of each one. On a touch screen a row
  * shows everything it has, under a mouse only once pointed at: `screens` says which are measured, `touch(on)` switches.
+ * With a mouse, `point(x, y)` puts it on a row of each kind: nothing may move for that.
  */
-export async function pageBoxBreaks({ evaluate, settle, touch, screens, all = false, onOpen = async () => {} }) {
+export async function pageBoxBreaks({ evaluate, settle, touch, point, screens, all = false, onOpen = async () => {} }) {
     const found = new Set();
+    const pointed = [];
+    const pointBreaks = async () => {
+        const breaks = [];
+        const rows = await evaluate(`(${rowsToPoint})(document, ${JSON.stringify(pointed)})`);
+        const places = () => evaluate(`(${rowPlaces})(document)`);
+        let away = rows.length ? await places() : [];
+        for (const { x, y, kind, name } of rows) {
+            pointed.push(kind);
+            await point(x, y);
+            let what = moved(away, await places());
+            if (what) {
+                // What was typed may still have been saving: it counts when it moves again from where it stands now.
+                await point(0, 0);
+                away = await places();
+                await point(x, y);
+                what = moved(away, await places());
+            }
+            if (what) breaks.push(`${what} moves when the mouse is on "${name}"`);
+        }
+        if (rows.length) await point(0, 0);
+        return breaks;
+    };
     const measure = async (atRest = false) => {
         await evaluate(`(${fillFields})(document)`);
         const boxes = [];
         for (const screen of screens) {
             if (screens.length > 1) await touch(screen);
             boxes.push(...boxBreaks(await evaluate(`(${collectBoxes})(document)`)));
+            if (!screen) boxes.push(...(await pointBreaks()));
         }
         if (screens.length > 1) await touch(screens[0]);
         const breaks = [
@@ -332,18 +457,21 @@ export async function pageBoxBreaks({ evaluate, settle, touch, screens, all = fa
         ];
         return breaks.filter((b) => !found.has(b) && found.add(b));
     };
-    const press = (id) => evaluate(`document.querySelector('[data-opens="${id}"]')?.click()`);
+    const press = async (opener, on) => {
+        await evaluate(`(${pressOpener})(document, ${JSON.stringify(opener)}, ${on})`);
+        await settle();
+        return evaluate(`(${isOpened})(document, ${opener.id})`);
+    };
     const open = async (openers, depth) => {
-        for (const { id, name } of openers) {
-            await press(id);
-            await settle();
+        for (const opener of openers) {
+            const { name } = opener;
+            if (!(await press(opener, true))) {
+                await onOpen("", [`"${name}" opens nothing`]);
+                continue;
+            }
             await onOpen(name, await measure());
             if (depth < 3) await open(await evaluate(`(${markOpeners})(document, ${all})`), depth + 1);
-            const still = `document.querySelector('[data-opens="${id}"][aria-expanded=true]')`;
-            if (await evaluate(`Boolean(${still})`)) {
-                await press(id);
-                await settle();
-            }
+            await press(opener, false);
         }
     };
     await touch(screens[0]);

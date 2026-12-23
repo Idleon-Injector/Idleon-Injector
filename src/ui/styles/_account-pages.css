@@ -818,6 +818,23 @@
     gap: 2px;
 }
 
+/* Beside the sidebar in a small window the buttons keep their width, and what doesn't fit moves to the next line. */
+@media (max-width: 1023px) {
+    .account-tab-header {
+        flex-wrap: wrap;
+    }
+    .account-tab-header__main {
+        flex-basis: 14rem;
+    }
+    .account-tab-header > .account-header__actions {
+        flex: none;
+        max-width: 100%;
+    }
+    /* The Automation link goes under a long title, clear of it. */
+    .account-tab-header__line {
+        row-gap: 8px;
+    }
+}
 /* On a phone the title and the page's buttons share one line, and the description folds to its first line, which More
    opens (AccountTabHeader). */
 @media (max-width: 760px) {
@@ -847,10 +864,6 @@
     .account-tab-header__main > .account-tab-header__title {
         flex: 1 1 7rem;
         min-width: min-content;
-    }
-    /* The Automation link goes under a long title, clear of it. */
-    .account-tab-header__line {
-        row-gap: 8px;
     }
     .account-tab-header > .account-header__actions {
         order: 1;

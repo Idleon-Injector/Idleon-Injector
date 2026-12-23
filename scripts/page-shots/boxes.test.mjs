@@ -1,7 +1,7 @@
 // What boxes.mjs calls a break, on made-up boxes; the page shots measure the real ones in a browser.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boxBreaks } from "./boxes.mjs";
+import { boxBreaks, moved, pageBoxBreaks } from "./boxes.mjs";
 
 let ids = 0;
 const box = (kind, name, left, right, more = {}) => {
@@ -48,11 +48,68 @@ test("an empty field, a cut number and words past their box are breaks", () => {
     assert.deepEqual(boxBreaks([box("field", "Amount", 0, 60, { cut: true })]), [
         '"Prehistrium Ore": the field "Amount" is cut',
     ]);
+    assert.deepEqual(boxBreaks([box("field", "Salt", 0, 60, { small: true })]), [
+        '"Prehistrium Ore": the field "Salt" is written too small to read (under 11px)',
+    ]);
     const words = (more) => box("text", "Death Bringer", 0, 90, { full: { left: 0, right: 120 }, ...more });
     assert.deepEqual(boxBreaks([words()]), ['"Prehistrium Ore": the words "Death Bringer" are cut']);
     assert.deepEqual(boxBreaks([words({ dots: true })]), [], "it ends in …");
     assert.deepEqual(boxBreaks([words({ slides: true })]), [], "tabs that scroll sideways");
     assert.deepEqual(boxBreaks([box("text", "Death Bringer", 0, 120, { ground: { left: 0, right: 100 } })]), [
         '"Prehistrium Ore": the words "Death Bringer" run out of their box',
+    ]);
+});
+
+test("nothing may move for the mouse: a row that grows is named, a rounded pixel and what only then comes up aren't", () => {
+    const at = (what, left, right, top, bottom) => ({ what, left, right, top, bottom });
+    const rest = [at("the row", 0, 700, 0, 89), at("its field", 0, 0, 0, 0), at("the row under it", 0, 700, 89, 140)];
+    const grown = [rest[0], rest[1], at("the row under it", 0, 700, 125, 176)];
+    assert.equal(moved(rest, grown), "the row under it");
+    const fine = [at("the row", 0, 700, 1, 90), at("its field", 600, 700, 10, 46), rest[2]];
+    assert.equal(moved(rest, fine), "");
+});
+
+test("a button that opens nothing is a break; one that opens is measured, then closed again", async () => {
+    const pressed = [];
+    const works = new Set([1]);
+    const open = new Set();
+    let marked = false;
+    const evaluate = async (code) => {
+        const has = (name) => code.startsWith(`(function ${name}`);
+        if (has("markOpeners")) {
+            if (marked) return [];
+            marked = true;
+            return [
+                { id: 0, name: "Broken" },
+                { id: 1, name: "Slot 1" },
+            ];
+        }
+        if (has("pressOpener")) {
+            const [, id, on] = code.match(/"id":(\d+).*, (true|false)\)$/);
+            pressed.push([Number(id), on === "true"]);
+            if (works.has(Number(id))) open[on === "true" ? "add" : "delete"](Number(id));
+            return undefined;
+        }
+        if (code.startsWith("((doc, id)")) return open.has(Number(code.match(/, (\d+)\)$/)[1]));
+        return [];
+    };
+    const heard = [];
+    await pageBoxBreaks({
+        evaluate,
+        settle: async () => {},
+        touch: async () => {},
+        point: async () => {},
+        screens: [true],
+        onOpen: (name, breaks) => heard.push([name, breaks]),
+    });
+    assert.deepEqual(heard, [
+        ["", []],
+        ["", ['"Broken" opens nothing']],
+        ["Slot 1", []],
+    ]);
+    assert.deepEqual(pressed, [
+        [0, true],
+        [1, true],
+        [1, false],
     ]);
 });

@@ -11,7 +11,8 @@
  *   npm run page-shots -- --widths 400,740,1024,1440   other window widths (default 1440,400)
  *   npm run page-shots -- --config-copies <dir>   History's config history from this folder (none by default)
  *   npm run page-shots -- --measure          only the layout rules on every page: no pictures, no comparing;
- *                                            --part=1/4 takes every fourth page, so four can run side by side
+ *                                            --pictures w1.anvil,w5.gaming takes those pages' pictures all the same
+ *   npm run page-shots -- --part 1/4         every fourth page, so four can run side by side
  *
  * Screenshots go to .scratch/page-shots/current (with report.json and, for changed shots, a diff image);
  * the baseline is .scratch/page-shots/baseline. Both stay outside git. Needs Chrome, Edge or Chromium
@@ -78,6 +79,7 @@ const { values: args } = parseArgs({
         widths: { type: "string" },
         "config-copies": { type: "string" },
         measure: { type: "boolean", default: false },
+        pictures: { type: "string", default: "" },
         part: { type: "string", default: "1/1" },
     },
 });
@@ -278,6 +280,7 @@ async function main() {
     if (args.measure && args["update-baseline"])
         throw new Error("--update-baseline needs pictures, without --measure.");
     const threshold = Number(args.threshold);
+    const pictured = args.pictures.split(",").map((id) => id.trim());
     const picked = args.pages ? new Set(args.pages.split(",").map((id) => id.trim())) : null;
     if (!(threshold >= 0 && threshold < 1)) throw new Error("--threshold is a share of pixels, like 0.001.");
     const api = await startFakeApi({ configCopiesDir: args["config-copies"] });
@@ -356,6 +359,8 @@ async function main() {
         // Only its own: the width folders, the diffs and the report. Anything else kept in the folder stays.
         for (const own of [...widths.map(({ width }) => String(width)), "diff", "report.json"])
             await rm(join(args.out, own), { recursive: true, force: true });
+        const [part, parts] = args.part.split("/").map(Number);
+        let turn = 0;
         for (const { width, height } of widths) {
             const metrics = (h) =>
                 Emulation.setDeviceMetricsOverride({ width, height: h, deviceScaleFactor: 1, mobile: false });
@@ -381,6 +386,8 @@ async function main() {
                     ),
                 })))`
             );
+            // Nothing measured is no pass.
+            if (!worlds.length) throw new Error("The menu listed no pages.");
             if (picked) {
                 const known = new Set(worlds.flatMap((w) => w.pages.map((p) => p.id)));
                 const unknown = [...picked].filter((id) => !known.has(id));
@@ -393,12 +400,14 @@ async function main() {
                 .filter((area) => !args.only || area.name.includes(args.only))
                 .map((area) => (picked ? { ...area, pages: (area.pages ?? []).filter((p) => picked.has(p.id)) } : area))
                 .filter((area) => !picked || area.pages.length);
+            if (!areas.length) throw new Error(`--only: no area's name contains ${args.only}.`);
             if (picked) {
                 const kept = new Set(areas.flatMap((area) => (area.pages ?? []).map((p) => p.id)));
                 const dropped = [...picked].filter((id) => !kept.has(id));
                 if (dropped.length) throw new Error(`--only=${args.only} leaves out --pages ${dropped.join(", ")}.`);
             }
 
+            let picture = false;
             const shoot = async (path) => {
                 let name = `${width}/${path.join("/")}`;
                 for (let n = 2; shots.some((s) => s.name === name); n++) name = `${width}/${path.join("/")}-${n}`;
@@ -410,38 +419,36 @@ async function main() {
                 await touch(true);
                 const shown = await measure();
                 await touch(false);
-                // A row of each list with the mouse on it: nothing in it moves.
-                const pointed = [];
-                for (const [i, list] of (width > 600 ? quiet : []).entries()) {
-                    const row = list.rows.find((r) => (r.field || r.toggle || r.cells.length) && r.at.bottom < height);
-                    if (!row) continue;
-                    await point(row.at.left + 4, (row.at.top + row.at.bottom) / 2);
-                    pointed.push({ list: i, now: (await measure())[i] });
-                    await point(0, 0);
-                }
-                const layout = layoutBreaks(quiet, shown, pointed);
+                const layout = layoutBreaks(quiet, shown);
                 await metrics(Math.min(MAX_HEIGHT, Math.max(height, await evaluate("__shots.height()"))));
                 await settle();
-                if (!args.measure) {
+                if (picture) {
                     const { data } = await Page.captureScreenshot({ format: "png" });
                     const file = join(args.out, `${name}.png`);
                     await mkdir(dirname(file), { recursive: true });
                     await writeFile(file, data, "base64");
                 }
                 // The boxes come after the picture: they need the longest numbers typed and the openers pressed.
-                const shot = { name, errors: [...errors], overflow, layout, diff: null };
-                shot.misses = Object.fromEntries(api.game.misses);
                 await pageBoxBreaks({
                     evaluate,
                     settle: () => settle(40),
                     touch,
+                    point,
                     // A phone is touched; a wide window is pointed at, or a tablet's.
                     screens: width > 600 ? [false, true] : [true],
                     onOpen: (opened, breaks) =>
                         layout.push(...breaks.map((b) => (opened ? `what "${opened}" opens: ${b}` : b))),
                 });
                 await metrics(height);
-                shots.push(shot);
+                // Last: a part that throws once it is opened or typed in counts like a page that throws as it loads.
+                shots.push({
+                    name,
+                    errors,
+                    overflow,
+                    layout,
+                    diff: null,
+                    misses: Object.fromEntries(api.game.misses),
+                });
                 errors = [];
                 api.game.misses.clear();
                 process.stdout.write(".");
@@ -456,11 +463,10 @@ async function main() {
                     await crawl([...path, slug(label)], [...opened, nav.key]);
                 }
             };
-            const [part, parts] = args.part.split("/").map(Number);
-            let turn = 0;
             for (const area of areas) {
                 for (const page of area.pages?.length ? area.pages : [null]) {
                     if (turn++ % parts !== part - 1) continue;
+                    picture = !args.measure || pictured.includes(page?.id);
                     const open = page ? { ...area.open, page: page.id } : area.open;
                     await evaluate(
                         `import("/state/store.js").then((m) => m.default.openMenu(${JSON.stringify(open)}))`

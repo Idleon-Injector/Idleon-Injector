@@ -349,6 +349,27 @@ test("a very big number of Bucks shows short and saves what was typed", async ()
     await until(() => Sushi[4][3] === 3e90, "the number to save");
 });
 
+test("a shaker is whole to a million, where + adds one, then short, where + moves the last digit shown", async () => {
+    Sushi[4][5] = 7500;
+    Sushi[4][6] = 2147483647;
+    const root = await open();
+    const shown = (row) => fields(row)[0].value || attrOf(fields(row)[0], "value");
+    const salt = resource(root, "Salt");
+    assert.equal(shown(salt), "7500");
+    click(elements(salt).find((node) => attrOf(node, "aria-label") === "Raise"));
+    enter(salt, fields(salt)[0]);
+    await until(() => Sushi[4][5] === 7501, "one more Salt");
+    const pepper = resource(root, "Pepper");
+    assert.equal(shown(pepper), "2.15B");
+    click(elements(pepper).find((node) => attrOf(node, "aria-label") === "Raise"));
+    enter(pepper, fields(pepper)[0]);
+    await until(() => Sushi[4][6] === 2.16e9, "the last digit shown to go up");
+    await settled(pepper);
+    type(fields(pepper)[0], "3m");
+    enter(pepper, fields(pepper)[0]);
+    await until(() => Sushi[4][6] === 3e6, "3m to save");
+});
+
 test("each of the five numbers saves to its own place", async () => {
     const root = await open();
     for (const [name, index, value] of [
