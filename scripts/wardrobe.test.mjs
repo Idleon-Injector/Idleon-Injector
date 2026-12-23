@@ -354,6 +354,118 @@ test("compare reads the stats as worn and with the loadout on, and leaves the ga
     assert.deepEqual(snapshot(), before, "every value is put back");
 });
 
+test("gain is the one stat a goal is for, the same as compare's, and reads no other", () => {
+    reset();
+    const before = snapshot();
+    const asked = [];
+    game.returns._customBlock_TotalStats = (key) =>
+        key === "Drop_Rarity" && (gga.EquipmentOrder[0][1] === "EquipmentSword5" ? 100 : 250);
+    game.returns._customBlock_ExpMulti = () => asked.push("Class EXP") && 1;
+    try {
+        const gain = read("gain", { loadout: "rare-drops", character: "Lumi" });
+        assert.deepEqual([gain.character, gain.label, gain.before, gain.after], ["Lumi", "Drop rate", 100, 250]);
+        assert.deepEqual(asked, [], "one stat only: the game waits for nothing else");
+        const compared = read("compare", { loadout: "rare-drops", character: "Lumi" });
+        const rate = compared.stats.find(({ label }) => label === "Drop rate");
+        assert.deepEqual([compared.changes, rate.before, rate.after], [gain.changes, gain.before, gain.after]);
+        // Its gear left out: the weapon in hand stays, and so does the rate.
+        assert.equal(read("gain", { loadout: "rare-drops", parts: { gear: false } }).after, 100);
+    } finally {
+        delete game.returns._customBlock_TotalStats;
+        delete game.returns._customBlock_ExpMulti;
+    }
+    assert.deepEqual(snapshot(), before, "every value is put back");
+});
+
+test("gain and compare read nothing for another character than the one the page shows", () => {
+    reset();
+    for (const name of ["gain", "compare"])
+        assert.throws(
+            () => read(name, { loadout: "rare-drops", character: "Lumi_Alt" }),
+            /^Error: Character changed\. Refresh\.$/
+        );
+    assert.throws(() => read("gain", { loadout: "gone" }), /Unknown wardrobe loadout/);
+});
+
+test("a saved loadout is for no one stat: gain says only how much it changes", () => {
+    reset();
+    const gain = read("gain", { loadout: savedLoadout() });
+    assert.deepEqual(Object.keys(gain), ["character", "changes"]);
+    assert.ok(gain.changes > 0);
+    save(read("preview", { loadout: savedLoadout() }).writes);
+    assert.equal(read("gain", { loadout: savedLoadout() }).changes, 0, "worn now");
+    reset();
+});
+
+test("every predefined loadout names the stat it is for, one its classes have, in plain words", async () => {
+    const { readComparedStats } = await importRepo("src/cheats/helpers/wardrobe/compare.js");
+    const names = (characterClass) => {
+        reset();
+        gga.CharacterClass = characterClass;
+        return readComparedStats().stats.map(({ label }) => label);
+    };
+    const first = { Beginner: 1, Warrior: 7, Archer: 19, Mage: 31 };
+    for (const { id, name, description, main, classes, classIds } of wardrobePresets) {
+        for (const characterClass of classIds ?? classes.map((one) => first[one]))
+            assert.ok(names(characterClass).includes(main), `${id}: ${main} for class ${characterClass}`);
+        assert.doesNotMatch(name + description, /[()]|Predefined|v1\d\d/, id);
+        assert.match(description, /^([A-Z].*\.)?$/, id);
+    }
+    reset();
+});
+
+// The game keeps the count of the armor sets worn (DNSM.SetBonusTOTz) and, with their unlock bought, unlocks a set it
+// counts for good (OptionsListAccount[379]), as _customBlock_GetSetBonus does in v146.
+test("looking at a loadout never unlocks its armor set, and its reading counts the sets with it on", () => {
+    reset();
+    const options = gga.OptionsListAccount;
+    const was = options[379];
+    options[379] = "0,COPPER_SET";
+    const worn = { h: { MAGE_SET: 0 } };
+    game.returns._customBlock_TotalStats = (key) => {
+        if (key !== "Drop_Rarity") return 0;
+        if (!Object.hasOwn(gga.DNSM.h, "SetBonusTOTz")) {
+            const on = gga.EquipmentOrder[0][1] !== "EquipmentSword5";
+            gga.DNSM.h.SetBonusTOTz = { h: { MAGE_SET: on ? 50 : 0 } };
+            if (on) options[379] += ",MAGE_SET";
+        }
+        return 100 + gga.DNSM.h.SetBonusTOTz.h.MAGE_SET;
+    };
+    try {
+        for (const cached of [worn, undefined]) {
+            if (cached) gga.DNSM.h.SetBonusTOTz = cached;
+            else delete gga.DNSM.h.SetBonusTOTz;
+            for (const name of ["gain", "compare", "preview"]) {
+                const result = read(name, { loadout: "rare-drops" });
+                if (name === "gain") assert.deepEqual([result.before, result.after], [100, 150]);
+                assert.equal(options[379], "0,COPPER_SET", name);
+                if (cached) assert.equal(gga.DNSM.h.SetBonusTOTz, worn, `${name}: the count the game had`);
+                else assert.ok(!gga.DNSM.h.SetBonusTOTz?.h.MAGE_SET, `${name}: no count of what isn't worn`);
+            }
+        }
+    } finally {
+        delete game.returns._customBlock_TotalStats;
+        options[379] = was;
+    }
+    reset();
+});
+
+test("a reading that fails halfway puts every value back", () => {
+    reset();
+    const before = snapshot();
+    let calls = 0;
+    game.returns._customBlock_MaxCapacity = () => {
+        if (++calls === 1) throw new Error("game says no");
+        return 1500;
+    };
+    try {
+        assert.throws(() => read("gain", { loadout: "rare-drops" }), /game says no/);
+    } finally {
+        game.returns._customBlock_MaxCapacity = (key) => fixture.computed._customBlock_MaxCapacity[key];
+    }
+    assert.deepEqual(snapshot(), before);
+});
+
 test("compare reads the loadout's food at the stacks Equip fills, not at the 1 the plan puts on", () => {
     reset();
     const before = snapshot();

@@ -19,17 +19,24 @@ import {
     WARDROBE_PARTS,
 } from "./planner.js";
 import { wardrobeClass, wardrobeGroup, wardrobePresets, primaryStats } from "./presets.js";
-import { compareReadings, readComparedStats, wardrobeActivity } from "./compare.js";
+import { comparedUnit, compareReadings, readComparedStat, readComparedStats, wardrobeActivity } from "./compare.js";
 
 const foodCapacity = () => Math.floor(events(12)._customBlock_MaxCapacity("cFood"));
 
 /**
  * `read()` as it would come out once `writes` land: the plan is put on and the stats worked out, as Equip does, then
- * every value goes back and the stats are worked out again. No game frame runs meanwhile.
+ * every value goes back and the stats are worked out again. It is one synchronous call: no game frame, save, map change
+ * or other cheat runs meanwhile.
+ *
+ * The game counts the armor sets worn once and keeps the count, and where the player bought their unlock, counting a set
+ * unlocks it for good (OptionsListAccount[379]). The reading counts them anew, for the gear that is on, and puts the
+ * count and the unlocked sets back too, so looking at a loadout never unlocks its set.
  */
 function withWrites(writes, read) {
     if (!writes.length) return read();
     const taken = [];
+    const { SetBonusTOTz: sets } = gga.DNSM.h;
+    const unlocked = gga.OptionsListAccount[379];
     try {
         for (const { path, value } of writes) {
             const keys = parsePath(path);
@@ -39,10 +46,13 @@ function withWrites(writes, read) {
             // As the page sends it: a copy the game can't share with the plan.
             parent[key] = JSON.parse(JSON.stringify(value));
         }
-        recalculateWardrobe();
+        recalculateEquipped();
         return read();
     } finally {
         for (const [parent, key, old] of taken.reverse()) parent[key] = old;
+        if (sets) gga.DNSM.h.SetBonusTOTz = sets;
+        else delete gga.DNSM.h.SetBonusTOTz;
+        gga.OptionsListAccount[379] = unlocked;
         recalculateWardrobe();
     }
 }
@@ -107,6 +117,8 @@ export function wardrobeStatus({ goldenFood = {} } = {}) {
                 id: p.id,
                 name: p.name,
                 description: p.description,
+                // The stat it is for, as Before and after names it: what wardrobeGain reads.
+                main: p.main,
                 group: wardrobeGroup(p),
                 // The parts a loadout changes at most (a masterclass set: its gear); all when absent.
                 ...(p.parts ? { parts: p.parts } : {}),
@@ -161,27 +173,43 @@ export function wardrobePreview({ loadout, goldenFood = {}, parts } = {}) {
     };
 }
 
-/**
- * What `loadout` (with only the `parts` switched on) does to the stats of the character in play, against what it wears:
- * read as worn, then with the plan and the food stacks Equip fills put on for the reading only.
- */
-export function wardrobeCompare({ loadout, goldenFood = {}, parts } = {}) {
-    const character = characterInPlay();
+/** `read()` as worn, then with `loadout` and the food stacks Equip fills put on for the reading only. */
+function readBothWays({ loadout, goldenFood = {}, parts, character: asked }, read) {
+    const character = characterInPlay(asked);
     const plan = createPlan(loadout, parts);
     // The game's stat caches may be older than what is worn: worked out again first, as the reading with the plan is.
     recalculateWardrobe();
-    const before = readComparedStats();
+    const before = read();
     // The golden stack of what is worn now: the plan puts new food on at 1.
     const { golden } = foodStackLimits(gga, itemDefs, 0, recorded(goldenFood, character));
     const after = withWrites(plan.writes, () =>
         plan.parts.food && plan.changes
-            ? withWrites(
-                  foodStackWrites(gga, itemDefs, foodStackLimits(gga, itemDefs, foodCapacity(), golden)),
-                  readComparedStats
-              )
-            : readComparedStats()
+            ? withWrites(foodStackWrites(gga, itemDefs, foodStackLimits(gga, itemDefs, foodCapacity(), golden)), read)
+            : read()
     );
-    return { character, changes: plan.changes, ...compareReadings(before, after, wardrobeActivity()) };
+    return { character, changes: plan.changes, before, after };
+}
+
+/**
+ * What `loadout` (with only the `parts` switched on) does to the stats of the character in play, against what it wears.
+ * `character`: the one the page shows; another one in play is an error.
+ */
+export function wardrobeCompare(args = {}) {
+    const { before, after, ...plan } = readBothWays(args, readComparedStats);
+    return { ...plan, ...compareReadings(before, after, wardrobeActivity()) };
+}
+
+/**
+ * The same for the one stat a predefined loadout is for (its `main`), and nothing else, so it is short: the page asks for
+ * its goals one at a time, and the game runs on between two of them. A saved loadout is for no one stat: only how much it
+ * changes.
+ */
+export function wardrobeGain(args = {}) {
+    const main = wardrobePresets.find(({ id }) => id === args.loadout)?.main;
+    if (!main)
+        return { character: characterInPlay(args.character), changes: createPlan(args.loadout, args.parts).changes };
+    const unit = comparedUnit(main);
+    return { ...readBothWays(args, () => readComparedStat(main)), label: main, ...(unit ? { unit } : {}) };
 }
 
 /**
@@ -202,6 +230,12 @@ export function recalculateWardrobe() {
     gga.DNSM.h.TotStatMAP.h = {};
     if (gga.DNSM.h.TotStatSkMAP) gga.DNSM.h.TotStatSkMAP.h = {};
     events(12)._customBlock_TotalStats("calcEtcBonuses");
+}
+
+/** The same once other gear is on for good: the armor sets worn are counted anew as well, as the game does on hover. */
+export function recalculateEquipped() {
+    delete gga.DNSM.h.SetBonusTOTz;
+    recalculateWardrobe();
 }
 
 /** The page's Perfect Equipped: its gear writes, then (after the stat update) its food writes. */

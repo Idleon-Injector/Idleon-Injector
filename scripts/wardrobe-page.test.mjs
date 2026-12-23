@@ -236,7 +236,7 @@ test("the page shows who is in play, the loadouts for a mage, and what the first
     const groups = byClass(byClass(page, "account-page-toolbar")[0], "pick-in-place__group").map(text);
     assert.deepEqual(groups, ["Skilling", "Combat & farming"]);
     assert.equal(optionLabel(options(page)[0]), "Chopping Sampling");
-    assert.match(text(byClass(page, "character-picker__line")[0]), /Rare Drops \(DK \/ RG Primarily\)/);
+    assert.match(text(byClass(page, "character-picker__line")[0]), /Rare Drops/);
     assert.deepEqual(titles(page).slice(0, 4), ["What Equip changes", "Equipment & specials", "Tools", "Food"]);
     assert.ok(titles(page).includes("Not available"));
     assert.match(text(page), /Prehistoric Battlehair requires Character level 650/);
@@ -256,7 +256,7 @@ test("Equip asks in the tray first, then saves the loadout as one action and wor
     const ran = commands.length;
     await click(apply);
     assert.equal(apply.attributes["data-again"], "Click again");
-    assert.match(apply.attributes["aria-label"], /^Equip Rare Drops .* on Lumi_Main\? Gear, tools, .* are replaced\.$/);
+    assert.match(apply.attributes["aria-label"], /^Equip Rare Drops on Lumi_Main\? Gear, tools, .* are replaced\.$/);
     assert.deepEqual(after(since, "write"), [], "the first click changes nothing");
     await click(apply);
     await until(() => /Equipped .* on Lumi_Main/.test(text(page)), "the result to be said");
@@ -639,9 +639,7 @@ test("a player who switches characters as Apply writes the food stacks is told t
     const apply = button(page, "Apply");
     await click(apply);
     await click(apply);
-    const said =
-        "Rare Drops (DK / RG Primarily) landed on Lumi_Main, but its food stacks weren't set: " +
-        "Character changed. Refresh.";
+    const said = "Rare Drops landed on Lumi_Main, but its food stacks weren't set: " + "Character changed. Refresh.";
     await until(() => text(page).includes(said), "the refusal");
     assert.equal(gga.EquipmentOrder[0][1], "EquipmentWands9", "the gear landed on Lumi_Main");
     assert.equal(gga.EquipmentQuantity[2][0], 30000, "no food stack set");
@@ -1172,7 +1170,7 @@ test("a part switched off is saved to the config file, shown as kept, and left o
     await click(apply);
     assert.equal(
         apply.attributes["aria-label"],
-        "Equip Rare Drops (DK / RG Primarily) on Lumi_Main? Gear, tools, food, prayers, chips and obols are replaced."
+        "Equip Rare Drops on Lumi_Main? Gear, tools, food, prayers, chips and obols are replaced."
     );
     byClass(page, "tabbed-list__no")[0]?.listeners.click({});
     cards().listeners.change({ target: { checked: true } });

@@ -16,7 +16,7 @@ import { deepCopy } from "../utils/deepCopy.js";
 import { rollAllObols } from "../helpers/obolRolling.js";
 import { recalculateStats } from "../helpers/attire/outfits.js";
 import { perfectEquipped } from "../helpers/wardrobe/perfect.js";
-import { recalculateWardrobe } from "../helpers/wardrobe/index.js";
+import { recalculateEquipped } from "../helpers/wardrobe/index.js";
 
 // Wide (account-wide) cheats
 defineCheat({
@@ -134,7 +134,7 @@ defineCheat({
             message:
                 "work out the stats, chips and talents of the character in play again after its gear changed (the Wardrobe page runs this)",
             fn: () => {
-                recalculateWardrobe();
+                recalculateEquipped();
                 return "Worked out the stats of the character in play again";
             },
         },

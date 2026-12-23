@@ -3,8 +3,9 @@ export const primaryStats = { Beginner: "LUK", Warrior: "STR", Archer: "AGI", Ma
 export const wardrobePresets = [
     {
         id: "rare-drops",
-        name: "Rare Drops (DK / RG Primarily)",
-        description: "Predefined Rare Drops (DK / RG Primarily) loadout.",
+        name: "Rare Drops",
+        description: "Made for Divine Knights and Royal Guardians.",
+        main: "Drop rate",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching7",
@@ -56,7 +57,8 @@ export const wardrobePresets = [
     {
         id: "choppingmage",
         name: "Chopping Sampling",
-        description: "Predefined Chopping Sampling loadout.",
+        description: "Big samples for the 3D Printer.",
+        main: "Chopping efficiency",
         classes: ["Mage"],
         weapons: {
             Mage: "EquipmentWands14",
@@ -105,7 +107,8 @@ export const wardrobePresets = [
     {
         id: "lab",
         name: "Laboratory",
-        description: "Predefined Laboratory loadout.",
+        description: "For a character who stays in the Laboratory.",
+        main: "Laboratory EXP",
         classes: ["Mage"],
         classIds: [31, 33, 36, 40],
         weapons: {
@@ -147,7 +150,8 @@ export const wardrobePresets = [
     {
         id: "miningwarrior",
         name: "Mining Sampling",
-        description: "Predefined Mining Sampling loadout.",
+        description: "Big samples for the 3D Printer.",
+        main: "Mining efficiency",
         classes: ["Warrior"],
         weapons: {
             Warrior: "EquipmentSword10",
@@ -188,7 +192,8 @@ export const wardrobePresets = [
     {
         id: "fishingwarrior",
         name: "Fishing Sampling",
-        description: "Predefined Fishing Sampling loadout.",
+        description: "Big samples for the 3D Printer.",
+        main: "Fishing efficiency",
         classes: ["Warrior"],
         classIds: [7, 8, 10, 14],
         weapons: {
@@ -230,7 +235,8 @@ export const wardrobePresets = [
     {
         id: "candyclickingmonstermatsdb",
         name: "Candy Clicking Monster Mats",
-        description: "Predefined Candy Clicking Monster Mats loadout.",
+        description: "For using candy on monsters you want materials from.",
+        main: "Multikill",
         classes: ["Warrior"],
         classIds: [7, 8, 10, 14],
         weapons: {
@@ -280,7 +286,8 @@ export const wardrobePresets = [
     {
         id: "ladle",
         name: "Cooking Ladles",
-        description: "Predefined Cooking Ladles loadout.",
+        description: "For a character who cooks.",
+        main: "Cooking efficiency",
         classes: ["Warrior"],
         classIds: [7, 8, 10, 14],
         weapons: {
@@ -321,8 +328,9 @@ export const wardrobePresets = [
     },
     {
         id: "crystaldkrg",
-        name: "Crystal Farming",
-        description: "Predefined Crystal Farming loadout.",
+        name: "Crystal Drops",
+        description: "More crystal mobs, and more drops from them.",
+        main: "Crystal mob chance",
         classes: ["Warrior"],
         classIds: [7, 9, 12, 16],
         weapons: {
@@ -372,7 +380,8 @@ export const wardrobePresets = [
     {
         id: "moneydkrg",
         name: "Money Farming",
-        description: "Predefined Money Farming loadout.",
+        description: "More coins from every monster.",
+        main: "Coins from monsters",
         classes: ["Warrior"],
         classIds: [7, 9, 12, 16],
         weapons: {
@@ -414,7 +423,8 @@ export const wardrobePresets = [
     {
         id: "dkrgfrogs",
         name: "Active GMush Farming",
-        description: "Predefined Active GMush Farming loadout.",
+        description: "For Gloomie Mushrooms while you play, with more drops.",
+        main: "Drop rate",
         classes: ["Warrior"],
         classIds: [7, 9, 12, 16],
         weapons: {
@@ -464,7 +474,8 @@ export const wardrobePresets = [
     {
         id: "catchingranger",
         name: "Catching Sampling",
-        description: "Predefined Catching Sampling loadout.",
+        description: "Big samples for the 3D Printer.",
+        main: "Catching efficiency",
         classes: ["Archer"],
         classIds: [19, 20, 22],
         weapons: {
@@ -506,7 +517,8 @@ export const wardrobePresets = [
     {
         id: "trappingefficiencybm",
         name: "Trapping Sampling",
-        description: "Predefined Trapping Sampling loadout.",
+        description: "Big samples for the 3D Printer.",
+        main: "Trapping efficiency",
         classes: ["Archer"],
         classIds: [19, 21, 25, 29],
         weapons: {
@@ -548,8 +560,9 @@ export const wardrobePresets = [
     {
         id: "trappingxpvman",
         keychainPrimaryStat: "AGI",
-        name: "Trapping EXP",
-        description: "Predefined Trapping EXP loadout.",
+        name: "Voidwalker Trapping",
+        description: "Trapping EXP, made for Voidwalkers.",
+        main: "Trapping EXP",
         classes: ["Beginner"],
         classIds: [1, 2, 3, 4],
         weapons: {
@@ -591,7 +604,8 @@ export const wardrobePresets = [
     {
         id: "vmanportal",
         name: "Portal Running",
-        description: "Predefined Portal Running loadout.",
+        description: "For opening portals fast.",
+        main: "Multikill",
         classes: ["Beginner"],
         classIds: [1, 2, 3, 4],
         weapons: {
@@ -633,7 +647,8 @@ export const wardrobePresets = [
     {
         id: "vmangmush",
         name: "Active GMush Farming",
-        description: "Predefined Active GMush Farming loadout.",
+        description: "For Gloomie Mushrooms while you play.",
+        main: "Multikill",
         classes: ["Beginner"],
         classIds: [1, 2, 3, 4],
         weapons: {
@@ -675,7 +690,8 @@ export const wardrobePresets = [
     {
         id: "afkfightgmushdb",
         name: "AFK GMush",
-        description: "Primarily Death Bringer; usable by any class.",
+        description: "For Gloomie Mushrooms while you are away. Best on a Death Bringer.",
+        main: "Multikill",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching7",
@@ -719,7 +735,8 @@ export const wardrobePresets = [
     {
         id: "activeexp",
         name: "Active Class EXP",
-        description: "Predefined Active Class EXP loadout.",
+        description: "For leveling while you play.",
+        main: "Class EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching7",
@@ -763,7 +780,8 @@ export const wardrobePresets = [
     {
         id: "afkexp",
         name: "AFK Class EXP",
-        description: "Predefined AFK Class EXP loadout.",
+        description: "For leveling while you are away.",
+        main: "Class EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching7",
@@ -807,7 +825,8 @@ export const wardrobePresets = [
     {
         id: "bossdps",
         name: "Boss DPS",
-        description: "Predefined Boss DPS loadout.",
+        description: "For boss fights.",
+        main: "Damage",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching7",
@@ -856,7 +875,8 @@ export const wardrobePresets = [
     {
         id: "skill-mining-eff",
         name: "Mining Efficiency",
-        description: "Mining efficiency for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Mining efficiency",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -895,7 +915,8 @@ export const wardrobePresets = [
     {
         id: "skill-mining-exp",
         name: "Mining EXP",
-        description: "Mining EXP for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Mining EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -934,7 +955,8 @@ export const wardrobePresets = [
     {
         id: "skill-chopping-eff",
         name: "Chopping Efficiency",
-        description: "Chopping efficiency for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Chopping efficiency",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -973,7 +995,8 @@ export const wardrobePresets = [
     {
         id: "skill-chopping-exp",
         name: "Chopping EXP",
-        description: "Chopping EXP for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Chopping EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1012,7 +1035,8 @@ export const wardrobePresets = [
     {
         id: "skill-fishing-eff",
         name: "Fishing Efficiency",
-        description: "Fishing efficiency for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Fishing efficiency",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1051,7 +1075,8 @@ export const wardrobePresets = [
     {
         id: "skill-fishing-exp",
         name: "Fishing EXP",
-        description: "Fishing EXP for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Fishing EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1090,7 +1115,8 @@ export const wardrobePresets = [
     {
         id: "skill-catching-eff",
         name: "Catching Efficiency",
-        description: "Catching efficiency for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Catching efficiency",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1129,7 +1155,8 @@ export const wardrobePresets = [
     {
         id: "skill-catching-exp",
         name: "Catching EXP",
-        description: "Catching EXP for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Catching EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1168,7 +1195,8 @@ export const wardrobePresets = [
     {
         id: "skill-trapping-eff",
         name: "Trapping Efficiency",
-        description: "Trapping efficiency for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Trapping efficiency",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1207,7 +1235,8 @@ export const wardrobePresets = [
     {
         id: "skill-trapping-exp",
         name: "Trapping EXP",
-        description: "Trapping EXP for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Trapping EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1246,7 +1275,8 @@ export const wardrobePresets = [
     {
         id: "skill-lab-eff",
         name: "Laboratory Efficiency",
-        description: "Laboratory efficiency for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Laboratory efficiency",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1285,7 +1315,8 @@ export const wardrobePresets = [
     {
         id: "skill-lab-exp",
         name: "Laboratory EXP",
-        description: "Laboratory EXP for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Laboratory EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1324,7 +1355,8 @@ export const wardrobePresets = [
     {
         id: "skill-spelunk-eff",
         name: "Spelunking Efficiency",
-        description: "Spelunking efficiency for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Spelunking efficiency",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1363,7 +1395,8 @@ export const wardrobePresets = [
     {
         id: "skill-spelunk-exp",
         name: "Spelunking EXP",
-        description: "Spelunking EXP for every class: each slot holds what raised it most in game v146.",
+        description: "",
+        main: "Spelunking EXP",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1402,8 +1435,8 @@ export const wardrobePresets = [
     {
         id: "combat-damage",
         name: "Max Damage",
-        description:
-            "Damage for every class: Boss DPS with each slot raised where the game's own damage went up (game v146).",
+        description: "The highest damage the game shows.",
+        main: "Damage",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1441,9 +1474,9 @@ export const wardrobePresets = [
     },
     {
         id: "combat-crystal",
-        name: "Crystal Farming (all classes)",
-        description:
-            "Max Damage with both crystal mob cards in the slots the Omega chips double, and the Chocolatey chip, for every class.",
+        name: "Crystal Farming",
+        description: "More crystal mobs, with plenty of damage.",
+        main: "Crystal mob chance",
         classes: ["Beginner", "Warrior", "Archer", "Mage"],
         weapons: {
             Beginner: "EquipmentPunching12",
@@ -1485,9 +1518,9 @@ export const wardrobePresets = [
     // masterclass items get the best roll the account can drop (special.js), as on Perfect equipped.
     {
         id: "masterclass-arcane",
-        name: "Arcane Cultist: Damage & Tachyons",
-        description:
-            "Arcanist Staff and two Cultist Rings at the best roll your Arcane upgrades drop; the rest is kept as worn. Nothing else raises Arcane damage or tachyons.",
+        name: "Arcane Cultist",
+        description: "A staff and two rings at the best roll your Arcane upgrades drop. The rest stays on.",
+        main: "Arcane damage",
         classes: ["Mage"],
         classIds: [40],
         parts: ["gear"],
@@ -1523,9 +1556,9 @@ export const wardrobePresets = [
     // Rings of Power: their weapon power and Tempest damage beat a second or third element ring on every element.
     {
         id: "masterclass-windwalker-dust",
-        name: "Wind Walker: Dust",
-        description:
-            "Tempest Bow of Dust and two Rings of Gold at the best roll your Tempest worlds drop; the rest is kept as worn.",
+        name: "Wind Walker Dust",
+        description: "A bow and two rings at the best roll your Tempest worlds drop. The rest stays on.",
+        main: "Dust",
         classes: ["Archer"],
         classIds: [29],
         parts: ["gear"],
@@ -1558,9 +1591,9 @@ export const wardrobePresets = [
     },
     {
         id: "masterclass-windwalker-fire",
-        name: "Wind Walker: Fire Damage",
-        description:
-            "Tempest Bow of Fire and two Rings of Power, for mobs and titans weak to Fire; the rest is kept as worn.",
+        name: "Wind Walker Fire",
+        description: "For mobs and titans weak to Fire: a bow and two rings at their best roll. The rest stays on.",
+        main: "Tempest damage on weak mobs",
         classes: ["Archer"],
         classIds: [29],
         parts: ["gear"],
@@ -1593,9 +1626,9 @@ export const wardrobePresets = [
     },
     {
         id: "masterclass-windwalker-wind",
-        name: "Wind Walker: Wind Damage",
-        description:
-            "Tempest Bow of Wind and two Rings of Power, for mobs and titans weak to Wind; the rest is kept as worn.",
+        name: "Wind Walker Wind",
+        description: "For mobs and titans weak to Wind: a bow and two rings at their best roll. The rest stays on.",
+        main: "Tempest damage on weak mobs",
         classes: ["Archer"],
         classIds: [29],
         parts: ["gear"],
@@ -1628,9 +1661,9 @@ export const wardrobePresets = [
     },
     {
         id: "masterclass-windwalker-grass",
-        name: "Wind Walker: Grass Damage",
-        description:
-            "Tempest Bow of Grass and two Rings of Power, for mobs and titans weak to Grass; the rest is kept as worn.",
+        name: "Wind Walker Grass",
+        description: "For mobs and titans weak to Grass: a bow and two rings at their best roll. The rest stays on.",
+        main: "Tempest damage on weak mobs",
         classes: ["Archer"],
         classIds: [29],
         parts: ["gear"],
@@ -1663,9 +1696,9 @@ export const wardrobePresets = [
     },
     {
         id: "masterclass-windwalker-ice",
-        name: "Wind Walker: Ice Damage",
-        description:
-            "Tempest Bow of Ice and two Rings of Power, for mobs and titans weak to Ice; the rest is kept as worn.",
+        name: "Wind Walker Ice",
+        description: "For mobs and titans weak to Ice: a bow and two rings at their best roll. The rest stays on.",
+        main: "Tempest damage on weak mobs",
         classes: ["Archer"],
         classIds: [29],
         parts: ["gear"],
