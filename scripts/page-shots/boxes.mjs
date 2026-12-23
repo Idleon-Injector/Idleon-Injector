@@ -19,8 +19,9 @@ export function collectBoxes(doc) {
     const ids = new Map();
     const idOf = (el) => ids.get(el) ?? ids.set(el, ids.size).get(el);
     const CONTROL = "button, a[href], select, textarea, input, .number-input-wrapper, .toggle-switch, [role=switch]";
-    // A cheat row's Autostart takes the end of its command's line, which fades out before it (system-cheats.css).
-    const OVER = ".auto-start";
+    // A cheat row's Autostart takes the end of its command's line, which fades out before it (system-cheats.css), and a
+    // picture row's arrows stand on its faded ends (picture-row.css).
+    const OVER = ".auto-start, .picture-row__more";
     const solid = (style) => /^rgb\(|, 1\)$/.test(style.backgroundColor);
     const filled = (style) =>
         !/, 0\)$/.test(style.backgroundColor) ||
@@ -471,6 +472,8 @@ export async function pageBoxBreaks({ evaluate, settle, touch, point, screens, a
             }
             await onOpen(name, await measure());
             if (depth < 3) await open(await evaluate(`(${markOpeners})(document, ${all})`), depth + 1);
+            // The field it opened may have the focus, and closing it would save the long number.
+            await evaluate(`(${fillFields})(document, false)`);
             await press(opener, false);
         }
     };
