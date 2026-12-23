@@ -1081,6 +1081,7 @@ export const LEFT_OUT = {
     "cheatConfig.freezeGuard": { why: "Always on; only off for a test." },
     "cheatConfig.unlock.islands": { why: "Text: which islands.", cheat: "unlock islands" },
     "cheatConfig.fewerDrops": { why: "Always on; only off for a test." },
+    "cheatConfig.fastHpText": { why: "Always on; only off for a test." },
     "cheatConfig.wide.perfectobols.preferredstat": { why: "Text: which stat.", cheat: "wide perfectobols" },
     "cheatConfig.wide.votebonus": { why: "A list: which bonuses.", page: "account.votebonus" },
     "cheatConfig.wide.attire.outfits": { why: "Text: which outfits.", page: "account.attire-rack" },

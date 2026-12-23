@@ -16,6 +16,10 @@ module.exports = {
             default: true,
             description: "Keeps the game going when one of its timers fails, instead of freezing for good",
         },
+        fastHpText: {
+            default: true,
+            description: "Shows your HP and MP without working out the maximums twice a frame",
+        },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
         fpsLimit: {
             default: false,
