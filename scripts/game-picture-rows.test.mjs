@@ -149,8 +149,6 @@ const TABS = [
     ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
     ["src/ui/pages/account/player/2-attire-rack.js", "Outfit bonuses", "item"],
-    ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Ballot", "ballot"],
-    ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Meritocracy", "meritocracy"],
     ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
     ["src/ui/pages/automation/masterclasses/masterclasses.js", "Compass", "compass"],
     ["src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades", "grimoire"],
