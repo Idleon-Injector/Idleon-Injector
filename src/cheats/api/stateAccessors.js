@@ -44,6 +44,7 @@ import {
     captureWardrobe,
     wardrobeCompare,
     wardrobeFood,
+    wardrobeGain,
     wardrobePerfect,
     wardrobePerfectFood,
     wardrobePreview,
@@ -74,8 +75,9 @@ const WARDROBE = {
     status: wardrobeStatus,
     preview: wardrobePreview,
     compare: wardrobeCompare,
-    capture: () => {
-        characterInPlay();
+    gain: wardrobeGain,
+    capture: ({ character } = {}) => {
+        characterInPlay(character);
         return captureWardrobe();
     },
     food: wardrobeFood,

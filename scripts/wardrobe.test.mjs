@@ -118,7 +118,7 @@ test("a saved loadout's plan is unique path writes that land as written and chan
     // Obols: "Keep" keeps, "Blank" empties, a locked slot stays locked.
     assert.deepEqual(gga.ObolEquippedOrder, [
         ["ObolHyper0", "ObolHyperB0", "Blank", "ObolKruk"],
-        ["Blank", "Blank", "LockedHexagon", "LockedSparkle"],
+        ["Blank", "Blank", "ObolLocked3", "ObolLocked4"],
     ]);
     assert.equal(gga.ObolEquippedMap[0][0].h.UQ1txt, "%_DROP_CHANCE");
     reset();
@@ -354,6 +354,305 @@ test("compare reads the stats as worn and with the loadout on, and leaves the ga
     assert.deepEqual(snapshot(), before, "every value is put back");
 });
 
+test("gain is the one stat a goal is for, the same as compare's, and reads no other", () => {
+    reset();
+    const before = snapshot();
+    const asked = [];
+    game.returns._customBlock_TotalStats = (key) =>
+        key === "Drop_Rarity" && (gga.EquipmentOrder[0][1] === "EquipmentSword5" ? 100 : 250);
+    game.returns._customBlock_ExpMulti = () => asked.push("Class EXP") && 1;
+    try {
+        const gain = read("gain", { loadout: "rare-drops", character: "Lumi" });
+        assert.deepEqual([gain.character, gain.label, gain.before, gain.after], ["Lumi", "Drop rate", 100, 250]);
+        assert.deepEqual(asked, [], "one stat only: the game waits for nothing else");
+        const compared = read("compare", { loadout: "rare-drops", character: "Lumi" });
+        const rate = compared.stats.find(({ label }) => label === "Drop rate");
+        assert.deepEqual([compared.changes, rate.before, rate.after], [gain.changes, gain.before, gain.after]);
+        // Its gear left out: the weapon in hand stays, and so does the rate.
+        assert.equal(read("gain", { loadout: "rare-drops", parts: { gear: false } }).after, 100);
+    } finally {
+        delete game.returns._customBlock_TotalStats;
+        delete game.returns._customBlock_ExpMulti;
+    }
+    assert.deepEqual(snapshot(), before, "every value is put back");
+});
+
+test("gain and compare read nothing for another character than the one the page shows", () => {
+    reset();
+    for (const name of ["preview", "gain", "compare", "capture"])
+        assert.throws(
+            () => read(name, { loadout: "rare-drops", character: "Lumi_Alt" }),
+            /^Error: Character changed\. Refresh\.$/
+        );
+    assert.throws(() => read("gain", { loadout: "gone" }), /Unknown wardrobe loadout/);
+});
+
+test("a saved loadout is for no one stat: gain says only how much it changes", () => {
+    reset();
+    const gain = read("gain", { loadout: savedLoadout() });
+    assert.deepEqual(Object.keys(gain), ["character", "changes", "worn"]);
+    assert.ok(gain.changes > 0);
+    save(read("preview", { loadout: savedLoadout() }).writes);
+    const on = read("gain", { loadout: savedLoadout() });
+    assert.deepEqual([on.changes, on.worn], [0, true]);
+    assert.equal(read("preview", { loadout: savedLoadout() }).worn, true);
+    // Nothing left to change isn't worn.
+    const parts = Object.fromEntries(
+        ["gear", "tools", "food", "prayers", "chips", "cards", "obols"].map((p) => [p, false])
+    );
+    assert.deepEqual(read("gain", { loadout: "rare-drops", parts }).worn, false);
+    reset();
+});
+
+test("every predefined loadout names the stat it is for, one its classes have, in plain words", async () => {
+    const { readComparedStats } = await importRepo("src/cheats/helpers/wardrobe/compare.js");
+    const names = (characterClass) => {
+        reset();
+        gga.CharacterClass = characterClass;
+        return readComparedStats().stats.map(({ label }) => label);
+    };
+    const first = { Beginner: 1, Warrior: 7, Archer: 19, Mage: 31 };
+    for (const { id, name, description, main, classes, classIds } of wardrobePresets) {
+        for (const characterClass of classIds ?? classes.map((one) => first[one]))
+            assert.ok(names(characterClass).includes(main), `${id}: ${main} for class ${characterClass}`);
+        assert.doesNotMatch(name + description, /[()]|Predefined|v1\d\d/, id);
+        assert.match(description, /^([A-Z].*\.)?$/, id);
+    }
+    reset();
+});
+
+// The game keeps the count of the armor sets worn (DNSM.SetBonusTOTz) and, with their unlock bought, unlocks a set it
+// counts for good (OptionsListAccount[379]), as _customBlock_GetSetBonus does in v146.
+test("looking at a loadout never unlocks its armor set, and its reading counts the sets with it on", () => {
+    reset();
+    const options = gga.OptionsListAccount;
+    const was = options[379];
+    options[379] = "0,COPPER_SET";
+    const worn = { h: { MAGE_SET: 0 } };
+    game.returns._customBlock_TotalStats = (key) => {
+        if (key !== "Drop_Rarity") return 0;
+        if (!Object.hasOwn(gga.DNSM.h, "SetBonusTOTz")) {
+            const on = gga.EquipmentOrder[0][1] !== "EquipmentSword5";
+            gga.DNSM.h.SetBonusTOTz = { h: { MAGE_SET: on ? 50 : 0 } };
+            if (on) options[379] += ",MAGE_SET";
+        }
+        return 100 + gga.DNSM.h.SetBonusTOTz.h.MAGE_SET;
+    };
+    try {
+        for (const cached of [worn, undefined]) {
+            if (cached) gga.DNSM.h.SetBonusTOTz = cached;
+            else delete gga.DNSM.h.SetBonusTOTz;
+            for (const name of ["gain", "compare", "preview"]) {
+                const result = read(name, { loadout: "rare-drops" });
+                if (name === "gain") assert.deepEqual([result.before, result.after], [100, 150]);
+                assert.equal(options[379], "0,COPPER_SET", name);
+                if (cached) assert.equal(gga.DNSM.h.SetBonusTOTz, worn, `${name}: the count the game had`);
+                else assert.ok(!gga.DNSM.h.SetBonusTOTz?.h.MAGE_SET, `${name}: no count of what isn't worn`);
+            }
+        }
+    } finally {
+        delete game.returns._customBlock_TotalStats;
+        options[379] = was;
+    }
+    reset();
+});
+
+// The game adds the equipped obols up only as a map loads (SchiKrom1's Boss DPS: +39 promised and given, +71% after the
+// next map change), so the injector adds them up itself, in the game's own list.
+const inventory = () => gga.PixelHelperActor[0].behaviors.getBehavior("ActorEvents_29")._ScrollCircleINFO;
+const obolTotal = (stat) => inventory()[43].find((row) => row[0] === stat) ?? [stat, 0, 0, 0];
+
+test("obols count in the gain and at once after Equip and Undo, and a reading leaves the game's total alone", async () => {
+    reset();
+    game.returns._customBlock_TotalStats = (key) => (key === "Drop_Rarity" ? 100 + obolTotal("%_DROP_CHANCE")[3] : 0);
+    const before = inventory()[43];
+    const parts = Object.fromEntries(["cards", "chips", "prayers", "gear", "food", "tools"].map((id) => [id, false]));
+    try {
+        const { before: worn, after } = read("gain", { loadout: "rare-drops", parts });
+        assert.equal(worn, 100);
+        assert.ok(after > 100, "the obols are in the promise");
+        const { writes } = read("preview", { loadout: "rare-drops", parts });
+        read("compare", { loadout: "rare-drops", parts });
+        assert.equal(inventory()[43], before, "the game's own total is back");
+
+        const old = writes.map(({ path }) => ({ path, value: structuredClone(readPath(`gga.${path}`).value) }));
+        save(writes);
+        await cheat("wide wardrobestats");
+        assert.equal(100 + obolTotal("%_DROP_CHANCE")[3], after, "as promised, without a map change");
+        save(old);
+        await cheat("wide wardrobestats");
+        assert.equal(obolTotal("%_DROP_CHANCE")[3], 0, "after an Undo");
+    } finally {
+        delete game.returns._customBlock_TotalStats;
+    }
+    reset();
+});
+
+test("the obols add up as the game does it: per stat, personal and family, skill power to its skill", async () => {
+    reset();
+    const none = { Weapon_Power: 0, STR: 0, AGI: 0, WIS: 0, LUK: 0, Reach: 0, Defence: 0 };
+    const obol = (stats) => ({ h: { ...none, UQ1txt: "0", UQ1val: 0, UQ2txt: "0", UQ2val: 0, ...stats } });
+    Object.assign(gga.ItemDefinitionsGET.h, {
+        ObolTestA: obol({ Weapon_Power: 2, STR: 3, UQ1txt: "%_BOSS_DAMAGE", UQ1val: 4 }),
+        ObolTestMining: obol({ Weapon_Power: 5 }),
+    });
+    gga.ObolEquippedOrder = [
+        ["ObolTestA", "ObolTestMining", "Blank", "ObolLocked3"],
+        ["ObolTestA", "Blank", "ObolLocked3", "ObolLocked4"],
+    ];
+    gga.ObolEquippedMap[0][0].h = { STR: 7, UQ1val: 1, LUK: 0 };
+    try {
+        await cheat("wide wardrobestats");
+        assert.deepEqual(inventory()[43], [
+            ["Weapon_Power", 2, 2, 4],
+            ["STR", 10, 3, 13],
+            ["%_BOSS_DAMAGE", 5, 4, 9],
+            ["Mining_Power", 5, 0, 5],
+        ]);
+    } finally {
+        delete gga.ItemDefinitionsGET.h.ObolTestA;
+        delete gga.ItemDefinitionsGET.h.ObolTestMining;
+    }
+    reset();
+});
+
+test("a count of armor sets older than the last change of gear is no gain of the loadout", () => {
+    reset();
+    game.returns._customBlock_TotalStats = (key) => {
+        if (key !== "Drop_Rarity") return 0;
+        // Neither what is worn nor the loadout has the set; the game still has the count of the gear worn before.
+        if (!Object.hasOwn(gga.DNSM.h, "SetBonusTOTz")) gga.DNSM.h.SetBonusTOTz = { h: { MAGE_SET: 0 } };
+        return 100 + gga.DNSM.h.SetBonusTOTz.h.MAGE_SET;
+    };
+    const old = { h: { MAGE_SET: 50 } };
+    try {
+        gga.DNSM.h.SetBonusTOTz = old;
+        const { before, after } = read("gain", { loadout: "rare-drops" });
+        assert.deepEqual([before, after], [100, 100]);
+        assert.equal(gga.DNSM.h.SetBonusTOTz, old, "the game's own count is back");
+    } finally {
+        delete game.returns._customBlock_TotalStats;
+        delete gga.DNSM.h.SetBonusTOTz;
+    }
+    reset();
+});
+
+test("a loadout of which nothing can go on isn't worn, whichever part it is", () => {
+    const only = (part) =>
+        Object.fromEntries(
+            ["gear", "tools", "food", "prayers", "chips", "cards", "obols"].map((name) => [name, name === part])
+        );
+    const plan = (part, fields) => {
+        const { changes, worn } = read("preview", { loadout: savedLoadout(fields), parts: only(part) });
+        return [changes, worn];
+    };
+    const none = (n, id) => Array(n).fill(id);
+    reset();
+    gga.PrayersUnlocked.fill(0);
+    gga.PrayersActive.fill(-1);
+    assert.deepEqual(plan("prayers"), [0, false], "no prayer unlocked");
+    assert.deepEqual(plan("prayers", { prayers: none(12, -1) }), [0, true], "it asks for none, and none is on");
+    reset();
+    gga.Lab[15].fill(0);
+    assert.deepEqual(plan("chips"), [0, false], "no chip owned");
+    reset();
+    for (const id of Object.keys(gga.Cards[0].h)) gga.Cards[0].h[id] = 0;
+    gga.Cards[2].fill("B");
+    gga.CardPreset[0].fill("B");
+    const level = game.returns._customBlock_RunCodeOfTypeXforThingY;
+    game.returns._customBlock_RunCodeOfTypeXforThingY = () => 0;
+    try {
+        assert.deepEqual(plan("cards"), [0, false], "no card owned");
+    } finally {
+        game.returns._customBlock_RunCodeOfTypeXforThingY = level;
+    }
+    reset();
+    gga.ObolEquippedOrder = gga.ObolEquippedOrder.map((row) => row.map(() => "ObolLocked1"));
+    assert.deepEqual(plan("obols"), [0, false], "every obol slot locked");
+    reset();
+    for (const part of ["prayers", "chips", "cards", "obols"]) {
+        save(read("preview", { loadout: savedLoadout(), parts: only(part) }).writes);
+        assert.deepEqual(plan(part), [0, true], `${part} on`);
+    }
+    reset();
+});
+
+test("the loadouts for being away count the game's AFK rate, which their cards raise", () => {
+    reset();
+    game.returns._customBlock_AFKgainrates = (kind) =>
+        kind === "Fighting" ? (gga.Cards[2].includes("wolfB") ? 1.5 : 1) : 0;
+    game.returns._customBlock_ExpMulti = () => 200;
+    gga.Cards[2].fill("B");
+    const parts = { gear: false, tools: false, food: false, chips: false, obols: false, prayers: false };
+    try {
+        for (const loadout of ["afkexp", "afkfightgmushdb"]) {
+            const { before, after, label } = read("gain", { loadout, parts });
+            assert.ok(before > 0, label);
+            assert.equal(after / before, 1.5, label);
+        }
+        assert.equal(read("gain", { loadout: "afkexp", parts }).before, 200);
+    } finally {
+        delete game.returns._customBlock_AFKgainrates;
+        delete game.returns._customBlock_ExpMulti;
+    }
+    reset();
+});
+
+test("the game saving the character between a preview and Equip is no other plan", () => {
+    reset();
+    // The live copy moved on and the game hasn't saved yet: after an Undo, or a card put on by hand.
+    const saved = gga.PlayerDATABASE.h[gga.UserInfo[0]].h;
+    saved.CardEquip[0] = "w7b7";
+    saved.Prayers[0] = 0;
+    const shown = read("preview", { loadout: savedLoadout() }).fingerprint;
+    saved.CardEquip = gga.Cards[2].slice();
+    saved.Prayers = gga.PrayersActive.slice();
+    assert.equal(read("preview", { loadout: savedLoadout() }).fingerprint, shown);
+    gga.Cards[2][1] = "wolfB";
+    assert.notEqual(read("preview", { loadout: savedLoadout() }).fingerprint, shown, "a card put on meanwhile is");
+    reset();
+});
+
+test("a Watch on what a reading puts on for a moment reports nothing of it, and the next real change", async () => {
+    const { monitor } = await importRepo("src/cheats/core/valueMonitor.js");
+    reset();
+    const { ws } = monitor;
+    const { WebSocket: Socket } = globalThis;
+    globalThis.WebSocket = { OPEN: 1 };
+    const sent = [];
+    monitor.ws = { readyState: 1, send: (message) => sent.push(JSON.parse(message).value) };
+    try {
+        assert.ok(monitor.wrap("weapon", "gga.EquipmentOrder[0][1]").success);
+        const worn = gga.EquipmentOrder[0][1];
+        for (const name of ["gain", "compare", "preview"]) read(name, { loadout: "rare-drops" });
+        assert.equal(gga.EquipmentOrder[0][1], worn);
+        assert.deepEqual(sent, []);
+        gga.EquipmentOrder[0][1] = "EquipmentWands9";
+        assert.deepEqual(sent, ["EquipmentWands9"]);
+    } finally {
+        monitor.unwrap("weapon");
+        monitor.ws = ws;
+        globalThis.WebSocket = Socket;
+    }
+    reset();
+});
+
+test("a reading that fails halfway puts every value back", () => {
+    reset();
+    const before = snapshot();
+    let calls = 0;
+    game.returns._customBlock_MaxCapacity = () => {
+        if (++calls === 1) throw new Error("game says no");
+        return 1500;
+    };
+    try {
+        assert.throws(() => read("gain", { loadout: "rare-drops" }), /game says no/);
+    } finally {
+        game.returns._customBlock_MaxCapacity = (key) => fixture.computed._customBlock_MaxCapacity[key];
+    }
+    assert.deepEqual(snapshot(), before);
+});
+
 test("compare reads the loadout's food at the stacks Equip fills, not at the 1 the plan puts on", () => {
     reset();
     const before = snapshot();
@@ -577,7 +876,7 @@ test("refusals: another class's loadout, a broken saved one, an unknown one, a n
     gga.GetPlayersUsernames = ["Lumi.Two"];
     assert.throws(() => read("preview", { loadout: savedLoadout() }), /can't be changed from the Wardrobe/);
     reset();
-    gga.PixelHelperActor = [{}, {}, {}, {}, {}, {}, { behaviors: { getBehavior: () => ({ _GenINFO: [] }) } }];
+    gga.PixelHelperActor[6] = { behaviors: { getBehavior: () => ({ _GenINFO: [] }) } };
     assert.throws(() => read("preview", { loadout: savedLoadout() }), /Open Cards once/);
     reset();
 });
@@ -594,7 +893,7 @@ test("save current: the loadout worn now comes back as a valid saved loadout tha
     assert.deepEqual(captureWardrobe(gga, gga.CustomLists.h).equipment, captured.equipment);
     const plan = read("preview", { loadout: { ...captured, name: "Mine" } });
     assert.ok(!plan.writes.some((write) => write.path === "EquipmentOrder[0][1]"), "the worn sword is kept");
-    assert.match(plan.notes.join("\n"), /Diabolical Flesh Ripper: class or special-equipment requirement not met/);
+    assert.deepEqual(plan.notes, [], "worn when it was saved, whatever class it is for");
 });
 
 // Game v145 put a card set in at place 10 (#491): sets go by bonus key, so a set the game inserts can't shift them.
@@ -692,15 +991,109 @@ test("a loadout saved from what's worn changes nothing; only a piece that differ
     const captured = { ...read("capture"), name: "Mine" };
     const same = read("preview", { loadout: captured });
     assert.deepEqual([same.writes, same.changes], [[], 0]);
-    // The helmet taken off since: Equip puts it back as new, and leaves the rest as worn.
+    // The helmet taken off since: Equip puts it back with its rolls, and leaves the rest as worn.
     gga.EquipmentOrder[0][0] = "Blank";
-    const plan = read("preview", { loadout: captured });
+    gga.EquipmentMap[0][0].h = {};
+    const back = read("preview", { loadout: captured });
+    assert.equal(back.changes, 1);
+    assert.deepEqual(back.writes, [
+        { path: "EquipmentOrder[0][0]", value: "EquipmentHats1" },
+        { path: "EquipmentMap[0][0].h", value: { Defence: 3, STR: 1 } },
+    ]);
+    // A set saved before the rolls were kept: built new, as then.
+    const { rolls, amounts, ...old } = captured;
+    assert.ok(rolls && amounts);
+    const plan = read("preview", { loadout: old });
     assert.equal(plan.changes, 1);
     assert.deepEqual(
         plan.writes.map(({ path }) => path),
         ["EquipmentOrder[0][0]", "EquipmentMap[0][0].h"]
     );
     assert.equal(plan.writes[1].value.Defence, 10, "Farmer Brim: one slot of Armor Stone V");
+    reset();
+});
+
+test("an own set comes back exactly as saved: every roll, the obols' extras, and food at the amount the player has", () => {
+    reset();
+    // Better than what the Wardrobe builds, and with extras it never gives.
+    gga.EquipmentMap[0][1].h = { Weapon_Power: 40, UQ1val: 7 };
+    gga.EquipmentMap[0][9].h = { UQ1txt: "%_ALL_STATS", UQ1val: 10, UQ2txt: "%_DAMAGE", UQ2val: 10 };
+    gga.ObolEquippedMap[0][0].h = { WIS: 6 };
+    gga.EquipmentQuantity[2][1] = 777;
+    const worn = structuredClone([gga.EquipmentOrder, gga.EquipmentMap, gga.ObolEquippedOrder, gga.ObolEquippedMap]);
+    const now = () =>
+        structuredClone([gga.EquipmentOrder, gga.EquipmentMap, gga.ObolEquippedOrder, gga.ObolEquippedMap]);
+    const mine = { ...read("capture"), name: "Mine" };
+
+    save(read("preview", { loadout: "rare-drops" }).writes);
+    assert.notDeepEqual(now(), worn, "the goal is on");
+    const kept = gga.EquipmentOrder[2].indexOf("FoodHealth1");
+    const plan = read("preview", { loadout: mine });
+    assert.equal(plan.ownFood, true);
+    save(plan.writes);
+    assert.deepEqual(now(), worn);
+    if (kept < 0) assert.equal(gga.EquipmentQuantity[2][1], 777, "food the goal took off: as it was saved");
+    assert.deepEqual([read("preview", { loadout: mine }).worn, read("gain", { loadout: mine }).changes], [true, 0]);
+
+    // Eaten since, and the same item with other rolls: the food stays as it is, the rolls come back.
+    gga.EquipmentQuantity[2][1] = 12;
+    gga.EquipmentMap[0][9].h.UQ1val = 6;
+    gga.ObolEquippedMap[0][0].h = {};
+    const again = read("preview", { loadout: mine });
+    assert.deepEqual([again.changes, again.worn], [2, false]);
+    assert.deepEqual(
+        again.writes.map(({ path }) => path),
+        ["EquipmentMap[0][9].h", "ObolEquippedMap[0][0].h"]
+    );
+    assert.equal(again.sections.find(({ part }) => part === "food").quantities[1], 12);
+    reset();
+});
+
+test("a broken own set is refused: rolls that aren't rolls, or not one for each item", () => {
+    reset();
+    const mine = { ...read("capture"), name: "Mine" };
+    for (const change of [
+        (set) => delete set.amounts,
+        (set) => (set.rolls = null),
+        (set) => set.rolls.equipment.pop(),
+        (set) => (set.rolls.equipment[0] = null),
+        (set) => (set.rolls.tools[0] = { STR: [1] }),
+        (set) => (set.rolls.obols[0][0] = { STR: null }),
+        (set) => (set.rolls.obols[1][0] = { STR: 1 }),
+        (set) => (set.amounts[0] = -1),
+    ]) {
+        const set = structuredClone(mine);
+        change(set);
+        assert.throws(() => validateSavedWardrobe(set), /Invalid saved loadout/, String(change));
+    }
+    assert.ok(validateSavedWardrobe(mine).rolls);
+    assert.equal(validateSavedWardrobe(savedLoadout()).rolls, undefined, "a set saved before stays valid");
+});
+
+test("Max Damage puts on Boss DPS's picks where those bring this account more", () => {
+    reset();
+    const [boss, most] = ["bossdps", "combat-damage"].map((id) => wardrobePresets.find((preset) => preset.id === id));
+    assert.notDeepEqual(boss.chips, most.chips);
+    const parts = Object.fromEntries(["gear", "tools", "food", "prayers", "cards", "obols"].map((id) => [id, false]));
+    const chips = () => gga.Lab[1].filter((id) => id === 12).length;
+    try {
+        for (const [each, changed] of [
+            [10, true],
+            [-10, false],
+        ]) {
+            game.returns._customBlock_DamageDealed = () => 100 + each * chips();
+            const plan = read("preview", { loadout: "combat-damage", parts });
+            assert.equal(plan.name, "Max Damage");
+            assert.equal(
+                plan.writes.some(({ value }) => value === 12),
+                changed
+            );
+            const { before, after } = read("gain", { loadout: "combat-damage", parts });
+            assert.ok(after >= before);
+        }
+    } finally {
+        delete game.returns._customBlock_DamageDealed;
+    }
     reset();
 });
 
@@ -724,6 +1117,9 @@ test("Perfect Equipped from the page: the gear's upgrades as writes, then the fo
     assert.deepEqual([shirt.Defence, shirt.WIS, shirt.STR], [100, 68, 0], "old rolls replaced");
     save(perfect.writes);
     assert.deepEqual(read("perfectFood"), [{ path: "EquipmentQuantity[2][1]", value: 1500 }], "golden 25000 stays");
+    // What is perfect already isn't rebuilt or counted again.
+    gga.EquipmentMap[0][1].h.STR = 1;
+    assert.deepEqual(read("perfect").items, ["EquipmentSword5"]);
     reset();
 });
 
@@ -813,7 +1209,7 @@ test("the best tool skips one the game hasn't released: a recipe without a craft
         Object.assign(gga.ItemDefinitionsGET.h[id].h, { displayName: id, lvReqToEquip: lv });
     };
     const best = () =>
-        bestWardrobeTool({ ...gga, Lv0: Array(20).fill(500) }, gga.ItemDefinitionsGET.h, gga.CustomLists.h, 0);
+        bestWardrobeTool({ ...gga, Lv0: Array(20).fill(500) }, { ...gga.ItemDefinitionsGET.h }, gga.CustomLists.h, 0);
     // v145's Brimstone Pickaxe: in the anvil's list, with a cost and no level.
     pickaxe("EquipmentTools17", 130);
     names.push(["EquipmentTools16", "EquipmentTools17"]);

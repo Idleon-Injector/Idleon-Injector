@@ -112,6 +112,28 @@ export const ASSUMPTIONS = [
         expected: (src) => sorted(stringsOf(src("src/cheats/core/saveCopy.js"), "SAVE_KEYS")),
     },
     {
+        where: "src/cheats/helpers/wardrobe/obols.js (STATS, SPECIALS)",
+        what: "stats the game adds up from the equipped obols, in its order",
+        actual: (game) => [...game.matchAll(/_ItemStatsDisplayOrder\.push\("(\w+)"\)/g)].map((m) => m[1]).slice(2, 11),
+        expected: (src) => {
+            const text = src("src/cheats/helpers/wardrobe/obols.js");
+            return [...stringsOf(text, "STATS"), ...[...text.matchAll(/"(UQ\dtxt)"/g)].map((m) => m[1])];
+        },
+    },
+    {
+        where: "src/cheats/helpers/wardrobe/obols.js (SKILLS)",
+        what: "skills an obol's Weapon Power goes to, by the item's name",
+        actual: (game) =>
+            sorted(
+                new Set(
+                    [...game.matchAll(/"ItemToDisplayStats"\)\.indexOf\("(\w+)"\)/g)]
+                        .map((m) => m[1])
+                        .filter((name) => game.includes(`_DummyList2[0]="${name}_Power"`))
+                )
+            ),
+        expected: (src) => sorted(stringsOf(src("src/cheats/helpers/wardrobe/obols.js"), "SKILLS")),
+    },
+    {
         where: "src/cheats/helpers/bundles.js (bundleSlots)",
         what: "free inventory slots each gem pack needs",
         actual: (game) => Object.fromEntries([...packSlots(game)].filter(([, slots]) => slots > 0)),
