@@ -30,7 +30,7 @@ const walk = (node, visit) => {
 const FIELD_SIGNS = ["path", "writePath", "tooltip", "onClick", "index", "key", "min", "max"];
 // Buttons that only say what to do, not with what.
 const BARE =
-    /^(add|all|buy|cancel|delete|done|lock|own|print|remove|reset|save|undo|unlock|use)( all| it| them| on| off)?$|^not available$/i;
+    /^(add|all|buy|cancel|delete|done|lock|own|print|remove|reset|save|turn|undo|unlock|use)( all| it| them| on| off)?$|^not available$/i;
 
 /** The parts one page file declares, each `[name, what it says about it]`, by name. */
 const partsOf = (code) => {
