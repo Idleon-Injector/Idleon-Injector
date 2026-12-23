@@ -154,6 +154,10 @@
 .picture-row__stack .game-picture:not(:last-child) {
     filter: brightness(0.6);
 }
+.picture-row__stack .game-picture:last-child {
+    position: relative;
+    z-index: 1;
+}
 
 /* The arrows, for a mouse: over the fade where something is cut off. */
 .viewport .picture-row__more {
