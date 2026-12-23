@@ -175,14 +175,20 @@ input[type="number"] {
 .tabbed-list__body > .account-page-pane {
     --cap-room: calc(var(--cap-0, 0) * 0.47rem);
 }
-/* On a phone a longer max than "/ 400" runs out towards the row's "…": the names keep that room. */
+/* On a phone a max is a little smaller, and one longer than "/ 1000" runs out towards the row's "…": the names keep that
+   room. */
 @media (hover: none), (max-width: 600px) {
     .tabbed-list__body,
     .tabbed-list__body > .account-page-pane {
-        --cap-room: calc(min(var(--cap-0, 0), 5.5) * 0.47rem);
+        --cap-room: calc(min(var(--cap-0, 0), 6.5) * 0.44rem);
     }
-    .viewport .tabbed-list__body .has-more:not(.number-fits) .number-input__cap {
+    .tabbed-list__body
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+        > .account-row__controls
+        > *
+        > .number-input__cap.number-input__cap {
         width: var(--cap-room);
+        font-size: 0.75rem;
     }
 }
 .value-cells > :nth-child(1),

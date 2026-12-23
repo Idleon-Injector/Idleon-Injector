@@ -554,8 +554,8 @@
     }
     .viewport .tabbed-list__body .has-more:not(.number-fits) > .account-row__controls > .number-input-wrapper > input {
         flex: 1 0 auto;
-        width: calc(max(var(--chars, 1), 2) * 1ch + 20px);
-        padding-left: 16px;
+        width: calc(max(var(--chars, 1), 2) * 1ch + 14px);
+        padding-left: 10px;
     }
     .viewport
         .tabbed-list__body
@@ -594,7 +594,7 @@
         > .number-input-wrapper
         > .number-input-btn:first-child {
         position: absolute;
-        left: -10px;
+        left: -14px;
         z-index: 2;
     }
     .viewport
@@ -624,7 +624,7 @@
         top: 0;
         right: -42px;
         bottom: 0;
-        left: -9px;
+        left: -13px;
         z-index: -1;
         border-radius: 11px;
         background: var(--c-here);

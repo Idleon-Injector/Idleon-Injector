@@ -452,7 +452,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   (Sigils' six tiers) folds into lines of three, like the tray's tier tool, and always shows, with a mouse too.
 - **A column's digits end on one straight line, and its name ends over them** (Lumi, 2026-12-23; before, they stood in
   the middle). A max beside a number ("5 / 6") has room of its own after that line, as wide as the longest max on the
-  open tab (`--cap-room`, counted by `NumberInput`; on a phone at most "/ 400"'s), so neither "/ 6" nor "/ 1,000,000" pushes the digits off it. Over
+  open tab (`--cap-room`, counted by `NumberInput`; on a phone at most a little more than "/ 1000"'s), so neither "/ 6" nor "/ 1,000,000" pushes the digits off it. Over
   its max a number has the warning colour. A long number in a table (more than eight signs, more than four in a table of
   four or more columns) is written smaller, down to 11px, without its −, and runs out to the left, never over the line.
   A table folded two to a line has one line for each of the two. A read-only number ends on the same line. A
