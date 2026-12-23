@@ -10,6 +10,7 @@ import { runCheat } from "./registration.js";
 
 // Imports for setup logic
 import { getHookFailures, installHooks } from "./hooks.js";
+import "./freezeGuard.js";
 import { injectWebUI, onMenuMessage } from "../ui/overlay.js";
 import { monitor } from "./valueMonitor.js";
 

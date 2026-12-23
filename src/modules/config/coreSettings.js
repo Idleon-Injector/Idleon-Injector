@@ -12,6 +12,10 @@ module.exports = {
             default: true,
             description: "Prevents accounts from being banned. May not work due to multiple ban methods",
         },
+        freezeGuard: {
+            default: true,
+            description: "Keeps the game going when one of its timers fails, instead of freezing for good",
+        },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
         steamachieve: { default: true, description: "Allows unlocking Steam achievements" },
         chng_enabled: {

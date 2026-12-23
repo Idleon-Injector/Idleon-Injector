@@ -56,6 +56,17 @@ swap is part of the handler, not a hook of its own.
 
 Source: [hook core](../src/cheats/core/hooks.js), [example hook](../src/cheats/hooks/_example.js).
 
+## Let the game go on after a failed timer, but not while it loads or saves
+
+Decision: catch an error in a game timer, tell it like any uncaught one, and let the game go on. While a character
+loads or the local save is being written, let the error stop the game as it always did.
+Why: the game catches errors in its events but not in its timers, so one failing timer, the game's own or one of our
+hooks', froze it for good.
+Alternative: guard every timer all the time, or only our own hooks.
+Trade-off: a freeze is still possible at character select and during a save. Going on there could save a half-loaded
+character over the real one.
+Source: [Freeze guard](../src/cheats/core/freezeGuard.js).
+
 ## One row per cheat, and a generated config.js
 
 Decision: a cheat is a `defineCheat` row in a file under `src/cheats/cheats/`, found by the build the way hooks are.

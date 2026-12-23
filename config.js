@@ -6,6 +6,7 @@ exports.startupCheats = [];
 
 exports.cheatConfig = {
     unban: true, // Prevents accounts from being banned. May not work due to multiple ban methods
+    freezeGuard: true, // Keeps the game going when one of its timers fails, instead of freezing for good
     ingameUI: true, // Enables the in-game UI overlay
     steamachieve: true, // Allows unlocking Steam achievements
     chng_enabled: false, // Makes the risky chng command available. Leave it off unless you know what chng does
