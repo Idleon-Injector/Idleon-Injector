@@ -481,6 +481,31 @@
     display: none;
 }
 
+/* A number on a line of its own: its word, the field, Max, and under it the line for what a save says. */
+.viewport .press-values.press-field {
+    grid-template-rows: 40px 28px;
+    grid-template-columns: 104px minmax(0, 1fr) auto;
+}
+.viewport .press-values.press-field[hidden] {
+    display: none;
+}
+.press-field > .account-row__info {
+    grid-row: 1;
+    grid-column: 1;
+    padding-right: 8px;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    color: var(--c-text-muted);
+}
+.viewport .press-values.press-field .number-input-wrapper,
+.viewport .press-values.press-field > .account-row__controls > .account-btn {
+    grid-row: 1;
+    margin-top: 0;
+}
+.viewport .press-values.press-field .save-state {
+    grid-row: 2;
+}
+
 /* ---- Everything at once: the same places. A question stands where the name was, its answers under it. ---- */
 .press-values--all {
     display: grid;

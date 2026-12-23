@@ -225,7 +225,7 @@ export const usePress = ({ want = () => {} } = {}) => {
  * @param {object} opts
  * @param {ReturnType<typeof usePress>} opts.press
  * @param {string} opts.id
- * @param {string} opts.name
+ * @param {string | (() => string)} opts.name a function for one whose name changes (what is in a slot)
  * @param {*} [opts.note]
  * @param {string} [opts.picture] its picture's name, for `want`
  * @param {() => string} opts.art
@@ -268,7 +268,7 @@ export const PressTile = ({
                         bare() && "is-bare"
                     ),
                 "aria-pressed": () => String(press.open.val === id),
-                "data-search": `${name} ${search}`,
+                "data-search": () => `${typeof name === "function" ? name() : name} ${search}`,
                 tabindex: "-1",
                 onclick: (e) => {
                     press.toggle(id);
