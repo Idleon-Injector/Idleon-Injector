@@ -2,10 +2,15 @@
  * The change log (#31): every value a WebUI page saved this game session, grouped by the action that saved it,
  * so the History page and Undo can put the old values back. It lives here, in memory, so a WebUI reload keeps it;
  * the injector serves one game session (nothing re-attaches after the game closes), so a restart starts it empty.
+ *
+ * A page's write brings its entries along: they are in the log before the game gets the write, and leave it again
+ * when the game says a value didn't land. So a save whose answer gets lost on the way back is in History too.
  */
 
 // ponytail: oldest actions drop past this; the History page shows a session, not an archive.
 const MAX_ACTIONS = 300;
+// The answers to the newest writes, for a page that didn't get its own (it asks right away).
+const MAX_ANSWERS = 50;
 
 const isEntry = (entry) =>
     entry &&
@@ -14,30 +19,14 @@ const isEntry = (entry) =>
     entry.path.length > 0 &&
     (entry.character === null || typeof entry.character === "string");
 
-/**
- * @param {object} app - TinyRouter
- * @returns {Array<object>} the log itself, oldest first, for the help report
- */
-function setupChangeRoutes(app) {
-    // Oldest first; each { id, page, label, place, time, entries: [{ path, before, hasBefore, after, character, live, undone, still }] }.
+function createChangeLog() {
+    // Oldest first; each { id, page, label, place, time, entries: [{ index, path, before, hasBefore, after, character,
+    // live, undone, still, unless, waiting?, unsure? }] }. `index` is an entry's own number, higher for a later one.
     const actions = [];
+    const answers = new Map(); // a write's id -> { answer: Promise<{ status, body }>, logged }
+    let entryCount = 0;
 
-    /** Every action this session, newest first. */
-    app.get("/api/changes", (req, res) => {
-        res.json({ actions: [...actions].reverse() });
-    });
-
-    /** { action: { id, page, label, place }, entries } adds the entries to that action (made on its first save). */
-    app.post("/api/changes", async (req, res) => {
-        const { action, entries } = await req.json();
-        if (
-            !action ||
-            typeof action.id !== "string" ||
-            !action.id ||
-            !Array.isArray(entries) ||
-            !entries.every(isEntry)
-        )
-            return res.status(400).json({ error: "Expected { action: { id }, entries: [{ path, character }] }" });
+    const put = ({ action, entries }, writes) => {
         let stored = actions.find((entry) => entry.id === action.id);
         if (!stored) {
             stored = {
@@ -52,12 +41,14 @@ function setupChangeRoutes(app) {
             actions.push(stored);
             if (actions.length > MAX_ACTIONS) actions.shift();
         }
-        for (const entry of entries)
-            stored.entries.push({
+        return entries.map((entry, i) => {
+            if (!entry) return null;
+            const kept = {
+                index: entryCount++,
                 path: entry.path,
                 before: entry.before,
                 hasBefore: entry.hasBefore === true,
-                after: entry.after,
+                after: writes[i].value,
                 character: entry.character,
                 live: entry.live === true,
                 undone: false,
@@ -69,21 +60,98 @@ function setupChangeRoutes(app) {
                 ...(entry.together === true && { together: true }),
                 // Runs on by itself (a plant's growth): Undo puts it back though it moved.
                 ...(entry.runs === true && { runs: true }),
+                // The game hasn't answered yet.
+                waiting: true,
+            };
+            stored.entries.push(kept);
+            return { stored, kept };
+        });
+    };
+
+    const drop = ({ stored, kept }) => {
+        stored.entries = stored.entries.filter((entry) => entry !== kept);
+        if (!stored.entries.length && actions.includes(stored)) actions.splice(actions.indexOf(stored), 1);
+    };
+
+    return {
+        actions,
+        answers,
+        drop,
+
+        /** Whether `change` ({ action: { id }, entries }) names one entry, or null for a mere check, per write. */
+        fits: (change, writes) =>
+            Boolean(change?.action) &&
+            typeof change.action.id === "string" &&
+            change.action.id !== "" &&
+            Array.isArray(change.entries) &&
+            change.entries.length === writes.length &&
+            change.entries.every((entry) => entry === null || isEntry(entry)),
+
+        /**
+         * Run a page's write with its entries in the log.
+         * @param {{ write?: string, change?: object }} request - the write's id, and what to log (none for an Undo's)
+         * @param {Array<{ value: any }>} writes
+         * @param {() => Promise<{ status: number, body: object, landed: Array<boolean>|null }>} send - never rejects;
+         *   `landed` says it per write, and is null when nobody knows: those entries stay, marked `unsure`
+         * @returns {Promise<{ status: number, body: object }>}
+         */
+        run({ write, change }, writes, send) {
+            const entries = change ? put(change, writes) : [];
+            const answer = send().then(({ status, body, landed }) => {
+                entries.forEach((entry, i) => {
+                    if (!entry) return;
+                    delete entry.kept.waiting;
+                    if (!landed) entry.kept.unsure = true;
+                    else if (!landed[i]) drop(entry);
+                });
+                return { status, body };
             });
-        res.json({ ok: true });
-    });
-
-    /** { id, indexes } marks those entries of the action as undone. */
-    app.post("/api/changes/undone", async (req, res) => {
-        const { id, indexes } = await req.json();
-        const stored = actions.find((entry) => entry.id === id);
-        if (!stored || !Array.isArray(indexes)) return res.status(404).json({ error: "No such change" });
-        for (const index of indexes) if (stored.entries[index]) stored.entries[index].undone = true;
-        stored.undoneAt = Date.now();
-        res.json({ ok: true });
-    });
-
-    return actions;
+            if (typeof write === "string" && write) {
+                answers.set(write, { answer, logged: entries.filter(Boolean) });
+                if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value);
+            }
+            return answer;
+        },
+    };
 }
 
-module.exports = { setupChangeRoutes };
+/**
+ * @param {object} app - TinyRouter
+ * @param {ReturnType<typeof createChangeLog>} log - the log the write routes fill
+ */
+function setupChangeRoutes(app, { actions, answers, drop }) {
+    /** Every action this session, newest first. */
+    app.get("/api/changes", (req, res) => {
+        res.json({ actions: [...actions].reverse() });
+    });
+
+    /** The answer to a write again, once the game gave it; 404 when that write never came here. */
+    app.get("/api/changes/answer", async (req, res) => {
+        const sent = answers.get(new URL(req.url, "http://localhost").searchParams.get("write"));
+        if (!sent) return res.status(404).json({ error: "No such write" });
+        const { status, body } = await sent.answer;
+        res.status(status).json(body);
+    });
+
+    /** { write, missed } takes those entries of a write out: the page saw that the game kept another value. */
+    app.post("/api/changes/missed", async (req, res) => {
+        const { write, missed } = await req.json();
+        const sent = answers.get(write);
+        if (!sent || !Array.isArray(missed)) return res.status(404).json({ error: "No such write" });
+        for (const index of missed) if (sent.logged[index]) drop(sent.logged[index]);
+        res.json({ ok: true });
+    });
+
+    /** { id, indexes } marks those entries of the action as undone, or with `unsure` as maybe undone. */
+    app.post("/api/changes/undone", async (req, res) => {
+        const { id, indexes, unsure } = await req.json();
+        const stored = actions.find((entry) => entry.id === id);
+        if (!stored || !Array.isArray(indexes)) return res.status(404).json({ error: "No such change" });
+        for (const entry of stored.entries)
+            if (indexes.includes(entry.index)) entry[unsure === true ? "unsure" : "undone"] = true;
+        if (unsure !== true) stored.undoneAt = Date.now();
+        res.json({ ok: true });
+    });
+}
+
+module.exports = { createChangeLog, setupChangeRoutes };

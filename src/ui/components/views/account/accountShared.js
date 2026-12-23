@@ -6,7 +6,7 @@ import { Loader } from "../../Loader.js";
 import { EmptyState } from "../../EmptyState.js";
 import { formatNumber, formattedStep, parseNumber } from "../../../utils/numberFormat.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { captureGesture, finishChange, startChange, withAction } from "../../../services/changeLog.js";
+import { captureGesture, finishChange, keepUnsure, startChange, withAction } from "../../../services/changeLog.js";
 
 const { div } = van.tags;
 
@@ -282,7 +282,7 @@ export const renderAccountError = (message) => EmptyState({ failed: true, title:
  * With `character`, the game writes it only while that character is in play (as writeManyVerified, so a lost answer
  * isn't read back: a read can't tell whose value it is).
  * A game write whose answer failed reads the value again (`readBack`, on by default): one the game holds counts as
- * landed (and is logged once); otherwise, or unread, the write's own error stands. A custom writer reads nothing back:
+ * landed; otherwise, or unread, the write's own error stands. A custom writer reads nothing back:
  * the page's own writeVerified inside it does.
  * With `still` ([{ path, value, undo }], what the page shows of the thing it edits, such as the cog in a spot), the game
  * writes only while it still holds all of that, checked as it writes; otherwise nothing is written and the error has
@@ -300,27 +300,34 @@ export const writeVerified = (
     // (a row handing the write to its page) saves through writeVerified itself, so only the game write logs.
     const change = write === gga ? startChange([path]) : null;
     return (async () => {
-        const before = change && (await change);
-        let ok;
-        try {
-            ok = await (still ? writeWhile(still, path, value) : write(path, value));
-        } catch (error) {
-            if (!readBack || error.changedSince) throw error;
-            const now = await gga(path).catch(() => {
-                throw error;
-            });
-            if (!matchesVerifiedValue(value, now)) throw error;
-            ok = true;
-        }
-        if (!ok) throw new Error(`Write mismatch at ${path}`);
-        countSave(path);
-        if (before) {
+        const logged = change && (await change);
+        if (logged) {
             const checks = still?.filter((entry) => entry.undo && entry.path !== path);
             if (checks?.length)
-                before.entries[0].still = checks.map((entry) => ({ path: entry.path, value: entry.value }));
-            if (undoUnless?.length) before.entries[0].unless = undoUnless;
-            await finishChange(before, [value]);
+                logged.entries[0].still = checks.map((entry) => ({ path: entry.path, value: entry.value }));
+            if (undoUnless?.length) logged.entries[0].unless = undoUnless;
         }
+        let ok;
+        let inLog = Boolean(logged);
+        try {
+            ok = await (still
+                ? writeWhile(still, path, value, logged)
+                : logged
+                  ? gga(path, value, { change: logged })
+                  : write(path, value));
+        } catch (error) {
+            const now = readBack && !error.changedSince ? await gga(path).catch(() => undefined) : undefined;
+            if (now === undefined || !matchesVerifiedValue(value, now)) {
+                if (inLog && error.unsure) keepUnsure(logged, error);
+                throw error;
+            }
+            // The game holds it. A write that surely didn't land isn't what put it there, so it isn't in the log.
+            ok = true;
+            inLog = inLog && error.unsure === true;
+        }
+        if (inLog) await finishChange(logged, ok ? 1 : 0, ok ? [] : [0]);
+        if (!ok) throw new Error(`Write mismatch at ${path}`);
+        countSave(path);
         return value;
     })().catch((error) => {
         countFail(path);
@@ -329,11 +336,11 @@ export const writeVerified = (
 };
 
 /** One game write that lands only while the game still holds every `still` entry (see writeVerified). */
-const writeWhile = async (still, path, value) => {
+const writeWhile = async (still, path, value, change) => {
     const own = still.find((entry) => entry.path === path);
     const writes = [...stillWrites(still.filter((entry) => entry !== own)), { path, value, together: true }];
     if (own) writes[writes.length - 1].expect = own.value;
-    const { results } = await ggaMany(writes);
+    const { results } = await ggaMany(writes, { change });
     if (results.some((result) => result.error === "changed since"))
         throw Object.assign(new Error("changed since"), { changedSince: true });
     const { ok, error } = results[results.length - 1];
@@ -394,7 +401,8 @@ export const readCharacterInPlay = (expected) =>
  * The values that land go in the change log as one action, unless `log` is false (an undo's own writes).
  * `character`, the one the writes were planned for: when another one is in play by the time the game writes, nothing
  * is written and it rejects saying who is in play.
- * A lost answer isn't read back: callers read each entry's own result (`error.results`), which a read can't give.
+ * A lost answer is asked for again (sendWrite). When nobody knows, the error is `unsure`: the values stay in the
+ * change log, and the page reads the game again.
  *
  * @param {Array<{ path: string, value: any }>} writes
  * @param {{ log?: boolean, character?: string }} [options]
@@ -407,25 +415,22 @@ export const writeManyVerified = (writes, { log = true, character } = {}) => {
 };
 
 const writeManyLogged = async (writes, change, character) => {
-    if (change) await change;
-    const result = await ggaMany(writes, { character }).catch((error) => {
+    const logged = change && (await change);
+    logged?.entries.forEach((entry, i) => {
+        // A `together` write is logged as one, so its Undo puts all of it back or none.
+        if (writes[i].together) entry.together = true;
+        // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
+        if (writes[i].runs) entry.runs = true;
+    });
+    const result = await ggaMany(writes, { character, change: logged }).catch((error) => {
         writes.forEach((entry) => countFail(entry.path));
+        if (logged && error.unsure) keepUnsure(logged, error);
         throw error;
     });
     result.results.forEach((entry, i) => (entry.ok ? countSave : countFail)(writes[i].path));
-    if (change) {
-        // A `together` write is logged as one, so its Undo puts all of it back or none.
-        const logged = await change;
-        logged?.entries.forEach((entry, i) => {
-            if (writes[i].together) entry.together = true;
-            // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
-            if (writes[i].runs) entry.runs = true;
-        });
-        await finishChange(
-            logged,
-            writes.map((entry) => entry.value),
-            result.results.map((entry) => entry.ok)
-        );
+    if (logged) {
+        const mismatched = result.results.flatMap((entry, i) => (entry.error === "Write mismatch" ? [i] : []));
+        await finishChange(logged, result.results.filter((entry) => entry.ok).length, mismatched);
     }
     const failed = result.results.find((entry) => !entry.ok);
     if (!failed) return result;
@@ -518,8 +523,9 @@ export const runBulkSet = async ({
         await writeManyVerified(writes, { character });
     } catch (error) {
         // Some writes landed (the batch has results): every row only this bulk wrote shows what the game holds now,
-        // landed or not; unread, it keeps what it shows. A batch that never reached the game wrote nothing.
-        if (error.results) {
+        // landed or not; unread, it keeps what it shows. So too when nobody knows what landed. A batch that never
+        // reached the game wrote nothing.
+        if (error.results || error.unsure) {
             // Only this bulk wrote it, and its value is as the bulk found it; checked again after the read, so a row
             // saved while the read ran keeps what its own save shows.
             const ownOnly = ([index, { before, paths, saves, fails }]) =>

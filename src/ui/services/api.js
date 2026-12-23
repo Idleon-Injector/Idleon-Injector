@@ -35,7 +35,8 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
         }
 
         if (!response.ok) {
-            throw new Error(data.details || data.error || data.message || `HTTP Error ${response.status}`);
+            const reason = data.details || data.error || data.message || `HTTP Error ${response.status}`;
+            throw Object.assign(new Error(reason), { status: response.status, unsure: data.unsure === true });
         }
 
         return data;
@@ -47,7 +48,8 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
         timer = setTimeout(() => {
             // Reads are the GETs and the POSTs that only read (gga/read-many, computed/read, ...).
             const read = !options.method || options.method === "GET" || /\/read(-\w+)?$/.test(cleanEndpoint);
-            reject(new Error(read ? "Couldn't load. Try again." : "Couldn't save. Try again."));
+            const reason = read ? "Couldn't load. Try again." : "Couldn't save. Try again.";
+            reject(Object.assign(new Error(reason), { timedOut: true }));
             controller.abort();
         }, timeoutMs);
     });
@@ -352,6 +354,43 @@ export const matchesVerifiedValue = (expected, actual) => {
     return Object.is(actual, expected);
 };
 
+// What a save says when nobody knows if it landed (the server says the same when the game's answer gets lost).
+const NO_ANSWER = "No answer from the game. It may have saved.";
+
+/**
+ * Send a game write. `change` (startChange's) goes along, so the server has it in the change log before the game writes.
+ * When the answer gets lost, the server is asked for it again: a write that landed is a success, and one that never
+ * got there fails as it did. The error is marked `unsure` when nobody knows (then the change stays in the log), and
+ * `unreachable` when the server can't be asked at all.
+ */
+async function sendWrite(endpoint, body, writes, change) {
+    const write = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    let logged;
+    if (change) {
+        change.write = write;
+        const { id, page, label, place } = change.action;
+        // The entries are the last writes'; the ones before are checks (writeWhile), not values saved.
+        const checks = new Array(writes.length - change.entries.length).fill(null);
+        logged = { action: { id, page, label, place }, entries: [...checks, ...change.entries] };
+    }
+    try {
+        return await _request(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...body, write, change: logged }),
+        });
+    } catch (error) {
+        if (error.status) throw error;
+        const timeoutMs = Math.min(3000, requestLimit.timeoutMs);
+        return _request(`/changes/answer?write=${write}`, {}, { timeoutMs }).catch((again) => {
+            if (again.status === 404) throw error;
+            throw again.status
+                ? again
+                : Object.assign(new Error(NO_ANSWER), { unsure: true, unreachable: !again.timedOut });
+        });
+    }
+}
+
 /**
  * Unified read/write helper with built-in typed verification.
  * Read mode:
@@ -366,9 +405,10 @@ export const matchesVerifiedValue = (expected, actual) => {
  *
  * @param {string} path
  * @param {any=} value
+ * @param {{ change?: object }} [options] - startChange's, to log with the write
  * @returns {Promise<any|boolean>}
  */
-export async function gga(path, value) {
+export async function gga(path, value, { change } = {}) {
     const ggaPath = `gga.${path}`;
     const isWrite = arguments.length >= 2;
 
@@ -383,11 +423,8 @@ export async function gga(path, value) {
 
     // The game reads the value back in the same call as the write, before a game tick can change it (#78).
     // A write that didn't reach the game rejects with why; false is only the game keeping another value.
-    const { value: verifiedValue } = await _request("/game/gga/write", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: ggaPath, value }),
-    });
+    const write = { path: ggaPath, value };
+    const { value: verifiedValue } = await sendWrite("/game/gga/write", write, [write], change);
     if (matchesVerifiedValue(value, verifiedValue)) return true;
     console.error(
         `[gga] Write mismatch at ${path}: expected ${JSON.stringify(value)}, got ${JSON.stringify(verifiedValue)}`
@@ -414,10 +451,10 @@ export async function deleteGga(path) {
  * An entry with `expect` is written only while the game still holds that; entries marked `together` stand or fall as one.
  *
  * @param {Array<{ path: string, value: any, expect?: any, together?: boolean }>} writes
- * @param {{ character?: string }} [options]
+ * @param {{ character?: string, change?: object }} [options] - `change`: startChange's, to log with the last writes
  * @returns {Promise<{ ok: boolean, results: Array<{ path: string, ok: boolean, actual?: any, error?: string }> }>}
  */
-export async function ggaMany(writes, { character } = {}) {
+export async function ggaMany(writes, { character, change } = {}) {
     const normalizedWrites = Array.isArray(writes)
         ? writes.map((entry) => {
               const rawPath = typeof entry?.path === "string" ? entry.path : "";
@@ -430,11 +467,12 @@ export async function ggaMany(writes, { character } = {}) {
           })
         : [];
 
-    const writeResult = await _request("/game/gga/write-many", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ writes: normalizedWrites, character }),
-    });
+    const writeResult = await sendWrite(
+        "/game/gga/write-many",
+        { writes: normalizedWrites, character },
+        normalizedWrites,
+        change
+    );
 
     const writeByPath = new Map(
         Array.isArray(writeResult?.results) ? writeResult.results.map((entry) => [entry?.path, entry]) : []
@@ -622,21 +660,21 @@ export async function fetchChanges() {
     return _request("/changes");
 }
 
-/** Add saved values to an action in the change log (the action is made on its first save). */
-export async function logChanges(action, entries) {
-    return _request("/changes", {
+/** Take a write's entries (`missed`, by their place in it) out of the change log: the game kept other values there. */
+export async function dropChanges(write, missed) {
+    return _request("/changes/missed", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, entries }),
+        body: JSON.stringify({ write, missed }),
     });
 }
 
-/** Mark entries of an action (by their index) as undone. */
-export async function markChangesUndone(id, indexes) {
+/** Mark entries of an action (by their index) as undone, or with `unsure` as maybe undone. */
+export async function markChangesUndone(id, indexes, { unsure } = {}) {
     return _request("/changes/undone", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, indexes }),
+        body: JSON.stringify({ id, indexes, unsure }),
     });
 }
 

@@ -11,7 +11,9 @@ function createGameBridge(runtime, context) {
             // The game's connection is gone (CDP says "WebSocket is not open: readyState 3 (CLOSED)"): every page
             // shows this instead, as the console does (main.js).
             if (/WebSocket is not open: readyState [23]/.test(error.message))
-                throw new Error("The game closed. Restart the injector.");
+                throw Object.assign(new Error("The game closed. Restart the injector."), { written: false });
+            // The game's page reloads: the call never ran.
+            if (/^Cannot find context/.test(error.message)) throw Object.assign(error, { written: false });
             throw error;
         }
         const exception = response?.exceptionDetails;

@@ -2677,6 +2677,7 @@ test("Buildings: after Max all's write is refused in part, the rows show what th
         const body = JSON.parse(options.body);
         const refused = body.writes.filter((entry) => entry.path === "gga.TowerInfo[27]");
         body.writes = body.writes.filter((entry) => !refused.includes(entry));
+        body.change.entries = body.change.entries.filter((entry) => entry.path !== "TowerInfo[27]");
         const answer = await (await realFetch(url, { ...options, body: JSON.stringify(body) })).json();
         answer.results.push(...refused.map(({ path }) => ({ path, ok: false, error: "the game refused" })));
         return new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
