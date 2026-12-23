@@ -52,10 +52,9 @@ const real = {
     image: globalThis.Image,
     fetch: globalThis.fetch,
 };
-// The strips given out, for all tests: the menu's own pictures may be cut while the next test runs.
-const strips = new Map();
 const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => {
     const asked = [];
+    const strips = new Map();
     game.page.getGamePictures = (kind, names) => {
         if (kind === "page" || kind === "town") return null; // the pages' own pictures, beside their titles
         asked.push([kind, ...names]);
@@ -83,10 +82,11 @@ const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => 
     globalThis.document.createElement = (name) => {
         const node = real.create(name);
         if (name !== "canvas") return node;
+        // The menu's own pictures are cut in between, from within a stand-in or after their test: nameless, never blank.
         node.getContext = () => ({
-            drawImage: (source, sx) => (node.thing = source.thing ?? strips.get(source.src)[sx / 10]),
+            drawImage: (source, sx) => (node.thing = source.thing ?? strips.get(source.src)?.[sx / 10]),
             getImageData: (x, y, w, h) => ({
-                data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing.split(":")[1]) ? 0 : 255),
+                data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing?.split(":")[1]) ? 0 : 255),
             }),
             putImageData: () => {},
             clearRect: () => {},
