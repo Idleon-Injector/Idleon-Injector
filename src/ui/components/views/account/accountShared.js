@@ -461,6 +461,9 @@ const writeManyLogged = async (writes, change, character) => {
             if (writes[i].together) entry.together = true;
             // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
             if (writes[i].runs) entry.runs = true;
+            // Nothing there yet and nothing counts as `missing` (a card from a later update as 0): Undo puts that back.
+            if (entry.absent && writes[i].missing !== undefined)
+                Object.assign(entry, { hasBefore: true, before: writes[i].missing });
         });
         await finishChange(
             logged,

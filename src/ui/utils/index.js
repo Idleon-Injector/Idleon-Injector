@@ -81,6 +81,7 @@ function showFound(el, focus) {
     void el.offsetWidth; // restart the flash when the same row is found twice
     el.classList.add("search-found");
     el.addEventListener("animationend", () => el.classList.remove("search-found"), { once: true });
+    el.dispatchEvent(new Event("searchfound"));
     const fields = el.matches("button, input, select") ? [el] : el.querySelectorAll("input, select, textarea, button");
     // Not a Reset that is out of reach until there is something to reset. What was found itself always takes it: one of
     // a grid's slots, of which Tab reaches only one.

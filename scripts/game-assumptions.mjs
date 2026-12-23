@@ -230,6 +230,16 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        // The page shows a pressed card's bonus as the card screen does; it asks the game for the level itself.
+        where: "src/ui/pages/account/cards/cards.js (bonusOf)",
+        what: "the card screen's bonus (the card's level times cList.CardStuff[..][..][4])",
+        actual: (game) =>
+            /RunCodeOfTypeXforThingY\("CardLv",""\+\w+\.string\(this\._GenINFO\[23\]\)\)\*\w+\.asNumber\(this\._GenINFO\[44\]\[4\]\)/.test(
+                game
+            ),
+        expected: true,
+    },
+    {
         // The card screen draws CardsBorder + the card's level (tier + 1); the page shows tier 1 to 6 in frames 2 to 7.
         where: "src/ui/pages/account/cards/cards.js (FRAMES)",
         what: "card tier frames in the game's files (CardsBorder<n>.png)",

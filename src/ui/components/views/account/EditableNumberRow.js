@@ -28,7 +28,8 @@ const { div, span } = van.tags;
  *   the value lives) lets many lines save in one write; without it each line saves through `write`. Only for a row
  *   whose `write` takes the value as the field shows it. `refuse(value)`, when given, names a value `write` can't take
  *   (Set all then writes nothing).
- * - `failure`, a state, holds why the last save failed ("" when it didn't), for a page that says it where the row was
+ * - `failure`, a state, holds why the last save failed ("" when it didn't; the page sets it to "" once something else
+ *   saved the value), for a page that says it where the row was
  *   opened from, once the row is closed.
  * - `dropWhenOff` puts the stored value back when `disabled` turns the row off, with what it said: what was typed was for
  *   something that's gone, and a field that's off can't take it back itself.
@@ -138,7 +139,12 @@ export const EditableNumberRow = ({
             off = now;
         });
     }
-    if (failure) van.derive(() => (failure.val = status.val === "error" ? reason.val : ""));
+    if (failure) {
+        // A refused undo isn't one: the value was saved, and the row says why it stays.
+        van.derive(() => (failure.val = status.val === "error" && !undo.refused.val ? reason.val : ""));
+        // The page took it back (All to saved it, a Refresh read it): the row lets go of it too.
+        van.derive(() => failure.val === "" && status.rawVal === "error" && cancel());
+    }
 
     // Buttons stay enabled while the row saves, so Tab onto one never loses focus; a click then saves after it.
     const renderBuiltInAction = (action, fallbackLabel, fallbackValue, variant = "quiet") => {

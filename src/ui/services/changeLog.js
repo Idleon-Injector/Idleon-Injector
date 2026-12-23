@@ -142,12 +142,16 @@ export const gestureTarget = () => gesture.target;
 
 /**
  * A switch, a row's toggle (Omni Jade, 2×), a field's − / +, a step picker (a tier) or a pick from a list (a dropdown,
- * a pick in place) undoes itself: flipping again, pressing the other one or picking the old one puts it back. Its save
+ * a pick in place, a picture on the right of a page of pictures) undoes itself: flipping again, pressing the other one or picking the old one puts it back. Its save
  * offers no row Undo; History still has it with its own Undo (Lumi, #81). A row with a switch and fields follows the
  * control that saved it.
  */
 export const undoesItself = (control) =>
-    Boolean(control?.closest?.(".toggle-switch, .row-toggle, .number-input-btn, .step-picker, select, .pick-in-place"));
+    Boolean(
+        control?.closest?.(
+            ".toggle-switch, .row-toggle, .number-input-btn, .step-picker, .press-choices:not(.is-for-all) button, select, .pick-in-place"
+        )
+    );
 
 /**
  * Keep what asked for a write, for a write that runs later (one waiting its turn): `inGesture(fn)` runs `fn` as if
@@ -313,6 +317,8 @@ export const startChange = (rawPaths) => {
                     path,
                     hasBefore: Boolean(owned && read?.ok && read.value !== undefined),
                     before: read?.ok ? read.value : undefined,
+                    // Read, but the game has nothing there: a write can say what that counts as (`missing`).
+                    absent: Boolean(owned && read?.ok && read.value === undefined),
                     character: saved ? saved.name : live ? active : null,
                     live,
                 });

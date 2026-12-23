@@ -308,24 +308,24 @@ function fieldAndPickBreaks(node, rows, where = "the page has") {
 
 /**
  * What opens, opened: on every tab, each opener (a button with `aria-expanded`: a row that holds a list, a pick in
- * place, a cog on the board) is pressed and what it shows is held to Fields and Picks, then it is closed again. An
+ * place, a cog on the board; the first picture of a page of pictures) is pressed and what it shows is held to Fields and Picks, then it is closed again. An
  * opener that only shows once another is open (a pick inside an opened row) is pressed while that one stays open.
  * `hosts` are the nodes the page put outside itself (the cog board's editor), checked with it.
  */
 export async function openedBreaks(node, hosts = []) {
     const breaks = [];
     const tabs = tabsOf(node);
-    const expanded = (el) => attr(el, "aria-expanded") === "true";
+    // A page of pictures (PressPage.js): its first one is an opener too; the others show the same kind of thing.
+    const isTile = (el) => has(el, "press-tile");
+    const expanded = (el) => String(attr(el, isTile(el) ? "aria-pressed" : "aria-expanded")) === "true";
     const openersIn = (roots) =>
-        roots.flatMap((root) =>
-            elements(root).filter(
-                (el) =>
-                    el.nodeName === "button" &&
-                    attr(el, "aria-expanded") !== undefined &&
-                    !attr(el, "disabled") &&
-                    shown(el)
-            )
-        );
+        roots.flatMap((root) => {
+            const buttons = elements(root).filter(
+                (el) => el.nodeName === "button" && !attr(el, "disabled") && shown(el)
+            );
+            const tile = buttons.find(isTile);
+            return buttons.filter((el) => el === tile || attr(el, "aria-expanded") !== undefined);
+        });
     // `seen`: the openers already showing before this one opened. ponytail: three levels deep, as deep as pages go.
     const press = async (opener, seen, depth) => {
         if (!expanded(opener)) click(opener);

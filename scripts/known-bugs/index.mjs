@@ -496,6 +496,11 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
         removeAttribute(name) {
             delete this.attributes[name];
         }
+        toggleAttribute(name, on = !this.hasAttribute(name)) {
+            if (on) this.setAttribute(name, "");
+            else this.removeAttribute(name);
+            return on;
+        }
         style = { setProperty() {} };
         // No layout in Node: every box is empty, at the top.
         getBoundingClientRect() {

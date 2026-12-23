@@ -37,7 +37,7 @@ const byClass = (root, name) =>
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 // A tabbed list whose tool asks a question; `shown` says whether its page is on screen.
-const listWithQuestion = (name, shown = true) => {
+const listWithQuestion = (name, shown = true, boxless = false) => {
     let ask;
     const list = TabbedList({
         name,
@@ -52,7 +52,8 @@ const listWithQuestion = (name, shown = true) => {
         toolsLabel: () => "All rows",
     });
     const tray = byClass(list, "tabbed-list__tools")[0];
-    tray.getClientRects = () => (shown ? [{}] : []);
+    tray.getClientRects = () => (shown && !boxless ? [{}] : []);
+    byClass(list, "tabbed-list__tools-label")[0].getClientRects = () => (shown ? [{}] : []);
     const label = () => text(byClass(list, "tabbed-list__tools-label")[0]);
     const open = async () => {
         ask({ question: `Change ${name}?`, confirmLabel: "Change", from: button(), onConfirm: () => {} });
@@ -96,6 +97,17 @@ test("Escape drops the question on the page showing, even while a page in the ba
     await tick();
     assert.equal(front.label(), "All rows");
     assert.equal(behind.label(), "Change Behind?");
+});
+
+// PressPage lays the tray out with the right side (`display: contents`), so it has no box of its own (#658).
+test("Escape drops the question of a tray without a box of its own, and takes the key", async () => {
+    const { label, open } = listWithQuestion("Boxless", true, true);
+    await open();
+    const event = { key: "Escape", defaultPrevented: false, preventDefault: () => (event.defaultPrevented = true) };
+    fire("keydown", event);
+    await tick();
+    assert.equal(label(), "All rows");
+    assert.ok(event.defaultPrevented, "a sheet under it stays open");
 });
 
 test("a question is dropped when the page search changes, and still when the tab changes", async () => {
@@ -179,7 +191,7 @@ test("the page search skips a row whose box the page hides", () => {
     pane.append = (node) => notes.push(node);
     pane.querySelector = () => egg;
     pane.querySelectorAll = (selector) =>
-        selector === ".account-row:not(.account-row--head), .item-slot, .game-tile" ? [egg, sword] : [];
+        selector === ".account-row:not(.account-row--head), .item-slot, .game-tile, .press-tile" ? [egg, sword] : [];
     pane.getAttribute = () => "page";
     globalThis.document.querySelector = () => ({ children: [pane] });
     globalThis.document.createTreeWalker = (info) => {

@@ -570,12 +570,29 @@ export const SystemCheats = (page, content) => {
         const elsewhere = store.app.menuPage && store.app.menuPage !== page.id;
         if (searchHits.val && openId.rawVal && !side.rawVal && !elsewhere) openId.val = null;
     });
+    const shown = () => {
+        if (showWhenPlaced && panel.isConnected) {
+            const show = showWhenPlaced;
+            showWhenPlaced = null;
+            show();
+        }
+        return true;
+    };
     const place = () => {
         const box = content.parentElement;
         const header = content.querySelector(".account-tab-header");
         if (!box || !header || !box.clientWidth) return false;
         watcher.observe(box);
         watcher.observe(header);
+        // A page whose right side is taken (PressPage.js) has room for them under what stands there.
+        const slot = content.querySelector("[data-cheats-slot]");
+        if (slot) watcher.observe(slot);
+        if (slot?.clientWidth) {
+            side.val = true;
+            narrow.val = slot.clientWidth < DEEP.narrow;
+            if (panel.parentElement !== slot) slot.append(panel);
+            return shown();
+        }
         // The column stands at the same place on every page, a narrower page's too (PageFrame).
         const listEnd = box.closest(".pages-frame")?.style.getPropertyValue("--list-end");
         const taken = Math.max(header.offsetWidth, parseFloat(listEnd) || 0);
@@ -595,12 +612,7 @@ export const SystemCheats = (page, content) => {
             narrow.val = box.clientWidth < DEEP.narrow + 2 * DEEP.edge;
             if (panel.previousElementSibling !== header) header.after(panel);
         }
-        if (showWhenPlaced && panel.isConnected) {
-            const show = showWhenPlaced;
-            showWhenPlaced = null;
-            show();
-        }
-        return true;
+        return shown();
     };
     // The page's header may come a frame or two after the page itself. A page not on screen by then (left at once, or
     // the menu hidden) stops asking every frame and is placed when it shows: its content grows from nothing.

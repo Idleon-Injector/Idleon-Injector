@@ -397,9 +397,10 @@ const trayReason = (run) => {
  * The tray of tools under a list's head (TabbedList, ListPanel), and the question a tool can ask in it before a risky
  * change (lowering, taking away). The question takes the tray's place, in its words and shapes, and waits for an
  * answer: no popup and no timer. Cancel or Escape drop it unanswered; `drop` does too (another tab), and so does a
- * change in the page search, since the question counted the rows the search showed when it was asked.
+ * change in the page search, since the question counted the rows the search showed when it was asked. `asking` holds the
+ * open question, or null.
  */
-const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
+export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     const asking = van.state(null);
     const questionId = `tabbed-list-question-${++listCount}`;
     // `pick`: the answer's run (onConfirm, or the second answer's), or null for Cancel.
@@ -522,11 +523,13 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     // Escape drops the question wherever focus is (a click on a tool left it outside the tray), but only on the page
     // showing: a page left open in the background keeps its question, and leaves Escape to the one on screen.
     document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || !asking.val || e.defaultPrevented || !node.getClientRects().length) return;
+        if (e.key !== "Escape" || !asking.val || e.defaultPrevented) return;
+        // Its line too: a tray laid out with its page (`display: contents`) has no box of its own.
+        if (![node, node.children[0]].some((part) => part.getClientRects().length)) return;
         e.preventDefault();
         answer(false);
     });
-    return { node, drop: () => (asking.val = null) };
+    return { node, asking, drop: () => (asking.val = null) };
 };
 
 /**

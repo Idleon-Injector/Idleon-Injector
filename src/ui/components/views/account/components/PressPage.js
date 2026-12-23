@@ -1,0 +1,619 @@
+/**
+ * What you press shows on the right: a page of things as pictures in a grid (`PressTile`), and beside it the pressed
+ * one: its picture, its name, what it gives, its choices as pictures (`PressChoices`), its fields, and the page's cheats
+ * under it. With nothing pressed the same place changes everything shown at once. Pressing another thing switches to
+ * it; the same one, the cross or Escape closes it. Nothing on the page moves: the right side has its own room, and where
+ * a window has none (a phone, a narrow window) it is a sheet over the page's foot, closed with the cross, by swiping it
+ * down or by going back.
+ *
+ *     const press = usePress({ want: (names) => loadArt("card", names) });
+ *     grid.append(PressTile({ press, id: "slimeG", name: "Slime", note: () => amount.val, picture: "A4", art: () => url }));
+ *     body: div({ class: "account-list" }, list, PressSide({ press, list, name: "Card", rest, detail: (id) => node }))
+ *
+ * The page's root carries the class `press-page` (styles/press-page.css). `list` is the page's `.tabbed-list`.
+ */
+import van from "../../../../vendor/van-1.6.0.js";
+import { Icons } from "../../../../assets/icons.js";
+import { NOTHING } from "../../../../services/gamePictures.js";
+import { paintFrame } from "../../../../utils/index.js";
+import { searchHits } from "../../../../menu/pageSearch.js";
+import { buildNodes, joinClasses } from "../accountShared.js";
+
+const { aside, button, div, h2, img, p, span, wbr } = van.tags;
+
+/** How big the right side draws, from what the window gives it: the pressed thing and its choices, in steps of the game's pixels. */
+const SIZES = { tile: 2, big: 5, choice: 2 };
+/** The right side needs this much page beside the sidebar; under it, it is a sheet. */
+const SIDE_FROM = 760;
+/** The pictures painted in one go. */
+const AT_ONCE = 8;
+/** The pressed things whose right side is kept, the last ones pressed: all of a page's would add up to thousands of nodes. */
+const KEPT = 12;
+
+const painted = new Map();
+/**
+ * A picture as an image URL at `width` x `height` px, crisp at any screen scale (paintFrame); `source` gives the canvas
+ * to draw, asked only the first time.
+ */
+export const paintAt = (key, width, height, source) => {
+    const ratio = window.devicePixelRatio || 1;
+    const name = `${key}|${width}x${height}|${ratio}`;
+    if (painted.has(name)) return painted.get(name);
+    const from = source();
+    const out = document.createElement("canvas");
+    out.width = Math.round(width * ratio);
+    out.height = Math.round(height * ratio);
+    paintFrame(out, from, 0, from.width, from.height);
+    const url = out.toDataURL("image/png");
+    painted.set(name, url);
+    return url;
+};
+
+const visible = (node) => node.getClientRects().length > 0;
+
+/**
+ * Arrow keys move through pictures laid out in lines: Left and Right one, Up and Down to the nearest one in the next
+ * line, Home and End to the ends. They only move; Enter or Space presses.
+ */
+const moveByKeys = (e, items) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)) return;
+    const shown = items.filter(visible);
+    const at = shown.indexOf(e.target);
+    if (at < 0) return;
+    e.preventDefault();
+    let to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: shown.length - 1 }[e.key];
+    if (to === undefined) {
+        const down = e.key === "ArrowDown";
+        const from = shown[at].getBoundingClientRect();
+        const boxes = shown.map((item) => item.getBoundingClientRect());
+        const past = boxes.filter((box) => (down ? box.top >= from.bottom - 1 : box.bottom <= from.top + 1));
+        const line = down ? Math.min(...past.map((box) => box.top)) : Math.max(...past.map((box) => box.top));
+        let nearest = Infinity;
+        boxes.forEach((box, i) => {
+            const off = Math.abs(box.left + box.width / 2 - from.left - from.width / 2);
+            if (Math.abs(box.top - line) > 1 || off >= nearest) return;
+            nearest = off;
+            to = i;
+        });
+    }
+    shown[Math.max(0, Math.min(shown.length - 1, to ?? at))].focus();
+};
+
+/**
+ * A page's pressed thing. `want(names)` asks the game for the pictures of the tiles that come near the screen
+ * (PressTile's `picture`) and resolves once they are in or can't come, so a page of hundreds asks for and paints only
+ * what is looked at.
+ */
+export const usePress = ({ want = () => {} } = {}) => {
+    /** The pressed thing's id, null for none. */
+    const open = van.state(null);
+    /** The sheet for everything at once, opened by its own button (PressAll): beside the page it always shows. */
+    const all = van.state(false);
+    /** Whether the right side is a sheet now. */
+    const sheet = van.state(false);
+    const sizes = van.state(SIZES);
+    /** The list's room in px, for a page that sizes its tiles to fit. */
+    const room = van.state({ width: 0, height: 0 });
+    const tiles = new Map(); // id -> { node, picture, near }
+    /** Goes up as tiles are made. */
+    const made = van.state(0);
+    const byNode = new WeakMap();
+    let observer = null;
+
+    // Asked first, then painted a line at a time with a pause after each: all of a screen's at once hold the page up.
+    const waiting = new Set();
+    const bringNear = async (came) => {
+        came.forEach((tile) => waiting.add(tile));
+        const names = came.map((tile) => tile.picture).filter(Boolean);
+        if (names.length) await want(names);
+        while (came.length) {
+            for (const tile of came.splice(0, AT_ONCE)) {
+                tile.near.val = true;
+                waiting.delete(tile);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+    };
+
+    const close = () => {
+        open.val = null;
+        all.val = false;
+    };
+    return {
+        open,
+        all,
+        sheet,
+        sizes,
+        room,
+        tiles,
+        made,
+        close,
+        /** What scrolls the list, once it's on screen. */
+        scroller: null,
+        /** Press a thing: it opens, or closes when it was open. */
+        toggle: (id) => {
+            all.val = false;
+            open.val = open.rawVal === id ? null : id;
+        },
+        watch: (node, tile) => {
+            byNode.set(node, tile);
+            made.val++;
+            observer?.observe(node);
+        },
+        /** Ask again for the pictures near the screen that didn't come. */
+        again: () =>
+            want([...tiles.values()].filter((tile) => tile.near.rawVal && tile.picture).map((tile) => tile.picture)),
+        /** Look for the tiles near `scroller`'s part on screen. */
+        lookIn: (scroller) => {
+            observer?.disconnect();
+            observer = new IntersectionObserver(
+                (entries) => {
+                    for (const { target, isIntersecting } of entries)
+                        if (!isIntersecting) byNode.get(target).near.val = false;
+                    const came = entries
+                        .filter((entry) => entry.isIntersecting)
+                        .map(({ target }) => byNode.get(target));
+                    void bringNear(came.filter((tile) => !waiting.has(tile) && !tile.near.rawVal));
+                },
+                { root: scroller, rootMargin: "500px 0px" }
+            );
+            for (const { node } of tiles.values()) observer.observe(node);
+        },
+    };
+};
+
+/**
+ * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
+ * the tile is near the screen. `search` adds words the top bar's search finds it by.
+ *
+ * @param {object} opts
+ * @param {ReturnType<typeof usePress>} opts.press
+ * @param {string} opts.id
+ * @param {string} opts.name
+ * @param {*} [opts.note]
+ * @param {string} [opts.picture] its picture's name, for `want`
+ * @param {() => string} opts.art
+ * @param {() => string} [opts.failed] what is wrong with it in two or three words ("Not saved"), "" for nothing: said in
+ *   the note's place, so a save that failed after another thing was pressed isn't lost. The page takes it back once the
+ *   tools for everything saved it, or on the player's own Refresh (not on every read: an undo reads too)
+ * @param {() => boolean} [opts.bare] whether there is nothing on it (no attire): its picture stands back
+ */
+export const PressTile = ({
+    press,
+    id,
+    name,
+    note = null,
+    picture = "",
+    art,
+    search = "",
+    failed = () => "",
+    bare = () => false,
+}) => {
+    const near = van.state(false);
+    // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
+    // press on All to changes hundreds.
+    let last = NOTHING;
+    // Tiles are made after a read, and again when the page's things are others: what the old ones follow ends with them.
+    const [node] = buildNodes(() =>
+        button(
+            {
+                type: "button",
+                class: () =>
+                    joinClasses(
+                        "press-tile",
+                        press.open.val === id && "is-open",
+                        failed() && "is-failed",
+                        bare() && "is-bare"
+                    ),
+                "aria-pressed": () => String(press.open.val === id),
+                "data-search": `${name} ${search}`,
+                tabindex: "-1",
+                onclick: (e) => {
+                    press.toggle(id);
+                    // From the keyboard (a click no pointer made) the keys go on in what it opened.
+                    if (e.detail === 0 && press.open.rawVal === id) press.enter?.();
+                },
+            },
+            span(
+                { class: "press-tile__art", "aria-hidden": "true" },
+                img({ alt: "", src: () => (near.val ? (last = art()) : last) })
+            ),
+            span({ class: "press-tile__name" }, name),
+            note === null ? null : span({ class: "press-tile__note" }, () => failed() || note())
+        )
+    );
+    const tile = { node, picture, near };
+    press.tiles.set(id, tile);
+    press.watch(node, tile);
+    // The menu's search opens what it found.
+    node.addEventListener("searchfound", () => press.open.rawVal === id || press.toggle(id));
+    return node;
+};
+
+/** The tiles' grid: arrow keys move in it, Tab reaches one of them. */
+export const PressGrid = ({ className = "", ...props } = {}, ...tiles) =>
+    div({ ...props, class: joinClasses("press-grid", className) }, ...tiles);
+
+/** What the right side starts with: the thing's picture, its name, and lines under it (`lines`: text, or functions of it). */
+export const PressHead = ({ art, name, lines = [] }) =>
+    div(
+        { class: "press-head" },
+        div({ class: "press-head__art", "aria-hidden": "true" }, art),
+        div(
+            { class: "press-head__words" },
+            // A long character name breaks at its underscores.
+            h2(
+                { class: "press-head__name account-row__name" },
+                ...name.split("_").flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
+            ),
+            ...lines.map((line, i) =>
+                p(
+                    {
+                        class: `press-head__line${i ? " is-quiet" : ""}`,
+                        ...(typeof line === "function" && { hidden: () => !line() }),
+                    },
+                    line
+                )
+            )
+        )
+    );
+
+/**
+ * A pick out of pictures (a card's tier, an outfit): each its picture with its name under it, the picked one bright.
+ * Arrow keys move, Enter picks. A pick undoes itself, as a step picker's does (changeLog's undoesItself); one that
+ * changes many things at once has the class `is-for-all` and gets an Undo all. Made again after a read (outside
+ * `detail`), it goes through `buildNodes`.
+ *
+ * @param {object} opts
+ * @param {string} opts.name what is picked, for assistive technology
+ * @param {{ id: *, art: Node, label: string, note?: string, say?: string }[]} opts.options `say`: the label in full
+ *   where it is short ("Tier 1")
+ * @param {() => *} opts.picked
+ * @param {(id: *, button: HTMLElement) => *} opts.onPick
+ * @param {boolean} [opts.again] whether a press on the picked one counts too (a pick that failed is tried again)
+ * @param {() => boolean} [opts.disabled]
+ */
+export const PressChoices = ({
+    name,
+    options,
+    picked,
+    onPick,
+    again = false,
+    disabled = () => false,
+    className = "",
+}) => {
+    const buttons = options.map(({ id, art, label, note, say }) =>
+        button(
+            {
+                type: "button",
+                "data-id": id,
+                class: () => joinClasses("press-choice", picked() === id && "is-picked"),
+                "aria-pressed": () => String(picked() === id),
+                ...(say && { "aria-label": say }),
+                disabled: () => disabled(),
+                onclick: (e) => {
+                    if (again || picked() !== id) onPick(id, e.currentTarget);
+                },
+            },
+            span({ class: "press-choice__art", "aria-hidden": "true" }, art),
+            span({ class: "press-choice__name" }, label),
+            note ? span({ class: "press-choice__note" }, note) : null
+        )
+    );
+    return div(
+        {
+            class: joinClasses("press-choices", className),
+            role: "group",
+            "aria-label": name,
+            onkeydown: (e) => moveByKeys(e, buttons),
+        },
+        ...buttons
+    );
+};
+
+/** Opens the right side for everything at once where it is a sheet; beside the page that always shows. */
+export const PressAll = (press, label) =>
+    button(
+        {
+            type: "button",
+            class: "account-btn btn-quiet btn-sm press-all",
+            hidden: () => !press.sheet.val,
+            onclick: () => {
+                press.open.val = null;
+                press.all.val = true;
+                press.enter?.();
+            },
+        },
+        label
+    );
+
+/*
+ * Going back closes the sheet: it is a step of its own in the browser's history while it is open. One sheet at a time
+ * for the whole menu, as only one page shows.
+ */
+let backs = null; // what the sheet's step closes
+let leaving = false;
+const stepIn = (close) => {
+    backs = close;
+    if (!leaving) history.pushState({ sheet: true }, "");
+};
+const stepOut = () => {
+    if (!backs) return;
+    backs = null;
+    leaving = true;
+    history.back();
+};
+let listens = false;
+const listenForBack = () => {
+    if (listens) return;
+    listens = true;
+    window.addEventListener("popstate", () => {
+        // The step closing the sheet took back itself; one opened again meanwhile gets a new step.
+        if (leaving) {
+            leaving = false;
+            if (backs) history.pushState({ sheet: true }, "");
+            return;
+        }
+        const close = backs;
+        backs = null;
+        close?.();
+    });
+};
+
+/**
+ * The right side itself. What a thing shows (`detail(id)`) is made when it is pressed, and the last ones (KEPT) stay, so
+ * their saves, their Undo and why a save failed are still there when they are pressed again. An older one is made anew;
+ * its change is in History.
+ *
+ * @param {object} opts
+ * @param {ReturnType<typeof usePress>} opts.press
+ * @param {HTMLElement} opts.list the page's `.tabbed-list`
+ * @param {string} opts.name what it shows, for assistive technology ("Card")
+ * @param {Node} opts.rest what changes everything shown at once
+ * @param {(id: string) => Node} opts.detail
+ * @param {() => boolean} [opts.on] whether the page has a right side now (a page's other tab hasn't)
+ * @returns {HTMLElement & { forget: () => void }} `forget()` drops the kept details, once the page's things are others
+ */
+export const PressSide = ({ press, list, name, rest, detail, on = () => true }) => {
+    const made = new Map(); // id -> node
+    const dropped = van.state(0);
+    const stage = div(
+        { class: "press-side__stage" },
+        div({ class: "press-side__one", hidden: () => press.open.val !== null }, rest)
+    );
+    const shows = () => on() && (!press.sheet.val || press.open.val !== null || press.all.val);
+    const cross = button(
+        {
+            type: "button",
+            class: "press-side__close",
+            "aria-label": "Close",
+            hidden: () => press.open.val === null && !press.sheet.val,
+            onclick: () => leave(true),
+        },
+        Icons.Close()
+    );
+    const side = aside(
+        {
+            class: () => joinClasses("press-side", press.sheet.val && "is-sheet"),
+            "aria-label": name,
+            hidden: () => !shows(),
+        },
+        cross,
+        stage,
+        div({ class: "press-side__cheats", "data-cheats-slot": "" })
+    );
+    side.forget = () => {
+        made.forEach((node) => node.remove());
+        made.clear();
+        press.tiles.clear();
+        dropped.val++;
+    };
+
+    // Closed from inside it, focus goes back to the thing it was about.
+    const leave = (back) => {
+        const from = press.tiles.get(press.open.rawVal)?.node ?? list.querySelector(".press-all");
+        press.close();
+        if (back && from) from.focus({ preventScroll: true });
+    };
+    press.enter = () =>
+        requestAnimationFrame(() =>
+            [...stage.querySelectorAll("button, input")]
+                .filter((node) => visible(node) && !node.disabled && node.tabIndex >= 0)
+                .sort((a, b) => b.matches(".is-picked") - a.matches(".is-picked"))[0]
+                ?.focus({ preventScroll: true })
+        );
+
+    // VanJS lets go of nodes that left the page only a second after what they follow gains a follower, and a card's own
+    // amount gains none: followed once more, by a detail nobody sees, it drops both.
+    // ponytail: builds one detail more per drop (about a millisecond); a `follows(id)` from the page if one gets heavy.
+    const unfollow = (id) => setTimeout(() => press.tiles.has(id) && buildNodes(() => detail(id)), 0);
+    van.derive(() => {
+        const id = press.open.val;
+        void dropped.val;
+        if (id === null) return;
+        let node = made.get(id);
+        if (!node) {
+            [node] = buildNodes(() =>
+                div({ class: "press-side__one", hidden: () => press.open.val !== id }, detail(id))
+            );
+            stage.append(node);
+        }
+        // Pressed last stands last.
+        made.delete(id);
+        made.set(id, node);
+        for (const [old, was] of made) {
+            if (made.size <= KEPT) break;
+            // One that still saves says how that went, and one that failed why.
+            if (was.querySelector(".is-saving, .is-save-failed")) continue;
+            was.remove();
+            made.delete(old);
+            unfollow(old);
+        }
+    });
+
+    // ---- Where it stands, and how big it draws: from the page's own width, as the sidebar may be folded. ----
+    const page = () => side.closest(".tab-container");
+    const scrollerOf = () => {
+        let node = list.querySelector(".tabbed-list__body");
+        while (node && node !== document.body && !/auto|scroll/.test(getComputedStyle(node).overflowY))
+            node = node.parentElement;
+        return node;
+    };
+    let scroller = null;
+    let measured = "";
+    const measure = () => {
+        const box = page();
+        if (!box?.clientWidth) {
+            // Another page opened: a sheet doesn't wait over it.
+            if (press.sheet.rawVal) press.close();
+            return;
+        }
+        const width = box.clientWidth;
+        const tall = window.innerHeight;
+        const sheet = width < SIDE_FROM || !window.matchMedia("(min-width: 1024px)").matches;
+        const own = Math.round(sheet ? Math.min(width, 520) : Math.max(300, Math.min(418, width * 0.264)));
+        const big = sheet ? 3 : own >= 400 && tall >= 880 ? 5 : tall >= 740 ? 4 : 3;
+        const sizes = { tile: 2, big, choice: own >= 356 ? 2 : 1.5 };
+        const at = JSON.stringify([sheet, own, sizes]);
+        if (at !== measured) {
+            measured = at;
+            box.style.setProperty("--press-side", `${own}px`);
+            box.style.setProperty("--press-gap", `${Math.round(Math.max(28, Math.min(50, width * 0.032)))}px`);
+            box.style.setProperty("--press-big", String(sizes.big));
+            box.style.setProperty("--press-choice", String(sizes.choice));
+            const roomy = own >= 400 && !sheet;
+            box.style.setProperty("--press-name", roomy ? "1.625rem" : "1.375rem");
+            box.style.setProperty("--press-head-gap", roomy ? "24px" : "18px");
+            box.toggleAttribute("data-press-sheet", sheet);
+            stage.style.minHeight = "";
+            press.sheet.val = sheet;
+            press.sizes.val = sizes;
+        }
+        // A sheet leaves the sidebar in reach.
+        if (sheet) box.style.setProperty("--press-left", `${Math.round(box.getBoundingClientRect().left)}px`);
+        const now = scrollerOf();
+        if (now && now !== scroller) press.lookIn((press.scroller = scroller = now));
+        const body = list.querySelector(".tabbed-list__body");
+        const room = { width: body.clientWidth, height: body.clientHeight };
+        if (room.width !== press.room.rawVal.width || room.height !== press.room.rawVal.height) press.room.val = room;
+        // Tiles narrower than a long name in its full size take a smaller one, on two lines.
+        list.toggleAttribute("data-narrow-tiles", (room.width - 42) / 8 < 122);
+    };
+    const sized = new ResizeObserver(measure);
+    const start = () => {
+        const box = page();
+        if (!box) return void requestAnimationFrame(start);
+        sized.observe(box);
+        sized.observe(list);
+        measure();
+    };
+    requestAnimationFrame(start);
+
+    // The cheats under it, and a sheet's top, keep their place: the stage stays as tall as the tallest it showed.
+    const grew = new ResizeObserver(() => {
+        const height = Math.max(...[...stage.children].map((node) => node.offsetHeight));
+        if (height > (parseFloat(stage.style.minHeight) || 0)) stage.style.minHeight = `${height}px`;
+    });
+    grew.observe(stage);
+
+    // ---- Tab reaches one tile: the open one, or the one the keys were on last. ----
+    const settle = () => {
+        const nodes = [...press.tiles.values()].map(({ node }) => node);
+        const now = nodes.find((node) => node.tabIndex === 0 && visible(node));
+        if (!now) nodes.find(visible)?.setAttribute("tabindex", "0");
+    };
+    const reach = (node) => {
+        for (const other of press.tiles.values()) if (other.node.tabIndex === 0) other.node.tabIndex = -1;
+        node.tabIndex = 0;
+    };
+    list.addEventListener("focusin", (e) => {
+        const tile = e.target.closest?.(".press-tile");
+        if (tile) reach(tile);
+    });
+    list.addEventListener("keydown", (e) => {
+        if (!e.target.closest?.(".press-tile")) return;
+        moveByKeys(
+            e,
+            [...press.tiles.values()].map(({ node }) => node)
+        );
+    });
+    van.derive(() => {
+        void searchHits.val;
+        void press.room.val;
+        void press.made.val;
+        requestAnimationFrame(settle);
+    });
+
+    // ---- Escape closes it, unless it only took back what was typed. ----
+    let typed = null;
+    document.addEventListener("keydown", (e) => (typed = e.key === "Escape" ? e.target.value : null), true);
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || e.defaultPrevented || !visible(side)) return;
+        if (press.open.rawVal === null && !press.all.rawVal) return;
+        if (!side.contains(e.target) && !list.contains(e.target) && e.target !== document.body) return;
+        if (typed !== undefined && e.target.value !== typed) return;
+        e.preventDefault();
+        leave(true);
+    });
+
+    // ---- The sheet: back closes it, a swipe down too, and the pressed thing stays in sight over it. ----
+    listenForBack();
+    let stepped = false;
+    van.derive(() => {
+        const opened = press.sheet.val && shows();
+        list.toggleAttribute("data-alone", !on());
+        list.toggleAttribute("data-under-sheet", opened);
+        if (opened === stepped) return;
+        stepped = opened;
+        if (opened) stepIn(press.close);
+        else stepOut();
+    });
+    van.derive(() => {
+        const tile = press.sheet.val && press.tiles.get(press.open.val)?.node;
+        if (!tile) return;
+        requestAnimationFrame(() => {
+            if (!visible(side) || !scroller) return;
+            list.style.setProperty("--press-sheet", `${side.offsetHeight}px`);
+            const under = tile.getBoundingClientRect().bottom + 12 - (window.innerHeight - side.offsetHeight);
+            if (under > 0) scroller.scrollTop += under;
+        });
+    });
+    let from = null;
+    side.addEventListener(
+        "touchstart",
+        (e) => {
+            from = null;
+            if (!press.sheet.rawVal || e.touches.length > 1 || side.scrollTop > 0 || e.target.closest("input")) return;
+            from = { x: e.touches[0].clientX, y: e.touches[0].clientY, since: e.timeStamp, by: 0 };
+        },
+        { passive: true }
+    );
+    side.addEventListener(
+        "touchmove",
+        (e) => {
+            if (!from) return;
+            const by = e.touches[0].clientY - from.y;
+            // Up, or more sideways than down: the sheet's own scroll.
+            if (!from.by && (by < 6 || Math.abs(e.touches[0].clientX - from.x) > by)) {
+                if (Math.abs(by) > 6) from = null;
+                return;
+            }
+            if (e.cancelable) e.preventDefault();
+            from.by = Math.max(0, by);
+            side.style.transform = `translateY(${from.by}px)`;
+            side.style.transition = "none";
+        },
+        { passive: false }
+    );
+    const letGo = (e) => {
+        if (!from?.by) return;
+        const quick = from.by / Math.max(1, e.timeStamp - from.since) > 0.5;
+        side.style.transition = "";
+        side.style.transform = "";
+        if (e.type === "touchend" && (from.by > 90 || (quick && from.by > 24))) leave(false);
+        from = null;
+    };
+    side.addEventListener("touchend", letGo);
+    side.addEventListener("touchcancel", letGo);
+    return side;
+};

@@ -93,7 +93,7 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 - **Row switches:** a setting that switches per line (Omni Jade, Organic) is a button or switch on that line, never a
   tab or page of its own. _test (a tab that lists another tab's lines again, a switch each)_
 - **Names:** the game's names in normal case ("Thicc Skin", never THICC*SKIN), and so are titles, tabs, headings and
-  buttons; the bonus first where the game has one (`RowTitles`). \_test (capitals), review (bonus first)*
+  buttons; the name first and big, its bonus smaller under it. \_test (capitals), review (name first)*
 - **Title:** a page's title is its sidebar name, with its system's icon. _test_
 - **Search:** old page names stay as search words; the tabs a page declares (`tabs` in `definePage`) are its real tabs;
   a limited gem shop buy sits in a quiet "Gem shop" group on its system's page, found by "gem shop", "limited" and
@@ -456,11 +456,43 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   stays, like on Stamps"; `rowPictures`). Which picture belongs to which row comes from the game's code, never a guess;
   a row without one keeps the names in line. A game that gives no pictures leaves no room for them, and the pictures
   are in before the rows show, so nothing jumps. _test (game-picture-rows)_
-- **A thing with a bonus shows the bonus first** (`RowTitles`): players know stamps and statues by what they do, so the
-  bonus is the row's main line ("Base HP", "Move Speed %") and the name sits under it, small and muted ("Heart
-  Stamp"). Only the game's words show, never a number the page works out: the game's own numbers come from many
-  multipliers. A percent bonus ends in "%".
+- **The name first and big, its bonus smaller under it** (Lumi, 2026-12-23, for every page; Cards and the Attire Rack do
+  it, pages from before still show the bonus first until their turn). Only the game's words show, never a number the
+  page works out: the game's own numbers come from many multipliers. A card's bonus has its number, because the game
+  gives both halves of it (the card's level, and what a level adds). A percent bonus ends in "%".
 - **A warning banner holds only a warning.** A useful fact that isn't one becomes a short line under the title.
+
+### What you press shows on the right (Lumi picked it from pictures, 2026-12-23)
+
+For a page of things the game shows as pictures (Cards, the Attire Rack's characters; next the Upgrade Vault,
+Achievements, Orion's upgrades). The pieces are `components/PressPage.js` and `styles/press-page.css`.
+
+- **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
+  own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
+  Groups stand under each other with their name and count; a page's pick of a group jumps to it.
+- **The pressed one shows on the right** (`PressSide`): its picture big, its name, its bonus under it, its choices as
+  pictures (`PressChoices`, the picked one bright and its name in lavender), its number across the whole width, and one
+  line kept for ✓, Undo and why a save failed. The page's Cheats stand under it. In the grid it has the lavender ring,
+  the one thing outlined on the page.
+- **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
+  over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
+  until one is typed (Lumi missed it when it only came with the number).
+- **A page in groups has "All" as the first entry of its group list** ("All regions"): the right side then says "All 290
+  cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
+- **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
+  stay where they are: what a thing doesn't have leaves its room empty. The right side stands still while the grid
+  scrolls.
+- **Under 1024 px, or where the page has under 760 px, it is a sheet** over the page's foot, beside the sidebar: the
+  cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. "Change all" (or "Give
+  everyone") on the page opens it for everything.
+- **Keys:** Tab reaches the grid once, arrows move in it, Enter opens and goes on in what it opened, Escape goes back to
+  the picture.
+- **Pictures are asked for and painted near the screen only** (`usePress`'s `want`), so hundreds open at once. Without
+  pictures from the game the same page shows names and numbers, with no room kept.
+- **A save that failed is said in both places:** the reason under its field, "Not saved" under its picture, so it isn't
+  lost once another one is pressed.
+- **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
+  the right side keeps the last 12 things pressed: otherwise every one ever shown stays in memory.
 
 ### Picks with states (decided on Pets, 2026-11-21)
 
@@ -710,14 +742,16 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **A second way a page is split sits on the line under the title, like a character:** the Task Board's world ("World
   [World 1] Blunder Hills"), the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
 - **A quiet fact sits under a row's name** (`RowTitles`' `note`): muted, the name's size, wrapping rather than cut off.
-  Cards' "Next tier at 46", the Event Shop's "Reenter town to see the 12 new storage slots".
+  The Event Shop's "Reenter town to see the 12 new storage slots".
 - **A number the list's Set all must not touch** (a character's money) sits in its own short panel above the list. Main
   level isn't a Set all line either: raising it gets you shadowbanned, said in amber under its name.
-- **A card's tier is a step picker beside its amount** (1 to 6; it sets the amount to that tier's least), "Tier 3" at
-  rest, with All to in the tray. Thirteen regions are a pick ("Region [Blunder Hills]"), named as the game names them.
-- **Outfit bonuses are a switch list** ("On", and "Worn" beside the one the character in play wears), with All on and All
-  off. A character's attire is picked in place under its row, its name the row's title, like a chip slot. Give everyone
-  is a pick in the tray that asks there before it replaces what everyone wears.
+- **Cards are the game's card screen** (What you press shows on the right): eight to a line, all regions one under the
+  other. Region ("Region [Blunder Hills]", named as the game names them) jumps to one and follows the scroll. A tier is
+  picked as the card itself in the game's six frames, each with the amount it needs; it sets the amount to that.
+- **Outfit bonuses are a switch list** ("Worn" beside the one the character in play wears), with All on and All off:
+  the name, under it its bonuses, and under those its stats. Stats of the same amount are one ("+10 STR, AGI, WIS, LUK").
+- **Characters are pictures of what they wear** (What you press shows on the right), as big as all of them fit. An outfit
+  is picked as its picture; with no one pressed the same place is Give everyone, which asks before it replaces.
 - **A loadout shows what it changes slot by slot**, a slot it keeps muted ("Kept"). Equip, Delete and Perfect equipped
   ask in the tray. A name for a new loadout is typed in the tray, joined to Add loadout: the one text field, since a
   name isn't a value (`data-name-field`, which the Fields check lets through).

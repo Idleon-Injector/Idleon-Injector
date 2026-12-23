@@ -1,26 +1,29 @@
 /**
  * Account - Cards
  *
- * Every card's amount (gga.Cards[0].h, by monster id), in the game's card regions (cList.CardStuff). A region is
- * picked on the list's head ("Region [Blunder Hills]", 14 of them, more than tabs hold); each card's line has its
- * amount and its tier, a step picker that sets the amount to the tier's least (base cards needed x 1, 3, 5, 16, 459,
- * 14645, plus one). The tray's All to gives the region's cards one tier, asking first when that lowers one; Set all
- * gives them one amount. Cards the game names nowhere are a last "Other cards" part.
+ * The game's card screen: every card as its picture, eight to a line, in the game's card regions one under the other
+ * (cList.CardStuff), each with its amount (gga.Cards[0].h, by monster id). "Region [Blunder Hills]" jumps to a region and
+ * follows the scroll. A pressed card shows on the right (PressPage): what it gives, its tier picked as the card in the
+ * game's six frames, each with the amount it needs (base cards needed x 1, 3, 5, 16, 459, 14645, plus one), and its
+ * amount. With none pressed the same place changes the region's cards at once: one tier (asking first when that lowers
+ * one), or one amount. Cards the game names nowhere are a last "Other cards" part.
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { gga, readCList, readComputedMany, readGgaEntries } from "../../../services/api.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
-import { paintFrame, toIndexedArray } from "../../../utils/index.js";
+import { toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
-import { AllToTool } from "../../../components/views/account/BulkActionBar.js";
+import { AllToTool, SetAllTool } from "../../../components/views/account/BulkActionBar.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
     adjustFormattedIntInput,
+    bonusText,
     cleanName,
     createStaticRowReconciler,
     getOrCreateState,
+    joinClasses,
     largeFormatter,
     largeParser,
     resolveNumberInput,
@@ -28,15 +31,24 @@ import {
     toInt,
     unwrapH,
     useWriteStatus,
-    writeVerified,
+    writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { TabbedList } from "../../../components/views/account/tabShared.js";
+import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
+import {
+    paintAt,
+    PressAll,
+    PressChoices,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import { ToolsTray } from "../../../components/views/account/tabShared.js";
 
-const { div, span, img } = van.tags;
+const { canvas, div, h2, img, span } = van.tags;
 
 const CARD_PATH = "Cards[0].h";
 const TIER_MULTIPLIERS = [1, 3, 5, 16, 459, 14645];
@@ -62,6 +74,12 @@ const CARD_REGIONS = [
     ["Y", "Events"],
 ].map(([letter, name]) => ({ key: `region-${letter}`, letter, name }));
 const OTHER = { key: "other", name: "Other cards" };
+/** Picked in the Region list: the right side changes every card. Scrolling leaves it picked. */
+const ALL = "all";
+const ALL_NAME = "All regions";
+
+/** The cards made with the page: more than a tall screen holds. */
+const AT_ONCE = 40;
 
 const toUnwrappedIndexedArray = (value) => toIndexedArray(unwrapH(value));
 // The last tier reached, 0 below the first. Chromium 87 (the Steam client) has no findLastIndex.
@@ -80,114 +98,64 @@ const nextTierLine = (amount, thresholds) => {
  * read from the picture. A card the account has none of shows the game's blank card.
  */
 const FRAMES = TIERS.map((tier) => String(tier.value + 1));
-// The frame pictures' size in the game: the card (28x36) sits at its top left, the frame's line on the card's edge.
-const FRAME_WIDTH = 31;
-const FRAME_HEIGHT = 43;
-const painted = new Map();
-/**
- * A card, and its frame when it has one, as an image URL at the box's size: put together at the game's size, then
- * drawn as monster pictures are (paintFrame), crisp at any screen scale. NOTHING while a picture is on its way.
- */
-const paintCard = (cardKey, frameKey) => {
+// The card's size in the game, and how far its frame reaches under it. The frame pictures are 3 px wider than their line.
+const CARD_WIDTH = 28;
+const CARD_HEIGHT = 43;
+/** A card, in its frame when it has one, as an image URL at `scale` times the game's size; NOTHING while it's on its way. */
+const paintCard = (cardKey, frameKey, scale) => {
     const card = art.get(cardKey);
     const frame = frameKey ? art.get(frameKey) : null;
-    if (!card || (frameKey && !frame)) return NOTHING;
-    const ratio = window.devicePixelRatio || 1;
-    const key = `${cardKey}|${frameKey}|${ratio}`;
-    if (painted.has(key)) return painted.get(key);
-    const base = document.createElement("canvas");
-    base.width = FRAME_WIDTH;
-    base.height = FRAME_HEIGHT;
-    const pen = base.getContext("2d");
-    pen.drawImage(card.image, card.x, 0, card.width, card.height, 0, 0, card.width, card.height);
-    // The blank card is see-through black, drawn for the game's light card screen: on that light it's a grey card,
-    // which stays plain on the menu's dark rows.
-    if (cardKey === "card:Blank") {
-        const shown = pen.getImageData(0, 0, card.width, card.height);
-        for (let i = 0; i < shown.data.length; i += 4) {
-            const alpha = shown.data[i + 3] / 255;
-            if (!alpha) continue;
-            for (let c = 0; c < 3; c++) shown.data[i + c] = Math.round(shown.data[i + c] * alpha + 255 * (1 - alpha));
-            shown.data[i + 3] = 255;
-        }
-        pen.putImageData(shown, 0, 0);
+    // It follows the pictures coming in only while one of its own is missing: the others leave it alone.
+    if (!card || (frameKey && !frame)) {
+        void artReady.val;
+        return NOTHING;
     }
-    if (frame) pen.drawImage(frame.image, frame.x, 0, frame.width, frame.height, 0, 0, frame.width, frame.height);
-    // The box's art is 40x56 (cards.css).
-    const out = document.createElement("canvas");
-    out.width = Math.round(40 * ratio);
-    out.height = Math.round(56 * ratio);
-    paintFrame(out, base, 0, base.width, base.height);
-    const url = out.toDataURL("image/png");
-    painted.set(key, url);
-    return url;
+    return paintAt(`${cardKey}|${frameKey}`, CARD_WIDTH * scale, CARD_HEIGHT * scale, () => {
+        const base = canvas({ width: CARD_WIDTH, height: CARD_HEIGHT });
+        const pen = base.getContext("2d", { willReadFrequently: true });
+        pen.drawImage(card.image, card.x, 0, card.width, card.height, 0, 0, card.width, card.height);
+        // The blank card is see-through black, drawn for the game's light card screen: on that light it's a grey card,
+        // which stays plain on the menu's dark page.
+        if (cardKey === "card:Blank") {
+            const shown = pen.getImageData(0, 0, card.width, card.height);
+            for (let i = 0; i < shown.data.length; i += 4) {
+                const alpha = shown.data[i + 3] / 255;
+                if (!alpha) continue;
+                for (let c = 0; c < 3; c++)
+                    shown.data[i + c] = Math.round(shown.data[i + c] * alpha + 255 * (1 - alpha));
+                shown.data[i + 3] = 255;
+            }
+            pen.putImageData(shown, 0, 0);
+        }
+        if (frame) pen.drawImage(frame.image, frame.x, 0, frame.width, frame.height, 0, 0, frame.width, frame.height);
+        return base;
+    });
 };
-
-/**
- * The card's picture before its name, in the pets page's 56 px box on every row. Picking a tier changes only the
- * picture. With no pictures from the game (or none for this card) the box goes and the row is as it always was; that
- * hangs on the card's own picture, not its amount, so the name doesn't move when the amount crosses 0. The frames
- * and the blank card are all there when pictures is on.
- */
-const CardPicture = (card, valueState, pictures) => {
-    const shown = () => {
-        artReady.val;
-        const amount = Number(valueState.val);
-        const tier = tierOf(amount, card.thresholds);
-        return [amount > 0 ? `card:${card.picture}` : "card:Blank", tier > 0 ? `card-frame:${tier + 1}` : null];
-    };
-    return span(
-        {
-            class: "card-picture",
-            "aria-hidden": "true",
-            hidden: () => !pictures.val || (artReady.val, art.get(`card:${card.picture}`) === null),
-        },
-        img({ class: "card-picture__art", alt: "", src: () => paintCard(...shown()) })
+/** The card at `amount` cards: in its tier's frame, or the blank card for none. */
+const cardAt = (card, amount, scale) => {
+    const tier = card.thresholds ? tierOf(amount, card.thresholds) : 0;
+    return paintCard(
+        Number(amount) > 0 ? `card:${card.picture}` : "card:Blank",
+        tier ? `card-frame:${tier + 1}` : null,
+        scale
     );
 };
+const cardInTier = (card, tier, scale) => paintCard(`card:${card.picture}`, `card-frame:${tier + 1}`, scale);
 
-// A big amount is shortened (3.48T), so it leaves the name its room; below 100,000 every card counts.
-const SHORTENED_FROM = 1e5;
-const amountText = (raw) => (Number(raw) < SHORTENED_FROM ? String(raw) : largeFormatter(raw));
-const toAmount = (raw) => resolveNumberInput(raw, { formatted: true, min: 0, fallback: null });
+// Under a card and under its tiers a big amount is shortened (3.48T); below 100,000 every card counts. Its field shows
+// it in full, up to a number too long to read.
+const FULL_BELOW = 1e15;
+const inFull = (n) => n.toLocaleString("en-US");
+const amountText = (raw) => (Number(raw) < 1e5 ? inFull(Number(raw)) : largeFormatter(raw));
+const fieldText = (raw) => (Number(raw) < FULL_BELOW ? inFull(Number(raw)) : largeFormatter(raw));
+const noCommas = (raw) => String(raw).replace(/,/g, "");
+const toAmount = (raw) => resolveNumberInput(noCommas(raw), { formatted: true, min: 0, fallback: null });
 // − and + move the last digit shown: one card, or one step of a shortened amount.
 const stepAmount = (raw, delta, current) => {
     const next = (toAmount(raw) ?? current) + delta;
-    return next < SHORTENED_FROM ? Math.max(0, next) : adjustFormattedIntInput(raw, delta, current);
+    return next < FULL_BELOW ? Math.max(0, next) : adjustFormattedIntInput(noCommas(raw), delta, current);
 };
-
-// A card: its picture, its name, how far the next tier is, its amount, and its tier as a step picker that sets the
-// amount.
-const CardRow = ({ card, valueState, pictures }) =>
-    EditableNumberRow({
-        valueState,
-        normalize: toAmount,
-        adjustInput: stepAmount,
-        write: (nextValue) => writeVerified(card.path, nextValue),
-        renderInfo: () => [
-            card.picture ? CardPicture(card, valueState, pictures) : null,
-            RowTitles({
-                name: card.name,
-                note: card.thresholds ? () => nextTierLine(valueState.val, card.thresholds) : null,
-            }),
-        ],
-        renderExtraActions: card.thresholds
-            ? ({ applyValue }) =>
-                  div(
-                      { class: () => `card-tier${tierOf(valueState.val, card.thresholds) ? "" : " is-base"}` },
-                      span({ class: "card-tier__label", "aria-hidden": "true" }, "Tier"),
-                      StepPicker({
-                          name: `${card.name} tier`,
-                          steps: TIERS,
-                          picked: () => tierOf(valueState.val, card.thresholds),
-                          onPick: (tier) => void applyValue(card.thresholds[tier - 1]),
-                      })
-                  )
-            : null,
-        rowClass: "card-row",
-        inputProps: { formatter: amountText, parser: largeParser, "aria-label": `${card.name} amount` },
-        setAll: { min: 0, path: card.path },
-    });
+const cardWord = (n) => `card${n === 1 ? "" : "s"}`;
 
 const buildCardData = async (rawCards, rawCardStuff) => {
     const accountCards = unwrapH(rawCards) ?? {};
@@ -211,6 +179,9 @@ const buildCardData = async (rawCards, rawCardStuff) => {
                     baseRequirement,
                     // Its picture's name, A0 for CardsA0.png.
                     picture: String(definition[1] ?? ""),
+                    // What it gives, and how much of it each of its levels adds.
+                    bonus: String(definition[3] ?? ""),
+                    perLevel: Number(definition[4]) || 0,
                     thresholds: TIER_MULTIPLIERS.map((multiplier) => (amountRequired += baseRequirement * multiplier)),
                     amount: toInt(accountCards[monsterId] ?? 0, { min: 0 }),
                     path: `${CARD_PATH}.${monsterId}`,
@@ -256,20 +227,351 @@ const buildCardData = async (rawCards, rawCardStuff) => {
     };
 };
 
+/**
+ * The line over the cards: the region at the top of the list, picked to jump to it, and how many cards it has. It is
+ * that region's heading; the ones under it have their own. "All regions" stands first in the list; with it picked every
+ * region has its own heading.
+ */
+const RegionLine = ({ press, regions, region, onPick }) => {
+    const matching = (part) => part.cards.val.filter(({ tile }) => shownBySearch(tile)).length;
+    const counted = (part) =>
+        isSearching() ? `${matching(part)} matching` : `${part.count.val} ${cardWord(part.count.val)}`;
+    const all = () => {
+        const n = regions.reduce((sum, part) => sum + part.count.val, 0);
+        return isSearching()
+            ? `${regions.reduce((sum, part) => sum + matching(part), 0)} matching`
+            : `${n} ${cardWord(n)}`;
+    };
+    const now = () => regions.find(({ key }) => key === region.val);
+    const pick = PickInPlace({
+        name: "Region",
+        opener: () => now()?.name ?? ALL_NAME,
+        options: () => [
+            { id: ALL, label: ALL_NAME, note: all() },
+            ...regions
+                .filter((part) => part.count.val)
+                .map((part) => ({ id: part.key, label: part.name, note: counted(part) })),
+        ],
+        picked: () => region.val,
+        onPick,
+    });
+    // A click on the list's own ground keeps it open; anywhere else (or Tab past the end) closes it.
+    pick.panel.tabIndex = -1;
+    const node = div(
+        {
+            class: "character-picker press-line",
+            onfocusout: (e) => {
+                if (pick.isOpen() && !node.contains(e.relatedTarget)) pick.close();
+            },
+        },
+        div(
+            { class: "character-picker__line" },
+            span({ class: "character-picker__label" }, "Region"),
+            pick.opener,
+            span({ class: "character-picker__info" }, () => (now() ? counted(now()) : all())),
+            PressAll(press, "Change all")
+        ),
+        pick.panel
+    );
+    return node;
+};
+
 const CardsTab = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Cards" });
     const bulk = useWriteStatus();
     const amountStates = new Map();
-    const parts = van.state([]);
-    // Whether the game hands card pictures over; without them (no game yet, an image it won't share) rows show no box.
+    const levelStates = new Map();
+    const failures = new Map();
+    const amountOf = (card) => getOrCreateState(amountStates, card.monsterId);
+    const levelOf = (card) => getOrCreateState(levelStates, card.monsterId, null);
+    const failureOf = (card) => getOrCreateState(failures, card.monsterId, "");
+    // Whether the game hands card pictures over; without them (no game yet, an image it won't share) names stand alone.
     const pictures = van.state(false);
-    // A pane per part, kept: its rows keep their saves and Undo across a refresh.
-    const panes = [...CARD_REGIONS, OTHER].map(({ key }) => {
-        const node = div({ class: "account-page-pane" });
-        return { key, node, reconcile: createStaticRowReconciler(node), cards: [] };
-    });
-    const paneOf = (key) => panes.find((pane) => pane.key === key);
+    const press = usePress({ want: (names) => loadArt("card", names) });
 
+    // A section per region, kept: its cards keep what they show across a refresh.
+    const regions = [...CARD_REGIONS, OTHER].map(({ key, name }) => {
+        const count = van.state(0);
+        const cards = van.state([]); // [{ card, tile, line }], in as they are made
+        const grid = PressGrid();
+        const node = div(
+            { class: "account-section press-part", hidden: () => !cards.val.length },
+            div(
+                { class: "account-section__header" },
+                h2({ class: "account-section__title" }, name),
+                span({ class: "account-section__note" }, () => `${cards.val.length} ${cardWord(cards.val.length)}`)
+            ),
+            grid
+        );
+        return { key, name, count, cards, grid, node, reconcile: createStaticRowReconciler(grid) };
+    });
+    const region = van.state(regions[0].key);
+
+    /*
+     * The region at the top of the list follows the scroll; one picked near the list's end, which can't come that far up,
+     * stays picked until the player scrolls on.
+     */
+    const body = div({ class: "tabbed-list__body" }, ...regions.map(({ node }) => node));
+    let jumpedTo = null;
+    const topOf = (part) => part.grid.getBoundingClientRect().top;
+    const listTop = () => Math.max(body.getBoundingClientRect().top, press.scroller?.getBoundingClientRect().top ?? 0);
+    const follow = () => {
+        if (region.rawVal === ALL) return;
+        if (jumpedTo !== null && Math.abs(press.scroller.scrollTop - jumpedTo) < 2) return;
+        jumpedTo = null;
+        const line = listTop() + 40;
+        const passed = regions.filter((part) => part.node.getClientRects().length && topOf(part) <= line);
+        region.val = (passed[passed.length - 1] ?? regions[0]).key;
+    };
+    const jump = (key) => {
+        makeAll();
+        region.val = key;
+        if (key === ALL) {
+            // The right side is about all of them then, not about the one that was open.
+            press.close();
+            if (press.scroller) press.scroller.scrollTop = 0;
+            return;
+        }
+        const part = regions.find((each) => each.key === key);
+        if (!press.scroller) return;
+        press.scroller.scrollTop += topOf(part) - listTop() - 8;
+        jumpedTo = press.scroller.scrollTop;
+    };
+    document.addEventListener("scroll", (e) => e.target === press.scroller && follow(), {
+        capture: true,
+        passive: true,
+    });
+
+    // How strong each card's bonus is now: the game's own level of the card. Without it the bonus shows alone.
+    // The newest read of a card wins, whichever answers last.
+    const asked = new Map();
+    const readLevels = async (cards) => {
+        const mine = {};
+        cards.forEach((card) => asked.set(card.monsterId, mine));
+        const read = await readComputedMany(
+            "runCode",
+            "CardLv",
+            cards.map((card) => [card.monsterId])
+        ).catch(() => []);
+        cards.forEach((card, i) => {
+            if (asked.get(card.monsterId) === mine) levelOf(card).val = read[i]?.ok ? Number(read[i].value) || 0 : null;
+        });
+    };
+    const bonusOf = (card) => {
+        // As the game's card screen writes it: its level times what a level adds, down to a tenth.
+        const gives = Math.floor(10 * card.perLevel * levelOf(card).val) / 10;
+        return bonusText(card.bonus, gives ? inFull(gives) : null);
+    };
+
+    const cardTile = (card) =>
+        PressTile({
+            press,
+            id: card.monsterId,
+            name: card.name,
+            note: () => amountText(amountOf(card).val),
+            picture: card.picture,
+            art: () => (card.picture ? cardAt(card, amountOf(card).val, press.sizes.val.tile) : NOTHING),
+            search: card.bonus ? bonusText(card.bonus) : "",
+            failed: () => (failureOf(card).val ? "Not saved" : ""),
+        });
+
+    // A pressed card: what it gives and how far the next tier is, its tier as the card in the six frames, its amount.
+    const cardDetail = (card) =>
+        EditableNumberRow({
+            valueState: amountOf(card),
+            normalize: toAmount,
+            adjustInput: stepAmount,
+            write: async (nextValue) => {
+                await writeManyVerified([{ path: card.path, value: nextValue, missing: 0 }]);
+                void readLevels([card]);
+                return nextValue;
+            },
+            failure: failureOf(card),
+            more: false,
+            rowClass: "press-values",
+            renderInfo: () =>
+                PressHead({
+                    art: card.picture
+                        ? img({ alt: "", src: () => cardAt(card, amountOf(card).val, press.sizes.val.big) })
+                        : null,
+                    name: card.name,
+                    lines: card.thresholds
+                        ? [() => bonusOf(card), () => nextTierLine(amountOf(card).val, card.thresholds)]
+                        : [],
+                }),
+            renderExtraActions: ({ applyValue }) => [
+                card.thresholds
+                    ? PressChoices({
+                          name: `${card.name} tier`,
+                          className: "press-tiers",
+                          options: TIERS.map(({ value, label }, i) => ({
+                              id: value,
+                              art: img({ alt: "", src: () => cardInTier(card, value, press.sizes.val.choice) }),
+                              label,
+                              note: amountText(card.thresholds[i]),
+                              say: `Tier ${label}, ${inFull(card.thresholds[i])} cards`,
+                          })),
+                          picked: () => tierOf(amountOf(card).val, card.thresholds),
+                          onPick: (tier) => void applyValue(card.thresholds[tier - 1]),
+                      })
+                    : null,
+                span({ class: "press-values__label", "aria-hidden": "true" }, "Amount"),
+            ],
+            inputProps: {
+                formatter: fieldText,
+                parser: (text) => largeParser(noCommas(text)),
+                "aria-label": `${card.name} amount`,
+            },
+        });
+
+    // ---- Nothing pressed: the region's cards at once, or the ones the top bar's search shows. ----
+    const partNow = () => regions.find(({ key }) => key === region.val);
+    const everyCard = () => regions.flatMap(({ cards }) => cards.val);
+    const allCards = () =>
+        isSearching() ? everyCard().filter(({ tile }) => shownBySearch(tile)) : (partNow()?.cards.val ?? everyCard());
+    // One line per card and kept, so a question can tell whether its cards changed while it was open.
+    const lineOf = (card, tile) => ({
+        card,
+        row: tile,
+        valueState: amountOf(card),
+        max: null,
+        min: 0,
+        path: card.path,
+    });
+    const allLines = () => allCards().map(({ line }) => line);
+    const tiered = () => allLines().filter(({ card }) => card.thresholds);
+    const firstOf = (i) => allCards()[i]?.card;
+    const cardArt = (i) => {
+        const card = firstOf(i);
+        return card?.picture ? cardAt(card, amountOf(card).val, press.sizes.val.big) : NOTHING;
+    };
+    // The cards that now have their amount are saved, whatever their own last save said.
+    const writeAll = async (plan) => {
+        try {
+            await runBulkSet({
+                entries: plan,
+                getTargetValue: ({ value }) => value,
+                getValueState: ({ line }) => line.valueState,
+                // A card the account never had isn't in the game's list: it counts as 0, also for Undo.
+                getWrites: ({ entry, currentValue, targetValue }) =>
+                    Number(currentValue) === targetValue
+                        ? null
+                        : { path: entry.line.path, value: targetValue, missing: 0 },
+            });
+        } finally {
+            for (const { line, value } of plan)
+                if (Number(line.valueState.val) === value) failureOf(line.card).val = "";
+            void readLevels(plan.map(({ line }) => line.card));
+        }
+    };
+    const tray = ToolsTray({
+        activeId: van.state(""),
+        busy: () => bulk.status.val === "loading",
+        toolsLabel: () => {
+            const n = allCards().length;
+            return isSearching() ? `${n} matching ${cardWord(n)}` : `All ${n} ${cardWord(n)}`;
+        },
+        tools: (activeId, ask) => {
+            // One tier for all of them: each card's least amount for it. Lowering asks first.
+            const tiers = AllToTool({
+                ask,
+                bulk,
+                ordered: true,
+                steps: TIERS.map((step) => ({
+                    ...step,
+                    art: img({
+                        class: "press-choice__art",
+                        alt: "",
+                        src: () => {
+                            const card = tiered()[0]?.card;
+                            return card ? cardInTier(card, step.value, press.sizes.val.choice) : NOTHING;
+                        },
+                    }),
+                })),
+                stepName: (step) => `tier ${step.label}`,
+                word: cardWord,
+                lines: tiered,
+                pickedOf: ({ card }) => tierOf(amountOf(card).val, card.thresholds),
+                write: (lines, tier) =>
+                    writeAll(lines.map((line) => ({ line, value: line.card.thresholds[tier - 1] }))),
+            });
+            const amount = SetAllTool({
+                ask,
+                bulk,
+                lines: allLines,
+                word: cardWord,
+                placeholder: "Same for all",
+                disabled: () => !allLines().length,
+                write: writeAll,
+            });
+            // Enter in the field is its button.
+            amount.addEventListener("keydown", (e) => {
+                if (e.key !== "Enter" || e.target.tagName !== "INPUT") return;
+                e.preventDefault();
+                amount.querySelector(".account-btn").click();
+            });
+            return [
+                tiers,
+                span({ class: "press-values__label", "aria-hidden": "true" }, "Amount"),
+                amount,
+                span({ class: "press-values__line", "data-undo-line": "" }),
+            ];
+        },
+    });
+    // A question is about the cards it was asked for.
+    van.derive(() => {
+        void region.val;
+        tray.drop();
+    });
+    const rest = div(
+        { class: "press-values press-values--all" },
+        div(
+            { class: "press-head__art press-stack", "aria-hidden": "true" },
+            ...[2, 1, 0].map((i) => img({ alt: "", hidden: () => !firstOf(i), src: () => cardArt(i) }))
+        ),
+        div(
+            { class: "press-values__where", hidden: () => isSearching() || Boolean(tray.asking.val) },
+            () => partNow()?.name ?? ALL_NAME
+        ),
+        tray.node
+    );
+
+    const list = div(
+        {
+            class: () =>
+                joinClasses(
+                    "tabbed-list no-tabs has-tools",
+                    isSearching() && "is-searching",
+                    region.val === ALL && "is-all-regions"
+                ),
+        },
+        div({ class: "tabbed-list__head" }, RegionLine({ press, regions, region, onPick: jump })),
+        body
+    );
+    const side = PressSide({
+        press,
+        list,
+        name: "Card",
+        rest,
+        detail: (id) => {
+            const { card } = everyCard().find((each) => each.card.monsterId === id);
+            return cardDetail(card);
+        },
+    });
+
+    let signature = "";
+    let toMake = []; // the regions still to come, one function each
+    const makeRest = async () => {
+        while (toMake.length) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            toMake.shift()?.();
+        }
+    };
+    const makeAll = () => {
+        while (toMake.length) toMake.shift()();
+    };
+    // A search's tools change every card it finds, so none may be missing.
+    van.derive(() => isSearching() && queueMicrotask(makeAll));
     const load = () =>
         runLoad(async () => {
             const [rawCards, rawCardStuff] = await Promise.all([gga(CARD_PATH), readCList("CardStuff")]);
@@ -278,91 +580,63 @@ const CardsTab = () => {
                 ...data.regions,
                 { ...OTHER, cards: data.unresolved.map((card) => ({ ...card, name: card.monsterId })) },
             ];
-            // The frames and the blank card are asked before the rows show, so a row never gains its box later and
-            // moves; the cards' own pictures follow, a strip at a time. A picture the game didn't have is asked again.
+            // The frames and the blank card are asked before the cards show, so no card gains its picture's room later
+            // and moves; the cards' own pictures follow as they come near the screen.
             await loadArt("card-frame", FRAMES);
             await loadArt("card", ["Blank"]);
             pictures.val = Boolean(art.get("card:Blank")) && FRAMES.every((name) => art.get(`card-frame:${name}`));
-            for (const part of read)
-                for (const card of part.cards) getOrCreateState(amountStates, card.monsterId).val = card.amount;
-            for (const part of read) {
-                const pane = paneOf(part.key);
-                const signature = JSON.stringify(
-                    part.cards.map((card) => [card.monsterId, card.name, card.baseRequirement, card.picture])
-                );
-                pane.reconcile(signature, () => {
-                    pane.cards = part.cards.map((card) => ({
-                        card,
-                        row: CardRow({ card, valueState: getOrCreateState(amountStates, card.monsterId), pictures }),
-                    }));
-                    return pane.cards.map(({ row }) => row);
+            void press.again();
+            for (const part of read) for (const card of part.cards) amountOf(card).val = card.amount;
+            const keyOf = ({ monsterId, name, baseRequirement, picture, bonus, perLevel }) => [
+                monsterId,
+                name,
+                baseRequirement,
+                picture,
+                bonus,
+                perLevel,
+            ];
+            const now = JSON.stringify(read.map((part) => part.cards.map(keyOf)));
+            if (now !== signature) {
+                signature = now;
+                side.forget();
+                if (!read.some((part) => part.cards.some((card) => card.monsterId === press.open.val))) press.close();
+                read.forEach((part, i) => (regions[i].count.val = part.cards.length));
+                toMake = read.map((part, i) => () => {
+                    const cards = part.cards.map((card) => {
+                        const tile = cardTile(card);
+                        return { card, tile, line: lineOf(card, tile) };
+                    });
+                    regions[i].reconcile(now, () => cards.map(({ tile }) => tile));
+                    regions[i].cards.val = cards;
                 });
+                // What a screen shows with the page, the rest a region at a time with a pause before each: all at once
+                // they hold the page up. A jump or a search makes them all first, as do tools that change all of them.
+                if (region.rawVal === ALL || isSearching()) makeAll();
+                while (toMake.length && press.tiles.size < AT_ONCE) toMake.shift()();
+                void makeRest();
             }
-            parts.val = read;
-            const names = data.regions.flatMap((region) => region.cards.map((card) => card.picture)).filter(Boolean);
-            if (pictures.val) void loadArt("card", names);
+            void readLevels(data.regions.flatMap((part) => part.cards));
         });
-
-    // The open part's cards the tools act on: every one, or the ones the top bar's search shows.
-    const shownCards = (key) => (parts.val, paneOf(key).cards).filter(({ row }) => shownBySearch(row));
-    const cardWord = (n) => `card${n === 1 ? "" : "s"}`;
-    const partName = (key) => parts.val.find((part) => part.key === key)?.name ?? "";
-
     load();
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        for (const failure of failures.values()) failure.val = "";
+        return load();
+    };
 
     return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+        rootClass: "tab-container scroll-container press-page",
         title: "Cards",
         description: "Card amounts and tiers, by the game's card regions.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || bulk.status.val === "loading" }),
+        actions: RefreshButton({ onRefresh: refresh, disabled: () => loading.val || bulk.status.val === "loading" }),
         state: { loading, error },
         loadingText: "Reading cards",
         errorTitle: "Couldn't read cards",
         initialWrapperClass: "account-list",
         body: div(
-            { class: "account-list account-list--tabbed cards-tab" },
-            TabbedList({
-                name: "Card regions",
-                pick: "Region",
-                page: "account.cards",
-                busy: () => bulk.status.val === "loading",
-                setAll: { word: cardWord, placeholder: "Amount" },
-                tabs: [
-                    ...[...CARD_REGIONS, OTHER].map(({ key, name }) => ({
-                        id: key,
-                        label: name,
-                        content: paneOf(key).node,
-                    })),
-                ],
-                // A region's cards to one tier: each card's least amount for it. Lowering asks first.
-                tools: (activeId, ask) =>
-                    AllToTool({
-                        ask,
-                        bulk,
-                        ordered: true,
-                        steps: TIERS,
-                        stepName: (step) => `tier ${step.label}`,
-                        word: cardWord,
-                        lines: () => shownCards(activeId.val).filter(({ card }) => card.thresholds),
-                        pickedOf: ({ card }) =>
-                            tierOf(getOrCreateState(amountStates, card.monsterId).val, card.thresholds),
-                        write: (lines, tier) =>
-                            runBulkSet({
-                                entries: lines,
-                                getTargetValue: ({ card }) => card.thresholds[tier - 1],
-                                getValueState: ({ card }) => getOrCreateState(amountStates, card.monsterId),
-                                getPath: ({ card }) => card.path,
-                            }),
-                    }),
-                toolsOn: (key) => key !== OTHER.key,
-                toolsLabel: (activeId) => {
-                    const n = shownCards(activeId.val).length;
-                    const where = partName(activeId.val);
-                    return isSearching()
-                        ? `${n} matching ${cardWord(n)} in ${where}`
-                        : `All ${n} ${cardWord(n)} in ${where}`;
-                },
-            })
+            { class: () => `account-list account-list--tabbed cards-page${pictures.val ? "" : " no-pictures"}` },
+            list,
+            side
         ),
     });
 };

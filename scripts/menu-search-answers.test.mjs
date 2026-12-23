@@ -303,6 +303,7 @@ test("what a search found takes the focus, unless the player moved it on while t
         classList: { add() {}, remove() {} },
         scrollIntoView() {},
         addEventListener() {},
+        dispatchEvent() {},
         matches: () => true,
         focus: () => focused++,
     };

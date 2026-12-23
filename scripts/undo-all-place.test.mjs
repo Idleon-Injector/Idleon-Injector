@@ -23,6 +23,7 @@ test("at 400 px, Undo all after Set all goes to the tray's line, never over the 
         children: [{ getBoundingClientRect: () => setAllRow }, { getBoundingClientRect: () => group }],
         getBoundingClientRect: () => box(95, 515, 270, 80),
         previousElementSibling: label,
+        querySelector: () => null,
     };
     const parent = { clientWidth: 400 };
     const anchor = {
@@ -47,4 +48,33 @@ test("at 400 px, Undo all after Set all goes to the tray's line, never over the 
     assert.equal(place(node, anchor), false, "it covers nothing");
     assert.equal(style.top, "499px", "on the tray's line (its middle), not on Set all's");
     assert.equal(style.left, "252px", "at that line's free right end");
+});
+
+test("tools of pictures and full-width fields keep an empty line for Undo all, and it goes there", () => {
+    // The Cards page's right side at 1920 px (PressPage.js): six pictures, the field, and the line under it.
+    const boxes = { pictures: box(1462, 381, 418, 128), field: box(1532, 532, 348, 40), line: box(1462, 572, 418, 32) };
+    const nodeOf = (rect) => ({ getBoundingClientRect: () => rect });
+    const [pictures, field, line] = [boxes.pictures, boxes.field, boxes.line].map(nodeOf);
+    const tools = {
+        children: [pictures, field, line],
+        querySelector: (selector) => (selector === "[data-undo-line]" ? line : null),
+        getBoundingClientRect: () => box(1462, 381, 418, 223),
+        previousElementSibling: null,
+    };
+    const parent = { clientWidth: 1920 };
+    const anchor = {
+        offsetParent: parent,
+        offsetLeft: 1535,
+        offsetTop: 381,
+        offsetHeight: 128,
+        offsetWidth: 56,
+        closest: () => tools,
+        getBoundingClientRect: () => box(1535, 381, 56, 128),
+    };
+    const style = { setProperty() {} };
+    globalThis.document.createRange = () => ({ selectNodeContents() {} });
+
+    assert.equal(place({ offsetParent: parent, offsetWidth: 113, style }, anchor), false, "it covers nothing");
+    assert.equal(style.top, "588px", "the middle of the line kept for it");
+    assert.equal(style.left, "1767px", "at its right end");
 });
