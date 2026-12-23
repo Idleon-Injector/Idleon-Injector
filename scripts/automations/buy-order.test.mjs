@@ -1,11 +1,12 @@
 // The buying automations read as little as they can: what is open once per scan, a bubble's price only up to the first
-// one that can be paid, the chest in one walk. This holds them to the plain way, which reads everything again for every
+// one that can be paid and again only after its own buy, Orion's and Poppy's prices once until one changes, the chest in
+// one walk. This holds them to the plain way, which reads everything again for every
 // buy: on generated accounts both buy the same things in the same order and leave the same money.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
 
-mock.timers.enable({ apis: ["setInterval"] });
+mock.timers.enable({ apis: ["setInterval", "Date"] });
 const { gga, context, cheat, state } = await loadGame();
 const { belowStopAt, buyCheapestFirst } = await importRepo("src/cheats/helpers/automation/engine.js");
 
@@ -118,15 +119,19 @@ test("a masterclass buys in the plain way's order, with unlocks and price cuts l
     await samePurchases("automation tesseract", setUp, plain);
 });
 
-// The game's buy ends with a recount into a new owned-items map; without one the automation has to recount itself.
+// The game's buy ends with a recount into a new owned-items map. The automation keeps count itself, with it or without.
 for (const recounts of [true, false])
     test(`bubbles rise in the plain way's order, the game's buy ${recounts ? "recounting" : "not recounting"} what is owned`, async () => {
         const ITEMS = ["Copper", "Oak", "Liquid1", "Liquid2", "Bug"];
         let store;
+        // Raising 2:3 past 30 earns the achievement that makes every bubble cheaper, in the middle of a tick.
+        const discount = () => (gga.AchieveReg[108] === -1 ? 0.2 : 1);
         const price = (c, b, slot) => {
             const item = gga.CustomLists.h.AlchemyDescription[c][b][5 + slot];
             const level = gga.CauldronInfo[c][b];
-            return item.startsWith("Liquid") ? 1 + Math.floor(level / 20) : Math.round((3 + b) * 1.05 ** level);
+            return item.startsWith("Liquid")
+                ? 1 + Math.floor(level / 20)
+                : Math.round((3 + b) * 1.05 ** level * discount());
         };
         const spend = (c, b, onlyLiquids) =>
             gga.CustomLists.h.AlchemyDescription[c][b].slice(5, 9).forEach((item, slot) => {
@@ -140,6 +145,7 @@ for (const recounts of [true, false])
             }
             spend(c, b, particles);
             gga.CauldronInfo[c][b]++;
+            if (c === 2 && b === 3 && gga.CauldronInfo[c][b] > 30) gga.AchieveReg[108] = -1;
         };
         const menu = {
             _GenINFO: Array(100).fill(0),
@@ -167,7 +173,9 @@ for (const recounts of [true, false])
             const level = () =>
                 random.chance(0.2) ? 0 : random.chance(0.2) ? 380 + random.below(20) : random.below(90);
             gga.CauldronInfo = list(4, (c) => watched(list(8, level), log, `${c}:`));
+            gga.CauldronInfo[2][3] = 25 + random.below(6);
             store = Object.fromEntries(ITEMS.map((item) => [item, random.chance(0.2) ? 1e12 : random.below(3000)]));
+            gga.AchieveReg = Array(120).fill(0);
             gga.Atoms = Array(9).fill(1);
             gga.Divinity = Object.assign(Array(40).fill(0), { 39: random.below(2000) });
             gga.OptionsListAccount = Object.assign(Array(500).fill(0), { 135: random.below(6) });
@@ -177,6 +185,7 @@ for (const recounts of [true, false])
                 stopAt: entry.stopAt && entry.stopAt * 11,
                 ...(random.chance(0.3) && { pay: "particles" }),
             }));
+            bubbles.find(({ id }) => id === "2:3").on = true;
             const bubblesLinearLevel = random.chance(0.5) ? random.below(120) : null;
             state.updateCheatConfig({
                 automation: { bubbles, bubblesTarget: 30 + random.below(70), bubblesLinearLevel },
@@ -211,6 +220,112 @@ for (const recounts of [true, false])
                 () => Infinity
             );
         await samePurchases("automation bubbles", setUp, plain);
+    });
+
+// Orion's upgrades, Poppy's and the Tar Pit's: `money`, `levels` and `made` are places in OptionsListAccount.
+const ORION = { list: "orion", letter: "a", money: 253, levels: 254, made: 263, rows: 9, first: 0, resets: [4, 8] };
+const POPPY = { list: "poppy", letter: "b", money: 267, levels: 268, made: 280, rows: 12, first: 9, resets: [6, 11] };
+const TARPIT = { list: "poppyTarpit", letter: "h", money: 296, levels: 297, rows: 8, first: 21, resets: [] };
+for (const [name, shops] of [
+    ["orion", [ORION]],
+    ["poppy", [POPPY, TARPIT]],
+])
+    test(`${name} buys in the plain way's order, with price cuts and resets landing between buys`, async () => {
+        let ola;
+        // Row 3 makes its whole shop cheaper, and Tar Pit row 7 both of Poppy's.
+        const cost = ({ levels }, i) =>
+            ((4 + 3 * i) * 1.3 ** ola[levels + i]) / (1 + ola[levels + 3] / 5) / (1 + ola[304] / 5);
+        const rate = () => 1 + ola[254];
+        const pay = (shop, i) => {
+            if (!(ola[shop.money] >= cost(shop, i))) return;
+            ola[shop.money] -= cost(shop, i);
+            ola[shop.levels + i]++;
+            if (!shop.resets.includes(i)) return;
+            ola[shop.money] = 5;
+            ola[shop.made] = 0;
+            for (let row = 0; row < shop.rows; row++) if (!shop.resets.includes(row)) ola[shop.levels + row] = 0;
+        };
+        const menu = {
+            _GenINFO: Array(30).fill(0),
+            _customEvent_OwlStuffz() {
+                const shop = shops.find(({ letter }) => letter === this._TRIGGEREDtext[0]);
+                pay(shop, Number(this._TRIGGEREDtext.slice(1)));
+            },
+        };
+        let clock; // seconds, for the plain way
+        let runStart;
+        let lastMade;
+        const setUp = (random) => {
+            gga.PixelHelperActor = [];
+            gga.PixelHelperActor[25] = { behaviors: { getBehavior: () => menu } };
+            gga.CustomLists.h.Owlz = list(29, (row) => {
+                const { first } = [TARPIT, POPPY, ORION].find((shop) => row >= shop.first);
+                return [`Row_${row}`, "", "", String(15 * (row - first))];
+            });
+            const formulas = {
+                OwlCost: (i) => cost(ORION, i),
+                RooCost: (i) => cost(POPPY, i),
+                RooCost_T: (i) => cost(TARPIT, i),
+                OwlFeatherRate: rate,
+                RooTarOwned: () => 6,
+            };
+            context["scripts.ActorEvents_579"]._customBlock_Summoning = (kind, i) =>
+                /REQ/.test(kind) ? Infinity : (formulas[kind]?.(i) ?? 0);
+            const log = [];
+            const automation = {};
+            const values = Array(500).fill(0);
+            for (const shop of shops) {
+                for (let row = 0; row < shop.rows; row++) values[shop.levels + row] = random.below(8);
+                values[shop.money] = 10 ** random.below(6);
+                if (shop.made) values[shop.made] = random.below(250);
+                automation[shop.list] = picksFor([...Array(shop.rows).keys()], random);
+                automation[`${shop.list}Saving`] = [0, 10, 50][random.below(3)];
+            }
+            ola = gga.OptionsListAccount = watched(values, log);
+            clock = 0;
+            runStart = null;
+            lastMade = ola[263];
+            state.updateCheatConfig({ automation });
+            return { log, left: () => shops.map(({ money }) => ola[money]) };
+        };
+        // The reset that brings the next megafeather sooner, today's rate asked every time.
+        const oneReset = (items, picks) => {
+            if (ola[263] < lastMade) runStart = clock;
+            lastMade = ola[263];
+            const restart = items.find(({ id }) => id === 4);
+            const mega = picks.find(({ id }) => id === "8");
+            if (!restart || !mega.on || !belowStopAt(ola[262], mega.stopAt)) return items;
+            const megaCost = cost(ORION, 8);
+            const megaWait = Math.max(0, megaCost - ola[253], 120 - ola[263]) / rate();
+            const run = Math.max(ola[263] / rate(), runStart === null ? 0 : clock - runStart);
+            const restartWait = Math.max(0, restart.cost - ola[253]) / rate() + (run + megaWait) / 3;
+            const save = restart.save || mega.save;
+            const others = items.filter(({ id }) => id !== 4 && id !== 8);
+            if (restartWait < megaWait) return [...others, { ...restart, save }];
+            const open = items.find(({ id }) => id === 8);
+            if (open) return [...others, { ...open, save }];
+            return save ? [...others, { cost: megaCost, save, waits: true }] : others;
+        };
+        const plain = (automation) => {
+            clock++;
+            for (const shop of shops) {
+                const picks = automation[shop.list];
+                buyCheapestFirst(
+                    () => {
+                        const items = picks.flatMap(({ id, on, save, stopAt }) => {
+                            const i = Number(id);
+                            const open = shop.made ? !i || ola[shop.made] >= 15 * i : i < 6;
+                            if (!on || !open || !belowStopAt(ola[shop.levels + i], stopAt)) return [];
+                            return [{ id: i, cost: cost(shop, i), save, buy: () => pay(shop, i) }];
+                        });
+                        return shop === ORION ? oneReset(items, picks) : items;
+                    },
+                    () => ola[shop.money],
+                    automation[`${shop.list}Saving`]
+                );
+            }
+        };
+        await samePurchases(`automation ${name}`, setUp, plain);
     });
 
 test("shops buy in the plain way's order, counting stacks and free slots the same", async () => {
