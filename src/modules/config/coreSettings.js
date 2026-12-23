@@ -17,6 +17,10 @@ module.exports = {
             description: "Keeps the game going when one of its timers fails, instead of freezing for good",
         },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
+        smallSave: {
+            default: true,
+            description: "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
+        },
         fpsLimit: {
             default: false,
             description: "Draws the game 60 times a second at most. Game speed stays the same",

@@ -8,6 +8,7 @@ exports.cheatConfig = {
     unban: true, // Prevents accounts from being banned. May not work due to multiple ban methods
     freezeGuard: true, // Keeps the game going when one of its timers fails, instead of freezing for good
     ingameUI: true, // Enables the in-game UI overlay
+    smallSave: true, // Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game
     fpsLimit: false, // Draws the game 60 times a second at most. Game speed stays the same
     steamachieve: true, // Allows unlocking Steam achievements
     fewerDrops: true, // Draws only some of the items on a crowded floor. All of them stay there

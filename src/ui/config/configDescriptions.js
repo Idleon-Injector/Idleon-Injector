@@ -4,6 +4,8 @@ export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
     "cheatConfig.freezeGuard": "Keeps the game going when one of its timers fails, instead of freezing for good",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
+    "cheatConfig.smallSave":
+        "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
     "cheatConfig.fpsLimit": "Draws the game 60 times a second at most. Game speed stays the same",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",
     "cheatConfig.fewerDrops": "Draws only some of the items on a crowded floor. All of them stay there",
