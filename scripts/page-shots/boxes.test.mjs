@@ -72,6 +72,8 @@ test("nothing may move for the mouse: a row that grows is named, a rounded pixel
 test("a button that opens nothing is a break; one that opens is measured, then closed again", async () => {
     const pressed = [];
     const works = new Set([1]);
+    // Drawn again just after its first press: the new button isn't marked, so it is found and pressed anew.
+    const redrawn = 2;
     const open = new Set();
     let marked = false;
     const evaluate = async (code) => {
@@ -82,14 +84,17 @@ test("a button that opens nothing is a break; one that opens is measured, then c
             return [
                 { id: 0, name: "Broken" },
                 { id: 1, name: "Slot 1" },
+                { id: redrawn, name: "Cheats" },
             ];
         }
         if (has("pressOpener")) {
             const [, id, on] = code.match(/"id":(\d+).*, (true|false)\)$/);
             pressed.push([Number(id), on === "true"]);
-            if (works.has(Number(id))) open[on === "true" ? "add" : "delete"](Number(id));
+            const lost = Number(id) === redrawn && !works.has(redrawn) && works.add(redrawn);
+            if (!lost && works.has(Number(id))) open[on === "true" ? "add" : "delete"](Number(id));
             return undefined;
         }
+        if (code.startsWith("Boolean(")) return !code.includes(`"${redrawn}"`);
         if (code.startsWith("((doc, id)")) return open.has(Number(code.match(/, (\d+)\)$/)[1]));
         return [];
     };
@@ -106,10 +111,14 @@ test("a button that opens nothing is a break; one that opens is measured, then c
         ["", []],
         ["", ['"Broken" opens nothing']],
         ["Slot 1", []],
+        ["Cheats", []],
     ]);
     assert.deepEqual(pressed, [
         [0, true],
         [1, true],
         [1, false],
+        [redrawn, true],
+        [redrawn, true],
+        [redrawn, false],
     ]);
 });

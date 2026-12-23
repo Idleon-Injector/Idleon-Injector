@@ -459,9 +459,15 @@ export async function pageBoxBreaks({ evaluate, settle, touch, point, screens, a
         return breaks.filter((b) => !found.has(b) && found.add(b));
     };
     const press = async (opener, on) => {
-        await evaluate(`(${pressOpener})(document, ${JSON.stringify(opener)}, ${on})`);
-        await settle();
-        return evaluate(`(${isOpened})(document, ${opener.id})`);
+        const pressIt = () => evaluate(`(${pressOpener})(document, ${JSON.stringify(opener)}, ${on})`);
+        await pressIt();
+        // What opens can come late, and the page may draw the button again just after the press: that one is found anew.
+        for (let tries = 0; ; tries++) {
+            await settle();
+            const opened = await evaluate(`(${isOpened})(document, ${opener.id})`);
+            if (opened || !on || tries === 10) return opened;
+            if (!(await evaluate(`Boolean(document.querySelector('[data-opens="${opener.id}"]'))`))) await pressIt();
+        }
     };
     const open = async (openers, depth) => {
         for (const opener of openers) {
