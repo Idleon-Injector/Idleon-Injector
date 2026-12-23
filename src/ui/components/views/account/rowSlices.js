@@ -52,7 +52,7 @@ export const rowsInSlices = (activeId) => {
         document.body.append(room);
         try {
             while (waiting.size) {
-                await new Promise((resolve) => setTimeout(resolve));
+                await new Promise((resolve) => setTimeout(resolve, 0));
                 const open = ofOpenTab();
                 const lists = open.length ? open : [...waiting];
                 const next = lists.find((list) => list.makers.length);
