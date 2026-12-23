@@ -31,6 +31,7 @@
 /* A map still to clear has one field, its kills with the game's requirement as the cap ("550 / 4.42K"). On a phone
    half a line is too narrow for the number, a long cap and its − / +: it takes the whole line. */
 @media (max-width: 760px) {
+    .viewport .outposts-to-clear .value-head .value-cells,
     .viewport .outpost-kills .value-cells {
         grid-template-columns: minmax(0, 1fr);
     }

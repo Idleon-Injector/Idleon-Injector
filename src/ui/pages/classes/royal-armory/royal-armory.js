@@ -1001,7 +1001,7 @@ const OutpostsTab = ({ pending, reload }) => {
                                 built
                             ),
                             div(
-                                { hidden: () => !counts[w].kills.val },
+                                { class: "outposts-to-clear", hidden: () => !counts[w].kills.val },
                                 ValueTableHead({ name: "Still to clear", columns: ["Kills", ""] }),
                                 kills
                             ),
