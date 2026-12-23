@@ -9,6 +9,7 @@ const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
 const { allRowsMade, rowsInSlices } = await importRepo("src/ui/components/views/account/rowSlices.js");
 
 const { div } = van.tags;
+globalThis.document.body = globalThis.document.createElement("body");
 const names = (node) => node.childNodes.map((row) => String(row.childNodes[0].data ?? row.childNodes[0]));
 const numbered = (name, count) => Array.from({ length: count }, (_, n) => `${name}${n}`);
 /** Two tabs, "a" open: each tab's `fill(names)` gives its list those rows. `made` holds the rows in the order made. */
@@ -41,6 +42,19 @@ test("the open tab's first rows are there at once, every other row follows, each
     assert.deepEqual(names(a.node), numbered("a", 130));
     assert.deepEqual(names(b.node), numbered("b", 90));
     assert.deepEqual(made, [...numbered("a", 130), ...numbered("b", 90)], "the open tab's first");
+});
+
+test("a row waiting for the others is in the document, so what it shows still follows its state", async () => {
+    const body = globalThis.document.body;
+    const { a, b } = twoTabs();
+    a.fill(numbered("a", 60));
+    b.fill(numbered("b", 200));
+    const waiting = () => body.childNodes.flatMap((node) => names(node));
+    await until(() => waiting().includes("b0"), "the other tab's first rows");
+    assert.deepEqual(names(b.node), []);
+    await until(allRowsMade, "every row");
+    assert.deepEqual(names(b.node), numbered("b", 200));
+    assert.deepEqual(waiting(), [], "nothing stays behind");
 });
 
 test("a tab opened before its turn has its first rows with it", async () => {

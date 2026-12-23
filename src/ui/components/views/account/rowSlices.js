@@ -1,6 +1,8 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { toNodes } from "./accountShared.js";
 
+const { div } = van.tags;
+
 // The rows an open tab shows at once: more than a tall screen holds.
 const AT_ONCE = 40;
 // The rows made in one go after that, with a pause after each.
@@ -23,10 +25,14 @@ export const allRowsMade = () => makingRows.size === 0;
  */
 export const rowsInSlices = (activeId) => {
     const waiting = new Set(); // the lists with rows still to make: { tab, container, makers, made }
+    // Rows go in their list together, not slice by slice: the frame around the page is measured again each time some do.
+    // Until then they wait here, in the document: VanJS lets go of what follows a state on a node that is outside it.
+    const room = div({ hidden: true });
     const make = (list, count) => {
-        list.made.push(...list.makers.splice(0, count).flatMap((maker) => toNodes(maker())));
+        const rows = list.makers.splice(0, count).flatMap((maker) => toNodes(maker()));
+        room.append(...rows);
+        list.made.push(...rows);
     };
-    // Rows go in together, not slice by slice: the frame around the page is measured again each time some do.
     const putIn = (list) => {
         list.container.append(...list.made.splice(0));
         if (!list.makers.length) waiting.delete(list);
@@ -43,6 +49,7 @@ export const rowsInSlices = (activeId) => {
     const makeRest = async () => {
         if (makingRows.has(waiting)) return;
         makingRows.add(waiting);
+        document.body.append(room);
         try {
             while (waiting.size) {
                 await new Promise((resolve) => setTimeout(resolve));
@@ -53,6 +60,8 @@ export const rowsInSlices = (activeId) => {
                 else lists.forEach(putIn);
             }
         } finally {
+            room.remove();
+            room.replaceChildren();
             makingRows.delete(waiting);
         }
     };
