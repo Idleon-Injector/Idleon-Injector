@@ -449,8 +449,9 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **A thing with several values is one line,** like a table: its name, then each value in its own column (Statues:
   Level, Deposited, Tier, Flair). The column names are said once, in a head that stays at the top of the list while
   it scrolls; the fields keep their names for screen readers. Where the name and the columns don't fit side by side (a
-  phone, and up to 1023px with the sidebar; up to 1279px for four or more columns, `value-table--wide`) a line folds
-  into a small grid and each field shows its name again.
+  phone, and up to 1023px with the sidebar; up to 1279px for four or more columns, `value-table--wide`; Captains also
+  beside the cheats, up to 1679px) a line folds: its name, then all its values on one line under it, each under its
+  column's name; under 900px and on a phone two to a line. A name never breaks inside a word.
 - **A page without parts** uses `ListPanel`: the same panel, tray, question and scrolling list as `TabbedList`, with no
   tab row.
 - **A pick out of a few** (a tier: Stone, Gold, Onyx, Zenith) is a `StepPicker`: one joined shape, one press, no
@@ -463,10 +464,10 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   (Sigils' six tiers) folds into lines of three, like the tray's tier tool, and always shows, with a mouse too.
 - **A column's digits end on one straight line, and its name ends over them** (Lumi, 2026-12-23; before, they stood in
   the middle). A max beside a number ("5 / 6") has room of its own after that line, as wide as the longest max on the
-  open tab (`--cap-room`, counted by `NumberInput`), so neither "/ 6" nor "/ 1,000,000" pushes the digits off it. Over
+  open tab (`--cap-room`, counted by `NumberInput`; on a phone at most a little more than "/ 1000"'s), so neither "/ 6" nor "/ 1,000,000" pushes the digits off it. Over
   its max a number has the warning colour. A long number in a table (more than eight signs, more than four in a table of
   four or more columns) is written smaller, down to 11px, without its −, and runs out to the left, never over the line.
-  A table folded two to a line (a phone) has one line for each of the two. A read-only number ends on the same line. A
+  A table folded two to a line has one line for each of the two. A read-only number ends on the same line. A
   name column (Statue, Kitchen), a pick (Tier) and a switch column (Save for it, On) keep their name and words at the
   left, 12px in. Flair stays left too, because its head also holds the unlock switch. Each column says its kind in the
   code (`columnKind`: a `ValueTableHead` column as a string is a field, `{ label, column: "number" | "steps" | "switch"
@@ -652,7 +653,7 @@ Every automation page is `AutomationPage` in `automation.js`: a table at the wid
   "All 7 shop items in W2": the open tab only, Lumi's pick for Shops too); Disable all asks in the tray, Enable all
   runs on one press.
 - **Where the table folds** (a phone, and up to 1023px with the sidebar) an item's own switch stays at the end of its
-  name's line; its other cells fold two to a line.
+  name's line; its other cells stand under it, two to a line under 900px and on a phone.
 - **The automation's switch row says why it is on** when an item's switch turned it on ("On, since an upgrade was
   switched on"), and an open page follows a running automation every few seconds, without Refresh (#214).
 - **An automation that can also run once** (Construction's Cogs) has its setting as a pick under its switch ("Arrange

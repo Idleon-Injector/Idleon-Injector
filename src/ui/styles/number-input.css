@@ -175,6 +175,24 @@ input[type="number"] {
 .tabbed-list__body > .account-page-pane {
     --cap-room: calc(var(--cap-0, 0) * 0.47rem);
 }
+/* On a phone a max is a little smaller, and one longer than "/ 1000" runs out towards the row's "…": the names keep that
+   room. */
+@media (hover: none), (max-width: 600px) {
+    .tabbed-list__body,
+    .tabbed-list__body > .account-page-pane {
+        --cap-room: calc(min(var(--cap-0, 0), 6.5) * 0.44rem);
+    }
+    .tabbed-list__body
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+        > .account-row__controls
+        > *
+        > .number-input__cap.number-input__cap {
+        width: var(--cap-room);
+        padding-left: 3px;
+        font-size: 0.75rem;
+        letter-spacing: -0.015em;
+    }
+}
 .value-cells > :nth-child(1),
 .statue-cells > :nth-child(1) {
     --cap-room: calc(var(--cap-1, 0) * 0.47rem);
@@ -196,17 +214,9 @@ input[type="number"] {
     --cap-room: calc(var(--cap-6, 0) * 0.47rem);
 }
 /* Folded two to a line, a row's columns stand under each other: one line for all of them. */
-@media (max-width: 1023px) {
+@media (max-width: 899px) {
     .value-cells.value-cells > *,
     .statue-cells.statue-cells > * {
-        --cap-room: calc(
-            max(var(--cap-1, 0), var(--cap-2, 0), var(--cap-3, 0), var(--cap-4, 0), var(--cap-5, 0), var(--cap-6, 0)) *
-                0.47rem
-        );
-    }
-}
-@media (max-width: 1279px) {
-    .value-table--wide .value-cells.value-cells > * {
         --cap-room: calc(
             max(var(--cap-1, 0), var(--cap-2, 0), var(--cap-3, 0), var(--cap-4, 0), var(--cap-5, 0), var(--cap-6, 0)) *
                 0.47rem
@@ -328,6 +338,14 @@ input[type="number"] {
 .field-columns .tabbed-list__body .account-row:not(.strength__row):not(.settings-row):not(.number-fits) .capped-value {
     box-sizing: border-box;
     padding-right: 32px;
+}
+@media (hover: none), (max-width: 600px) {
+    .field-columns
+        .tabbed-list__body
+        .account-row:not(.strength__row):not(.settings-row):not(.number-fits)
+        .capped-value {
+        padding-right: 40px;
+    }
 }
 /* Under a finger nothing is pointed at: the tapped number alone gets its field. */
 @media (hover: none) {

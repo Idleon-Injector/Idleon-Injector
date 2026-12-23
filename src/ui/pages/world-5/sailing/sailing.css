@@ -13,6 +13,39 @@
         repeat(2, max(7.125rem, var(--captain-column)));
 }
 
+/* Beside the cheats the names have no room next to six columns until the window is 1680px wide ("Discov/er"): a captain
+   folds as in a small window (tabbed-list.css), the name over one line of values. */
+@media (min-width: 1400px) and (max-width: 1679px) {
+    .sailing-captains .value-row,
+    .tabbed-list .sailing-captains .value-head {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 6px;
+    }
+    .sailing-captains .value-head .account-row__info {
+        display: none;
+    }
+    .sailing-captains .value-row .account-row__info,
+    .sailing-captains .value-row .account-row__controls,
+    .sailing-captains .value-head .account-row__controls {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    .sailing-captains .value-row > .account-row__controls > .save-state {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+    }
+    .sailing-captains .value-row .value-cells,
+    .sailing-captains .value-head .value-cells {
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 9.5rem);
+        grid-auto-flow: column;
+        justify-content: end;
+        width: 100%;
+    }
+}
+
 /* Why a captain can't be removed (on a boat, the last one): a short amber line beside the button, like a row's warning. */
 .captain-remove__refusal {
     font-size: 0.8125rem;
