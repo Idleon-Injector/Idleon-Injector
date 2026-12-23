@@ -7,6 +7,7 @@
  * on anything else; Undo puts back all of an action's values at once.
  */
 import van from "../vendor/van-1.6.0.js";
+import vanX from "../vendor/van-x-0.6.3.js";
 import { VIEWS } from "../state/constants.js";
 import { AREAS, pageTitle } from "../menu/menuModel.js";
 import { menuTree } from "../menu/pageRegistry.js";
@@ -47,23 +48,32 @@ export const isLiveCharacterKey = async (key, active) => {
 // The menu's state (store.app), from startChangeLog; pages load without the app in tests.
 let app = null;
 
-/** Where the player is: the view, the page id (Pages view) and the name History shows. */
-export const currentPlace = () => {
-    if (!app) return { view: "", page: "", name: "" };
-    const view = app.activeTab;
+/**
+ * Where the player is: the view, the page id (Pages view) and the name History shows. `menu` is the state it reads:
+ * the binding this is called in follows it.
+ */
+export const currentPlace = (menu = app) => {
+    if (!menu) return { view: "", page: "", name: "" };
+    const view = menu.activeTab;
     if (view !== VIEWS.PAGES.id) {
         const tab = AREAS.flatMap((area) => area.tabs || [area]).find((entry) => VIEWS[entry.view].id === view);
         return { view, page: "", name: tab ? tab.label : "" };
     }
-    const world = (menuTree.val || []).find((entry) => entry.id === app.menuWorld);
+    const world = (menuTree.val || []).find((entry) => entry.id === menu.menuWorld);
     const systems = world ? world.systems : [];
     const pages = systems.flatMap((system) => system.pages);
-    const page = pages.find((entry) => entry.id === app.menuPage) || pages[0];
+    const page = pages.find((entry) => entry.id === menu.menuPage) || pages[0];
     if (!page) return { view, page: "", name: "" };
     const system = systems.find((entry) => entry.pages.includes(page));
     const title = pageTitle(page, system);
     return { view, page: page.id, name: title === system.name ? title : `${system.name} · ${title}` };
 };
+
+/**
+ * currentPlace for a row as it is made. A page can draw its rows in a binding, and one that follows the menu would draw
+ * them all again, drafts gone, each time another page opens.
+ */
+export const placeMadeOn = () => currentPlace(vanX.raw(app));
 
 let actionCount = 0;
 // Set while a deferred write runs as if asked for now (captureGesture): the page it was asked for on.

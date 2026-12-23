@@ -3,7 +3,7 @@ import { getNumberInputLiveRaw, setNumberInputValue } from "../../NumberInput.js
 import { largeFormatter, resolveValue } from "./accountShared.js";
 import { useAutoSave } from "./autoSave.js";
 import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
-import { currentPlace, reloadPlace, withAction } from "../../../services/changeLog.js";
+import { placeMadeOn, reloadPlace, withAction } from "../../../services/changeLog.js";
 
 const defaultToDraft = (value) => String(value ?? 0);
 // A `whole` field shows the game's 198.82 as the 199 it would save; left as shown, it keeps 198.82.
@@ -41,7 +41,7 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
     const fieldByKey = new Map(fields.map((field) => [field.key, field]));
     const draftStates = {};
     // The page these fields are on, read again after a failed save.
-    const place = currentPlace();
+    const place = placeMadeOn();
     // The stored value each draft was taken from.
     const baseByKey = new Map();
     // The text each draft was last shown, and the fields a commit found changed since: a draft the page showed
