@@ -16,6 +16,7 @@ module.exports = {
             default: true,
             description: "Keeps the game going when one of its timers fails, instead of freezing for good",
         },
+        fastQuestList: { default: true, description: "Sorts the quest list without a freeze on map changes" },
         ingameUI: { default: true, description: "Enables the in-game UI overlay" },
         fpsLimit: {
             default: false,

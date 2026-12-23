@@ -3,6 +3,7 @@
 export const configDescriptions = {
     "cheatConfig.unban": "Prevents accounts from being banned. May not work due to multiple ban methods",
     "cheatConfig.freezeGuard": "Keeps the game going when one of its timers fails, instead of freezing for good",
+    "cheatConfig.fastQuestList": "Sorts the quest list without a freeze on map changes",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
     "cheatConfig.fpsLimit": "Draws the game 60 times a second at most. Game speed stays the same",
     "cheatConfig.steamachieve": "Allows unlocking Steam achievements",

@@ -214,6 +214,20 @@ Trade-off: less is saved than with whole rounds left out, because the steps and 
 
 Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
 
+## Hand the game its quests in order, not a finished list
+
+Decision: the quest list is still sorted by the game. The injector only hands it the quests in the order that lets its
+sort finish at once. It sits in the cheats' core: it changes nothing a player sees and needs nothing from a cheat.
+
+Why: the sort freezes the game on every map change, but the list has to stay the game's own, also after an update that
+ranks quests differently. A wrong order from us only makes the game's sort slow again.
+
+Alternative: write the finished list ourselves, which is a little faster and wrong once the game's ranking changes.
+
+Trade-off: the ranking is written down a second time, only for speed.
+
+Source: [quest list](../src/cheats/core/questList.js).
+
 ## Decode game catalogs in focused helpers
 
 Decision: share jar-gem catalog decoding between command execution, list output, and autocomplete.
