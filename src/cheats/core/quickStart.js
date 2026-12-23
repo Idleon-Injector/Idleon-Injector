@@ -2,7 +2,7 @@
  * Quick start: the game starts in about half the time, on about a third of the memory.
  *
  * At its start the game unpacks everything it could ever need: every song, and every frame of every animation as a
- * picture of its own (15,000 of them). Three changes, all made just before it starts loading:
+ * picture of its own (15,000 of them). Three changes, all made as it loads its first file:
  *
  * - Songs load when they're first played. Short sounds still load at the start, so none comes late.
  * - A picture goes to the browser as text it reads right away, not as a file of its own to open first.
@@ -54,36 +54,11 @@ function parts() {
     return used.every((part) => part) ? found : null;
 }
 
-function songsWhenPlayed({ AudioBuffer, Future }) {
-    const loadFromFiles = AudioBuffer.loadFromFiles;
-    AudioBuffer.loadFromFiles = function (paths) {
-        const buffer = LONG_SOUND.test(paths?.[0]) ? AudioBuffer.fromFiles(paths) : null;
-        const sound = buffer?.__srcHowl;
-        if (sound?._state !== "unloaded" || !sound.load || !sound.play) return loadFromFiles.call(this, paths);
-        const play = sound.play;
-        // The sound keeps a play that comes before it's loaded, and starts then.
-        sound.play = function (...args) {
-            if (this._state === "unloaded") this.load();
-            return play.apply(this, args);
-        };
-        return Future.withValue(buffer);
-    };
-}
-
 function base64(bytes) {
     if (bytes.toBase64) return bytes.toBase64(); // not in Steam's Chromium 87
     let text = "";
     for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
     return btoa(text);
-}
-
-function picturesFromText({ Http }) {
-    const loadImageFromBytes = Http.loadImageFromBytes;
-    Http.loadImageFromBytes = function (bytes, type) {
-        // Not by its class: the Steam game runs in a frame, with a Uint8Array of its own.
-        if (!ArrayBuffer.isView(bytes?.b) || !bytes.b.subarray) return loadImageFromBytes.call(this, bytes, type);
-        return Http.loadImage(`data:${type};base64,${base64(bytes.b)}`);
-    };
 }
 
 /** A frame of this size without a picture; `cut` makes the picture when it's first asked for. */
@@ -164,25 +139,56 @@ function framesWhenUsed(all) {
     };
 }
 
-/** Makes all three changes, or none. */
-function start() {
-    if (!cheatConfig.quickStart) return;
-    const all = parts();
-    if (!all || !standsIn(all)) {
-        stepAside("this version of the game loads in another way, so it loads as it always did.");
-        return;
-    }
-    songsWhenPlayed(all);
-    picturesFromText(all);
-    framesWhenUsed(all);
-}
+let checked; // the game whose parts were checked
+let all; // those parts, null when the changes stay out
 
-// Around: the changes must be there before the game loads its first file. All its classes are by then.
-defineHook({ id: "quickStart", early: "lime.utils.Preloader", method: "load", around: true }, (callOriginal) => {
+/** The parts, checked and with the frames' change made the first time the game loads something; null for its own way. */
+function ready() {
+    if (checked === game) return all;
+    checked = game;
+    all = null;
+    if (!cheatConfig.quickStart) return null;
     try {
-        start();
+        const found = parts();
+        if (found && standsIn(found)) {
+            framesWhenUsed(found);
+            all = found;
+        } else stepAside("this version of the game loads in another way, so it loads as it always did.");
     } catch (error) {
         stepAside("it failed, so the game loads as it always did.", error);
     }
-    return callOriginal();
-});
+    return all;
+}
+
+// Around: a song isn't loaded here, only made ready to.
+defineHook(
+    { id: "quickStart", early: "lime.media.AudioBuffer", static: true, method: "loadFromFiles", around: true },
+    (callOriginal, paths) => {
+        const buffer = ready() && LONG_SOUND.test(paths?.[0]) ? all.AudioBuffer.fromFiles(paths) : null;
+        const sound = buffer?.__srcHowl;
+        if (sound?._state !== "unloaded" || !sound.load || !sound.play) return callOriginal();
+        const play = sound.play;
+        // The sound keeps a play that comes before it's loaded, and starts then.
+        sound.play = function (...args) {
+            if (this._state === "unloaded") this.load();
+            return play.apply(this, args);
+        };
+        return all.Future.withValue(buffer);
+    }
+);
+
+// Around: the bytes go to the game's own way for an address instead.
+defineHook(
+    {
+        id: "quickStart",
+        early: "lime._internal.backend.html5.HTML5HTTPRequest",
+        static: true,
+        method: "loadImageFromBytes",
+        around: true,
+    },
+    (callOriginal, bytes, type) => {
+        // Not by its class: the Steam game runs in a frame, with a Uint8Array of its own.
+        if (!ready() || !ArrayBuffer.isView(bytes?.b) || !bytes.b.subarray) return callOriginal();
+        return all.Http.loadImage(`data:${type};base64,${base64(bytes.b)}`);
+    }
+);

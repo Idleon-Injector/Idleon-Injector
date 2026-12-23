@@ -29,18 +29,22 @@ test("an early hook installs when the game's script defines the class, before an
     assert.equal(actor.init(), "init, hooked", "setup doesn't wrap it again");
 });
 
-test("an early hook is on a class the game never looks up, before the page's next script", async () => {
+test("a static early hook is on from the first use, without the game looking the class up", async () => {
     const window = (globalThis.window = {});
     const hooks = await importRepo("src/cheats/core/hooks.js");
-    hooks.defineHook({ id: "test.unseen", early: "lime.Loader", method: "load" }, (base) => `${base}, hooked`);
+    const spec = { id: "test.static", early: "lime.Loader", static: true, method: "load" };
+    hooks.defineHook(spec, (base, file) => `${base}, hooked ${file}`);
     hooks.installEarlyHooks();
 
-    // The game's script: it registers the class, then only uses its own reference to it.
+    // The game's script in one go: it registers the class, gives it its methods, and uses its own reference to it.
     window.__idleon_cheats__ = {};
     function Loader() {}
     window.__idleon_cheats__["lime.Loader"] = Loader;
-    Loader.prototype = { load: () => "load" };
-    await null; // the script ends; the page's next one starts the game
+    assert.equal(Loader.load, undefined);
+    Loader.load = (file) => `load ${file}`;
+    assert.equal(Loader.load("a"), "load a, hooked a");
+    assert.ok("value" in Object.getOwnPropertyDescriptor(Loader, "load"));
 
-    assert.equal(new Loader().load(), "load, hooked");
+    hooks.installHooks(); // setup later
+    assert.equal(Loader.load("a"), "load a, hooked a", "setup doesn't wrap it again");
 });

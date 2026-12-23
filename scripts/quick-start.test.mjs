@@ -127,8 +127,6 @@ function gameClasses(change = () => {}) {
     }
     Animation.UNLOADED = new BitmapData(1, 1);
     Animation.UNLOADED.image.buffer.__srcCanvas = canvas();
-    function Preloader() {}
-    Preloader.prototype = { load: () => "loading" };
     const classes = {
         "lime.media.AudioBuffer": AudioBuffer,
         "lime.app.Future": Future,
@@ -139,14 +137,16 @@ function gameClasses(change = () => {}) {
         "openfl.utils.Assets": Assets,
         "com.stencyl.Engine": { IMG_BASE: "1x", SCALE: 1 },
         "com.stencyl.models.actor.Animation": Animation,
-        "lime.utils.Preloader": Preloader,
     };
     change(classes);
     made.canvases = made.sheets = 0;
     return classes;
 }
 
-/** The page opens: cheats.js, then the game's script, then the game starts loading. */
+/**
+ * The page opens: cheats.js, then the game's script, which registers each class before it gives it its methods, and
+ * starts loading in the same go. It uses its own references, never the registry.
+ */
 let opened = 0;
 async function open(change) {
     errors.length = 0;
@@ -157,15 +157,15 @@ async function open(change) {
     window.__idleon_cheats__ = {};
     const registry = window.__idleon_cheats__;
     for (const [name, value] of Object.entries(classes)) {
-        // As the game's script does it: the class first, its methods after.
-        const { prototype } = value;
-        if (name === "lime.utils.Preloader") value.prototype = {};
+        const methods = Object.entries(Object.getOwnPropertyDescriptors(value)).filter(
+            ([key, { value: method }]) => key !== "prototype" && typeof method === "function"
+        );
+        for (const [key] of methods) delete value[key];
         registry[name] = value;
-        if (name === "lime.utils.Preloader") value.prototype = prototype;
+        for (const [key, method] of methods) value[key] = method.value;
     }
-    await null; // the game's script has ended; the page's next one starts the game
-    const Preloader = classes["lime.utils.Preloader"]; // the game makes this one itself, without looking it up
-    if (Preloader?.prototype?.load) assert.equal(new Preloader().load(), "loading", "the game always starts loading");
+    classes["lime.media.AudioBuffer"].loadFromFiles?.(["assets/sfx/sound-1.ogg"]);
+    made.sounds.length = 0;
     return classes;
 }
 const bytes = (...list) => ({ b: Uint8Array.from(list) });
@@ -274,7 +274,7 @@ test("off in the config, the game loads as it always did", async () => {
 
 const updates = {
     "a class is gone": (all) => delete all["openfl.geom.Rectangle"],
-    "the sounds load another way": (all) => (all["lime.media.AudioBuffer"].fromFiles = undefined),
+    "the sheets come another way": (all) => (all["openfl.utils.Assets"].getBitmapData = undefined),
     "the pictures load another way": (all) => delete all["lime._internal.backend.html5.HTML5HTTPRequest"].loadImage,
     "a picture holds something new": (all) => {
         all["openfl.display.BitmapData"] = class extends all["openfl.display.BitmapData"] {
@@ -289,23 +289,28 @@ let said = 0;
 for (const [what, change] of Object.entries(updates))
     test(`when ${what}, all of it steps aside`, async () => {
         const classes = await open(change);
-        const load = classes["lime.media.AudioBuffer"].loadFromFiles;
-        assert.doesNotMatch(String(load), /LONG_SOUND/, "songs load at the start");
-        assert.doesNotMatch(
-            String(classes["lime._internal.backend.html5.HTML5HTTPRequest"].loadImageFromBytes),
-            /base64/
-        );
-        frames(classes);
-        assert.equal(made.sheets, 1, "frames are cut at the start");
+        load(classes, "assets/music/sound-363.ogg");
+        assert.deepEqual(made.sounds, ["assets/music/sound-363.ogg"], "songs load at the start");
+        classes["lime._internal.backend.html5.HTML5HTTPRequest"].loadImageFromBytes(bytes(1), "image/png");
+        assert.deepEqual(made.urls, ["blob:"]);
+        if (classes["openfl.utils.Assets"].getBitmapData) frames(classes);
+        assert.equal(made.sheets, classes["openfl.utils.Assets"].getBitmapData ? 1 : 0, "frames are cut at the start");
         for (const line of errors) assert.match(line, /^Quick start: this version of the game loads in another way/);
         said += errors.length;
     });
 test("that is said once", () => assert.equal(said, 1));
 
-test("when the game starts loading in another place, nothing is changed and the hook is reported", async () => {
-    const classes = await open((all) => (all["lime.utils.Preloader"] = function Preloader() {}));
-    gamesOwn(classes);
+test("when the game's own method is gone, nothing is changed and the hook is reported", async () => {
+    const classes = await open((all) => {
+        all["lime.media.AudioBuffer"].loadFromFile = all["lime.media.AudioBuffer"].loadFromFiles;
+        delete all["lime.media.AudioBuffer"].loadFromFiles;
+    });
+    assert.equal(classes["lime.media.AudioBuffer"].loadFromFiles, undefined);
+    classes["lime._internal.backend.html5.HTML5HTTPRequest"].loadImageFromBytes(bytes(1), "image/png");
+    assert.deepEqual(made.urls, ["blob:"]);
+    frames(classes);
+    assert.equal(made.sheets, 1, "frames are cut at the start");
     const { installHooks, getHookFailures } = await importRepo("src/cheats/core/hooks.js");
     installHooks();
-    assert.ok(getHookFailures().includes("quickStart: lime.utils.Preloader.prototype.load not found"));
+    assert.ok(getHookFailures().includes("quickStart: lime.media.AudioBuffer.loadFromFiles not found"));
 });
