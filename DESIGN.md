@@ -476,7 +476,10 @@ next the Upgrade Vault, Achievements). The pieces are `components/PressPage.js` 
   line kept for ✓, Undo and why a save failed. The page's Cheats stand under it. In the grid it has the lavender ring,
   the one thing outlined on the page.
 - **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
-  over the grid. A question stands where the name was.
+  over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
+  until one is typed (Lumi missed it when it only came with the number).
+- **A page in groups has "All" as the first entry of its group list** ("All regions"): the right side then says "All 290
+  cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
   stay where they are: what a thing doesn't have leaves its room empty. The right side stands still while the grid
   scrolls.
@@ -497,6 +500,8 @@ next the Upgrade Vault, Achievements). The pieces are `components/PressPage.js` 
   doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
 - **The page's own cheats come first** in its Cheats, then the rest of its system's (Poppy boosts on Poppy's page).
   _test (page-cheats)_
+- **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
+  the right side keeps the last 12 things pressed: otherwise every one ever shown stays in memory.
 
 ### Picks with states (decided on Pets, 2026-11-21)
 

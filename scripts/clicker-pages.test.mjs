@@ -109,7 +109,7 @@ test("poppy: Set all changes the picked group only, and asks before it lowers", 
     assert.deepEqual([part(281, 6), [ola[267], ola[280], ola[289], ola[290]], part(296, 9)], [fish, has, tar]);
 });
 
-test("orion: a save that failed is said under its picture too, and the next one that works clears it", async () => {
+test("orion: a save that failed is said under its picture too, and whatever saves it next clears it", async () => {
     ola[258] = 11;
     const root = await open(ORION);
     pressedRow(root, "Feather Restart");
@@ -128,6 +128,8 @@ test("orion: a save that failed is said under its picture too, and the next one 
     } finally {
         Object.defineProperty(ola, 258, { value: 11, writable: true, configurable: true });
     }
+    await setAll(root, 2000);
+    await until(() => note(root, "Feather Restart") === "Lv 2,000", "Set all to save it instead");
     save("1,234");
     await until(() => note(root, "Feather Restart") === "Lv 1,234", "the next try");
     assert.equal(ola[258], 1234, "a number written with its comma is that number");

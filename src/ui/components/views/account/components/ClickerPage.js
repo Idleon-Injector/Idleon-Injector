@@ -148,6 +148,12 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             void readGives();
         });
 
+    // Refresh also takes back why a save failed. The reading after an Undo the game refused doesn't: it says why there.
+    const refresh = () => {
+        for (const failure of failures.values()) failure.val = "";
+        return load();
+    };
+
     // ---- The list: what the clicker has, then its groups. ----
     const fits = new Map(
         parts.map((part) => [part, van.derive(() => fitTiles(press.room.val, part, part.fields.length))])
@@ -189,7 +195,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
                     note: () => `${levels ? "Lv " : ""}${amountText(stateOf(field).val ?? 0)}`,
                     art: () => pictureAt(field.picture, fit.val.box, fit.val.scale),
                     search: field.search,
-                    failed: () => failureOf(field).val,
+                    failed: () => (failureOf(field).val ? "Not saved" : ""),
                 })
             );
         const all = PressAll(press, "Change all");
@@ -266,7 +272,14 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
     const line = new Map(
         fields.map((field) => [
             field,
-            { row: tiles.get(field.index), valueState: stateOf(field), max: null, min: 0, path: pathOf(field) },
+            {
+                index: field.index,
+                row: tiles.get(field.index),
+                valueState: stateOf(field),
+                max: null,
+                min: 0,
+                path: pathOf(field),
+            },
         ])
     );
     const word = (n) => {
@@ -304,7 +317,10 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
                 lines: () => now().map((field) => line.get(field)),
                 word,
                 placeholder: "Same for all",
-                onDone: () => void readGives(),
+                onDone: (result, all) => {
+                    if (result?.ok) for (const { index } of all) failureOf({ index }).val = "";
+                    void readGives();
+                },
             });
             // Enter in the field is its button.
             amount.addEventListener("keydown", (e) => {
@@ -348,7 +364,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
         title,
         automation,
         description,
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || bulk.status.val === "loading" }),
+        actions: RefreshButton({ onRefresh: refresh, disabled: () => loading.val || bulk.status.val === "loading" }),
         state: { loading, error },
         loadingText: `Reading ${title}`,
         errorTitle: `Couldn't read ${title}`,

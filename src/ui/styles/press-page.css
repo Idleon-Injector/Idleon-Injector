@@ -62,11 +62,12 @@
     align-items: baseline;
     padding: 20px var(--row-pad) 16px;
 }
-/* The first part's name stands on the line over the list; a search shows parts that aren't it. */
+/* The first part's name stands on the line over the list; not in a search, nor with all of them picked there. */
 .press-part:first-child > .account-section__header {
     display: none;
 }
-.is-searching .press-part > .account-section__header {
+.is-searching .press-part > .account-section__header,
+.is-all-regions .press-part > .account-section__header {
     display: flex;
 }
 .press-grid {
@@ -482,7 +483,7 @@
 .press-values--all .account-setall-row__input {
     width: 100%;
 }
-/* Its button waits until a number is typed, on the line kept under the field. */
+/* Its button has its own place on the line kept under the field, quiet until a number is typed. */
 .viewport .press-values--all .account-setall-row > .account-btn {
     position: absolute;
     top: 100%;
@@ -492,8 +493,10 @@
     padding: 0 14px;
     background: var(--c-btn);
 }
-.press-values--all .account-setall-row:not(.is-typed) > .account-btn {
-    visibility: hidden;
+.viewport .press-values--all .account-setall-row:not(.is-typed) > .account-btn {
+    background: var(--c-panel-dim);
+    color: var(--c-text-muted);
+    cursor: default;
 }
 .press-values__line {
     grid-row: 4;

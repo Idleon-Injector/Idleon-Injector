@@ -17,7 +17,7 @@ import { Icons } from "../../../../assets/icons.js";
 import { NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
-import { joinClasses } from "../accountShared.js";
+import { buildNodes, joinClasses } from "../accountShared.js";
 
 const { aside, button, div, h2, img, p, span, wbr } = van.tags;
 
@@ -27,6 +27,8 @@ const SIZES = { tile: 2, big: 5, choice: 2 };
 const SIDE_FROM = 760;
 /** The pictures painted in one go. */
 const AT_ONCE = 8;
+/** The pressed things whose right side is kept, the last ones pressed: all of a page's would add up to thousands of nodes. */
+const KEPT = 12;
 
 const painted = new Map();
 /**
@@ -139,11 +141,16 @@ export const usePress = ({ want = () => {} } = {}) => {
             made.val++;
             observer?.observe(node);
         },
+        /** Ask again for the pictures near the screen that didn't come. */
+        again: () =>
+            want([...tiles.values()].filter((tile) => tile.near.rawVal && tile.picture).map((tile) => tile.picture)),
         /** Look for the tiles near `scroller`'s part on screen. */
         lookIn: (scroller) => {
             observer?.disconnect();
             observer = new IntersectionObserver(
                 (entries) => {
+                    for (const { target, isIntersecting } of entries)
+                        if (!isIntersecting) byNode.get(target).near.val = false;
                     const came = entries
                         .filter((entry) => entry.isIntersecting)
                         .map(({ target }) => byNode.get(target));
@@ -167,8 +174,9 @@ export const usePress = ({ want = () => {} } = {}) => {
  * @param {*} [opts.note]
  * @param {string} [opts.picture] its picture's name, for `want`
  * @param {() => string} opts.art
- * @param {() => string} [opts.failed] why its last save failed, "" when it didn't: said in the note's place, so a save
- *   that failed after another thing was pressed isn't lost
+ * @param {() => string} [opts.failed] what is wrong with it in two or three words ("Not saved"), "" for nothing: said in
+ *   the note's place, so a save that failed after another thing was pressed isn't lost. The page takes it back once the
+ *   tools for everything saved it, or a Refresh read it
  * @param {() => boolean} [opts.bare] whether there is nothing on it (no attire): its picture stands back
  */
 export const PressTile = ({
@@ -183,31 +191,37 @@ export const PressTile = ({
     bare = () => false,
 }) => {
     const near = van.state(false);
-    const node = button(
-        {
-            type: "button",
-            class: () =>
-                joinClasses(
-                    "press-tile",
-                    press.open.val === id && "is-open",
-                    failed() && "is-failed",
-                    bare() && "is-bare"
-                ),
-            "aria-pressed": () => String(press.open.val === id),
-            "data-search": `${name} ${search}`,
-            tabindex: "-1",
-            onclick: (e) => {
-                press.toggle(id);
-                // From the keyboard (a click no pointer made) the keys go on in what it opened.
-                if (e.detail === 0 && press.open.rawVal === id) press.enter?.();
+    // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
+    // press on All to changes hundreds.
+    let last = NOTHING;
+    // Tiles are made after a read, and again when the page's things are others: what the old ones follow ends with them.
+    const [node] = buildNodes(() =>
+        button(
+            {
+                type: "button",
+                class: () =>
+                    joinClasses(
+                        "press-tile",
+                        press.open.val === id && "is-open",
+                        failed() && "is-failed",
+                        bare() && "is-bare"
+                    ),
+                "aria-pressed": () => String(press.open.val === id),
+                "data-search": `${name} ${search}`,
+                tabindex: "-1",
+                onclick: (e) => {
+                    press.toggle(id);
+                    // From the keyboard (a click no pointer made) the keys go on in what it opened.
+                    if (e.detail === 0 && press.open.rawVal === id) press.enter?.();
+                },
             },
-        },
-        span(
-            { class: "press-tile__art", "aria-hidden": "true" },
-            img({ alt: "", src: () => (near.val ? art() : NOTHING) })
-        ),
-        span({ class: "press-tile__name" }, name),
-        note === null ? null : span({ class: "press-tile__note" }, () => (failed() ? "Not saved" : note()))
+            span(
+                { class: "press-tile__art", "aria-hidden": "true" },
+                img({ alt: "", src: () => (near.val ? (last = art()) : last) })
+            ),
+            span({ class: "press-tile__name" }, name),
+            note === null ? null : span({ class: "press-tile__note" }, () => failed() || note())
+        )
     );
     const tile = { node, picture, near };
     press.tiles.set(id, tile);
@@ -248,7 +262,8 @@ export const PressHead = ({ art, name, lines = [] }) =>
 /**
  * A pick out of pictures (a card's tier, an outfit): each its picture with its name under it, the picked one bright.
  * Arrow keys move, Enter picks. A pick undoes itself, as a step picker's does (changeLog's undoesItself); one that
- * changes many things at once has the class `is-for-all` and gets an Undo all.
+ * changes many things at once has the class `is-for-all` and gets an Undo all. Made again after a read (outside
+ * `detail`), it goes through `buildNodes`.
  *
  * @param {object} opts
  * @param {string} opts.name what is picked, for assistive technology
@@ -307,6 +322,7 @@ export const PressAll = (press, label) =>
             onclick: () => {
                 press.open.val = null;
                 press.all.val = true;
+                press.enter?.();
             },
         },
         label
@@ -346,8 +362,9 @@ const listenForBack = () => {
 };
 
 /**
- * The right side itself. What a thing shows (`detail(id)`) is made the first time it is pressed and kept, so its saves,
- * its Undo and why a save failed are still there when it is pressed again.
+ * The right side itself. What a thing shows (`detail(id)`) is made when it is pressed, and the last ones (KEPT) stay, so
+ * their saves, their Undo and why a save failed are still there when they are pressed again. An older one is made anew;
+ * its change is in History.
  *
  * @param {object} opts
  * @param {ReturnType<typeof usePress>} opts.press
@@ -395,7 +412,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
 
     // Closed from inside it, focus goes back to the thing it was about.
     const leave = (back) => {
-        const from = press.tiles.get(press.open.rawVal)?.node;
+        const from = press.tiles.get(press.open.rawVal)?.node ?? list.querySelector(".press-all");
         press.close();
         if (back && from) from.focus({ preventScroll: true });
     };
@@ -407,13 +424,32 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
                 ?.focus({ preventScroll: true })
         );
 
+    // VanJS lets go of nodes that left the page only a second after what they follow gains a follower, and a card's own
+    // amount gains none: followed once more, by a detail nobody sees, it drops both.
+    // ponytail: builds one detail more per drop (about a millisecond); a `follows(id)` from the page if one gets heavy.
+    const unfollow = (id) => setTimeout(() => press.tiles.has(id) && buildNodes(() => detail(id)), 0);
     van.derive(() => {
         const id = press.open.val;
         void dropped.val;
-        if (id === null || made.has(id)) return;
-        const node = div({ class: "press-side__one", hidden: () => press.open.val !== id }, detail(id));
+        if (id === null) return;
+        let node = made.get(id);
+        if (!node) {
+            [node] = buildNodes(() =>
+                div({ class: "press-side__one", hidden: () => press.open.val !== id }, detail(id))
+            );
+            stage.append(node);
+        }
+        // Pressed last stands last.
+        made.delete(id);
         made.set(id, node);
-        stage.append(node);
+        for (const [old, was] of made) {
+            if (made.size <= KEPT) break;
+            // One that still saves says how that went, and one that failed why.
+            if (was.querySelector(".is-saving, .is-save-failed")) continue;
+            was.remove();
+            made.delete(old);
+            unfollow(old);
+        }
     });
 
     // ---- Where it stands, and how big it draws: from the page's own width, as the sidebar may be folded. ----
