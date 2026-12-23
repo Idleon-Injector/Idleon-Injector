@@ -1,5 +1,6 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
+import { savesOver } from "../../../../services/changeLog.js";
 import { resolveValue, toNodes } from "../accountShared.js";
 
 const { div, button, span } = van.tags;
@@ -22,17 +23,30 @@ export const AmountLeft = ({ value, one = "point", many = "points" }) => {
 
 /**
  * Shared quiet refresh button for account tabs.
+ * It reads once at a time, and after the saves running on the page (savesOver), so it never shows a value from before one.
  */
-export const RefreshButton = ({ onRefresh, label = "Refresh", disabled = false } = {}) =>
-    button(
+export const RefreshButton = ({ onRefresh, label = "Refresh", disabled = false } = {}) => {
+    const working = van.state(false);
+    const refresh = (event) => {
+        if (working.rawVal) return undefined;
+        const saves = savesOver();
+        const done = saves ? saves.then(() => onRefresh(event)) : onRefresh(event);
+        if (typeof done?.then !== "function") return done;
+        working.val = true;
+        const end = () => (working.val = false);
+        done.then(end, end);
+        return done;
+    };
+    return button(
         {
             type: "button",
             class: "btn-quiet btn-sm",
-            onclick: onRefresh,
-            disabled: () => Boolean(resolveValue(disabled)),
+            onclick: refresh,
+            disabled: () => working.val || Boolean(resolveValue(disabled)),
         },
         label
     );
+};
 
 /**
  * Shared notice banner shell for top-of-page notices.

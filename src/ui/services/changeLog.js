@@ -195,6 +195,7 @@ export const withAction = ({ label = "", kind = "bulk", anchor = null } = {}, fn
     }
     const action = newAction(label || gesture.label, kind, anchor || gesture.target);
     open.add(action);
+    action.over = new Promise((resolve) => (action.end = resolve));
     action.holds = 1;
     current = action;
     try {
@@ -210,6 +211,7 @@ const keepOpen = (action, fn) => {
     const done = () => {
         if (--action.holds > 0) return;
         open.delete(action);
+        action.end();
         if (action.kind !== "row" && action.entries > 0) lastBulkAction.val = { action };
     };
     let result;
@@ -221,6 +223,34 @@ const keepOpen = (action, fn) => {
     }
     Promise.resolve(result).then(done, done);
     return result;
+};
+
+/** Refresh waits no longer than this for the page's saves: one the game never answers doesn't hold it. */
+export const turnLimit = { waitMs: 3000 };
+const isHere = (place) => {
+    const here = currentPlace();
+    return place.view === here.view && place.page === here.page;
+};
+const atMost = async (promise, ms) => {
+    let timer;
+    await Promise.race([promise, new Promise((resolve) => (timer = setTimeout(resolve, ms)))]);
+    clearTimeout(timer);
+};
+
+/**
+ * Null when nothing saves on the open page, else a promise for when its saves ended. Only for what the player presses
+ * (Refresh): pages load inside their own saves, and such a load would wait for itself.
+ */
+export const savesOver = () => {
+    const running = () => [...open].filter((action) => isHere(action.place));
+    if (!running().length) return null;
+    const end = performance.now() + turnLimit.waitMs;
+    return (async () => {
+        let left;
+        // A save that waited its turn behind another starts when that one ends.
+        while (running().length && (left = end - performance.now()) > 0)
+            await atMost(Promise.all(running().map((action) => action.over)), left);
+    })();
 };
 
 /**
