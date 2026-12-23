@@ -494,7 +494,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const now = scrollerOf();
         if (now && now !== scroller) press.lookIn((press.scroller = scroller = now));
         const body = list.querySelector(".tabbed-list__body");
-        const room = { width: body.clientWidth, height: body.clientHeight };
+        // Where the page scrolls as one the list is as tall as its tiles: the room they fit is the window's.
+        const room = { width: body.clientWidth, height: (now ?? body).clientHeight };
         if (room.width !== press.room.rawVal.width || room.height !== press.room.rawVal.height) press.room.val = room;
         // Tiles narrower than a long name in its full size take a smaller one, on two lines.
         list.toggleAttribute("data-narrow-tiles", (room.width - 42) / 8 < 122);
