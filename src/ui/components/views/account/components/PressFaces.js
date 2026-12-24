@@ -36,10 +36,18 @@ export const readPeople = async () => {
     return people.map((each) => (art.get(`class:${each.picture}`) ? each : { ...each, picture: "1" }));
 };
 
-/** `people`: readPeople's; `on(number)`, `save(number)` and the rest as PressPick's. */
+/**
+ * `people`: readPeople's; `on(number)`, `save(number)` and the rest as PressPick's. Each is a save by itself, so
+ * `failure(number)` gives its own reason, and the line says whose it is.
+ */
 export const PressFaces = ({ people, ...pick }) =>
     PressPick({
         ...pick,
+        said: () =>
+            people
+                .filter(({ number }) => pick.failure(number).val)
+                .map(({ number, name }) => `${name}: ${pick.failure(number).val}`)
+                .join(". "),
         className: "press-faces",
         box: FACE,
         options: people.map(({ number, name, picture }) => ({

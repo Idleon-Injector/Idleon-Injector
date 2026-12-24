@@ -654,7 +654,7 @@ const CompanionsTab = () => {
             },
             {
                 onError: (error) => {
-                    writeError.val = { id: "", reason: error.message };
+                    writeError.val = { id: "grant", reason: error.message };
                 },
             }
         );
@@ -754,7 +754,7 @@ const CompanionsTab = () => {
         const targets = () => shown().filter((pet) => !isToken(pet.id));
         const allTo = (tier) => {
             const pets = targets();
-            return writeSelection("", () => {
+            return writeSelection(null, () => {
                 const normal = new Set(normalIds.val);
                 const plus = new Set(plusIds.val);
                 pets.filter((pet) => !isToken(pet.id)).forEach(({ id }) => {
@@ -818,7 +818,6 @@ const CompanionsTab = () => {
     });
     const rest = div(
         every,
-        said(""),
         div(
             { class: "pets-more", hidden: () => !tokens.val.missing.length },
             ActionButton({
@@ -829,7 +828,8 @@ const CompanionsTab = () => {
                     e.preventDefault();
                     return grantTokens();
                 },
-            })
+            }),
+            said("grant")
         ),
         PressSwitch({
             label: "Show in the pet menus",
@@ -908,6 +908,7 @@ const CompanionsTab = () => {
     };
     // Only the player's own Refresh takes back what failed.
     const refresh = () => {
+        every.clear();
         writeError.val = null;
         for (const flip of tokenFlips.values()) flip.val = null;
         return load();

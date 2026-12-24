@@ -503,8 +503,12 @@ export const PressSwitch = ({
     return row;
 };
 /** What a picture says of a save that failed (its reason): "Not saved", unless nobody knows. "" for no reason. */
-export const notSaved = (reason, words = "Not saved") =>
-    !reason ? "" : isMaybeSaved(reason) ? "May have saved" : words;
+export const notSaved = (reason, words = "Not saved") => {
+    // It did save, and only what comes after it didn't: the right side says what.
+    if (!reason || /^saved\b/i.test(reason)) return "";
+    if (isMaybeSaved(reason)) return "May have saved";
+    return /^some changes/i.test(reason) ? "Check it" : words;
+};
 /** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */
 export const failedFlip = ({ val: record }, on) =>
     record && !record.gone && record.on === Boolean(on) ? record.reason : "";

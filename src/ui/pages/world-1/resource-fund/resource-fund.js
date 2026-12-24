@@ -323,6 +323,7 @@ const ResourceFundTab = () => {
 
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
+        rest.clear();
         for (const { flip } of rows.values()) flip.val = null;
         return load();
     };
