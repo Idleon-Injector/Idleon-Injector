@@ -70,7 +70,7 @@ export const bundleSlots = {
 /**
  * The items each pack gives, as the game's message hands them over (GiveItem; a starter pack's go on the character in
  * play). The rest of a pack (account bonuses, gems, pets, event plays) isn't an item; the Bundles page says it in words
- * (src/ui/pages/account/bundles/packWords.js).
+ * (src/ui/components/views/account/packWords.js).
  * ponytail: copied from the game by hand, like bundleSlots; game-assumptions.mjs compares both with each game version.
  */
 const bundleItems = {
