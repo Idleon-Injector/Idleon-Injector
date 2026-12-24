@@ -113,6 +113,7 @@ const BundlesTab = () => {
     const packTile = (bundle) => {
         const state = getBundleState(bundle.code);
         const owned = () => isOwned(state.owned.val);
+        const drawn = van.state(Boolean(bundle.picture));
         const node = PressTile({
             press,
             id: bundle.code,
@@ -120,7 +121,7 @@ const BundlesTab = () => {
             note: () => {
                 if (state.pending.val) return "Buying";
                 if (bundle.notOutYet && !owned()) return "Not out yet";
-                return span({ class: bundle.picture ? "sr-only" : "" }, owned() ? "Owned" : "Not owned");
+                return span({ class: drawn.val ? "sr-only" : "" }, owned() ? "Owned" : "Not owned");
             },
             art: () => bundlePictureUrl(bundle.code),
             search: [bundle.code, ...bundle.items.map(({ name }) => name)].join(" "),
@@ -128,7 +129,7 @@ const BundlesTab = () => {
             bare: () => !owned(),
         });
         const [art] = node.childNodes;
-        if (bundle.picture) goneWithout(art);
+        if (bundle.picture) goneWithout(art, () => (drawn.val = false));
         else art.remove();
         return node;
     };
@@ -137,15 +138,17 @@ const BundlesTab = () => {
     const switchNote = (state) => {
         const bundle = state.bundle.val;
         if (state.pending.val) return "Buying. This takes a few seconds.";
-        if (isOwned(state.owned.val))
-            return bundle.paid
-                ? "Paid for, so it stays: the game would hand its items out again."
-                : "Off marks it as not received. Its items stay.";
+        if (isOwned(state.owned.val)) return bundle.locked || "Off marks it as not received. Its items stay.";
         if (bundle.notOutYet) return "Not out yet.";
         // Items an un-buy couldn't move wait in the chest slots the pack gives.
         if (bundle.waiting) return `${waitingWords(bundle.waiting)} Buy it again to get them.`;
         if (bundle.returns) return "Its items were given before, so it comes without them.";
-        return bundle.slots ? slotsWords(bundle) : "";
+        if (bundle.unknown) return "What it gives isn't known yet, so keep a few inventory slots free.";
+        // Said before it is bought, also where the sheet covers the tab's own words.
+        const puts = bundle.outfit
+            ? "Puts its cape and outfit on: take a worn outfit off first."
+            : bundle.starter && "Puts its cape on.";
+        return [puts, bundle.slots && slotsWords(bundle)].filter(Boolean).join(" ");
     };
 
     // A pressed pack: its picture, a switch like every has-or-hasn't thing (Lumi, 2026-11-27), and what it gives. On buys
@@ -153,7 +156,7 @@ const BundlesTab = () => {
     // items stay, and the slots it gave go as if never bought.
     const packDetail = (code) => {
         const state = getBundleState(code);
-        const { name, picture, starter, notOutYet, items } = state.bundle.rawVal;
+        const { name, picture, starter, notOutYet, unknown, items } = state.bundle.rawVal;
         void loadArt(
             "item",
             items.map(({ item }) => item)
@@ -181,7 +184,7 @@ const BundlesTab = () => {
                     // Buy all buys the packs it asked about; a flip meanwhile would race it.
                     disabled: () =>
                         buyAllStatus.val === "loading" ||
-                        (isOwned(state.owned.val) ? state.bundle.val.paid : state.bundle.val.notOutYet),
+                        Boolean(isOwned(state.owned.val) ? state.bundle.val.locked : state.bundle.val.notOutYet),
                     failed: state.failed,
                     onFlip: (on) => (on ? buyBundle(state) : unbuyBundle(state)),
                 }),
@@ -200,7 +203,7 @@ const BundlesTab = () => {
                           )
                       )
                     : null,
-                notOutYet
+                notOutYet || unknown
                     ? null
                     : p(
                           { class: "bundle-about" },
@@ -486,6 +489,7 @@ const BundlesTab = () => {
     }
 
     // ---- Nothing pressed: how many packs there are and are owned, and Buy all on the gem shop's tab. ----
+    const trays = [];
     const restOf = (tab) => {
         const tray = ToolsTray({
             activeId: van.state(tab.id),
@@ -509,6 +513,7 @@ const BundlesTab = () => {
                           }),
                       ],
         });
+        trays.push(tray);
         return div(
             {
                 class: "press-values press-values--all bundle-all",
@@ -556,6 +561,7 @@ const BundlesTab = () => {
     // Only the player's own Refresh takes back what failed.
     const refresh = () => {
         for (const state of bundleStates.values()) state.failed.val = null;
+        for (const tray of trays) tray.clear();
         return load();
     };
 
