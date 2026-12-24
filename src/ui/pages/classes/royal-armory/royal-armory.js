@@ -265,7 +265,6 @@ export default definePage({
                     {
                         id: "orblets",
                         tab: "orblets",
-                        sets: [{ field: null, label: "Level", typed: true }],
                         reset: RESET_ALL,
                         words: "levels",
                         picture: "item:Orblet",

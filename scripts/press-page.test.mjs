@@ -92,3 +92,30 @@ test("the arrow keys pass over what can't be pressed now", () => {
     press("End", items[0]);
     assert.equal(on, "three");
 });
+
+test("the arrow keys go by the page, also after one part of it was made again", () => {
+    const press = usePress();
+    const list = van.tags.div();
+    const side = PressSide({ press, list, name: "Thing", rest: van.tags.div(), detail: () => van.tags.div() });
+    let on = null;
+    const tile = (id) => {
+        const node = van.tags.button({ class: "press-tile", type: "button" }, id);
+        node.closest = () => node;
+        node.getClientRects = () => [{}];
+        node.focus = () => (on = id);
+        press.tiles.set(id, { node });
+        return node;
+    };
+    const partB = van.tags.div(tile("b/1"));
+    list.append(van.tags.div(tile("a/1"), tile("a/2")), partB);
+    side.forget(["a/1", "a/2"]);
+    list.replaceChildren(van.tags.div(tile("a/1"), tile("a/2")), partB);
+    const from = (id, key) => {
+        list.listeners.keydown({ key, target: press.tiles.get(id).node, preventDefault() {} });
+        return on;
+    };
+    assert.equal(from("a/2", "ArrowRight"), "b/1");
+    assert.equal(from("b/1", "ArrowLeft"), "a/2");
+    assert.equal(from("b/1", "Home"), "a/1");
+    assert.equal(from("a/1", "End"), "b/1");
+});

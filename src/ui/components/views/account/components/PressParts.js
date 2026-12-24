@@ -142,8 +142,11 @@ export const PressField = ({ thing, label, ...row }) => {
 };
 
 const FULL_BELOW = 1e15;
-/** A big count in full up to a length one can read, then short (3.48Qa). */
-export const fullText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
+/** A big count in full up to a length one can read, then short (3.48Qa); from a million on without what follows the point. */
+export const fullText = (raw) =>
+    Number(raw) < FULL_BELOW
+        ? Number(raw).toLocaleString("en-US", { maximumFractionDigits: Number(raw) < 1e6 ? 3 : 0 })
+        : largeFormatter(raw);
 /** One number of several that can be huge (a deposit, coins): typed with commas or as "1.2M", shown in full. */
 export const PressAmount = ({ thing, label, max = Infinity, float = false, ...row }) => {
     const read = (raw, strict) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, max, strict });

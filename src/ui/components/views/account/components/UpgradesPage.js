@@ -39,7 +39,7 @@ import {
 } from "../accountShared.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
 import { AllToTool } from "../BulkActionBar.js";
-import { TabbedList } from "../tabShared.js";
+import { TabbedList, ToolsTray } from "../tabShared.js";
 import { EmptyState } from "../../../EmptyState.js";
 import { ActionButton } from "./ActionButton.js";
 import {
@@ -151,34 +151,36 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [76, 66] : n === 4 ? [66,
  *   (each with its `art`), `wrap` for more tabs than a phone's line holds
  * @param {object} [opts.automation] the page's automation, linked beside the title (PressFrame's own)
  *
- * A Group is { id, tab?, label?, note?(): string, word?(n), small?, pick?, large?, board?, words?, columns?, picture?,
- * things, sets?, reset?, flip? }:
+ * A Group is { id, tab?, label?, note?(): string, word?(n), small?, pick?, large?, board?, words?, fits?, columns?,
+ * picture?, things, sets?, reset?, flip? }:
  *   `tab`: the tab it stands on, or a list of them for what several share (the Compass's dust, over each path);
  *   `small`: what the page has besides, over the groups (no tool for all touches it, unless it says so itself in `sets`:
  *     it is then the last pick, called `pick`);
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
- *   `words`: its things have no pictures in the game: tiles of their names alone ("levels": and their level); `picture` stands for them on the right;
+ *   `words`: its things have no pictures in the game: tiles of their names alone ("levels": and their level); `picture`
+ *     stands for them on the right;
+ *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
  *   `job`: groups with the same { id, label } are changed together (what each cave holds); with `each` every one of them
  *     can also be changed by itself (all medallions, or a world's);
- *   `sets`: which fields a tool for all changes, [{ field: key, label, word?, typed? }]; the first field when not given,
- *     [] for none, "*" for every field of a thing (`word` says what those are); `typed`: a number for all of them also
- *     where each has its own max. One for a field with `steps` gives all the same step (AllToTool), asking first where it
- *     lowers one; `after()` runs once they are saved, and until it worked (`behind()`) a step they all have can be pressed
- *     again. `to`: [{ label: "Refill all", value }, { label: "Empty all", verb: "Empty", value }]: two buttons in a
- *     number's place, the second asks first;
+ *   `sets`: which fields a tool for all changes, [{ field: key, label, word? }]; the first field when not given, [] for
+ *     none, "*" for every field of a thing (`word` says what those are). One for a field with `steps` gives all the same
+ *     step (AllToTool), asking first where it lowers one; `after()` runs once they are saved, and until it worked
+ *     (`behind()`) a step they all have can be pressed again. `to`: [{ label: "Refill all", value }, { label: "Empty all",
+ *     verb: "Empty", value }]: two buttons in a number's place, the second asks first;
  *   `tools`: { node(ask, { bulk, unread }), where?() } in the place of all of these, for what only this page changes at
  *     once, and `where` its line under the count;
- *   `reset`: { label: "Reset all", verb: "Reset", to: "to 0" }, a second button that takes its numbers to 0, asking first;
- *   `flip`: { on: "Unlock all", did: "unlocked", label?, disabled?(), write?(things, on) } for things with `on`: turns all
- *     of them on. `write` resolves to the ones that took. `off`: { label: "Lock all", verb: "Lock" }: a second button turns
+ *   `reset`: { label: "Reset all", verb: "Reset", to: "to 0" }, a second button that takes its numbers to 0, asking first
+ *     (for things with a max: where a number is typed for all, 0 is typed);
+ *   `flip`: { on: "Unlock all", did: "unlocked", label?, disabled?(), write?(things, on) } for things with `on`: turns all of
+ *     them on. `write` resolves to the ones that took. `off`: { label: "Lock all", verb: "Lock" }: a second button turns
  *     them off again, asking first (`write(things, false)`).
  * The page keeps its tiles while a read brings the same things (`key` in `load`), and what a thing works out by itself
  * (`note`, `mark`, `lines` that are functions, `write`, `disabled`) stays the first read's: it asks a state for what can
  * change, never what `read` had in hand.
  * A Thing is { id, name, full?, picture: "kind:name", instead?, looks?, trim?, words?, lines?, note?, mark?, bare?,
- * search?, fields?, on?, switches?, more? };
+ * search?, fields?, on?, switches?, more?, remove? };
  * one the game never gives a level (its max is 0) comes without fields.
  *   `instead`: the picture of one whose own the game may not have;
  *   `picture`: a function for one that changes with what the page holds, `looks` then every one it can be;
@@ -187,7 +189,10 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [76, 66] : n === 4 ? [66,
  *   `note(value, max)`: the tile's quiet line in place of its level; `mark()`: a word after the level ("×2");
  *   `on`: { label: "Unlocked", off: "Locked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) };
  *   `switches`: more switches, as PressSwitch takes them (without `thing`);
- *   `more()`: what only this page has, as nodes under its fields (a captain's Remove).
+ *   `more()`: what only this page has, as nodes under its fields;
+ *   `remove`: { label: "Remove", question, yes, write() } for one that can be taken away: a button that asks in its place.
+ *     `write` runs in turn with the page's saves and throws an Error with the reason where it can't; the page reads the
+ *     game again after it either way.
  * A Field is { key?, label?, about?, under?, path, value, min?, max?, limit?, running?, says?, steps?, write?(next) };
  * the ones `under` a word stand two to a line with that word over them, at the end; `says(value)` is what its box shows
  * where the bare number means nothing (-1, "Empty"). `min` 0 when not
@@ -295,15 +300,21 @@ export const UpgradesPage = ({
     const kindOf = (group) => [group.tab, group.small, group.large, group.board, group.columns].map(String).join("|");
     const wordOf = (group) =>
         Math.ceil(
-            Math.max(
-                ...groups.val
-                    .filter((other) => kindOf(other) === kindOf(group))
-                    .flatMap((other) => other.things)
-                    .flatMap(({ name }) => name.split(/[\s-]/))
-                    .map((w) =>
-                        [...w].reduce((sum, c) => sum + (/[mw]/i.test(c) ? 11.4 : /[filrtj'.,]/.test(c) ? 4.6 : 7.5), 0)
-                    )
-            )
+            4 +
+                Math.max(
+                    ...groups.val
+                        .filter((other) => kindOf(other) === kindOf(group))
+                        .flatMap((other) => [
+                            ...other.things.flatMap(({ name }) => name.split(/[\s-]/)),
+                            ...(other.fits ?? []),
+                        ])
+                        .map((w) =>
+                            [...w].reduce(
+                                (sum, c) => sum + (/[mw]/i.test(c) ? 11.4 : /[filrtj'.,]/.test(c) ? 4.6 : 7.5),
+                                0
+                            )
+                        )
+                )
         );
     // One bigger than its room comes down to it, whole; the others take the biggest whole step (pictureIn's own).
     const fitOf = (key, [width, height]) => {
@@ -625,12 +636,49 @@ export const UpgradesPage = ({
             onFlip: (on) => write.run(() => writeOn(thing, on)),
         });
     };
+    const removeOf = ({ remove }) => {
+        const write = useWriteStatus();
+        const task = () =>
+            inTurn(async () => {
+                try {
+                    await remove.write();
+                } finally {
+                    // Part of it may have landed: the page shows what the game holds.
+                    await load();
+                }
+            });
+        const tray = ToolsTray({
+            activeId: van.state(""),
+            busy: () => loading.val,
+            tools: (_, ask) => {
+                const button = ActionButton({
+                    label: remove.label,
+                    status: write.status,
+                    variant: "danger",
+                    disabled: unread,
+                    onClick: (e) => {
+                        e.preventDefault();
+                        ask({
+                            question: remove.question,
+                            confirmLabel: remove.yes,
+                            from: button,
+                            onConfirm: () => write.run(task),
+                        });
+                    },
+                });
+                return button;
+            },
+        });
+        // A question goes with the thing it is about.
+        onOther(() => press.open.val, tray.drop);
+        return div({ class: "press-remove" }, tray.node);
+    };
     const detail = (id) => {
         const { thing } = byId.get(id);
         const fields = thing.fields ?? [];
         const switches = thing.switches ?? [];
         const more = toNodes(thing.more?.());
-        if (fields.length === 1 && !fields[0].steps && !thing.on && !switches.length && !more.length)
+        if (fields.length === 1 && !fields[0].steps && !thing.on && !switches.length && !more.length && !thing.remove)
             return numberRow(thing, fields[0], true);
         return div(
             { class: "press-lines" },
@@ -645,13 +693,14 @@ export const UpgradesPage = ({
                 .filter(Boolean)
                 .map((under) =>
                     div(
-                        { class: "press-under" },
-                        h3({ class: "press-under__title" }, under),
+                        { class: "press-kinds" },
+                        h3({ class: "press-kinds__title" }, under),
                         ...fields
                             .filter((field) => field.under === under)
                             .map((field) => numberRow(thing, field, false))
                     )
-                )
+                ),
+            thing.remove ? removeOf(thing) : null
         );
     };
 
@@ -743,10 +792,14 @@ export const UpgradesPage = ({
         return bulk.run(task).then(saidIt);
     };
 
+    // Typing one number for all is for things without a max; the others have Max all.
+    const typed = () => !job()?.set?.to && linesNow().some(({ max, field }) => max === null && !field.steps);
+
     // The second button, which takes away: the picked group's numbers to 0, or its switches off. It asks first.
     const lowerOf = () => {
         const { group, set } = job() ?? {};
-        return (set ? (set.to?.[1] ?? (!stepsOf(set) && group.reset)) : group?.flip?.off) || null;
+        // Where a number is typed for all, 0 is that number.
+        return (set ? (set.to?.[1] ?? (!stepsOf(set) && !typed() && group.reset)) : group?.flip?.off) || null;
     };
     const raiseOf = () => job()?.set?.to?.[0] ?? null;
     const awayFrom = (value) => linesNow().filter(({ valueState }) => valueState.val !== value);
@@ -759,12 +812,12 @@ export const UpgradesPage = ({
         };
         return bulk.run(task).then((result) => saidAll(result, entries));
     };
-    const LowerAll = (ask, typed) => {
+    const LowerAll = (ask) => {
         const button = ActionButton({
             label: () => lowerOf()?.label ?? "",
             status: bulk.status,
             variant: "danger",
-            className: () => (typed() ? "is-under" : "is-off-all"),
+            className: "is-lowering",
             disabled: () => unread() || !lowering().length,
             buttonProps: { hidden: () => !lowerOf() },
             onClick: (e) => {
@@ -874,11 +927,6 @@ export const UpgradesPage = ({
                 write: writeLines,
                 onDone: saidAll,
             });
-            // Typing one number for all is for things without a max; the others have Max all.
-            const typed = () => {
-                const lines = job()?.set?.to ? [] : linesNow().filter(({ field }) => !field.steps);
-                return lines.length > 0 && (Boolean(job()?.set?.typed) || lines.some(({ max }) => max === null));
-            };
             van.derive(() => (amount.hidden = !typed()));
             return [
                 div({ class: "press-jobs__row" }, jobPicker),
@@ -911,7 +959,7 @@ export const UpgradesPage = ({
                         return raiseOf() ? lowerAll(awayFrom(raiseOf().value), raiseOf().value) : flipAll(true);
                     },
                 }),
-                LowerAll(ask, typed),
+                LowerAll(ask),
                 stepsHost,
                 toolsHost,
             ];

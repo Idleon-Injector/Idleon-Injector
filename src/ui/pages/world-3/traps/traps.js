@@ -18,72 +18,58 @@
  *   t[7] exp reward
  *   t[8] rare chance
  *
- * The character is picked under the title; its traps are a table: Qty, EXP and Rare in columns, Finish at the line's
- * end. Finish all sits in the tray and finishes the picked character's traps the top bar's search shows.
+ * The character is picked under the title; its traps are tiles that say how far each is. A pressed one shows on the right
+ * with its Qty, EXP and Rare and with Finish; with none pressed the same place sets one of the three for all of them or
+ * finishes them all (the ones the top bar's search shows).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { formatNumber } from "../../../utils/numberFormat.js";
-import {
-    EditableFieldsRow,
-    StackedNumberField,
-    ValueTableHead,
-} from "../../../components/views/account/EditableFieldsRow.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import { registerSetAllLine } from "../../../components/views/account/EditableNumberRow.js";
-import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
-import { Said, useSaid } from "../../../components/inPlace.js";
+import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
+import { PressRun, usePressLevels } from "../../../components/views/account/components/PressLevels.js";
+import { PressHead } from "../../../components/views/account/components/PressPage.js";
+import { PressAmount, BigPicture, SetAllLevels } from "../../../components/views/account/components/PressParts.js";
+import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import {
-    adjustFormattedIntInput,
     cleanName,
-    createStaticRowReconciler,
     getOrCreateState,
-    joinClasses,
     readCharacterInPlay,
-    resolveFormattedIntInput,
     toInt,
     unwrapH,
     useWriteStatus,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, p, span } = van.tags;
+const { div } = van.tags;
 
-// The columns Set all can set, picked in the tray, and where each lives in a trap.
-const COLUMNS = [
-    { value: "qty", label: "Qty" },
-    { value: "exp", label: "EXP" },
-    { value: "rare", label: "Rare" },
+// A trap's numbers a player can change, and where each lives in a trap.
+const FIELDS = [
+    { value: "qty", label: "Qty", index: 4 },
+    { value: "exp", label: "EXP", index: 7 },
+    { value: "rare", label: "Rare", index: 8 },
 ];
-const FIELD_INDEX = { qty: 4, exp: 7, rare: 8 };
+const ELAPSED = 2;
+const ACROSS = [4, 3];
 
-const trapStateKey = (playerName, trapIndex, field) => `${playerName}:${trapIndex}:${field}`;
 const trapBasePath = (playerName, trapIndex) => `PlayerDATABASE.h[${playerName}].h.PldTraps[${trapIndex}]`;
-const trapShapeSignature = (snapshot) =>
-    `${snapshot.currentPlayer}::${snapshot.players
-        .map(
-            (player) =>
-                `${player.playerName}:${player.traps
-                    .map((trap) => `${trap.trapIndex}:${trap.critterId}:${trap.map}`)
-                    .join(",")}`
-        )
-        .join("|")}`;
+const trapWord = (n) => `trap${n === 1 ? "" : "s"}`;
 
-const progressLabel = (elapsed, completion) => {
-    const done = toInt(elapsed, 0);
-    const total = Math.max(0, toInt(completion, 0));
-    const pct = total > 0 ? Math.min(100, Math.max(0, Math.round((done / total) * 100))) : 0;
-    return `${formatNumber(done)} / ${formatNumber(total)} done (${pct}%)`;
+/** A trap's seconds still to go, in the two biggest units ("3h 12m left"). */
+export const timeLeft = (seconds) => {
+    const units = [
+        [Math.floor(seconds / 86400), "d"],
+        [Math.floor(seconds / 3600) % 24, "h"],
+        [Math.floor(seconds / 60) % 60, "m"],
+        [Math.floor(seconds) % 60, "s"],
+    ];
+    const first = units.findIndex(([n]) => n > 0);
+    const said = units.slice(first, first + 2).filter(([n]) => n > 0);
+    return `${said.map(([n, unit]) => n + unit).join(" ")} left`;
 };
 
 const resolveCritterName = (critterId, itemDefs, monsterDefs) => {
@@ -112,381 +98,239 @@ const parseTrapRows = (rawTraps) =>
             return {
                 trapIndex,
                 map: mapValue,
-                xPos: toInt(t[1], 0),
                 elapsed: toInt(t[2], 0),
                 critterId: t[3],
                 qty: toInt(t[4], 0),
-                trapType: toInt(t[5], 0),
-                completionTime: toInt(t[6], 0),
+                completion: toInt(t[6], 0),
                 exp: toInt(t[7], 0),
-                rareChance: toInt(t[8], 0),
+                rare: toInt(t[8], 0),
             };
         })
         .filter(Boolean);
 
-const TrappingRow = ({ playerName, trap, getValueState, onWriteField, finishTrap, column, picked, pictures }) => {
-    const qtyValue = getValueState(playerName, trap.trapIndex, "qty", toInt(trap.qty));
-    const expValue = getValueState(playerName, trap.trapIndex, "exp", toInt(trap.exp));
-    const rareValue = getValueState(playerName, trap.trapIndex, "rare", toInt(trap.rareChance));
-    const elapsedValue = getValueState(playerName, trap.trapIndex, "elapsed", toInt(trap.elapsed));
-    const completionValue = getValueState(playerName, trap.trapIndex, "completion", toInt(trap.completionTime));
-    const finishStatus = useWriteStatus();
-    // Why a Finish failed (another character in play, say) stays beside it until the next Finish works.
-    const finishSaid = useSaid();
-    const values = { qty: qtyValue, exp: expValue, rare: rareValue };
-
-    const row = EditableFieldsRow({
-        fields: [
-            { key: "qty", valueState: qtyValue },
-            { key: "exp", valueState: expValue },
-            { key: "rare", valueState: rareValue },
-        ],
-        normalize: ({ qty, exp, rare }) => {
-            const nextQty = resolveFormattedIntInput(qty, null, { min: 0 });
-            const nextExp = resolveFormattedIntInput(exp, null, { min: 0 });
-            const nextRare = resolveFormattedIntInput(rare, null, { min: 0 });
-            if (nextQty === null || nextExp === null || nextRare === null) return null;
-            return { qty: nextQty, exp: nextExp, rare: nextRare };
-        },
-        // Only the values the player changed are written (as ValueTableRow does), so a Set all that lands on another
-        // column meanwhile keeps its value; the others show what the page holds once the save ends.
-        write: async (next) => {
-            const changed = Object.keys(values).filter((key) => next[key] !== values[key].val);
-            for (const key of changed) await onWriteField(playerName, trap.trapIndex, FIELD_INDEX[key], next[key]);
-            return Object.fromEntries(
-                Object.keys(values).map((key) => [key, changed.includes(key) ? next[key] : values[key].val])
-            );
-        },
-        // The critter, then how far the trap is, small and muted under it.
-        info: [
-            pictures.of(String(trap.critterId ?? "")),
-            span(
-                { class: "account-row__titles" },
-                span({ class: "account-row__name" }, trap.critterName),
-                span({ class: "trap-row__progress" }, () => progressLabel(elapsedValue.val, completionValue.val))
-            ),
-        ],
-        rowClass: "trap-row value-row",
-        renderControls: ({ draftStates, getDraftValue, setFieldFocused, resetDraft }) =>
-            div(
-                { class: "value-cells" },
-                StackedNumberField({
-                    field: {
-                        key: "qty",
-                        label: "Qty",
-                        formatted: true,
-                        rootClass: "value-cell column--field",
-                        labelClass: "value-cell__label",
-                        inputProps: { "aria-label": `${trap.critterName} qty` },
-                        adjustDraft: (raw, delta) => adjustFormattedIntInput(raw, delta, qtyValue.val, { min: 0 }),
-                    },
-                    draftStates,
-                    getDraftValue,
-                    setFieldFocused,
-                    resetDraft,
-                }),
-                StackedNumberField({
-                    field: {
-                        key: "exp",
-                        label: "EXP",
-                        formatted: true,
-                        rootClass: "value-cell column--field",
-                        labelClass: "value-cell__label",
-                        inputProps: { "aria-label": `${trap.critterName} EXP` },
-                        adjustDraft: (raw, delta) => adjustFormattedIntInput(raw, delta, expValue.val, { min: 0 }),
-                    },
-                    draftStates,
-                    getDraftValue,
-                    setFieldFocused,
-                    resetDraft,
-                }),
-                StackedNumberField({
-                    field: {
-                        key: "rare",
-                        label: "Rare",
-                        formatted: true,
-                        rootClass: "value-cell column--field",
-                        labelClass: "value-cell__label",
-                        inputProps: { "aria-label": `${trap.critterName} rare` },
-                        adjustDraft: (raw, delta) => adjustFormattedIntInput(raw, delta, rareValue.val, { min: 0 }),
-                    },
-                    draftStates,
-                    getDraftValue,
-                    setFieldFocused,
-                    resetDraft,
-                }),
-                // Finish closes the line, in the table's last column.
-                ActionButton({
-                    label: "Finish",
-                    status: finishStatus.status,
-                    className: "trap-row__finish-btn",
-                    disabled: () => elapsedValue.val >= completionValue.val,
-                    onClick: async (e) => {
-                        e.preventDefault();
-                        const { ok, error } = await finishStatus.run(() => finishTrap(playerName, trap));
-                        if (ok) finishSaid.clear();
-                        else if (error) finishSaid.say("failed", saveFailureReason(error));
-                    },
-                })
-            ),
-        // Why a Finish failed (another character in play, say) stays beside the line until the next Finish works.
-        renderExtraActions: () => Said({ said: finishSaid.said, kinds: ["failed"] }),
-    });
-    // A line of the picked character's Set all, in the column picked in the tray.
-    registerSetAllLine(row, {
-        row,
-        get column() {
-            return column.val;
-        },
-        get valueState() {
-            return values[column.val];
-        },
-        cap: () => null,
-        min: () => 0,
-        // The character in play keeps a live copy too: each trap saves through its own write.
-        path: () => null,
-        get write() {
-            const index = FIELD_INDEX[column.val];
-            return (value) => onWriteField(playerName, trap.trapIndex, index, value);
-        },
-        unset: null,
-        disabled: () => picked.val !== playerName,
-    });
-    return row;
-};
-
 const TrappingTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Trapping" });
-    const finishAllStatus = useWriteStatus();
-    const finishAllSaid = useSaid();
-    const valueStates = new Map();
+    const bulk = useWriteStatus();
+    const { loading, error, run } = useAccountLoad({ label: "Trapping", busy: () => bulk.status.val === "loading" });
     const critterNameById = new Map();
-    const pictures = rowPictures({ kind: "item" });
-    const playersNode = div();
+    // Each trap's numbers, by its id and the number's name.
+    const values = new Map();
+    const valueOf = (id, field) => getOrCreateState(values, `${id}:${field}`, 0);
     const selected = van.state("");
-    const column = van.state(COLUMNS[0].value);
+    const inPlay = van.state("");
+    const field = van.state(FIELDS[0].value);
+    const fieldNow = () => FIELDS.find(({ value }) => value === field.val);
     const characterSelector = createCharacterSelector({
         id: "traps-character",
         selected,
-        disabled: () => loading.val,
+        disabled: () => loading.val || bulk.status.val === "loading",
         onChange: (event) => (selected.val = event.target.value),
-        info: () => (selected.val && selected.val === latestSnapshot.val.currentPlayer ? "In play" : ""),
+        info: () => (selected.val && selected.val === inPlay.val ? "In play" : ""),
     });
-    // Each trap's row, so Finish all acts on the picked character's traps the search shows.
-    const rowOf = new Map();
-    // A state, so the tray's count, Finish all and "In play" follow a Refresh, not only another pick (#269).
-    const latestSnapshot = van.state({ currentPlayer: "", players: [] });
-    const reconcilePlayerPanels = createStaticRowReconciler(playersNode);
-
-    const getValueState = (playerName, trapIndex, field, initialValue = 0) =>
-        getOrCreateState(valueStates, trapStateKey(playerName, trapIndex, field), initialValue);
-
-    const setTrapStatesFromSnapshot = (snapshot) => {
-        for (const player of snapshot.players) {
-            for (const trap of player.traps) {
-                getValueState(player.playerName, trap.trapIndex, "qty", 0).val = toInt(trap.qty);
-                getValueState(player.playerName, trap.trapIndex, "exp", 0).val = toInt(trap.exp);
-                getValueState(player.playerName, trap.trapIndex, "rare", 0).val = toInt(trap.rareChance);
-                getValueState(player.playerName, trap.trapIndex, "elapsed", 0).val = toInt(trap.elapsed);
-                getValueState(player.playerName, trap.trapIndex, "completion", 0).val = toInt(trap.completionTime);
-            }
-        }
-    };
-
-    const reconcilePlayers = (snapshot) => {
-        setTrapStatesFromSnapshot(snapshot);
-
-        if (!snapshot.players.some((player) => player.playerName === selected.val))
-            selected.val = snapshot.currentPlayer || snapshot.players[0]?.playerName || "";
-        reconcilePlayerPanels(trapShapeSignature(snapshot), () => {
-            rowOf.clear();
-            // Every character's traps stay mounted (they keep their saves and Undo); the picked one shows.
-            return snapshot.players.map((player) =>
-                div(
-                    {
-                        class: () =>
-                            joinClasses(
-                                "account-page-pane",
-                                selected.val !== player.playerName && "account-page-pane--hidden"
-                            ),
-                    },
-                    player.traps.length
-                        ? [
-                              ValueTableHead({ name: "Critter", columns: ["Qty", "EXP", "Rare", ""] }),
-                              ...player.traps.map((trap) => {
-                                  const row = TrappingRow({
-                                      playerName: player.playerName,
-                                      trap,
-                                      getValueState,
-                                      onWriteField,
-                                      finishTrap,
-                                      column,
-                                      picked: selected,
-                                      pictures,
-                                  });
-                                  rowOf.set(`${player.playerName}:${trap.trapIndex}`, row);
-                                  return row;
-                              }),
-                          ]
-                        : p({ class: "trap-empty" }, "No traps placed.")
-                )
-            );
-        });
-        // Last, so the count reads the new rows.
-        latestSnapshot.val = snapshot;
-    };
 
     // PlacedTraps holds the traps of the character in play now, so a save asks the game who that is first.
-    const onWriteField = async (playerName, trapIndex, fieldIndex, value) => {
-        const inPlay = await readCharacterInPlay(latestSnapshot.val.currentPlayer);
-        if (playerName === inPlay) {
+    const writeField = async ({ player, trapIndex }, fieldIndex, value) => {
+        const playing = await readCharacterInPlay(inPlay.val);
+        if (player === playing) {
             // The game refuses it if another character is in play by the time it writes.
-            await writeVerified(`PlacedTraps[${trapIndex}][${fieldIndex}]`, value, { character: inPlay });
+            await writeVerified(`PlacedTraps[${trapIndex}][${fieldIndex}]`, value, { character: playing });
         }
-
-        const dbPath = `${trapBasePath(playerName, trapIndex)}[${fieldIndex}]`;
-        return writeVerified(dbPath, value);
+        return writeVerified(`${trapBasePath(player, trapIndex)}[${fieldIndex}]`, value);
     };
 
-    // One trap done: its progress set to its completion time.
-    const finishTrap = async (playerName, trap) => {
-        const finishAt = toInt(
-            getValueState(playerName, trap.trapIndex, "completion", 0).val,
-            toInt(trap.completionTime)
-        );
-        const verifiedElapsed = await onWriteField(playerName, trap.trapIndex, 2, finishAt);
-        getValueState(playerName, trap.trapIndex, "elapsed", 0).val = verifiedElapsed;
+    const isDone = ({ index }) => valueOf(index, "elapsed").val >= valueOf(index, "completion").val;
+    const percent = ({ index }) => {
+        const total = valueOf(index, "completion").val;
+        return total > 0 ? Math.min(99, Math.max(0, Math.floor((valueOf(index, "elapsed").val / total) * 100))) : 0;
     };
+    const progress = (trap) =>
+        isDone(trap)
+            ? "Done"
+            : `${percent(trap)}% · ${timeLeft(valueOf(trap.index, "completion").val - valueOf(trap.index, "elapsed").val)}`;
 
-    const trapsOf = (playerName) =>
-        latestSnapshot.val.players.find((player) => player.playerName === playerName)?.traps ?? [];
-    // The open tab's traps Finish all acts on: every one, or those the top bar's search shows.
-    const trapsShown = (playerName) =>
-        trapsOf(playerName).filter((trap) => shownBySearch(rowOf.get(`${playerName}:${trap.trapIndex}`)));
-    const trapWord = (n) => `trap${n === 1 ? "" : "s"}`;
-
+    // One trap done: its progress set to its completion time, the one it has now. Another trap may stand there since the
+    // page read it (collected and placed again): then the page reads the game again too.
+    const finishTrap = async (trap) => {
+        const { player, trapIndex } = trap;
+        const isLive = player === (await readCharacterInPlay(inPlay.val));
+        const [now] = parseTrapRows([
+            await gga(isLive ? `PlacedTraps[${trapIndex}]` : trapBasePath(player, trapIndex)),
+        ]);
+        if (!now) throw new Error("No trap there now. Refresh.");
+        const isAnother =
+            String(now.critterId ?? "") !== trap.critter || now.completion !== valueOf(trap.index, "completion").val;
+        const elapsed = await writeField(trap, ELAPSED, now.completion);
+        valueOf(trap.index, "completion").val = now.completion;
+        valueOf(trap.index, "elapsed").val = elapsed;
+        traps.failures.of(trap.index, "finish").val = "";
+        if (isAnother) void load();
+    };
     // Finishing only moves progress forward, so it runs on one press.
-    const finishAllTraps = async (playerName) => {
-        const traps = trapsShown(playerName).filter(
-            (trap) =>
-                getValueState(playerName, trap.trapIndex, "elapsed", 0).val <
-                getValueState(playerName, trap.trapIndex, "completion", 0).val
-        );
-        if (!traps.length) return;
-        await finishAllStatus.run(
-            async () => {
-                for (const trap of traps) {
-                    try {
-                        await finishTrap(playerName, trap);
-                    } catch (error) {
-                        throw new Error(`${playerName} #${trap.trapIndex + 1}: ${saveFailureReason(error)}`);
-                    }
+    const finishAll = () => {
+        const todo = traps.shown().filter((trap) => !isDone(trap));
+        if (!todo.length) return undefined;
+        return bulk.run(async () => {
+            for (const trap of todo) {
+                try {
+                    await finishTrap(trap);
+                } catch (caught) {
+                    // Said on the trap it stopped at too.
+                    traps.failures.of(trap.index, "finish").val = saveFailureReason(caught);
+                    throw caught;
                 }
-            },
-            {
-                onSuccess: () => finishAllSaid.clear(),
-                onError: (error) => finishAllSaid.say("failed", error.message),
             }
-        );
+        });
     };
+
+    const unread = () => loading.val || Boolean(error.val);
+    const tools = (ask, press) => [
+        div(
+            { class: "tabbed-list__tool-group" },
+            StepPicker({
+                name: "What to set",
+                steps: FIELDS,
+                picked: () => field.val,
+                onPick: (value) => (field.val = value),
+            })
+        ),
+        SetAllLevels({
+            press,
+            ask,
+            word: trapWord,
+            bulk,
+            disabled: () => unread() || !traps.shown().length,
+            lines: () => {
+                const { value, index } = fieldNow();
+                return traps.shown().map((trap) => ({
+                    index: trap.index,
+                    field: value,
+                    valueState: valueOf(trap.index, value),
+                    max: null,
+                    // The character in play keeps a live copy too: each trap saves through its own write.
+                    path: null,
+                    write: (next) => writeField(trap, index, next),
+                }));
+            },
+            onDone: (result, all) => {
+                if (result?.ok) for (const line of all) traps.failures.of(line.index, line.field).val = "";
+            },
+        }),
+        div(
+            { class: "press-buttons" },
+            ActionButton({
+                label: "Finish all",
+                status: bulk.status,
+                disabled: () => unread() || !traps.shown().some((trap) => !isDone(trap)),
+                onClick: (e) => {
+                    e.preventDefault();
+                    return finishAll();
+                },
+            })
+        ),
+    ];
+    const traps = usePressLevels({
+        one: "Trap",
+        word: trapWord,
+        across: ACROSS,
+        state: { loading, error },
+        reload: () => load(),
+        bulk,
+        part: { page: "w3.traps", picked: selected },
+        tools,
+        fieldWord: () => fieldNow().label,
+        where: () => `${traps.shown().filter(isDone).length} done`,
+        note: (trap) => (isDone(trap) ? "Done" : `${percent(trap)}%`),
+        bare: () => false,
+        detail: (trap) =>
+            div(
+                { class: "press-lines" },
+                PressHead({ art: BigPicture(traps.press, trap.picture), name: trap.name }),
+                ...FIELDS.map(({ value, label, index }) =>
+                    PressAmount({
+                        thing: trap.name,
+                        label,
+                        valueState: valueOf(trap.index, value),
+                        write: (next) => writeField(trap, index, next),
+                        failure: traps.failures.of(trap.index, value),
+                    })
+                ),
+                PressRun({
+                    thing: trap.name,
+                    label: "Progress",
+                    note: () => progress(trap),
+                    button: "Finish",
+                    disabled: () => isDone(trap),
+                    failure: traps.failures.of(trap.index, "finish"),
+                    run: () => finishTrap(trap),
+                })
+            ),
+    });
 
     const loadCritterNames = async (critterIds) => {
-        const missingCritterIds = critterIds.filter((critterId) => !critterNameById.has(critterId));
-        if (!missingCritterIds.length) return;
-
+        const missing = critterIds.filter((critterId) => !critterNameById.has(critterId));
+        if (!missing.length) return;
         const [itemDefs, monsterDefs] = await Promise.all([
-            readGgaEntries("ItemDefinitionsGET.h", missingCritterIds, ["Name", "displayName", "name"]),
-            readGgaEntries("MonsterDefinitionsGET.h", missingCritterIds, ["Name", "displayName", "name"]),
+            readGgaEntries("ItemDefinitionsGET.h", missing, ["Name", "displayName", "name"]),
+            readGgaEntries("MonsterDefinitionsGET.h", missing, ["Name", "displayName", "name"]),
         ]);
-
-        for (const critterId of missingCritterIds) {
+        for (const critterId of missing)
             critterNameById.set(critterId, resolveCritterName(critterId, itemDefs, monsterDefs));
-        }
     };
 
-    const load = async () =>
+    const load = () =>
         run(async () => {
-            const [rawNames, currentPlayer] = await Promise.all([gga("GetPlayersUsernames"), readCharacterInPlay()]);
-            const playerNames = toIndexedArray(rawNames ?? []).filter(
+            const [rawNames, playing] = await Promise.all([gga("GetPlayersUsernames"), readCharacterInPlay()]);
+            const names = toIndexedArray(rawNames ?? []).filter(
                 (name) => typeof name === "string" && name.trim().length > 0 && !name.startsWith("__")
             );
-
-            const [playerEntries, liveTraps] = await Promise.all([
-                playerNames.length ? readGgaEntries("PlayerDATABASE.h", playerNames, ["PldTraps"]) : {},
-                currentPlayer ? gga("PlacedTraps") : [],
+            const [entries, liveTraps] = await Promise.all([
+                names.length ? readGgaEntries("PlayerDATABASE.h", names, ["PldTraps"]) : {},
+                playing ? gga("PlacedTraps") : [],
             ]);
-
-            const playersWithRawTraps = playerNames.map((playerName) => {
-                const playerNode = unwrapH(playerEntries[playerName]) || {};
-                const rawTraps = playerName === currentPlayer ? liveTraps : playerNode.PldTraps;
-                return { playerName, traps: parseTrapRows(rawTraps) };
-            });
+            const players = names.map((player) => ({
+                player,
+                traps: parseTrapRows(player === playing ? liveTraps : unwrapH(entries[player])?.PldTraps),
+            }));
             const critterIds = [
                 ...new Set(
-                    playersWithRawTraps
-                        .flatMap((player) => player.traps.map((trap) => String(trap.critterId ?? "")))
-                        .filter(Boolean)
+                    players.flatMap((each) => each.traps.map((trap) => String(trap.critterId ?? ""))).filter(Boolean)
                 ),
             ];
-            await Promise.all([
-                loadCritterNames(critterIds),
-                pictures.load(critterIds),
-                characterSelector.setCharacters(playersWithRawTraps.map((player) => player.playerName)),
-            ]);
+            await Promise.all([loadCritterNames(critterIds), characterSelector.setCharacters(names)]);
 
-            reconcilePlayers({
-                currentPlayer,
-                players: playersWithRawTraps.map((player) => ({
-                    playerName: player.playerName,
-                    traps: player.traps.map((trap) => ({
-                        ...trap,
-                        critterName: critterNameById.get(String(trap.critterId ?? "")) ?? "Unknown Critter",
+            for (const { player, traps: own } of players)
+                for (const trap of own)
+                    for (const key of ["qty", "exp", "rare", "elapsed", "completion"])
+                        valueOf(`${player}:${trap.trapIndex}`, key).val = trap[key];
+            inPlay.val = playing;
+            if (!names.includes(selected.val)) selected.val = playing || names[0] || "";
+            await traps.show(
+                players.map(({ player, traps: own }) => ({
+                    id: player,
+                    title: player,
+                    empty: "No traps placed.",
+                    things: own.map(({ trapIndex, critterId, map }) => ({
+                        index: `${player}:${trapIndex}`,
+                        player,
+                        trapIndex,
+                        map,
+                        critter: String(critterId ?? ""),
+                        name: critterNameById.get(String(critterId ?? "")) ?? "Unknown Critter",
+                        picture: `item:${critterId ?? ""}`,
+                        level: 0,
+                        max: null,
                     })),
-                })),
-            });
+                }))
+            );
         });
-
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container traps-tab",
+    return traps.page({
         title: "Traps",
         automation: { page: "automation.traps" },
         description: "Each character's placed traps. Rare chance tops out at 100.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
         toolbar: characterSelector.node,
-        state: { loading, error },
-        loadingText: "Reading traps",
-        errorTitle: "Couldn't read traps",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed traps-list" },
-            ListPanel({
-                body: playersNode,
-                tools: () => [
-                    div(
-                        { class: "tabbed-list__tool-group" },
-                        ActionButton({
-                            label: "Finish all",
-                            status: finishAllStatus.status,
-                            disabled: () => loading.val || !trapsShown(selected.val).length,
-                            onClick: (e) => {
-                                e.preventDefault();
-                                return finishAllTraps(selected.val);
-                            },
-                        })
-                    ),
-                    // Why Finish all failed stays beside it until the next one works.
-                    Said({ said: finishAllSaid.said, kinds: ["failed"] }),
-                ],
-                toolsLabel: () => {
-                    const n = trapsShown(selected.val).length;
-                    return isSearching() ? `${n} matching ${trapWord(n)}` : `All ${n} ${trapWord(n)}`;
-                },
-                // A question is about the picked character's traps: another pick asks again.
-                setAll: { word: trapWord, columns: COLUMNS, column, askedFor: () => selected.val },
-            })
-        ),
+        reads: "traps",
+        className: "press-tall-4",
     });
 };
 

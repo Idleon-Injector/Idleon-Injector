@@ -211,8 +211,8 @@ const Slots = ({ name, slots, barracks, failure, save, read }) => {
     const isOpen = (slot) => slot < unlockedSlotCount(barracks());
     const all = Array.from({ length: SLOTS }, (_, slot) => slot);
     return div(
-        { class: "press-under outpost-slots" },
-        h3({ class: "press-under__title" }, "Slots"),
+        { class: "press-kinds outpost-slots" },
+        h3({ class: "press-kinds__title" }, "Slots"),
         PressChoices({
             name: `${name} slots`,
             className: "outpost-slots__all",
@@ -487,8 +487,8 @@ export const useOutposts = () => {
             },
         });
         return div(
-            { class: "press-under outpost-units" },
-            p({ class: "press-under__title" }, "Units on each outpost of World 1 to 4"),
+            { class: "press-kinds outpost-units" },
+            p({ class: "press-kinds__title" }, "Units on each outpost of World 1 to 4"),
             ...MAP_UNIT_ORDER.map(count),
             div({ class: "outpost-units__run" }, populateButton, reset)
         );
