@@ -549,3 +549,56 @@ test("a page's own nodes stand under a thing's fields, and a picture may follow 
     assert.ok(elements(one).some((node) => node.nodeName.toLowerCase() === "hr"));
     assert.ok(input(one), "with its level");
 });
+
+test("a tab's \"All\" is its first pick and changes every group of that tab, no other tab's", async () => {
+    held[LEVELS] = [1, 2, 3];
+    const { root, rest } = await open(
+        () => [
+            { id: "a", tab: "one", label: "First", things: [upgrade(0, 10)] },
+            { id: "b", tab: "one", label: "Second", things: [upgrade(1, 20)] },
+            { id: "c", tab: "two", label: "Third", things: [upgrade(2, 30)] },
+        ],
+        {
+            title: "Test Tabs", // the tab a page was left on is kept by its title
+            tabs: [
+                { id: "one", label: "One", all: "All" },
+                { id: "two", label: "Two", all: "All" },
+            ],
+        }
+    );
+    const picks = () => byClass(root, "press-choice").map((node) => text(node).trim());
+    await until(
+        () => picks().join() === "All,First,Second",
+        () => `the picks (${picks()})`
+    );
+    assert.match(text(rest), /2 upgrades/);
+    click(button(rest, "Max all"));
+    await until(() => held[LEVELS][1] === 20, "both groups");
+    await settle();
+    assert.deepEqual(held[LEVELS], [10, 20, 3]);
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Two")
+        .listeners.click({});
+    await until(() => !picks().length, "a tab of one group has nothing to pick");
+    assert.match(text(rest), /All 1 upgrade/);
+});
+
+test("a tab that is a page of its own loads with the page, and Refresh reads it again", async () => {
+    held[LEVELS] = [1];
+    let loads = 0;
+    const content = globalThis.document.createElement("hr");
+    const { root } = await open(() => [{ id: "a", tab: "things", things: [upgrade(0, 10)] }], {
+        title: "Test Part",
+        tabs: [
+            { id: "own", label: "Own", part: { content, load: async () => loads++ } },
+            { id: "things", label: "Things" },
+        ],
+    });
+    assert.ok(elements(root).includes(content));
+    assert.equal(loads, 1);
+    const refresh = button(root, "Refresh");
+    await until(() => !refresh.attributes.disabled, "the first read");
+    click(refresh);
+    await until(() => loads === 2, "its second read");
+    assert.equal(byClass(root, "press-tile").length, 1, "the other tab's things are there");
+});

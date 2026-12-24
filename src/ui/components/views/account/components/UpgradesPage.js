@@ -39,7 +39,7 @@ import {
 } from "../accountShared.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
 import { AllToTool } from "../BulkActionBar.js";
-import { TabbedList, ToolsTray } from "../tabShared.js";
+import { loadParts, TabbedList, ToolsTray } from "../tabShared.js";
 import { EmptyState } from "../../../EmptyState.js";
 import { ActionButton } from "./ActionButton.js";
 import {
@@ -127,6 +127,8 @@ export const upgradeWords = (raw, gives = () => null) => {
 const BOXES = { tile: [80, 76], large: [128, 112], small: [52, 50] };
 /** What a picture needs of the grid's width before its line holds that many (a group's own `columns`). */
 const OWN_COLUMN = 92;
+/** The pick that changes every group of a tab. */
+const ALL = "all";
 /** A group's picture on the right, where the group to change is picked: as many stand on one line, up to five. */
 const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
 
@@ -136,7 +138,11 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  * @param {string} opts.description
  * @param {string} [opts.page] the page's id, when its tabs are places the menu's search opens (definePage's `tabs`)
  * @param {string} [opts.what] what a pressed one is, for assistive technology ("Trade")
- * @param {{ id: string, label: string }[]} [opts.tabs] a group's `tab` names the one it stands on
+ * @param {{ id: string, label: string, all?: string, part?: object }[]} [opts.tabs] a group's `tab` names the one it
+ *   stands on. `all` ("All"): the first pick with nothing pressed, which changes every group of that tab. `part`: a tab
+ *   that is a page of its own (the farm's field): { content, load(), busy?() }, with no right side
+ * @param {{ val: string }} [opts.activeId] the open tab, for a page with a `part` that needs it
+ * @param {string} [opts.rootClass] a class of the page's own
  * @param {(n: number) => string} opts.word what the things are ("upgrades"), where a group doesn't say its own
  * @param {(ctx: { held: (id: string, key?: string) => * }) => Promise<Group[]>} opts.read `held(id, key)`: what a
  *   thing's field (or its switch, "on") holds now, for a line that follows it
@@ -156,6 +162,7 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *     its level on it: they have no pictures, their names stand on the right;
  *   `words`: its things have no pictures in the game: tiles of their names alone; `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
+ *   `picture`: also the group's own sign where it is picked (a colour's essence), in place of its first thing's;
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
  *   `job`: groups with the same { id, label } are changed together (what each cave holds);
  *   `sets`: which fields a tool for all changes, [{ field: key, label, word? }]; the first field when not given, [] for
@@ -203,9 +210,13 @@ export const UpgradesPage = ({
     empty = "Nothing found",
     tabbed = {},
     automation = null,
+    rootClass = "",
+    activeId = null,
 }) => {
     const inTurn = oneAtATime();
-    const { loading, error, run } = useAccountLoad({ label: title, busy: inTurn.busy });
+    const parts = new Map((tabs ?? []).filter((tab) => tab.part).map((tab) => [tab.id, tab.part]));
+    const partsBusy = () => [...parts.values()].some((part) => part.busy?.());
+    const { loading, error, run } = useAccountLoad({ label: title, busy: () => inTurn.busy() || partsBusy() });
     const bulk = useWriteStatus();
     const groups = van.state([]);
     const things = () => groups.val.flatMap((group) => group.things);
@@ -390,9 +401,16 @@ export const UpgradesPage = ({
         ];
     };
     const jobIdOf = (group) => group.job?.id ?? jobsOf(group)[0]?.id;
-    const activeTab = van.state(tabs?.[0].id ?? "");
+    const activeTab = activeId ?? van.state(tabs?.[0].id ?? "");
     const inTab = (group) => !tabs || (group.tab ?? tabs[0].id) === activeTab.val;
-    const jobs = () => groups.val.filter(inTab).flatMap(jobsOf);
+    const jobs = () => {
+        const here = groups.val.filter(inTab);
+        const own = here.flatMap(jobsOf);
+        const label = tabs?.find((tab) => tab.id === activeTab.val)?.all;
+        if (!label || own.length < 2) return own;
+        const all = here.filter((group) => jobsOf(group).length);
+        return [{ ...own[0], id: ALL, label, things: all.flatMap((group) => group.things) }, ...own];
+    };
     const picked = new Map(); // tab -> the picked job's id
     const pickedNow = () => getOrCreateState(picked, activeTab.val, null);
     // The things a job is for: with the top bar's search, only what it shows.
@@ -474,7 +492,7 @@ export const UpgradesPage = ({
         );
     };
 
-    const bodies = new Map((tabs ?? [{ id: "" }]).map((tab) => [tab.id, div()]));
+    const bodies = new Map((tabs ?? [{ id: "" }]).map((tab) => [tab.id, tab.part?.content ?? div()]));
     const isEmpty = () => !loading.val && !error.val && !things().length;
     const list = tabs
         ? TabbedList({
@@ -819,15 +837,12 @@ export const UpgradesPage = ({
         return PressChoices({
             name: "Change all of",
             className: `press-jobs ${all.length < 4 ? "" : "is-many"}`,
-            options: all.map(({ id, things: own, label }, i) => ({
-                id,
+            options: all.map(({ id, group, things: own, label }, i) => {
                 // Two picks of one group show two of its things.
-                art: img({
-                    alt: "",
-                    src: () => pictureIn(standsFor(own[Math.min(i, own.length - 1)]), box),
-                }),
-                label,
-            })),
+                const nth = all.slice(0, i).filter((other) => other.group === group).length;
+                const sign = () => (id !== ALL && group.picture) || standsFor(own[Math.min(nth, own.length - 1)]);
+                return { id, art: img({ alt: "", src: () => pictureIn(sign(), box) }), label };
+            }),
             picked: () => job()?.id,
             onPick: (id) => (pickedNow().val = id),
             disabled: (id) => isSearching() && !shownOf(all.find((each) => each.id === id)).length,
@@ -904,7 +919,7 @@ export const UpgradesPage = ({
         name: what,
         rest,
         detail,
-        on: () => things().length > 0,
+        on: () => things().length > 0 && !parts.has(activeTab.val),
     });
 
     // ---- Reading ----
@@ -919,67 +934,69 @@ export const UpgradesPage = ({
     const load = () => {
         // What a question asked about (a max, a level to lower) may be another after the read.
         rest.drop();
-        return run(async () => {
-            const found = (await read({ held })).filter((group) => group.things.length);
-            // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.
-            const looks = found.flatMap((group) => group.things.flatMap((thing) => thing.looks ?? []));
-            const names = found.flatMap((group) => [
-                ...(group.picture ? [group.picture] : []),
-                ...group.things.map(pictureOf),
-            ]);
-            // Each group's first ones stand on the right as well, however far down its tiles are.
-            const first = found.flatMap((group) => group.things.slice(0, 3).map(pictureOf));
-            await wantPictures([...new Set([...names.slice(0, 40), ...first])]);
-            void wantPictures(looks);
-            pictures.val = names.some((name) => art.get(name));
-            void press.again();
-            for (const thing of found.flatMap((group) => group.things)) {
-                for (const field of thing.fields ?? []) {
-                    valueOf(thing, field).val = field.value;
-                    maxOf(thing, field).val = typeof field.max === "function" ? field.max() : (field.max ?? null);
-                }
-                if (thing.on) onOf(thing).val = thing.on.value;
+        return run(() => loadParts(new Map([...parts, ["", { load: readAll }]])));
+    };
+    const readAll = async () => {
+        const found = (await read({ held })).filter((group) => group.things.length);
+        // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.
+        const looks = found.flatMap((group) => group.things.flatMap((thing) => thing.looks ?? []));
+        const names = found.flatMap((group) => [
+            ...(group.picture ? [group.picture] : []),
+            ...group.things.map(pictureOf),
+        ]);
+        // Each group's sign and first ones stand on the right as well, however far down its tiles are.
+        const first = found.flatMap((group) => [group.picture, ...group.things.slice(0, 3).map(pictureOf)]);
+        await wantPictures([...new Set([...names.slice(0, 40), ...first])]);
+        void wantPictures(looks);
+        pictures.val = names.some((name) => art.get(name));
+        void press.again();
+        for (const thing of found.flatMap((group) => group.things)) {
+            for (const field of thing.fields ?? []) {
+                valueOf(thing, field).val = field.value;
+                maxOf(thing, field).val = typeof field.max === "function" ? field.max() : (field.max ?? null);
             }
-            // The tiles stay while the page's things are the same ones.
-            const key = found.map(({ id, label, things: all }) => [
-                id,
-                label,
-                all.map((thing) => [
-                    thing.id,
-                    thing.name,
-                    thing.looks ?? thing.picture,
-                    thing.words?.short,
-                    thing.lines?.filter((line) => typeof line === "string"),
-                    [thing.words?.now(1), thing.words?.also(1)],
-                    thing.fields?.map((field) => [field.path, field.label, (field.max ?? null) === null, field.limit]),
-                    thing.on && [thing.on.path, thing.on.held],
-                    thing.switches?.map(({ label }) => label),
-                ]),
-            ]);
-            const make = () => {
-                byId.clear();
-                for (const group of found) for (const thing of group.things) byId.set(thing.id, { thing, group });
-                groups.val = found;
-                for (const [tab, body] of bodies)
+            if (thing.on) onOf(thing).val = thing.on.value;
+        }
+        // The tiles stay while the page's things are the same ones.
+        const key = found.map(({ id, label, things: all }) => [
+            id,
+            label,
+            all.map((thing) => [
+                thing.id,
+                thing.name,
+                thing.looks ?? thing.picture,
+                thing.words?.short,
+                thing.lines?.filter((line) => typeof line === "string"),
+                [thing.words?.now(1), thing.words?.also(1)],
+                thing.fields?.map((field) => [field.path, field.label, (field.max ?? null) === null, field.limit]),
+                thing.on && [thing.on.path, thing.on.held],
+                thing.switches?.map(({ label }) => label),
+            ]),
+        ]);
+        const make = () => {
+            byId.clear();
+            for (const group of found) for (const thing of group.things) byId.set(thing.id, { thing, group });
+            groups.val = found;
+            for (const [tab, body] of bodies)
+                if (!parts.has(tab))
                     body.replaceChildren(
                         ...buildNodes(() =>
                             found.filter((group) => !tabs || (group.tab ?? tabs[0].id) === tab).map(partOf)
                         )
                     );
-                stepsHost.replaceChildren(
-                    ...buildNodes(() =>
-                        found
-                            .flatMap(jobsOf)
-                            .filter((of) => of.set && stepsOf(of.set, of))
-                            .map(StepsForAll)
-                    )
-                );
-                if (isFirst) openOwn();
-                isFirst = false;
-            };
-            remake({ key, side, ids: found.flatMap((group) => group.things.map(({ id }) => id)), make });
-            void readGives();
-        });
+            stepsHost.replaceChildren(
+                ...buildNodes(() =>
+                    found
+                        .flatMap(jobsOf)
+                        .filter((of) => of.set && stepsOf(of.set, of))
+                        .map(StepsForAll)
+                )
+            );
+            if (isFirst) openOwn();
+            isFirst = false;
+        };
+        remake({ key, side, ids: found.flatMap((group) => group.things.map(({ id }) => id)), make });
+        void readGives();
     };
     load();
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
@@ -997,7 +1014,8 @@ export const UpgradesPage = ({
         total,
         reads: title,
         load: refresh,
-        busy: () => bulk.status.val === "loading" || inTurn.busy(),
+        rootClass: joinClasses("tab-container scroll-container press-page", rootClass),
+        busy: () => bulk.status.val === "loading" || inTurn.busy() || partsBusy(),
         state: { loading, error },
         pictures,
         className: "upgrades-page",

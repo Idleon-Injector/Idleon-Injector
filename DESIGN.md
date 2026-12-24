@@ -547,6 +547,9 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   for everyone. Things the game has no pictures of are tiles of their names alone. _test (upgrades-page)_
 - **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
   characters, its own right side, or a change for all that is planned from what the game holds by then.
+- **A tab with several groups can start its pick with "All"** (Summoning's colours, the crop seeds), picked at rest; a
+  group shows its own sign there (a colour's essence stone). A tab that is no list of things (Farming's field) keeps its
+  own page, with no right side. A long name takes a line more, never a cut. _test (upgrades-page)_
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
