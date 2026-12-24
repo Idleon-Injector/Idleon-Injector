@@ -47,8 +47,13 @@ export const INJECTOR_NAMES = {
     webPort: "Port",
     logLevel: "What the log keeps",
 };
-// The injector's own switches that are kept beside the cheats' settings.
-const OWN_SWITCHES = ["cheatConfig.unban", "cheatConfig.ingameUI", "cheatConfig.steamachieve", "cheatConfig.fpsLimit"];
+/** The strip in the game's top bar, by its settings' names on the Settings page. */
+export const BAR_NAMES = { barPlace: "Cheats button", barPins: "Pins in the bar", barColor: "Bar colour" };
+// The injector's own settings that are kept beside the cheats'.
+const OWN_SETTINGS = [
+    ...["unban", "ingameUI", "steamachieve", "fpsLimit"].map((name) => `cheatConfig.${name}`),
+    ...Object.keys(BAR_NAMES).map((name) => `cheatConfig.${name}`),
+];
 // Nothing in the menu shows these: Home keeps the pins, and the path is only for a config file of one's own.
 const NOWHERE = ["injectorConfig.pinnedCheats", "injectorConfig.gameExePath"];
 
@@ -56,7 +61,7 @@ const NOWHERE = ["injectorConfig.pinnedCheats", "injectorConfig.gameExePath"];
 export const placeOfSetting = (key) => {
     if (NOWHERE.includes(key)) return null;
     const [part, name] = key.split(".");
-    if (OWN_SWITCHES.includes(key) || (part === "injectorConfig" && name in INJECTOR_NAMES)) return { settings: true };
+    if (OWN_SETTINGS.includes(key) || (part === "injectorConfig" && name in INJECTOR_NAMES)) return { settings: true };
     if (part === "injectorConfig") return { raw: true };
     if (key.startsWith("cheatConfig.automation.")) return { page: automationPageOf(key.split(".")[2])?.[0] };
     if (LEFT_OUT[key]?.page) return { page: LEFT_OUT[key].page };

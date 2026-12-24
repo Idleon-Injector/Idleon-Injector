@@ -238,6 +238,12 @@
         flex: 1 1 auto;
         width: auto;
     }
+    /* More words than fit beside each other: two lines of them. */
+    .settings-row--many .step-picker.step-picker.step-picker {
+        display: grid;
+        grid-template-columns: 1fr 1.4fr 1fr; /* set, so a pick's bold word moves nothing */
+        height: auto;
+    }
     .settings-row--words .step-picker .step-picker__step.step-picker__step.step-picker__step {
         flex: 1 1 auto;
         min-width: 0;

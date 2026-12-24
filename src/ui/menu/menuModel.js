@@ -12,7 +12,7 @@ import { PAGE_PARTS } from "./pageParts.js";
 import { pageWords } from "./menuSearch.js";
 import { configDescriptions } from "../config/configDescriptions.js";
 import { strengthRow } from "../config/strengthWords.js";
-import { INJECTOR_NAMES, placeOfSetting } from "./settingPlaces.js";
+import { BAR_NAMES, INJECTOR_NAMES, placeOfSetting } from "./settingPlaces.js";
 
 export { primeSearch, searchMenu } from "./menuSearch.js";
 
@@ -494,7 +494,7 @@ const settingsPageEntries = () => {
             kind: "Setting",
             label: key.startsWith("injectorConfig.")
                 ? injectorLabel(name, description)
-                : settingLabel(key, description),
+                : (BAR_NAMES[name] ?? settingLabel(key, description)),
             words: [name],
             where: "Setting · Settings",
             note: "Settings",

@@ -7,7 +7,7 @@ import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
 import { fetchAppInfo, fetchConfig, inConfigTurn } from "../../services/api.js";
-import { INJECTOR_NAMES } from "../../menu/settingPlaces.js";
+import { BAR_NAMES, INJECTOR_NAMES } from "../../menu/settingPlaces.js";
 import { isSearching } from "../../menu/pageSearch.js";
 import { strengthRow } from "../../config/strengthWords.js";
 import { revealFound } from "../../utils/index.js";
@@ -95,6 +95,7 @@ export const Config = () => {
             config,
             startedWith,
         });
+    const Bar = (name, note = "") => SettingRow({ part: "cheatConfig", name, label: BAR_NAMES[name], note, config });
     const phoneNote = () => {
         const port = config.val?.injectorConfig?.webPort ?? 8080;
         const how = app.val?.address
@@ -123,7 +124,10 @@ export const Config = () => {
                 Group(
                     "The game",
                     Own("target"),
-                    Switch("ingameUI", "A tab at the edge of the game opens this menu."),
+                    Switch("ingameUI", "Cheats, at the top of the game, opens this menu."),
+                    Bar("barPlace"),
+                    Bar("barPins", "The rest are behind +N."),
+                    Bar("barColor", "Only on Steam."),
                     Switch("unban", "It can't stop every kind of ban."),
                     Switch("steamachieve", "Off: nothing new unlocks on Steam."),
                     Switch("fpsLimit", "Less work for your PC. Game speed stays the same.")

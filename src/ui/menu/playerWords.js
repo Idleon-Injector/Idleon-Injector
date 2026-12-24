@@ -89,6 +89,9 @@ export const PLAYER_WORDS = {
 
     "injectorConfig.webUiOnNetwork": ["Phone", "Mobile", "Tablet", "Wifi", "LAN"],
     "cheatConfig.ingameUI": ["Overlay", "In-game menu"],
+    "cheatConfig.barPlace": ["Move the button", "Top bar", "Title bar"],
+    "cheatConfig.barPins": ["Pinned cheats", "Quick cheats", "Top bar"],
+    "cheatConfig.barColor": ["Top bar", "Title bar", "Color", "Black bar"],
     "cheatConfig.fpsLimit": ["Frame rate", "Lag", "Performance"],
 };
 

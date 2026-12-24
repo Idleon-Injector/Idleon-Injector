@@ -25,7 +25,18 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const WORDS = {
     logLevel: { debug: "Everything", info: "Normal", warn: "Problems", error: "Errors only" },
     target: { steam: "Steam", web: "Browser" },
+    barPlace: { left: "Left", middle: "Middle", right: "Right" },
+    barColor: {
+        black: "Black",
+        game: "The game's own",
+        lavender: "Lavender",
+        red: "Red",
+        brown: "Brown",
+        blue: "Blue",
+    },
 };
+// Settings that hold a whole number, or nothing: what nothing means, as their empty field says it.
+const COUNTS = { barPins: "Automatic" };
 
 /** The words a save's answer adds to its ✓: the file was saved, but something else didn't go as asked. */
 export const saveWarning = (message = "") => {
@@ -34,6 +45,11 @@ export const saveWarning = (message = "") => {
     return kept ? `Saved. The broken file was kept as ${kept[1]}` : "";
 };
 
+const countFrom = (raw) => {
+    const text = String(raw).trim();
+    if (text && !/^\d{1,3}$/.test(text)) throw new Error("Needs a number up to 999");
+    return text && Number(text);
+};
 const numberFrom = (raw) => {
     const text = String(raw).trim();
     if (!text) throw new Error("Needs a number");
@@ -57,14 +73,9 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
     const stored = () => config.val?.[part]?.[name];
     const fallback = () => config.val?.defaultConfig?.[part]?.[name];
     const initial = stored();
-    const kind =
-        typeof initial === "boolean"
-            ? "switch"
-            : typeof initial === "number"
-              ? "number"
-              : WORDS[name]
-                ? "words"
-                : "text";
+    const kindOf = { boolean: "switch", number: "number" };
+    const kind = COUNTS[name] ? "number" : WORDS[name] ? "words" : (kindOf[typeof initial] ?? "text");
+    const typedNumber = COUNTS[name] ? countFrom : numberFrom;
 
     // The field's text follows the stored value until the player edits it (an edit not saved yet, or refused, stays
     // while other settings save). Escape and a save put the stored one back.
@@ -91,7 +102,7 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
         prepare: () => {
             // A switch or a pick saves itself when used; leaving it has nothing to save.
             if (kind === "switch" || kind === "words") return { unchanged: true };
-            const value = kind === "number" ? numberFrom(draft.val) : draft.val.trim();
+            const value = kind === "number" ? typedNumber(draft.val) : draft.val.trim();
             const typed = draft.val;
             return same(value, stored()) ? { unchanged: true } : { write: () => write(value, typed) };
         },
@@ -112,8 +123,10 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
             NumberInput({
                 mode: "any",
                 value: draft,
+                placeholder: COUNTS[name] ?? "",
                 "aria-label": label,
-                onDecrement: () => (draft.val = String(Number(draft.val || 0) - 1)),
+                onDecrement: () =>
+                    (draft.val = String(Math.max(COUNTS[name] ? 0 : -Infinity, Number(draft.val || 0) - 1))),
                 onIncrement: () => (draft.val = String(Number(draft.val || 0) + 1)),
             }),
         words: () =>
@@ -172,6 +185,7 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
                     // What it holds takes most of the line, so what it says goes under the name.
                     (kind === "text" || (kind === "words" && Object.keys(WORDS[name]).length > 2)) &&
                         "settings-row--long",
+                    kind === "words" && Object.keys(WORDS[name]).length > 4 && "settings-row--many",
                     saveStateClass(status.val, undo)
                 ),
             "data-config-key": key,
