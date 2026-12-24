@@ -80,7 +80,7 @@ const TABS = [
     {
         id: "market",
         label: "Market",
-        all: "Both markets",
+        all: "Both",
         keywords: ["Markets", "Day Market", "Night Market", "Market Upgrades"],
     },
     { id: "exotic", label: "Exotic Market", keywords: ["Exotic", "Organic Labels", "Organic"] },
