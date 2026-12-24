@@ -15,9 +15,9 @@ Object.getPrototypeOf(globalThis.document.createElement("input")).value = "";
 await store.loadCheats();
 
 const { Cheats } = await importRepo("src/ui/components/views/Cheats.js");
-const { CHEAT_NAMES } = await importRepo("src/ui/menu/cheatNames.js");
+const { CHEAT_NAMES, cheatName } = await importRepo("src/ui/menu/cheatNames.js");
 const { CATEGORY_ORDER } = await importRepo("src/ui/state/constants.js");
-const { isPageCheat, PAGE_RUNS } = await importRepo("src/ui/menu/pageCheats.js");
+const { isPageCheat, PAGE_RUNS, pageRowOf } = await importRepo("src/ui/menu/pageCheats.js");
 const { valueCommandOf } = await importRepo("src/ui/menu/valueCommands.js");
 
 const text = (node) =>
@@ -77,6 +77,24 @@ test("the short names are real cheats of the area, on one line, and a cheat that
     }
     for (const cheat of area.filter((c) => c.needsParam && CHEAT_NAMES[c.value]))
         assert.ok(CHEAT_NAMES[cheat.value].hint, `${cheat.value} says what its value is`);
+});
+
+// Seen on Home and in the pinned strip: "The Ballot and Meritocracy bonuses picked on their page, all of them…" on four lines.
+test("no cheat that can be on, or pinned, is called by a whole sentence", () => {
+    const { cheats } = store.data;
+    const ran = Object.keys(PAGE_RUNS)
+        .filter((value) => !/stats$/.test(value)) // run by a page after a change, never on
+        .map((value) => cheats.find((cheat) => cheat.value === value));
+    // An item's or list's own name can be longer; an automation's name is its page's.
+    const long = [...area, ...ran.filter((cheat) => cheat && cheat.value !== "automation")]
+        .filter(({ value }) => !pageRowOf(value) && !/^(drop|nomore|multiplestacks|lvl) /.test(value))
+        .filter((cheat) => cheatName(cheat).label.length > 30)
+        .map(({ value }) => value);
+    assert.deepEqual(long, []);
+    assert.equal(
+        cheatName({ value: "drop X", message: "3rd Anniversary|Ice Cream Topper" }).label.includes("|"),
+        false
+    );
 });
 
 test("Dangerous says what it can do, and its commands ask on their button before they run", async () => {

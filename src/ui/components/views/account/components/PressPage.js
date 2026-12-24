@@ -18,8 +18,7 @@ import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
-import { ANSWER_AFTER, ignoreHeldKey } from "../tabShared.js";
-import { isMaybeSaved } from "../autoSave.js";
+import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
 

@@ -540,8 +540,12 @@
         min-height: 52px;
     }
 }
+.farming-tab .tabbed-list__body[data-uncut] {
+    -webkit-mask: none;
+}
 /* Over the page's head on a phone: no shade over the page, since the plant it's about stands under it. */
 .viewport .field-card.is-sheet {
+    position: fixed;
     max-width: none;
     overflow-y: auto;
     box-shadow: var(--shadow-float);

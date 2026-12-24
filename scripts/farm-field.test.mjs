@@ -691,3 +691,53 @@ test("a scrollbar that comes or goes changes no plot's size", async (t) => {
     for (let width = 360; width < 1500; width += 7)
         assert.equal(await sizeAt(width - 10, width), await sizeAt(width, width), `at ${width}`);
 });
+
+// In a low window the page scrolls, and the list inside it cut off the card's head (its name and its arrow).
+test("a card too tall for what shows of the list stands in the window, whole, and not under the list's melting edge", async (t) => {
+    const Real = globalThis.ResizeObserver;
+    let place;
+    globalThis.ResizeObserver = class {
+        constructor(changed) {
+            this.changed = changed;
+        }
+        observe(node) {
+            if (String(value(node.attributes?.class)).split(" ").includes("field-card")) place = this.changed;
+        }
+        disconnect() {}
+    };
+    t.after(() => (globalThis.ResizeObserver = Real));
+    const root = await openField();
+    const field = byClass(root, "field")[0];
+    const list = byClass(root, "tabbed-list")[0];
+    const [tile] = byClass(root, "plot");
+    const card = byClass(root, "field-card")[0];
+    const at = (node, left, top, width, height) =>
+        (node.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height }));
+    at(root, 290, 62, 640, 510);
+    at(list, 290, 194, 640, 378);
+    at(field, 290, 337, 640, 900);
+    at(tile, 320, 350, 90, 100);
+    field.parentElement = list;
+    list.parentElement = root;
+    field.closest = () => root;
+    tile.querySelector = () => null;
+    Object.assign(card, { offsetHeight: 412, offsetWidth: 328 });
+    const has = new Set();
+    const classList = { toggle: (name, on) => has[on ? "add" : "delete"](name), remove: (name) => has.delete(name) };
+    Object.defineProperty(card, "classList", { value: classList });
+    const { innerHeight } = globalThis.window;
+    globalThis.window.innerHeight = 572;
+    globalThis.getComputedStyle = (node) => ({
+        overflowY: node === root ? "auto" : node === list ? "hidden" : "visible",
+    });
+    t.after(() => {
+        globalThis.window.innerHeight = innerHeight;
+        delete globalThis.getComputedStyle;
+    });
+    click(tile);
+    await new Promise((done) => setTimeout(done, 5));
+    place();
+    assert.ok(has.has("is-sheet"), "it stands in the window");
+    assert.equal(card.style.top, "152px", "all of its 412 px fit");
+    assert.ok(root.hasAttribute("data-uncut"), "the list's edge doesn't cut it");
+});

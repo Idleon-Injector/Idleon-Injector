@@ -33,7 +33,8 @@ import {
     stackBox,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
-import { ignoreHeldKey, ToolsTray } from "../../../components/views/account/tabShared.js";
+import { ignoreHeldKey } from "../../../components/views/account/autoSave.js";
+import { ToolsTray } from "../../../components/views/account/tabShared.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     AutomationRow,
