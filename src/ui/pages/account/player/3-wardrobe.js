@@ -7,8 +7,8 @@
  * slot puts its slots where the goals were.
  *
  * Equip asks at its button (it replaces items), then saves the plan through writeManyVerified, so it is in the change
- * log and Undo puts it back; the game works the stats out again (`wide wardrobestats`), and the food stacks get their
- * size. The plan is read again first; a game that changed since shows the new one instead. Make it perfect rebuilds the
+ * log and Undo puts it back; with it go the stat update (`wide wardrobestats`) and the size of the food stacks, which
+ * the injector does once the gear landed, so they don't wait for this page. The plan is read again first; a game that changed since shows the new one instead. Make it perfect rebuilds the
  * gear in play the same way: its writes, the stat update, then the food stacks.
  *
  * The goals show at once; their gains come one short read each (`wardrobe gain`), with the game running on in between.
@@ -19,7 +19,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { executeCheatAction, fetchConfig, readComputed, saveConfigPart } from "../../../services/api.js";
+import { executeCheatAction, fetchConfig, readAnswer, readComputed, saveConfigPart } from "../../../services/api.js";
 import { currentPlace, reloadPlace } from "../../../services/changeLog.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { announce, useSaid } from "../../../components/inPlace.js";
@@ -258,8 +258,17 @@ const WardrobePage = () => {
     const every = van.state(false);
     /** Whether the game hands pictures over; without them (no game yet, images it won't share) names stand alone. */
     const pictures = van.state(false);
-    /** The goal an Equip failed on, until the next one works or the player refreshes. */
-    const failedOn = van.state("");
+    /**
+     * The goal an Equip failed on ({ id }), until the next one works or the player refreshes; `unsure` when nobody knows
+     * whether it did.
+     */
+    const failedOn = van.state(null);
+    /** What its picture says then. Seen worn, only its food can be left to do. */
+    const failureOf = (goal) => {
+        if (failedOn.val?.id !== goal.id) return "";
+        if (gainOf(goal.id).val?.worn) return unfinishedFood.val ? "Food not set" : "";
+        return failedOn.val.unsure ? "" : "Not equipped";
+    };
 
     const want = async (keys) => {
         await loadPictures(keys);
@@ -418,8 +427,7 @@ const WardrobePage = () => {
             picture: goal.picture,
             art: tilePicture(goal.picture),
             note: () => gainNote(goal),
-            // Its gear landed all the same: only the food is left to do.
-            failed: () => (failedOn.val !== goal.id ? "" : gainOf(goal.id).val?.worn ? "Food not set" : "Not equipped"),
+            failed: () => failureOf(goal),
         });
     const wornTile = ({ key, label, note, search, picture }) =>
         PressTile({ press, id: key, name: label, search, picture, art: tilePicture(picture), note: () => note });
@@ -459,7 +467,7 @@ const WardrobePage = () => {
         if (!ids.includes(press.open.rawVal)) press.close();
         if (key === madeFor) return showOwn(next);
         madeFor = key;
-        failedOn.val = "";
+        failedOn.val = null;
         gains.clear();
         plans.clear();
         // What the right side keeps is about the goals there were.
@@ -530,7 +538,7 @@ const WardrobePage = () => {
         if (!plan.changes || main || goal.saved)
             gainOf(goal.id).val = { ...main, round: mine, changes: plan.changes, worn: plan.worn };
     };
-    const readGoal = async (goal) => {
+    const readGoal = async (goal, tells = true) => {
         const mine = round.rawVal;
         try {
             await showPlan(goal, await readPlan(goal), mine);
@@ -538,7 +546,7 @@ const WardrobePage = () => {
             if (mine !== round.rawVal) return;
             if (caught.message === CHARACTER_CHANGED) return void load();
             planOf(goal.id).val = { round: mine, plan: null, compare: null };
-            say(goal.id, "failed", caught.message);
+            if (tells) say(goal.id, "failed", caught.message);
         }
     };
 
@@ -575,15 +583,19 @@ const WardrobePage = () => {
         if (isHere() && !busy()) void Promise.resolve().then(readGains);
     });
 
-    /** What is worn, or what a loadout changes, is different: the open goal is read again now, the gains in turn. */
-    const readAgain = async () => {
+    /**
+     * What is worn, or what a loadout changes, is different: the open goal is read again now, the gains in turn. A read
+     * that fails says so, unless something else is said already (`tells`).
+     */
+    const readAgain = async (tells = true) => {
         round.val++;
         const goal = goalOf(press.open.rawVal);
-        if (goal) await readGoal(goal);
+        if (goal) await readGoal(goal, tells);
     };
 
-    // An undo of a change made here (from Undo all or History) puts old gear back. useAccountLoad loads the page again
-    // after it, and that load first has the game work the stats out again, so it reads them as they are now.
+    // An undo of a change made here (from Undo all or History) puts old gear back, and the injector works the stats out
+    // again with it. useAccountLoad loads the page again after it. A stat update that failed, there or after a change,
+    // runs again before the page reads anything.
     let undone = reloadPlace.rawVal;
     const load = () =>
         runLoad(async () => {
@@ -596,15 +608,14 @@ const WardrobePage = () => {
                 if (!target.unsure && target.view === place.view && target.page === place.page) {
                     // "Equipped" isn't true any more.
                     said.clear();
-                    await updateStats().catch((caught) =>
-                        say(
-                            press.open.rawVal,
-                            "failed",
-                            `Undone, but the stats weren't worked out again: ${caught.message}`
-                        )
-                    );
+                    statsOwed ||= !target.after?.ok;
                 }
             }
+            if (statsOwed)
+                await updateStats().catch((caught) =>
+                    say(press.open.rawVal, "failed", `The stats weren't worked out again: ${caught.message}`)
+                );
+            await askLost();
             await readSaved();
             const value = await readStatus();
             // Before any plan, so its food gets the stack Equip then sets (#415). Not saving it doesn't stop the page;
@@ -617,30 +628,49 @@ const WardrobePage = () => {
             await readAgain();
         });
 
-    // After gear changed: the stats again, then the food stacks the game hands back, then the stats once more (golden
-    // food's bonus grows with its stack).
-    const updateStats = () => executeCheatAction(STATS_CHEAT);
-    // Each save names the character it was planned for: the game writes nothing if another one is in play by then.
-    // The food save comes after the gear landed, so its failure says so.
-    const saveFood = async (food, character, what) => {
-        await foodFor(character, what, () => writeManyVerified(food, { character }));
-        await updateStats();
+    /** The game's stats don't follow the gear yet: a stat update failed, or was never heard of. */
+    let statsOwed = false;
+    const updateStats = async () => {
+        statsOwed = true;
+        await executeCheatAction(STATS_CHEAT);
+        statsOwed = false;
     };
-    // The food step (its read or its save) of a run whose gear landed; it refuses a character other than the one
-    // planned for.
-    const foodFor = async (character, what, read) => {
+    /**
+     * Save a run. What belongs to it goes along with its writes, and the injector does it once they landed: the stats,
+     * then the food stacks a read (`food`: its name and arguments) gives, then the stats once more (golden food's bonus
+     * grows with its stack). So a lost connection doesn't stop it halfway. With no writes left, only the food is saved.
+     * Every save names the character it was planned for: the game writes nothing if another one is in play by then.
+     * Resolves to what the food read gave.
+     */
+    const saveRun = async (writes, food, character, what) => {
+        const notFed = (why) => new Error(`${what} landed on ${character}, but its food stacks weren't set: ${why}`);
+        if (writes.length) {
+            const then = food ? { namespace: "wardrobe", ...food } : undefined;
+            const { after } = await writeManyVerified(writes, { character, after: { cheat: STATS_CHEAT, then } });
+            if (after?.ok === false) throw after.step === "then" ? notFed(after.error) : new Error(after.error);
+            return after?.value;
+        }
+        await updateStats();
+        if (!food) return undefined;
         try {
-            return await read();
+            const value = await readComputed("wardrobe", food.name, food.args);
+            const { after } = await writeManyVerified(value.writes ?? value, {
+                character,
+                after: { cheat: STATS_CHEAT },
+            });
+            if (after?.ok === false) statsOwed = true;
+            return value;
         } catch (caught) {
-            throw new Error(`${what} landed on ${character}, but its food stacks weren't set: ${caught.message}`);
+            throw caught.unsure ? caught : notFed(caught.message);
         }
     };
     // After a run failed, some of its writes may have landed (Undo puts them back): the stats and the page catch up,
     // and the failure stays what is said.
     const catchUp = async () => {
         await updateStats().catch(() => {});
+        await askLost();
         await readStatus().catch(() => {});
-        await readAgain();
+        await readAgain(false);
     };
 
     // --- Equip ---
@@ -648,6 +678,18 @@ const WardrobePage = () => {
     /** The character and loadout of a run whose gear landed and whose food step hasn't finished yet. */
     const unfinishedFood = van.state("");
     const runOf = (character, id) => `${character}\n${id}`;
+    /** An Equip whose answer got lost: its write, and `unfinishedFood` from before it. The next load asks how it went. */
+    let lost = null;
+    const askLost = async () => {
+        const asked = lost;
+        if (!asked) return;
+        const answer = await readAnswer(asked.write).catch((caught) => caught);
+        // Still no connection, or a newer Equip meanwhile.
+        if (asked !== lost || (answer instanceof Error && !answer.status)) return;
+        lost = null;
+        if (answer.status === 404) unfinishedFood.val = asked.before;
+        else if (answer.after?.ok && answer.results?.every(({ ok }) => ok)) unfinishedFood.val = "";
+    };
     const equip = (goal) =>
         equipWrite.run(
             async () => {
@@ -675,28 +717,25 @@ const WardrobePage = () => {
                     return { cancelled: true };
                 }
                 const thisRun = runOf(plan.character, goal.id);
-                // Set before the write: when its answer is lost, the gear may be on, and the food is still to do.
+                // Set before the write: when its answer is lost, the gear may be on, and the food may still be to do.
                 const before = unfinishedFood.rawVal;
                 unfinishedFood.val = thisRun;
-                if (plan.writes.length)
-                    await writeManyVerified(plan.writes, { character: plan.character }).catch((caught) => {
-                        const none = caught.results?.every(({ ok }) => !ok);
-                        if (none || caught.message === CHARACTER_CHANGED) unfinishedFood.val = before;
-                        throw caught;
-                    });
-                await updateStats();
+                lost = null;
                 // Food kept as worn keeps its stacks too, and an own set brought its own.
-                if (plan.parts?.food !== false && !plan.ownFood) {
-                    const food = await foodFor(plan.character, plan.name, () =>
-                        readComputed("wardrobe", "food", [
-                            { goldenMaximum: plan.foodLimits.golden, character: plan.character },
-                        ])
-                    );
-                    await saveFood(food.writes, plan.character, plan.name);
-                    await rememberGolden(plan.character, food.limits.golden);
-                }
+                const food = plan.parts?.food !== false &&
+                    !plan.ownFood && {
+                        name: "food",
+                        args: [{ goldenMaximum: plan.foodLimits.golden, character: plan.character }],
+                    };
+                const fed = await saveRun(plan.writes, food, plan.character, plan.name).catch((caught) => {
+                    const none = caught.results?.every(({ ok }) => !ok);
+                    if (none || caught.message === CHARACTER_CHANGED) unfinishedFood.val = before;
+                    if (caught.unsure) lost = { write: caught.write, before };
+                    throw caught;
+                });
+                if (fed) await rememberGolden(plan.character, fed.limits.golden);
                 unfinishedFood.val = "";
-                failedOn.val = "";
+                failedOn.val = null;
                 await readStatus();
                 await readAgain();
                 say(goal.id, "done", `Equipped on ${plan.character}.`);
@@ -704,7 +743,7 @@ const WardrobePage = () => {
             {
                 onError: (caught) => {
                     sayFailed(goal.id, caught, () => {
-                        failedOn.val = goal.id;
+                        failedOn.val = { id: goal.id, unsure: Boolean(caught.unsure) };
                         return catchUp();
                     });
                 },
@@ -830,14 +869,12 @@ const WardrobePage = () => {
                 // The character the question named; another one in play is refused before anything is written.
                 const character = who();
                 const plan = await readComputed("wardrobe", "perfect", [{ character }]);
-                if (plan.writes.length) {
-                    await writeManyVerified(plan.writes, { character });
-                    await updateStats();
-                }
-                const food = await foodFor(character, "The new upgrades", () =>
-                    readComputed("wardrobe", "perfectFood", [{ character }])
+                const food = await saveRun(
+                    plan.writes,
+                    { name: "perfectFood", args: [{ character }] },
+                    character,
+                    "The new upgrades"
                 );
-                if (food.length) await saveFood(food, character, "The new upgrades");
                 if (!plan.writes.length && !food.length) {
                     say(PERFECT, "refused", "Everything worn is perfect already.");
                     return { cancelled: true };
@@ -1314,7 +1351,7 @@ const WardrobePage = () => {
         description: "Ready-made sets of gear, food, cards and more, each for one goal.",
         actions: RefreshButton({
             onRefresh: () => {
-                failedOn.val = "";
+                failedOn.val = null;
                 said.clear();
                 return load();
             },

@@ -11,8 +11,8 @@
  * and EquipmentMap), on the live copy of the character in play and on its PlayerDATABASE copy. Each change is one
  * saved action Undo can put back. The characters stand in a grid as what they wear (PressPage): a pressed one's attire is
  * picked on the right; with none pressed the same place gives everyone one outfit, asking there before it replaces what
- * they wear. After a change of the character in play, and after any undo of a change made here,
- * the game works out that character's stats again (the `wide attirestats` command).
+ * they wear. With every change, and after its undo, the injector has the game work out the stats of the character in play
+ * again (the `wide attirestats` command); one that failed runs again from here.
  *
  * Reads: readComputed("attire", "status") (the outfits and each character's attire), the config and the cheat states.
  */
@@ -71,6 +71,11 @@ const ADDRESSABLE = /^[^.[\]]+$/;
 const NO_ATTIRE = "Blank";
 const ATTIRE_CHEAT = "wide attire";
 const STATS_CHEAT = "wide attirestats";
+/**
+ * What goes along with every change of attire: the injector runs it once the attire landed, and again after its Undo.
+ * Also for a saved character: it may be the one in play by the time of the Undo.
+ */
+const WITH_STATS = { cheat: STATS_CHEAT };
 
 const words = (key) => String(key).replace(/_/g, " ");
 // An outfit's bonus in normal case, as the game names it: "%_DROP_RATE" is "+2% Drop Rate" (EXP stays EXP).
@@ -412,10 +417,10 @@ const AttireRackPage = () => {
     // answers late neither clears a newer debt nor says its own failure once a newer update worked.
     let statsRuns = 0;
     const latestRun = new Map();
-    const owe = (name) => {
+    const owe = (name, run = ++statsRuns) => {
         owed.add(name);
-        latestRun.set(name, ++statsRuns);
-        return statsRuns;
+        latestRun.set(name, run);
+        return run;
     };
     // The line a refused stat update left above the rows (after an undo or Give everyone), with the character it was
     // for; it goes once that character's update runs, as does the reason in its row (another failure there, such as a
@@ -425,11 +430,15 @@ const AttireRackPage = () => {
         bulkSaid.say("failed", caught.message);
         owedLine.val = { name, said: bulkSaid.said.val, why: caught.message };
     };
-    const updateStats = async (name) => {
+    // The update goes along with a change (WITH_STATS), so a lost connection doesn't stop it: `ran` is that change's run
+    // and how its update went (`after`). Without it the update runs from here.
+    const updateStats = async (name, ran) => {
+        if (ran && ran.run < (latestRun.get(name) ?? 0)) return;
         const wasOwed = owed.has(name);
-        const run = owe(name);
+        const run = owe(name, ran?.run);
         try {
-            await executeCheatAction(STATS_CHEAT);
+            if (!ran?.after) await executeCheatAction(STATS_CHEAT);
+            else if (!ran.after.ok) throw new Error(ran.after.error);
         } catch (caught) {
             // A newer update that worked already cleared the debt: this failure is no longer true.
             if (owed.has(name)) throw caught;
@@ -449,11 +458,11 @@ const AttireRackPage = () => {
     // After attire changed: the game works out the stats of the character in play again when that one changed.
     // The game is read again however it ends, so the row and the worn badge show what landed; a read that fails after
     // a change that worked is said, as the page may still show the old attire.
-    const afterChange = async (changed) => {
+    const afterChange = async (changed, ran) => {
         let failed = null;
         try {
             const inPlay = changed.find((character) => character.active);
-            if (inPlay) await updateStats(inPlay.name);
+            if (inPlay) await updateStats(inPlay.name, ran);
         } catch (caught) {
             failed = caught;
         }
@@ -478,14 +487,18 @@ const AttireRackPage = () => {
             return updateStats(name);
         }
         // A write that failed may have landed in part: the stat update is owed, and the row shows what the game holds.
-        await writeManyVerified(writes, { character: status.current }).catch(async (caught) => {
+        const run = ++statsRuns;
+        const { after } = await writeManyVerified(writes, {
+            character: status.current,
+            after: WITH_STATS,
+        }).catch(async (caught) => {
             if (character.active) owe(name);
             await readStatus().catch(() => {});
             throw caught;
         });
         // The game holds it now, whatever the stat update or the next read says. A newer pick made meanwhile stays.
         rowStates.get(name).item.val = item;
-        await afterChange([character]);
+        await afterChange([character], { run, after });
     };
 
     // The attire a pick can give: none, or an outfit the game lists.
@@ -644,16 +657,17 @@ const AttireRackPage = () => {
                     again = true;
                     return { cancelled: true };
                 }
-                await writeManyVerified(
+                const run = ++statsRuns;
+                const { after } = await writeManyVerified(
                     targets.flatMap((character) => slotWrites(character, item)),
-                    { character: inPlay }
+                    { character: inPlay, after: WITH_STATS }
                 ).catch((caught) => {
                     if (targets.some((character) => character.active)) owe(inPlay);
                     throw caught;
                 });
                 wrote = true;
                 everyoneWears(characters, item);
-                await afterChange(targets);
+                await afterChange(targets, { run, after });
             } catch (caught) {
                 // Everyone has the outfit and only the stat update failed: the line goes once one runs.
                 if (wrote && owed.has(inPlay)) sayOwed(inPlay, caught);
@@ -718,8 +732,8 @@ const AttireRackPage = () => {
         tray.node
     );
 
-    // An undo of a change made here (from its row, Undo all or History) puts old attire back: the stats of the
-    // character in play are worked out again, as after the change itself.
+    // An undo of a change made here (from its row, Undo all or History) puts old attire back, and the injector has the
+    // stats of the character in play worked out again: how that went is said here.
     const place = currentPlace();
     let undone = reloadPlace.rawVal;
     van.derive(() => {
@@ -729,7 +743,8 @@ const AttireRackPage = () => {
         if (target.unsure || target.view !== place.view || target.page !== place.page) return;
         // The character the update runs for owes it, though another may be in play by the time it fails.
         const name = current.rawVal;
-        void updateStats(name).catch((caught) =>
+        const { after } = target;
+        void updateStats(name, after && { run: ++statsRuns, after }).catch((caught) =>
             sayOwed(name, new Error(`Undone, but the stats weren't worked out again: ${caught.message}`))
         );
     });

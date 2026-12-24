@@ -28,22 +28,28 @@ const commands = [];
 const saves = [];
 // Run once at the next wide wardrobestats (a player switching characters) and at the next config file save.
 let onStats = null;
+// How many of the next wide wardrobestats runs the game refuses.
 // While set, every wide wardrobestats waits until the release it is handed to `holdStats(release)` is called.
 let holdStats = null;
 let onSave = null;
-const toggle = router.routes.POST.get("/api/toggle");
-router.routes.POST.set("/api/toggle", async (req, res) => {
-    const { action } = await req.json();
+let refuseStats = 0;
+// Every cheat the game runs: the stat update comes from the injector with a change or its undo, or from the page.
+const cheat = game.page.cheat;
+game.page.cheat = async (action, ...rest) => {
     commands.push(action);
     log.push(action);
-    if (action === "wide wardrobestats" && onStats) {
+    if (action === "wide wardrobestats") {
         const run = onStats;
         onStats = null;
-        run();
+        run?.();
+        if (holdStats) await new Promise((release) => holdStats(release));
+        if (refuseStats > 0) {
+            refuseStats--;
+            return { ok: false, message: "The game didn't answer" };
+        }
     }
-    if (action === "wide wardrobestats" && holdStats) await new Promise((release) => holdStats(release));
-    return toggle(req, res);
-});
+    return cheat(action, ...rest);
+};
 // How many of the next config file saves fail, and what runs before the next one fails (another tab saving).
 let failSaves = 0;
 let onFail = null;
@@ -225,7 +231,9 @@ const settle = async () => {
         await pause(12);
     }
 };
+let openPages = 0;
 const open = async () => {
+    openPages++;
     const root = (await importRepo(PAGE)).default.component();
     await until(() => tiles(root).length > 2, "the goals");
     await settle();
@@ -339,7 +347,7 @@ test("Equip asks at its button, then saves the loadout as one action, and Undo p
     assert.equal(gga.EquipmentOrder[0][1], "EquipmentWands9");
     assert.equal(gga.EquipmentQuantity[2][0], 25000, "golden food keeps its largest stack");
     assert.equal(gga.PlayerDATABASE.h.Lumi_Main.h.Prayers[0], gga.PrayersActive[0]);
-    assert.deepEqual(after(since, "write"), ["POST /api/game/gga/write-many", "POST /api/game/gga/write-many"]);
+    assert.deepEqual(after(since, "write"), ["POST /api/game/gga/write-many"], "the food goes along with it");
     assert.deepEqual(commands.slice(ran), ["wide wardrobestats", "wide wardrobestats"]);
     assert.ok(tool(page, /^Worn now$/), "the button says it is on");
     assert.equal(noteOf(page, "Rare Drops"), "Worn now");
@@ -639,17 +647,18 @@ test("Make it perfect and Save as a set refuse another character than the one sh
 // read the old values. The game checks who is in play in the same call as the writes. `skip`: writes that land first
 // (1 lets the gear land and switches at the food).
 const switchAtNextWrite = (skip = 0) => {
-    const write = router.routes.POST.get("/api/game/gga/write-many");
-    router.routes.POST.set("/api/game/gga/write-many", async (req, res) => {
-        if (skip-- > 0) return write(req, res);
-        router.routes.POST.set("/api/game/gga/write-many", write);
+    const { evaluate } = game.runtime;
+    game.runtime.evaluate = async (request) => {
+        const run = () => evaluate.call(game.runtime, request);
+        if (!request.expression.startsWith("writeGamePaths(") || skip-- > 0) return run();
+        game.runtime.evaluate = evaluate;
         gga.UserInfo[0] = "Lumi_Alt";
         try {
-            return await write(req, res);
+            return await run();
         } finally {
             gga.UserInfo[0] = "Lumi_Main";
         }
-    });
+    };
 };
 
 test("a player who switches characters as Equip or Make it perfect writes gets nothing put on the new one", async () => {
@@ -697,13 +706,7 @@ test("a player who switches characters between the gear and the food is told so,
 });
 
 // The next stats update (`wide wardrobestats`) fails once, as a game that doesn't answer.
-const failNextStats = () => {
-    const now = router.routes.POST.get("/api/toggle");
-    router.routes.POST.set("/api/toggle", async (req, res) => {
-        router.routes.POST.set("/api/toggle", now);
-        return res.status(500).json({ error: "The game didn't answer" });
-    });
-};
+const failNextStats = () => (refuseStats = 1);
 
 // CodeRabbit on #328: the gear landed, so the loadout matches what's worn; Equip still sets the food stacks.
 test("an Equip whose food stacks weren't set finishes them on the next Equip, without asking again", async () => {
@@ -824,7 +827,8 @@ test("a newer read that failed during an Equip's recheck keeps its failure said"
         await until(() => holdPreview === null, "the recheck to wait");
         failPreviews = 50;
         await undoAction(id);
-        await until(() => /The game didn't answer/.test(line(page)), "the newer read to fail");
+        await until(() => failPreviews < 50, "the newer read to fail");
+        await pause(20);
         failPreviews = 0;
         release();
         await settle();
@@ -941,7 +945,7 @@ test("every saved set has its tile and its own picture where it can, and only se
     }
 });
 
-test("after an undo the page reads its status once, after its own stat update", async () => {
+test("after an undo the page reads its status once, after the undo's stat update", async () => {
     await show("Rare Drops");
     await equip();
     await until(() => line(page) === "Equipped on Lumi_Main.", "the loadout to land");
@@ -951,15 +955,16 @@ test("after an undo the page reads its status once, after its own stat update", 
     const held = [];
     holdStats = (release) => held.push(release);
     try {
-        await undoAction((await fetchChanges()).actions[0].id);
-        await until(() => held.length > 0, "the page's stat update");
+        const undone = undoAction((await fetchChanges()).actions[0].id);
+        await until(() => held.length > 0, "the undo's stat update");
         await pause(60);
-        assert.equal(count("wardrobe.status"), 0, "no status read before a stat update answered");
-        const open = held.length;
+        assert.equal(count("wardrobe.status"), 0, "no status read before the stat update answered");
         holdStats = null;
         for (const release of held.splice(0)) release();
+        await undone;
         await settle();
-        assert.equal(count("wardrobe.status"), open, "one status read per open page");
+        assert.equal(count("wide wardrobestats"), 1, "the page doesn't run it a second time");
+        assert.equal(count("wardrobe.status"), openPages, "one status read per open page");
     } finally {
         holdStats = null;
         for (const release of held) release();
@@ -1457,4 +1462,96 @@ test("damaged own sets don't keep the page from opening, stay in the config, and
         await setWardrobe({ loadouts: [] });
         await refreshed();
     }
+});
+
+// The menu's connection drops as the next write arrives and stays away until `back()`: the page hears nothing more.
+const dropAtNextWrite = () => {
+    const sent = globalThis.fetch;
+    let dead = false;
+    globalThis.fetch = async (url, options) => {
+        if (!dead && /\/gga\/write/.test(String(url))) {
+            dead = true;
+            await sent(url, options);
+        }
+        if (dead) throw new TypeError("Failed to fetch");
+        return sent(url, options);
+    };
+    return () => (globalThis.fetch = sent);
+};
+const MAYBE_SAVED = "No answer from the game. It may have saved.";
+
+test("an Equip the page never hears about is finished all the same: stats, food, and an Undo with its own stats", async (t) => {
+    const stack = gga.EquipmentQuantity[2][0];
+    t.after(() => (gga.EquipmentQuantity[2][0] = stack));
+    const food = (gga.EquipmentQuantity[2][0] = 10);
+    await refreshed();
+    await show("Rare Drops");
+    const wand = gga.EquipmentOrder[0][1];
+    let back = dropAtNextWrite();
+    t.after(() => back());
+    const ran = commands.length;
+    await equip();
+    await until(() => line(page).includes("may have saved"), "the words");
+    await settle();
+    assert.equal(line(page), MAYBE_SAVED, "said once, and what failed after it doesn't take its place");
+    assert.notEqual(noteOf(page, "Rare Drops"), "Not equipped", "nobody can say that");
+    assert.equal(gga.EquipmentOrder[0][1], "EquipmentWands9");
+    assert.ok(gga.EquipmentQuantity[2][0] > food, "the food stacks are set without the page");
+    assert.deepEqual(commands.slice(ran), ["wide wardrobestats", "wide wardrobestats"], "and the stats worked out");
+
+    back();
+    await refreshed();
+    assert.ok(tool(page, /^Worn now$/), "nothing is left to do");
+    assert.equal(noteOf(page, "Rare Drops"), "Worn now");
+    assert.equal(line(page), "", "the words go with the Refresh");
+
+    const undone = commands.length;
+    back = dropAtNextWrite();
+    const [action] = (await fetchChanges()).actions;
+    await assert.rejects(undoAction(action.id), /may be undone/);
+    assert.equal(gga.EquipmentOrder[0][1], wand);
+    assert.equal(gga.EquipmentQuantity[2][0], food, "the food with it");
+    assert.deepEqual(commands.slice(undone), ["wide wardrobestats"], "the stats follow without the page");
+    back();
+    await refreshed();
+    assert.notEqual(noteOf(page, "Rare Drops"), "Worn now");
+});
+
+test("an Equip that never reached the injector leaves nothing half done to finish", async (t) => {
+    await show("Rare Drops");
+    const sent = globalThis.fetch;
+    t.after(() => (globalThis.fetch = sent));
+    globalThis.fetch = async () => {
+        throw new TypeError("Failed to fetch");
+    };
+    await equip();
+    await until(() => failedLine(), "the failure");
+    await settle();
+    assert.doesNotMatch(line(page), /Failed to fetch/);
+    globalThis.fetch = sent;
+    await refreshed();
+    assert.notEqual(noteOf(page, "Rare Drops"), "Worn now");
+    await equip();
+    await until(() => line(page) === "Equipped on Lumi_Main.", "the next Equip");
+    await undoLast();
+});
+
+test("Make it perfect the page never hears about raises the food stacks too", async (t) => {
+    press(page, "Make it perfect");
+    await settle();
+    const quantity = gga.EquipmentQuantity[2].slice();
+    const back = dropAtNextWrite();
+    t.after(back);
+    const ran = commands.length;
+    await click(page, /perfect/i);
+    if (asking(page)) answer(page);
+    await until(() => line(page).includes("may have saved"), "the words");
+    await settle();
+    assert.equal(line(page), MAYBE_SAVED);
+    assert.notDeepEqual([...gga.EquipmentQuantity[2]], quantity, "the food");
+    assert.equal(commands.slice(ran).length, 2, "the stats before and after it");
+    back();
+    await undoLast();
+    assert.deepEqual([...gga.EquipmentQuantity[2]], quantity, "one Undo puts all of it back");
+    assert.equal(line(page), "", "the words go once it is undone");
 });
