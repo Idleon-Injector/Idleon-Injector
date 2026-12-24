@@ -13,6 +13,8 @@ const { openedBy, UpgradesPage, upgradeWords } = await importRepo(
     "src/ui/components/views/account/components/UpgradesPage.js"
 );
 
+const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+
 const text = (node) =>
     typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
 const elements = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(elements)] : []);
@@ -572,7 +574,7 @@ const doors = async () => {
                         on: "Unlock all",
                         did: "unlocked",
                         off: { label: "Lock all", verb: "Lock" },
-                        write: opened.write,
+                        ...opened.flip,
                     },
                     things: [1, 5, 9].map((need) => ({
                         id: `door${need}`,
@@ -616,6 +618,80 @@ test("Unlock all goes up to the last one's need, and Lock all asks before it goe
     click(yesOf(rest));
     await until(() => openDoors(root) === 0, "all to close");
     assert.equal(held[BESIDE][0], 0);
+});
+
+const turnDoor = async (root, name, on) =>
+    (await pressOne(root, name)).switches.Unlocked.box.listeners.change({ target: { checked: on } });
+
+test("two doors turned one right after the other never undo each other", async () => {
+    const { root } = await doors();
+    await turnDoor(root, "Door 9", true);
+    await turnDoor(root, "Door 5", true);
+    await settle();
+    await until(() => openDoors(root) === 3, "all three to open");
+    assert.equal(held[BESIDE][0], 9);
+    await turnDoor(root, "Door 1", false);
+    await turnDoor(root, "Door 9", false);
+    await settle();
+    await until(() => openDoors(root) === 0, "all three to close");
+    assert.equal(held[BESIDE][0], 0);
+});
+
+test("a door turned on, or all of them, never lowers a number the game raised meanwhile", async () => {
+    const { root, rest } = await doors();
+    held[BESIDE][0] = 60;
+    await turnDoor(root, "Door 5", true);
+    await until(() => openDoors(root) === 3, "what the game holds to show");
+    assert.equal(held[BESIDE][0], 60);
+    await turnDoor(root, "Door 5", false);
+    await until(() => openDoors(root) === 1, "it and the one after it to close");
+    held[BESIDE][0] = 60;
+    click(button(rest, "Unlock all"));
+    await until(() => openDoors(root) === 3, "all to open");
+    assert.equal(held[BESIDE][0], 60);
+});
+
+test("Lock all counts the later ones that go too, also when a search shows only the first", async (t) => {
+    t.after(() => (searchHits.val = null));
+    const { root, rest } = await doors();
+    held[BESIDE][0] = 9;
+    await turnDoor(root, "Door 9", true);
+    await until(() => openDoors(root) === 3, "all three open");
+    searchHits.val = new Set([tileOf(root, "Door 5")]);
+    await settle();
+    click(button(rest, "Lock all"));
+    await until(() => /Lock 2 upgrades\?/.test(text(rest)), "the question with both");
+    click(yesOf(rest));
+    await until(() => openDoors(root) === 1, "the two to close");
+    assert.equal(held[BESIDE][0], 4);
+});
+
+test("a least number that changes is asked for again, and a line that says the state says it once", async () => {
+    [held[LEVELS], held[OWNED]] = [[7], [1]];
+    let least = 5;
+    const { root } = await open(() => [
+        {
+            id: "all",
+            things: [
+                upgrade(0, 10, { fields: [{ path: `Spelunk[${LEVELS}][0]`, value: 7, max: 10, min: () => least }] }),
+                {
+                    id: "kid",
+                    name: "Kid",
+                    picture: "",
+                    note: (on) => (on ? "Unlocked" : "Locked"),
+                    on: { label: "Unlocked", off: "Locked", path: `Spelunk[${OWNED}][0]`, value: true },
+                },
+            ],
+        },
+    ]);
+    assert.equal(text(tileOf(root, "Kid")).match(/Unlocked/g).length, 1);
+    const { rows } = await pressOne(root, "Upgrade 0");
+    least = 6;
+    type(rows[0], "5");
+    enter(rows[0]);
+    await settle();
+    assert.equal(held[LEVELS][0], 7);
+    assert.match(text(rows[0]), /min 6/);
 });
 
 test("a field with a least number refuses less", async () => {
