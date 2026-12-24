@@ -19,7 +19,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { deleteGga, gga, readCList } from "../../../services/api.js";
+import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
 import {
@@ -44,7 +44,6 @@ const ENDLESS_PATH = "OptionsListAccount[319]";
 const WON_PATH = "Summon[1]";
 // The game keeps the win bonuses in a scratch cache that it rebuilds only after a real win's chest, or on a fresh start.
 // After a save here it goes, so the game works the bonuses out again from the new wins at once.
-const WIN_BONUS_CACHE = "DNSM.h.SummWinBonus";
 // The opponents of each colour, in the game's ladder (cList.SummonEnemies[8], easiest first): the first 9 are White's,
 // the next 15 Green's, and so on.
 const COLOUR_SIZES = [9, 15, 11, 14, 13, 13, 14, 18];
@@ -145,8 +144,8 @@ const saveWins = async (opponents, on) => {
         if (!on) return held.filter((each) => !saved.includes(each));
         return held.some((each) => saved.includes(each)) ? held : [...held, id];
     }, now);
+    // The win bonuses the game keeps are cleared along with it (cachedTotals.js), so they follow at once.
     await writeVerified(WON_PATH, next);
-    await deleteGga(WIN_BONUS_CACHE);
 };
 
 const battlesOf = (endless, won, opponents) => {
@@ -188,12 +187,6 @@ const battlesOf = (endless, won, opponents) => {
                             label: "Wins",
                             path: ENDLESS_PATH,
                             value: toInt(endless, { min: 0 }),
-                            // The game's win bonuses follow the new count at once.
-                            write: async (next) => {
-                                await writeVerified(ENDLESS_PATH, next);
-                                await deleteGga(WIN_BONUS_CACHE);
-                                return next;
-                            },
                         },
                     ],
                 },

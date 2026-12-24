@@ -3,6 +3,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { fetchCheatStates, gga, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { askAtField } from "../../../components/inPlace.js";
+import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { PagePicture } from "../../../components/PagePicture.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
@@ -91,6 +92,7 @@ const EmperorTab = () => {
     const entries = van.state(0);
     const tries = van.state(0);
     const repair = useWriteStatus();
+    const notFixed = van.state(""); // why Fix failed, until its next press
 
     const cacheMatches = (current) =>
         current.cache.length === current.baseRewards.length &&
@@ -232,8 +234,10 @@ const EmperorTab = () => {
 
     // A decrease asks at the field first (#77): Enter again within a few seconds saves it. Reset asked on its button.
     const askAtProgress = askAtField(() => progressRow.querySelector(".number-input-wrapper"));
-    const saveProgress = (next, { asked = false } = {}) =>
+    /** `count`: what the player typed, or null for what the game holds (Fix: its rewards again). */
+    const saveProgress = (count, { asked = false } = {}) =>
         save(async (before) => {
+            const next = count ?? before.progress;
             if (next < before.progress && !asked)
                 askAtProgress(`lower showdowns won from ${before.progress} to ${next}: their rewards go too`);
             const totals = baseRewards(next, before.metadata);
@@ -340,9 +344,14 @@ const EmperorTab = () => {
                       span({ role: "status" }, "The game's rewards don't fit the showdowns won."),
                       ActionButton({
                           label: "Fix",
-                          status: repair,
-                          onClick: () => repair.run(() => saveProgress(current.progress)),
-                      })
+                          status: repair.status,
+                          onClick: async () => {
+                              notFixed.val = "";
+                              const { ok, error } = await repair.run(() => saveProgress(null));
+                              if (!ok) notFixed.val = saveFailureReason(error);
+                          },
+                      }),
+                      span({ class: "emperor-not-fixed", role: "alert" }, () => notFixed.val)
                   )
                 : null
         );

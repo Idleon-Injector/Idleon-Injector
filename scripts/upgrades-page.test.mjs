@@ -311,6 +311,17 @@ test("Max all takes back Not saved where it saved, not on the group picked meanw
     assert.equal(held[LEVELS][1], 4);
 });
 
+test("Set all's question calls a number a level only where it is one", async () => {
+    held[LEVELS] = [7, 9];
+    const amount = (i) => ({ ...upgrade(i, null), fields: [{ ...upgrade(i, null).fields[0], label: "Amount" }] });
+    const { rest } = await open(() => [{ id: "a", things: [amount(0), amount(1)] }]);
+    const field = input(rest);
+    field.value = "1";
+    field.listeners.input({ target: field });
+    click(button(rest, "Set all"));
+    await until(() => /Lower 2 upgrades to 1\?/.test(text(rest)), () => `the question (${text(rest)})`);
+});
+
 test("a Set all question goes with a Refresh: its levels may be others by then", async () => {
     held[LEVELS] = [30, 5];
     const { root, rest } = await open(() => [{ id: "a", things: [upgrade(0, null), upgrade(1, null)] }]);

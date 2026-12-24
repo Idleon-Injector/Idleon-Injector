@@ -43,3 +43,7 @@
     line-height: 1.25rem;
     color: var(--c-text-muted);
 }
+/* Why Fix failed, after its button. */
+.emperor-not-fixed:not(:empty) {
+    margin-left: 12px;
+}

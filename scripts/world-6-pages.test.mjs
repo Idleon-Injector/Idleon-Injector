@@ -665,6 +665,42 @@ test("Emperor: rewards that don't fit the showdowns are said, and Fix makes them
     assert.ok(gga.DNSM.h.EmperorBon.some((bonus) => bonus > 1));
 });
 
+test("Emperor: a Fix that fails says why beside it; the next one fixes for the showdowns the game holds by then", async () => {
+    gga.OptionsListAccount[369] = 37;
+    gga.DNSM.h.EmperorBon = gga.DNSM.h.EmperorBon.map(() => 1);
+    const root = await openPage(EMPEROR);
+    const works = failWrites();
+    try {
+        click(buttonNamed(root, "Fix"));
+        await until(() => /Connection lost/.test(text(byClass(root, "emperor-not-fixed")[0])), "the reason");
+    } finally {
+        works();
+    }
+    gga.OptionsListAccount[369] = 40; // won in the game since the page read it
+    click(buttonNamed(root, "Fix"));
+    await until(() => !/rewards don't fit/.test(text(root)), "the line to go");
+    assert.equal(gga.OptionsListAccount[369], 40);
+    gga.OptionsListAccount[369] = 37;
+});
+
+test("Battles: a win that saved shows as won, with no second request that could fail after it", async (t) => {
+    const before = [...gga.Summon[1]];
+    const real = globalThis.fetch;
+    t.after(() => ((gga.Summon[1] = before), (globalThis.fetch = real)));
+    const { put } = await openPane(SUMMONING, "Battles");
+    const { switches } = await put("Walter");
+    globalThis.fetch = async (url, options) => {
+        if (/delete/i.test(`${url} ${options?.method ?? ""}`)) throw new Error("Connection lost");
+        return real(url, options);
+    };
+    gga.DNSM.h.SummWinBonus = [8, 7, 6];
+    await flip(switches.Won, true);
+    await until(() => gga.Summon[1].includes("mushR"), "the win to save");
+    assert.equal(attr(switches.Won.box, "checked"), true);
+    assert.equal(switches.Won.note(), "");
+    assert.equal("SummWinBonus" in gga.DNSM.h, false, "the cache is cleared with it");
+});
+
 test("Emperor: Max fills the entries to what the game holds at most", async () => {
     const root = await openPage(EMPEROR);
     const row = fieldNamed(root, "Entries");
