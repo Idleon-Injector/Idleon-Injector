@@ -374,11 +374,11 @@ switches, picking the first option each time.
   rises as it is levelled, so Stamps shows the level alone, with no note.
 - **A state is a plain word before the field:** Equipped, Locked, Complete, Owned, in normal case, muted, with no box
   and no colour of its own. It steps aside while the row is saving and while Undo shows there.
-- **Undo never ends in a dead button.** A number the game keeps moving (Meat Slices, feathers) has moved on by the time
+- **Undo never ends in a dead button.** An amount that runs on by itself (Meat Slices, feathers: `RUNS_ON` in undo.js names each) has moved on by the time
   Undo is pressed: the button then asks "Put 1.2M back?" where it stands, and the next press does it. In History the
   line says what it is now and asks for a second press. Anything else that changed since is still refused, with why.
 - **A choice that waits while its cheat is off is not shown as on** (Ballot, Attire Rack): it says that none is given, with
-  "Turn on" on the same line, and a press on one thing gives only that one.
+  "Turn on" on the same line, and an outfit switched on joins the ones chosen before.
 - **Sections** are a plain heading a step larger than the rows, with the rows straight under it. The heading's row can carry the section's own controls (Set all) on the right.
 - **On/off is one switch** (`StateSwitch`) with the game's own word for the state beside it: Owned / Not owned,
   Unlocked / Locked, On / Off. It saves on flip; the row shows saving and the ✓ like any save, with no Undo (flipping

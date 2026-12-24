@@ -12,7 +12,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../assets/icons.js";
 import { lastBulkAction, lastUndone, undoesItself } from "../../../services/changeLog.js";
-import { UNDO_MS } from "./autoSave.js";
+import { ignoreHeldKey, isSecondPress, UNDO_MS } from "./autoSave.js";
 import { undoAction } from "./undo.js";
 
 const { span, button } = van.tags;
@@ -144,8 +144,8 @@ const offer = (action, anchor) => {
     const over = van.state(false);
     /** The next press may work, though this one was refused. */
     const again = van.state(false);
-    /** The refusal was a question (a number moved on), so the next press is the yes. */
-    let asked = false;
+    /** The refusal was a question (a number moved on), so the next press is the yes: when it was asked. */
+    let asked = null;
     let stays = Boolean(action.unsure);
     // The pointer and focus each keep the offer; it goes only once neither is on it.
     const holds = { pointer: false, focus: false };
@@ -168,10 +168,11 @@ const offer = (action, anchor) => {
         if (held()) clearTimeout(self.timer);
         else hideIn(UNDO_MS / 2);
     };
-    const undo = async () => {
+    const undo = async (event) => {
         if (state.val !== "offer" && !again.val) return;
-        const moved = asked;
-        asked = false;
+        const moved = asked !== null;
+        if (moved && isSecondPress(event, asked)) return;
+        asked = null;
         state.val = "loading";
         again.val = false;
         clearTimeout(self.timer);
@@ -185,9 +186,9 @@ const offer = (action, anchor) => {
         } catch (error) {
             reason.val = error?.message || "not undone";
             state.val = "refused";
-            asked = Boolean(error?.ask);
+            asked = error?.ask ? performance.now() : null;
             again.val = Boolean(error?.again);
-            stays = again.val && !asked;
+            stays = again.val && asked === null;
             if (!held()) hideIn(UNDO_MS);
         }
         // The words need more room than the button did; they are there from VanJS's next draw on.
@@ -214,7 +215,8 @@ const offer = (action, anchor) => {
                 class: "btn-quiet btn-sm undo-all__button",
                 hidden: () => (state.val === "refused" && !again.val) || state.val === "done",
                 title: `Put back the ${count === 1 ? "value" : `${count} values`} this changed`,
-                onclick: () => void undo(),
+                onclick: (event) => void undo(event),
+                onkeydown: ignoreHeldKey,
             },
             Icons.Undo({ class: "undo-all__icon" }),
             span({ class: "undo-all__offer" }, count === 1 ? "Undo" : "Undo all"),

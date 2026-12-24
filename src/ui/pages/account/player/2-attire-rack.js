@@ -41,7 +41,7 @@ import {
     useWriteStatus,
     writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
-import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
+import { ignoreHeldKey, SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { classesOf } from "../../../components/views/account/components/CharacterSelector.js";
 import {
@@ -57,7 +57,7 @@ import {
     PressTile,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
-import { ignoreHeldKey, TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
+import { TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
 import { offerUndo } from "../../../components/views/account/UndoAllOffer.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
@@ -345,13 +345,12 @@ const AttireRackPage = () => {
     };
 
     // A switch's flip: on gives the outfit's bonus, off stops it, from the choice as it is saved when the save runs. While
-    // none is given it gives that one alone, not the choice that waited with it.
+    // none is given it joins the choice that waits, and all of it is given: nothing chosen before is lost.
     const flipOutfit = (id, on) =>
         saveChoice(
             (now) =>
                 enabled.rawVal || on
-                    ? choose((chosenNow) => {
-                          const given = enabled.rawVal ? chosenNow : new Set();
+                    ? choose((given) => {
                           if (on) given.add(id);
                           else given.delete(id);
                           return given;

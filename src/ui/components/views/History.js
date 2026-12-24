@@ -15,6 +15,7 @@ import { AccountRow } from "./account/components/AccountRow.js";
 import { ListPanel } from "./account/tabShared.js";
 import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
+import { ignoreHeldKey, isSecondPress } from "./account/autoSave.js";
 import { undoAction } from "./account/undo.js";
 import { SideHead, usePicked } from "./detailSide.js";
 
@@ -82,7 +83,7 @@ const Group = (data, picked) => {
     const state = van.state("idle"); // "idle" | "loading" | "refused" | "warned" (undone, with a warning)
     const reason = van.state("");
     const washed = van.state(false);
-    let asked = false; // the last refusal was a question (a number moved on), so the next press is the yes
+    let asked = null; // when the last refusal asked (a number moved on), so the next press is the yes
     const id = () => data.val.id;
     const detailId = `change-group-${++opened}`;
     const isOpen = () => picked.is(id());
@@ -92,10 +93,11 @@ const Group = (data, picked) => {
     const left = () => data.val.entries.filter((entry) => !entry.undone);
     const characters = () => [...new Set(data.val.entries.map((entry) => entry.character).filter(Boolean))];
 
-    const undo = async () => {
+    const undo = async (event) => {
         if (state.val === "loading") return;
-        const moved = asked;
-        asked = false;
+        const moved = asked !== null;
+        if (moved && isSecondPress(event, asked)) return;
+        asked = null;
         picked.show(id());
         state.val = "loading";
         reason.val = "";
@@ -107,7 +109,7 @@ const Group = (data, picked) => {
             washed.val = true;
             setTimeout(() => (washed.val = false), WASH_MS);
         } catch (error) {
-            asked = Boolean(error?.ask);
+            asked = error?.ask ? performance.now() : null;
             reason.val = sentence(error?.message || "not undone");
             state.val = "refused";
         }
@@ -122,7 +124,8 @@ const Group = (data, picked) => {
             "aria-disabled": () => String(state.val === "loading"),
             "aria-label": () =>
                 `${data.val.entries.length === 1 ? "Undo" : "Undo all"}: ${data.val.label || data.val.page || "change"} at ${clock(data.val.time)}`,
-            onclick: () => void undo(),
+            onclick: (event) => void undo(event),
+            onkeydown: ignoreHeldKey,
         },
         Icons.Undo({ class: "undo-all__icon" }),
         () => span(data.val.entries.length === 1 ? "Undo" : "Undo all")
