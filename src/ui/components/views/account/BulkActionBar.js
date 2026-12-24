@@ -284,8 +284,8 @@ export const SetAllTool = ({
  *
  * @param {object} opts
  * @param {Function} opts.ask the tray's question (TabbedList, ListPanel)
- * @param {{value: *, label: string, art?: Node}[]} opts.steps the same steps as the lines' pickers; `art`: a picture
- *   over the step's word (a card in a tier's frame)
+ * @param {{value: *, label: string, verb?: string, art?: Node}[]} opts.steps the same steps as the lines' pickers; `art`: a picture
+ *   over the step's word (a card in a tier's frame); `verb`: what its question says when "Lower" isn't it ("Lock")
  * @param {() => Array} opts.lines the lines it acts on now (the ones the top bar's search shows)
  * @param {(line: *) => *} opts.pickedOf a line's step now
  * @param {(lines: Array, value: *) => Promise} opts.write gives `lines` the step `value`
@@ -323,9 +323,10 @@ export const AllToTool = ({
         const askOrRun = () => {
             const n = lowered().length;
             if (!n) return press();
+            const { verb = "Lower" } = step;
             return ask({
-                question: `Lower ${n} ${word(n)} to ${stepName(step)}?`,
-                confirmLabel: n === 1 ? "Lower it" : "Lower them",
+                question: `${verb} ${n} ${word(n)}${step.verb ? "" : ` to ${stepName(step)}`}?`,
+                confirmLabel: `${verb} ${n === 1 ? "it" : "them"}`,
                 from: stepButton,
                 // The same lines by their rows: a page may make its lines anew each time.
                 lowers: () => lowered().map((line) => line.row ?? line),
