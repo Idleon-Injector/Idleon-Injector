@@ -274,9 +274,12 @@ export const onOther = (what, then) => {
     });
 };
 
-// The game's longest words get the place they may break (a soft hyphen).
+// The game's longest words get the place they may break (a soft hyphen), and "Accuracy II" stays on one line.
 const breakable = (name) =>
-    name.replace("Intellectostampo", "Intellecto\u00adstampo").replace("Wasabaisamarama", "Wasabai\u00adsamarama");
+    name
+        .replace(/ (?=[IVX]{1,4}$)/, "\u00a0")
+        .replace("Intellectostampo", "Intellecto\u00adstampo")
+        .replace("Wasabaisamarama", "Wasabai\u00adsamarama");
 
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once

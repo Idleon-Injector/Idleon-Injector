@@ -1091,7 +1091,7 @@ for (const [file, name, picture] of [
             return root;
         };
         // Pressed, it is big on the right (a tile paints only near the screen).
-        const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
+        const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]).replace(/\s/g, " ");
         const shown = async (root) => {
             const { one } = await pressOne(root, name ?? nameOf(byClass(root, "press-tile")[0]));
             return elements(one)
