@@ -896,6 +896,8 @@ export const UpgradesPage = ({
                 bulk,
                 lines: linesNow,
                 word: (n) => (job()?.set?.word ?? word)(n),
+                // "Lower 214 crops to 1?": an amount is no level.
+                isLevel: () => /level/i.test(job()?.set?.label ?? "Level"),
                 disabled: () => unread() || !linesNow().length,
                 write: writeLines,
                 onDone: saidAll,
