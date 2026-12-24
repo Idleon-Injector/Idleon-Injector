@@ -18,6 +18,12 @@
     width: 72px;
     height: 72px;
 }
+/* Room between two long names beside each other. */
+.storage-page .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin-right: 0;
+    margin-left: 0;
+}
 /* Over the list where the right side is a sheet. */
 .storage-line {
     align-items: center;
@@ -70,6 +76,15 @@
 /* An amount has up to thirteen signs, so its word takes only what it needs. */
 .viewport .storage-page .press-values.press-field {
     grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+/* What Max types ("2,000,000,000") is seen whole. */
+.viewport .storage-page .press-values.press-field > .account-row__controls > .account-btn {
+    padding: 0 12px;
+}
+@media (max-width: 390px) {
+    .storage-page .press-field > .account-row__info {
+        display: none;
+    }
 }
 .viewport .press-values.press-field.has-buttons {
     grid-template-rows: 40px 28px auto;
