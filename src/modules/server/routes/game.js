@@ -515,12 +515,11 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
                 log.debug(`Write path: ${path} = ${serialized}`);
                 // `value` is read back in the game's same call, before any game tick (writePath).
                 const kept = normalizeReadValue(data.value);
-                return {
-                    status: 200,
-                    body: { ok: true, value: kept },
-                    landed: [valuesMatch(value, kept)],
-                    wrote: true,
-                };
+                const landed = valuesMatch(value, kept);
+                // A value the game kept as it was changed nothing, so its totals stay.
+                const old = change?.entries[0];
+                const wrote = landed || !(old?.hasBefore && valuesMatch(old.before, kept));
+                return { status: 200, body: { ok: true, value: kept }, landed: [landed], wrote };
             } catch (err) {
                 log.error("Error in /api/game/gga/write:", err);
                 return failedWrite(err);

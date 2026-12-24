@@ -74,7 +74,9 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
         return await Promise.race([answer, tooLate]);
     } catch (error) {
         console.error(`API Error [${endpoint}]:`, error);
-        throw error.status || error.noAnswer ? error : noAnswer({ cause: error });
+        // What the browser throws when the connection is gone, or goes in the middle of the answer.
+        const isCut = error instanceof TypeError || error instanceof SyntaxError;
+        throw isCut ? noAnswer({ cause: error }) : error;
     } finally {
         clearTimeout(timer);
         running.requests--;

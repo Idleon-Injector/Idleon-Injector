@@ -130,13 +130,19 @@ const holdWrites = () => {
 // Reads of one game path come back with no value, until restored.
 const emptyReadsOf = (path) => answerReadsOf((read) => read === `gga.${path}`, {});
 // The requests to one route fail, until restored.
+// A clearing that fails does so in the game too: the injector clears a total along with the save.
 const failRoute = (route) => {
     const realFetch = globalThis.fetch;
+    const { deleteGamePath } = game.page;
+    if (route === "/gga/delete") game.page.deleteGamePath = () => ({ error: "the game refused" });
     globalThis.fetch = async (url, options) =>
         String(url).includes(route)
             ? new Response(JSON.stringify({ error: "the game refused" }), { status: 500 })
             : realFetch(url, options);
-    return () => (globalThis.fetch = realFetch);
+    return () => {
+        globalThis.fetch = realFetch;
+        game.page.deleteGamePath = deleteGamePath;
+    };
 };
 // Writes whose request matches `match` (url, body) wait until released; `reads` logs the reads made meanwhile.
 // While held, no request times out: on a busy machine a long hold would fail the held write while it still lands, and
