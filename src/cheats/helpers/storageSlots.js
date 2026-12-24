@@ -666,14 +666,15 @@ export function changeSlotItem(kind, slot, seen, item, amount, character) {
     const { id, name } = fits(at, kind, item, amount);
     const { name: from } = removeSlotItem(kind, slot, seen, character);
     setSlot(at, slot, id, amount, newStats(id));
-    removed[removed.length - 1].put = { item: id, amount };
+    removed[removed.length - 1].put = { item: id, amount, mark: statsMark(at.map[slot]) };
     return { from, name, where: at.where };
 }
 
 /**
  * Put back what removeSlotItem took out, exactly as it was: in its own slot, or in the first empty one when something
- * else is there by now (loot takes the first empty slot). What changeSlotItem put in its place goes, unless the game or
- * the player changed it since. Each only once.
+ * else is there by now (loot takes the first empty slot). What changeSlotItem put in its place goes only while it's as
+ * it was put, stats included. Gear of its kind with other stats can be it, upgraded, or the player's own, so that stays
+ * and undo says why. Each only once.
  *
  * @param {number} [id] - which one (storageSlots' `undo`): the one taken out last when not given
  * @returns {{ name: string, where: string, slot: number }}
@@ -683,8 +684,11 @@ export function undoRemove(id = waiting().pop()?.id) {
     if (!was) throw new Error("Nothing to put back.");
     const { kind, owner, item, amount, stats } = was;
     const at = holder(kind, owner);
-    const isPut = (slot) =>
-        slot === was.slot && at.order[slot] === was.put?.item && Number(at.quantity[slot]) === was.put.amount;
+    const isSame = isItem(at.order[was.slot]) && at.order[was.slot] === was.put?.item;
+    const hasStats = isSame && statsMark(at.map[was.slot]) === was.put.mark;
+    if (isSame && !hasStats && described(was.put.item).type.charAt(0) === "a")
+        throw new Error(`The ${described(was.put.item).name} here changed since. Move it in the game, then undo.`);
+    const isPut = (slot) => slot === was.slot && hasStats && Number(at.quantity[slot]) === was.put.amount;
     const free = [was.slot, ...at.order.keys()].find(
         (slot) =>
             slot < at.size && slot < at.order.length && (!isItem(at.order[slot]) || isPut(slot)) && !isLocked(at, slot)
