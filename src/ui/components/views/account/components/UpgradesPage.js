@@ -248,11 +248,15 @@ export const UpgradesPage = ({
         // The big ones stay as tall: a jellyfish is narrow and long.
         return [tile, group.large ? height : Math.round((height * tile) / width)];
     };
-    // The room the longest word of its names needs in a narrow tile (0.8125rem), so no name breaks inside a word.
+    // The room the longest word of the names needs in a narrow tile (0.8125rem), so no name breaks inside a word: one for
+    // all groups laid out alike on a tab, so their columns stand under one another.
+    const kindOf = (group) => [group.tab, group.small, group.large, group.board, group.columns].map(String).join("|");
     const wordOf = (group) =>
         Math.ceil(
             Math.max(
-                ...group.things
+                ...groups.val
+                    .filter((other) => kindOf(other) === kindOf(group))
+                    .flatMap((other) => other.things)
                     .flatMap(({ name }) => name.split(/[\s-]/))
                     .map((w) =>
                         [...w].reduce((sum, c) => sum + (/[mw]/i.test(c) ? 11.4 : /[filrtj'.,]/.test(c) ? 4.6 : 7.5), 0)
