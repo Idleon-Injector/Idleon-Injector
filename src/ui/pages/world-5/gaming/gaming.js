@@ -141,7 +141,7 @@ const readGarden = async ({ held }) => {
                 fields: [
                     {
                         key: "found",
-                        label: "Forms found",
+                        label: "Found",
                         path: "Gaming[11]",
                         value: Math.max(0, LETTERS.indexOf(book[plant] ?? "_")),
                         max: LETTERS.length - 1,
