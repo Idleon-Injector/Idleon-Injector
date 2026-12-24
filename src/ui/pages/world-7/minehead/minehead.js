@@ -1,166 +1,109 @@
+/**
+ * World 7 - Minehead
+ *
+ * The Depth Charge upgrades (MineheadUPG[n]: [0] name, [1] max, [3] what a level gives, [5] the game's text), each with
+ * its level (Research[8][n]) and, for the ones the game allows (Research[59]), whether it is doubled (Spelunk[51]). Over
+ * them what the game keeps besides: Research[7][8] tries left, [5] the currency and [4] the opponents beaten.
+ */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import {
-    bonusText,
-    cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
-    realMax,
-    toInt,
-    linesOf,
-} from "../../../components/views/account/accountShared.js";
-import { doublerRow, useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
+import { useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
+import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { bonusText, cleanName, linesOf, realMax, toInt } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
-
-const MINEHEAD_STATS_PATH = "Research[7]";
-const MINEHEAD_UPGRADES_PATH = "Research[8]";
-const MINEHEAD_STATS = [
-    { id: "tries", index: 8, label: "Tries Left", mode: "int" },
-    { id: "currency", index: 5, label: "Minehead Currency", mode: "currency" },
-    { id: "opponents", index: 4, label: "Opponents Beaten", mode: "int" },
-];
-
-const MineheadStatRow = ({ stat, valueState }) => {
-    const isCurrency = stat.mode === "currency";
-
-    return SimpleNumberRow({
-        entry: {
-            ...stat,
-            path: `${MINEHEAD_STATS_PATH}[${stat.index}]`,
-            name: stat.label,
-            showIndex: false,
-            formatted: isCurrency,
-        },
-        valueState,
-    });
+// Two texts the game puts together as it shows them ("$" is all its list has).
+const OWN_WORDS = {
+    Grid_Expansion: "A bigger grid to find tiles in",
+    Miney_Damagey_Synergy: "+{%_Mine_Currency_for_each_POW_10_of_your_best_hit",
 };
+const textOf = (upgrade) => OWN_WORDS[upgrade[0]] ?? upgrade[5];
 
-const MineheadUpgradeRow = ({ entry, levelState, doublers, pictures }) =>
-    ClampedLevelRow({
-        valueState: levelState,
-        writePath: `${MINEHEAD_UPGRADES_PATH}[${entry.index}]`,
-        max: entry.maxLevel,
-        integerMode: "round",
-        renderInfo: () => [pictures.of(String(entry.index)), RowTitles({ bonus: entry.bonus, name: entry.name })],
-        ...doublerRow(entry, doublers, pictures.rowClass),
-    });
-
-const MineheadTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Minehead" });
+const MineheadPage = () => {
     const doublers = useUpgradeDoublers(
         { path: "Spelunk[51]", ownedMethod: "MineheadDoublersOwned", eligiblePath: "Research[59]" },
-        loading
+        van.state(false)
     );
-    const statStates = new Map(MINEHEAD_STATS.map((stat) => [stat.id, van.state(0)]));
-    const upgradeEntries = van.state([]);
-    const upgradeStates = new Map();
-    const pictures = rowPictures({ kind: "minehead", box: 48, size: 40 });
-    const upgradeListNode = div();
-    const reconcileRows = createStaticRowReconciler(upgradeListNode);
+    const doubled = (index) => doublers.selected.val.includes(index);
 
-    const buildUpgradeEntries = (rawDefinitions) =>
-        toIndexedArray(rawDefinitions ?? [])
-            .map((rawDefinition, index) => {
-                const definition = toIndexedArray(rawDefinition ?? []);
-                const rawName = String(definition[0] ?? "").trim();
-                if (!rawName) return null;
-
-                return {
-                    index,
-                    rawName,
-                    name: cleanName(rawName, `Minehead ${index}`),
-                    bonus: bonusText(definition[5]),
-                    maxLevel: realMax(definition[1]),
-                };
-            })
-            .filter(Boolean);
-
-    const reconcileUpgradeRows = () => {
-        reconcileRows(upgradeEntries.val.map((entry) => entry.rawName).join("|"), () =>
-            upgradeEntries.val.map((entry) =>
-                MineheadUpgradeRow({
-                    entry,
-                    doublers,
-                    pictures,
-                    levelState: getOrCreateState(upgradeStates, entry.index),
-                })
-            )
-        );
-    };
-
-    const load = async () =>
-        run(async () => {
-            upgradeEntries.val = buildUpgradeEntries(await readCList("MineheadUPG"));
-            await pictures.load(upgradeEntries.val.map((entry) => String(entry.index)));
-            reconcileUpgradeRows();
-
-            const [rawStats, rawLevels] = await Promise.all([
-                gga(MINEHEAD_STATS_PATH),
-                gga(MINEHEAD_UPGRADES_PATH),
-                doublers.load(),
-            ]);
-            const stats = toIndexedArray(rawStats ?? []);
-            const levels = toIndexedArray(rawLevels ?? []);
-
-            for (const stat of MINEHEAD_STATS) {
-                statStates.get(stat.id).val =
-                    stat.mode === "currency" ? Number(stats[stat.index] ?? 0) : toInt(stats[stat.index], { min: 0 });
-            }
-
-            for (const entry of upgradeEntries.val) {
-                getOrCreateState(upgradeStates, entry.index).val = toInt(levels[entry.index], { min: 0 });
-            }
+    const read = async () => {
+        const [definitions, rawStats, rawLevels] = await Promise.all([
+            readCList("MineheadUPG"),
+            gga("Research[7]"),
+            gga("Research[8]"),
+            doublers.load(),
+        ]);
+        const stats = toIndexedArray(rawStats ?? []);
+        const levels = toIndexedArray(rawLevels ?? []);
+        const stat = (index, name, picture, field = {}) => ({
+            id: `stat-${index}`,
+            name,
+            picture,
+            fields: [
+                {
+                    label: "Amount",
+                    path: `Research[7][${index}]`,
+                    value: Math.max(0, Number(stats[index]) || 0),
+                    ...field,
+                },
+            ],
         });
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+        const upgrades = toIndexedArray(definitions ?? [])
+            .map((upgrade) => toIndexedArray(upgrade ?? []))
+            .map((upgrade, index) => ({
+                id: String(index),
+                name: cleanName(upgrade[0]),
+                picture: `minehead:${index}`,
+                words: upgradeWords(textOf(upgrade), (level) => level * Number(upgrade[3]) * (doubled(index) ? 2 : 1)),
+                mark: () => (doubled(index) ? "×2" : ""),
+                // The Rift Guy's is a joke: the game never gives it a level.
+                ...(Number(upgrade[1]) > 0 && {
+                    fields: [
+                        {
+                            path: `Research[8][${index}]`,
+                            value: toInt(levels[index], { min: 0 }),
+                            max: realMax(upgrade[1]),
+                        },
+                    ],
+                    switches: doublers.switchesOf(index),
+                }),
+            }))
+            .filter(({ name }) => name);
+        return [
+            {
+                id: "has",
+                small: true,
+                things: [
+                    stat(8, "Tries left", "page:MineH30"),
+                    stat(5, "Mine Currency", "minehead:5", { running: true }),
+                    stat(4, "Opponents beaten", "skull:0"),
+                ],
+            },
+            {
+                id: "upgrades",
+                label: "Upgrades",
+                note: () => `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`,
+                things: upgrades,
+            },
+        ];
+    };
+    return UpgradesPage({
         title: "Minehead",
         description: "Minehead's stats, its upgrade levels and which upgrades are doubled.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading Minehead",
-        errorTitle: "Couldn't read Minehead",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                className: "field-columns",
-                setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
-                body: [
-                    AccountSection({
-                        title: "Stats",
-                        body: MINEHEAD_STATS.map((stat) =>
-                            MineheadStatRow({ stat, valueState: statStates.get(stat.id) })
-                        ),
-                    }),
-                    AccountSection({
-                        title: "Upgrades",
-                        note: () => `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`,
-                        body: upgradeListNode,
-                    }),
-                ],
-            })
-        ),
+        word: (n) => (n === 1 ? "upgrade" : "upgrades"),
+        read,
+        empty: "No upgrades found",
     });
 };
 
 // Its lines, for the menu's search.
-const lines = async () =>
-    linesOf(await readCList("MineheadUPG"), (upgrade) => [cleanName(upgrade[0]), bonusText(upgrade[5])]);
+const lines = async () => [
+    ["Tries left"],
+    ["Mine Currency", "Minehead currency"],
+    ["Opponents beaten"],
+    ...linesOf(await readCList("MineheadUPG"), (upgrade) => [cleanName(upgrade[0]), bonusText(textOf(upgrade))]),
+];
 
 export default definePage({
     id: "w7.minehead",
@@ -169,5 +112,5 @@ export default definePage({
     description: "Minehead stats and upgrade levels, and which upgrades are doubled.",
     keywords: ["Mine Head"],
     lines,
-    component: MineheadTab,
+    component: MineheadPage,
 });
