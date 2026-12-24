@@ -603,12 +603,9 @@
     grid-row: 2;
 }
 
-/* The room of the longest right side of the page's (things with two numbers, with three), so nothing under it moves. */
+/* The room of the longest right side of the page's (things with two lines, with four), so nothing under it moves. */
 .press-page:not([data-press-sheet]) .press-tall-2 .press-side__one {
     min-height: calc(var(--art-h) * 1px + 156px);
-}
-.press-page:not([data-press-sheet]) .press-tall-3 .press-side__one {
-    min-height: calc(var(--art-h) * 1px + 224px);
 }
 .press-page:not([data-press-sheet]) .press-tall-4 .press-side__one {
     min-height: calc(var(--art-h) * 1px + 292px);
