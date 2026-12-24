@@ -1,7 +1,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { gga, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { joinClasses, useWriteStatus, writeVerified } from "./accountShared.js";
+import { joinClasses, oneAtATime, useWriteStatus, writeVerified } from "./accountShared.js";
 import { ActionButton } from "./components/ActionButton.js";
 
 const { span } = van.tags;
@@ -50,17 +50,25 @@ export const useUpgradeDoublers = ({ path, ownedMethod, eligiblePath }, loading)
         ready.val = true;
     };
 
-    const toggle = async (index) => {
-        if (disabled(index)) return;
-        const isSelected = selected.val.includes(index);
-        const next = isSelected ? selected.val.filter((current) => current !== index) : [...selected.val, index];
+    // From the list the game holds when its turn comes, one change after another: the player doubles in the game too.
+    const inTurn = oneAtATime();
+    const set = (index, on) => {
         lastIndex.val = index;
         writeError.val = "";
-        await run(
-            async () => {
-                await writeVerified(path, next);
-                selected.val = next;
-            },
+        return run(
+            () =>
+                inTurn(async () => {
+                    const held = toIndexedArray((await gga(path)) ?? []);
+                    if (held.includes(index) !== on) {
+                        if (on && held.length >= capacity.val) {
+                            selected.val = held;
+                            throw new Error("No doubler left.");
+                        }
+                        const next = on ? [...held, index] : held.filter((current) => current !== index);
+                        await writeVerified(path, next);
+                        selected.val = next;
+                    } else selected.val = held;
+                }),
             {
                 onError: (error) => {
                     writeError.val = error.message;
@@ -68,8 +76,26 @@ export const useUpgradeDoublers = ({ path, ownedMethod, eligiblePath }, loading)
             }
         );
     };
+    const toggle = async (index) => {
+        if (!disabled(index)) await set(index, !selected.val.includes(index));
+    };
 
-    return { selected, eligible, capacity, lastIndex, status, writeError, disabled, load, toggle };
+    /** An upgrade's Doubled switch on a press page (UpgradesPage's `switches`), none for one that can't be doubled. */
+    const switchesOf = (index) =>
+        eligible.val.includes(index)
+            ? [
+                  {
+                      label: "Doubled",
+                      note: () => `${selected.val.length} of ${capacity.val} used`,
+                      checked: () => selected.val.includes(index),
+                      disabled: () =>
+                          !ready.val || (!selected.val.includes(index) && selected.val.length >= capacity.val),
+                      onFlip: (on) => set(index, on),
+                  },
+              ]
+            : [];
+
+    return { selected, eligible, capacity, lastIndex, status, writeError, disabled, load, toggle, switchesOf };
 };
 
 /** A ClampedLevelRow's Max and 2×, beside its field; `rowClass` is a list's pictures' (rowPictures). */

@@ -506,8 +506,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
 Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
-goals). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
-number of several, everything at once) and `styles/press-page.css`.
+goals, World 3's buildings, salts, atoms, armor sets, prayers, talents, traps and dream upgrades). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
+number of several, everything at once), `components/PressLevels.js` (a whole page of things with one level each) and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
@@ -534,6 +534,12 @@ number of several, everything at once) and `styles/press-page.css`.
   three to a line on a phone). A task's picture is the badge of its stage. A thing the game has only a sentence for gets
   a short name of ours, found by its picture ("Boss Keys"), and says the sentence on the right. Every tab of a page has
   the right side, its field and its one button on the same line, so tabs, worlds and Cheats stay where they are.
+- **A page of upgrades says only what there is** (`UpgradesPage`): its groups, and each thing's name,
+  picture, words, fields and switches. The page around them is the same everywhere, so they read as one family. What it
+  has besides the list (a currency, tries left) are small tiles over it, which no tool for all touches. Where several
+  groups can be changed at once, the right side first has a pick of which, each with one of its pictures. A thing the
+  game has a sentence for shows a short name of ours, and on the right the sentence with the number at this level where
+  the page can work it out as the game does; one it can't keeps the words alone. _test (upgrades-page)_
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
@@ -581,6 +587,16 @@ number of several, everything at once) and `styles/press-page.css`.
   for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
   line's end (`PressSwitch`) with what it means under its word. Why a flip failed stands over that line, which keeps its
   room, and a switch that can't be used says why there. On a narrow side a long number takes the room of its − and +.
+- **A page of few things fills its place** (`PressLevels.js`): it names the numbers of columns it looks good in (the
+  game's own first), and gets the most that leave each tile 108 px, or what its longest word needs. The picture's box
+  follows. On the smallest phone it is two. _test (press-levels)_
+- **A row of characters or class pages over the grid shows one part at a time** (Traps, Library): another one closes what
+  was pressed, the tools say and change what is shown, and the search opens the part a match is in.
+- **A line says what the thing gives at the level it has** ("+177% Class EXP"), and follows a save, wherever the game's own
+  sum is known. A thing the game only gives a sentence for keeps the sentence.
+- **What can be done to a pressed thing once more than a number** (finish a trap, fill the dream bar) is a line like a
+  switch's (`PressRun`): its word, what it stands at under it, the button at the line's end. Why it failed stands over
+  that line. _test (press-levels)_
 - **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
   another page has its one button.
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
@@ -645,8 +661,8 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
 - **A row that holds a list opens in place** with the shared `row-opener` (its name, a small chevron, `aria-expanded`)
   and `row-detail` (the rows it holds, a step in). Death Note's mobs open their characters' kills.
   The top bar's search counts only the outer rows; the rows inside go with the row that holds them.
-- **A table line can carry a state word** before its values (`ValueTableRow`'s `badge`): Refinery's "Polymer".
-- **Something a page either has or hasn't** (a hat on the rack, a set in the Smithy) is one list of all of them, each
+- **A table line can carry a state word** before its values (`ValueTableRow`'s `badge`): Weekly Bosses' "Active".
+- **Something a page either has or hasn't** (a hat on the rack) is one list of all of them, each
   with a switch, instead of an add pick and Remove buttons. Adding all runs on one press.
 - **A pick out of a list opens in place** (`PickInPlace`): no dropdown and no popup. Its opener is a soft filled shape
   (or a row's own title), the list opens under it on the page's ground, the picked one in lavender, with a search when

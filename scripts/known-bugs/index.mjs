@@ -186,6 +186,42 @@ export async function pickedOption(root, index) {
     return row();
 }
 
+/**
+ * Presses the picture called `name` on such a page and hands back what stands on the right for it: `tile`, its `rows`
+ * (a number each: `rows.Level`, or `rows[0]`) and its switches by their words (`switches.Unlocked`, each { box, note }).
+ */
+export async function pressOne(root, name) {
+    const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
+    const text = (node) =>
+        typeof node === "string" ? node : (node?.data ?? [...(node?.childNodes ?? [])].map(text).join(""));
+    const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
+    const nameOf = (tile) =>
+        text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), "");
+    let tile;
+    await until(() => (tile = find(root, "press-tile").find((node) => nameOf(node) === name)), `a picture ${name}`);
+    // The first one on the right is what changes everything at once.
+    const open = () =>
+        find(root, "press-side__one")
+            .slice(1)
+            .find((node) => !node.attributes.hidden);
+    if (!String(tile.attributes.class).includes("is-open"))
+        tile.listeners.click({ detail: 1, preventDefault() {}, currentTarget: tile });
+    await until(() => open() && String(tile.attributes.class).includes("is-open"), `${name} on the right`);
+    const one = open();
+    const rows = [];
+    for (const row of nodes(one).filter((node) => /press-(values|field)( |$)/.test(String(node.attributes.class)))) {
+        rows.push(row);
+        rows[text(find(row, "press-field__word")[0] ?? find(row, "press-values__label")[0])] ??= row;
+    }
+    const switches = {};
+    for (const row of find(one, "press-switch"))
+        switches[text(find(row, "press-switch__word")[0])] = {
+            box: nodes(row).find((node) => node.attributes.role === "switch"),
+            note: () => text(find(row, "press-switch__note")[0]),
+        };
+    return { tile, one, rows, switches };
+}
+
 /** Call a route the way TinyRouter would, and return the response. */
 export async function request(router, method, url, body = {}) {
     const response = {
@@ -694,4 +730,36 @@ export const pressDim = async (root, count) => {
         rows.push(added());
     }
     return rows;
+};
+
+/**
+ * The same for the thing with this name: what it shows on the right, there already or once it is pressed. `at` picks one
+ * of several with the same name.
+ */
+export const pressNamed = async (root, name, at = 0) => {
+    const all = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(all)] : []);
+    const byClass = (from, one) => all(from).filter((node) => String(node.attributes.class).split(" ").includes(one));
+    const text = (node) =>
+        typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
+    const named = () =>
+        byClass(root, "press-tile").filter((tile) => text(byClass(tile, "press-tile__name")[0]).trim() === name)[at];
+    await until(named, `${name} on the page`);
+    const shown = () => {
+        const one = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);
+        const says = one && byClass(one, "press-head__name")[0];
+        return says && text(says).trim() === name ? one : null;
+    };
+    const open = String(named().attributes.class).split(" ").includes("is-open");
+    if (!open) await named().listeners.click({ currentTarget: named(), preventDefault() {}, detail: 1 });
+    await until(shown, `${name} on the right`);
+    return shown();
+};
+
+/** The row of its number there (`word` for one of several, "Qty"): what holds the field and hears Enter. */
+export const pressField = async (root, name, word = "", at = 0) => {
+    const all = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(all)] : []);
+    const rows = all(await pressNamed(root, name, at)).filter((node) =>
+        String(node.attributes.class).split(" ").includes("press-values")
+    );
+    return rows.find((row) => !word || row.attributes["data-change-label"] === `${name} · ${word}`);
 };
