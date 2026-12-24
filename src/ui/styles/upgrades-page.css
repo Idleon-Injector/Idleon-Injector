@@ -268,10 +268,10 @@
 .viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-under {
     grid-row: 4;
     grid-column: 2 / -1;
+    align-self: start;
     justify-self: end;
     height: 32px;
-    /* Set all's 8px, less the grid's own 2px between lines. */
-    margin: 6px 0 0;
+    margin: 8px 0 0;
     padding: 0 14px;
 }
 .upgrades-page .press-pair .account-btn.is-under:not([hidden]) ~ .press-values__line {
