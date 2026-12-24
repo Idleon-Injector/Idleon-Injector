@@ -802,7 +802,7 @@ export const UpgradesPage = ({
             label: () => lowerOf()?.label ?? "",
             status: bulk.status,
             variant: "danger",
-            // Under Set all, whose line keeps its end free for Undo all; else beside what gives.
+            // Beside Set all, under Max all; with no number for all, beside what gives.
             className: () => (typed() ? "is-under" : "is-lowering"),
             disabled: () => unread() || !lowering().length,
             buttonProps: { hidden: () => !lowerOf() },

@@ -263,13 +263,18 @@
     grid-column: 2;
     margin-left: 8px;
 }
-/* Reset all, where a number for all stands: under Set all, whose line keeps its end free for Undo all. */
+/* Reset all, where a number for all stands: on Set all's line, its end under Max all's. What a press said and Undo all
+   take the line under them. */
 .viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-under {
-    grid-row: 5;
+    grid-row: 4;
     grid-column: 2 / -1;
+    justify-self: end;
     height: 32px;
     margin: 8px 0 0;
     padding: 0 14px;
+}
+.upgrades-page .press-pair .account-btn.is-under:not([hidden]) ~ .press-values__line {
+    grid-row: 5;
 }
 .upgrades-page .press-values--all .account-setall-row input::placeholder {
     font-size: 0.875rem;
