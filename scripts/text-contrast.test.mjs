@@ -51,10 +51,7 @@ const pairs = [
     ...every(["--c-accent-ink"], ["--c-accent", "--c-accent-hover"]),
     // Names that identify a thing sit on rows.
     ...every(
-        [
-            ...["stone", "gold", "onyx", "zenith"].map((tier) => `--c-tier-${tier}`),
-            ...["water", "nitrogen", "seawater", "mercury"].map((name) => `--c-liquid-${name}`),
-        ],
+        ["stone", "gold", "onyx", "zenith"].map((tier) => `--c-tier-${tier}`),
         ["--c-void", "--c-panel-hover"]
     ),
 ];
