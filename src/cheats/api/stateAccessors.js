@@ -138,7 +138,14 @@ const COMPUTED_SOURCES = {
     stuff2: { eventId: 579, method: "_customBlock_Stuff2" },
     minehead: { eventId: 579, method: "_customBlock_Minehead" },
     sailing: { eventId: 579, method: "_customBlock_Sailing" },
+    divinity: { eventId: 579, method: "_customBlock_Divinity" },
+    gaming: { eventId: 579, method: "_customBlock_GamingStatType" },
+    holes: { eventId: 579, method: "_customBlock_Holes" },
     farming: { eventId: 579, method: "_customBlock_FarmingStuffs" },
+    // The masterclasses' upgrades, what each gives now: ("windwalker", "CompassBonus", [n, 0]), and so on.
+    windwalker: { eventId: 579, method: "_customBlock_Windwalker" },
+    arcane: { eventId: 579, method: "_customBlock_ArcaneType" },
+    royalGuard: { eventId: 579, method: "_customBlock_RoyalG" },
     // A talent's number as the game uses it: readComputed("talent", "1", [281]) is GetTalentNumber(1, 281).
     talent: { eventId: 124, method: "_customBlock_GetTalentNumber" },
 };
