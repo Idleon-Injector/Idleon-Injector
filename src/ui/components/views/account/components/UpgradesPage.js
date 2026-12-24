@@ -573,7 +573,7 @@ export const UpgradesPage = ({
     const ownPage = ({ id, label, part }) => {
         const failed = unreadParts.get(id);
         van.derive(() => (part.content.hidden = failed.val !== null));
-        const line = part.rest && div({ hidden: () => failed.val !== null }, PressAllLine(press, "Change all"));
+        const line = part.rest && div({ hidden: () => failed.val !== null }, PressAllLine(press));
         return div(line, part.content, () =>
             failed.val === null
                 ? span({ hidden: true })

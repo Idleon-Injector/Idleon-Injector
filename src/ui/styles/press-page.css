@@ -47,7 +47,25 @@
     width: 0;
 }
 .press-side__stage {
+    position: relative;
     min-width: 0;
+}
+/* More than the room over the cheats: it scrolls, and they stay. */
+.press-page .press-side__stage.is-long {
+    margin-right: -14px;
+    padding-right: 14px;
+    overflow: hidden auto;
+}
+/* Built only to see how tall it is. */
+.press-side__trial {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    visibility: hidden;
+}
+.press-side.is-measuring .press-side__cheats {
+    visibility: hidden;
 }
 
 /* ---- The grid ---- */
@@ -116,8 +134,10 @@
 .press-tile__name {
     display: -webkit-box;
     flex: 1 0 auto;
-    max-width: calc(100% + 6px);
-    margin: 9px -3px 0;
+    max-width: 100%;
+    margin: 9px 0 0;
+    /* A gap to the next one's, so two names never read as one line. */
+    padding: 0 3px;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -139,8 +159,11 @@
     white-space: nowrap;
 }
 [data-narrow-tiles] .press-tile__name {
+    /* A long word takes the gap rather than break. */
+    max-width: calc(100% + 6px);
+    margin: 8px -3px 0;
+    padding: 0;
     -webkit-line-clamp: 3;
-    margin-top: 8px;
     font-size: 0.8125rem;
     line-height: 1.0625rem;
     letter-spacing: 0;
@@ -187,6 +210,7 @@
     align-self: end;
     max-width: none;
     margin: 0;
+    padding: 0;
 }
 .press-tile--small .press-tile__note {
     align-self: start;
@@ -233,11 +257,6 @@
 .press-few.press-grid {
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     gap: 16px 4px;
-}
-.press-few .press-tile__name {
-    max-width: calc(100% - 8px);
-    margin-right: 0;
-    margin-left: 0;
 }
 .viewport .press-few[data-roomy="true"] .press-tile {
     padding: 14px 6px 10px;

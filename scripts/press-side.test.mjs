@@ -9,7 +9,9 @@ import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 const { router } = await createFakeApi(fakeGameData());
 await loadUi(router);
 const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
-const { PressAll, PressSide, usePress } = await importRepo("src/ui/components/views/account/components/PressPage.js");
+const { PressAll, PressSide, PressTile, usePress } = await importRepo(
+    "src/ui/components/views/account/components/PressPage.js"
+);
 const { div } = van.tags;
 
 test("a sheet's buttons don't hear the press that opened it", async () => {
@@ -48,4 +50,43 @@ test("a sheet's buttons don't hear the press that opened it", async () => {
     assert.equal(key({ key: "Enter", repeat: false }), false, "pressed anew");
     press.sheet.val = false;
     await until(() => !click(), "beside the page nothing comes up");
+});
+
+test("the cheats have the room of the page's tallest thing before anything is pressed", async () => {
+    globalThis.requestAnimationFrame = (run) => setTimeout(run);
+    const press = usePress();
+    // The one with the most words is the tallest.
+    const words = { a: "Ash", b: "Birch with a long story", c: "Cedar" };
+    const list = div();
+    const side = PressSide({
+        press,
+        list,
+        name: "Thing",
+        rest: div(),
+        detail: (id) => {
+            const node = div();
+            Object.defineProperty(node, "tall", { value: id === "b" ? 300 : 100 });
+            return node;
+        },
+    });
+    const tiles = Object.entries(words).map(([id, name]) => PressTile({ press, id, name, art: () => "" }));
+    // The last test here, so these stay. What a browser lays out, on every node: a thing is as tall as it says, and the side stands on no page.
+    const every = Object.getPrototypeOf(side);
+    Object.defineProperties(every, {
+        clientHeight: { configurable: true, get: () => 1000 },
+        getClientRects: { configurable: true, value: () => [1] },
+        closest: { configurable: true, value: () => null },
+    });
+    Object.defineProperty(every, "offsetHeight", {
+        configurable: true,
+        get() {
+            return this.childNodes[0]?.tall ?? 0;
+        },
+    });
+    van.add(list, div(...tiles));
+    van.add(globalThis.document.body, list, side);
+    press.made.val++;
+    const stage = side.childNodes[1]; // after the cross
+    await until(() => stage.style.minHeight === "300px", "the room to be kept", 3000);
+    assert.equal(stage.childNodes.length, 1, "what was built to measure is gone");
 });

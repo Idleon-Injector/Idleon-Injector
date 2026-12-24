@@ -612,6 +612,10 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
 - **What can be done to a pressed thing once more than a number** (finish a trap, fill the dream bar) is a line like a
   switch's (`PressRun`): its word, what it stands at under it, the button at the line's end. Why it failed stands over
   that line. _test (press-levels)_
+- **The page's cheats keep one place,** whatever is pressed: the right side measures the page's things ahead and keeps the
+  room of the tallest, up to a little over half the window; a taller one scrolls in that room. _test (press-side)_
+- **A level under a name is "Lv 15", or "15 / 100" where it has a max,** in one tone; an amount is only its number.
+- **In a small window the button for everything says "Change all"** on every page; how many is in the sheet's title.
 - **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
   another page has its one button.
 - **A thing without a picture of its own shows the game's nearest one,** and never the same one everywhere: a bribe is the

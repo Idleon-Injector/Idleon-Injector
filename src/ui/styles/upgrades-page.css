@@ -6,13 +6,17 @@
 .upgrades-page .press-grid {
     --art-scale: 1;
     /* Eight to a line (press-page.css), or as many as leave the longest word of the names whole (UpgradesPage). */
-    grid-template-columns: repeat(auto-fill, minmax(max(76px, var(--word, 0px), calc((100% - 7 * 2px) / 8)), 1fr));
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(76px, var(--word, 0px) + 10px, calc((100% - 7 * 2px) / 8)), 1fr)
+    );
 }
-/* Beside each other two long names never read as one. */
-.upgrades-page .press-tile:not(.press-tile--small) .press-tile__name {
-    max-width: calc(100% + 2px);
-    margin-right: -1px;
-    margin-left: -1px;
+/* Its tiles have the room of their longest word, so the names keep their gap in a narrow window too. */
+.upgrades-page [data-narrow-tiles] .press-tile:not(.press-tile--small) .press-tile__name {
+    max-width: 100%;
+    margin-right: 0;
+    margin-left: 0;
+    padding: 0 3px;
 }
 /* A long name takes as many lines as it needs, never a cut; set as tight as in wide tiles, the longest word is whole. */
 .upgrades-page .press-tile__name.press-tile__name {
