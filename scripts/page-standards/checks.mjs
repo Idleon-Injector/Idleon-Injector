@@ -34,10 +34,7 @@ export const ON_STANDARDS = [
 export const KNOWN_BREAKS = {};
 
 /** Pages of unrelated single numbers, which aren't a list (DESIGN.md's Set all), so they need no Set all. */
-export const NOT_LISTS = new Set([
-    // Emperor tries, Showdowns won and Entries: three different things, no one number fits them all.
-    "world-6/emperor/emperor.js",
-]);
+export const NOT_LISTS = new Set();
 
 const root = new URL("../../", import.meta.url);
 
