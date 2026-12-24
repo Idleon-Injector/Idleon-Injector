@@ -537,7 +537,7 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   three to a line on a phone). A task's picture is the badge of its stage. A thing the game has only a sentence for gets
   a short name of ours, found by its picture ("Boss Keys"), and says the sentence on the right. Every tab of a page has
   the right side, its field and its one button on the same line, so tabs, worlds and Cheats stay where they are.
-- **A page of upgrades says only what there is** (`UpgradesPage`): its groups, and each thing's name,
+- **A page of upgrades says only what there is** (`UpgradesPage`, World 7's pages): its groups, and each thing's name,
   picture, words, fields and switches. The page around them is the same everywhere, so they read as one family. What it
   has besides the list (a currency, tries left) are small tiles over it, which no tool for all touches. Where several
   groups can be changed at once, the right side first has a pick of which, each with one of its pictures. A thing the
@@ -831,30 +831,29 @@ stays as it was (Lumi: keep the structure until she decides on on-page tabs): Sp
 Reef keep their parts as sidebar entries; Jelly Operator and Menagerie keep theirs as tabs, now `TabbedList` tabs found
 by search, and Sushi Station is one page like the game's (below). Menagerie's first tab is "Overview" (Lumi's pick).
 
-- **A board picks, a row edits** (the cog board's way, #251), built once for every board (`createBoardEditor`): the
-  Research grid shows the game's board, each square with its value; picking one opens its
-  row under the board in the same panel (the bonus first, the value up to its max). The same one again or Escape closes
-  it, and Escape gives focus back to the square; a press from the keyboard takes focus into the row. On a phone the
-  grid's squares come down to the panel's width, so the whole board shows. On a phone the row comes into view, as it opens below the screen there.
+- **Its lists are pages of pictures** (2026-12-24, `UpgradesPage`; Sushi Station stays "like the game", Lumi's pick):
+  the Zenith Market, Clam Work, Coral Reef, Glimbo, Legend Talents, Minehead, Jelly Operator, Menagerie, Advice Fish,
+  Gallery, Research, Spelunking and The Button. Research's grid keeps the game's board: a square has no picture, so it
+  shows its level, filled as far as it goes. _test (world-7-saves, world-7a-pages, game-picture-rows)_
+- **A board picks, a row edits** (the cog board's way, #251): picking a square opens its row under the board in the same
+  panel (`createBoardEditor`). The same one again or Escape closes it, and Escape gives focus back to the square; a press
+  from the keyboard takes focus into the row. On a phone the row comes into view, as it opens below the screen there.
 - **The Fenceyard is the game's yard** (Lumi, 2026-12-22): 9 slots by 3, the mobs standing on
   the page's black with their name under them, the gene and power when pointed at, no tiles; an empty slot is a faint +. A slot opens its mob, gene and
   power under the yard, side by side. Every change writes the slot's four values as one, and a move writes both its
   places in one go or neither. _test (fenceyard-page)_
-- **Has or hasn't is a switch list** (the Hat Rack's way): Gallery's trophies ("In gallery") and Caves' destroyed
-  objects ("Discovered", grouped by cave), with Add all in the tray, instead of a dropdown and Remove buttons. The word
-  beside a switch stays (Lumi).
-- **A doubler is a row toggle** ("2×", lavender while on), after Max (`doublerRow`); a line that can't be doubled keeps
-  its room, and the stats above the upgrades keep Max's and the doubler's room, so the values stand in one column. "2 of
-  3 doubled" sits on the upgrades' heading. On a phone the field, Max and the doubler share one line.
+- **Has or hasn't is a clear or a dim picture**: Gallery's trophies ("In gallery"), Menagerie's unlocks and Caves'
+  destroyed objects ("Discovered", grouped by cave), its switch on the right, and Add all or Unlock all with none pressed.
+- **A doubler is a switch under the level** ("Doubled", with "1 of 3 used"), and a doubled one says ×2 after its level.
+  "2 of 3 doubled" sits on the upgrades' heading. The Sushi Station's rows keep theirs after Max ("2×", `doublerRow`).
 - **A placeholder max is no max:** where the game writes 9,999 or 99,999 for "none" (Minehead, the Sushi and Spelunking
   shops, the Jelly Operator), the level shows alone, without a slash or Max (`realMax`), and the list has Set all.
 - **A sushi's state is a step picker** (Not made | Made | Perfect) on its card, with All to in the tray.
 - **A tool's number stands beside its button**: how many sushi the Knowledge XP is for, beside Add Knowledge XP; the
   line under them says that it went in, or why it couldn't.
-- **A panel ends where its content ends** (`ListPanel`'s `short`): a page of two rows (The Button)
-  keeps no empty room below.
-- **An empty list says so and shows no tools** (`ListPanel`'s `empty`: "No lore chapters found"), never "All 0".
-- **Progress toward a goal is "3 of 20", muted under the name** (Menagerie's missions); the slash stays for a cap.
+- **An empty list says so and shows no tools** (`ListPanel`'s `empty`: "No chapters found"), never "All 0".
+- **Progress toward a goal is a line on the right** ("Now at 99" under a Menagerie mission's words, which have its
+  goal); the slash stays for a cap.
 - **In a folded table line a switch comes before its word,** so the switches line up whether the word shows or not.
 - **A read-only number the game works out** (Menagerie's Lumi per hour) sits beside the title.
 - **World 7's fourteen systems have drawings** (Lumi: keep them all): a pickaxe, an eye, a jellyfish, a cell, a trophy, a

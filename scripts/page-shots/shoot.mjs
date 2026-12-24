@@ -59,7 +59,6 @@ const FOLDING = [
     "w6.farming",
     "w6.sneaking",
     "w7.sushistation",
-    "w7.spelunking.caves",
     "classes.royalarmory",
 ];
 /** The pages with a row of pictures or a right side: also measured in the bigger window the Steam game starts with. */
@@ -79,6 +78,10 @@ const PICTURED = [
     "w3.prayers",
     "w3.traps",
     "w5.hole.caverns",
+    "w7.legendtalents",
+    "w7.menagerie",
+    "w7.research.grid",
+    "w7.spelunking.caves",
 ];
 /**
  * Desktop, the Steam game's window as it first opens (what most players see) and its bigger one, a small window, and the

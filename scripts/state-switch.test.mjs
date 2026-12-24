@@ -2,7 +2,7 @@
 // holds, a failed save says why once, on the switch, and a save that waits keeps the click that asked for it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pathsRead, pressDim, pressedRow, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pressDim, pressedRow, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -286,19 +286,31 @@ test("slab: an item switch flipped while another item saves still saves", async 
     }
 });
 
-for (const [name, file, path] of [["menagerie", "src/ui/pages/world-7/menagerie/menagerie.js", 2]]) {
-    test(`${name}: a switch flipped while another saves still saves`, async () => {
-        const menagerie = game.gga.Menagerie;
-        const before = structuredClone(menagerie);
+test("menagerie: a switch flipped while another saves still saves", async () => {
+    const menagerie = game.gga.Menagerie;
+    const before = structuredClone(menagerie);
+    try {
+        menagerie[2].fill(0);
+        const root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", pageRead);
+        const tiles = byClass(root, "press-tile").filter((tile) => /Locked$/.test(text(tile)));
+        const boxes = [];
+        for (const tile of tiles.slice(0, 2))
+            boxes.push((await pressOne(root, text(byClass(tile, "press-tile__name")[0]))).switches.Unlocked.box);
+        const writes = holdEachWrite();
         try {
-            // An unlock that is off says nothing; one that is on says Unlocked.
-            await twoFlipsLand(file, "", "Unlocked", () => toggledOn(menagerie[path], before[path]) >= 2);
+            const saves = boxes.map((box) => box.listeners.change({ target: { checked: true } }));
+            await until(() => writes.held() === 1, "the first save to reach the game");
+            writes.all();
+            await Promise.all(saves);
         } finally {
-            menagerie.splice(0, menagerie.length, ...before);
+            writes.all();
         }
-    });
-}
-const toggledOn = (now, was) => [...now].filter((value, i) => Number(value) >= 1 && !(Number(was[i]) >= 1)).length;
+        assert.deepEqual([...menagerie[2]].slice(0, 3), [1, 1, 0], "the game holds both");
+        await until(() => boxes.every((box) => box.attributes.checked), "both switches to show it");
+    } finally {
+        menagerie.splice(0, menagerie.length, ...before);
+    }
+});
 
 test("history: a save while two actions wait isn't named after the newest click", async () => {
     const changeLog = await importRepo("src/ui/services/changeLog.js");
@@ -1440,22 +1452,20 @@ test("weekly bosses: a skin switch reads out saving and saved", async () => {
 const OBSERVATIONS = "src/ui/pages/world-7/research/observations.js";
 const research = () => game.gga.Research;
 const openTile = async () => {
-    const root = await openPage(
-        OBSERVATIONS,
-        (root) => pageRead(root) && byClass(root, "account-row").some((row) => switchOf(row))
-    );
-    const tile = byClass(root, "account-row").find((row) => switchOf(row));
-    const fields = elements(tile).filter((node) => node.nodeName === "input" && node !== switchOf(tile));
-    return { tile, unlock: switchOf(tile), insightLevel: fields[0] };
+    const root = await openPage(OBSERVATIONS, (root) => pageRead(root) && byClass(root, "press-tile").length > 1);
+    const name = text(byClass(byClass(root, "press-tile")[0], "press-tile__name")[0]);
+    const { rows, switches } = await pressOne(root, name);
+    const [insightLevel] = elements(rows[0]).filter((node) => node.nodeName === "input");
+    return { row: rows[0], unlock: switches.Unlocked.box, insightLevel };
 };
 
 test("observations: flipping Unlocked saves it at once, and only it", async () => {
     const writes = holdEachWrite();
     const before = structuredClone(research());
     try {
-        const { tile } = await openTile();
+        const { unlock } = await openTile();
         const was = Number(research()[2][0]) === 1;
-        const save = flip(tile, !was);
+        const save = unlock.listeners.change({ target: { checked: !was } });
         await until(() => writes.held() === 1, "the switch's save to reach the game");
         writes.all();
         await save;
@@ -1471,13 +1481,13 @@ test("observations: Escape in a field puts it back, and leaving it then saves no
     const writes = holdEachWrite();
     const before = structuredClone(research());
     try {
-        const { tile, unlock, insightLevel } = await openTile();
-        const stored = String(insightLevel.attributes.value ?? insightLevel.value);
+        const { row, unlock, insightLevel } = await openTile();
+        const stored = String(insightLevel.value);
         insightLevel.value = String(Number(stored) + 1);
         insightLevel.listeners.input({ target: insightLevel });
-        tile.listeners.keydown({ key: "Escape", target: insightLevel, preventDefault() {} });
-        await until(() => String(insightLevel.attributes.value) === stored, "Escape to put the field back");
-        tile.listeners.focusout({ currentTarget: tile, target: insightLevel, relatedTarget: unlock });
+        row.listeners.keydown({ key: "Escape", target: insightLevel, preventDefault() {}, stopPropagation() {} });
+        await until(() => String(insightLevel.value) === stored, "Escape to put the field back");
+        row.listeners.focusout({ currentTarget: row, target: insightLevel, relatedTarget: unlock });
         // A save started by leaving the field would read the game, then write: let a few game round trips pass.
         const { gga } = await importRepo("src/ui/services/api.js");
         for (let i = 0; i < 3; i++) await gga("Research");

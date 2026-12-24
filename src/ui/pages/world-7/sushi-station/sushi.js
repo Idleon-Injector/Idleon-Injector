@@ -48,7 +48,6 @@ import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberR
 import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import { doublerRow, useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { createBoardEditor } from "../../../components/views/account/components/BoardEditor.js";
 import { GamePicture, tabPictures } from "../../../components/views/account/components/GamePicture.js";
@@ -680,7 +679,12 @@ function SushiStation() {
             integerMode: "round",
             renderInfo: () => [
                 upgradePictures.of(`Upg${entry.index}`),
-                RowTitles({ bonus: entry.bonus, name: entry.name }),
+                // The name first and big, as on the pages of pictures; what it gives stands smaller under it.
+                div(
+                    { class: "account-row__name-group" },
+                    span({ class: "account-row__name" }, entry.name),
+                    entry.bonus ? span({ class: "account-row__sub-label" }, entry.bonus) : null
+                ),
             ],
             ...doublerRow(entry, doublers, upgradePictures.rowClass),
         }));

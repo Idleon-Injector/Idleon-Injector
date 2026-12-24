@@ -3,7 +3,7 @@
 // back to that character even when another is in play, and a refused undo keeps the log entry and says why.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -30,10 +30,6 @@ const elements = (node, out = []) => {
 };
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
-// The picked square of a board (BoardEditor): its row, the ones picked before kept hidden.
-const openSquareOf = (root) =>
-    byClass(root, "board-editor__square").find((square) => !square.attributes.hidden) ??
-    byClass(root, "board-editor")[0];
 
 async function openPage(file, ready) {
     const root = (await importRepo(file)).default.component();
@@ -668,19 +664,19 @@ test("Undo stays with the tile or slot it saved: it goes when the fields move on
     assert.equal(save.undo.offer.rawVal, null);
 });
 
-test("the research grid's Undo goes when another tile is picked", async () => {
-    const tiles = (root) => byClass(root, "research-grid-tile").filter((tile) => tile.attributes.disabled === false);
-    const root = await openPage("src/ui/pages/world-7/research/grid.js", (node) => tiles(node).length > 1);
-    // A square picked opens its own row under the board.
-    const card = () => byClass(openSquareOf(root), "account-row")[0];
-    const [first, second] = tiles(root);
-    first.listeners.click({});
-    await until(card, "the tile's row");
-    const [field] = elements(card()).filter((node) => node.nodeName === "input");
-    await saveRow(card(), String(field.attributes.value) === "0" ? 1 : 0);
-    assert.ok(undoOffered(card()), "Undo beside the save");
-    second.listeners.click({});
-    await until(() => card() && !undoOffered(card()), "the other tile's row without that Undo");
+test("the research grid's Undo stays with its square when another is picked", async () => {
+    const root = await openPage(
+        "src/ui/pages/world-7/research/grid.js",
+        (node) => byClass(node, "press-tile").length > 1
+    );
+    const names = byClass(root, "press-tile").map((tile) => text(byClass(tile, "press-tile__name")[0]));
+    const [row] = (await pressOne(root, names[0])).rows;
+    const field = elements(row).find((node) => node.nodeName === "input");
+    await saveRow(row, String(field.attributes.value) === "0" ? 1 : 0);
+    assert.ok(undoOffered(row), "Undo beside the save");
+    const [other] = (await pressOne(root, names[1])).rows;
+    assert.notEqual(other, row);
+    assert.ok(!undoOffered(other), "the other square's row without that Undo");
 });
 
 // A 3D Printer slot: its title opens the items in place, and an item there is picked by its name (it saves at once).
@@ -1051,27 +1047,22 @@ test("Max on a row whose save reads the game before writing offers Undo", async 
     assert.equal(ola[254], old, "Undo puts the old value back");
 });
 
-// #290: Observations makes its tiles inside a list that redraws when what it reads changes; a save must not redraw
-// it (a new tile has no Undo).
-test("an observation tile keeps its Undo: the save doesn't rebuild the tiles", async () => {
-    // An observation's line: its fields, then its Unlocked switch.
-    const tiles = (root) =>
-        byClass(root, "account-row").filter((row) =>
-            elements(row).some((node) => node.nodeName === "input" && node.attributes.role === "switch")
-        );
-    const root = await openPage("src/ui/pages/world-7/research/observations.js", (node) => tiles(node).length > 0);
-    const tile = tiles(root)[0];
-    const [field] = elements(tile).filter((node) => node.nodeName === "input" && node.attributes.type !== "checkbox");
-    const before = String(field.attributes.value);
-    field.value = before === "3" ? "4" : "3";
-    field.listeners.input({ target: field });
-    tile.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
-    await until(() => /save-state--(success|error)/.test(saveState(tile)), "the save to finish");
+// #290: a save must not make an observation's part on the right again (a new one has no Undo).
+test("an observation keeps its Undo: the save doesn't rebuild what is on the right", async () => {
+    const root = await openPage(
+        "src/ui/pages/world-7/research/observations.js",
+        (node) => byClass(node, "press-tile").length > 1
+    );
+    const name = text(byClass(byClass(root, "press-tile")[0], "press-tile__name")[0]);
+    const [row] = (await pressOne(root, name)).rows;
+    const field = elements(row).find((node) => node.nodeName === "input");
+    const before = String(field.value);
+    await saveRow(row, before === "3" ? 4 : 3);
     await new Promise((resolve) => setTimeout(resolve, 20)); // VanJS redraws on its next tick
-    assert.equal(tiles(root)[0], tile, "the same tile");
-    assert.ok(undoOffered(tile), "Undo beside the save");
-    await clickUndo(tile);
-    await until(() => String(field.attributes.value) === before, "Undo to put the old value back");
+    assert.equal((await pressOne(root, name)).rows[0], row, "the same row");
+    assert.ok(undoOffered(row), "Undo beside the save");
+    await clickUndo(row);
+    await until(() => String(field.value) === before, "Undo to put the old value back");
 });
 
 test("Undo all isn't offered beside a switch, − / +, a step picker or a dropdown pick", async () => {
