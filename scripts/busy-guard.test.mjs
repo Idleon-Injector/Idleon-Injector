@@ -27,7 +27,6 @@ const inputs = (row) => elements(row).filter((node) => node.nodeName === "input"
 // A value shows in its field (VanJS writes a bound value to the attribute here).
 const fieldValue = (row) => String(inputs(row)[0]?.attributes.value ?? "");
 const rowName = (row) => text(byClass(row, "account-row__name")[0]);
-const findRow = (root, label) => byClass(root, "account-row").find((row) => rowName(row) === label);
 const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
