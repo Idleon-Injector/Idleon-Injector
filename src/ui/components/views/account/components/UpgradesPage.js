@@ -492,7 +492,29 @@ export const UpgradesPage = ({
         );
     };
 
-    const bodies = new Map((tabs ?? [{ id: "" }]).map((tab) => [tab.id, tab.part?.content ?? div()]));
+    // A page of its own that can't be read says so in its tab; the other tabs work on.
+    const unreadParts = new Map([...parts.keys()].map((id) => [id, van.state(null)]));
+    const ownPage = ({ id, label, part }) => {
+        const failed = unreadParts.get(id);
+        van.derive(() => (part.content.hidden = failed.val !== null));
+        return div(part.content, () =>
+            failed.val === null
+                ? span({ hidden: true })
+                : EmptyState({ failed: true, title: `Couldn't read ${label}`, subtitle: failed.val })
+        );
+    };
+    const readPart = async (id) => {
+        const failed = unreadParts.get(id);
+        try {
+            await parts.get(id).load();
+            failed.val = null;
+        } catch (caught) {
+            console.error(`[account-load] ${title}, ${id} load failed:`, caught);
+            failed.val = String(caught?.message ?? caught);
+        }
+    };
+
+    const bodies = new Map((tabs ?? [{ id: "" }]).map((tab) => [tab.id, tab.part ? ownPage(tab) : div()]));
     const isEmpty = () => !loading.val && !error.val && !things().length;
     const list = tabs
         ? TabbedList({
@@ -934,7 +956,8 @@ export const UpgradesPage = ({
     const load = () => {
         // What a question asked about (a max, a level to lower) may be another after the read.
         rest.drop();
-        return run(() => loadParts(new Map([...parts, ["", { load: readAll }]])));
+        const own = [...parts.keys()].map((id) => [id, { load: () => readPart(id) }]);
+        return run(() => loadParts(new Map([...own, ["", { load: readAll }]])));
     };
     const readAll = async () => {
         const found = (await read({ held })).filter((group) => group.things.length);
