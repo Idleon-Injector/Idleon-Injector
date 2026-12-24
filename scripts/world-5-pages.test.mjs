@@ -76,8 +76,6 @@ async function openPage(file) {
     await until(() => pageRead(root), `${file} to load`);
     return root;
 }
-const rowNamed = (root, name) =>
-    byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]) === name);
 const click = (node) =>
     (node.listeners.click ?? node.onclick)({ preventDefault() {}, currentTarget: node, target: node, detail: 1 });
 const buttonNamed = (root, label) =>
@@ -108,6 +106,20 @@ const noteOf = (root, name) => text(byClass(tileNamed(root, name), "press-tile__
 /** Types one of a thing's numbers on the right (`word` for one of several) and presses Enter. */
 const typeOf = async (root, name, word, value) => {
     const row = await pressField(root, name, word);
+    typeAndEnter(row, byTag(row, "input")[0], value);
+    return row;
+};
+/** The same for a thing of the tab `pane`, where another tab has one of its name; its first number. */
+const oneIn = async (root, pane, name) => {
+    click(tileNamed(pane, name));
+    const own = () =>
+        byClass(root, "press-side__one").find((one) => text(byClass(one, "press-head__name")[0]).trim() === name);
+    await until(own, name);
+    return own();
+};
+const typeIn = async (root, pane, name, value) => {
+    const one = await oneIn(root, pane, name);
+    const row = byClass(one, "press-field")[0] ?? byClass(one, "press-values")[0];
     typeAndEnter(row, byTag(row, "input")[0], value);
     return row;
 };
@@ -396,11 +408,10 @@ const openPane = async (file, label) => {
 const rowsIn = (pane) => byClass(pane, "account-row").length + byClass(pane, "press-tile").length > 0;
 
 test("Villagers: saving a villager's level keeps the EXP it earned in game since", async () => {
-    const { pane } = await openPane(VILLAGERS, "Villagers");
-    const row = rowNamed(pane, "Explorer");
+    const { root } = await openPane(VILLAGERS, "Villagers");
     gga.Holes[2][0] += 500;
     const exp = gga.Holes[2][0];
-    typeAndEnter(row, byTag(row, "input")[0], 15);
+    const row = await typeOf(root, "Explorer", "Level", 15);
     await settled(row);
     assert.equal(gga.Holes[1][0], 15);
     assert.equal(gga.Holes[2][0], exp);
@@ -410,10 +421,11 @@ test("Villagers › Engineer: a switch unlocks one schematic; Lock all asks firs
     const before = [...gga.Holes[13]];
     t.after(() => (gga.Holes[13] = before));
     const { root, pane } = await openPane(VILLAGERS, "Engineer");
-    flip(rowNamed(pane, "Better Buckets"), true);
+    flip(await oneIn(root, pane, "Better Buckets"), true);
     await until(() => gga.Holes[13][1] === 1, "Better Buckets to unlock");
-    click(buttonNamed(root, "Lock all"));
-    await until(() => /^Lock \d+ schematics\?$/.test(trayLine(root)), "the question");
+    click(tileNamed(pane, "Better Buckets")); // pressed again it goes, and what changes all stands there
+    click(buttonNamed(restOf(root), "Lock all"));
+    await until(() => /^Lock \d+ schematics\?$/.test(restLine(root)), "the question");
     yes(root);
     await until(() => gga.Holes[13].every((built) => built === 0), "every schematic locked");
 });
@@ -425,8 +437,9 @@ test("Villagers › Engineer: Unlock all waits for a switch's save, never writin
     const { root, pane } = await openPane(VILLAGERS, "Engineer");
     const held = holdWrites();
     try {
-        flip(rowNamed(pane, "Better Buckets"), true);
-        click(buttonNamed(root, "Unlock all"));
+        flip(await oneIn(root, pane, "Better Buckets"), true);
+        click(tileNamed(pane, "Better Buckets"));
+        click(buttonNamed(restOf(root), "Unlock all"));
         await new Promise((resolve) => setTimeout(resolve, 80));
         assert.equal(held.most, 1, "one write at a time");
     } finally {
@@ -469,8 +482,8 @@ test("Caverns: one Cavern pick in the game's order, and Fountain's parts are gro
     const pane = paneOf(root, "Fountain");
     assert.deepEqual(byClass(pane, "account-section__title").map(text), [
         "Coins",
-        "Lucky coins",
         "Water",
+        "The Fountain",
         "Blue Water upgrades",
         "Yellow Water upgrades",
         "Green Water upgrades",
@@ -478,10 +491,9 @@ test("Caverns: one Cavern pick in the game's order, and Fountain's parts are gro
 });
 
 test("Caverns › Fountain: a water upgrade's level saves and keeps the marbles put in it in game since", async () => {
-    const { pane } = await openPane(CAVERNS, "Fountain");
-    const row = rowNamed(pane, FOUNTAIN_UPGRADES[0][1][0].replace(/_/g, " "));
+    const { root } = await openPane(CAVERNS, "Fountain");
     gga.Holes[32][0][1] = 7;
-    typeAndEnter(row, byTag(row, "input")[0], 30);
+    const row = await typeOf(root, FOUNTAIN_UPGRADES[0][1][0].replace(/_/g, " "), "Level", 30);
     await settled(row);
     assert.equal(gga.Holes[31][0][1], 30);
     assert.equal(gga.Holes[32][0][1], 7);
@@ -525,13 +537,13 @@ for (const [file, tab, name, read, value] of [
 for (const [file, tab, name, read, value] of [
     [VILLAGERS, "Opals", "The Well", () => gga.Holes[7][0], 11],
     [VILLAGERS, "Conjuror", COSMO_UPGRADES[0][0][2].replace(/_/g, " "), () => gga.Holes[4][0], 3],
-    [VILLAGERS, "Measurer", "Measurement 1", () => gga.Holes[22][0], 9],
+    [VILLAGERS, "Measurer", "Villager EXP Gain", () => gga.Holes[22][0], 9],
     [VILLAGERS, "Librarian", "The Well", () => gga.Holes[26][0], 4],
     [CAVERNS, "The Well", "Gravel", () => gga.Holes[9][0], 5000],
     [CAVERNS, "Motherlode", "Layers completed", () => gga.Holes[11][1], 41],
     [CAVERNS, "The Den", "Highscore", () => gga.Holes[11][8], 321],
     [CAVERNS, "Bravery", "AFK hours", () => gga.Holes[14][0], 200],
-    [CAVERNS, "The Bell", "Method 1", () => gga.Holes[16][0], 31],
+    [CAVERNS, "The Bell", "Bell Clean/hr", () => gga.Holes[16][1], 31],
     [CAVERNS, "The Harp", "Crotchet Note", () => gga.Holes[9][10], 900],
     [CAVERNS, "The Harp", "C string", () => gga.Holes[19][0], 44],
     [CAVERNS, "The Lamp", "Bonuses unlocked", () => gga.Holes[11][24], 11],
@@ -540,7 +552,7 @@ for (const [file, tab, name, read, value] of [
     [CAVERNS, "Justice", "AFK hours", () => gga.Holes[14][2], 70],
     [CAVERNS, "The Jars", "Rupie Slugs", () => gga.OptionsListAccount[355], 4],
     [CAVERNS, "Evertree", "Trunks whittled", () => gga.Holes[11][5], 9],
-    [CAVERNS, "Wisdom", "Bonus 1", () => gga.Holes[15][20], 6],
+    [CAVERNS, "Wisdom", "Jar Rupie Value", () => gga.Holes[15][21], 6],
     [CAVERNS, "Gambit", "King's Gambit", () => gga.Holes[11][65], 140],
     [CAVERNS, "Temple", "Torches", () => gga.Holes[11][56], 99],
     [CAVERNS, "Fountain", "Rubber duckies", () => gga.OptionsListAccount[601], 21],
@@ -548,9 +560,8 @@ for (const [file, tab, name, read, value] of [
     [CAVERNS, "The Cove", RANDO_LISTO_2[11][0].replace(/_/g, " "), () => gga.OptionsListAccount[630], 6],
 ]) {
     test(`Hole › ${tab}: ${name} saves on Enter`, async () => {
-        const { pane } = await openPane(file, tab);
-        const row = rowNamed(pane, name);
-        typeAndEnter(row, byTag(row, "input")[0], value);
+        const { root, pane } = await openPane(file, tab);
+        const row = await typeIn(root, pane, name, value);
         await settled(row);
         assert.equal(stateOf(row), "success");
         assert.equal(read(), value);
@@ -558,19 +569,53 @@ for (const [file, tab, name, read, value] of [
 }
 
 test("Caverns › The Lamp refuses more bonuses than the game's 11", async () => {
-    const { pane } = await openPane(CAVERNS, "The Lamp");
-    const row = rowNamed(pane, "Bonuses unlocked");
+    const { root } = await openPane(CAVERNS, "The Lamp");
     const before = gga.Holes[11][24];
-    typeAndEnter(row, byTag(row, "input")[0], 12);
+    const row = await typeOf(root, "Bonuses unlocked", "", 12);
     await settled(row);
     assert.equal(stateOf(row), "error");
     assert.equal(gga.Holes[11][24], before);
 });
 
+test("Caverns: one thing alone has no change-all; two that share a picture show it once", async () => {
+    const root = await openPage(CAVERNS);
+    openTab(root, "The Den");
+    await until(() => attr(restOf(root), "hidden"), "nothing to change at once in the Den");
+    openTab(root, "Motherlode");
+    await until(() => !attr(restOf(root), "hidden"), "both of Motherlode's numbers");
+    assert.equal(restLine(root), "All 2 numbers");
+    const stack = byTag(byClass(restOf(root), "press-stack")[0], "img").filter((node) => !attr(node, "hidden"));
+    assert.equal(stack.length, 1);
+});
+
+test("Caverns › Fountain: Set all is for the picked number, of all three waters' upgrades", async (t) => {
+    const before = [31, 32].map((group) => gga.Holes[group].map((row) => [...row]));
+    t.after(() => [31, 32].forEach((group, i) => (gga.Holes[group] = before[i])));
+    const { root } = await openPane(CAVERNS, "Fountain");
+    click(byClass(restOf(root), "press-choice").find((node) => text(node).trim() === "Marbles"));
+    await until(() => restLine(root) === `All ${FOUNTAIN_UPGRADES.flat().length} upgrades`, "every water's upgrades");
+    const [field] = byTag(restOf(root), "input");
+    field.value = "9";
+    field.listeners.input({ target: field });
+    click(buttonNamed(restOf(root), "Set all"));
+    await until(() => gga.Holes[32].flat().every((marbles) => marbles === 9), "every marble");
+    assert.deepEqual(gga.Holes[31], before[0], "the levels stay");
+});
+
+test("Caverns › The Cove: the shape in focus is picked by its name, None too", async () => {
+    const { root, pane } = await openPane(CAVERNS, "The Cove");
+    const one = await oneIn(root, pane, "Blue in focus");
+    click(radio(one, "Gooey Hexagon"));
+    await until(() => gga.OptionsListAccount[666] === 4, "Gooey Hexagon in focus");
+    await until(() => noteOf(pane, "Blue in focus") === "Gooey Hexagon", "its tile to say so");
+    click(radio(one, "None"));
+    await until(() => gga.OptionsListAccount[666] === 0, "none in focus");
+});
+
 test("Rupie Slugs say what they do, and search finds them by the gem shop's words", async () => {
     const { default: caverns } = await importRepo(CAVERNS);
-    const { pane } = await openPane(CAVERNS, "The Jars");
-    assert.equal(text(byClass(rowNamed(pane, "Rupie Slugs"), "account-row__bonus")[0]), "1.5x Jar Rupie value each");
+    const { root, pane } = await openPane(CAVERNS, "The Jars");
+    assert.match(text(await oneIn(root, pane, "Rupie Slugs")), /1\.5x Jar Rupie value each/);
     for (const word of ["Rupie Slugs", "Limited", "Gem shop", "Fomo"]) assert.ok(caverns.keywords.includes(word));
     const { default: sailing } = await importRepo(SAILING);
     const boats = sailing.tabs.find((tab) => tab.id === "boats");

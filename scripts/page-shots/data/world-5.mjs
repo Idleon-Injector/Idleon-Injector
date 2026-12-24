@@ -1,5 +1,5 @@
 /** World 5: sailing, divinity, gaming, the hole, slab, greenstack. */
-import { fakeName, h, level, list } from "./helpers.mjs";
+import { h, level, list } from "./helpers.mjs";
 import { ITEMS } from "./shared.mjs";
 import {
     ARTIFACTS,
@@ -24,12 +24,12 @@ const TREASURES = 1 + ISLANDS.length * 2;
 // The game's letters for its superbits run past the alphabet; the base data stops at "z".
 const LETTERS = "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&()*+,-./:;<=>?@[]^`{|}~";
 
-// The client's code doesn't name the cove shapes (the game fills them in later): stand-ins.
-const itemNames = {
-    ...Object.fromEntries(
-        list(12, (s) => [`HoleGshape${s}`, h({ displayName: `${s < 6 ? "Blue" : "Purple"}_${fakeName(s + 3)}` })])
-    ),
-};
+// The client's code doesn't name the cove shapes: the game's own data does, once it runs.
+const COVE_SHAPES = [
+    ...["Triangle", "Square", "Pentagon", "Hexagon", "Heptagon", "Nonagon"].map((shape) => `Gooey_${shape}`),
+    ...["Prismagon", "Cubigon", "Pointagon", "Octergon", "Nullagon", "Brillagon"].map((shape) => `Quartz_${shape}`),
+];
+const itemNames = Object.fromEntries(COVE_SHAPES.map((name, s) => [`HoleGshape${s}`, h({ displayName: name })]));
 
 // A Fountain upgrade's level, as Holes[31] starts.
 const fountainLevel = (w, n) => level(n + w, 12);

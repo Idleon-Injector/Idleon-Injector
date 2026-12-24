@@ -1,9 +1,9 @@
 /**
  * W5 - Hole › Caverns
  *
- * The Hole's caverns, one tab each in the game's order. A cavern that has parts of its own (Fountain's coins, water
- * and three waters' upgrades) shows them as groups in its one list, never as tabs in a tab. One read of the game
- * fills every cavern.
+ * The Hole's caverns, picked by a row of their pictures in the game's order. A cavern that has parts of its own
+ * (Fountain's coins, water and three waters' upgrades) shows them as groups, never as tabs in a tab. One read of the
+ * game fills every cavern.
  *
  * Data sources (gga.Holes is one list per system):
  *   Holes[9]            - resources: layer resources [0..9], harp notes [10..19], rupies [20..29], fountain coins [30..]
@@ -24,21 +24,23 @@
  *                         (ItemDefinitionsGET.h.HoleGshape{s}), [666], [667] the shapes in focus, [604] bought
  *                         today, [668] Glunko kills
  *
- * Pictures (a row's `picture`): the game's "Hole" files, by the number of the thing in its own list.
+ * Pictures: the game's "Hole" files, by the number of the thing in its own list. What the game only counts or writes
+ * down (a monument's bonuses, the Bell's, layers completed) has none: its name and number stand alone, and the cavern's
+ * own picture is on the right.
  */
 
-import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
+import van from "../../../vendor/van-1.6.0.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { NumberList } from "../../../components/views/account/components/NumberList.js";
-import { GamePicture, loadPictures, tabPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { openTabFirst } from "../../../components/views/account/openTabFirst.js";
+import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
-import { TabbedList } from "../../../components/views/account/tabShared.js";
+import {
+    amountText,
+    noteLines,
+    UpgradesPage,
+    upgradeWords,
+} from "../../../components/views/account/components/UpgradesPage.js";
 import {
     bonusText,
     cleanName,
@@ -48,7 +50,9 @@ import {
     unwrapH,
 } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+const { p } = van.tags;
+
+const plural = (word) => (n) => `${word}${n === 1 ? "" : "s"}`;
 
 const RESOURCES = [
     "Gravel",
@@ -98,159 +102,209 @@ const SHAPES = 12;
 const PER_COLOUR = 6;
 const COVE_OPTIONS = [355, 601, 604, 666, 667, 668];
 
-// A counter in Holes[11].
-const counter = (data, index, name, extra = {}) => ({
-    key: `c${index}`,
+// A number the game keeps, as a thing's field: a counter in Holes[11], or one by its own path.
+const amount = (path, value, more = {}) => ({ label: "Amount", path, value: toNum(value, 0), ...more });
+const counter = (data, index, name, more = {}) => ({
+    id: `c${index}`,
     name,
-    path: `Holes[11][${index}]`,
-    value: toNum(data.holes[11]?.[index], 0),
-    ...extra,
+    fields: [amount(`Holes[11][${index}]`, data.holes[11]?.[index], more)],
 });
-const counters = (list) => (data) => list.map(([index, name]) => counter(data, index, name));
+const option = (data, index) => data.options[String(index)] ?? 0;
+
+/** What a cavern only counts: names and numbers, its own picture on the right. */
+const counts = (label, things) => ({
+    id: label,
+    label,
+    word: plural("number"),
+    words: true,
+    things,
+    // One alone is changed where it is pressed: there is no "all".
+    ...(things.length < 2 && { sets: [] }),
+});
+const counters = (list) => (data) => [
+    {
+        ...counts(
+            "counts",
+            list.map(([index, name]) => counter(data, index, name))
+        ),
+        label: "",
+    },
+];
+
+/** A bonus is named by what it gives, and keeps its number (a few give the same). */
+const bonusThing = (id, number, raw, path, value) => ({
+    id,
+    name: normalCase(bonusText(raw)).replace(/ %$/, "") || number,
+    lines: [number],
+    search: number,
+    fields: [{ path, value: toNum(value, 0) }],
+});
+const bonuses = (n) => (n === 1 ? "bonus" : "bonuses");
 
 const monument = (m, name) => (data) => [
+    counts(`Monument of ${name}`, [
+        {
+            id: "afk",
+            name: "AFK hours",
+            fields: [amount(`Holes[14][${2 * m}]`, data.holes[14]?.[2 * m], { label: "Hours", running: true })],
+        },
+        counter(data, 11 + m, "Time since the last run"),
+    ]),
     {
-        key: "afk",
-        section: `Monument of ${name}`,
-        name: "AFK hours",
-        path: `Holes[14][${2 * m}]`,
-        value: toNum(data.holes[14]?.[2 * m], 0),
-        float: true,
+        id: "bonuses",
+        label: "Bonuses",
+        word: bonuses,
+        words: true,
+        things: Array.from({ length: 10 }, (_, n) => {
+            const index = 10 * m + n;
+            return bonusThing(
+                `bonus${index}`,
+                `Bonus ${n + 1}`,
+                data.monuments[index],
+                `Holes[15][${index}]`,
+                data.holes[15]?.[index]
+            );
+        }),
     },
-    counter(data, 11 + m, "Time since the last run", { section: `Monument of ${name}` }),
-    ...Array.from({ length: 10 }, (_, n) => {
-        const index = 10 * m + n;
-        return {
-            key: `bonus-${index}`,
-            section: "Bonuses",
-            name: `Bonus ${n + 1}`,
-            bonus: bonusText(data.monuments[index]),
-            path: `Holes[15][${index}]`,
-            value: toNum(data.holes[15]?.[index], 0),
-        };
-    }),
 ];
 
 const CAVERNS = [
     {
         id: "well",
         label: "The Well",
-        rows: (data) => [
-            ...RESOURCES.map((name, n) => ({
-                key: `amount-${n}`,
-                picture: `WellFill${n + 1}`,
-                section: "Resources",
-                name,
-                path: `Holes[9][${n}]`,
-                value: toNum(data.holes[9]?.[n], 0),
-                float: true,
-            })),
-            ...RESOURCES.map((name, n) => ({
-                key: `bars-${n}`,
-                picture: `WellFill${n + 1}`,
-                section: "Bars filled",
-                name,
-                path: `Holes[8][${n}]`,
-                value: toNum(data.holes[8]?.[n], 0),
-            })),
+        groups: (data, { held }) => [
+            {
+                id: "resources",
+                word: plural("resource"),
+                sets: [
+                    { field: "amount", label: "Amount" },
+                    { field: "bars", label: "Bars filled" },
+                ],
+                things: RESOURCES.map((name, n) => {
+                    const id = `resource${n}`;
+                    return {
+                        id,
+                        name,
+                        picture: `hole:WellFill${n + 1}`,
+                        note: (now) =>
+                            noteLines(amountText(now), `${held(id, "bars")} ${plural("bar")(held(id, "bars"))}`),
+                        fields: [
+                            amount(`Holes[9][${n}]`, data.holes[9]?.[n], { key: "amount", running: true }),
+                            amount(`Holes[8][${n}]`, data.holes[8]?.[n], { key: "bars", label: "Bars filled" }),
+                        ],
+                    };
+                }),
+            },
         ],
     },
     {
         id: "motherlode",
         label: "Motherlode",
-        rows: counters([
+        groups: counters([
             [0, "Ore mined this layer"],
             [1, "Layers completed"],
         ]),
     },
-    { id: "den", label: "The Den", rows: counters([[8, "Highscore"]]) },
-    { id: "bravery", label: "Bravery", rows: monument(0, "Bravery") },
+    { id: "den", label: "The Den", groups: counters([[8, "Highscore"]]) },
+    { id: "bravery", label: "Bravery", groups: monument(0, "Bravery") },
     {
         id: "bell",
         label: "The Bell",
-        rows: (data) => [
-            ...data.bellMethods.map((raw, n) => ({
-                key: `method-${n}`,
-                section: "Improvement methods",
-                name: `Method ${n + 1}`,
-                bonus: bonusText(raw),
-                path: `Holes[16][${n}]`,
-                value: toNum(data.holes[16]?.[n], 0),
-            })),
-            ...data.bellRandom.map((raw, n) => ({
-                key: `random-${n}`,
-                section: "Random bonuses",
-                name: `Bonus ${n + 1}`,
-                // The game writes these in capitals ("BUCKET FILL RATE").
-                bonus: normalCase(bonusText(raw)),
-                path: `Holes[17][${n}]`,
-                value: toNum(data.holes[17]?.[n], 0),
-            })),
+        groups: (data) => [
+            {
+                id: "methods",
+                label: "Improvement methods",
+                word: plural("method"),
+                words: true,
+                // Four of the six give the same: their numbers tell them apart.
+                things: data.bellMethods.map((raw, n) => ({
+                    ...bonusThing(`method${n}`, `Method ${n + 1}`, raw, `Holes[16][${n}]`, data.holes[16]?.[n]),
+                    note: (level) => noteLines(`Method ${n + 1}`, `Lv ${amountText(level)}`),
+                })),
+            },
+            {
+                id: "random",
+                label: "Random bonuses",
+                word: bonuses,
+                words: true,
+                things: data.bellRandom.map((raw, n) =>
+                    bonusThing(`random${n}`, `Bonus ${n + 1}`, raw, `Holes[17][${n}]`, data.holes[17]?.[n])
+                ),
+            },
         ],
     },
     {
         id: "harp",
         label: "The Harp",
-        rows: (data) => [
-            ...NOTES.map((name, n) => ({
-                key: `note-${n}`,
-                picture: `HarpNote${n}`,
-                section: "Notes",
-                name,
-                path: `Holes[9][${10 + n}]`,
-                value: toNum(data.holes[9]?.[10 + n], 0),
-                float: true,
-            })),
-            ...STRINGS.map((note, s) => ({
-                key: `string-${s}`,
-                section: "Strings",
-                head: "String",
-                name: `${note} string`,
-                fields: [
-                    {
-                        key: "level",
-                        label: "Level",
-                        path: `Holes[19][${2 * s}]`,
-                        value: toInt(data.holes[19]?.[2 * s], { min: 0 }),
-                    },
-                    {
-                        key: "exp",
-                        label: "EXP",
-                        path: `Holes[19][${2 * s + 1}]`,
-                        value: toNum(data.holes[19]?.[2 * s + 1], 0),
-                        formatted: true,
-                        quiet: true,
-                    },
-                ],
-            })),
+        groups: (data) => [
+            {
+                id: "notes",
+                label: "Notes",
+                word: plural("note"),
+                columns: [10, 5],
+                things: NOTES.map((name, n) => ({
+                    id: `note${n}`,
+                    name,
+                    picture: `hole:HarpNote${n}`,
+                    fields: [amount(`Holes[9][${10 + n}]`, data.holes[9]?.[10 + n], { running: true })],
+                })),
+            },
+            {
+                id: "strings",
+                label: "Strings",
+                word: plural("string"),
+                columns: [10, 5],
+                // Set all sets each string's level; its EXP stays its own.
+                sets: [{ field: "level", label: "Level" }],
+                things: STRINGS.map((note, s) => ({
+                    id: `string${s}`,
+                    name: `${note} string`,
+                    picture: `hole:String${s}`,
+                    fields: [
+                        {
+                            key: "level",
+                            path: `Holes[19][${2 * s}]`,
+                            value: toInt(data.holes[19]?.[2 * s], { min: 0 }),
+                        },
+                        amount(`Holes[19][${2 * s + 1}]`, data.holes[19]?.[2 * s + 1], { label: "EXP", running: true }),
+                    ],
+                })),
+            },
         ],
     },
     {
         id: "lamp",
         label: "The Lamp",
-        rows: (data) => [
-            counter(data, 24, "Bonuses unlocked", { section: "Lamp", max: 11, formatted: false }),
-            ...data.wishes
-                .map((raw, n) => {
-                    const name = cleanName(toIndexedArray(raw ?? [])[0]);
-                    return name
-                        ? {
-                              key: `wish-${n}`,
-                              picture: `LampUpg${n}`,
-                              section: "Wishes",
-                              name,
-                              path: `Holes[21][${n}]`,
-                              value: toNum(data.holes[21]?.[n], 0),
-                          }
-                        : null;
-                })
-                .filter(Boolean),
+        groups: (data) => [
+            {
+                id: "lamp",
+                small: true,
+                things: [
+                    {
+                        ...counter(data, 24, "Bonuses unlocked", { label: "Unlocked", max: 11 }),
+                        picture: "hole:LampWish",
+                    },
+                ],
+            },
+            {
+                id: "wishes",
+                label: "Wishes",
+                word: (n) => (n === 1 ? "wish" : "wishes"),
+                things: data.wishes
+                    .map((raw, n) => ({
+                        id: `wish${n}`,
+                        name: cleanName(toIndexedArray(raw ?? [])[0]),
+                        picture: `hole:LampUpg${n}`,
+                        fields: [amount(`Holes[21][${n}]`, data.holes[21]?.[n], { label: "Wished" })],
+                    }))
+                    .filter(({ name }) => name),
+            },
         ],
     },
     {
         id: "hive",
         label: "The Hive",
-        rows: counters([
+        groups: counters([
             [2, "Bugs caught this harvest"],
             [3, "Harvests completed"],
         ]),
@@ -258,69 +312,82 @@ const CAVERNS = [
     {
         id: "grotto",
         label: "Grotto",
-        rows: counters([
+        groups: counters([
             [26, "Colonies cleared"],
             [27, "Gloomies killed this colony"],
             [28, "Gloomies killed in all"],
         ]),
     },
-    { id: "justice", label: "Justice", rows: monument(1, "Justice") },
+    { id: "justice", label: "Justice", groups: monument(1, "Justice") },
     {
         id: "jars",
         label: "The Jars",
-        rows: (data) => [
+        groups: (data) => [
             {
-                key: "slugs",
-                section: "Gem shop",
-                name: "Rupie Slugs",
-                bonus: "1.5x Jar Rupie value each",
-                path: "OptionsListAccount[355]",
-                value: toNum(data.options["355"], 0),
-                formatted: false,
+                id: "rupies",
+                label: "Rupies",
+                word: plural("rupie"),
+                things: [
+                    ...RUPIES.map((name, n) => ({
+                        id: `rupie${n}`,
+                        name,
+                        picture: `hole:JarR${n}`,
+                        lines: [`Rupie ${n + 1}`],
+                        search: `Rupie ${n + 1}`,
+                        fields: [amount(`Holes[9][${20 + n}]`, data.holes[9]?.[20 + n], { running: true })],
+                    })),
+                    { ...counter(data, 38, "White rupies found", { running: true }), picture: "hole:JarR10" },
+                    { ...counter(data, 39, "Black rupies found", { running: true }), picture: "hole:JarR11" },
+                ],
             },
-            ...RUPIES.map((name, n) => ({
-                key: `rupie-${n}`,
-                picture: `JarR${n}`,
-                section: "Rupies",
-                name,
-                subLabel: `Rupie ${n + 1}`,
-                path: `Holes[9][${20 + n}]`,
-                value: toNum(data.holes[9]?.[20 + n], 0),
-                float: true,
-            })),
-            counter(data, 38, "White rupies found", { section: "Rupies", picture: "JarR10" }),
-            counter(data, 39, "Black rupies found", { section: "Rupies", picture: "JarR11" }),
-            ...data.collectibles.map((raw, n) => {
-                const [name, , , bonus] = String(raw ?? "").split("|");
-                return {
-                    key: `collectible-${n}`,
-                    picture: `JarC${n}`,
-                    section: "Collectibles",
-                    name: normalCase(name || `Collectible ${n + 1}`),
-                    bonus: bonusText(bonus),
-                    path: `Holes[24][${n}]`,
-                    value: toNum(data.holes[24]?.[n], 0),
-                    formatted: false,
-                };
-            }),
-            ...JARS.map((jar, n) =>
-                counter(data, 40 + n, `${jar} Jars`, { section: "Jars broken", picture: `Jar${n}` })
-            ),
+            {
+                id: "collectibles",
+                label: "Collectibles",
+                word: plural("collectible"),
+                things: data.collectibles.map((raw, n) => {
+                    const [name, each, , bonus] = String(raw ?? "").split("|");
+                    return {
+                        id: `collectible${n}`,
+                        name: normalCase(name || `Collectible ${n + 1}`),
+                        picture: `hole:JarC${n}`,
+                        words: upgradeWords(bonus, (level) => Number(each) * level),
+                        fields: [{ path: `Holes[24][${n}]`, value: toNum(data.holes[24]?.[n], 0) }],
+                    };
+                }),
+            },
+            {
+                id: "broken",
+                label: "Jars broken",
+                word: plural("jar"),
+                things: JARS.map((jar, n) => ({
+                    ...counter(data, 40 + n, `${jar} Jars`),
+                    picture: `hole:Jar${n}`,
+                })),
+            },
+            counts("From the gem shop", [
+                {
+                    id: "slugs",
+                    name: "Rupie Slugs",
+                    lines: ["1.5x Jar Rupie value each"],
+                    search: "Jar Rupie value",
+                    fields: [amount("OptionsListAccount[355]", option(data, 355), { label: "Bought" })],
+                },
+            ]),
         ],
     },
     {
         id: "evertree",
         label: "Evertree",
-        rows: counters([
+        groups: counters([
             [4, "Everlog chopped this trunk"],
             [5, "Trunks whittled"],
         ]),
     },
-    { id: "wisdom", label: "Wisdom", rows: monument(2, "Wisdom") },
+    { id: "wisdom", label: "Wisdom", groups: monument(2, "Wisdom") },
     {
         id: "gambit",
         label: "Gambit",
-        rows: counters([
+        groups: counters([
             [65, "King's Gambit"],
             [66, "Horsey's Gambit"],
             [67, "Bishop's Gambit"],
@@ -332,7 +399,7 @@ const CAVERNS = [
     {
         id: "temple",
         label: "Temple",
-        rows: counters([
+        groups: counters([
             [56, "Torches"],
             [57, "Illuminate upgrades bought"],
             [58, "Search upgrade level"],
@@ -344,76 +411,116 @@ const CAVERNS = [
     {
         id: "fountain",
         label: "Fountain",
-        rows: (data) => [
-            ...COINS.map((coin, c) => ({
-                key: `coin-${c}`,
-                picture: `FountainCoin${c}`,
-                section: "Coins",
-                name: `${coin} coins`,
-                path: `Holes[9][${30 + c}]`,
-                value: toNum(data.holes[9]?.[30 + c], 0),
-            })),
-            ...COINS.map((coin, c) => ({
-                key: `lucky-${c}`,
-                picture: `FountainCoin${c}`,
-                section: "Lucky coins",
-                name: `Lucky ${coin} coin`,
-                path: `Holes[30][${c}]`,
-                value: toNum(data.holes[30]?.[c], -1),
-                min: -1,
-                formatted: false,
-                badge: (level) => (Number(level) === -1 ? "Locked" : ""),
-            })),
-            counter(data, 80, "Water in use", {
-                section: "Water",
-                max: WATERS.length - 1,
-                formatted: false,
-                badge: (water) => `${WATERS[Number(water)] ?? WATERS[0]} Water`,
-            }),
-            ...WATERS.map((water, w) => ({
-                key: `bar-${w}`,
-                section: "Water",
-                name: `${water} Water fill bar`,
-                path: `Holes[33][${w}]`,
-                value: toNum(data.holes[33]?.[w], 0),
-                float: true,
-            })),
-            counter(data, 81, "Marbles", { section: "Water" }),
-            counter(data, 84, "Lanterns used", { section: "Water", max: 12, formatted: false }),
+        groups: (data, { held }) => [
             {
-                key: "duckies",
-                section: "Water",
-                name: "Rubber duckies",
-                path: "OptionsListAccount[601]",
-                value: toNum(data.options["601"], 0),
-                formatted: false,
-            },
-            ...WATERS.flatMap((water, w) =>
-                toIndexedArray(data.fountain[w] ?? []).map((raw, n) => {
-                    const def = toIndexedArray(raw ?? []);
-                    const name = cleanName(def[0], `${water} Water upgrade ${n + 1}`);
+                id: "coins",
+                label: "Coins",
+                word: plural("coin"),
+                columns: [9, 5],
+                sets: [
+                    { field: "coins", label: "Coins" },
+                    { field: "lucky", label: "Lucky coins" },
+                ],
+                things: COINS.map((coin, c) => {
+                    const id = `coin${c}`;
+                    const isLocked = () => held(id, "lucky") === -1;
                     return {
-                        key: `upgrade-${w}-${n}`,
-                        picture: `FountainUpg${w}_${n}`,
-                        section: `${water} Water upgrades`,
-                        head: "Upgrade",
-                        name,
-                        bonus: bonusText(def[7]),
-                        fields: [31, 32].map((group, i) => ({
-                            key: i ? "marbles" : "level",
-                            label: i ? "Marbles" : "Level",
-                            path: `Holes[${group}][${w}][${n}]`,
-                            value: toInt(toIndexedArray(data.holes[group]?.[w] ?? [])[n], { min: 0 }),
-                        })),
+                        id,
+                        name: `${coin} coins`,
+                        picture: `hole:FountainCoin${c}`,
+                        note: (now) => noteLines(amountText(now), isLocked() ? "\u00a0" : `Lucky ${held(id, "lucky")}`),
+                        fields: [
+                            amount(`Holes[9][${30 + c}]`, data.holes[9]?.[30 + c], { key: "coins", running: true }),
+                            {
+                                key: "lucky",
+                                label: "Lucky coin",
+                                path: `Holes[30][${c}]`,
+                                value: toNum(data.holes[30]?.[c], -1),
+                                min: -1,
+                            },
+                        ],
+                        more: () =>
+                            p({ class: "press-under" }, () => (isLocked() ? "At -1 its lucky coin is locked." : "")),
                     };
-                })
-            ),
+                }),
+            },
+            {
+                id: "water",
+                label: "Water",
+                word: plural("water"),
+                columns: [9, 5],
+                things: WATERS.map((water, w) => ({
+                    id: `water${w}`,
+                    name: `${water} Water`,
+                    picture: `hole:FountainBar${w}`,
+                    fields: [amount(`Holes[33][${w}]`, data.holes[33]?.[w], { label: "Fill bar", running: true })],
+                })),
+            },
+            {
+                id: "fountain",
+                label: "The Fountain",
+                word: plural("number"),
+                words: true,
+                things: [
+                    {
+                        id: "use",
+                        name: "Water in use",
+                        note: (water) => `${WATERS[water] ?? WATERS[0]} Water`,
+                        bare: () => false,
+                        fields: [
+                            {
+                                label: "Water",
+                                path: "Holes[11][80]",
+                                value: toInt(data.holes[11]?.[80], { min: 0 }),
+                                steps: WATERS.map((label, value) => ({ label, value })),
+                            },
+                        ],
+                    },
+                    counter(data, 81, "Marbles"),
+                    counter(data, 84, "Lanterns used", { max: 12 }),
+                    {
+                        id: "duckies",
+                        name: "Rubber duckies",
+                        fields: [amount("OptionsListAccount[601]", option(data, 601))],
+                    },
+                ],
+            },
+            ...WATERS.map((water, w) => ({
+                id: `upgrades${w}`,
+                label: `${water} Water upgrades`,
+                word: plural("upgrade"),
+                job: { id: "upgrades" },
+                sets: [
+                    { field: "level", label: "Upgrade levels" },
+                    { field: "marbles", label: "Marbles" },
+                ],
+                things: toIndexedArray(data.fountain[w] ?? []).map((raw, n) => {
+                    const def = toIndexedArray(raw ?? []);
+                    const id = `upgrade${w}-${n}`;
+                    const number = (group) => ({
+                        path: `Holes[${group}][${w}][${n}]`,
+                        value: toInt(toIndexedArray(data.holes[group]?.[w] ?? [])[n], { min: 0 }),
+                    });
+                    return {
+                        id,
+                        name: cleanName(def[0], `${water} Water upgrade ${n + 1}`),
+                        picture: `hole:FountainUpg${w}_${n}`,
+                        words: upgradeWords(def[7]),
+                        note: (level) =>
+                            noteLines(`Lv ${level}`, `${held(id, "marbles")} ${plural("marble")(held(id, "marbles"))}`),
+                        fields: [
+                            { key: "level", ...number(31) },
+                            { key: "marbles", label: "Marbles", ...number(32) },
+                        ],
+                    };
+                }),
+            })),
         ],
     },
     {
         id: "trench",
         label: "Trench",
-        rows: counters([
+        groups: counters([
             [6, "Fish caught this layer"],
             [7, "Layers completed"],
         ]),
@@ -421,64 +528,79 @@ const CAVERNS = [
     {
         id: "cove",
         label: "The Cove",
-        rows: (data) => {
-            const option = (index) => data.options[String(index)] ?? 0;
+        groups: (data, { held }) => {
             const shapeName = (s) => cleanName(unwrapH(data.shapes[`HoleGshape${s}`])?.displayName, `Shape ${s + 1}`);
+            const shapes = Array.from({ length: SHAPES }, (_, s) => ({
+                id: `shape${s}`,
+                name: shapeName(s),
+                picture: `hole:Gshape${s}`,
+                fields: [
+                    amount(`OptionsListAccount[${COVE_SHAPES + s}]`, option(data, COVE_SHAPES + s), { running: true }),
+                ],
+            }));
+            const shapesOf = (label, own) => ({ id: label, label, word: plural("shape"), things: own });
+            // 0 is none; 1 to 6 pick a shape of that colour.
+            const focusOf = (index, colour, own) => {
+                const id = `focus${index}`;
+                const inFocus = () => own[held(id, "focus") - 1];
+                return {
+                    id,
+                    name: `${colour} in focus`,
+                    picture: () => (inFocus() ?? own[0]).picture,
+                    looks: own.map(({ picture }) => picture),
+                    note: () => inFocus()?.name ?? "None",
+                    bare: () => !inFocus(),
+                    fields: [
+                        {
+                            key: "focus",
+                            label: "Shape",
+                            path: `OptionsListAccount[${index}]`,
+                            value: toInt(option(data, index), { min: 0 }),
+                            steps: [
+                                { value: 0, label: "None" },
+                                ...own.map(({ name }, s) => ({ value: s + 1, label: name })),
+                            ],
+                        },
+                    ],
+                };
+            };
+            const [blue, purple] = [shapes.slice(0, PER_COLOUR), shapes.slice(PER_COLOUR)];
             return [
-                ...data.coveNames
-                    .map((raw, n) => {
-                        const name = cleanName(raw);
+                { id: "focus", small: true, things: [focusOf(666, "Blue", blue), focusOf(667, "Purple", purple)] },
+                shapesOf("Blue shapes", blue),
+                shapesOf("Purple shapes", purple),
+                {
+                    id: "upgrades",
+                    label: "Upgrades",
+                    word: plural("upgrade"),
+                    words: true,
+                    things: data.coveNames
+                        .map((raw, n) => ({
+                            id: `cove${n}`,
+                            name: cleanName(raw),
+                            words: upgradeWords(data.coveBonuses[n]),
+                            fields: [
+                                {
+                                    path: `OptionsListAccount[${COVE_UPGRADES + n}]`,
+                                    value: toInt(option(data, COVE_UPGRADES + n), { min: 0 }),
+                                },
+                            ],
+                        }))
                         // The game's placeholder for an upgrade still to come ("... my man, not yet").
-                        if (!name || /not yet/i.test(String(data.coveBonuses[n] ?? ""))) return null;
-                        return {
-                            key: `upgrade-${n}`,
-                            section: "Upgrades",
-                            name,
-                            bonus: bonusText(data.coveBonuses[n]),
-                            path: `OptionsListAccount[${COVE_UPGRADES + n}]`,
-                            value: toInt(option(COVE_UPGRADES + n), { min: 0 }),
-                            formatted: false,
-                        };
-                    })
-                    .filter(Boolean),
-                ...Array.from({ length: SHAPES }, (_, s) => ({
-                    key: `shape-${s}`,
-                    picture: `Gshape${s}`,
-                    section: s < PER_COLOUR ? "Blue shapes" : "Purple shapes",
-                    name: shapeName(s),
-                    path: `OptionsListAccount[${COVE_SHAPES + s}]`,
-                    value: toNum(option(COVE_SHAPES + s), 0),
-                    float: true,
-                })),
-                ...[
-                    [666, "Blue", 0],
-                    [667, "Purple", PER_COLOUR],
-                ].map(([index, colour, from]) => ({
-                    key: `focus-${index}`,
-                    section: "Focus",
-                    name: `${colour} shape in focus`,
-                    path: `OptionsListAccount[${index}]`,
-                    value: toInt(option(index), { min: 0 }),
-                    // 0 is none; 1 to 6 pick a shape of that colour, named before the field.
-                    max: PER_COLOUR,
-                    formatted: false,
-                    badge: (picked) => (Number(picked) > 0 ? shapeName(from + Number(picked) - 1) : "None"),
-                })),
-                {
-                    key: "today",
-                    section: "Focus",
-                    name: "Upgrades bought today",
-                    path: "OptionsListAccount[604]",
-                    value: toInt(option(604), { min: 0 }),
-                    formatted: false,
+                        .filter(({ name }, n) => name && !/not yet/i.test(String(data.coveBonuses[n] ?? ""))),
                 },
-                {
-                    key: "kills",
-                    section: "Focus",
-                    name: "Crystal Glunko kills",
-                    path: "OptionsListAccount[668]",
-                    value: toNum(option(668), 0),
-                },
+                counts("Counts", [
+                    {
+                        id: "today",
+                        name: "Upgrades bought today",
+                        fields: [amount("OptionsListAccount[604]", option(data, 604))],
+                    },
+                    {
+                        id: "kills",
+                        name: "Crystal Glunko kills",
+                        fields: [amount("OptionsListAccount[668]", option(data, 668))],
+                    },
+                ]),
             ];
         },
     },
@@ -531,64 +653,48 @@ const readCaverns = async () => {
 // A cavern as it stands in the Hole, by its place there (HolePOI<n>); the Jars by how many of them stand, 10_0 the first.
 const doorOf = (_, n) => `POI${n === 10 ? "10_0" : n}`;
 
-const CavernsTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Caverns" });
-    const openTab = van.state(CAVERNS[0].id);
-    const picturesOf = tabPictures(openTab);
-    const pictures = CAVERNS.map(({ id }) => picturesOf(id, { kind: "hole" }));
-    const lists = pictures.map((own) => NumberList({ pictures: own }));
-    const showIn = openTabFirst(openTab);
-    const shows = CAVERNS.map(({ id }, i) => showIn(id, lists[i].show));
+// A cavern's groups as the page takes them: on its own tab, each id its own, its picture where a thing has none.
+const groupsOf = (data, page) =>
+    CAVERNS.flatMap(({ id, groups }, n) => {
+        const own = (key) => `${id}-${key}`;
+        const holds = (thing, key) => page.held(own(thing), key);
+        return groups(data, { ...page, held: holds }).map((group) => ({
+            ...group,
+            id: own(group.id),
+            tab: id,
+            picture: `hole:${doorOf(null, n)}`,
+            ...(group.job && { job: { ...group.job, id: own(group.job.id) } }),
+            things: group.things.map((thing) => ({ ...thing, id: own(thing.id) })),
+        }));
+    });
+
+const Caverns = () => {
     const doors = van.state(false);
-
-    const load = () =>
-        run(async () => {
-            const data = await readCaverns();
-            await loadPictures("hole", CAVERNS.map(doorOf), doors);
-            await Promise.all(
-                CAVERNS.map(async (cavern, i) => {
-                    const rows = cavern.rows(data);
-                    await pictures[i].load(rows.map((row) => row.picture));
-                    shows[i](rows);
-                })
-            );
-        });
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container hole-caverns-tab",
+    return UpgradesPage({
         title: "Caverns",
         description: "Every cavern of the Hole, in the game's order.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the caverns",
-        errorTitle: "Couldn't read the caverns",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Caverns",
-                page: "w5.hole.caverns",
-                activeId: openTab,
-                pick: "Cavern",
-                setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
-                tabs: CAVERNS.map((cavern, i) => ({
-                    id: cavern.id,
-                    label: cavern.label,
-                    art: GamePicture({ kind: "hole", name: doorOf(cavern, i), shown: doors, ...ROW_PICTURE }),
-                    content: div({ class: "field-columns" }, lists[i].node),
-                })),
-            })
-        ),
+        page: "w5.hole.caverns",
+        what: "Caverns",
+        word: plural("number"),
+        tabs: CAVERNS.map((cavern, n) => ({
+            id: cavern.id,
+            label: cavern.label,
+            art: GamePicture({ kind: "hole", name: doorOf(cavern, n), shown: doors, ...ROW_PICTURE }),
+        })),
+        tabbed: { pick: "Cavern" },
+        read: async (page) => {
+            const data = await readCaverns();
+            await loadPictures("hole", CAVERNS.map(doorOf), doors);
+            return groupsOf(data, page);
+        },
     });
 };
 
 // Its lines, for the menu's search.
-const lines = async () => {
-    const data = await readCaverns();
-    return CAVERNS.flatMap(({ id, rows }) => rows(data).map(({ name, bonus }) => [name, bonus, id]));
-};
+const lines = async () =>
+    groupsOf(await readCaverns(), { held: () => 0 }).flatMap(({ tab, things }) =>
+        things.map(({ name, words, search }) => [name, words?.short ?? search ?? "", tab])
+    );
 
 export default definePage({
     id: "w5.hole.caverns",
@@ -612,5 +718,5 @@ export default definePage({
         "Fomo",
     ],
     lines,
-    component: CavernsTab,
+    component: Caverns,
 });

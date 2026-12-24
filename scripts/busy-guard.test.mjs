@@ -539,7 +539,10 @@ test("Villagers: a reload asked for while two schematic switches save waits for 
     const before = gga.Holes[13].slice();
     t.after(() => gga.Holes[13].splice(0, before.length, ...before));
     const root = await openPage("src/ui/pages/world-5/hole/1-villagers.js", (r) => paneOf(r, "engineer"));
-    const [first, second] = switchRows(paneOf(root, "engineer"), "");
+    const tiles = byClass(paneOf(root, "engineer"), "press-tile").filter(isOff).slice(0, 2);
+    const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
+    const first = await switchOn(root, tiles[0], nameOf(tiles[0]));
+    const second = await switchOn(root, tiles[1], nameOf(tiles[1]));
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
         second: () => flip(second, true),
@@ -547,7 +550,7 @@ test("Villagers: a reload asked for while two schematic switches save waits for 
     });
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.equal(gga.Holes[13].filter((value, i) => value !== before[i]).length, 2, "both flips landed");
-    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
+    await until(() => !tiles.some(isOff), "both pictures to show it");
 });
 
 // Review of #485: a bulk action that landed in part read the page again at once, beside the switch queued behind it.
@@ -556,7 +559,11 @@ test("Villagers: the read after an Unlock all that failed waits for a switch fli
     t.after(() => gga.Holes[13].splice(0, before.length, ...before));
     gga.Holes[13].fill(0);
     const root = await openPage("src/ui/pages/world-5/hole/1-villagers.js", (r) => paneOf(r, "engineer"));
-    const row = switchRows(paneOf(root, "engineer"), "")[0];
+    const [tile] = byClass(paneOf(root, "engineer"), "press-tile");
+    const row = await switchOn(root, tile, text(byClass(tile, "press-tile__name")[0]));
+    clickOn(tile); // pressed again it goes, and what changes all stands there
+    clickOn(elements(root).find((node) => node.attributes.role === "tab" && text(node).trim() === "Engineer"));
+    await until(() => buttonIn(root, "Unlock all"), "the Engineer's own");
     const realFetch = globalThis.fetch;
     let failBulk, landFlip;
     const bulkGate = new Promise((resolve) => (failBulk = resolve));
@@ -598,7 +605,7 @@ test("Villagers: the read after an Unlock all that failed waits for a switch fli
     await until(() => flipWriting, "the switch's write, once Unlock all failed");
     await new Promise((resolve) => setTimeout(resolve, 30)); // a read that doesn't wait starts by now
     landFlip();
-    await until(() => wordsOf(row) === "Unlocked", "the switch to show it");
+    await until(() => !isOff(tile), "the picture to show it");
     assert.deepEqual(readsWhileWriting, [], "the read waited for the switch");
 });
 

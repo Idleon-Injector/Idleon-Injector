@@ -700,6 +700,18 @@ export const ASSUMPTIONS = [
         expected: (src) => stringsOf(src("src/ui/pages/world-5/sailing/sailing.js"), "ISLAND_NAMES").length,
     },
     {
+        where: "src/ui/pages/world-5/hole/2-caverns.js (CAVERNS)",
+        what: "the Hole's caverns, each with its own numbers on the page (cList.HolesInfo[68], BRUH is one to come)",
+        actual: (game) => readList(game, "HolesInfo")[68].filter((name) => name !== "BRUH").length,
+        expected: 18,
+    },
+    {
+        where: "src/ui/pages/world-5/hole/2-caverns.js (WATERS)",
+        what: "the Fountain's waters, named by the page (cList.HoleFountUPG)",
+        actual: (game) => readList(game, "HoleFountUPG").length,
+        expected: (src) => stringsOf(src("src/ui/pages/world-5/hole/2-caverns.js"), "WATERS").length,
+    },
+    {
         where: "src/ui/pages/world-3/worship/worship.js (WORSHIP_TOTEM_NAMES)",
         what: "worship totems, named by the page (cList.WorshipInfo)",
         actual: (game) => readList(game, "WorshipInfo").length,
