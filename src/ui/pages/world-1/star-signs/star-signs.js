@@ -12,38 +12,55 @@
  *   Player 1 → "_", Player 2 → "a", Player 3 → "b", ... Player 10 → "i"
  *
  * Signs are named and grouped by the world of their map: mapId < 50 → World 1 ("A-1", "A-2"...), < 100 → World 2
- * ("B-n"), < 150 → World 3, < 200 → World 4, < 250 → World 5, the rest → World 6. Each world is a tab. A row is the
- * sign's task, its name under it, how many players completed it and an Unlocked switch; clicking it opens the players
- * who completed it, in order, right in the list.
+ * ("B-n"), < 150 → World 3, < 200 → World 4, < 250 → World 5, the rest → World 6. Each world is a tab. A sign is its
+ * map's monster (cList.MapAFKtarget, a town's the sign's own star) with the map's name under it (PressPage). The pressed
+ * one's task, its Unlocked switch and who did it are on the right, and with none pressed the open tab's all at once.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readCList } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
+import {
+    ACCOUNT,
+    failedFlip,
+    notSaved,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressSwitch,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressFrame,
+    PressRest,
+    useFailures,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
+import { PressFaces, readPeople } from "../../../components/views/account/components/PressFaces.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import {
-    joinClasses,
+    cleanName,
+    oneAtATime,
     toInt,
     toNum,
     useWriteStatus,
     writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
-import { SaveState, useAutoSave } from "../../../components/views/account/autoSave.js";
-import { Icons } from "../../../assets/icons.js";
 import { announce } from "../../../components/inPlace.js";
 
-const { div, button, span, p } = van.tags;
+const { div } = van.tags;
 
-const PLAYER_LETTERS = ["_", "a", "b", "c", "d", "e", "f", "g", "h", "i"];
+// The game's own letters (Number2Letter), for the most characters an account can have.
+const PLAYER_LETTERS = ["_", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"];
 const PLAYER_NUMBERS = PLAYER_LETTERS.map((_, index) => index + 1);
 const letterToPlayer = (l) => PLAYER_LETTERS.indexOf(l) + 1;
 const playerToLetter = (n) => PLAYER_LETTERS[n - 1] ?? null;
@@ -94,13 +111,6 @@ const withPlayers = (sign, players) => {
     return { ...sign, players, unlocked, claimed: unlocked ? 1 : 0 };
 };
 
-// The players added and removed since `base`, put on the list the game holds now, so players who completed the
-// sign in the game since stay (after the page's own order).
-const mergePlayers = (base, next, game) => [
-    ...next.filter((num) => game.includes(num) || !base.includes(num)),
-    ...game.filter((num) => !base.includes(num) && !next.includes(num)),
-];
-
 const shuffled = (list) => {
     const pool = [...list];
     for (let i = pool.length - 1; i > 0; i--) {
@@ -108,20 +118,6 @@ const shuffled = (list) => {
         [pool[i], pool[j]] = [pool[j], pool[i]];
     }
     return pool;
-};
-
-const playerName = (num, usernames) => {
-    const name = usernames[num - 1];
-    return typeof name === "string" && name.trim() && !name.startsWith("__") ? name : `Player ${num}`;
-};
-
-const normalizeUsernames = (rawUsernames) => {
-    const source = rawUsernames?.h ?? rawUsernames;
-    return PLAYER_NUMBERS.map((num) => {
-        const index = num - 1;
-        if (Array.isArray(source)) return source[index];
-        return source?.[index] ?? source?.[String(index)];
-    });
 };
 
 const getClaimedRewardTotal = (list) =>
@@ -147,224 +143,31 @@ const starPointsWrite = (points, list, nextSigns) => {
     return { path: "OptionsListAccount[40]", value: Math.max(0, points.balance + change), expect: points.read };
 };
 
-/** Players in their completion order, as chips that drag to a new place. */
-const DragList = ({ items, renderItem, onChange }) => {
-    let dragIdx = null;
-
-    return div(
-        { class: "starsign-drag-list" },
-        ...items.map((item, i) =>
-            div(
-                {
-                    class: "starsign-drag-row",
-                    draggable: true,
-                    ondragstart: (e) => {
-                        dragIdx = i;
-                        e.currentTarget.classList.add("dragging");
-                    },
-                    ondragend: (e) => {
-                        dragIdx = null;
-                        e.currentTarget.classList.remove("dragging");
-                    },
-                    ondragover: (e) => {
-                        e.preventDefault();
-                        e.currentTarget.classList.add("drag-over");
-                    },
-                    ondragleave: (e) => e.currentTarget.classList.remove("drag-over"),
-                    ondrop: (e) => {
-                        e.preventDefault();
-                        e.currentTarget.classList.remove("drag-over");
-                        if (dragIdx === null || dragIdx === i) return;
-                        const next = [...items];
-                        const [moved] = next.splice(dragIdx, 1);
-                        next.splice(i, 0, moved);
-                        onChange(next);
-                    },
-                },
-                renderItem(item, i)
-            )
-        )
-    );
-};
-
-/**
- * The players who completed an open sign, in order: drag to reorder, × to take one off (Undo puts them back), a pick to
- * add one. Every change saves. `current()`: the sign as the page last read it from the game.
- */
-const StarSignDetail = ({ sign, current, usernames = [], onSave }) => {
-    const players = van.state([...sign.players]);
-    let saved = encodeProgress(sign.players);
-    const showGame = (read) => {
-        if (read?.index !== sign.index) return; // closed, or another sign opened
-        players.val = [...read.players];
-        saved = encodeProgress(read.players);
-    };
-    // Every change to the list saves; a change made while one saves is saved after it.
-    const { status, reason, save, undo } = useAutoSave({
-        prepare: () => {
-            const progress = encodeProgress(players.val);
-            if (progress === saved) return { unchanged: true };
-            return {
-                write: async () => {
-                    try {
-                        const written = (await onSave?.({ index: sign.index, progress, base: saved })) ?? progress;
-                        // The list shows what the game now holds, with any change made while this saved.
-                        players.val = mergePlayers(parseProgress(progress), players.val, parseProgress(written));
-                        saved = written;
-                    } catch (error) {
-                        showGame(current()); // the page read the game again
-                        throw error;
-                    }
-                },
-            };
-        },
-    });
-    // A reload (Refresh, an undo, a bulk action, the row's switch) shows what the game holds, unless a save is running.
-    van.derive(() => {
-        const read = current();
-        if (status.rawVal !== "loading") showGame(read);
-    });
-
-    const setPlayers = (next) => {
-        players.val = next;
-        void save();
-    };
-    const addPlayer = (num) => {
-        if (players.val.includes(num)) return;
-        setPlayers([...players.val, num]);
-    };
-    const removePlayer = (num) => setPlayers(players.val.filter((p) => p !== num));
-    // A player who hasn't completed it yet is picked in place, under the list, and saves at once.
-    const picker = PickInPlace({
-        name: "Players",
-        opener: "Add a player",
-        options: () =>
-            PLAYER_NUMBERS.filter((n) => !players.val.includes(n)).map((n) => ({
-                id: String(n),
-                label: playerName(n, usernames),
-            })),
-        onPick: (id) => addPlayer(Number(id)),
-        disabled: () => players.val.length >= PLAYER_NUMBERS.length,
-        panelClass: "pick-in-place--columns",
-    });
-
-    return div(
-        { class: "starsign-detail" },
-        div({ class: "starsign-detail__players" }, () => {
-            const list = players.val;
-            if (!list.length) return p({ class: "starsign-detail__none" }, "Nobody has completed it yet.");
-            return DragList({
-                items: list,
-                renderItem: (playerNum, at) =>
-                    div(
-                        { class: "starsign-player-chip", "data-letter": playerToLetter(playerNum) ?? "?" },
-                        span({ class: "starsign-player-order" }, `${at + 1}`),
-                        span({ class: "starsign-player-name" }, playerName(playerNum, usernames)),
-                        // Taking a player off saves at once; Undo puts them back.
-                        button(
-                            {
-                                type: "button",
-                                class: "btn-quiet btn-icon btn-sm starsign-remove-btn",
-                                "aria-label": `Take ${playerName(playerNum, usernames)} off`,
-                                onclick: () => removePlayer(playerNum),
-                            },
-                            Icons.Close()
-                        )
-                    ),
-                onChange: setPlayers,
-            });
-        }),
-        div(
-            { class: "starsign-add-row" },
-            picker.opener,
-            p({ class: "starsign-detail__hint", hidden: () => players.val.length < 2 }, "Drag a player to move them."),
-            SaveState({ status, reason, undo, className: "save-state--inline" })
-        ),
-        picker.panel
-    );
-};
-
-/**
- * One sign: its task first, its name (A-1) under it; how many players completed it, and an Unlocked switch that fills
- * it with the players it needs (keeping who has it) or clears it. The task opens the players, in place.
- */
-const StarSignRow = ({ index, signOf, isOpen, onOpen, onUnlock, detailFor }) => {
-    const first = signOf(index);
-    const row = AccountRow({
-        rowClass: () => joinClasses("starsign-row", isOpen() && "is-open"),
-        rowProps: { "data-sign": first.label },
-        info: button(
-            {
-                type: "button",
-                // The shared opener (its arrow in the one place every opening row has it).
-                class: "row-opener starsign-row__open",
-                "aria-expanded": () => String(isOpen()),
-                onclick: onOpen,
-            },
-            RowTitles({ bonus: first.desc, name: first.label })
-        ),
-        controls: [
-            span(
-                { class: "starsign-row__players" },
-                span({ class: "starsign-row__count" }, () => signOf(index)?.players.length ?? 0),
-                span({ class: "starsign-row__need" }, () => ` / ${signOf(index)?.playersNeeded ?? first.playersNeeded}`)
-            ),
-            StateSwitch({
-                checked: () => Boolean(signOf(index)?.unlocked),
-                words: ["Unlocked", ""],
-                name: `${first.label} unlocked`,
-                ownStatus: true,
-                onFlip: async (on) => {
-                    await onUnlock(index, on);
-                    return { ok: true };
-                },
-            }),
-        ],
-    });
-    row.append(div({ class: "starsign-row__detail" }, () => (isOpen() ? detailFor(index) : span())));
-    return row;
-};
+const BOX = [84, 84];
+const STAR = "page:SignStar2a";
+const signWord = (n) => `star sign${n === 1 ? "" : "s"}`;
 
 const StarSignsTab = () => {
     const signs = van.state(null);
-    const { loading, error, run } = useAccountLoad({ label: "Star Signs" });
-    const openIndex = van.state(null);
+    const characters = van.state([]);
+    // Every save reads the game first, so they save one at a time; a reload waits for them.
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Star Signs", busy: inTurn.busy });
     const bulk = useWriteStatus();
+    const pictures = van.state(true);
+    const press = usePress({ whose: ACCOUNT });
+    const failures = useFailures(press);
+    const tiles = useTiles(press);
+    /** index -> why its Unlocked switch's last flip failed */
+    const flips = new Map();
+    const worlds = GROUPS.map(worldOf);
+    const activeTab = van.state(worlds[0]);
+    const grids = new Map(worlds.map((world) => [world, BoxGrid({ box: BOX, className: "signs-grid" })]));
 
     const signOf = (index) => signs.val?.find((sign) => sign.index === index);
+    const pictureOf = ({ mob }) => (art.get(`mob:${mob}`) ? `mob:${mob}` : STAR);
 
-    const load = async () =>
-        run(async () => {
-            const [rawQuests, rawProg, rawUsernames] = await Promise.all([
-                readCList("StarQuests"),
-                gga("StarSignProg"),
-                gga("GetPlayersUsernames"),
-            ]);
-
-            const quests = toIndexedArray(rawQuests ?? []);
-            const prog = toIndexedArray(rawProg ?? []);
-            const labels = computeLabels(quests);
-            const usernames = normalizeUsernames(rawUsernames);
-
-            signs.val = quests
-                .map((q, i) =>
-                    withProgress(
-                        {
-                            index: i,
-                            label: labels[i],
-                            world: worldOf(labels[i][0]),
-                            desc: cleanDesc(q[7]),
-                            playersNeeded: parseInt(q[5], 10) || 1,
-                            rewardPoints: toNum(q[6], 0),
-                            usernames,
-                        },
-                        prog[i]
-                    )
-                )
-                .filter((s) => s.desc.length > 0);
-            renderPanel();
-        });
-
+    // ---- Saving ----
     // Saves read the game's progress first, so what changed in the game since the page read it isn't written over.
     const readSigns = async () => {
         const prog = toIndexedArray((await gga("StarSignProg")) ?? []);
@@ -373,212 +176,292 @@ const StarSignsTab = () => {
 
     // Every change goes through here: `change` gets the signs as the game holds them and gives them as they should be.
     // Only what differs is written, with the star points to match. A failed save reads the game again.
-    const commit = async (change) => {
-        try {
-            const starPoints = await readStarPoints(); // before the signs: one moment for both
-            const list = await readSigns();
-            const nextSigns = change(list);
-            const writes = [];
-            nextSigns.forEach((next, at) => {
-                const was = list[at];
-                const progress = encodeProgress(next.players);
-                if (progress !== encodeProgress(was.players)) {
-                    writes.push({ path: `StarSignProg[${next.index}][0]`, value: progress });
-                }
-                if (toInt(was.claimed, 0) !== toInt(next.claimed, 0)) {
-                    writes.push({ path: `StarSignProg[${next.index}][1]`, value: next.claimed });
-                }
-            });
-            const points = starPointsWrite(starPoints, list, nextSigns);
-            if (points) writes.push(points);
-            await writeManyVerified(writes);
-            signs.val = nextSigns;
-            return nextSigns;
-        } catch (error) {
+    const commit = (change) =>
+        inTurn(async () => {
             try {
-                await load();
-            } catch (reloadError) {
-                console.error("[StarSigns] reload after write failure also failed", reloadError);
+                const starPoints = await readStarPoints(); // before the signs: one moment for both
+                const list = await readSigns();
+                const nextSigns = change(list);
+                const writes = [];
+                nextSigns.forEach((next, at) => {
+                    const was = list[at];
+                    const progress = encodeProgress(next.players);
+                    if (progress !== encodeProgress(was.players)) {
+                        writes.push({ path: `StarSignProg[${next.index}][0]`, value: progress });
+                    }
+                    if (toInt(was.claimed, 0) !== toInt(next.claimed, 0)) {
+                        writes.push({ path: `StarSignProg[${next.index}][1]`, value: next.claimed });
+                    }
+                });
+                const points = starPointsWrite(starPoints, list, nextSigns);
+                if (points) writes.push(points);
+                if (writes.length) await writeManyVerified(writes);
+                signs.val = nextSigns;
+                return writes.length ? undefined : { cancelled: true };
+            } catch (error) {
+                await readSigns().then(
+                    (read) => (signs.val = read),
+                    (reloadError) => console.error("[StarSigns] reload after write failure also failed", reloadError)
+                );
+                throw error;
             }
-            throw error;
-        }
-    };
+        });
+    const commitOne = (index, change) =>
+        commit((list) => list.map((sign) => (sign.index === index ? change(sign) : sign)));
 
-    // The open sign's list: `base` is what it last saved or read; the change from it to `progress` is the player's.
-    const handleSave = async ({ index, progress, base }) => {
-        if (!signs.val) return undefined;
-        const next = await commit((list) =>
-            list.map((sign) =>
-                sign.index === index
-                    ? withPlayers(sign, mergePlayers(parseProgress(base), parseProgress(progress), sign.players))
-                    : sign
-            )
-        );
-        const sign = next.find((entry) => entry.index === index);
-        return sign ? encodeProgress(sign.players) : undefined;
-    };
-
+    // The characters there are, first; a sign that needs more than the account has gets the next numbers too.
+    const order = () => [...new Set([...characters.val.map(({ number }) => number), ...PLAYER_NUMBERS])];
     // Keeps who has the sign and adds the first players it still needs; a full sign stays as it is.
     const filled = (sign) => {
         if (sign.unlocked) return sign;
-        const others = PLAYER_NUMBERS.filter((num) => !sign.players.includes(num));
+        const others = order().filter((num) => !sign.players.includes(num));
         return withPlayers(sign, [...sign.players, ...others].slice(0, Math.max(sign.playersNeeded, 1)));
     };
 
-    // The row's switch: on fills the sign; off clears it.
-    const setUnlocked = (index, on) =>
-        commit((list) => list.map((sign) => (sign.index !== index ? sign : on ? filled(sign) : withPlayers(sign, []))));
-
-    // The open tab's signs the tools act on: all of them, or the ones the top bar's search shows.
-    const rowOf = new Map();
-    const signsIn = (world) =>
-        (signs.val ?? []).filter((sign) => sign.world === world && shownBySearch(rowOf.get(sign.index)));
-    const signWord = (n) => `star sign${n === 1 ? "" : "s"}`;
-
-    // `change` applied to the tab's signs as the game holds them now.
-    const changeAll = (world, change) =>
-        bulk.run(() => {
-            const indices = new Set(signsIn(world).map((sign) => sign.index));
-            return commit((list) => list.map((sign) => (indices.has(sign.index) ? change(sign) : sign)));
+    // ---- The tiles ----
+    const signTile = ({ index, label, place, desc }) =>
+        PressTile({
+            press,
+            id: String(index),
+            name: label,
+            note: () => place,
+            art: () => pictureIn(pictureOf(signOf(index)), BOX),
+            search: desc,
+            failed: () =>
+                failures.on(index) || notSaved(failedFlip(flips.get(index), Boolean(signOf(index)?.unlocked))),
+            bare: () => !signOf(index)?.unlocked,
         });
-    // Unlock all fills the empty places only; Randomize all puts players picked at random on every sign.
-    const unlockAll = (world) => changeAll(world, filled);
-    const randomizeAll = (world) =>
-        changeAll(world, (sign) => withPlayers(sign, shuffled(PLAYER_NUMBERS).slice(0, sign.playersNeeded)));
-    // Reset clears the tab's signs and lowers the star points to match; the star signs already unlocked stay.
-    const resetAll = (world) => changeAll(world, (sign) => withPlayers(sign, []));
 
-    // The tray's Yes runs the change after the press ended, so the press can't say how it went (ActionButton): this does.
-    const said = (name, change) => () => change().then(({ ok }) => announce(`${name}: ${ok ? "done" : "failed"}`));
-    const tools = (activeId, ask) => {
-        const started = () => signsIn(activeId.val).filter((sign) => sign.players.length || toInt(sign.claimed, 0));
-        // A sign started while it asks is one more to reset, so it asks again; with none left it does nothing.
-        const askReset = () => {
-            const n = started().length;
-            if (!n) return;
-            ask({
-                question: `Reset ${n} ${signWord(n)} in ${activeId.val}?`,
-                confirmLabel: n === 1 ? "Reset it" : "Reset them",
-                from: resetButton,
-                lowers: () => started().map((sign) => sign.index),
-                again: askReset,
-                onConfirm: said("Reset all", () => resetAll(activeId.val)),
-            });
-        };
-        const resetButton = ActionButton({
-            label: "Reset all",
-            status: bulk.status,
-            variant: "danger",
-            disabled: () => !started().length,
-            onClick: (e) => {
-                e.preventDefault();
-                askReset();
-            },
-        });
-        const randomizeButton = ActionButton({
-            label: "Randomize all",
-            status: bulk.status,
-            disabled: () => !signsIn(activeId.val).length,
-            onClick: (e) => {
-                e.preventDefault();
-                const n = signsIn(activeId.val).length;
-                ask({
-                    question: `Randomize ${n} ${signWord(n)} in ${activeId.val}?`,
-                    confirmLabel: n === 1 ? "Randomize it" : "Randomize them",
-                    from: randomizeButton,
-                    onConfirm: said("Randomize all", () => randomizeAll(activeId.val)),
-                });
-            },
-        });
-        return [
-            div(
-                { class: "tabbed-list__tool-group" },
-                ActionButton({
-                    label: "Unlock all",
-                    status: bulk.status,
-                    disabled: () => signsIn(activeId.val).every((sign) => sign.unlocked),
-                    onClick: (e) => {
-                        e.preventDefault();
-                        void unlockAll(activeId.val);
-                    },
-                }),
-                randomizeButton
-            ),
-            div({ class: "tabbed-list__tool-group" }, resetButton),
-        ];
-    };
-
-    // The open sign keeps one node while it's open (saves, reloads), so its save state stays.
-    let detail = null;
-    const detailFor = (index) => {
-        if (detail?.index !== index) {
-            const sign = signOf(index);
-            detail = {
-                index,
-                node: StarSignDetail({
-                    sign,
-                    current: () => signOf(index),
-                    usernames: sign.usernames ?? [],
-                    onSave: handleSave,
-                }),
-            };
-        }
-        return detail.node;
-    };
-
-    // The tabs are the worlds the game has signs in, built once they're read, and again only when the signs change.
-    const panelHost = div({ class: "account-list account-list--tabbed" });
-    let panelKey = null;
-    const renderPanel = () => {
-        const key = signs.val.map((sign) => sign.index).join(",");
-        if (key === panelKey) return;
-        panelKey = key;
-        rowOf.clear();
-        const worlds = [...new Set(signs.val.map((sign) => sign.world))];
-        panelHost.replaceChildren(
-            TabbedList({
-                name: "Star Signs",
-                tabs: worlds.map((world) => ({
-                    id: world,
-                    label: world,
-                    content: signs.val
-                        .filter((sign) => sign.world === world)
-                        .map((sign) => {
-                            const row = StarSignRow({
-                                index: sign.index,
-                                signOf,
-                                isOpen: () => openIndex.val === sign.index,
-                                onOpen: () => (openIndex.val = openIndex.val === sign.index ? null : sign.index),
-                                onUnlock: setUnlocked,
-                                detailFor,
-                            });
-                            rowOf.set(sign.index, row);
-                            return row;
-                        }),
-                })),
-                tools,
-                toolsLabel: (activeId) => {
-                    const n = signsIn(activeId.val).length;
-                    return isSearching()
-                        ? `${n} matching ${signWord(n)} in ${activeId.val}`
-                        : `All ${n} ${signWord(n)} in ${activeId.val}`;
+    // ---- A pressed one ----
+    const detail = (id) => {
+        const index = Number(id);
+        const { label, desc, place, playersNeeded } = signOf(index);
+        const { run: runFlip } = useWriteStatus();
+        const players = () => signOf(index)?.players ?? [];
+        // A character the account doesn't have can be on it still (a sign unlocked here that needs more).
+        const known = characters.val.map(({ number }) => number);
+        const extra = van.derive(() => players().filter((number) => !known.includes(number)).length);
+        return div(
+            { class: "press-lines" },
+            PressHead({ art: BigPicture(press, () => pictureOf(signOf(index))), name: label, lines: [desc, place] }),
+            PressSwitch({
+                label: "Unlocked",
+                thing: label,
+                note: () =>
+                    `${players().length} of ${playersNeeded} character${playersNeeded === 1 ? "" : "s"} did it${
+                        extra.val && players().length ? `, ${extra.val} not on this account` : ""
+                    }.`,
+                checked: () => Boolean(signOf(index)?.unlocked),
+                failed: flips.get(index),
+                // On keeps who did it and adds the ones it still needs; off clears it.
+                onFlip: (on) => runFlip(() => commitOne(index, on ? filled : (sign) => withPlayers(sign, []))),
+            }),
+            PressFaces({
+                people: characters.val,
+                thing: label,
+                label: "Who did it",
+                failure: failures.of(index),
+                on: (number) => players().includes(number),
+                // The game takes no more characters than it needs.
+                disabled: (number) => !players().includes(number) && players().length >= playersNeeded,
+                save: (number) => {
+                    const take = players().includes(number);
+                    return commitOne(index, (sign) => {
+                        const rest = sign.players.filter((each) => each !== number);
+                        if (take) return withPlayers(sign, rest);
+                        return sign.players.includes(number) || sign.unlocked
+                            ? sign
+                            : withPlayers(sign, [...rest, number]);
+                    });
                 },
             })
         );
     };
 
+    // ---- Nothing pressed: the open tab's signs, or the ones the top bar's search shows ----
+    const shown = (world = activeTab.val) =>
+        (press.made.val, signs.val ?? []).filter(
+            (sign) => sign.world === world && shownBySearch(press.tiles.get(String(sign.index))?.node)
+        );
+    // `change` applied to the tab's signs as the game holds them now.
+    const changeAll = (world, change) =>
+        bulk.run(async () => {
+            const indices = new Set(shown(world).map(({ index }) => index));
+            const done = await commit((list) => list.map((sign) => (indices.has(sign.index) ? change(sign) : sign)));
+            for (const index of indices) {
+                failures.of(index).val = "";
+                flips.get(index).val = null;
+            }
+            return done;
+        });
+    // Unlock all fills the empty places only; Randomize all puts characters picked at random on every sign.
+    const randomized = (sign) => {
+        const own = shuffled(characters.val.map(({ number }) => number));
+        return withPlayers(sign, [...new Set([...own, ...PLAYER_NUMBERS])].slice(0, sign.playersNeeded));
+    };
+
+    // The question's Yes runs the change after the press ended, so the press can't say how it went (ActionButton): this
+    // does.
+    const said = (name, change) => () => change().then(({ ok }) => announce(`${name}: ${ok ? "done" : "failed"}`));
+    const rest = PressRest({
+        press,
+        things: shown,
+        word: signWord,
+        picture: pictureOf,
+        // Three with a monster of their own, not a town's star.
+        stack: () => [...shown()].sort((a, b) => (pictureOf(a) === STAR) - (pictureOf(b) === STAR)),
+        where: () => `${shown().filter(({ unlocked }) => unlocked).length} unlocked`,
+        activeId: activeTab,
+        busy: () => bulk.status.val === "loading",
+        tools: (ask) => {
+            const started = () => shown().filter(({ players, claimed }) => players.length || toInt(claimed, 0));
+            // A sign started while it asks is one more to reset, so it asks again; with none left it does nothing.
+            const askReset = () => {
+                const world = activeTab.val;
+                const n = started().length;
+                if (!n) return;
+                ask({
+                    question: `Reset ${n} ${signWord(n)} in ${world}?`,
+                    confirmLabel: n === 1 ? "Reset it" : "Reset them",
+                    from: resetButton,
+                    lowers: () => started().map(({ index }) => index),
+                    again: askReset,
+                    // Lowers the star points to match; the star signs already unlocked with them stay.
+                    onConfirm: said("Reset all", () => changeAll(world, (sign) => withPlayers(sign, []))),
+                });
+            };
+            const resetButton = ActionButton({
+                label: "Reset all",
+                status: bulk.status,
+                variant: "danger",
+                disabled: () => !started().length,
+                onClick: (e) => {
+                    e.preventDefault();
+                    askReset();
+                },
+            });
+            const randomizeButton = ActionButton({
+                label: "Randomize all",
+                status: bulk.status,
+                disabled: () => !shown().length,
+                onClick: (e) => {
+                    e.preventDefault();
+                    const world = activeTab.val;
+                    const n = shown().length;
+                    ask({
+                        question: `Randomize ${n} ${signWord(n)} in ${world}?`,
+                        confirmLabel: n === 1 ? "Randomize it" : "Randomize them",
+                        from: randomizeButton,
+                        onConfirm: said("Randomize all", () => changeAll(world, randomized)),
+                    });
+                },
+            });
+            return [
+                div(
+                    { class: "press-buttons" },
+                    ActionButton({
+                        label: "Unlock all",
+                        status: bulk.status,
+                        disabled: () => shown().every(({ unlocked }) => unlocked),
+                        onClick: (e) => {
+                            e.preventDefault();
+                            return changeAll(activeTab.val, filled);
+                        },
+                    }),
+                    randomizeButton,
+                    resetButton
+                ),
+            ];
+        },
+    });
+
+    // ---- Reading ----
+    const load = () =>
+        run(async () => {
+            const [rawQuests, rawProg, rawPlaces, rawMobs, people] = await Promise.all([
+                readCList("StarQuests"),
+                gga("StarSignProg"),
+                readCList("MapDispName"),
+                readCList("MapAFKtarget"),
+                readPeople(),
+            ]);
+            const quests = toIndexedArray(rawQuests ?? []);
+            const prog = toIndexedArray(rawProg ?? []);
+            const places = toIndexedArray(rawPlaces ?? []);
+            const mobs = toIndexedArray(rawMobs ?? []);
+            const labels = computeLabels(quests);
+            const read = quests
+                .map((q, i) =>
+                    withProgress(
+                        {
+                            index: i,
+                            label: labels[i],
+                            world: worldOf(labels[i][0]),
+                            place: cleanName(places[q[0]]),
+                            mob: String(mobs[q[0]] ?? ""),
+                            desc: cleanDesc(q[7]),
+                            playersNeeded: parseInt(q[5], 10) || 1,
+                            rewardPoints: toNum(q[6], 0),
+                        },
+                        prog[i]
+                    )
+                )
+                .filter(({ desc }) => desc.length > 0);
+            for (const { index } of read) if (!flips.has(index)) flips.set(index, van.state(null));
+            signs.val = read;
+            characters.val = people;
+            await Promise.all([
+                loadArt(
+                    "mob",
+                    [...new Set(read.map(({ mob }) => mob))].filter((mob) => mob && mob !== "Nothing")
+                ),
+                loadArt("page", ["SignStar2a"]),
+            ]);
+            pictures.val = read.some(({ mob }) => art.get(`mob:${mob}`));
+            tiles({
+                key: [read.map(({ index, label, place }) => [index, label, place]), people],
+                side,
+                ids: read.map(({ index }) => String(index)),
+                make: () => {
+                    for (const [world, grid] of grids)
+                        grid.replaceChildren(...read.filter((sign) => sign.world === world).map(signTile));
+                },
+            });
+        });
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        failures.clear();
+        for (const flip of flips.values()) flip.val = null;
+        return load();
+    };
+
+    const list = TabbedList({
+        name: "Star Signs",
+        activeId: activeTab,
+        onTab: press.close,
+        tabs: worlds.map((world) => ({
+            id: world,
+            label: world,
+            content: [
+                PressAllLine(press, () => `Change all ${shown().length} ${signWord(shown().length)}`),
+                grids.get(world),
+            ],
+        })),
+    });
+    const side = PressSide({ press, list, name: "Star sign", rest, detail });
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container starsigns-tab",
+    return PressFrame({
         title: "Star Signs",
-        description: "Which players completed each star sign, in order.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        description: "Which characters completed each star sign.",
+        reads: "the star signs",
+        load: refresh,
+        busy: () => bulk.status.val === "loading",
         state: { loading, error },
-        loadingText: "Reading star signs",
-        errorTitle: "Couldn't read star signs",
-        initialWrapperClass: "account-list",
-        body: panelHost,
+        pictures,
+        className: "signs-page",
+        list,
+        side,
     });
 };
 
@@ -593,7 +476,7 @@ export default definePage({
     id: "w1.starsigns",
     world: 1,
     system: "Star Signs",
-    description: "Which players completed each star sign, and in what order.",
+    description: "Which characters completed each star sign.",
     keywords: ["Starsigns", "Constellations"],
     lines,
     component: StarSignsTab,

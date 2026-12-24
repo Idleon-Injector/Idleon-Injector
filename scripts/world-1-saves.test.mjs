@@ -2,7 +2,7 @@
 // failed where the player acted.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -68,10 +68,20 @@ const openPage = async (file, ready) => {
     await until(() => pageRead(root) && ready(root), `${file} to load`);
     return root;
 };
-const rowNamed = (root, name) =>
-    byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]) === name);
+// What a thing's picture opens on the right, pressed first.
+const pressed = async (root, name) => {
+    let row;
+    await until(() => (row = pressedRow(root, name)), `${name} on the right`);
+    return row;
+};
+const fieldOf = (row, label) =>
+    byClass(row, "press-field").find((field) => text(byClass(field, "press-field__word")[0]) === label);
+const tileOf = (root, name) =>
+    byClass(root, "press-tile").find((tile) => text(byClass(tile, "press-tile__name")[0]) === name);
+const tileSays = (root, name) => text(byClass(tileOf(root, name), "press-tile__note")[0]);
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
-const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
+// Why a switch's last flip failed stands over what it means.
+const switchSays = (row) => text(byClass(row, "press-switch__note")[0]);
 const flip = (row, on) => switchOf(row).listeners.change({ target: { checked: on } });
 const saveState = (node) =>
     /save-state--(loading|success|error)/.exec(classes(byClass(node, "save-state")[0] ?? { attributes: {} }))?.[1];
@@ -80,32 +90,32 @@ const STAMPS = "src/ui/pages/world-1/stamps/stamps.js";
 
 test("stamps: two exalt flips saving at once both land", async () => {
     g.Compass[4] = ["_1", "a0", "b4"];
-    const root = await openPage(STAMPS, (root) => rowNamed(root, "Mana Stamp"));
+    const root = await openPage(STAMPS, (root) => tileOf(root, "Mana Stamp"));
     const release = holdWrites();
-    const saves = [flip(rowNamed(root, "Sword Stamp"), true)];
+    const saves = [flip(await pressed(root, "Sword Stamp"), true)];
     await tick();
-    saves.push(flip(rowNamed(root, "Mana Stamp"), true));
+    saves.push(flip(await pressed(root, "Mana Stamp"), true));
     await tick();
     release();
     await Promise.all(saves);
     assert.deepEqual([...g.Compass[4]], ["_0", "_1", "_2", "a0", "b4"]);
-    assert.equal(switchOf(rowNamed(root, "Sword Stamp")).checked, true);
+    assert.equal(switchOf(await pressed(root, "Sword Stamp")).checked, true);
 });
 
 test("stamps: an exalt flip keeps a stamp exalted in the game since the page opened", async () => {
     g.Compass[4] = ["_1", "a0", "b4"];
-    const root = await openPage(STAMPS, (root) => rowNamed(root, "Shield Stamp"));
+    const root = await openPage(STAMPS, (root) => tileOf(root, "Shield Stamp"));
     g.Compass[4] = [...g.Compass[4], "_9"]; // exalted in the game
-    await flip(rowNamed(root, "Shield Stamp"), true);
+    await flip(await pressed(root, "Shield Stamp"), true);
     assert.deepEqual([...g.Compass[4]], ["_1", "_5", "_9", "a0", "b4"]);
     await tick();
-    assert.equal(wordsOf(rowNamed(root, "Battleaxe Stamp")), "Exalted", "the page shows the game's own exalt too");
+    assert.match(tileSays(root, "Battleaxe Stamp"), /Exalted/, "the page shows the game's own exalt too");
 });
 
 test("stamps: a refused exalt says why on the row and shows what the game holds", async () => {
     g.Compass[4] = ["_1", "a0", "b4"];
-    const root = await openPage(STAMPS, (root) => rowNamed(root, "Shield Stamp"));
-    const row = rowNamed(root, "Shield Stamp");
+    const root = await openPage(STAMPS, (root) => tileOf(root, "Shield Stamp"));
+    const row = await pressed(root, "Shield Stamp");
     g.Compass[4] = [...g.Compass[4], "_9"]; // exalted in the game
     const restore = refuseWrites(g.Compass, 4);
     try {
@@ -114,17 +124,17 @@ test("stamps: a refused exalt says why on the row and shows what the game holds"
         restore();
     }
     assert.deepEqual([...g.Compass[4]], ["_1", "a0", "b4", "_9"]);
-    assert.equal(wordsOf(row), "game kept old value", "the switch says why it wasn't saved");
+    assert.equal(switchSays(row), "game kept old value", "the switch says why it wasn't saved");
     assert.equal(switchOf(row).checked, false);
     await tick();
-    assert.equal(wordsOf(rowNamed(root, "Battleaxe Stamp")), "Exalted", "the page shows the game's own exalt too");
+    assert.match(tileSays(root, "Battleaxe Stamp"), /Exalted/, "the page shows the game's own exalt too");
 });
 
 // #126 (from #122): a stamp the game exalts between the flip's read and its write isn't written over.
 test("stamps: a stamp the game exalts while a flip saves stays exalted, and the flip says why", async () => {
     g.Compass[4] = ["_1", "a0", "b4"];
-    const root = await openPage(STAMPS, (root) => rowNamed(root, "Shield Stamp"));
-    const row = rowNamed(root, "Shield Stamp");
+    const root = await openPage(STAMPS, (root) => tileOf(root, "Shield Stamp"));
+    const row = await pressed(root, "Shield Stamp");
     const restore = onRequest(/\/game\/gga\/write/, () => g.Compass[4].push("_9"));
     try {
         await flip(row, true);
@@ -132,36 +142,36 @@ test("stamps: a stamp the game exalts while a flip saves stays exalted, and the 
         restore();
     }
     assert.deepEqual([...g.Compass[4]], ["_1", "a0", "b4", "_9"], "the game's exalt stays and nothing is written");
-    assert.equal(wordsOf(row), "changed since");
+    assert.equal(switchSays(row), "changed since");
     assert.equal(switchOf(row).checked, false);
     await tick();
-    assert.equal(wordsOf(rowNamed(root, "Battleaxe Stamp")), "Exalted", "the page shows the game's own exalt");
+    assert.match(tileSays(root, "Battleaxe Stamp"), /Exalted/, "the page shows the game's own exalt");
 });
 
 // #126 (from #122): after a flip that worked, the switches show what the game holds, not the list the page wrote.
 test("stamps: after a flip saves, the page reads the exalts again", async () => {
     g.Compass[4] = ["_1", "a0", "b4"];
-    const root = await openPage(STAMPS, (root) => rowNamed(root, "Shield Stamp"));
+    const root = await openPage(STAMPS, (root) => tileOf(root, "Shield Stamp"));
     const restore = onRequest(/\/game\/gga\/write/, () => g.Compass[4].push("_9"), { after: true });
     try {
-        await flip(rowNamed(root, "Shield Stamp"), true);
+        await flip(await pressed(root, "Shield Stamp"), true);
     } finally {
         restore();
     }
-    assert.equal(wordsOf(rowNamed(root, "Shield Stamp")), "Exalted");
+    assert.match(tileSays(root, "Shield Stamp"), /Exalted/);
     await tick();
-    assert.equal(wordsOf(rowNamed(root, "Battleaxe Stamp")), "Exalted", "the exalt the game added after the write");
+    assert.match(tileSays(root, "Battleaxe Stamp"), /Exalted/, "the exalt the game added after the write");
 });
 
 // Review of #208: the game can hold the list as a numeric-key object, which the read route gives as an array; the
 // write's `expect` holds for an unchanged list in either shape.
 test("stamps: a flip saves when the game holds the exalts as a numeric-key object", async () => {
     g.Compass[4] = { 0: "_1", 1: "a0", 2: "b4" };
-    const root = await openPage(STAMPS, (root) => rowNamed(root, "Shield Stamp"));
-    const row = rowNamed(root, "Shield Stamp");
+    const root = await openPage(STAMPS, (root) => tileOf(root, "Shield Stamp"));
+    const row = await pressed(root, "Shield Stamp");
     await flip(row, true);
     assert.deepEqual([...g.Compass[4]], ["_1", "_5", "a0", "b4"]);
-    assert.equal(wordsOf(row), "Exalted");
+    assert.equal(switchOf(row).checked, true);
 });
 
 // #216: the Exalted Stamp uses from a past limited gem shop sale have their row on Stamps.
@@ -192,8 +202,8 @@ test("stamps: the Exalted Stamp uses row saves the count the game reads", async 
     const before = g.OptionsListAccount[366];
     t.after(() => (g.OptionsListAccount[366] = before));
     g.OptionsListAccount[366] = 2;
-    const root = await openPage(STAMPS, (root) => rowNamed(root, USES));
-    const row = rowNamed(root, USES);
+    const root = await openPage(STAMPS, (root) => tileOf(root, USES));
+    const row = await pressed(root, USES);
     assert.equal(shownValue(row), "2");
     await typeAndEnter(row, 7);
     assert.equal(saveState(row), "success");
@@ -205,8 +215,8 @@ test("stamps: an Exalted Stamp uses count saved while a Refresh reads stays on s
     const before = g.OptionsListAccount[366];
     t.after(() => (g.OptionsListAccount[366] = before));
     g.OptionsListAccount[366] = 2;
-    const root = await openPage(STAMPS, (root) => rowNamed(root, USES));
-    const row = rowNamed(root, USES);
+    const root = await openPage(STAMPS, (root) => tileOf(root, USES));
+    const row = await pressed(root, USES);
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
     // A load's stamp-level reads wait for `gate` while it is set.
@@ -259,21 +269,26 @@ for (const [stored, shows] of [
         const before = g.OptionsListAccount[366];
         t.after(() => (g.OptionsListAccount[366] = before));
         g.OptionsListAccount[366] = stored;
-        const root = await openPage(STAMPS, (root) => rowNamed(root, USES));
-        assert.equal(shownValue(rowNamed(root, USES)), shows);
+        const root = await openPage(STAMPS, (root) => tileOf(root, USES));
+        assert.equal(shownValue(await pressed(root, USES)), shows);
     });
 }
 
 const STATUES = "src/ui/pages/world-1/statues/statues.js";
-const statueRow = (root, index) => byClass(root, "statue-row")[index];
-// The tier shows once, in its step picker: the step that is picked.
+const statueTile = (root, index) => byClass(root, "press-tile")[index];
+// What the statue's picture opens, and in it its Flair (saveState reads that field's own save).
+const statueRow = (root, index) => pressed(root, text(byClass(statueTile(root, index), "press-tile__name")[0]));
+// The tier is a pick out of the statue's four pictures.
 const tierOf = (row) =>
-    text(byClass(row, "step-picker__step").find((node) => node.attributes["aria-checked"] === "true"));
-// The player types into the row's last field (Flair) and presses Enter.
-const typeFlair = (row, value) => {
-    const flair = elements(row)
-        .filter((node) => node.nodeName === "input")
-        .at(-1);
+    text(
+        byClass(
+            byClass(row, "press-choice").find((node) => String(node.attributes["aria-pressed"]) === "true"),
+            "press-choice__name"
+        )[0]
+    );
+const typeFlair = (statue, value) => {
+    const row = fieldOf(statue, "Flair");
+    const [flair] = elements(row).filter((node) => node.nodeName === "input");
     flair.value = value;
     flair.listeners.input({ target: flair });
     row.listeners.keydown({ key: "Enter", target: flair, preventDefault() {} });
@@ -282,13 +297,13 @@ const typeFlair = (row, value) => {
 test("statues: saving one field keeps what the game gained since the page opened", async () => {
     const saved = [[...g.StatueLevels[1]], g.StatueG[1], g.RoyalG[22][1]];
     g.RoyalG[22][1] = 1;
-    const root = await openPage(STATUES, (root) => statueRow(root, 1));
-    const row = statueRow(root, 1);
+    const root = await openPage(STATUES, (root) => statueTile(root, 1));
+    const row = await statueRow(root, 1);
     g.StatueLevels[1][1] = 99999; // deposited in the game
     g.StatueG[1] = 3;
     typeFlair(row, "4");
-    await until(() => ["success", "error"].includes(saveState(row)), "the save");
-    assert.equal(saveState(row), "success");
+    await until(() => ["success", "error"].includes(saveState(fieldOf(row, "Flair"))), "the save");
+    assert.equal(saveState(fieldOf(row, "Flair")), "success");
     assert.deepEqual([...g.StatueLevels[1]], [saved[0][0], 99999]);
     assert.equal(g.StatueG[1], 3);
     assert.equal(g.RoyalG[22][1], 4);
@@ -300,17 +315,17 @@ test("statues: saving one field keeps what the game gained since the page opened
 test("statues: a refused save says why and shows what the game holds", async () => {
     const saved = [g.StatueG[1], g.RoyalG[22][1]];
     g.RoyalG[22][1] = 1;
-    const root = await openPage(STATUES, (root) => statueRow(root, 1));
-    const row = statueRow(root, 1);
+    const root = await openPage(STATUES, (root) => statueTile(root, 1));
+    const row = await statueRow(root, 1);
     g.StatueG[1] = 3;
     const restore = refuseWrites(g.RoyalG[22], 1);
     try {
         typeFlair(row, "4");
-        await until(() => ["success", "error"].includes(saveState(row)), "the save");
+        await until(() => ["success", "error"].includes(saveState(fieldOf(row, "Flair"))), "the save");
     } finally {
         restore();
     }
-    assert.equal(saveState(row), "error");
+    assert.equal(saveState(fieldOf(row, "Flair")), "error");
     assert.equal(g.StatueG[1], 3);
     await tick();
     assert.equal(tierOf(row), "Zenith");
@@ -322,14 +337,14 @@ test("statues: a save refused because the character changed keeps the rows' own 
     const saved = [g.StatueG[1], g.RoyalG[22][1], g.UserInfo[0]];
     g.RoyalG[22][1] = 1;
     g.StatueG[1] = 0;
-    const root = await openPage(STATUES, (root) => statueRow(root, 1));
-    const row = statueRow(root, 1);
+    const root = await openPage(STATUES, (root) => statueTile(root, 1));
+    const row = await statueRow(root, 1);
     g.UserInfo[0] = "Lumi_Alt"; // another character in play, with its own statues
     g.StatueG[1] = 3;
     try {
         typeFlair(row, "4");
-        await until(() => ["success", "error"].includes(saveState(row)), "the save");
-        assert.equal(saveState(row), "error");
+        await until(() => ["success", "error"].includes(saveState(fieldOf(row, "Flair"))), "the save");
+        assert.equal(saveState(fieldOf(row, "Flair")), "error");
         await tick();
         assert.notEqual(tierOf(row), "Zenith", "the other character's tier stays out of the row");
     } finally {
@@ -341,8 +356,8 @@ test("statues: a save refused because the character changed keeps the rows' own 
 test("statues: a save queued behind another keeps a deposit the game made meanwhile", async () => {
     const saved = [[...g.StatueLevels[2]], g.RoyalG[22][2]];
     g.RoyalG[22][2] = 1;
-    const root = await openPage(STATUES, (root) => statueRow(root, 2));
-    const row = statueRow(root, 2);
+    const root = await openPage(STATUES, (root) => statueTile(root, 2));
+    const row = await statueRow(root, 2);
     const release = holdWrites();
     try {
         typeFlair(row, "2");
@@ -352,7 +367,7 @@ test("statues: a save queued behind another keeps a deposit the game made meanwh
     } finally {
         release();
     }
-    await until(() => g.RoyalG[22][2] === 3 && saveState(row) === "success", "both saves");
+    await until(() => g.RoyalG[22][2] === 3 && saveState(fieldOf(row, "Flair")) === "success", "both saves");
     assert.equal(g.StatueLevels[2][1], 77777, "the game's deposit isn't put back");
     [g.StatueLevels[2], g.RoyalG[22][2]] = saved;
 });
@@ -361,8 +376,8 @@ test("statues: a save queued behind another keeps a deposit the game made meanwh
 test("statues: Flair set back to its first value while the change saves is saved too", async () => {
     const saved = g.RoyalG[22][3];
     g.RoyalG[22][3] = 1;
-    const root = await openPage(STATUES, (root) => statueRow(root, 3));
-    const row = statueRow(root, 3);
+    const root = await openPage(STATUES, (root) => statueTile(root, 3));
+    const row = await statueRow(root, 3);
     const realFetch = globalThis.fetch;
     let release;
     const gate = new Promise((resolve) => (release = resolve));
@@ -389,8 +404,8 @@ test("statues: Flair set back to its first value while the change saves is saved
 test("statues: a third Flair save doesn't write the deposit an earlier save showed over a newer one", async () => {
     const saved = [[...g.StatueLevels[4]], g.RoyalG[22][4]];
     g.RoyalG[22][4] = 1;
-    const root = await openPage(STATUES, (root) => statueRow(root, 4));
-    const row = statueRow(root, 4);
+    const root = await openPage(STATUES, (root) => statueTile(root, 4));
+    const row = await statueRow(root, 4);
     const realFetch = globalThis.fetch;
     const releases = [];
     const gates = [1, 2].map(() => new Promise((resolve) => releases.push(resolve)));
@@ -412,7 +427,7 @@ test("statues: a third Flair save doesn't write the deposit an earlier save show
         g.StatueLevels[4][1] = 88888; // and again while the second runs
         typeFlair(row, "4");
         releases[1]();
-        await until(() => g.RoyalG[22][4] === 4 && saveState(row) === "success", "the third save");
+        await until(() => g.RoyalG[22][4] === 4 && saveState(fieldOf(row, "Flair")) === "success", "the third save");
         assert.equal(g.StatueLevels[4][1], 88888, "the game's newer deposit isn't put back");
     } finally {
         globalThis.fetch = realFetch;
@@ -422,18 +437,18 @@ test("statues: a third Flair save doesn't write the deposit an earlier save show
 });
 
 test("statues: names show the game's underscores as spaces, in normal case", async () => {
-    const root = await openPage(STATUES, (root) => statueRow(root, 7));
-    assert.equal(text(byClass(statueRow(root, 7), "account-row__name")[0]), "Thicc Skin");
+    const root = await openPage(STATUES, (root) => statueTile(root, 7));
+    assert.equal(text(byClass(statueTile(root, 7), "press-tile__name")[0]), "Thicc Skin");
 });
 
 // CodeRabbit on #212: a Set all question asked for one character, answered after Refresh read another whose same
 // statues would come down, asks again for that one instead of lowering its statues unasked.
-test("statues: a Set all question asks again once Refresh has read another character", async () => {
+test("statues: a Set all question goes with its character once Refresh has read another one", async () => {
     const saved = [g.StatueLevels.map((entry) => [...entry]), g.UserInfo[0]];
     g.StatueLevels.forEach((entry) => (entry[0] = 3));
     g.StatueLevels[0][0] = 10;
     try {
-        const root = await openPage(STATUES, (root) => statueRow(root, 0));
+        const root = await openPage(STATUES, (root) => statueTile(root, 0));
         const label = () => text(byClass(root, "tabbed-list__tools-label")[0]);
         const control = byClass(root, "account-setall-row")[0];
         const apply = elements(control).find((node) => node.nodeName === "button" && text(node).trim() === "Set all");
@@ -443,20 +458,21 @@ test("statues: a Set all question asks again once Refresh has read another chara
             .listeners.input({ target: { value: "5" } });
         await tick();
         await apply.listeners.click({ preventDefault() {} });
-        await until(() => label() === "Lower 1 statue to level 5?", "the question");
+        await until(
+            () => label() === "Lower 1 statue to level 5?",
+            () => `the question (${label()})`
+        );
         g.UserInfo[0] = "Lumi_Alt"; // another character, whose first statue is above 5 too
         const refresh = elements(root).find((node) => node.nodeName === "button" && text(node).trim() === "Refresh");
         await refresh.listeners.click({ preventDefault() {}, currentTarget: refresh });
         await until(() => !refresh.attributes.disabled, "the other character's read");
         const writes = () => requests.filter((entry) => entry.includes("/write")).length;
         const before = writes();
+        assert.notEqual(label(), "Lower 1 statue to level 5?", "nobody is asked about the other one");
         await byClass(root, "tabbed-list__yes")[0].listeners.click({});
         await tick();
-        assert.equal(label(), "Lower 1 statue to level 5?", "it asks again");
         assert.equal(writes(), before, "nothing was written");
         assert.equal(g.StatueLevels[0][0], 10);
-        await byClass(root, "tabbed-list__yes")[0].listeners.click({});
-        await until(() => g.StatueLevels[0][0] === 5, "the answer for the character now in play");
     } finally {
         g.StatueLevels.forEach((entry, i) => (entry[0] = saved[0][i][0]));
         g.UserInfo[0] = saved[1];
@@ -464,25 +480,28 @@ test("statues: a Set all question asks again once Refresh has read another chara
 });
 
 const PETS = "src/ui/pages/world-1/pets/pets.js";
-// A pet is a row: its tier is a step picker (Off | Normal | Pets+), its token a switch.
-const petRow = (root, id) =>
-    byClass(root, "pet-row").find((row) => String(row.attributes["data-pet-id"]) === String(id));
+// A pet is its picture: what it opens has its tier in a step picker (Off | Normal | Pets+) and its token as a switch.
+const petRow = (root, id) => pressedRow(root, petName(id));
+const petName = (id) =>
+    g.MonsterDefinitionsGET.h[game.gga.CustomLists.h.CompanionDB[id][0]].h.Name.replaceAll("_", " ");
 const pickTier = (root, id, tier) =>
     byClass(petRow(root, id), "step-picker__step")
         .find((step) => text(step) === tier)
         .listeners.click({});
 const tierShown = (root, id) =>
     text(byClass(petRow(root, id), "step-picker__step").find((step) => step.attributes["aria-checked"] === "true"));
-const flipToken = (root, id) => {
-    const box = elements(petRow(root, id)).find((node) =>
-        String(node.attributes["aria-label"]).startsWith("Pet token for")
-    );
-    return box.listeners.change({ target: box });
+const tokenSwitch = (root, id) => switchOf(petRow(root, id));
+const tokenShown = (root, id) => {
+    const { checked } = tokenSwitch(root, id).attributes;
+    return Boolean(typeof checked === "function" ? checked() : checked);
 };
-const tokenShown = (root, id) =>
-    elements(petRow(root, id)).find((node) => String(node.attributes["aria-label"]).startsWith("Pet token for"))
-        .attributes.checked;
-const alertText = (root) => text(elements(root).find((node) => node.attributes.role === "alert"));
+const flipToken = (root, id) => {
+    const box = tokenSwitch(root, id);
+    return box.listeners.change({ target: { checked: !tokenShown(root, id) } });
+};
+// Why the last pick of a pet's tier, or its token's flip, failed: under each, on the right.
+const tierSays = (root, id) => text(byClass(petRow(root, id), "press-pick__said")[0]);
+const tokenSays = (root, id) => switchSays(petRow(root, id));
 // The game's trade-screen token button: adds the pet when a token is free (the fake game owns 2).
 const tokenInGame = (id) => (g.OptionsListAccount[606] = `${g.OptionsListAccount[606]},${id}`);
 
@@ -502,15 +521,12 @@ test("pets: a token the game no longer has room for is refused, and says why", a
     await flipToken(root, 5);
     assert.equal(g.OptionsListAccount[606], "2,9");
     await tick();
-    assert.equal(alertText(root), "All tokens are in use. Remove one first.");
+    assert.equal(tokenSays(root, 5), "All tokens are in use. Remove one first.");
     g.OptionsListAccount[606] = "2,5";
 });
 
 const tokenDisabled = (root, id) => {
-    const box = elements(petRow(root, id)).find((node) =>
-        String(node.attributes["aria-label"]).startsWith("Pet token for")
-    );
-    const disabled = box.attributes.disabled;
+    const { disabled } = tokenSwitch(root, id).attributes;
     return Boolean(typeof disabled === "function" ? disabled() : disabled);
 };
 
@@ -528,7 +544,7 @@ test("pets: with every token in use, a token press says so and writes nothing (#
     g.OptionsListAccount[606] = "2,5";
     const root = await openPage(PETS, (root) => petRow(root, 12));
     await flipToken(root, 12);
-    await until(() => alertText(root) === "All tokens are in use. Remove one first.", "the reason");
+    await until(() => tokenSays(root, 12) === "All tokens are in use. Remove one first.", "the reason");
     assert.equal(g.OptionsListAccount[606], "2,5");
 });
 
@@ -569,7 +585,7 @@ test("pets: a token the game picks while a token removal reads the config stays,
         restore();
     }
     assert.equal(g.OptionsListAccount[606], "2,9", "nothing is written over the game's new token");
-    await until(() => alertText(root) === "Tokens changed in the game. Try again.", "the reason");
+    await until(() => tokenSays(root, 2) === "Tokens changed in the game. Try again.", "the reason");
     await until(() => tierShown(root, 9) === "Normal", "the page to show the game's new token");
     g.OptionsListAccount[606] = "2,5";
 });
@@ -588,7 +604,7 @@ for (const tier of ["Pets+", "Off"]) {
             await pickTier(root, 12, tier);
             assert.equal(g.OptionsListAccount[606], "2,12");
             assert.equal((await fetchConfig()).cheatConfig.w1.companion.companions, "12:0", "the tiers are unchanged");
-            await until(() => alertText(root) === "This pet has a token now.", "the reason");
+            await until(() => tierSays(root, 12) === "This pet has a token now.", "the reason");
         } finally {
             await updateSessionConfig({ cheatConfig: { w1: { companion: { companions: before } } } });
             g.OptionsListAccount[606] = "2,5";
@@ -608,7 +624,7 @@ test("pets: Pets+ on a pet the game gives a token during the save is refused, an
         const restore = onRequest(/\/cheat-states$/, () => tokenInGame(12));
         try {
             pickTier(root, 12, "Pets+"); // the pick saves in the background
-            await until(() => alertText(root) === "This pet has a token now.", "the reason");
+            await until(() => tierSays(root, 12) === "This pet has a token now.", "the reason");
         } finally {
             restore();
         }
@@ -710,82 +726,85 @@ for (const [press, tier, wanted] of [
 }
 
 const STAR_SIGNS = "src/ui/pages/world-1/star-signs/star-signs.js";
-const signsReady = (root) => byClass(root, "starsign-row").length > 0;
-// A sign's row opens its players in place, from the task (the row's opener).
+const signsReady = (root) => byClass(root, "press-tile").length > 0;
+// A sign's picture opens who did it, on the right.
 const openSign = async (label) => {
     const root = await openPage(STAR_SIGNS, signsReady);
-    const row = byClass(root, "starsign-row").find((node) => node.attributes["data-sign"] === label);
-    byClass(row, "starsign-row__open")[0].listeners.click({});
-    await until(() => byClass(root, "starsign-detail")[0], "the sign to open");
+    await pressed(root, label);
     return root;
 };
-const detailOf = (root) => byClass(root, "starsign-detail")[0];
+const LETTERS = "_abcdefghijk";
+const choicesOf = (root, label) => byClass(pressedRow(root, label), "press-choice");
+const whoDid = (root, label) =>
+    choicesOf(root, label)
+        .filter((choice) => String(choice.attributes["aria-pressed"]) === "true")
+        .map((choice) => LETTERS[Number(choice.attributes["data-id"]) - 1])
+        .join("");
+// Pressing a character puts them on the sign or takes them off.
+const pressWho = (root, label, letter) => {
+    const choice = choicesOf(root, label)[LETTERS.indexOf(letter)];
+    return choice.listeners.click({ currentTarget: choice });
+};
+const whySign = (root, label) => text(byClass(pressedRow(root, label), "press-pick__said")[0]);
 // What a screen reader was last told (announce, in inPlace.js).
 const spoken = () => elements(globalThis.document.body).find((node) => node.attributes.role === "status")?.textContent;
-const chipLetters = (root) =>
-    byClass(detailOf(root), "starsign-player-chip").map((chip) => chip.attributes["data-letter"]);
-// Taking a player off is one press; Undo puts them back.
-const removeChip = (root, at) => {
-    const remove = byClass(detailOf(root), "starsign-remove-btn")[at];
-    return remove.listeners.click({ currentTarget: remove });
-};
 
-test("star signs: taking a player off saves at once, with no Click again", async () => {
-    const saved = [...g.StarSignProg[1]];
-    g.StarSignProg[1] = ["_a", 0];
-    const root = await openSign("A-2");
-    assert.deepEqual(chipLetters(root), ["_", "a"]);
-    removeChip(root, 0);
-    await until(() => g.StarSignProg[1][0] === "a", "the press to take the player off");
-    g.StarSignProg[1] = saved;
-});
-
-test("star signs: removing a player keeps a completion made in the game since", async () => {
-    const saved = [...g.StarSignProg[1]];
-    g.StarSignProg[1] = ["_", 0];
-    const root = await openSign("A-2");
-    g.StarSignProg[1] = ["_c", 1]; // character c completed it in the game
-    const detail = detailOf(root);
-    removeChip(root, 0);
-    await until(() => ["success", "error"].includes(saveState(detail)), "the save");
-    assert.equal(saveState(detail), "success");
-    assert.equal(g.StarSignProg[1][0], "c");
-    await tick();
-    assert.deepEqual(chipLetters(root), ["c"], "the open sign shows what the game holds");
-    g.StarSignProg[1] = saved;
-});
-
-test("star signs: a refused save says why in the open sign and shows the game's players", async () => {
+test("star signs: taking a character off saves at once, with no Click again", async () => {
+    const saved = [...g.StarSignProg[3]];
+    g.StarSignProg[3] = ["_a", 0];
     const root = await openSign("A-4");
-    const detail = detailOf(root);
-    const before = chipLetters(root);
+    assert.equal(whoDid(root, "A-4"), "_a");
+    pressWho(root, "A-4", "_");
+    await until(() => g.StarSignProg[3][0] === "a", "the press to take the character off");
+    g.StarSignProg[3] = saved;
+});
+
+test("star signs: taking a character off keeps a completion made in the game since", async () => {
+    const saved = [...g.StarSignProg[3]];
+    g.StarSignProg[3] = ["_", 0];
+    const root = await openSign("A-4");
+    g.StarSignProg[3] = ["_c", 0]; // character c completed it in the game
+    pressWho(root, "A-4", "_");
+    await until(() => g.StarSignProg[3][0] === "c", "the save");
+    await until(() => whoDid(root, "A-4") === "c", "the open sign to show what the game holds");
+    g.StarSignProg[3] = saved;
+});
+
+test("star signs: two characters pressed at once both land, in that order", async () => {
+    const saved = [...g.StarSignProg[3]];
+    g.StarSignProg[3] = ["", 0];
+    const root = await openSign("A-4");
+    pressWho(root, "A-4", "b");
+    pressWho(root, "A-4", "_");
+    await until(() => g.StarSignProg[3][0] === "b_", "both");
+    g.StarSignProg[3] = saved;
+});
+
+test("star signs: a full sign takes no more characters", async () => {
+    const saved = [...g.StarSignProg[3]];
+    g.StarSignProg[3] = ["_ab", 1]; // A-4 needs 3
+    const root = await openSign("A-4");
+    const off = choicesOf(root, "A-4").filter(({ attributes: { disabled } }) =>
+        typeof disabled === "function" ? disabled() : disabled
+    );
+    assert.equal(off.length, choicesOf(root, "A-4").length - 3);
+    g.StarSignProg[3] = saved;
+});
+
+test("star signs: a refused save says why in the open sign and shows who the game holds", async () => {
+    const saved = [...g.StarSignProg[3]];
+    g.StarSignProg[3] = ["_ab", 1];
+    const root = await openSign("A-4");
     const restore = refuseWrites(g.StarSignProg[3], 0);
     try {
-        removeChip(root, 0);
-        await until(() => ["success", "error"].includes(saveState(detailOf(root))), "the save");
+        pressWho(root, "A-4", "_");
+        await until(() => whySign(root, "A-4") === "game kept old value", "the reason");
     } finally {
         restore();
     }
-    assert.equal(detailOf(root), detail, "the open sign stays, with its save state");
-    assert.equal(saveState(detail), "error");
-    assert.equal(text(byClass(detail, "save-state__label")[0]).trim(), "game kept old value");
-    await tick();
-    assert.deepEqual(chipLetters(root), before);
-});
-
-test("star signs: Undo in the open sign puts the players back and shows them", async () => {
-    const saved = [...g.StarSignProg[1]];
-    g.StarSignProg[1] = ["_a", 0];
-    const root = await openSign("A-2");
-    const detail = detailOf(root);
-    removeChip(root, 0);
-    await until(() => saveState(detail) === "success", "the save");
-    assert.equal(g.StarSignProg[1][0], "a");
-    await byClass(detail, "save-state__undo")[0].listeners.click({});
-    await until(() => g.StarSignProg[1][0] === "_a", "the undo");
-    await until(() => chipLetters(root).join("") === "_a", "the open sign to show the players again");
-    assert.equal(detailOf(root), detail);
-    g.StarSignProg[1] = saved;
+    await until(() => whoDid(root, "A-4") === "_ab", "who the game holds");
+    assert.equal(tileSays(root, "A-4"), "Not saved");
+    g.StarSignProg[3] = saved;
 });
 
 test("star signs: Reset all asks in the tray, then clears a sign completed in the game since the page opened and says so", async () => {
@@ -860,12 +879,11 @@ test("star signs: star points move by what a sign gives, so points spent on star
     g.OptionsListAccount[40] = 5; // what's left after spending points on star signs
     try {
         const root = await openSign("A-4");
-        const detail = detailOf(root);
-        removeChip(root, 0);
-        await until(() => saveState(detail) === "success", "the save");
+        pressWho(root, "A-4", "_");
+        await until(() => whoDid(root, "A-4") === "ab", "the save");
         assert.equal(Number(g.OptionsListAccount[40]), 1, "unclaiming takes back the sign's 4 points, not the total");
-        await byClass(detail, "save-state__undo")[0].listeners.click({});
-        await until(() => g.StarSignProg[3][0] === "_ab", "the undo");
+        pressWho(root, "A-4", "_");
+        await until(() => g.StarSignProg[3][0] === "ab_", "the character back on");
         await until(() => Number(g.OptionsListAccount[40]) === 5, "and claiming again gives them back");
     } finally {
         g.StarSignProg[3] = saved;
@@ -880,11 +898,10 @@ test("star signs: star points that aren't a number are refused, and nothing is w
     g.OptionsListAccount[40] = "lots";
     try {
         const root = await openSign("A-4");
-        const detail = detailOf(root);
         const writes = () => requests.filter((entry) => entry.includes("/write")).length;
         const before = writes();
-        removeChip(root, 0);
-        await until(() => saveState(detail) === "error", "the save to fail");
+        pressWho(root, "A-4", "_");
+        await until(() => whySign(root, "A-4"), "the save to fail");
         assert.equal(writes(), before, "nothing was written");
         assert.equal(g.StarSignProg[3][0], "_ab");
         assert.equal(g.OptionsListAccount[40], "lots");
@@ -910,10 +927,8 @@ test("star signs: points the game spends while a save runs aren't given back", a
     };
     try {
         const root = await openSign("A-4");
-        const detail = detailOf(root);
-        removeChip(root, 0);
-        await until(() => ["success", "error"].includes(saveState(detail)), "the save");
-        assert.equal(saveState(detail), "error", "the save says the game changed it");
+        pressWho(root, "A-4", "_");
+        await until(() => whySign(root, "A-4"), "the save to say the game changed it");
         assert.equal(Number(g.OptionsListAccount[40]), 1, "the spent points stay spent");
     } finally {
         globalThis.fetch = realFetch;
@@ -959,11 +974,11 @@ test("star signs: a sign the game claims during a save isn't counted twice", asy
     }
 });
 
-test("star signs: the row's switch fills a sign with the players it still needs, and off clears it", async () => {
+test("star signs: the switch fills a sign with the players it still needs, and off clears it", async () => {
     const saved = [...g.StarSignProg[0]];
     g.StarSignProg[0] = ["c", 0]; // A-1 needs 4; character c has it
-    const root = await openPage(STAR_SIGNS, signsReady);
-    const row = byClass(root, "starsign-row").find((node) => node.attributes["data-sign"] === "A-1");
+    const root = await openSign("A-1");
+    const row = pressedRow(root, "A-1");
     const box = elements(row).find((node) => node.nodeName === "input" && node.attributes.role === "switch");
     box.checked = true;
     await box.listeners.change({ target: box });
@@ -978,14 +993,14 @@ test("star signs: the row's switch fills a sign with the players it still needs,
 
 // OptionsListAccount[40] is the star points balance the game spends on star signs: a change moves it by the sign's
 // points (A-1 gives 3), so points already spent stay spent.
-test("star signs: the row's switch moves star points by what a sign gives, so points spent stay spent", async () => {
+test("star signs: the switch moves star points by what a sign gives, so points spent stay spent", async () => {
     const saved = [...g.StarSignProg[0]];
     const savedPoints = g.OptionsListAccount[40];
     g.StarSignProg[0] = ["", 0];
     g.OptionsListAccount[40] = 5; // what's left after spending points on star signs
     try {
-        const root = await openPage(STAR_SIGNS, signsReady);
-        const row = byClass(root, "starsign-row").find((node) => node.attributes["data-sign"] === "A-1");
+        const root = await openSign("A-1");
+        const row = pressedRow(root, "A-1");
         const box = elements(row).find((node) => node.nodeName === "input" && node.attributes.role === "switch");
         box.checked = true;
         await box.listeners.change({ target: box });
@@ -1009,7 +1024,7 @@ test("stamps: a Set all question is dropped when the page search changes", async
     const saved = g.StampLevel[0].map((level) => level);
     g.StampLevel[0] = saved.map(() => 3);
     try {
-        const root = await openPage(STAMPS, (root) => rowNamed(root, "Mana Stamp"));
+        const root = await openPage(STAMPS, (root) => tileOf(root, "Mana Stamp"));
         const control = byClass(root, "account-setall-row")[0];
         const apply = elements(control).find((node) => node.nodeName === "button" && text(node).trim() === "Set all");
         control.querySelector = () => apply; // the fake DOM has no selectors; the page asks for its button
@@ -1043,7 +1058,7 @@ test("pets: Pets+ on a pet the game gives a token after the save read the tokens
         const restore = onRequest(/\/config\/save$/, () => tokenInGame(12));
         try {
             pickTier(root, 12, "Pets+"); // the pick saves in the background
-            await until(() => alertText(root) === "This pet has a token now.", "the reason");
+            await until(() => tierSays(root, 12) === "This pet has a token now.", "the reason");
         } finally {
             restore();
         }
@@ -1069,7 +1084,7 @@ test("pets: Pets+ on a token pet the game gives its token back during the save i
         const restore = onRequest(/\/config\/save$/, () => tokenInGame(2));
         try {
             pickTier(root, 2, "Pets+"); // the pick saves in the background
-            await until(() => alertText(root) === "This pet has a token now.", "the reason");
+            await until(() => tierSays(root, 2) === "This pet has a token now.", "the reason");
         } finally {
             restore();
         }
@@ -1081,89 +1096,27 @@ test("pets: Pets+ on a token pet the game gives its token back during the save i
     }
 });
 
-// #126 (CodeRabbit on #208): a tray answer could start a second save while one ran, and the first one's failure then
-// put its message over the newer save's.
-const attr = (node, name) =>
-    typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
-const petsAskingWhileASaveRuns = async () => {
-    const { updateSessionConfig } = await importRepo("src/ui/services/api.js");
-    await updateSessionConfig({ cheatConfig: { w1: { companion: { companions: "12:1" } } } }); // pet 12 at Pets+
-    g.OptionsListAccount[606] = "2";
-    const root = await openPage(PETS, (root) => petRow(root, 12) && tierShown(root, 12) === "Pets+");
-    const pane = elements(root).find(
-        (node) => node.attributes["data-tab"] && elements(node).includes(petRow(root, 12))
-    );
-    elements(root)
-        .find((node) => node.attributes.role === "tab" && text(node).trim().startsWith(pane.attributes["data-tab"]))
-        .listeners.click({});
-    for (let i = 0; i < 5; i++) await tick(); // the switch drops any question on its next update, so it comes first
-    const tray = byClass(root, "tabbed-list__tools")[0];
-    const normalAll = elements(tray).find((node) => node.nodeName === "button" && text(node).trim() === "Normal");
-    await normalAll.listeners.click({ preventDefault() {}, currentTarget: normalAll });
-    await until(() => trayLabel(root).startsWith("Lower 1 pet"), "the question");
-    // Pet 2's token comes off; its token write waits, and the game picks a token meanwhile, so it fails.
-    const realFetch = globalThis.fetch;
-    let release;
-    const gate = new Promise((resolve) => (release = resolve));
-    let held = false;
-    globalThis.fetch = async (url, options) => {
-        if (!held && String(url).includes("/write")) {
-            held = true;
-            tokenInGame(9);
-            await gate;
-        }
-        return realFetch(url, options);
-    };
-    const tokenSave = flipToken(root, 2);
-    await until(() => held, "pet 2's token write to wait");
-    const yes = byClass(root, "tabbed-list__yes")[0];
-    const done = async () => {
-        release();
-        globalThis.fetch = realFetch;
-        await tokenSave;
-    };
-    return { root, yes, done };
-};
-
-test("pets: the tray's Yes waits while a save runs", async () => {
+// #126 (CodeRabbit on #208): a question's answer could start a second save while one ran. A pet pressed now takes the
+// question away, so nothing of one is left to answer while that pet saves.
+test("pets: a pet pressed while everything's question is open takes the question away", async () => {
     const { fetchConfig, updateSessionConfig } = await importRepo("src/ui/services/api.js");
     const before = (await fetchConfig()).cheatConfig.w1.companion.companions;
-    let done = async () => {};
+    await updateSessionConfig({ cheatConfig: { w1: { companion: { companions: "2:1,12:1" } } } });
+    g.OptionsListAccount[606] = "";
     try {
-        let yes;
-        ({ yes, done } = await petsAskingWhileASaveRuns());
-        assert.equal(Boolean(attr(yes, "disabled")), true, "Yes is off while pet 2 saves");
-        await done();
-        assert.equal(Boolean(attr(yes, "disabled")), false, "Yes is back once it ended");
-    } finally {
-        await done();
-        await updateSessionConfig({ cheatConfig: { w1: { companion: { companions: before } } } });
-        g.OptionsListAccount[606] = "2,5";
-    }
-});
-
-test("pets: a save that fails after a newer one started leaves the newer one's message", async () => {
-    const { fetchConfig, updateSessionConfig } = await importRepo("src/ui/services/api.js");
-    const before = (await fetchConfig()).cheatConfig.w1.companion.companions;
-    let done = async () => {};
-    try {
-        let root;
-        let yes;
-        ({ root, yes, done } = await petsAskingWhileASaveRuns());
-        await yes.listeners.click({}); // a press that got through: the newer save
-        // All to Normal: pet 12 comes down from Pets+, and the tab's other pets come up from Off.
-        let saved = [];
-        for (let i = 0; i < 100 && !saved.includes("12:0"); i++) {
-            await new Promise((resolve) => setTimeout(resolve, 10));
-            saved = String((await fetchConfig()).cheatConfig.w1.companion.companions).split(",");
-        }
-        assert.ok(saved.includes("12:0"), `the newer save landed (saved: ${saved})`);
+        const root = await openPage(PETS, (root) => byClass(root, "press-tile").length > 0);
+        const normalAll = elements(root).find(
+            (node) => node.nodeName === "button" && text(node).trim() === "All Normal"
+        );
+        await normalAll.listeners.click({ preventDefault() {}, currentTarget: normalAll });
+        await until(() => /^Lower \d+ pets? in /.test(trayLabel(root)), "the question");
+        await until(() => petRow(root, 12), "pet 12 on the right");
+        await until(() => trayLabel(root).startsWith("All "), "the question to go");
+        const saved = String((await fetchConfig()).cheatConfig.w1.companion.companions);
+        await byClass(root, "tabbed-list__yes")[0].listeners.click({});
         for (let i = 0; i < 10; i++) await tick();
-        await done(); // the older save fails now
-        for (let i = 0; i < 10; i++) await tick();
-        assert.equal(alertText(root), "", "the older failure says nothing over the newer save");
+        assert.equal(String((await fetchConfig()).cheatConfig.w1.companion.companions), saved, "nothing was saved");
     } finally {
-        await done();
         await updateSessionConfig({ cheatConfig: { w1: { companion: { companions: before } } } });
         g.OptionsListAccount[606] = "2,5";
     }
@@ -1191,11 +1144,14 @@ test("star signs: a Reset all question is dropped when the page search changes",
 // #204: a tray question checks again, when answered, what it takes away.
 test("stamps: a stamp exalted while Unexalt all asks is one more to take away, so it asks again", async () => {
     g.Compass[4] = ["_1", "a0", "b4"];
-    const root = await openPage(STAMPS, (root) => rowNamed(root, "Mana Stamp"));
+    const root = await openPage(STAMPS, (root) => tileOf(root, "Mana Stamp"));
     const unexalt = elements(root).find((node) => node.nodeName === "button" && text(node).trim() === "Unexalt all");
     unexalt.listeners.click({ preventDefault() {} });
     await until(() => /^Unexalt 1 /.test(trayLabel(root)), "the question");
-    await flip(rowNamed(root, "Mana Stamp"), true);
+    g.Compass[4] = [...g.Compass[4], "_2"]; // exalted in the game, and the page reads it
+    const refresh = elements(root).find((node) => node.nodeName === "button" && text(node).trim() === "Refresh");
+    await refresh.listeners.click({ preventDefault() {}, currentTarget: refresh });
+    await until(() => /Exalted/.test(tileSays(root, "Mana Stamp")), "the read");
     const writes = () => requests.filter((entry) => entry.includes("/write")).length;
     const before = writes();
     await byClass(root, "tabbed-list__yes")[0].listeners.click({});

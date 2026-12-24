@@ -1,5 +1,5 @@
 /**
- * World 1 > Ore Munchers (game v145): one tab per muncher, its rank and its five foods' levels, for free.
+ * World 1 > Ore Munchers (game v145): each muncher's rank and its five foods' levels, for free.
  *
  * Game data:
  *   Research[19][2m]     muncher m's rank (no cap); [2m+1] its EXP, which this page never changes
@@ -9,169 +9,256 @@
  *                        ("RankREQ_forBonus": food 2 at rank 5, food 3 at 15, food 4 at 25), and the ore it eats,
  *                        whose picture the menu shows beside it
  *
- * Set all sets the open tab's food levels only (Lumi, 2026-12-13): the rank row isn't one of its lines.
+ * A line per muncher: itself as it stands in the mine, then its foods as the ores they are (PressPage). With nothing
+ * pressed, Set all sets the foods' levels only (Lumi, 2026-12-13): a rank isn't one of them.
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readComputed } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { TabbedList } from "../../../components/views/account/tabShared.js";
-import { resolveNumberInput, toInt, writeVerified } from "../../../components/views/account/accountShared.js";
+import {
+    ACCOUNT,
+    pictureIn,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressFrame,
+    PressLevel,
+    PressList,
+    PressRest,
+    SetAllLevels,
+    useFailures,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
+import { runBulkSet, toInt, useWriteStatus, writeVerified } from "../../../components/views/account/accountShared.js";
 
-const { div, span } = van.tags;
+const { div } = van.tags;
 
 // The game draws each muncher's name as a picture over its menu ("Sparkie" over "Ore Muncher", OM_NameA0.png and on), so
-// the names are written here; a tab is the first word, its full name a search word.
+// the names are written here.
 const MUNCHERS = ["Sparkie", "Lunarite", "Vampirium", "Evermere", "Bauble", "Topazium", "Behemoure"];
 const FOODS = 5;
-const TABS = MUNCHERS.map((label, m) => ({ id: `muncher-${m}`, label, keywords: [`${label} Ore Muncher`] }));
 
 const rankPath = (m) => `Research[19][${2 * m}]`;
 const foodPath = (m, k) => `Research[20][${5 * m + k}]`;
 
 // A muncher as it stands in the mine: OreMunchA to OreMunchG.
 const muncherPicture = (m) => `OreMunch${"ABCDEFG"[m]}`;
-
-const RankRow = ({ rank, m, pictures }) =>
-    EditableNumberRow({
-        valueState: rank,
-        normalize: (raw) => resolveNumberInput(raw, { min: 0, fallback: null, strict: true }),
-        write: (next) => writeVerified(rankPath(m), next),
-        adjustInput: (raw, delta, current) => Math.max(0, resolveNumberInput(raw, { fallback: current ?? 0 }) + delta),
-        renderInfo: () => [pictures.of(muncherPicture(m)), span({ class: "account-row__name" }, "Rank")],
-        rowClass: pictures.rowClass,
-        // No `setAll`: Set all never changes a rank.
-    });
-
-const FoodRow = ({ food, rank, m, k, onSaved, pictures }) =>
-    ClampedLevelRow({
-        valueState: food.level,
-        writePath: foodPath(m, k),
-        max: null,
-        integerMode: "round",
-        // Its own write, so the bonus is read again after each save (Set all's too).
-        write: async (next) => {
-            const saved = await writeVerified(foodPath(m, k), next);
-            onSaved();
-            return saved;
-        },
-        renderInfo: () => [
-            pictures.of(() => food.ore.val),
-            RowTitles({
-                bonus: () => food.text.val,
-                name: () => food.name.val,
-                note: () => (rank.val < food.rank.val ? `Rank ${food.rank.val}` : ""),
-            }),
-        ],
-        rowClass: pictures.rowClass,
-    });
+const MUNCHER_BOX = [100, 80];
+// As high as a muncher, so the names of a line start together.
+const ORE_BOX = [72, 80];
+const foodWord = (n) => `food${n === 1 ? "" : "s"}`;
 
 const OreMunchersPage = () => {
     const { loading, error, run } = useAccountLoad({ label: "Ore Munchers" });
-    const munchers = MUNCHERS.map(() => ({
-        rank: van.state(0),
-        foods: Array.from({ length: FOODS }, () => ({
-            name: van.state(""),
-            text: van.state(""),
-            rank: van.state(0),
-            ore: van.state(""),
-            level: van.state(0),
-        })),
-    }));
+    const bulk = useWriteStatus();
+    const pictures = van.state(true);
+    const press = usePress({ whose: ACCOUNT });
+    const failures = useFailures(press);
+    const tiles = useTiles(press);
+    const munchers = MUNCHERS.map((name, m) => ({ id: `muncher-${m}`, m, name, rank: van.state(0) }));
+    const foods = munchers.flatMap((muncher) =>
+        Array.from({ length: FOODS }, (_, k) => {
+            const level = van.state(0);
+            return {
+                id: `food-${muncher.m}-${k}`,
+                muncher,
+                path: foodPath(muncher.m, k),
+                name: van.state(""),
+                text: van.state(""),
+                rank: van.state(0),
+                ore: van.state(""),
+                level,
+                // One line each and kept, so a question can tell whether its foods changed while it was open.
+                line: { valueState: level, max: null, min: 0 },
+            };
+        })
+    );
+    const locked = ({ muncher, rank }) => muncher.rank.val < rank.val;
 
     // The newest read wins: saves close together each read the bonuses again, and an older answer can arrive last.
     let foodsRead = 0;
     const readFoods = async () => {
         const read = ++foodsRead;
-        const all = toIndexedArray(await readComputed("oreMunch", "foods"));
-        if (read !== foodsRead) return;
-        munchers.forEach(({ foods }, m) =>
-            foods.forEach((food, k) => {
-                const line = all[m]?.[k];
-                food.name.val = line?.name ?? "";
-                food.text.val = line?.text ?? "";
-                food.rank.val = Number(line?.rank ?? 0);
-                food.ore.val = line?.ore ?? "";
-            })
+        const all = toIndexedArray(await readComputed("oreMunch", "foods")).flatMap((each) =>
+            Array.from({ length: FOODS }, (_, k) => each?.[k])
         );
+        if (read !== foodsRead) return;
+        foods.forEach((food, i) => {
+            food.name.val = all[i]?.name || `Food ${(i % FOODS) + 1}`;
+            food.text.val = all[i]?.text ?? "";
+            food.rank.val = Number(all[i]?.rank ?? 0);
+            food.ore.val = all[i]?.ore ?? "";
+        });
     };
     // ponytail: a bonus that can't be read again after a save keeps its old line; Refresh reads it.
     const afterSave = () => readFoods().catch(() => {});
+    const write = (path) => async (next) => {
+        const saved = await writeVerified(path, next);
+        afterSave();
+        return saved;
+    };
 
-    // A tab's pictures: its muncher and the ores its foods are.
-    const activeTab = van.state(TABS[0].id);
-    const picturesOf = tabPictures(activeTab);
-    const muncherPictures = TABS.map(({ id }) => picturesOf(id, { kind: "town" }));
-    const orePictures = TABS.map(({ id }) => picturesOf(id, { kind: "item" }));
+    // ---- The tiles, a line per muncher ----
+    const muncherTile = ({ id, m, name, rank }) => {
+        const tile = PressTile({
+            press,
+            id,
+            name,
+            note: () => `Rank ${rank.val.toLocaleString("en-US")}`,
+            art: () => pictureIn(`town:${muncherPicture(m)}`, MUNCHER_BOX, 1),
+            search: "Ore Muncher",
+            failed: () => failures.on(id),
+        });
+        tile.classList.add("munch-line__muncher");
+        tile.style.setProperty("--art-w", MUNCHER_BOX[0]);
+        tile.style.setProperty("--art-h", MUNCHER_BOX[1]);
+        return tile;
+    };
+    const foodTile = (food) =>
+        PressTile({
+            press,
+            id: food.id,
+            name: food.name.val,
+            note: () =>
+                locked(food) ? `From rank ${food.rank.val}` : `Level ${food.level.val.toLocaleString("en-US")}`,
+            art: () => pictureIn(`item:${food.ore.val}`, ORE_BOX, 1),
+            search: food.text.val,
+            failed: () => failures.on(food.id),
+            bare: () => locked(food),
+        });
+    const host = div({ class: "munchers-list" });
+    const make = () =>
+        host.replaceChildren(
+            ...munchers.map((muncher) =>
+                BoxGrid(
+                    { box: ORE_BOX, className: "account-section munch-line" },
+                    muncherTile(muncher),
+                    ...foods.filter((food) => food.muncher === muncher).map(foodTile)
+                )
+            )
+        );
 
+    // ---- A pressed one ----
+    const detail = (id) => {
+        const muncher = munchers.find((each) => each.id === id);
+        if (muncher)
+            return PressLevel({
+                valueState: muncher.rank,
+                write: write(rankPath(muncher.m)),
+                max: Infinity,
+                failure: failures.of(id),
+                art: BigPicture(press, `town:${muncherPicture(muncher.m)}`),
+                name: muncher.name,
+                word: "Rank",
+                lines: ["A higher rank opens more of its foods."],
+            });
+        const food = foods.find((each) => each.id === id);
+        return PressLevel({
+            valueState: food.level,
+            write: write(food.path),
+            max: Infinity,
+            failure: failures.of(id),
+            art: BigPicture(press, () => `item:${food.ore.val}`),
+            name: food.name.val,
+            lines: [
+                () => food.text.val,
+                () => `${food.muncher.name}${locked(food) ? `, from rank ${food.rank.val}` : ""}`,
+            ],
+        });
+    };
+
+    // ---- Nothing pressed: every food, or the ones the top bar's search shows ----
+    const shown = () => foods.filter(({ id }) => shownBySearch(press.tiles.get(id)?.node));
+    const rest = PressRest({
+        press,
+        things: shown,
+        word: foodWord,
+        picture: ({ ore }) => `item:${ore.val}`,
+        // One ore each: a muncher's first foods all eat the same one.
+        stack: () => shown().filter(({ ore }, i, all) => all.findIndex((other) => other.ore.val === ore.val) === i),
+        where: () => `of ${new Set(shown().map(({ muncher }) => muncher)).size} munchers`,
+        busy: () => bulk.status.val === "loading",
+        fieldWord: "Level",
+        tools: (ask) => [
+            SetAllLevels({
+                press,
+                ask,
+                bulk,
+                lines: () => shown().map(({ line }) => line),
+                word: foodWord,
+                disabled: () => loading.val || Boolean(error.val) || !shown().length,
+                write: (plan) =>
+                    runBulkSet({
+                        entries: plan,
+                        getTargetValue: ({ value }) => value,
+                        getValueState: ({ line }) => line.valueState,
+                        getPath: ({ line }) => foods.find((food) => food.line === line).path,
+                    }).finally(afterSave),
+                onDone: (result, all) => {
+                    if (result?.ok)
+                        for (const line of all) failures.of(foods.find((food) => food.line === line).id).val = "";
+                },
+            }),
+        ],
+    });
+
+    // ---- Reading ----
     const load = () =>
         run(async () => {
             const [rawRanks, rawLevels] = await Promise.all([gga("Research[19]"), gga("Research[20]"), readFoods()]);
             const ranks = toIndexedArray(rawRanks ?? []);
             const levels = toIndexedArray(rawLevels ?? []);
-            munchers.forEach(({ rank, foods }, m) => {
-                rank.val = toInt(ranks[2 * m], { min: 0 });
-                foods.forEach((food, k) => (food.level.val = toInt(levels[5 * m + k], { min: 0 })));
+            for (const { m, rank } of munchers) rank.val = toInt(ranks[2 * m], { min: 0 });
+            foods.forEach(({ level }, i) => (level.val = toInt(levels[i], { min: 0 })));
+            // After the numbers are in, so a save that lands while the game draws isn't written over by the older read.
+            await Promise.all([
+                loadArt(
+                    "town",
+                    munchers.map(({ m }) => muncherPicture(m))
+                ),
+                loadArt("item", [...new Set(foods.map(({ ore }) => ore.val).filter(Boolean))]),
+            ]);
+            pictures.val = foods.some(({ ore }) => art.get(`item:${ore.val}`));
+            tiles({
+                key: foods.map(({ name, ore }) => [name.val, ore.val]),
+                side,
+                ids: [...munchers, ...foods].map(({ id }) => id),
+                make,
             });
-            await Promise.all(
-                munchers.flatMap(({ foods }, m) => [
-                    muncherPictures[m].load([muncherPicture(m)]),
-                    orePictures[m].load(foods.map((food) => food.ore.val)),
-                ])
-            );
         });
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        failures.clear();
+        return load();
+    };
 
+    const list = PressList({
+        line: PressAllLine(press, () => `Change all ${shown().length} ${foodWord(shown().length)}`),
+        body: host,
+    });
+    const side = PressSide({ press, list, name: "Ore Muncher", rest, detail });
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Ore Munchers",
         description: "Each muncher's rank and its foods' levels.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        reads: "the Ore Munchers",
+        load: refresh,
+        busy: () => bulk.status.val === "loading",
         state: { loading, error },
-        loadingText: "Reading the Ore Munchers",
-        errorTitle: "Couldn't read the Ore Munchers",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Ore Munchers",
-                page: "w1.oremunchers",
-                activeId: activeTab,
-                wrap: true,
-                tabs: TABS.map((tab, m) => ({
-                    ...tab,
-                    content: [
-                        AccountSection({
-                            title: "Muncher",
-                            body: RankRow({ rank: munchers[m].rank, m, pictures: muncherPictures[m] }),
-                        }),
-                        AccountSection({
-                            title: "Foods",
-                            body: munchers[m].foods.map((food, k) =>
-                                FoodRow({
-                                    food,
-                                    rank: munchers[m].rank,
-                                    m,
-                                    k,
-                                    onSaved: afterSave,
-                                    pictures: orePictures[m],
-                                })
-                            ),
-                        }),
-                    ],
-                })),
-                setAll: { word: (n) => (n === 1 ? "food" : "foods") },
-            })
-        ),
+        pictures,
+        className: "munchers-page",
+        list,
+        side,
     });
 };
 
@@ -186,8 +273,7 @@ export default definePage({
     world: 1,
     system: "Ore Munchers",
     description: "Each Ore Muncher's rank and food levels.",
-    keywords: ["Muncher", "Feed", "Foods"],
-    tabs: TABS,
+    keywords: ["Muncher", "Feed", "Foods", ...MUNCHERS.map((name) => `${name} Ore Muncher`)],
     lines,
     component: OreMunchersPage,
 });

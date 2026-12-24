@@ -1,10 +1,94 @@
-/* Bribes: a bonus is a sentence, so it wraps under itself instead of pushing the switch off the row. */
-.viewport .bribes-row .account-row__titles {
-    white-space: normal;
+/* A bribe is the game's own letter: its name on it, and the green mark once it is paid. */
+.bribes-page {
+    --letter-w: 315;
 }
-
-/* The one bribe the game doesn't sell says so where its switch would be, quietly. */
-.bribes-row__note {
-    font-size: 0.8125rem;
-    color: var(--c-text-muted);
+.viewport .bribes-page .letters.press-grid {
+    --art-w: var(--letter-w);
+    --art-h: 80;
+    grid-template-columns: repeat(auto-fill, calc(var(--letter-w) * 1px + 8px));
+    gap: 10px 8px;
+    /* The letters stand under their set's name. */
+    margin-left: calc(var(--row-pad) - 4px);
+}
+.viewport .letters .press-tile {
+    display: block;
+    padding: 4px;
+    border-radius: 8px;
+    text-align: left;
+}
+.viewport .letters .press-tile.is-open {
+    background: none;
+}
+.letters .press-tile__art {
+    display: block;
+    border-radius: 3px;
+    background: #17161b;
+}
+.letters .press-tile__name {
+    position: absolute;
+    top: 21px;
+    left: 24px;
+    width: calc(var(--letter-w) * 1px - 124px);
+    max-width: none;
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.3125rem;
+}
+.letters .press-tile__note {
+    position: absolute;
+    bottom: 17px;
+    left: 24px;
+}
+.viewport .letters .press-tile.is-bare:not(.is-open) .press-tile__name {
+    color: var(--c-text-body);
+}
+/* On the right the letter stands over its words. */
+.bribes-page.press-boxed .press-head {
+    display: block;
+    min-height: 0;
+}
+.bribes-page .press-head__art img {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    border-radius: 3px;
+    background: #17161b;
+}
+.bribes-page .press-head__words {
+    margin-top: 24px;
+    padding-right: 0;
+}
+/* Three of them, one over the other. */
+.viewport .bribes-page .bribes-all {
+    display: flex;
+    flex-direction: column;
+}
+.bribes-all .press-values__where {
+    order: 1;
+    margin: 4px 0 0;
+}
+.viewport .bribes-all .tabbed-list__tools-label {
+    margin-top: 26px;
+}
+.viewport .bribes-page .bribes-all .tabbed-list__tools-row {
+    order: 2;
+}
+.bribes-all .press-stack {
+    display: grid;
+}
+.bribes-page.press-boxed .bribes-all .press-stack img {
+    grid-area: 1 / 1;
+    width: max-content;
+    margin: 0;
+    box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.35);
+    transform: none;
+}
+.bribes-page.press-boxed .bribes-all .press-stack img:nth-child(2) {
+    margin: 22px 0 0 14px;
+}
+.bribes-page.press-boxed .bribes-all .press-stack img:nth-child(3) {
+    margin: 44px 0 0 28px;
+}
+.no-pictures .letters .press-tile {
+    min-height: 72px;
 }

@@ -2,7 +2,7 @@
 // on one click.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerReadsOf, importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
+import { answerReadsOf, importRepo, loadUi, pathsRead, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // The tooltip that says "Click again to …" places itself on the next frame.
@@ -217,21 +217,21 @@ test("value search: clearing the saved list asks in place first", async () => {
     assert.equal(cleared, 1, "the second click clears it");
 });
 
-// Disabling takes away, so it asks in the tools tray first; the answer runs it.
-test("bribes: Disable all asks in the tray, then runs on the answer", async () => {
-    const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Enable all");
+// Unpaying takes away, so it asks where the name was first; the answer runs it.
+test("bribes: Unpay all asks where the name was, then runs on the answer", async () => {
+    const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Pay all for free");
     let before = writes();
     await click(enable);
-    await until(() => writes() > before, "Enable all to write");
+    await until(() => writes() > before, "Pay all for free to write");
     await settle(100);
     let root = enable;
     while (root.parentNode) root = root.parentNode;
     const inTray = (name) => elements(root).find((node) => String(node.attributes.class).split(" ").includes(name));
-    const disable = buttonsNamed(root, "Disable all").find((node) => !node.attributes.disabled);
+    const disable = buttonsNamed(root, "Unpay all").find((node) => !node.attributes.disabled);
     before = writes();
     await click(disable);
     await settle(100);
-    assert.match(text(inTray("tabbed-list__tools-label")), /^Disable \d+ bribes? in Set 1\?$/, "the first click asks");
+    assert.match(text(inTray("tabbed-list__tools-label")), /^Unpay \d+ bribes?\?$/, "the first click asks");
     assert.equal(writes(), before);
     await click(inTray("tabbed-list__yes"));
     await until(() => writes() > before, "the answer to write");
@@ -257,68 +257,65 @@ for (const file of [
     });
 }
 
-// CodeRabbit on #212: the answer reads the game again, and a bribe the game enabled meanwhile wasn't in the question.
-test("bribes: Disable all asks again when the game enabled a bribe the question didn't name", async () => {
+// CodeRabbit on #212: the answer reads the game again, and a bribe paid in the game meanwhile wasn't in the question.
+test("bribes: Unpay all asks again when the game paid a bribe the question didn't name", async () => {
     const status = game.gga.BribeStatus;
     const before = [...status];
     for (let index = 0; index < 6; index++) status[index] = 0;
     status[0] = 1;
     try {
-        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Enable all");
+        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Pay all for free");
         let root = enable;
         while (root.parentNode) root = root.parentNode;
         const inTray = (name) => elements(root).find((node) => String(node.attributes.class).split(" ").includes(name));
         const label = () => text(inTray("tabbed-list__tools-label"));
-        await click(buttonsNamed(root, "Disable all").find((node) => !node.attributes.disabled));
+        await click(buttonsNamed(root, "Unpay all").find((node) => !node.attributes.disabled));
         await settle(100);
-        assert.equal(label(), "Disable 1 bribe in Set 1?");
-        status[1] = 1; // enabled in the game; its row still shows it off
+        assert.equal(label(), "Unpay 1 bribe?");
+        status[1] = 1; // paid in the game; its letter still shows it unpaid
         const written = writes();
         await click(inTray("tabbed-list__yes"));
-        await until(() => label() === "Disable 2 bribes in Set 1?", "it to ask again");
+        await until(() => label() === "Unpay 2 bribes?", "it to ask again");
         assert.equal(writes(), written, "nothing was written");
         assert.deepEqual([status[0], status[1]], [1, 1]);
         await click(inTray("tabbed-list__yes"));
-        await until(() => status[0] === 0 && status[1] === 0, "the answer to disable both");
+        await until(() => status[0] === 0 && status[1] === 0, "the answer to unpay both");
     } finally {
         before.forEach((value, index) => (status[index] = value));
     }
 });
 
-// Owning Set 1's expansion unlocks Set 2, the same as flipping the expansion's own switch.
-test("bribes: Enable all on a set unlocks the next set when it owns the expansion", async () => {
+// Every set is paid at once, the ones still locked too.
+test("bribes: Pay all opens every set", async () => {
     const status = game.gga.BribeStatus;
     const before = [...status];
     status[5] = 0; // Set 1's expansion, The Art of the Deal
     for (let index = 6; index < 13; index++) status[index] = -1; // Set 2, locked
     try {
-        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Enable all");
+        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Pay all for free");
         await click(enable);
-        await until(() => status[5] === 1, "the expansion to be owned");
-        await until(() => status.slice(6, 13).every((value) => value === 0), "Set 2 to unlock");
+        await until(() => status[5] === 1, "the expansion to be paid");
+        await until(() => status.slice(6, 13).every((value) => value === 1), "Set 2 to be paid");
     } finally {
         before.forEach((value, index) => (status[index] = value));
     }
 });
 
-// The tools act on the bribes the search showed at the press; a search typed while the game is read doesn't change that.
-test("bribes: Enable all changes the bribes shown at the press, even if the search changes during the read", async () => {
+// The buttons act on the bribes the search showed at the press; a search typed while the game is read doesn't change that.
+test("bribes: Pay all changes the bribes shown at the press, even if the search changes during the read", async () => {
     const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
     const status = game.gga.BribeStatus;
     const before = [...status];
-    for (let index = 0; index < 5; index++) status[index] = 0; // Set 1's bribes before its expansion, not owned
+    for (let index = 0; index < 5; index++) status[index] = 0; // Set 1's bribes before its expansion, not paid
     try {
-        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Enable all");
+        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Pay all for free");
         const read = holdNext((url, body) => /read/.test(url) && JSON.stringify(body).includes("BribeStatus"));
         const pressed = click(enable);
         await until(() => read.reached, "the read");
         searchHits.val = new Set(); // a search that shows none of them
         read.release();
         await pressed;
-        await until(
-            () => status.slice(0, 5).every((value) => value === 1),
-            "the bribes shown at the press to be owned"
-        );
+        await until(() => status.slice(0, 5).every((value) => value === 1), "the bribes shown at the press to be paid");
     } finally {
         searchHits.val = null;
         before.forEach((value, index) => (status[index] = value));
@@ -357,7 +354,7 @@ test("weekly bosses: Unlock all unlocks the skins shown at the press and says do
 });
 
 for (const [file, label] of [
-    ["src/ui/pages/world-1/bribes/bribes.js", "Enable all"],
+    ["src/ui/pages/world-1/bribes/bribes.js", "Pay all for free"],
     ["src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", "Unlock all"],
     ["src/ui/pages/world-3/prayers/prayers.js", "Unlock all"],
     ["src/ui/pages/account/event-shop/event-shop.js", "Own all"],

@@ -134,12 +134,11 @@ export const PAGE_PARTS = {
         ["Bonus Exp", ""],
         ["Speed/hr", ""],
         ["Capacity", ""],
-        ["Points", ""],
-        ["Spent on", ""],
+        ["Max both bought", ""],
     ],
     "w1.bribes": [
-        ["Disable all", ""],
-        ["Enable all", ""],
+        ["Unpay all", ""],
+        ["Pay all for free", ""],
     ],
     "w1.forge": [
         ["New Forge Slot", ""],
@@ -149,13 +148,9 @@ export const PAGE_PARTS = {
         ["Bar Bonanza", ""],
         ["Puff Puff Go", ""],
     ],
-    "w1.oremunchers": [
-        ["Muncher", ""],
-        ["Foods", ""],
-    ],
     "w1.pets": [["Grant missing tokens", ""]],
     "w1.stamps": [
-        ["Relock", ""],
+        ["Exalted Stamp uses", ""],
         ["Unexalt all", ""],
         ["Exalt all", ""],
     ],
@@ -337,6 +332,7 @@ export const PAGE_PARTS = {
         ["Loot Value", ""],
         ["Speed", ""],
         ["Davey Jones Training", ""],
+        ["Gem shop", ""],
         ["Rarity", ""],
         ["Bonus 1", ""],
         ["Bonus 2", ""],
@@ -344,6 +340,7 @@ export const PAGE_PARTS = {
     ],
     "w6.emperor": [
         ["Max", ""],
+        ["Gem shop", ""],
         ["Showdowns", ""],
         ["Rewards", ""],
     ],

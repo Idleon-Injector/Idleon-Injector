@@ -40,8 +40,11 @@ const quietly = async (task) => {
         console.error = realError;
     }
 };
-const rowNamed = (root, name) =>
-    byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]) === name);
+// A line of the Anvil's points, on the right once its picture is pressed.
+const opened = async (root, name) => {
+    await until(() => pressedRow(root, name), `${name} to open`);
+    return pressedRow(root, name);
+};
 const saveLabel = (row) => text(byClass(row, "save-state__label")[0]);
 const typeAndEnter = async (row, value) => {
     const [input] = elements(row).filter((node) => node.nodeName === "input");
@@ -104,7 +107,7 @@ const ANVIL = "src/ui/pages/world-1/anvil/anvil.js";
 // game), so they follow an edit an earlier test made.
 const { anvilPointsLeft } = await importRepo(ANVIL);
 const pointsLeft = () =>
-    `${anvilPointsLeft({ smithingLevel: gga.Lv0[2], talentLevel: gga.SkillLevels[281], talentNumber: 2, stats: gga.AnvilPAstats })} points left`;
+    `${anvilPointsLeft({ smithingLevel: gga.Lv0[2], talentLevel: gga.SkillLevels[281], talentNumber: 2, stats: gga.AnvilPAstats }).toLocaleString("en-US")} left`;
 const openAnvil = async () => {
     const root = (await importRepo(ANVIL)).default.component();
     await until(() => text(root).includes(pointsLeft()), "the Anvil to load");
@@ -145,7 +148,7 @@ for (const [moment, userInfo] of Object.entries(AT_SELECT)) {
     test(`${moment}: an Anvil save from a page opened in play is refused where it was made`, async () => {
         inPlay();
         const root = await openAnvil();
-        const row = rowNamed(root, "Bonus Exp");
+        const row = await opened(root, "Bonus Exp");
         const before = structuredClone(gga.AnvilPAstats);
         atSelect(userInfo);
         try {
@@ -159,15 +162,13 @@ for (const [moment, userInfo] of Object.entries(AT_SELECT)) {
     });
 }
 
-test("a save before the page read who is in play is refused, not sent unchecked", async () => {
+test("before the page read who is in play there is nothing on it to press or type in", async () => {
     atSelect("Lumi_Main");
-    const before = structuredClone(gga.AnvilPAstats);
     try {
         const root = (await importRepo(ANVIL)).default.component();
-        const row = rowNamed(root, "Bonus Exp");
-        await quietly(() => typeAndEnter(row, 8));
-        assert.equal(saveLabel(row), NO_CHARACTER);
-        assert.deepEqual(gga.AnvilPAstats, before);
+        assert.equal(pressedRow(root, "Bonus Exp"), undefined);
+        await quietly(() => until(() => text(root).includes(NO_CHARACTER), "the Anvil to say no character"));
+        assert.equal(pressedRow(root, "Bonus Exp"), undefined);
     } finally {
         inPlay();
     }
@@ -198,7 +199,7 @@ test("Player levels: a Money save after going back to character select is refuse
 test("in play: the Anvil saves as before", async () => {
     inPlay();
     const root = await openAnvil();
-    const row = rowNamed(root, "Bonus Exp");
+    const row = await opened(root, "Bonus Exp");
     await typeAndEnter(row, 7);
     assert.match(classes(byClass(row, "save-state")[0]), /save-state--success/);
     assert.equal(gga.AnvilPAstats[3], 7);
@@ -211,7 +212,7 @@ test("a page opened at character select shows the real values after a Refresh on
     inPlay();
     click(buttonIn(root, "Refresh"));
     await until(
-        () => !text(root).includes(NO_CHARACTER) && rowNamed(root, "Bonus Exp"),
+        () => !text(root).includes(NO_CHARACTER) && pressedRow(root, "Bonus Exp"),
         "the Refresh to read the game"
     );
     assert.ok(text(root).includes(pointsLeft()), "the points the character has");

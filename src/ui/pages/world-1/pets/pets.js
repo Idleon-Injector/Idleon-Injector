@@ -6,6 +6,9 @@
  *   cList.CompanionSetsInfo
  *   MonsterDefinitionsGET.h[monsterKey].Name
  *
+ * Every pet is its picture out of the running game (PressPage); the pressed one's bonus, tier and token are on the
+ * right, and with none pressed the open tab's tiers all at once and what the pet menus show.
+ *
  * Tier selections use the W1 Companion cheat and only apply while it is running.
  * Pet tokens are the game's own list in OptionsListAccount[606]: saved, Normal tier only,
  * and capped by the token sources the account owns (the game wipes the list past that).
@@ -13,7 +16,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
 import {
     executeCheatAction,
     fetchCheatStates,
@@ -29,13 +32,27 @@ import {
 } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { saveWarning } from "../../../components/config/SettingRow.js";
-import { RefreshButton, WarningBanner } from "../../../components/views/account/components/AccountPageChrome.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { MonsterPicture } from "../../../components/views/account/components/MonsterPicture.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
+import {
+    ACCOUNT,
+    failedFlip,
+    notSaved,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressSwitch,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    PressAllLine,
+    PressFrame,
+    PressRest,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { SaveState } from "../../../components/views/account/autoSave.js";
@@ -43,12 +60,11 @@ import { captureGesture } from "../../../services/changeLog.js";
 import {
     cleanName,
     cleanNameEffect,
-    joinClasses,
     useWriteStatus,
     writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, span, label, input } = van.tags;
+const { div, p, span } = van.tags;
 
 const COMPANION_CHEAT = "w1 companion";
 const TOKEN_PATH = "OptionsListAccount[606]";
@@ -191,90 +207,17 @@ const TIERS = [
     { value: "normal", label: "Normal" },
     { value: "plus", label: "Pets+", tone: "accent" },
 ];
+const TIER_WORDS = Object.fromEntries(TIERS.map(({ value, label }) => [value, label]));
 const TIER_RANK = { off: 0, normal: 1, plus: 2 };
 
 /**
- * A pet's picture from the running game (MonsterPicture), in the same box on every row: frame 0 still, its idle frames
- * while the pointer is on its row.
+ * A pet's picture from the running game (MonsterPicture): frame 0 still, its idle frames while the pointer is on it.
+ * `size` is how big it looks in the box its place gives it (pets.css).
  */
-const PetPicture = (id) =>
-    MonsterPicture({ key: `pet:${id}`, stillUrl: petPictureUrl(id), fetchFrames: () => fetchPetFrames(id) });
-
-/**
- * One pet: its bonus first (the Pets+ one when that tier applies), its name under it; then whether the game already
- * owns it, its tier, and its token. The row is the pet's only control, so the same row works for clicks and keys.
- */
-const PetRow = ({
-    companion,
-    tierOf,
-    onTier,
-    isToken,
-    tokenRefused,
-    ownedPet,
-    isFollower,
-    isBusy,
-    onToken,
-    isShown,
-    picture,
-}) => {
-    const { id } = companion;
-    // Pets+ in the game: picked here, or the game's own Pets+ pet left Off here.
-    const isPlusInGame = () => tierOf(id) === "plus" || (ownedPet(id)?.plus && tierOf(id) === "off");
-    const bonus = () => (isPlusInGame() ? companion.plusEffect : companion.effect);
-    const ownedWord = () => {
-        const owned = ownedPet(id);
-        return owned ? (owned.plus ? "Owned · Pets+" : "Owned") : "";
-    };
-    return AccountRow({
-        rowClass: () => joinClasses("pet-row", picture && "pet-row--picture", !isShown(companion) && "is-filtered-out"),
-        // The pet moves while the pointer is on its row, the same moment the row shows its controls.
-        rowProps: picture
-            ? { "data-pet-id": String(id), onmouseenter: picture.play, onmouseleave: picture.stop }
-            : { "data-pet-id": String(id) },
-        info: [
-            picture?.box,
-            RowTitles({
-                bonus,
-                name: companion.name,
-                warning: PLUS_WARNINGS[id] ? () => (isPlusInGame() ? PLUS_WARNINGS[id] : null) : null,
-            }),
-        ],
-        controls: [
-            div(
-                { class: "pet-cells" },
-                span(
-                    { class: () => joinClasses("pet-row__state", !ownedWord() && !isFollower(id) && "is-empty") },
-                    span({ hidden: () => !ownedWord() }, ownedWord),
-                    span({ class: "pet-row__follows", hidden: () => !isFollower(id) }, "Follows you")
-                ),
-                StepPicker({
-                    name: `${companion.name} tier`,
-                    steps: TIERS,
-                    picked: () => tierOf(id),
-                    onPick: (tier) => void onTier(id, tier),
-                }),
-                label(
-                    { class: () => joinClasses("toggle-switch pet-token", isToken(id) && "is-on") },
-                    input({
-                        type: "checkbox",
-                        role: "switch",
-                        "aria-label": `Pet token for ${companion.name}`,
-                        checked: () => isToken(id),
-                        // A token the game would refund can't be picked: an owned pet or a pet the game doesn't allow.
-                        // With no free token shown the press still reads the game, which may have freed one since.
-                        disabled: () => isBusy() || Boolean(tokenRefused(id)),
-                        onchange: async (e) => {
-                            e.target.checked = isToken(id);
-                            await onToken(id);
-                            e.target.checked = isToken(id);
-                        },
-                    }),
-                    span({ class: "slider" })
-                )
-            ),
-        ],
-    });
-};
+const PetPicture = (id, size) =>
+    MonsterPicture({ key: `pet:${id}`, stillUrl: petPictureUrl(id), fetchFrames: () => fetchPetFrames(id), size });
+const TILE_PET = 62;
+const BIG_PET = 120;
 
 const CompanionsTab = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Pets" });
@@ -285,7 +228,11 @@ const CompanionsTab = () => {
     const normalIds = van.state(new Set());
     const plusIds = van.state(new Set());
     const cheatEnabled = van.state(false);
-    const writeError = van.state("");
+    // Why the last save failed, and for which pet ("" for all of them at once): said under that pet's tier.
+    const writeError = van.state(null);
+    const failedAt = (id) => (writeError.val?.id === id ? writeError.val.reason : "");
+    // The token switches' last failed flips, by pet.
+    const tokenFlips = new Map();
     // Pets the game doesn't really have yet stay out of the way until asked for.
     const showUnavailable = van.state(false);
     // Whether the game's own pet menus show the cheat's pets too (w1.companion.showInGame).
@@ -299,8 +246,11 @@ const CompanionsTab = () => {
     let followerHeld = false;
     const gameFollower = van.state(null);
     const followerOf = () => (cheatEnabled.val && configFollower.val !== null ? configFollower.val : gameFollower.val);
-    // Whether the game hands pet pictures over. Without them (no game, a canvas it won't share) rows show names only.
-    let pictures = false;
+    // Whether the game hands pet pictures over. Without them (no game, a canvas it won't share) names stand alone.
+    const pictures = van.state(false);
+    const press = usePress({ whose: ACCOUNT });
+    const tiles = useTiles(press);
+    const activeTab = van.state("");
 
     const isPlus = (id) => plusIds.val.has(id);
     const isToken = (id) => tokens.val.picks.includes(id);
@@ -470,7 +420,7 @@ const CompanionsTab = () => {
     // The follower's picture beside its name, when the game hands pictures over; it moves while the pointer is on it.
     const followerPictures = new Map();
     const followerPicture = (id) => {
-        if (!pictures || id === null) return null;
+        if (!pictures.val || id === null) return null;
         if (!followerPictures.has(id)) followerPictures.set(id, PetPicture(id));
         return followerPictures.get(id);
     };
@@ -519,12 +469,6 @@ const CompanionsTab = () => {
         followerPick.panel
     );
 
-    const panelHost = div({
-        class: "account-list account-list--tabbed pets-list",
-        "aria-busy": () => writeStatus.val === "loading",
-    });
-    let panelKey = "";
-
     const load = () =>
         runLoad(async () => {
             const [companionRows, rawSetsInfo, petTokens] = await Promise.all([
@@ -536,13 +480,10 @@ const CompanionsTab = () => {
 
             companions.val = nextCompanions;
             sections.val = buildSections(nextCompanions, rawSetsInfo);
-            // Asked once before the rows are built, so a row never gains its box later and moves. Pictures that start
-            // working on a Refresh rebuild the rows.
+            // Asked once before the tiles are made, so one never gains its picture later and moves. Pictures that start
+            // working on a Refresh make the tiles again.
             const firstPet = nextCompanions.find((companion) => !companion.isUnused);
-            if (!pictures && firstPet && (await fetchPetFrames(firstPet.id).catch(() => null))) {
-                pictures = true;
-                panelKey = "";
-            }
+            if (!pictures.val && firstPet && (await fetchPetFrames(firstPet.id).catch(() => null))) pictures.val = true;
             pictureOf.forEach((picture) => picture.retry());
 
             tokens.val = petTokens;
@@ -554,14 +495,15 @@ const CompanionsTab = () => {
 
     // The change is built after the re-read so a list saved from Raw settings, or a token picked in the game,
     // isn't overwritten. `recheck`, when given, is asked again on the tokens read after the save: a token the game
-    // gave after the save's own read refuses the change then, and the tiers are saved again without it.
-    const writeSelection = (getChange, recheck = null) => {
+    // gave after the save's own read refuses the change then, and the tiers are saved again without it. `id` is the pet
+    // whose tier it is, "" for many, null where the pressed switch says itself how it went.
+    const writeSelection = (id, getChange, recheck = null) => {
         // This save's number, taken as it starts: a newer save keeps its own message and tokens if this one fails.
         let started;
         return runWrite(
             async () => {
                 started = ++selectionWrites;
-                writeError.val = "";
+                writeError.val = null;
                 if (error.val || !companions.val.length) throw new Error("Refresh pet data before changing tiers");
                 // The tokens first: the saved tiers are read against them (a pet with a token has no tier). The picks
                 // come from the list itself, which the token write expects to find, so a token the game adds while
@@ -624,7 +566,7 @@ const CompanionsTab = () => {
                 // keeps its own message and tokens, and reads its own tiers.
                 onError: (error) => {
                     if (started !== selectionWrites) return;
-                    writeError.val = error.message;
+                    if (id !== null) writeError.val = { id, reason: error.message };
                     void readComputed("companions", "petTokens")
                         .then((read) => {
                             if (started !== selectionWrites) return;
@@ -639,7 +581,7 @@ const CompanionsTab = () => {
 
     const setShowInGame = (next) =>
         showInGameWrite.run(async () => {
-            writeError.val = "";
+            writeError.val = null;
             const { result, config } = await saveConfigPart(() => ({
                 cheatConfig: { w1: { companion: { showInGame: next } } },
             }));
@@ -648,15 +590,6 @@ const CompanionsTab = () => {
             const warning = saveWarning(result.message);
             if (warning) throw new Error(warning);
         });
-    // The switch shows what the config holds, so a refused flip goes back by itself.
-    const onShowInGame = async (e) => {
-        const box = e.target;
-        const next = box.checked;
-        const { ok, error } = await setShowInGame(next);
-        if (!ok) writeError.val = /^Saved/.test(error?.message) ? error.message : "Couldn't save. Try again.";
-        box.checked = showInGame.val;
-    };
-
     const isBusy = () => loading.val || writeStatus.val === "loading";
 
     // Each handler decides from `shown`, the token the player saw when pressing; writeSelection reads the game's
@@ -676,23 +609,27 @@ const CompanionsTab = () => {
         const refuseLateToken = () => {
             if (isToken(companionId) && tier !== "normal") throw refused();
         };
-        await writeSelection(() => {
-            if (!shown && isToken(companionId) && tier !== "normal") throw refused();
-            const normal = new Set(normalIds.val);
-            const plus = new Set(plusIds.val);
-            normal.delete(companionId);
-            plus.delete(companionId);
-            if (tier === "normal") normal.add(companionId);
-            if (tier === "plus") plus.add(companionId);
-            return { normal, plus, picks: shown ? withoutToken(companionId) : tokens.val.picks };
-        }, refuseLateToken);
+        await writeSelection(
+            companionId,
+            () => {
+                if (!shown && isToken(companionId) && tier !== "normal") throw refused();
+                const normal = new Set(normalIds.val);
+                const plus = new Set(plusIds.val);
+                normal.delete(companionId);
+                plus.delete(companionId);
+                if (tier === "normal") normal.add(companionId);
+                if (tier === "plus") plus.add(companionId);
+                return { normal, plus, picks: shown ? withoutToken(companionId) : tokens.val.picks };
+            },
+            refuseLateToken
+        );
     };
 
     const handleToken = async (companionId) => {
         // No free token is checked once the save has read the game again: one may have been freed since.
-        if (isBusy() || tokenRefused(companionId)) return;
+        if (isBusy() || tokenRefused(companionId)) return undefined;
         const shown = isToken(companionId);
-        await writeSelection(() => {
+        return writeSelection(null, () => {
             const blocked = !shown && tokenBlock(companionId); // the game's tokens may have changed since the page read them
             if (blocked) throw new Error(blocked);
             const normal = new Set(normalIds.val);
@@ -707,7 +644,7 @@ const CompanionsTab = () => {
     const grantTokens = () =>
         runWrite(
             async () => {
-                writeError.val = "";
+                writeError.val = null;
                 await writeManyVerified(
                     tokens.val.missing.map((index) => ({ path: `OptionsListAccount[${index}]`, value: 1 }))
                 ).catch(() => {
@@ -717,26 +654,107 @@ const CompanionsTab = () => {
             },
             {
                 onError: (error) => {
-                    writeError.val = error.message;
+                    writeError.val = { id: "", reason: error.message };
                 },
             }
         );
 
-    // The pets a tab's tools act on: the ones it shows (and the top bar's search leaves), without token pets (a token
-    // is the game's, and bulk tiers never touch it).
-    const sectionOf = (activeId) => sections.val.find((section) => section.label === activeId.val);
+    // The pets everything at once acts on: the open tab's it shows (and the top bar's search leaves), without token
+    // pets (a token is the game's, and bulk tiers never touch it).
+    const sectionOf = (tab) => sections.val.find((section) => section.label === tab);
     const companionsIn = (section) =>
         (section?.ids ?? []).map((id) => companions.val.find((companion) => companion.id === id)).filter(Boolean);
-    const rowOf = new Map();
     const pictureOf = new Map();
-    const inView = (pet) => isShown(pet) && shownBySearch(rowOf.get(pet.id));
+    const inView = (pet) => (press.made.val, isShown(pet) && shownBySearch(press.tiles.get(String(pet.id))?.node));
     const petWord = (n) => `pet${n === 1 ? "" : "s"}`;
+    const shown = () => companionsIn(sectionOf(activeTab.val)).filter(inView);
 
-    const tools = (activeId, ask) => {
-        const targets = () => companionsIn(sectionOf(activeId)).filter((pet) => inView(pet) && !isToken(pet.id));
+    // ---- The tiles ----
+    // Pets+ in the game: picked here, or the game's own Pets+ pet left Off here.
+    const isPlusInGame = (id) => tierOf(id) === "plus" || (ownedPet(id)?.plus && tierOf(id) === "off");
+    const ownedWord = (id) => (ownedPet(id) ? (ownedPet(id).plus ? "Owned · Pets+" : "Owned") : "");
+    const petTile = (pet) => {
+        const { id, name, effect } = pet;
+        const picture = pictures.val ? PetPicture(id, TILE_PET) : null;
+        if (picture) pictureOf.set(id, picture);
+        if (!tokenFlips.has(id)) tokenFlips.set(id, van.state(null));
+        const tile = PressTile({
+            press,
+            id: String(id),
+            name,
+            // An owned pet left Off still gives its bonus in the game.
+            note: () =>
+                span(
+                    { class: tierOf(id) === "plus" ? "pet-plus" : "" },
+                    isToken(id) ? "Token" : (tierOf(id) === "off" && ownedWord(id)) || TIER_WORDS[tierOf(id)]
+                ),
+            drawn: picture?.box ?? span(),
+            search: effect,
+            failed: () => notSaved(failedAt(id) || failedFlip(tokenFlips.get(id), isToken(id))),
+            bare: () => tierOf(id) === "off" && !ownedPet(id),
+            warning: PLUS_WARNINGS[id] ?? "",
+        });
+        if (picture) {
+            tile.addEventListener("mouseenter", picture.play);
+            tile.addEventListener("mouseleave", picture.stop);
+        }
+        return tile;
+    };
+
+    // ---- A pressed one ----
+    const said = (id) => p({ class: "press-pick__said", role: "status" }, () => failedAt(id));
+    const detail = (key) => {
+        const { id, name, effect, plusEffect } = companions.val.find((pet) => String(pet.id) === key);
+        const picture = pictures.val ? PetPicture(id, BIG_PET) : null;
+        const node = div(
+            { class: "press-lines" },
+            PressHead({
+                art: picture?.box ?? span(),
+                name,
+                warning: PLUS_WARNINGS[id] ?? "",
+                lines: [
+                    () => (isPlusInGame(id) ? plusEffect : effect),
+                    () => [ownedWord(id), followerOf() === id && "Follows you"].filter(Boolean).join(" · "),
+                ],
+            }),
+            div(
+                { class: "pets-tier" },
+                span({ class: "press-field__word" }, "Tier"),
+                StepPicker({
+                    name: `${name} tier`,
+                    steps: TIERS,
+                    picked: () => tierOf(id),
+                    onPick: (tier) => void setTier(id, tier),
+                })
+            ),
+            said(id),
+            PressSwitch({
+                label: "Token",
+                thing: name,
+                note: () =>
+                    tokenRefused(id) ?? `Saved in your game. ${tokens.val.picks.length} of ${tokens.val.owned} in use.`,
+                checked: () => isToken(id),
+                failed: tokenFlips.get(id),
+                // A token the game would refund can't be picked: an owned pet or a pet the game doesn't allow. With no
+                // free token shown the press still reads the game, which may have freed one since.
+                disabled: () => isBusy() || Boolean(tokenRefused(id)),
+                onFlip: () => handleToken(id),
+            })
+        );
+        if (picture) {
+            const art = node.querySelector(".press-head__art");
+            art.addEventListener("mouseenter", picture.play);
+            art.addEventListener("mouseleave", picture.stop);
+        }
+        return node;
+    };
+
+    // ---- Nothing pressed ----
+    const allTiers = (ask) => {
+        const targets = () => shown().filter((pet) => !isToken(pet.id));
         const allTo = (tier) => {
             const pets = targets();
-            return writeSelection(() => {
+            return writeSelection("", () => {
                 const normal = new Set(normalIds.val);
                 const plus = new Set(plusIds.val);
                 pets.filter((pet) => !isToken(pet.id)).forEach(({ id }) => {
@@ -756,8 +774,8 @@ const CompanionsTab = () => {
                     .map((pet) => pet.id);
             const askOrWrite = () => {
                 const lowered = loweredOf().length;
-                if (!lowered) return void allTo(tier.value);
-                const where = sectionOf(activeId)?.label ?? "this tab";
+                if (!lowered) return allTo(tier.value);
+                const where = activeTab.val || "this tab";
                 ask({
                     question:
                         tier.value === "off"
@@ -772,9 +790,10 @@ const CompanionsTab = () => {
                     again: askOrWrite,
                     onConfirm: () => allTo(tier.value),
                 });
+                return undefined;
             };
             const tierButton = ActionButton({
-                label: tier.label,
+                label: tier.value === "off" ? "All off" : `All ${tier.label}`,
                 status: writeStatus,
                 disabled: () => isBusy() || targets().every((pet) => tierOf(pet.id) === tier.value),
                 onClick: (e) => {
@@ -784,153 +803,130 @@ const CompanionsTab = () => {
             });
             return tierButton;
         });
-        return [
-            div(
-                { class: "tabbed-list__tool-group" },
-                span({ class: "tabbed-list__tool-label" }, "All to"),
-                ...tierButtons
-            ),
-            div(
-                { class: "tabbed-list__tool-group", hidden: () => !tokens.val.missing.length },
-                ActionButton({
-                    label: "Grant missing tokens",
-                    status: writeStatus,
-                    disabled: () => isBusy(),
-                    buttonProps: { hidden: () => !tokens.val.missing.length },
-                    onClick: (e) => {
-                        e?.preventDefault();
-                        return grantTokens();
-                    },
-                })
-            ),
-        ];
+        return div({ class: "press-buttons" }, ...tierButtons);
     };
-
-    // Each tab's column head says once what its columns mean: a tier lasts while the injector runs, a token is saved.
-    const columnHead = () =>
+    const every = PressRest({
+        press,
+        things: shown,
+        word: petWord,
+        artOf: (pet) => (pictures.val ? petPictureUrl(pet.id) : ""),
+        where: () => "Tiers last while the injector runs.",
+        activeId: activeTab,
+        busy: isBusy,
+        className: "pets-all",
+        tools: (ask) => [allTiers(ask)],
+    });
+    const rest = div(
+        every,
+        said(""),
         div(
-            { class: "account-row account-row--head pet-head" },
-            div({ class: "account-row__info" }, span({ class: "pet-head__label" }, "Pet")),
-            div(
-                { class: "account-row__controls" },
-                div(
-                    { class: "pet-cells" },
-                    span(),
-                    span(
-                        { class: "pet-head__label" },
-                        "Tier",
-                        span({ class: "pet-head__note" }, "while the injector runs")
-                    ),
-                    span(
-                        { class: "pet-head__label" },
-                        () => `Token ${tokens.val.picks.length}/${tokens.val.owned}`,
-                        span({ class: "pet-head__note" }, "saved in your game")
-                    )
-                )
-            )
-        );
+            { class: "pets-more", hidden: () => !tokens.val.missing.length },
+            ActionButton({
+                label: "Grant missing tokens",
+                status: writeStatus,
+                disabled: isBusy,
+                onClick: (e) => {
+                    e.preventDefault();
+                    return grantTokens();
+                },
+            })
+        ),
+        PressSwitch({
+            label: "Show in the pet menus",
+            thing: "Pets",
+            note: () =>
+                showInGame.val ? "No free pet pulls while it's on." : "The game's menus show your own pets only.",
+            checked: () => showInGame.val,
+            onFlip: async (on) => {
+                const { ok, error } = await setShowInGame(on);
+                if (ok) return { ok };
+                throw /^Saved/.test(error?.message) ? error : new Error("Couldn't save. Try again.");
+            },
+        }),
+        PressSwitch({
+            label: "Show unavailable",
+            thing: "Pets",
+            note: () => "Pets the game doesn't have yet.",
+            checked: () => showUnavailable.val,
+            onFlip: (on) => {
+                showUnavailable.val = on;
+                renderPanel();
+                return { ok: true };
+            },
+        })
+    );
 
-    // A tab whose pets are all filtered out says so where its rows would be.
-    const emptyNote = (section) =>
-        div(
-            { class: "pet-empty", hidden: () => companionsIn(section).some(isShown) },
-            "Every pet here is unavailable. Turn on Show unavailable to see them."
-        );
-
-    // The tabs come from the game's pet groups, so the panel is built once they're read, and again only when the
-    // groups change (a refresh keeps the rows and the open tab).
+    // The tabs come from the game's pet groups, so the list and the right side are made once they're read, and again
+    // only when the groups change; the tiles when what they show does.
+    let list = div();
+    // `rest` stands on the page from the start: VanJS forgets what a node off the page follows.
+    let side = div({ hidden: true }, rest);
+    let panelKey = "";
+    const grids = new Map();
     const renderPanel = () => {
-        const key = sections.val.map((section) => `${section.label}:${section.ids.join(",")}`).join("|");
-        if (key === panelKey) return;
-        panelKey = key;
-        panelHost.replaceChildren(
-            TabbedList({
+        const key = sections.val.map(({ label }) => label).join("|");
+        if (key !== panelKey) {
+            panelKey = key;
+            grids.clear();
+            for (const { label } of sections.val) grids.set(label, PressGrid({ className: "pets-grid" }));
+            if (!sectionOf(activeTab.val)) activeTab.val = sections.val[0]?.label ?? "";
+            const nextList = TabbedList({
                 name: "Pets",
+                activeId: activeTab,
+                onTab: press.close,
                 tabs: sections.val.map((section) => ({
                     id: section.label,
                     label: section.label,
                     content: [
-                        columnHead(),
-                        ...companionsIn(section).map((companion) => {
-                            const picture = pictures ? PetPicture(companion.id) : null;
-                            if (picture) pictureOf.set(companion.id, picture);
-                            const row = PetRow({
-                                companion,
-                                tierOf,
-                                onTier: setTier,
-                                isToken,
-                                tokenRefused,
-                                ownedPet,
-                                isFollower: (id) => followerOf() === id,
-                                isBusy,
-                                onToken: handleToken,
-                                isShown,
-                                picture,
-                            });
-                            rowOf.set(companion.id, row);
-                            return row;
-                        }),
-                        emptyNote(section),
+                        PressAllLine(press, () => `Change all ${shown().length} ${petWord(shown().length)}`),
+                        grids.get(section.label),
+                        div(
+                            {
+                                class: "pet-empty",
+                                hidden: () => companionsIn(sectionOf(section.label)).some(isShown),
+                            },
+                            "The game doesn't have these pets yet."
+                        ),
                     ],
                 })),
-                tools,
-                busy: isBusy,
-                toolsLabel: (activeId) => {
-                    const section = sectionOf(activeId);
-                    const shown = companionsIn(section).filter(inView).length;
-                    const pets = `${petWord(shown)} in ${section?.label ?? ""}`;
-                    return isSearching() ? `${shown} matching ${pets}` : `All ${shown} ${pets}`;
-                },
-            })
-        );
+            });
+            const nextSide = PressSide({ press, list: nextList, name: "Pet", rest, detail });
+            list.replaceWith(nextList);
+            side.replaceWith(nextSide);
+            [list, side] = [nextList, nextSide];
+        }
+        const pets = sections.val.map((section) => [section.label, companionsIn(section).filter(isShown)]);
+        const all = pets.flatMap(([, inTab]) => inTab);
+        tiles({
+            key: [pets.map(([label, inTab]) => [label, inTab]), pictures.val],
+            side,
+            ids: all.map(({ id }) => String(id)),
+            make: () => {
+                for (const [label, inTab] of pets) grids.get(label).replaceChildren(...inTab.map(petTile));
+            },
+        });
+    };
+    // Only the player's own Refresh takes back what failed.
+    const refresh = () => {
+        writeError.val = null;
+        for (const flip of tokenFlips.values()) flip.val = null;
+        return load();
     };
 
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container pets-tab",
+    return PressFrame({
         title: "Pets",
-        description:
-            "Pets from here give their bonuses without showing in the game. Turn on Show in the pet menus to see them there.",
-        actions: RefreshButton({
-            onRefresh: load,
-            disabled: isBusy,
-        }),
-        // Always a node: a binding that returns nothing is dropped for good, and a later failure couldn't show.
-        topNotices: () => div(writeError.val ? WarningBanner(span({ role: "alert" }, writeError.val)) : null),
-        toolbar: [
-            followerLine,
-            label(
-                { class: "toggle-switch pets-show-unavailable" },
-                input({
-                    type: "checkbox",
-                    checked: () => showUnavailable.val,
-                    onchange: (e) => (showUnavailable.val = e.target.checked),
-                }),
-                span({ class: "slider" }),
-                span({ class: "label" }, "Show unavailable")
-            ),
-            label(
-                { class: "toggle-switch pets-show-in-game" },
-                input({
-                    type: "checkbox",
-                    checked: () => showInGame.val,
-                    disabled: () => showInGameWrite.status.val === "loading",
-                    onchange: onShowInGame,
-                }),
-                span({ class: "slider" }),
-                span({ class: "label" }, "Show in the pet menus")
-            ),
-            // The last thing on the line, so nothing moves when it comes.
-            span({ class: "pets-show-in-game__note", role: "status" }, () =>
-                showInGame.val ? "No free pet pulls while it's on." : ""
-            ),
-        ],
+        description: "Pets from here give their bonuses without showing in the game.",
+        reads: "the pets",
+        load: refresh,
+        busy: isBusy,
+        toolbar: followerLine,
         state: { loading, error },
-        loadingText: "Reading pets",
-        errorTitle: "Pets read failed",
-        initialWrapperClass: "account-list",
-        body: panelHost,
+        pictures,
+        className: "pets-page",
+        list,
+        side,
     });
 };
 

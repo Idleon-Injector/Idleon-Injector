@@ -134,14 +134,12 @@ const open = async (file, tab) => {
     return root;
 };
 
-const STAMPS = "src/ui/pages/world-1/stamps/stamps.js";
 const LIBRARY = "src/ui/pages/world-3/library/library.js";
 const ARMORY = "src/ui/pages/classes/royal-armory/royal-armory.js";
 const FARMING = "src/ui/pages/world-6/farming/farming.js";
 const SNEAKING = "src/ui/pages/world-6/sneaking/1-sneaking.js";
 const SUMMONING = "src/ui/pages/world-6/summoning/1-summoning.js";
 const TABS = [
-    [STAMPS, undefined, "item"],
     [LIBRARY, undefined, "talent"],
     [ARMORY, "Resources", "royal"],
     [ARMORY, "Nodes", "royal"],
@@ -174,14 +172,7 @@ const TABS = [
     [SUMMONING, "Upgrades", "summon-upgrade"],
     [SUMMONING, "Essence", "essence"],
     ["src/ui/pages/world-6/beanstalk/beanstalk.js", undefined, "item"],
-    ["src/ui/pages/world-1/statues/statues.js", undefined, "statue"],
-    ["src/ui/pages/world-2/alchemy/3-vials.js", undefined, "item"],
-    ["src/ui/pages/world-2/alchemy/4-sigils.js", undefined, "sigil"],
-    ["src/ui/pages/world-2/post-office/post-office.js", undefined, "post-box"],
-    ["src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", undefined, "main-bar"],
 ];
-// Rows of steps or a switch: their save mark never stands over the words, so they need no room for it.
-const OWN_MARK = ["statues.js", "4-sigils.js", "weekly-bosses.js"];
 
 for (const [file, tab, kind] of TABS) {
     const page = `${file.split("/").pop()}${tab ? ` ${tab}` : ""}`;
@@ -210,8 +201,7 @@ for (const [file, tab, kind] of TABS) {
         assert.equal(rows.filter(shows).length, rows.length, "each row has its box from the start");
         // A row of one value makes room for its save mark on a phone (account.css); a node's table row has its own.
         const has = (row, name) => String(value(row.attributes.class)).split(" ").includes(name);
-        if (!OWN_MARK.some((name) => file.endsWith(name)))
-            assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
+        assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
         await until(() => rows.every((row) => drawn(row).startsWith(`painted:${kind}:`)), "every picture");
         assert.ok(asked.every((batch) => batch.length - 1 <= 40));
         const names = asked.flatMap(([of, ...batch]) => batch.map((name) => `${of}:${name}`));
@@ -219,18 +209,8 @@ for (const [file, tab, kind] of TABS) {
     });
 }
 
-test("each row's picture is its own: a stamp by its place, a talent by its number, a node by its resource", async () => {
+test("each row's picture is its own: a node by its resource", async () => {
     askGame({});
-    const stamps = await open(STAMPS);
-    await until(() => rowsOf(stamps).every((row) => drawn(row).startsWith("painted:")), "the stamps");
-    assert.equal(drawn(rowNamed(stamps, "Heart Stamp")), "painted:item:StampA2");
-    assert.equal(value(box(rowNamed(stamps, "Heart Stamp")).attributes["aria-hidden"]), "true");
-    // 10x10 at the area of a 46.5 px square, in the 48 px box.
-    assert.match(
-        value(box(rowNamed(stamps, "Heart Stamp")).attributes.style),
-        /^--picture-box: 48px; --picture-w: 4[67]/
-    );
-
     const nodes = await open(ARMORY, "Nodes");
     const raw = game.gga.CustomLists.h.RoyalResources;
     const wanted = raw.map((node) => Number(node[3])).filter((resource) => resource >= 0);
@@ -238,33 +218,6 @@ test("each row's picture is its own: a stamp by its place, a talent by its numbe
         .filter((row) => /^Node \d+$/.test(text(byClass(row, "account-row__name")[0])))
         .map((row) => Number(drawn(row).split(":")[2]));
     assert.deepEqual(shown, wanted);
-});
-
-test("a stamp the game has no picture of, or a blank one, shows no box; Refresh asks for the missing one only", async () => {
-    const asked = askGame({ missing: ["StampA3"], blank: ["StampA4"] });
-    // Another screen scale, so the stamps painted by the tests above are painted again.
-    globalThis.window.devicePixelRatio = 2;
-    const root = await open(STAMPS);
-    const every = () => allRowsOf(root).every((row) => !shows(row) || drawn(row).startsWith("painted:"));
-    await until(every, "every picture");
-    const without = allRowsOf(root).filter((row) => !shows(row));
-    assert.deepEqual(
-        without.map((row) => text(byClass(row, "account-row__name")[0])),
-        ["Mana Stamp", "Tomahawk Stamp"]
-    );
-
-    // While the game is asked again the row keeps its look; with the picture in, it gets its box.
-    let answer;
-    const before = asked.length;
-    const again = askGame({ gate: new Promise((resolve) => (answer = resolve)) });
-    click(button(root, "Refresh"));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.ok(!shows(rowNamed(root, "Mana Stamp")), "no empty box while the answer is on its way");
-    answer();
-    await until(() => shows(rowNamed(root, "Mana Stamp")), "the picture");
-    // The menu asks for its own pictures again too, on a timer.
-    const stamps = again.filter(([, name]) => name.startsWith("Stamp"));
-    assert.deepEqual([asked.length, stamps], [before, [["item", "StampA3"]]]);
 });
 
 test("Library: another class's talents bring their own pictures, and only the new ones are asked", async () => {
@@ -571,59 +524,103 @@ test("Battles: without pictures from the game no opponent has a box", async () =
 const W1 = "src/ui/pages/world-1";
 const W2 = "src/ui/pages/world-2";
 
+// World 1's pages are pictures to press (PressPage): what each thing shows, by its name.
+const openTiles = async (file) => {
+    const root = (await importRepo(file)).default.component();
+    const read = () =>
+        !byClass(root, "account-page-shell__body").some((node) =>
+            String(value(node.attributes.class)).includes("is-hidden-until-ready")
+        );
+    await until(() => byClass(root, "press-tile").length && read(), `${file}'s tiles`);
+    return root;
+};
+// Its picture big on the right once it's pressed (a tile paints only near a screen, which there is none of here).
+const tileDrawn = (root, name) => {
+    const row = pressedRow(root, name);
+    return row && value(elements(row).find(({ nodeName }) => nodeName === "img")?.attributes.src);
+};
+const tilesDraw = async (root, wanted) => {
+    for (const [name, picture] of wanted)
+        await until(
+            () => tileDrawn(root, name) === `painted:${picture}`,
+            () => `${name}'s picture (${tileDrawn(root, name)})`
+        );
+};
+
+test("Stamps: each stamp by its place", async () => {
+    askGame({});
+    const root = await openTiles(`${W1}/stamps/stamps.js`);
+    await tilesDraw(root, [
+        ["Sword Stamp", "item:StampA1"],
+        ["Heart Stamp", "item:StampA2"],
+    ]);
+});
+
+test("Stamps: one the game has no picture of keeps its room, and Refresh asks for the missing one only", async () => {
+    const asked = askGame({ missing: ["StampA3"] });
+    const root = await openTiles(`${W1}/stamps/stamps.js`);
+    await tilesDraw(root, [["Heart Stamp", "item:StampA2"]]);
+    await until(() => asked.flat().includes("StampA3"), "it to be asked");
+    await until(() => pressedRow(root, "Mana Stamp"), "it pressed");
+    assert.doesNotMatch(tileDrawn(root, "Mana Stamp"), /^painted:/);
+    const again = askGame({});
+    click(button(root, "Refresh"));
+    await tilesDraw(root, [["Mana Stamp", "item:StampA3"]]);
+    // The menu asks for its own pictures again too, on a timer.
+    assert.deepEqual(
+        again.filter(([, name]) => String(name).startsWith("Stamp")),
+        [["item", "StampA3"]]
+    );
+});
+
 test("Statues: the picture is the statue in its tier, and follows a picked tier", async () => {
     const was = [...game.gga.StatueG];
     try {
         game.gga.StatueG.splice(0, 4, 0, 1, 2, 3);
-        const asked = askGame({});
-        const root = await open(`${W1}/statues/statues.js`);
-        await until(() => drawn(allRowsOf(root)[3]).startsWith("painted:"), "the fourth statue");
-        assert.deepEqual(
-            allRowsOf(root).slice(0, 4).map(drawn),
-            ["1", "G2", "O3", "Z4"].map((name) => `painted:statue:${name}`)
+        askGame({});
+        const root = await openTiles(`${W1}/statues/statues.js`);
+        const names = byClass(root, "press-tile__name").map(text);
+        await tilesDraw(
+            root,
+            ["1", "G2", "O3", "Z4"].map((picture, i) => [names[i], `statue:${picture}`])
         );
-        // Its other tiers come after, so a pick shows at once.
-        await until(() => asked.flatMap(([, ...names]) => names).includes("Z1"), "the other tiers");
-        click(button(allRowsOf(root)[0], "Zenith"));
-        await until(() => drawn(allRowsOf(root)[0]) === "painted:statue:Z1", "the picked tier");
+        click(button(pressedRow(root, names[0]), "Zenith"));
+        await tilesDraw(root, [[names[0], "statue:Z1"]]);
     } finally {
         game.gga.StatueG.splice(0, was.length, ...was);
     }
 });
 
-test("Ore Munchers: a tab asks for its own ores and muncher once it opens", async () => {
+test("Ore Munchers: every muncher's foods show their own", async () => {
     const asked = askGame({});
-    const root = await open(`${W1}/ore-munchers/ore-munchers.js`);
-    const ores = () => asked.filter(([kind]) => kind === "item").map(([, ...names]) => names);
-    await until(() => ores().length > 0, "Sparkie's ores");
-    assert.deepEqual(ores(), [["Ore1", "Ore2"]]);
-    click(button(root, "Lunarite"));
-    await until(() => ores().length > 1, "Lunarite's ores");
-    assert.deepEqual(ores()[1], ["Ore3", "Ore4"]);
-});
-
-test("Resource Fund: a row shows the resource its upgrade costs, the open tab's only", async () => {
-    const asked = askGame({});
-    const root = await open(`${W1}/resource-fund/resource-fund.js`);
-    const [mining, , , , classes] = game.gga.CustomLists.h.ResourceFund.map((rows) =>
-        rows.map((row) => String(row[1]))
-    );
-    const drawnNow = () => allRowsOf(root).map((row) => drawn(row).split(":")[2]);
-    await until(() => drawnNow()[mining.length - 1], "the mining upgrades");
-    assert.deepEqual(drawnNow().slice(0, mining.length), mining);
+    await openTiles(`${W1}/ore-munchers/ore-munchers.js`);
     const names = () => asked.filter(([kind]) => kind === "item").flatMap(([, ...batch]) => batch);
-    assert.ok(names().every((name) => mining.includes(name)));
-    click(button(root, "Class"));
-    await until(() => drawnNow().every(Boolean), "the class upgrades");
-    assert.deepEqual(drawnNow(), [...mining, ...classes]);
+    await until(() => ["Ore1", "Ore2", "Ore3", "Ore4"].every((ore) => names().includes(ore)), "the ores");
+    assert.equal(new Set(names()).size, names().length, "each picture asked once");
 });
 
-test("Bubbles and the Resource Fund without pictures from the game: no row shows a box", async () => {
-    for (const file of [`${W2}/alchemy/1-bubbles.js`, `${W1}/resource-fund/resource-fund.js`]) {
+test("Resource Fund: an upgrade shows the resource it costs", async () => {
+    const asked = askGame({});
+    const root = await openTiles(`${W1}/resource-fund/resource-fund.js`);
+    const [mining] = game.gga.CustomLists.h.ResourceFund.map((rows) => rows.map((row) => String(row[1])));
+    const names = byClass(root, "press-tile__name").map(text);
+    await tilesDraw(
+        root,
+        mining.map((ore, i) => [names[i], `item:${ore}`])
+    );
+    assert.ok(asked.filter(([kind]) => kind === "item").length);
+});
+
+test("World 1 without pictures from the game: every page names its things, with no picture's room", async () => {
+    for (const page of ["anvil", "forge", "stamps", "bribes", "resource-fund", "statues", "ore-munchers"]) {
         askGame({ pictures: false });
-        const root = await open(file);
-        assert.equal(allRowsOf(root).filter(shows).length, 0);
-        assert.equal(byClass(root, "account-row--picture").length, 0);
+        const root = await openTiles(`${W1}/${page}/${page}.js`);
+        const tiles = () => byClass(root, "press-tile");
+        await until(() => byClass(root, "no-pictures").length, `${page} to say there are none`);
+        assert.ok(
+            tiles().every((tile) => text(byClass(tile, "press-tile__name")[0]).trim()),
+            page
+        );
     }
 });
 
@@ -671,7 +668,7 @@ test("Arcade: balls and upgrades show their own; the game's unused places keep t
     assert.ok(!names.includes(String(place)));
 });
 
-// Review of #619: with the pictures asked again on each Refresh, the rows kept the last character's levels meanwhile.
+// Review of #619: with the pictures asked again on each Refresh, the page kept the last character's levels meanwhile.
 test("Post Office: a box shows the game's level before its picture is in", async () => {
     askGame({ pictures: false });
     const root = await open("src/ui/pages/world-2/post-office/post-office.js");

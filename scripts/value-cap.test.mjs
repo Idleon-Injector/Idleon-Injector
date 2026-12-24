@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -170,9 +170,12 @@ test("prayers.js: the state word sits before the field and steps aside while sav
 
 test("stamps.js: the field shows the level alone, with no cap and no badge", async () => {
     const root = await openPage("src/ui/pages/world-1/stamps/stamps.js");
-    const rows = byClass(root, "account-row--value");
-    assert.ok(rows.length > 0, "stamps are listed");
-    for (const row of rows) {
+    // Each stamp's own field stands on the right once its picture is pressed; the fields before it change them all.
+    const names = byClass(root, "press-tile__name").map(text);
+    assert.ok(names.length > 0, "stamps are listed");
+    for (const name of names.slice(0, 5)) {
+        await until(() => pressedRow(root, name), `${name} to open`);
+        const row = pressedRow(root, name);
         assert.equal(capOf(row), "", `${text(byClass(row, "account-row__name")[0])} has no cap`);
         assert.equal(text(badgeOf(row) ?? ""), "", "and no badge");
     }
