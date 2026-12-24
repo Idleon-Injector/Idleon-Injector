@@ -65,30 +65,48 @@
 .press-page:not([data-press-sheet]) .bundle-pack,
 .press-page:not([data-press-sheet]) .bundle-all {
     box-sizing: border-box;
-    min-height: 446px;
+    min-height: 528px;
 }
-/* The pressed pack: its picture across the side, clear of the cross, then its name. */
+/* The pressed pack: its name beside the cross, then its picture across the whole side, up to the game's own size. */
 .bundle-pack {
     padding-top: 6px;
 }
 .bundle-pack .press-head {
-    display: block;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 14px;
+    align-items: stretch;
+    margin-bottom: 14px;
+}
+.bundle-pack .press-head__words {
+    padding-right: 48px;
 }
 .bundle-pack .press-head__art {
-    width: calc(100% - 40px);
-    max-width: 480px;
-    margin: 0 0 18px;
+    width: 100%;
+    max-width: 711px;
+    margin: 0;
+}
+.press-page.bundles-page[data-press-sheet] .press-side__stage {
+    max-width: 711px;
+}
+/* A starter pack's card stands beside its words, in the game's size where there is room. */
+.bundle-pack.is-card {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 268px minmax(0, 1fr);
+    column-gap: 32px;
+}
+.bundle-pack.is-card .press-head {
+    display: contents;
 }
 .bundle-pack.is-card .press-head__art {
-    width: 150px;
+    grid-row: 1 / 3;
+    align-self: start;
+    max-width: 268px;
+    margin: 0;
 }
-/* Its name can stand on the sheet's cross's line, a card's beside its card: "Balloonfish" in one piece on a phone. */
-.press-page[data-press-sheet] .bundle-pack.is-card .press-head__name {
-    font-size: 1.1875rem;
-    line-height: 1.5rem;
-}
-.press-page[data-press-sheet] .bundle-pack .press-head__words {
-    padding-right: 48px;
+.bundle-pack.is-card .press-head__words {
+    margin-bottom: 16px;
 }
 /* What it gives: each item's picture with its name and how many. */
 .bundle-item {
@@ -114,16 +132,38 @@
     font-variant-numeric: tabular-nums;
     color: var(--c-text-muted);
 }
+/* Two to a line where they fit. */
 .bundle-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+    column-gap: 16px;
     margin-top: 6px;
 }
-.bundle-items.is-many {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 10px;
+/* More than four stand three to a line, so the pack isn't taller than the others. */
+.press-page:not([data-press-sheet]) .bundle-items.is-many {
+    grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+    column-gap: 12px;
 }
-.is-many .bundle-item {
+.press-page:not([data-press-sheet]) .is-many .bundle-item {
     column-gap: 10px;
+    align-items: start;
+}
+/* What it gives besides them: what kind on the left, its lines beside it. */
+.bundle-gives {
+    margin-top: 20px;
+}
+.bundle-gives__part {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: 16px;
+    margin-top: 10px;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--c-text-main);
+}
+.bundle-gives__label,
+.bundle-gives__part:last-child {
+    color: var(--c-text-muted);
 }
 .bundle-about {
     margin: 14px 0 0;
@@ -147,24 +187,10 @@
     grid-row: 6;
     grid-column: 1 / -1;
 }
-/* A small window: a card stands beside its words, so the switch is in sight. */
-@media (max-width: 1100px) {
+/* A phone: the card is smaller, so its words have room beside it. */
+@media (max-width: 700px) {
     .bundle-pack.is-card {
-        display: grid;
-        grid-template-rows: auto 1fr;
         grid-template-columns: 112px minmax(0, 1fr);
-        column-gap: 28px;
-    }
-    .bundle-pack.is-card .press-head {
-        display: contents;
-    }
-    .bundle-pack.is-card .press-head__art {
-        grid-row: 1 / 3;
-        align-self: start;
-        width: 112px;
-        margin: 0;
-    }
-    .bundle-pack.is-card .press-head__words {
-        margin-bottom: 16px;
+        column-gap: 20px;
     }
 }

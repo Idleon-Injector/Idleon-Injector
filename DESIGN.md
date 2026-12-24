@@ -563,6 +563,11 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 - **A list of sentences becomes pictures with short names** (Ballot & Meritocracy; Lumi, 2026-12-23): the game's picture,
   a name of one to three words and what it gives; the whole sentence shows once pressed. The names stand in one list in
   the page, each with words of its sentence: another sentence in its place shows in full, never under a wrong name.
+- **A picture with words in it stands big enough to read them** (Bundles; Lumi, 2026-12-24): pressed, a banner has its
+  name over it and takes the whole right side, up to the game's own size. The side gets that room from the grid
+  (`usePress({ sideWidth })`): two banners to a line where both fit, one where they don't.
+- **What is only in a picture is said in words too:** what a pack gives stands under it, a muted word on the left (Always
+  on, Also, Not given) with its lines beside it, and the search finds it by them. What isn't sure isn't said.
 - **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
   for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
   line's end (`PressSwitch`) with what it means under its word. Why a flip failed stands over that line, which keeps its

@@ -1212,7 +1212,7 @@ test("bundles: before it is bought, a starter pack says what it puts on, and a n
         );
         const fresh = await openPack(root, "ban_z");
         assert.match(text(fresh), /What it gives isn't known yet|Not out yet/);
-        assert.doesNotMatch(text(fresh), /Gives the bonuses/);
+        assert.equal(byClass(fresh, "bundle-gives__part").length, 0, "and nothing is made up");
     } finally {
         delete messages.ban_z;
         Object.assign(received, kept);
@@ -1587,13 +1587,28 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
 // What a pack gives is said on the right, with a pack that can't be taken back, and one that comes back without its items.
 test("bundles: a pack says what it gives, that a paid one stays, and that one received before brings no items", async () => {
     const catalog = game.page.getBundleCatalog;
-    const with_ = { bun_a: { owned: 1, locked: "Paid for." }, bun_b: { owned: 0, returns: true, slots: 0 } };
-    game.page.getBundleCatalog = () => catalog().map((bundle) => ({ ...bundle, ...with_[bundle.code] }));
+    const xp = [{ key: "%_XP_FROM_MONSTERS", value: 20 }];
+    const with_ = {
+        bun_a: {
+            owned: 1,
+            locked: "Paid for.",
+            items: [
+                { item: "Trophy8", name: "Trailblazer", amount: 1, bonuses: xp },
+                { item: "Timecandy3", name: "4 HR Time Candy", amount: 7 },
+            ],
+        },
+        bun_b: { owned: 0, returns: true, slots: 0 },
+    };
+    game.page.getBundleCatalog = () => [
+        ...catalog().map((bundle) => ({ ...bundle, ...with_[bundle.code] })),
+        { ...catalog()[0], code: "ban_z", name: "New pack (ban_z)", unknown: true, items: [], notOutYet: false },
+    ];
+    const gives = (detail) => byClass(detail, "bundle-gives__part").map((part) => part.childNodes.map(text));
     try {
         const root = await openPage(BUNDLES, "press-tile");
         const paid = await openPack(root, "bun_a");
-        assert.deepEqual(byClass(paid, "bundle-item__amount").map(text), ["1", "7"]);
-        assert.equal(text(byClass(paid, "bundle-about")[0]), "And the bonuses on the banner. No gems or pets.");
+        assert.deepEqual(byClass(paid, "bundle-item__amount").map(text), ["+20% XP From Monsters", "7"]);
+        assert.deepEqual(gives(paid), [["Not given", "Gems"]]);
         assert.match(switchNote(paid), /^Paid for/);
         const locked = switchOf(paid).attributes.disabled;
         assert.ok(typeof locked === "function" ? locked() : locked, "its switch is locked");
@@ -1605,7 +1620,27 @@ test("bundles: a pack says what it gives, that a paid one stays, and that one re
 
         const bonuses = await openPack(root, "bun_i");
         assert.equal(byClass(bonuses, "bundle-item").length, 0);
-        assert.equal(text(byClass(bonuses, "bundle-about")[0]), "Gives the bonuses on the banner. No gems or pets.");
+        assert.deepEqual(gives(bonuses), [
+            ["Always on", "Auto Loot+5 inventory slots+8 storage slots"],
+            ["Not given", "Gems"],
+        ]);
+        assert.deepEqual(gives(await openPack(root, "bon_d")), [
+            ["Also", "15 event plays"],
+            ["Not given", "Gems, pet crystals and the Axolotl pet (+50% AFK gains)"],
+        ]);
+        assert.equal(text(byClass(await openPack(root, "ban_z"), "bundle-about")[0]), "Its bonuses aren't known yet.");
+
+        // The search finds a pack by what it gives and by its pet's name, not by a bonus that doesn't come with it.
+        const found = (words) => {
+            const hits = packTiles(root).filter((tile) =>
+                words.every((word) => tile.attributes["data-search"].toLowerCase().includes(word))
+            );
+            return hits.map(ownedFlag);
+        };
+        assert.deepEqual(found(["ribbons"]), ["bun_v", "ban_a", "ban_f"]);
+        assert.ok(found(["xp from monsters"]).includes("bun_a"));
+        assert.deepEqual(found(["axolotl"]), ["bon_d"]);
+        assert.deepEqual(found(["refinery"]), []);
     } finally {
         game.page.getBundleCatalog = catalog;
     }
@@ -2225,4 +2260,13 @@ test("merit shop: a merit has its short name, one we have no name for its senten
     } finally {
         [shop[0][10], shop[1][10]] = kept;
     }
+});
+
+test("bundles: every pack of the game says in words what it gives, but Robot Pack, which isn't sold", async () => {
+    const { givesOf } = await importRepo("src/ui/pages/account/bundles/packWords.js");
+    const { knownBundles } = await importRepo("src/cheats/constants.js");
+    assert.deepEqual(
+        knownBundles.map(([, code]) => code).filter((code) => !givesOf(code)),
+        ["bon_q"]
+    );
 });
