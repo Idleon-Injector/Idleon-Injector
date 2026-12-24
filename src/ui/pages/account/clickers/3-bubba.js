@@ -39,6 +39,7 @@ import {
     bigBox,
     failedFlip,
     pictureIn,
+    notSaved,
     PressAll,
     PressChoices,
     PressGrid,
@@ -360,9 +361,12 @@ const BubbaTab = () => {
         return pictureIn(thing.picture(), box, picture && picture.width * own > box[0] ? 1 : own);
     };
     const failedOf = (thing) =>
-        [...thing.fields, thing.last].some((field) => field && failureOf(field.path).val) ||
-        (thing.switches ?? []).some(({ path, value }) => failedFlip(flipOf(thing, path), valueOf(path) === value)) ||
-        Boolean(thing.gift && failureOf(thing.gift.path).val);
+        [
+            ...[...thing.fields, thing.last, thing.gift].map((field) => field && failureOf(field.path).val),
+            ...(thing.switches ?? []).map(({ path, value }) =>
+                failedFlip(flipOf(thing, path), valueOf(path) === value)
+            ),
+        ].find(Boolean);
     const tileOf = (thing, part) => {
         thing.tile = PressTile({
             press,
@@ -371,7 +375,7 @@ const BubbaTab = () => {
             note: thing.note,
             art: () => tileArt(thing, part),
             search: [thing.search, ...(part === "level" ? thing.lines : [])].filter(Boolean).join(" "),
-            failed: () => (failedOf(thing) ? "Not saved" : ""),
+            failed: () => notSaved(failedOf(thing)),
             bare: thing.bare,
             small: part === "values",
         });

@@ -21,6 +21,7 @@ import { ActionButton } from "../../../components/views/account/components/Actio
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import {
     pictureAt,
+    notSaved,
     PressAll,
     PressGrid,
     PressHead,
@@ -136,7 +137,7 @@ const UpgradeVaultTab = () => {
             picture: String(upgrade.index),
             art: () => picture(upgrade, TILE),
             search: upgrade.says.join(" "),
-            failed: () => (failureOf(upgrade).val ? "Not saved" : ""),
+            failed: () => notSaved(failureOf(upgrade).val),
             bare: () => levelOf(upgrade) === 0,
         });
     const parts = div();

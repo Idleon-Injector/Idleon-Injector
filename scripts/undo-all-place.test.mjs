@@ -78,3 +78,57 @@ test("tools of pictures and full-width fields keep an empty line for Undo all, a
     assert.equal(style.top, "588px", "the middle of the line kept for it");
     assert.equal(style.left, "1767px", "at its right end");
 });
+
+test("a kept line whose words leave no room for a reason is taken whole, not the line of the button", () => {
+    // The Wardrobe's right side at 1440 px: Worn now (full width), and on the kept line "Equipped on ..." while an Undo
+    // says why it didn't work.
+    const nodeOf = (rect) => ({ getBoundingClientRect: () => rect });
+    const line = nodeOf(box(1400, 450, 0, 28));
+    const equip = nodeOf(box(1100, 402, 300, 44));
+    const words = { ...nodeOf(box(1100, 446, 300, 56)), parentElement: null };
+    const tools = {
+        children: [equip, line],
+        querySelector: () => line,
+        getBoundingClientRect: () => box(1100, 402, 300, 44),
+        previousElementSibling: words,
+    };
+    const parent = { clientWidth: 300 };
+    const anchor = {
+        offsetParent: parent,
+        offsetLeft: 0,
+        offsetTop: 0,
+        offsetHeight: 44,
+        offsetWidth: 300,
+        previousElementSibling: null,
+        nextElementSibling: null,
+        closest: () => tools,
+        getBoundingClientRect: equip.getBoundingClientRect,
+    };
+    const { getComputedStyle } = globalThis;
+    globalThis.getComputedStyle = () => ({ backgroundColor: "rgb(12, 12, 14)" });
+    try {
+        for (const [what, said] of [
+            ["one line", box(1100, 454, 142, 20)],
+            ["two lines", box(1100, 454, 168, 40)],
+        ]) {
+            const set = {};
+            const style = { setProperty: (name, value) => (set[name] = value) };
+            globalThis.document.createRange = () => ({ selectNodeContents() {}, getBoundingClientRect: () => said });
+            assert.equal(
+                place({ offsetParent: parent, offsetWidth: 286, style }, anchor),
+                true,
+                `${what}: it covers them`
+            );
+            assert.equal(set["--undo-all-bg"], "rgb(12, 12, 14)", `${what}: on their ground`);
+            assert.deepEqual([style.left, style.width], ["0px", "300px"], `${what}: the whole line`);
+            const [middle, height] = [parseFloat(style.top) + 402, parseFloat(style.height)];
+            assert.ok(middle - height / 2 >= 446, `${what}: under the button`);
+            assert.ok(
+                middle - height / 2 <= said.top && middle + height / 2 >= said.bottom,
+                `${what}: nothing shows half`
+            );
+        }
+    } finally {
+        globalThis.getComputedStyle = getComputedStyle;
+    }
+});

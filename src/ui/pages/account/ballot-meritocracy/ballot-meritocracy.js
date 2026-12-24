@@ -22,6 +22,7 @@ import {
     bigBox,
     failedFlip,
     pictureIn,
+    notSaved,
     PressAll,
     PressGrid,
     PressHead,
@@ -172,7 +173,7 @@ const BallotMeritocracyPage = () => {
             picture: bonus.picture,
             art: () => pictureIn(bonus.picture, TILE, 2),
             search: bonus.text.val,
-            failed: () => (failedFlip(bonus.failed, isOn(bonus)) ? "Not saved" : ""),
+            failed: () => notSaved(failedFlip(bonus.failed, isOn(bonus))),
             bare: () => !counts(bonus),
         });
 
