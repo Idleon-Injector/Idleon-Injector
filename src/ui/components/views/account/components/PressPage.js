@@ -17,7 +17,7 @@ import { Icons } from "../../../../assets/icons.js";
 import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
-import { buildNodes, joinClasses } from "../accountShared.js";
+import { buildNodes, joinClasses, resolveValue } from "../accountShared.js";
 import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved, isMaybeUndone } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
@@ -70,28 +70,48 @@ const SCALES = [5, 4, 3, 2, 1.5, 1];
 export const stepFor = ([w, h], width, height) =>
     SCALES.find((scale) => w * scale <= width && h * scale <= height) ?? 1;
 
+// Where a picture's drawing lies in its frame: something dropped lies small at the bottom of an empty one.
+const drawn = new WeakMap(); // the picture -> { x, y, width, height }
+const drawnIn = (pic) => {
+    if (drawn.has(pic)) return drawn.get(pic);
+    const { width, height } = pic;
+    const pen = canvas({ width, height }).getContext("2d", { willReadFrequently: true });
+    pen.drawImage(pic.image, pic.x, 0, width, height, 0, 0, width, height);
+    const { data } = pen.getImageData(0, 0, width, height);
+    const seen = [...Array(width * height).keys()].filter((i) => data[4 * i + 3] > 0);
+    const [xs, ys] = [seen.map((i) => i % width), seen.map((i) => Math.floor(i / width))];
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    const place = seen.length
+        ? { x, y, width: Math.max(...xs) - x + 1, height: Math.max(...ys) - y + 1 }
+        : { x: 0, y: 0, width, height };
+    drawn.set(pic, place);
+    return place;
+};
+
 /**
  * A picture in the middle of a box of `[width, height]` px, `scale` times the game's size (as big as the box allows when
- * not given), as an image URL: for a page whose pictures are of many sizes, so nothing under them moves.
+ * not given), as an image URL: for a page whose pictures are of many sizes, so nothing under them moves. `trim` leaves
+ * its frame's empty edge away; a number is the biggest step it is drawn at, so pictures of one page look alike.
  */
-export const pictureIn = (key, [width, height], scale = null) => {
+export const pictureIn = (key, [width, height], scale = null, trim = false) => {
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
-    const step = scale ?? stepFor([pic.width, pic.height], width, height);
-    return paintAt(`${key}|${step}`, width, height, () => {
+    const own = trim ? drawnIn(pic) : { x: 0, y: 0, width: pic.width, height: pic.height };
+    const step = scale ?? Math.min(Number(trim) > 1 ? trim : 5, stepFor([own.width, own.height], width, height));
+    return paintAt(`${key}|${step}${trim ? "|trim" : ""}`, width, height, () => {
         const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
-        const left = Math.floor((box.width - pic.width) / 2);
-        const top = Math.floor((box.height - pic.height) / 2);
+        const left = Math.floor((box.width - own.width) / 2);
+        const top = Math.floor((box.height - own.height) / 2);
         box.getContext("2d", { willReadFrequently: true }).drawImage(
             pic.image,
-            pic.x,
-            0,
-            pic.width,
-            pic.height,
+            pic.x + own.x,
+            own.y,
+            own.width,
+            own.height,
             left,
             top,
-            pic.width,
-            pic.height
+            own.width,
+            own.height
         );
         return box;
     });
@@ -287,7 +307,7 @@ const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adst
 
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
- * the tile is near the screen. `search` adds words the top bar's search finds it by.
+ * the tile is near the screen. `search` adds words the top bar's search finds it by, a function where they change.
  *
  * @param {object} opts
  * @param {ReturnType<typeof usePress>} opts.press
@@ -341,7 +361,7 @@ export const PressTile = ({
                         bare() && "is-bare"
                     ),
                 "aria-pressed": () => String(press.open.val === id),
-                "data-search": () => `${called()} ${search}`,
+                "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
                 onclick: (e) => {
                     press.toggle(id);

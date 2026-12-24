@@ -1,10 +1,9 @@
 /**
  * Automation › Fountain: which W5 Hole Fountain upgrades the Fountain automation buys, one tab per water (Blue, Yellow,
- * Green). It also claims every full coin stack. In a water's tab each coin its upgrades cost has its own group, as
- * Summoning's essences do: what it holds and what it is doing while the automation runs, its saving %, and the
- * upgrades it buys, each with a stop-at level, "Save for it" and a switch. A water mostly pays with its own three coins;
- * a few upgrades cost another water's (Marble Filling costs gold), and that coin's group, saving % included, shows in
- * both tabs.
+ * Green). It also claims every full coin stack. In a water's tab stand the coins its upgrades cost (what is left, what
+ * the automation is doing with it, its saving %), then the upgrades, in a part per coin, each with a stop-at level,
+ * "Save for it" and a switch. A water mostly pays with its own three coins; a few upgrades cost another water's (Marble
+ * Filling costs gold), and that coin stands in both tabs.
  *
  * Reads readComputed("automation", "fountain") ({ waiting, currencies, stacks, upgrades }) and saves
  * cheatConfig.automation.fountain (one { id, on, stopAt, save } per upgrade, id = 20 * water + upgrade) and
@@ -14,29 +13,27 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
-import { formatNumber } from "../../../utils/numberFormat.js";
 import { setIfChanged } from "../../../utils/index.js";
-import { Said } from "../../../components/inPlace.js";
+import { cleanName, getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
-    cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
-} from "../../../components/views/account/accountShared.js";
-import {
-    AutomationPage,
     AutomationStats,
-    PickRow,
-    SAVING_DETAIL,
-    SettingRow,
-    automationColumns,
     createAutomationPicks,
     createAutomationSetting,
     useAutomationTab,
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import {
+    AutomationPress,
+    GroupPart,
+    costText,
+    currencyThing,
+    doingLine,
+    heldText,
+    pickThings,
+    useAutomationPress,
+} from "../../../components/views/account/automationPress.js";
 
-const { div, span } = van.tags;
+const { div } = van.tags;
 
 const CHEAT = "automation fountain";
 // The game's coins in Holes[9] order (30 on), which is also the order of fountainSaving.
@@ -46,17 +43,12 @@ const WATERS = [
     { id: "yellow", label: "Yellow Water" },
     { id: "green", label: "Green Water" },
 ];
-const COLUMNS = automationColumns({
-    values: ["Level", { name: "Next level", width: "9.5rem" }],
-    save: true,
-    stopAt: "Stop at level",
-});
-// Like the game's own panels, small amounts show whole: a cost rounded up, what is held rounded down.
-const costText = (value) => formatNumber(value < 1000 ? Math.ceil(value) : value);
-const heldText = (value) => formatNumber(value < 1000 ? Math.floor(value) : value);
+const WORDS = ["Fountain upgrade", "Fountain upgrades"];
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
-const lockText = ({ cavern, name, level }) => {
+const lockText = ({ lock }) => {
+    if (!lock) return "Not unlocked yet";
+    const { cavern, name, level } = lock;
     if (cavern) return "Unlocks with the Fountain cavern";
     return level === 1
         ? `Unlocks once ${cleanName(name)} has a level`
@@ -65,73 +57,50 @@ const lockText = ({ cavern, name, level }) => {
 
 const FountainAutomationTab = () => {
     const waiting = van.state(null);
-    const ids = van.state([]);
     const coins = COINS.map(() => van.state({ owned: 0, goal: null }));
     const stacks = van.state(null);
     const upgrades = new Map(); // id -> state of the upgrade as the game last read it
-    // A water's coin groups, and each group's rows ("water:coin").
-    const groups = WATERS.map(() => div());
-    const groupReconcilers = groups.map(createStaticRowReconciler);
-    const lists = new Map();
-    const listOf = (key) => {
-        if (!lists.has(key)) {
-            const node = div();
-            lists.set(key, { node, reconcile: createStaticRowReconciler(node) });
-        }
-        return lists.get(key);
-    };
-
-    const UpgradeRow = (id, name) => {
-        const upgrade = getOrCreateState(upgrades, id, {});
-        return PickRow({
-            picks,
-            id: String(id),
-            name: cleanName(name),
-            save: true,
-            stopAtTitle: "Stop at level",
-            bonus: () => upgrade.val.bonus ?? "",
-            detail: () => (upgrade.val.lock ? lockText(upgrade.val.lock) : ""),
-            values: [
-                { name: "Level", text: () => upgrade.val.level ?? 0 },
-                {
-                    name: "Next level",
-                    quiet: true,
-                    text: () => (upgrade.val.open === false ? "Locked" : costText(upgrade.val.cost ?? 0)),
-                },
-            ],
-        });
-    };
+    const page = useAutomationPress();
+    // A water's coins, and its upgrades by the coin they cost.
+    const waters = WATERS.map(({ id }) => {
+        const top = page.group(`${id}-coins`, { small: true });
+        const grids = COINS.map((coin) => page.group(`${id}-${coin}`));
+        return { top, grids, bought: () => grids.flatMap((grid) => grid.things()), body: div(top.node) };
+    });
+    const bought = () => waters.flatMap((water) => water.bought());
 
     const tab = useAutomationTab({
         label: "Fountain automation",
         cheats: [CHEAT],
-        switchColumn: COLUMNS.on,
+        shownIn: waters.map(({ body }) => body),
         read: async (automation) => {
             const data = await readComputed("automation", "fountain");
+            await page.ready([
+                ...COINS.map((_, c) => `hole:FountainCoin${c}`),
+                ...data.upgrades.map(({ id }) => upgradePicture(id)),
+            ]);
             picks.sync(automation.fountain);
             saving.sync(automation.fountainSaving);
-            // The rows read these states as they are made, so they hold the game's entries first.
-            for (const upgrade of data.upgrades) setIfChanged(getOrCreateState(upgrades, upgrade.id, {}), upgrade);
-            WATERS.forEach((_, w) => {
-                const rows = data.upgrades.filter((upgrade) => upgrade.water === w);
-                const used = COINS.flatMap((coin, c) => (rows.some((row) => row.currency === coin) ? [c] : []));
-                for (const c of used) {
-                    const list = rows.filter((row) => row.currency === COINS[c]);
-                    listOf(`${w}:${c}`).reconcile(list.map(({ id }) => id).join("|"), () =>
-                        list.map(({ id, name }) => UpgradeRow(id, name))
-                    );
-                }
-                groupReconcilers[w](used.join("|"), () => used.map((c) => CoinGroup(w, c)));
-            });
-            COINS.forEach((coin, c) => {
-                setIfChanged(coins[c], data.currencies.find(({ name }) => name === coin) ?? { owned: 0, goal: null });
-            });
+            // The things read these states as they are made, so they hold the game's entries first.
+            for (const upgrade of data.upgrades)
+                setIfChanged(getOrCreateState(upgrades, String(upgrade.id), {}), {
+                    ...upgrade,
+                    unlocked: upgrade.open !== false,
+                });
+            COINS.forEach((coin, c) =>
+                setIfChanged(coins[c], data.currencies.find(({ name }) => name === coin) ?? { owned: 0, goal: null })
+            );
             setIfChanged(stacks, data.stacks);
             setIfChanged(waiting, data.waiting);
-            setIfChanged(
-                ids,
-                data.upgrades.map(({ id }) => String(id))
-            );
+            waters.forEach(({ top, grids }, w) => {
+                const rows = data.upgrades.filter((upgrade) => upgrade.water === w);
+                top.show(
+                    COINS.flatMap((coin, c) => (rows.some(({ currency }) => currency === coin) ? [coinThing(c)] : []))
+                );
+                grids.forEach((grid, c) =>
+                    grid.show(rows.filter(({ currency }) => currency === COINS[c]).map(upgradeThing))
+                );
+            });
         },
     });
     const [automation] = tab.entries;
@@ -139,80 +108,95 @@ const FountainAutomationTab = () => {
     // changes with every pick, so the page reads the game again after every save.
     const picks = createAutomationPicks("fountain", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("fountainSaving", { afterSave: tab.afterSave });
+    const things = pickThings({ picks, tab, save: true });
 
     // What coin c is doing while the automation runs: paused, nothing on, waiting for a locked upgrade, saving for its
     // goal, or buying.
     const statusLine = (c) => {
-        if (!automation.val?.on) return "";
-        if (waiting.val) return waiting.val;
-        const on = ids.val.flatMap((id) => {
-            const upgrade = upgrades.get(Number(id))?.val;
-            return upgrade?.currency === COINS[c] && picks.get(id).on.val ? [upgrade] : [];
-        });
-        if (!on.length) return "Nothing switched on";
-        if (!on.some((upgrade) => upgrade.open)) return "Waiting for an unlock";
+        const on = bought()
+            .filter(({ id }) => picks.get(id).on.val)
+            .map(({ id }) => upgrades.get(id).val)
+            .filter(({ currency }) => currency === COINS[c]);
         // The Fountain has no max level, so a stop-at is the only end.
-        const below = (upgrade) => upgrade.level < (picks.get(String(upgrade.id)).stopAt.val ?? Infinity);
-        if (!on.some((upgrade) => upgrade.open && below(upgrade))) return "All at their stop-at";
+        const below = ({ id, level }) => level < (picks.get(String(id)).stopAt.val ?? Infinity);
+        const open = on.filter((upgrade) => upgrade.open);
+        const stuck = !open.length ? "Waiting for an unlock" : open.some(below) ? null : "All at their stop-at";
         const { goal } = coins[c].val;
-        if (!goal) return "Buying cheapest first";
-        return `Saving for ${cleanName(upgrades.get(goal.id)?.val.name ?? "")} (${costText(goal.cost)})`;
+        return doingLine({
+            entry: automation,
+            waiting: waiting.val ?? (on.length ? stuck : null),
+            on: on.length,
+            goal: goal && { name: cleanName(upgrades.get(String(goal.id))?.val.name ?? ""), cost: goal.cost },
+        });
     };
 
+    const upgradePicture = (id) => `hole:FountainUpg${Math.floor(id / 20)}_${id % 20}`;
+    const upgradeThing = ({ id, name, currency }) =>
+        things.upgrade({
+            id: String(id),
+            name: cleanName(name),
+            picture: upgradePicture(id),
+            state: upgrades.get(String(id)),
+            price: (cost) => `${costText(cost)} ${currency}`,
+            locked: lockText,
+        });
+    const coinThing = (c) =>
+        currencyThing({
+            tab,
+            id: COINS[c],
+            name: capital(COINS[c]),
+            label: `${capital(COINS[c])} coins`,
+            search: "coins saving %",
+            picture: `hole:FountainCoin${c}`,
+            owned: () => heldText(coins[c].val.owned),
+            doing: () => statusLine(c),
+            setting: saving,
+            index: c,
+        });
+
+    for (const { body, grids } of waters)
+        body.append(
+            ...COINS.map((coin, c) =>
+                GroupPart(
+                    {
+                        title: `${capital(coin)} coins`,
+                        note: () => statusLine(c),
+                        hidden: () => !grids[c].ids.val.length,
+                    },
+                    grids[c].node
+                )
+            )
+        );
+
     const bulk = usePicksBulk({
-        targets: () => [[picks, ids.val]],
+        // In the game's order, not the coins'; bought() counts them again after a read.
+        targets: () => [[things.picks, bought().length ? [...upgrades.keys()] : []]],
         // With every upgrade on it still has work while Fountain is off now or at start: switching it on.
         done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
-        words: ["Fountain upgrade", "Fountain upgrades"],
+        words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,
     });
-    const busy = () => tab.loading.val || bulk.busy();
 
     tab.load();
 
-    const CoinGroup = (w, c) =>
-        AccountSection({
-            title: `${capital(COINS[c])} coins`,
-            // What it holds, and while the automation runs, what it is doing.
-            meta: span({ class: "automation-group__meta", role: "status" }, () =>
-                [`${heldText(coins[c].val.owned)} owned`, statusLine(c)].filter(Boolean).join(" · ")
-            ),
-            body: [
-                SettingRow({
-                    setting: saving,
-                    index: c,
-                    name: "While saving",
-                    title: "% of goal",
-                    detail: SAVING_DETAIL,
-                    column: COLUMNS.stopAt,
-                }),
-                listOf(`${w}:${c}`).node,
-            ],
-        });
-
-    return AutomationPage({
+    return AutomationPress({
+        page,
         title: "Fountain",
-        page: "automation.fountain",
+        id: "automation.fountain",
         description:
             "Claims full coin stacks and buys switched-on upgrades, each coin on its own. Pauses while the Fountain is open.",
         total: AutomationStats(() =>
             stacks.val === null ? [] : [[`${stacks.val.full} / ${stacks.val.spaces}`, "stacks full"]]
         ),
-        columns: COLUMNS,
-        bulk,
+        what: "the Fountain",
+        name: "Fountain upgrade",
+        views: [{ tab, bulk, word: (n) => WORDS[n === 1 ? 0 : 1], things: bought, resave: picks.resave }],
+        tabs: WATERS.map((water, w) => ({ ...water, body: waters[w].body })),
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
-        busy,
-        notices: Said({ said: tab.waiting.over(bulk.said), className: "said--line" }),
-        what: "the Fountain",
-        body: [AccountSection({ title: "Settings", body: tab.switches })],
-        tabs: WATERS.map(({ id, label }, w) => ({
-            id,
-            label,
-            columns: COLUMNS,
-            body: [COLUMNS.head("Upgrade"), groups[w]],
-        })),
+        busy: bulk.busy,
+        clear: things.clear,
     });
 };
 
