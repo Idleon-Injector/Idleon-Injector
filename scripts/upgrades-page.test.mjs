@@ -319,7 +319,10 @@ test("Set all's question calls a number a level only where it is one", async () 
     field.value = "1";
     field.listeners.input({ target: field });
     click(button(rest, "Set all"));
-    await until(() => /Lower 2 upgrades to 1\?/.test(text(rest)), () => `the question (${text(rest)})`);
+    await until(
+        () => /Lower 2 upgrades to 1\?/.test(text(rest)),
+        () => `the question (${text(rest)})`
+    );
 });
 
 test("a Set all question goes with a Refresh: its levels may be others by then", async () => {
