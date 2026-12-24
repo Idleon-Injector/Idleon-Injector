@@ -343,10 +343,7 @@ const EventShopTab = () => {
         { class: () => `tabbed-list no-tabs has-tools${isSearching() ? " is-searching" : ""}` },
         div(
             { class: "tabbed-list__head" },
-            div(
-                { class: "press-line", hidden: () => !press.sheet.val },
-                PressAll(press, () => `Change all ${shown().length} ${itemWord(shown().length)}`)
-            )
+            div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press))
         ),
         div({ class: "tabbed-list__body" }, grid)
     );

@@ -463,13 +463,12 @@ const BallotMeritocracyPage = () => {
             Said({ said, className: "said--line" }),
             SaveAgain()
         );
-    const all = () => `Change all ${shown().length} ${shown().length === 1 ? "bonus" : "bonuses"}`;
     const list = div(
         { class: () => joinClasses("tabbed-list no-tabs has-tools", isSearching() && "is-searching") },
         div(
             { class: "tabbed-list__head" },
             Notice(() => press.sheet.val),
-            div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press, all))
+            div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press))
         ),
         div(
             { class: "tabbed-list__body" },

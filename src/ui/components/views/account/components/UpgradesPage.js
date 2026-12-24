@@ -534,7 +534,7 @@ export const UpgradesPage = ({
 
     const partOf = (group) => {
         const jobHere = jobIdOf(group);
-        const all = jobHere ? PressAll(press, "Change all") : null;
+        const all = jobHere ? PressAll(press) : null;
         all?.addEventListener("click", () => (pickedNow().val = jobHere));
         const grid = PressGrid(
             {

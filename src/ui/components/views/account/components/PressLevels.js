@@ -374,10 +374,7 @@ export const usePressLevels = ({
             lines: linesFor(thing),
             ...(typeof row === "function" ? row(thing) : row),
         });
-    const list = listOf(
-        body,
-        PressAllLine(press, () => `Change all ${acts().length}`)
-    );
+    const list = listOf(body, PressAllLine(press));
     const side = PressSide({ press, list, name: one, rest, detail: detailOf, on: () => on() && things.val.length > 0 });
 
     const PartOf = ({ id, title, things: own, across: cols = across, empty = "", note: partNote = null }) => {
