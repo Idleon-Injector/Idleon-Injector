@@ -11,6 +11,7 @@ import { RefreshButton } from "./components/AccountPageChrome.js";
 import { useAccountLoad } from "./accountLoadPolicy.js";
 import { gga } from "../../../services/api.js";
 import { createStaticRowReconciler, joinClasses, writeVerified } from "./accountShared.js";
+import { notSaved } from "./components/PressPage.js";
 import { SaveState, saveStateClass, useAutoSave } from "./autoSave.js";
 import { PersistentAccountListPage } from "./components/PersistentAccountListPage.js";
 import { StateSwitch } from "./components/StateSwitch.js";
@@ -21,7 +22,7 @@ import { optionNote as noteOf } from "../../../menu/menuModel.js";
 
 const { button, div, input, label, p, span } = van.tags;
 
-/** The slot picked last, here or by the menu's search: it shows even with Hide AI guesses on, until that is flipped. */
+/** The slot picked last, here or by the menu's search. */
 export const pickedSlot = van.state(null);
 
 // A slot the list doesn't name yet.
@@ -52,7 +53,7 @@ const normalizeForWrite = (type, rawValue) => {
     return rawValue;
 };
 
-const createOptionRow = (index, rawValue, schema, picked) => {
+const createOptionRow = (index, rawValue, schema, picked, aloud) => {
     const held = van.state(rawValue); // what the game holds, as last read
     const editorType = van.state(getOptionType(rawValue, schema));
     const currentValue = van.state(valueToDisplay(editorType.val, rawValue));
@@ -143,7 +144,14 @@ const createOptionRow = (index, rawValue, schema, picked) => {
 
     const isOpen = () => picked.is(index);
     // A failure whose field isn't in sight is said on the slot's line.
-    const missed = () => (status.val === "error" && !isOpen() ? (undo.refused.val ? "Not undone" : "Not saved") : "");
+    const missed = () =>
+        status.val === "error" && !isOpen() ? notSaved(reason.val, undo.refused.val ? "Not undone" : "Not saved") : "";
+    let told = null;
+    van.derive(() => {
+        const words = missed();
+        if (words) aloud.val = told = `#${index} ${name.rawVal}: ${words}`;
+        else if (told && aloud.rawVal === told) aloud.val = "";
+    });
     const text = () => String(valueToDisplay(typeof held.val, held.val) ?? "");
     const detailId = `account-option-${index}`;
     const node = div(
@@ -151,7 +159,7 @@ const createOptionRow = (index, rawValue, schema, picked) => {
             class: () => joinClasses("account-row option-row", isOpen() && "is-open"),
             "data-index": index,
             // The line cuts a long note short; the page's search reads all of it, and the warning.
-            "data-search": () => [note.val, warning.val].filter(Boolean).join(" "),
+            "data-search": () => [`#${index} ${name.val}`, note.val, warning.val].filter(Boolean).join(" "),
         },
         button(
             {
@@ -220,16 +228,24 @@ export const AccountOptionsTab = () => {
     // Off at start: every slot shows. The top bar's search does the rest.
     const hideAI = van.state(false);
     const picked = usePicked("The picked option", "Pick an option to change it.");
+    // The guesses the menu's search opened: they show with Hide AI guesses on, until that is flipped.
+    const kept = van.state(new Set());
     van.derive(() => {
-        if (pickedSlot.val !== null) picked.openId.val = pickedSlot.val;
+        const slot = pickedSlot.val;
+        // A press on a line opened it already.
+        if (slot === null || slot === picked.openId.rawVal) return;
+        kept.val = new Set(kept.rawVal).add(slot);
+        picked.openId.val = slot;
     });
+    // Said aloud: what a line says when its save failed, whose field is out of sight.
+    const aloud = van.state("");
     const rowCache = new Map();
     const optionsListNode = div();
     const reconcileOptionRows = createStaticRowReconciler(optionsListNode);
     const shownCount = van.state(0);
 
     const getOptionRow = (index, rawValue, schema) => {
-        if (!rowCache.has(index)) rowCache.set(index, createOptionRow(index, rawValue, schema, picked));
+        if (!rowCache.has(index)) rowCache.set(index, createOptionRow(index, rawValue, schema, picked, aloud));
         const row = rowCache.get(index);
         row.syncFromLoadedValue(rawValue, schema);
         return row;
@@ -245,7 +261,7 @@ export const AccountOptionsTab = () => {
             const rawValue = data[index];
             const optionSchema = schema[index];
 
-            if (hideAI.val && optionSchema?.AI && index !== pickedSlot.val) continue;
+            if (hideAI.val && optionSchema?.AI && !kept.val.has(index)) continue;
 
             visibleRows.push(getOptionRow(index, rawValue, optionSchema).node);
             visibleIndexes.push(index);
@@ -279,6 +295,7 @@ export const AccountOptionsTab = () => {
                     onchange: (e) => {
                         pickedSlot.val = null;
                         picked.openId.val = null;
+                        kept.val = new Set();
                         hideAI.val = e.target.checked;
                     },
                 }),
@@ -296,7 +313,8 @@ export const AccountOptionsTab = () => {
                 body: optionsListNode,
                 empty: () => (loading.val || shownCount.val ? null : "No account options found"),
             }),
-            picked.side
+            picked.side,
+            span({ class: "sr-only", role: "status" }, aloud)
         ),
     });
 };
