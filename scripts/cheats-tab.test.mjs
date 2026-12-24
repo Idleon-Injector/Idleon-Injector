@@ -91,7 +91,10 @@ test("no cheat that can be on, or pinned, is called by a whole sentence", () => 
         .filter((cheat) => cheatName(cheat).label.length > 30)
         .map(({ value }) => value);
     assert.deepEqual(long, []);
-    assert.equal(cheatName({ value: "drop X", message: "3rd Anniversary|Ice Cream Topper" }).label.includes("|"), false);
+    assert.equal(
+        cheatName({ value: "drop X", message: "3rd Anniversary|Ice Cream Topper" }).label.includes("|"),
+        false
+    );
 });
 
 test("Dangerous says what it can do, and its commands ask on their button before they run", async () => {
