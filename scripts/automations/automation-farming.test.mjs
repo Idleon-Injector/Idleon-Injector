@@ -1,0 +1,517 @@
+// Automation › Farming: "automation farming" grows every crop up to the top GMO goal bought (SUPER GMO 100K, VALUE
+// 10K, ...), without the farm menu. A ready plot is harvested as its click does (crops, "j" + plot, the reset, "a" +
+// plot), then locked while its crop is still below the goal, unlocked to go on to a target ahead in its seed, or
+// planted with the seed that has targets and the fewest plots on it. "h" counts the GMO crops again after a harvest.
+// Medal crops grow on one column, up to the first with an evolution chance of 0.1% or less, with Instagrows when
+// farmingInstagrow is on (one for the column with talent 205). With nothing left to grow, every plot climbs to
+// farmingFinalCrop and stays there, locked. It leaves the plots in farmingSkipPlots, leaves other seeds' crops not found yet
+// out, and unlocks the plots it locked for a target when it stops.
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
+
+mock.timers.enable({ apis: ["setInterval"] });
+const { gga, context, cheat, state } = await loadGame();
+const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+
+// [name, row, first crop, last crop, farming level, base chance, chance kept a step]: seed 0 grows crops 0-3, seed 1
+// crops 4-6, seeds 2-4 (level 999) can't be planted, seed 5 grows 22-24 and the Medal seed 9-14, its chance × 0.1 a
+// step: 5, 0.5, 0.05, 0.005, then 0.0005 at crop 13, where its column stops.
+const SEEDS = [
+    ["BASIC", "0", "0", "3", "1"],
+    ["EARTHY", "1", "4", "6", "10"],
+    ["BULBO", "2", "7", "8", "999"],
+    ["SUSHI", "3", "20", "20", "999"],
+    ["MUSHIE", "4", "21", "21", "999"],
+    ["GLASSY", "5", "22", "24", "1"],
+    ["MEDAL", "6", "9", "14", "1", "5", "0.1"],
+];
+const REQ = 100; // GrowthReq of every plot
+const VALUE = 10; // CropsBonusValue
+const VINE = 3; // crops on the vine once grown
+
+let triggers;
+let actor;
+const plot = (seed, step = 0, { growth = 0, locked = 0, vine = 0, og = 0 } = {}) => [
+    seed,
+    growth,
+    step,
+    locked,
+    vine,
+    og,
+    0,
+];
+const grown = (seed, step, more = {}) => plot(seed, step, { growth: REQ, vine: VINE, ...more });
+const upgrades = (...bought) => Object.assign(Array(30).fill(0), Object.fromEntries(bought.map((i) => [i, 1])));
+
+const setGame = ({
+    plots = [grown(0, 0)],
+    crops = {},
+    bought = [17],
+    level = 50,
+    medal = 0,
+    value = VALUE,
+    instagrows = 0,
+    talent = 1,
+    map = 250, // the World 6 town
+} = {}) => {
+    context["com.stencyl.Engine"].engine.scene = { name: "Town" };
+    gga.CustomLists.h.MapName = Object.assign(Array(10).fill("Other"), { [map]: "Town" });
+    gga.CustomLists.h.SeedInfo = SEEDS;
+    triggers = [];
+    actor = {
+        _TRIGGEREDtext: "zz",
+        _GenINFO: Object.assign([], { 69: 0 }),
+        _customEvent_FarmingStuff() {
+            const text = this._TRIGGEREDtext;
+            const i = Number(text.slice(1));
+            // A rank-up draws the rank badges, not made yet, unless option 306 hides them.
+            if (text[0] === "j" && gga.OptionsListAccount[306] === 0)
+                throw new TypeError("Cannot read property 'set_scaleY' of undefined");
+            if (text === "g") {
+                // The game's growth for the seconds waiting: a plot that reached its growth is grown.
+                triggers.push(`g ${this._GenINFO[69]}`);
+                this._GenINFO[69] = 0;
+                gga.FarmPlot.forEach((p) => p[0] >= 0 && p[1] >= REQ && p[4] === 0 && ripen(p));
+            } else triggers.push(text[0] === "h" ? "h" : `${text[0]}${i} ${gga.FarmPlot[i].join(",")}`);
+        },
+    };
+    Object.assign(gga, {
+        CurrentMap: map,
+        OptionsListAccount: Array(700).fill(0),
+        Lv0: Object.assign(Array(20).fill(0), { 16: level }),
+        FarmPlot: plots,
+        FarmCrop: { h: { ...crops } },
+        FarmRank: [Array(36).fill(0)],
+        FarmUpg: Object.assign(upgrades(...bought), { 19: instagrows }),
+        Research: Array.from({ length: 12 }, () => Array(36).fill(1)),
+        PixelHelperActor: Object.assign([], { 24: { behaviors: { getBehavior: () => actor } } }),
+    });
+    const first = (seed) => Number(SEEDS[seed][2]);
+    context["scripts.ActorEvents_579"]._customBlock_FarmingStuffs = (what, i) => {
+        const p = gga.FarmPlot[i];
+        if (what === "CropType") return first(p[0]) + p[2];
+        if (what === "GrowthReq") return REQ;
+        if (what === "OGmulti") return Math.min(1e9, 2 ** p[5]);
+        if (what === "NextOGchance") return 0.4 ** (p[5] + 1) * 3793;
+        if (what === "CropsBonusValue") return value;
+        if (what === "MedalSeedsAvailable") return medal;
+        // The plot's own land rank counts, as in the game.
+        if (what === "NextCropChance")
+            return Number(SEEDS[p[0]][5]) * Number(SEEDS[p[0]][6]) ** p[2] * (1 + (gga.FarmRank[0][i] ?? 0));
+        if (what === "NextCropChanceDENOM") return i;
+        if (what === "BeanTradeQTY") return 4.2e9;
+        throw new Error(`FarmingStuffs ${what}`);
+    };
+    context["scripts.ActorEvents_345"]._customBlock_getbonus2 = (row, talentId, all) =>
+        row === 1 && talentId === 205 && all === -1 ? talent : 0;
+};
+
+// A plot that reached its growth gets its crops, and unless locked its crop goes up one step.
+const ripen = (p) => {
+    p[4] = VINE;
+    if (!p[3] && Number(SEEDS[p[0]][2]) + p[2] < Number(SEEDS[p[0]][3])) p[2]++;
+};
+
+// The game's growth, as its 1 s farming tick does once a plot's time is up.
+const grow = () =>
+    gga.FarmPlot.forEach((p) => {
+        if (p[0] < 0 || p[1] >= REQ) return;
+        p[1] = REQ;
+        ripen(p);
+    });
+
+const farming = () => getAutomations().find(({ id }) => id === "w6.automation.farming");
+const tick = () => mock.timers.tick(1000);
+const turnOn = async () => {
+    if (!farming().on) assert.equal((await cheat("automation farming")).ok, true);
+};
+const turnOff = async () => {
+    if (farming().on) await cheat("automation farming");
+};
+
+test("a ready plot is harvested as its click does, then the GMO crops are counted again", async () => {
+    // Crop 0 has 99,000: one more harvest of 3 × 2^2 × 10 = 120 brings it to 99,120, still below 100K.
+    setGame({ plots: [grown(0, 0, { og: 2 })], crops: { 0: 99000, 1: 5 } });
+    await turnOn();
+    tick();
+    assert.equal(gga.FarmCrop.h[0], 99120);
+    assert.deepEqual(triggers, ["j0 0,100,0,0,3,2,0", "a0 0,0,0,0,0,0,0", "h"], "exp first, then the reset plot");
+    assert.equal(gga.Research[10][0], 0);
+    assert.equal(farming().error, null, "a rank-up doesn't draw the rank badges");
+    assert.equal(gga.OptionsListAccount[306], 0, "the badges' switch is put back");
+    assert.equal(gga.FarmPlot[0][3], 1, "still below 100K: locked so the next growth is crop 0 again");
+    assert.equal(actor._TRIGGEREDtext, "zz", "the farm's own text is put back");
+    assert.equal(farming().status, "2 crops to grow to 100K · 1 harvest, 0 plantings");
+    await turnOff();
+});
+
+test("it climbs a seed to its targets, locks on one until it has the goal, and goes on", async () => {
+    // The goal is 10K (VALUE GMO). Crops 0 and 2 have it, 1 needs a lot: the plot grows into crop 1 and stays on it.
+    setGame({ plots: [plot(0, 0)], crops: { 0: 1e6, 1: 0, 2: 1e6, 3: 9990 }, bought: [16] });
+    await turnOn();
+    tick();
+    assert.equal(gga.FarmPlot[0][3], 0, "growing crop 0, not a target: unlocked");
+    for (let n = 0; n < 3; n++) {
+        grow();
+        tick();
+    }
+    assert.equal(gga.FarmCrop.h[1], 90, "three harvests of crop 1");
+    assert.deepEqual([gga.FarmPlot[0][2], gga.FarmPlot[0][3]], [1, 1], "locked on crop 1 while below 10K");
+    await turnOff();
+
+    // Crops 1 and 3 are 30 short: one harvest each, crop 2 on the way.
+    setGame({ plots: [plot(0, 1)], crops: { 0: 1e6, 1: 9990, 2: 1e6, 3: 9990 }, bought: [16] });
+    await turnOn();
+    tick();
+    const steps = [];
+    for (let n = 0; n < 3; n++) {
+        grow();
+        tick();
+        steps.push(gga.FarmPlot[0][2]);
+    }
+    assert.deepEqual(steps, [1, 2, 3], "it stayed on crop 1 for its harvest, then went on to 2 and 3");
+    assert.deepEqual([gga.FarmCrop.h[1], gga.FarmCrop.h[3]], [10020, 10020]);
+    tick();
+    assert.equal(farming().status, "Every crop has 10K · 3 harvests, 0 plantings");
+    assert.equal(gga.FarmPlot[0][3], 0, "with nothing left to grow it unlocks what it locked");
+    await turnOff();
+});
+
+test("with no target ahead in its seed, a harvested plot gets the seed with targets and the fewest plots", async () => {
+    // Seed 0 has nothing below 100K; seed 1 has crops 5 and 6. Crop 7 (seed 2) can't be planted: level 999.
+    setGame({
+        plots: [grown(0, 3), grown(0, 2), grown(1, 0), plot(-1)],
+        crops: { 0: 2e5, 1: 2e5, 2: 2e5, 3: 2e5, 4: 2e5, 5: 0, 6: 0, 7: 0 },
+    });
+    await turnOn();
+    tick();
+    assert.deepEqual(
+        gga.FarmPlot.map((p) => p.slice(0, 3)),
+        [
+            [1, 0, 0],
+            [1, 0, 0],
+            [1, 0, 0],
+            [1, 0, 0],
+        ],
+        "every plot heads for crops 5 and 6, the empty one too"
+    );
+    assert.equal(farming().status, "2 crops to grow to 100K · 3 harvests, 3 plantings");
+    assert.deepEqual(didOf("w6.automation.farming").slice(0, 2), ["Planted 3 plots", "Harvested 3 plots"]);
+    await turnOff();
+});
+
+test("a growing plot is locked on a target and unlocked otherwise; plots in farmingSkipPlots are left as they are", async () => {
+    setGame({
+        plots: [plot(0, 1, { growth: 50 }), plot(0, 0, { growth: 50, locked: 1 }), grown(0, 0), grown(0, 1)],
+        crops: { 0: 2e5, 1: 0, 2: 0, 3: 2e5 },
+    });
+    state.updateCheatConfig({ automation: { farmingSkipPlots: [3, 4] } });
+    await turnOn();
+    tick();
+    assert.equal(gga.FarmPlot[0][3], 1, "growing crop 1, a target: locked");
+    assert.equal(gga.FarmPlot[1][3], 0, "growing crop 0, not a target: unlocked to go on to crop 1");
+    assert.deepEqual(gga.FarmPlot[2], grown(0, 0), "plot 3 is in farmingSkipPlots");
+    assert.deepEqual(gga.FarmPlot[3], grown(0, 1));
+    assert.deepEqual(triggers, [], "nothing ready in its plots, so nothing harvested");
+    await turnOff();
+    assert.equal(gga.FarmPlot[0][3], 0, "stopping unlocks the plot it locked");
+    state.updateCheatConfig({ automation: { farmingSkipPlots: [] } });
+});
+
+test("crops not found yet are no target, and it waits without a GMO upgrade or a character", async () => {
+    setGame({ plots: [grown(0, 0)], crops: { 0: 2e5 } });
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.FarmPlot[0], grown(0, 0), "crops 1-6 aren't found: nothing to grow");
+    assert.equal(farming().status, "Every crop has 100K");
+    await turnOff();
+
+    for (const [change, status] of [
+        [() => (gga.FarmUpg = upgrades()), "Waiting for a GMO upgrade in the Market"],
+        [
+            () => (context["com.stencyl.Engine"].engine.scene = { name: "PlayerSelect" }),
+            "Waiting for a character to be in game",
+        ],
+        [() => (gga.Lv0[16] = 0), "Waiting for Farming"],
+    ]) {
+        setGame({ plots: [grown(0, 0)], crops: { 0: 0 } });
+        change();
+        await turnOn();
+        tick();
+        assert.deepEqual(triggers, [], status);
+        assert.equal(farming().status, status);
+        assert.deepEqual(standsOf("w6.automation.farming"), { waiting: status, failed: null, picks: [] });
+        await turnOff();
+    }
+});
+
+test("the goal is the top GMO threshold bought", async () => {
+    for (const [bought, status] of [
+        [[11], "1 crop to grow to 200"],
+        [[11, 12, 14], "1 crop to grow to 2.5K"],
+        [[11, 17], "1 crop to grow to 100K"],
+    ]) {
+        setGame({ plots: [plot(0, 0, { growth: 50 })], crops: { 0: 150 }, bought });
+        await turnOn();
+        assert.equal(farming().status, status);
+        await turnOff();
+    }
+});
+
+const column = (count) => Array.from({ length: count }, () => plot(0, 0, { growth: 50 }));
+const settings = (automation) => state.updateCheatConfig({ automation });
+
+test("Medal crops grow on one column, with an Instagrow for the column each second, up to the 0.1% crop", async () => {
+    // 10 plots: the last is plot 10, in column 1, so the column is plots 1 and 10 (0 and 9). Basic's crops are done.
+    // Crop 9 is found and empty; 10-13 aren't found yet, but the column climbs to 13 (chance 0.001); 14 is too rare.
+    setGame({
+        plots: column(10),
+        crops: { 0: 2e5, 1: 2e5, 2: 2e5, 3: 2e5, 9: 0 },
+        medal: 1,
+        value: 1e6,
+        instagrows: 10,
+        talent: 27,
+    });
+    settings({ farmingInstagrow: true });
+    await turnOn();
+    tick();
+    assert.deepEqual(
+        gga.FarmPlot.map((p) => p.slice(0, 4).join(",")),
+        ["6,110,0,1", ...Array(8).fill("0,50,0,0"), "6,110,0,1"],
+        "the column is planted with Medal seeds, locked on crop 9, and one Instagrow grows both; the rest wait"
+    );
+    assert.equal(gga.FarmUpg[19], 9);
+    assert.deepEqual(gga.FarmPlot[0].slice(5), [0, 110], "the clicked plot is watered twice, as the game does");
+    assert.ok(triggers.includes("g 1"), "the farm grows a second, as the click does");
+    assert.match(farming().status, /^5 crops to grow to 100K · Medal column at Medal 1, climbing to Medal 5 · /);
+    for (let n = 0; n < 6; n++) tick();
+    assert.deepEqual(
+        [9, 10, 11, 12, 13, 14].map((crop) => gga.FarmCrop.h[crop]),
+        [6e6, 6e6, 6e6, 6e6, 6e6, undefined],
+        "each crop up to 13 harvested once a plot; 14 has too small a chance"
+    );
+    assert.equal(gga.FarmUpg[19], 5, "an Instagrow a step: 9, 10, 11, 12 and 13");
+    assert.equal(
+        farming().status,
+        "Every crop has 100K · 10 harvests, 2 plantings · 5 Instagrows used",
+        "no crop for after in this game (229 isn't one): the plots stay"
+    );
+    assert.deepEqual(
+        gga.FarmPlot.slice(1, 9).map((p) => p.join(",")),
+        Array(8).fill("0,50,0,0,0,0,0"),
+        "the other plots never grew Medal crops"
+    );
+    await turnOff();
+    settings({ farmingInstagrow: false });
+});
+
+test("without the column talent an Instagrow goes on each growing plot; off or with none left, none is spent", async () => {
+    for (const [change, used, why] of [
+        [{}, 2, "one a plot"],
+        [{ instagrows: 1 }, 1, "only the one left"],
+        [{ off: true }, 0, "farmingInstagrow off"],
+        [{ instagrows: 0 }, 0, "none left"],
+    ]) {
+        setGame({
+            plots: column(10),
+            crops: { 0: 2e5, 1: 2e5, 2: 2e5, 3: 2e5, 9: 0 },
+            medal: 1,
+            instagrows: 5,
+            ...change,
+        });
+        settings({ farmingInstagrow: !change.off });
+        const before = gga.FarmUpg[19];
+        await turnOn();
+        tick();
+        assert.equal(before - gga.FarmUpg[19], used, why);
+        assert.equal([gga.FarmPlot[0], gga.FarmPlot[9]].filter((p) => p[1] >= REQ).length, used, why);
+        await turnOff();
+    }
+    settings({ farmingInstagrow: false });
+});
+
+test("with every crop at the goal, every plot climbs to the crop for after and stays on it, locked", async () => {
+    settings({ farmingFinalCrop: 24 });
+    // Plot 1 is ready on Basic, plot 2 already grows crop 24 (Glassy step 2), plot 3 is empty.
+    setGame({
+        plots: [grown(0, 1), plot(5, 2, { growth: REQ, vine: VINE }), plot(-1)],
+        crops: { 0: 2e5, 1: 2e5, 2: 2e5, 3: 2e5, 4: 2e5, 5: 2e5, 6: 2e5, 22: 2e5, 23: 2e5, 24: 2e5 },
+    });
+    await turnOn();
+    tick();
+    assert.deepEqual(
+        gga.FarmPlot.map((p) => p.slice(0, 4).join(",")),
+        ["5,0,0,0", "5,100,2,1", "5,0,0,0"],
+        "Basic harvested and Glassy planted; the plot on crop 24 is locked and left to overgrow"
+    );
+    for (let n = 0; n < 3; n++) {
+        grow();
+        tick();
+    }
+    assert.deepEqual(
+        gga.FarmPlot.map((p) => p.slice(0, 5).join(",")),
+        ["5,100,2,1,3", "5,100,2,1,3", "5,100,2,1,3"],
+        "each climbed to crop 24 and stays there grown, unharvested"
+    );
+    assert.match(
+        farming().status,
+        /^Every crop has 100K · 3 of 3 plots on the crop for when done · 4.2B beans if traded now · /
+    );
+    await turnOff();
+    assert.deepEqual(
+        gga.FarmPlot.map((p) => p[3]),
+        [1, 1, 1],
+        "stopping leaves them locked on it"
+    );
+
+    settings({ farmingFinalCrop: -1 });
+    setGame({ plots: [grown(0, 1)], crops: { 0: 2e5, 1: 2e5, 2: 2e5, 3: 2e5 } });
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.FarmPlot[0], grown(0, 1), "a negative crop leaves the plots as they are");
+    await turnOff();
+    settings({ farmingFinalCrop: 229 });
+});
+
+test("a plot on the crop for after is harvested at the overgrowth that grows the most crops, for beans", async () => {
+    settings({ farmingFinalCrop: 24 });
+    const done = { 0: 2e5, 1: 2e5, 2: 2e5, 3: 2e5, 4: 2e5, 5: 2e5, 6: 2e5, 22: 2e5, 23: 2e5, 24: 2e5 };
+    // With the overgrowth bonus 3793 (NextOGchance 0.4^(overgrowths + 1) × 3793), overgrowths 0-7 take a growth each,
+    // then 1, 2.5, 6.3 and 15.7 growths: 34.5 since the harvest at 12, where the 13th would take 39.2, so 12 is the
+    // most crops a growth. At 11 the 12th takes 15.7 of 18.8 so far: it waits. 30 is the cap (2^30 is over 1e9).
+    const plots = () => [
+        grown(5, 2, { locked: 1, og: 12 }),
+        grown(5, 2, { locked: 1, og: 11 }),
+        grown(5, 2, { locked: 1, og: 30 }),
+    ];
+    setGame({ plots: plots(), crops: done });
+    await turnOn();
+    tick();
+    assert.equal(gga.FarmCrop.h[24], 2e5 + VINE * (2 ** 12 + 1e9) * VALUE, "overgrowth 12 and the capped plot");
+    assert.deepEqual(gga.FarmPlot[0].slice(0, 6), [5, 0, 2, 1, 0, 0], "it stays locked on crop 24 and grows again");
+    assert.deepEqual(gga.FarmPlot[1], grown(5, 2, { locked: 1, og: 11 }), "overgrowth 11 keeps overgrowing");
+    assert.equal(gga.FarmPlot[2][5], 0);
+    assert.ok(triggers.includes("h"));
+    await turnOff();
+
+    settings({ farmingBeanHarvest: false });
+    setGame({ plots: plots(), crops: done });
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.FarmPlot, plots(), "switched off, they are left to overgrow");
+    await turnOff();
+    settings({ farmingBeanHarvest: true, farmingFinalCrop: 229 });
+});
+
+test("skipped plots needn't be the last ones: the Medal column is the one with the most plots left", async () => {
+    setGame({ plots: column(10), crops: { 0: 2e5, 1: 2e5, 2: 2e5, 3: 2e5, 9: 0 }, medal: 1 });
+    settings({ farmingSkipPlots: [1] });
+    await turnOn();
+    tick();
+    assert.deepEqual(
+        gga.FarmPlot.map((p) => p[0]),
+        [0, 0, 0, 0, 0, 0, 0, 0, 6, 0],
+        "every column has one plot left at most, so the rightmost: plot 9; plot 1 is left alone"
+    );
+    await turnOff();
+
+    setGame({ plots: [grown(0, 0)], crops: { 0: 0 } });
+    await turnOn();
+    tick();
+    assert.deepEqual(triggers, []);
+    assert.equal(farming().status, "No plots to use: farmingSkipPlots leaves out every one");
+    await turnOff();
+    settings({ farmingSkipPlots: [] });
+});
+
+test("outside the World 6 town it harvests and plants without drawing the plots over the map", async () => {
+    // Plot 1 is harvested and stays on crop 0; plot 2 is empty and gets planted.
+    setGame({ plots: [grown(0, 0), plot(-1)], crops: { 0: 0 }, map: 3 });
+    await turnOn();
+    tick();
+    assert.equal(gga.FarmCrop.h[0], VINE * VALUE);
+    assert.equal(gga.FarmPlot[1][0], 0, "planted");
+    assert.deepEqual(
+        triggers.map((text) => text[0]),
+        ["j", "h"],
+        "the exp and the GMO count, and no picture"
+    );
+    await turnOff();
+});
+
+test("a harvest whose exp throws still resets the plot, so its crops aren't paid twice", async () => {
+    setGame({ plots: [grown(0, 0)], crops: { 0: 0 } });
+    const event = actor._customEvent_FarmingStuff;
+    let throws = 1;
+    actor._customEvent_FarmingStuff = function () {
+        if (this._TRIGGEREDtext[0] === "j" && throws-- > 0) throw new Error("no exp");
+        event.call(this);
+    };
+    const { error } = console;
+    console.error = () => {}; // the core reports the failed tick
+    try {
+        await turnOn();
+        tick();
+        tick();
+    } finally {
+        console.error = error;
+    }
+    assert.equal(farming().error, "no exp");
+    assert.equal(gga.FarmCrop.h[0], VINE * VALUE, "paid once");
+    assert.deepEqual(gga.FarmPlot[0].slice(0, 6), [0, 0, 0, 1, 0, 0], "reset, and growing crop 0 again");
+    assert.equal(gga.OptionsListAccount[306], 0, "the badges' switch is put back");
+    await turnOff();
+});
+
+test("after a bean trade the Medal column starts over, and a plot whose crops the trade left on the vine grows again", async () => {
+    // The trade emptied every crop. The first plot is ripe at Medal 5 (crop 13), which reaches the goal at once.
+    const medal = grown(6, 4);
+    setGame({ plots: [medal], crops: { 9: 0, 10: 0, 11: 0, 12: 0, 13: 0 }, medal: 1, value: 1e6 });
+    await turnOn();
+    tick();
+    assert.equal(gga.FarmCrop.h[13], 3e6);
+    tick();
+    assert.deepEqual(gga.FarmPlot[0].slice(0, 4), [6, 0, 0, 1], "planted again at Medal 1, locked on it");
+    gga.FarmPlot[0] = plot(6, 0, { vine: VINE }); // as the trade leaves a ripe one: growth 0, crops on the vine
+    tick();
+    assert.equal(gga.FarmPlot[0][4], 0, "the vine is empty, so the game grows it");
+    await turnOff();
+});
+
+test("the Medal column's top counts its plots' own land rank", async () => {
+    setGame({ plots: [plot(6, 0)], crops: { 9: 0 }, medal: 1 });
+    await turnOn();
+    assert.match(farming().status, /climbing to Medal 5$/);
+    gga.FarmRank[0][0] = 19; // 20 × the chance: 0.01 at Medal 5
+    assert.match(farming().status, /climbing to Medal 6$/);
+    assert.deepEqual(gga.FarmPlot, [plot(6, 0)], "the plot read is put back");
+    await turnOff();
+});
+
+test("the player's own locks stay: with no crop for after, and when it stops", async () => {
+    settings({ farmingFinalCrop: -1 });
+    setGame({ plots: [plot(0, 1, { locked: 1 })], crops: { 0: 2e5, 1: 2e5, 2: 2e5, 3: 2e5 } });
+    await turnOn();
+    tick();
+    assert.equal(gga.FarmPlot[0][3], 1, "nothing to grow: left locked");
+    await turnOff();
+
+    setGame({ plots: [plot(0, 1, { locked: 1 })], crops: { 0: 2e5, 1: 0 } });
+    await turnOn();
+    tick();
+    await turnOff();
+    assert.equal(gga.FarmPlot[0][3], 1, "locked on a target by the player: still locked");
+    settings({ farmingFinalCrop: 229 });
+});
+
+test("the GMO crops are counted before an Instagrow, which the count can make too small", async () => {
+    setGame({ plots: [grown(6, 0)], crops: { 9: 0 }, medal: 1, instagrows: 5 });
+    settings({ farmingInstagrow: true });
+    await turnOn();
+    tick();
+    assert.ok(triggers.indexOf("h") >= 0 && triggers.indexOf("h") < triggers.indexOf("g 1"));
+    await turnOff();
+    settings({ farmingInstagrow: false });
+});

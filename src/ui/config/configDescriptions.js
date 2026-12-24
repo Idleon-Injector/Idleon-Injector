@@ -97,6 +97,14 @@ export const configDescriptions = {
         "Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.",
     "cheatConfig.automation.trapsMinReady":
         "Automation: Critter Traps claims once at least this many traps, across all characters, are done.",
+    "cheatConfig.automation.farmingSkipPlots":
+        "Automation: plots Farming leaves as they are, by number (1 is the farm's bottom left, 9 its bottom right, 36 its top right). Empty uses every plot. Harvesting or planting a plot starts its overgrowth again.",
+    "cheatConfig.automation.farmingInstagrow":
+        "Automation: Farming spends Instagrows on its Medal column (one column of plots) each second while it climbs to the first Medal crop with an evolution chance of 0.1% or less. true spends them, false lets the column grow on its own (7 hours a growth). With the talent that waters a whole column, the plots left out in that column grow too, as in the game.",
+    "cheatConfig.automation.farmingBeanHarvest":
+        "Automation: Farming harvests a plot on the crop for after at the overgrowth that grows the most crops a second (each overgrowth doubles its crops but comes 2.5 × slower than the last), for the bean trade. false leaves those plots to overgrow.",
+    "cheatConfig.automation.farmingFinalCrop":
+        "Automation: once every crop has the GMO goal, Farming grows this crop on every plot it uses and locks it there (229 is the last Glassy crop). null or a negative number leaves the plots as they are.",
     "cheatConfig.godlike.respawn": "Mob respawn time (lower is faster)",
     "cheatConfig.minigame.fishing.skipWhale":
         "Fishing: the fish aimbot skips the whale (turn off for megalodon farming)",
