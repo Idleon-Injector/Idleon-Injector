@@ -664,6 +664,35 @@ test("post office: a character picked in the row shows and saves their own boxes
     );
 });
 
+test("killroy: with nothing pressed the title follows the group picked", async () => {
+    const root = await openPage("src/ui/pages/world-2/killroy/killroy.js", (root) => tileOf(root, "Records"));
+    assert.match(trayLabel(root), /monsters/);
+    for (const [group, title] of [
+        ["skull-shop", "All 7 Skull Shop items"],
+        ["records", "All 3 records"],
+    ]) {
+        const choice = byClass(root, "press-choice").find((node) => attr(node, "data-id") === group);
+        await choice.listeners.click({ currentTarget: choice });
+        await until(() => trayLabel(root) === title, title);
+    }
+});
+
+test("weekly bosses: who wears a skin the page doesn't know is said on Default", async () => {
+    const weekly = game.gga.WeeklyBoss.h;
+    const worn = weekly.set0;
+    weekly.set0 = 99;
+    try {
+        const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", (root) =>
+            tileOf(root, "Default")
+        );
+        assert.match(noteOf(root, "Default"), /1 wears an unknown skin/);
+        const { PLAYERS } = await import("./page-shots/data/shared.mjs");
+        assert.ok(text(await pressed(root, "Default")).includes(`Unknown skin: ${PLAYERS[0]}`));
+    } finally {
+        weekly.set0 = worn;
+    }
+});
+
 test("liquid: a connection lost while CAP UPGRADE saves writes neither of its two copies", async () => {
     const info = game.gga.CauldronInfo;
     const root = await openCauldrons();
