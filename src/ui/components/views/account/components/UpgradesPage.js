@@ -198,8 +198,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *     for none, "*" for every field of a thing (`word` says what those are). One for a field with `steps` gives all the same
  *     step (AllToTool), asking first where it lowers one; `after()` runs once they are saved, and until it worked
  *     (`behind()`) a step they all have can be pressed again;
- *   `reset`: { label: "Reset all", verb: "Reset", to: "to 0" }, a second button that takes its numbers to 0, asking first
- *     (for things with a max: where a number is typed for all, 0 is typed);
+ *   `reset`: { label: "Reset all", verb: "Reset", to: "to 0" }, a second button that takes its numbers to 0, asking first;
  *   `flip`: { on: "Unlock all", did: "unlocked", label?, picture?, disabled?(), write?(things) } for things with `on`: turns
  *     all of them on. `write` resolves to the ones that took. `off`: { label: "Lock all", verb: "Lock" }: a second button turns
  *     them off again, asking first (`write(things, false)`); `also(all, things)`: the ones that go off with `things`.
@@ -256,8 +255,11 @@ export const UpgradesPage = ({
     const keyOf = (thing, field) => `${thing.id}|${field.key ?? field.path}`;
     const valueOf = (thing, field = thing.fields[0]) => getOrCreateState(values, keyOf(thing, field), 0);
     const maxOf = (thing, field = thing.fields[0]) => getOrCreateState(maxes, keyOf(thing, field), null);
-    const maxNow = (thing, field = thing.fields[0]) =>
-        typeof field.max === "function" ? field.max() : maxOf(thing, field).val;
+    // A max that depends on another field can have none for now, which it may say as Infinity.
+    const maxNow = (thing, field = thing.fields[0]) => {
+        const max = typeof field.max === "function" ? field.max() : maxOf(thing, field).val;
+        return Number.isFinite(max) ? max : null;
+    };
     const minOf = ({ min = 0 }) => (typeof min === "function" ? min() : min);
     const failureOf = (thing, field) => failures.of(thing.id, field.key ?? field.path);
     // One that follows a number has nothing of its own to set: its write moved that number.
@@ -365,6 +367,8 @@ export const UpgradesPage = ({
         const now = valueOf(thing).val;
         const max = maxNow(thing);
         if (thing.note) return thing.note(now, max);
+        const { steps } = thing.fields[0];
+        if (steps) return steps.find(({ value }) => value === now)?.label ?? now;
         const is = (thing.fields[0].label ?? "Level") === "Level";
         const mark = thing.mark?.() ? ` ${thing.mark()}` : "";
         if (max === null) return `${is ? "Lv " : ""}${amountText(now)}${mark}`;
@@ -383,6 +387,11 @@ export const UpgradesPage = ({
         const said = thing.note?.(onOf(thing).val);
         if (said && [thing.on?.label, thing.on?.off].includes(said)) return said;
         return said ? span(said, " ", state(thing)) : state(thing);
+    };
+    // Something there: a number over 0, or any step but the first.
+    const isUp = (thing, now = valueOf(thing).val) => {
+        const { steps } = thing.fields[0];
+        return steps ? now !== steps[0].value : now;
     };
     const tileOf = (group, thing) => {
         const alive = thing.moving?.();
@@ -410,7 +419,7 @@ export const UpgradesPage = ({
                     ? thing.bare(has(thing) ? valueOf(thing).val : onOf(thing).val)
                     : thing.on
                       ? !onOf(thing).val
-                      : !group.small && !(has(thing) && valueOf(thing).val),
+                      : !group.small && !(has(thing) && isUp(thing)),
         });
         if (alive) {
             node.addEventListener("mouseenter", alive.play);
@@ -553,7 +562,9 @@ export const UpgradesPage = ({
 
     // ---- A pressed one ----
     const save = async (field, next) => {
-        const saved = field.write ? await inTurn(() => field.write(next)) : await writeVerified(field.path, next);
+        const write = () => (field.write ? field.write(next) : writeVerified(field.path, next));
+        // Two quick picks save one after the other, so the game ends on the last one.
+        const saved = await (field.write || field.steps ? inTurn(write) : write());
         void readGives();
         return saved;
     };
@@ -589,7 +600,8 @@ export const UpgradesPage = ({
         };
         const named = thing.full ?? thing.name;
         let row;
-        if (maxOf(thing, field).rawVal !== null) {
+        // By the field, not by whether it has a max right now.
+        if ((field.max ?? null) !== null) {
             const level = { ...own, max: () => maxNow(thing, field), min: () => minOf(field), maxAction: true };
             row = alone
                 ? PressLevel({ ...level, ...headOf(thing), word: label })
@@ -760,18 +772,18 @@ export const UpgradesPage = ({
         return bulk.run(task).then((result) => saidAll(result, lines));
     };
 
-    const isOn = (thing) => thing.on && onOf(thing).val;
     /** The switches a press would turn on, or off. */
+    const canFlip = (on) => (thing) => thing.on && onOf(thing).val !== on && !thing.on.disabled?.(!on);
     const flipping = (on = true) => {
         const { set, group, things } = job() ?? {};
         if (set) return [];
         const also = !on && group?.flip?.also;
-        return (also ? also(things, now().filter(isOn)) : now()).filter((thing) => thing.on && onOf(thing).val !== on);
+        return (also ? also(things, now().filter(canFlip(on))) : now()).filter(canFlip(on));
     };
     const flipAll = (on = true, mine = now()) => {
         // The group of this press, also when another one is picked while it waits for its turn.
         const { group } = job();
-        const which = () => mine.filter((thing) => thing.on && onOf(thing).val !== on && !thing.on.disabled?.(!on));
+        const which = () => mine.filter(canFlip(on));
         // In turn with the switches: one flipped just before has landed by then, and counts too.
         const task = () =>
             inTurn(async () => {
@@ -808,20 +820,23 @@ export const UpgradesPage = ({
     };
 
     // Typing one number for all is for things without a max; the others have Max all.
-    const typed = () => linesNow().some(({ max, field }) => max === null && !field.steps);
+    const numbersNow = () => linesNow().filter(({ field }) => !field.steps);
+    const typed = () => numbersNow().some(({ max }) => max === null);
 
     // The second button, which takes away: the picked group's numbers to 0, or its switches off. It asks first.
     const lowerOf = () => {
         const { group, set } = job() ?? {};
-        // Where a number is typed for all, 0 is that number.
-        return (set ? !stepsOf(set) && !typed() && group.reset : group?.flip?.off) || null;
+        return (set ? !stepsOf(set) && group.reset : group?.flip?.off) || null;
     };
-    const lowering = () => (job()?.set ? linesNow().filter(({ valueState }) => valueState.val > 0) : flipping(false));
+    // To 0, or to the least it can be.
+    const zeroOf = ({ min }) => Math.max(0, min);
+    const lowering = () =>
+        job()?.set ? numbersNow().filter((line) => line.valueState.val > zeroOf(line)) : flipping(false);
     const lowerAll = (entries) => {
         if (!entries[0]?.thing) return flipAll(false, entries);
         const task = async () => {
             if (unread()) return { cancelled: true };
-            await writeLines(entries.map((line) => ({ line, value: 0 })));
+            await writeLines(entries.map((line) => ({ line, value: zeroOf(line) })));
         };
         return bulk.run(task).then((result) => saidAll(result, entries));
     };
@@ -830,7 +845,8 @@ export const UpgradesPage = ({
             label: () => lowerOf()?.label ?? "",
             status: bulk.status,
             variant: "danger",
-            className: "is-lowering",
+            // Under Set all, whose line keeps its end free for Undo all; else beside what gives.
+            className: () => (typed() ? "is-under" : "is-lowering"),
             disabled: () => unread() || !lowering().length,
             buttonProps: { hidden: () => !lowerOf() },
             onClick: (e) => {
@@ -852,7 +868,7 @@ export const UpgradesPage = ({
 
     // A pick all of them get: one tool for each such set, on the page from the start of its group.
     const stepsOf = (set, of = job()) =>
-        of?.things.find(has)?.fields.find(({ key }) => key === set.field)?.steps ?? null;
+        set.field === "*" ? null : (of?.things.filter(has).flatMap((thing) => fieldsOf(thing, set))[0]?.steps ?? null);
     let askRest = null;
     const stepsHost = div({ class: "press-steps-all", hidden: () => !job()?.set || !stepsOf(job().set) });
     const StepsForAll = ({ id, set, ...of }) =>
@@ -865,7 +881,7 @@ export const UpgradesPage = ({
                 ordered: true,
                 lines: () => (job()?.id === id ? linesNow() : []),
                 pickedOf: ({ valueState }) => valueState.val,
-                word,
+                word: (n) => (set.word ?? word)(n),
                 disabled: unread,
                 behind: () => Boolean(set.behind?.()),
                 run: (task) => {
@@ -926,9 +942,9 @@ export const UpgradesPage = ({
                 press,
                 ask,
                 bulk,
-                lines: linesNow,
+                lines: numbersNow,
                 word: (n) => (job()?.set?.word ?? word)(n),
-                disabled: () => unread() || !linesNow().length,
+                disabled: () => unread() || !numbersNow().length,
                 write: writeLines,
                 onDone: saidAll,
             });
@@ -979,7 +995,11 @@ export const UpgradesPage = ({
 
     // ---- Reading ----
     const held = (id, key = "") => getOrCreateState(values, `${id}|${key}`, 0).val;
-    const hold = (id, key, value) => (getOrCreateState(values, `${id}|${key}`, 0).val = value);
+    // Why the thing's own save failed goes too: its row drops what was typed for what the other save brought.
+    const hold = (id, key, value) => {
+        failures.of(id, key).val = "";
+        getOrCreateState(values, `${id}|${key}`, 0).val = value;
+    };
     // A page with nothing to change at once has a thing open on the right, unless the player closed it.
     const openOwn = () => {
         const own = byId.get(opens);
@@ -992,6 +1012,13 @@ export const UpgradesPage = ({
         rest.drop();
         return run(async () => {
             const found = (await read({ held, hold })).filter((group) => group.things.length);
+            // Every number first: a max and a picture may follow another field's.
+            const fields = found.flatMap((group) =>
+                group.things.flatMap((thing) => (thing.fields ?? []).map((field) => ({ thing, field })))
+            );
+            for (const { thing, field } of fields) valueOf(thing, field).val = field.value;
+            for (const { thing, field } of fields)
+                if (typeof field.max !== "function") maxOf(thing, field).val = field.max ?? null;
             // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.
             const looks = found.flatMap((group) => group.things.flatMap((thing) => thing.looks ?? []));
             const names = found.flatMap((group) => [
@@ -1007,13 +1034,8 @@ export const UpgradesPage = ({
             void wantPictures(looks);
             pictures.val = names.some((name) => art.get(name));
             void press.again();
-            for (const thing of found.flatMap((group) => group.things)) {
-                for (const field of thing.fields ?? []) {
-                    valueOf(thing, field).val = field.value;
-                    maxOf(thing, field).val = typeof field.max === "function" ? field.max() : (field.max ?? null);
-                }
+            for (const thing of found.flatMap((group) => group.things))
                 if (thing.on && !thing.on.is) onOf(thing).val = thing.on.value;
-            }
             // The tiles stay while the page's things are the same ones.
             const key = found.map(({ id, label, things: all }) => [
                 id,
@@ -1025,7 +1047,13 @@ export const UpgradesPage = ({
                     thing.words?.short,
                     thing.lines?.filter((line) => typeof line === "string"),
                     [thing.words?.now(1), thing.words?.also(1)],
-                    thing.fields?.map((field) => [field.path, field.label, (field.max ?? null) === null, field.limit]),
+                    thing.fields?.map((field) => [
+                        field.path,
+                        field.label,
+                        (field.max ?? null) === null,
+                        field.limit,
+                        field.steps?.map(({ value, label }) => [value, label]),
+                    ]),
                     thing.on && [thing.on.path, thing.on.held],
                     thing.switches?.map(({ label }) => label),
                 ]),

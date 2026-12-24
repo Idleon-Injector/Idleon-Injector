@@ -249,9 +249,8 @@ export const PAGE_PARTS = {
         ["Yang", ""],
     ],
     "w3.equinox": [
-        ["Fill bar", ""],
-        ["Complete", ""],
-        ["Clouds", ""],
+        ["Dream bar", ""],
+        ["Pingy penguins", ""],
     ],
     "w3.library": [["Max books", ""]],
     "w3.prayers": [["Unequip all", ""]],
@@ -262,7 +261,6 @@ export const PAGE_PARTS = {
     "w3.traps": [
         ["Qty", ""],
         ["Rare", ""],
-        ["Finish", ""],
         ["Finish all", ""],
     ],
     "w4.breeding.arena": [

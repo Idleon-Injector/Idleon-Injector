@@ -271,12 +271,11 @@ test("pets.js: a grant the game doesn't keep shows as failed", async () => {
 // Fields stay enabled while a save runs, so focus stays where the player put it (and Enter again can answer
 // the question a lock asks in the field).
 test("prayers.js: the level field stays enabled while its save runs", async (t) => {
-    const firstRow = (root) => byClass(root, "prayer-row")[0];
     const root = await openPage(
         "src/ui/pages/world-3/prayers/prayers.js",
-        (root) => Boolean(firstRow(root)) && pageRead(root)
+        (root) => byClass(root, "press-tile").length > 0 && pageRead(root)
     );
-    const row = firstRow(root);
+    const row = await pressField(root, "Big Brain Time", "Level");
     const [input] = elements(row).filter((node) => node.nodeName === "input");
     const disabledDuringSave = [];
     const fetch = globalThis.fetch;
