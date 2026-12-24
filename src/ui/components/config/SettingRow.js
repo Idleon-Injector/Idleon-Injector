@@ -11,6 +11,7 @@
 import van from "../../vendor/van-1.6.0.js";
 import { saveConfigPart } from "../../services/api.js";
 import { NumberInput } from "../NumberInput.js";
+import { withTooltip } from "../Tooltip.js";
 import { RowTitles } from "../views/account/components/AccountRow.js";
 import { StateSwitch } from "../views/account/components/StateSwitch.js";
 import { StepPicker } from "../views/account/components/StepPicker.js";
@@ -129,18 +130,32 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
                     (draft.val = String(Math.max(COUNTS[name] ? 0 : -Infinity, Number(draft.val || 0) - 1))),
                 onIncrement: () => (draft.val = String(Number(draft.val || 0) + 1)),
             }),
-        words: () =>
-            StepPicker({
+        words: () => {
+            // The newest pick shows while saves run, so picking back before one lands still saves it.
+            const picked = () => picking.val ?? stored();
+            const colours = name === "barColor";
+            const picker = StepPicker({
                 name: label,
-                steps: Object.entries(WORDS[name]).map(([value, word]) => ({ value, label: word })),
-                // The newest pick shows while saves run, so picking back before one lands still saves it.
-                picked: () => picking.val ?? stored(),
+                steps: Object.entries(WORDS[name]).map(([value, word]) => ({
+                    value,
+                    label: word,
+                    ...(colours && { art: () => span({ class: `bar-colour bar-colour--${value}` }) }),
+                })),
+                picked,
                 onPick: async (word) => {
                     picking.val = word;
                     await run(() => write(word), "toggle");
                     if (picking.rawVal === word) picking.val = null;
                 },
-            }),
+            });
+            if (!colours) return picker;
+            for (const swatch of picker.children) withTooltip(swatch, swatch.getAttribute("aria-label"));
+            return div(
+                { class: "settings-row__colours" },
+                span({ class: "settings-row__picked", "aria-hidden": "true" }, () => WORDS[name][picked()] ?? ""),
+                picker
+            );
+        },
         text: () =>
             div(
                 { class: "number-input-wrapper settings-row__text" },
@@ -183,9 +198,9 @@ export const SettingRow = ({ part, name, label, note = "", placeholder = "", con
                     "account-row account-row--value settings-row",
                     `settings-row--${kind}`,
                     // What it holds takes most of the line, so what it says goes under the name.
-                    (kind === "text" || (kind === "words" && Object.keys(WORDS[name]).length > 2)) &&
+                    (kind === "text" ||
+                        (kind === "words" && name !== "barColor" && Object.keys(WORDS[name]).length > 2)) &&
                         "settings-row--long",
-                    kind === "words" && Object.keys(WORDS[name]).length > 4 && "settings-row--many",
                     saveStateClass(status.val, undo)
                 ),
             "data-config-key": key,

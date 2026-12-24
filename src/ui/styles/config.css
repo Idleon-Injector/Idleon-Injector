@@ -131,6 +131,62 @@
     background: rgba(255, 255, 255, 0.14);
 }
 
+/* The colours of the game's bar, each a piece of it: the same two ends as in src/cheats/ui/strip.js. */
+.settings-row__colours {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.settings-row__picked {
+    font-size: 0.9375rem;
+    white-space: nowrap;
+    color: var(--c-text-muted);
+}
+.settings-row .settings-row__colours .step-picker .step-picker__step.step-picker__step.step-picker__step {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    padding: 0;
+    background: none;
+}
+.settings-row__colours .step-picker__step::after {
+    display: none; /* room for a bold word it doesn't have */
+}
+.bar-colour {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    transition: box-shadow 150ms var(--ease-soft);
+}
+.step-picker__step:hover .bar-colour {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+.step-picker__step.is-picked .bar-colour {
+    box-shadow:
+        0 0 0 2px var(--c-void),
+        0 0 0 4px var(--c-text-main);
+}
+.bar-colour--black {
+    background: linear-gradient(100deg, #303038, #141417);
+}
+/* The game has three of its own and picks one by itself. */
+.bar-colour--game {
+    background: linear-gradient(110deg, #673c7a 36%, #4c647c 36% 64%, #223128 64%);
+}
+.bar-colour--lavender {
+    background: linear-gradient(100deg, #574d8c, #262338);
+}
+.bar-colour--red {
+    background: linear-gradient(100deg, #8c3040, #2e1b21);
+}
+.bar-colour--brown {
+    background: linear-gradient(100deg, #80593a, #2d221c);
+}
+.bar-colour--blue {
+    background: linear-gradient(100deg, #2f5596, #1a2338);
+}
+
 /* A field shows it is one, so an empty path says what happens without it. */
 .settings-row .number-input-wrapper.number-input-wrapper {
     height: 40px;
@@ -238,17 +294,21 @@
         flex: 1 1 auto;
         width: auto;
     }
-    /* More words than fit beside each other: two lines of them. */
-    .settings-row--many .step-picker.step-picker.step-picker {
-        display: grid;
-        grid-template-columns: 1fr 1.4fr 1fr; /* set, so a pick's bold word moves nothing */
-        height: auto;
-    }
     .settings-row--words .step-picker .step-picker__step.step-picker__step.step-picker__step {
         flex: 1 1 auto;
         min-width: 0;
         padding: 0 3px;
         font-size: 0.875rem;
+    }
+    /* The swatches have the line to themselves, and the picked one's name stands beside the setting's. */
+    .settings-row__colours,
+    .settings-row__colours .step-picker {
+        flex: 1;
+    }
+    .settings-row .settings-row__picked {
+        position: absolute;
+        top: 12px;
+        right: var(--row-pad);
     }
     /* Beside a pick's name, or in the room under the row, so the row never grows. */
     .settings-row .settings-row__restart {
@@ -270,6 +330,18 @@
         position: absolute;
         top: 6px;
         right: 4px;
+    }
+    /* How a save goes stands at the end of the name's line, as on a phone, so the control under it never moves. */
+    .settings-row--words .save-state,
+    .settings-row--number .save-state,
+    .settings-row--text .save-state {
+        position: absolute;
+        top: 19px;
+        right: 12px;
+        transform: translateY(-50%);
+    }
+    .save-state[class*="save-state--"]:not(.save-state--success) ~ .settings-row__colours .settings-row__picked {
+        visibility: hidden;
     }
     /* The value says it was saved; a screen reader hears it. */
     .settings-row .save-state--success {
