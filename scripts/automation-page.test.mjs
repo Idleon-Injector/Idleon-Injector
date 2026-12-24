@@ -214,35 +214,36 @@ const startup = () => fileStartup;
 const fileShops = () => saves.findLast((body) => body.cheatConfig)?.cheatConfig.automation.shops;
 const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation shops").on;
 
-// Every automation the game declares with a label, in the overview's order.
+// Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
 const ALL_LABELS = [
-    "Sushi Auto Play",
-    "Royal Armory",
-    "Bubba",
+    "Pets",
+    "Resource Fund",
     "Bubbles",
-    "Orion",
-    "Poppy",
-    "Cogs",
-    "Compass",
     "Construction",
+    "Cogs",
+    "Refinery",
+    "Critter Traps",
     "Cooking",
-    "Daily Gifts",
-    "Fountain",
     "Gaming",
     "Gaming Loop",
-    "Gem shop",
-    "Grimoire",
-    "Pets",
-    "Refinery",
-    "Resource Fund",
-    "Shops",
+    "Fountain",
     "Sneaking",
     "Summoning",
     "Summoning Autoplay",
+    "Sushi Auto Play",
+    "Orion",
+    "Poppy",
+    "Bubba",
+    "Grimoire",
+    "Compass",
     "Tesseract",
-    "Critter Traps",
+    "Royal Armory",
+    "Shops",
+    "Gem shop",
     "Upgrade Vault",
+    "Daily Gifts",
 ];
+// Their cheats, in the order the game lists (and Disable all switches) them.
 const ALL_CHEATS = [
     "automation armory",
     "automation bubba",

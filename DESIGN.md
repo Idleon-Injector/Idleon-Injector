@@ -715,7 +715,8 @@ the automation's own switch in the same place on all of them. What an automation
 - **An automation that can also run once** (Construction's Cogs) has its rates as pictures: pressed, a rate says what it
   pays now and has Arrange once; the rate it keeps is its setting, "Arrange for". How the last one went stands there with
   its Undo. While the switch is on, the game does it: the buttons and Undo step aside.
-- **Overview** is one grid of all automations: the picture, the name, its switch and the same line.
+- **Overview** is one grid of all automations, in the sidebar's order as on Home (`inMenuOrder`): the picture, the name, its
+  switch and the same line.
 
 ### World 5 on the same pieces (draft, 2026-11-22)
 
