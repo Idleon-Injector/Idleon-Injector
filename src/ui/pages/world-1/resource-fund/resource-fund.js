@@ -132,7 +132,7 @@ const ResourceFundTab = () => {
     const tiles = useTiles(press);
     const rows = new Map(); // key -> { key, entry, owned, flip (why its last switch failed) }
     const activeTab = van.state(String(TABS[0]));
-    const grids = new Map(TABS.map((tab) => [tab, BoxGrid({ box: BOX, className: "resfund-grid" })]));
+    const grids = new Map(TABS.map((tab) => [tab, BoxGrid({ box: BOX, atLeast: 92, className: "resfund-grid" })]));
 
     const upgradeTile = (key) => {
         const { entry, owned, flip } = rows.get(key);

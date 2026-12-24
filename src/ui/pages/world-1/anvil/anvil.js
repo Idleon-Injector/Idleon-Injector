@@ -169,7 +169,7 @@ const AnvilTab = () => {
                 },
                 bought
             ),
-            PressPart({ title: "Spent on", note: left }, spent)
+            PressPart({ title: "Spent on", note: () => left() }, spent)
         ),
     });
 
