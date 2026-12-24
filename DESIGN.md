@@ -286,6 +286,8 @@ game's.
       it.
     - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It comes and
       goes only while the pointer isn't on Home's lists.
+    - **No cloud save** for 10 minutes of play is the same line under it, without a button: "No cloud save for 12 min."
+      and the reason in grey. It comes and goes only as Home opens.
     - **Automations** that are on, its count beside the title, in the menu's order, which nothing changes: a 75 px
       picture, the name, the switch, and under the name what it last did and when ("Bought Oil Barrel, 20 min ago"). One
       that did nothing yet says what it does, in grey; one that waits says so in the same grey; only one that fails now
@@ -546,6 +548,10 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
   doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
 - **The page's own cheats come first** in its Cheats, then the rest of its system's (Poppy boosts on Poppy's page).
   _test (page-cheats)_
+- **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
+  for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
+  line's end (`PressSwitch`) with what it means under its word. Why a flip failed takes that line, and a switch that
+  can't be used says why there.
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
   the right side keeps the last 12 things pressed: otherwise every one ever shown stays in memory.
 

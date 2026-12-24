@@ -46,6 +46,7 @@ import { getHookFailures, installEarlyHooks } from "./core/hooks.js";
 // Every hook file in src/cheats/hooks/, found by the build (rollup.config.mjs)
 import "virtual:hooks";
 import { getAutomations } from "./core/automations.js";
+import { cloudSaveTrouble } from "./core/cloudSave.js";
 import { checkSave, readSave, takeSaveCopy } from "./core/saveCopy.js";
 import { gameStopped } from "./core/frameWatch.js";
 // Every automation file in src/cheats/automations/, found by the build (rollup.config.mjs)
@@ -116,6 +117,8 @@ window.takeSaveCopy = takeSaveCopy;
 window.readSave = readSave;
 // The help report's check of the save (#411)
 window.checkSave = checkSave;
+// Cloud saves that no longer get through, for the game page's own bar
+window.cloudSaveTrouble = cloudSaveTrouble;
 
 // Whether the game's picture loop has ended, for the crash rescue
 window.gameStopped = gameStopped;

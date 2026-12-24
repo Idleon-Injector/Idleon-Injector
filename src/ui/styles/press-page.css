@@ -415,10 +415,110 @@
     --save-state-bg: transparent;
 }
 .viewport .press-values .save-state {
+    /* On a line of its own here, so nothing of the place it has in a row stays: on phones it slid onto the next line. */
     position: relative;
+    top: auto;
+    right: auto;
+    transform: none;
     grid-row: 4;
     grid-column: 1 / -1;
     justify-self: end;
+}
+
+/* ---- A thing with several numbers and switches: its head, then a line for each. ---- */
+.press-lines > .press-head {
+    margin-bottom: 20px;
+}
+.viewport .press-page .press-switch,
+.viewport .press-page .press-side .automation-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 20px;
+    align-items: start;
+    min-height: 0;
+    padding: 6px 0;
+    border-radius: 0;
+    background: none;
+}
+/* Its line under it goes on under the switch. */
+.press-page .press-switch > .account-row__info {
+    display: contents;
+}
+.press-switch__line {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
+.press-side .automation-row > .account-row__info {
+    display: block;
+}
+.press-switch__word,
+.press-side .automation-row .account-row__name {
+    display: block;
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: 1.5rem;
+    color: var(--c-text-main);
+}
+.press-switch__note,
+.press-side .automation-row__status {
+    display: block;
+    min-height: 1.25rem;
+    margin: 2px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
+}
+.press-switch__line.has-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 42px;
+}
+.press-switch__note.is-failed {
+    color: var(--c-danger-soft-text);
+}
+.press-side .press-switch .state-switch,
+.press-side .automation-row .toggle-switch {
+    height: 24px;
+}
+.press-side .press-switch .state-switch__words {
+    display: none;
+}
+
+/* A number on a line of its own: its word, the field, Max, and under it the line for what a save says. */
+.viewport .press-values.press-field {
+    grid-template-rows: 40px 28px;
+    /* On a narrow side a long word takes two lines, and the number keeps its room. */
+    grid-template-columns: clamp(76px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr) auto;
+}
+.viewport .press-values.press-field[hidden] {
+    display: none;
+}
+.press-field > .account-row__info {
+    grid-row: 1;
+    grid-column: 1;
+    padding-right: 8px;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    color: var(--c-text-muted);
+}
+.viewport .press-values.press-field .number-input-wrapper,
+.viewport .press-values.press-field > .account-row__controls > .account-btn {
+    grid-row: 1;
+    margin-top: 0;
+}
+.viewport .press-values.press-field .number-input-wrapper {
+    min-width: 0;
+}
+.viewport .press-values.press-field .number-input-wrapper input {
+    min-width: 0;
+    font-size: clamp(0.9375rem, calc(var(--press-side, 400px) * 0.0425), 1.0625rem);
+}
+.viewport .press-values.press-field .number-input-wrapper .number-input-btn {
+    margin: 0 clamp(2px, calc(var(--press-side, 400px) * 0.0125), 5px);
+}
+.viewport .press-values.press-field .save-state {
+    grid-row: 2;
 }
 
 /* ---- Everything at once: the same places. A question stands where the name was, its answers under it. ---- */

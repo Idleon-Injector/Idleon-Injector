@@ -15,9 +15,10 @@ export const running = { requests: 0 };
  * Generic internal request helper
  * @param {string} endpoint - relative path (e.g. '/config')
  * @param {object} options - fetch options
- * @param {{ timeoutMs?: number }} [limit] - 0 for a call that may rightly take longer (a value search, an update)
+ * @param {{ timeoutMs?: number, whole?: boolean }} [limit] - `timeoutMs` 0 for a call that may rightly take longer (a
+ *   value search, an update); `whole`: an answer cut off halfway is no answer (a game write)
  */
-async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeoutMs } = {}) {
+async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeoutMs, whole = false } = {}) {
     // Clean endpoint to prevent double slashes when joining with API_BASE
     const cleanEndpoint = endpoint.startsWith("/") ? endpoint.slice(1) : endpoint;
     const url = `${API_BASE}/${cleanEndpoint}`;
@@ -38,7 +39,10 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
         let data = {};
 
         if (contentType && contentType.includes("application/json")) {
-            data = await response.json().catch(() => ({}));
+            data = await response.json().catch((error) => {
+                if (whole) throw error;
+                return {};
+            });
         }
 
         if (!response.ok) {
@@ -429,31 +433,36 @@ const NO_ANSWER = "No answer from the game. It may have saved.";
 
 /**
  * Send a game write. `change` (startChange's) goes along, so the server has it in the change log before the game writes.
+ * An Undo's write brings `undo` in `body` instead: what it puts back, which the server marks once the game answered.
  * When the answer gets lost, the server is asked for it again: a write that landed is a success, and one that never
- * got there fails as it did. The error is marked `unsure` when nobody knows (then the change stays in the log), and
- * `unreachable` when the server can't be asked at all.
+ * got there fails as it did, also with the injector closed since before the write (`change.unreachable`). The error is
+ * marked `unsure` when nobody knows (then the change stays in the log), and `unreachable` when the server can't be
+ * asked at all.
  */
 async function sendWrite(endpoint, body, writes, change) {
     const write = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     let logged;
     if (change) {
-        change.write = write;
         const { id, page, label, place } = change.action;
         // The entries are the last writes'; the ones before are checks (writeWhile), not values saved.
         const checks = new Array(writes.length - change.entries.length).fill(null);
         logged = { action: { id, page, label, place }, entries: [...checks, ...change.entries] };
     }
     try {
-        return await _request(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...body, write, change: logged }),
-        });
+        return await _request(
+            endpoint,
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ...body, write, change: logged }),
+            },
+            { whole: true }
+        );
     } catch (error) {
         if (error.status) throw error;
         const timeoutMs = Math.min(3000, requestLimit.timeoutMs);
-        return _request(`/changes/answer?write=${write}`, {}, { timeoutMs }).catch((again) => {
-            if (again.status === 404) throw error;
+        return _request(`/changes/answer?write=${write}`, {}, { timeoutMs, whole: true }).catch((again) => {
+            if (again.status === 404 || (change?.unreachable && !again.status && !again.timedOut)) throw error;
             throw again.status
                 ? again
                 : Object.assign(new Error(NO_ANSWER), { unsure: true, unreachable: !again.timedOut });
@@ -514,10 +523,13 @@ export async function deleteGga(path) {
  * An entry with `expect` is written only while the game still holds that; entries marked `together` stand or fall as one.
  *
  * @param {Array<{ path: string, value: any, expect?: any, together?: boolean }>} writes
- * @param {{ character?: string, change?: object }} [options] - `change`: startChange's, to log with the last writes
- * @returns {Promise<{ ok: boolean, results: Array<{ path: string, ok: boolean, actual?: any, error?: string }> }>}
+ * @param {{ character?: string, change?: object, undo?: { id: string, entries: Array<Array<number>|null>, back:
+ *   number[], clear: string[] } }} [options] - `change`: startChange's, to log with the last writes; `undo`: the entries of an action
+ *   each write puts back, those that are back already, and the cached totals to clear after (`cleared` says if that worked)
+ * @returns {Promise<{ ok: boolean, results: Array<{ path: string, ok: boolean, actual?: any, error?: string }>,
+ *   cleared?: boolean }>}
  */
-export async function ggaMany(writes, { character, change } = {}) {
+export async function ggaMany(writes, { character, change, undo } = {}) {
     const normalizedWrites = Array.isArray(writes)
         ? writes.map((entry) => {
               const rawPath = typeof entry?.path === "string" ? entry.path : "";
@@ -532,7 +544,7 @@ export async function ggaMany(writes, { character, change } = {}) {
 
     const writeResult = await sendWrite(
         "/game/gga/write-many",
-        { writes: normalizedWrites, character },
+        { writes: normalizedWrites, character, undo },
         normalizedWrites,
         change
     );
@@ -568,6 +580,7 @@ export async function ggaMany(writes, { character, change } = {}) {
     return {
         ok: results.every((result) => result.ok),
         results,
+        cleared: writeResult?.cleared,
     };
 }
 
@@ -723,21 +736,12 @@ export async function fetchChanges() {
     return _request("/changes");
 }
 
-/** Take a write's entries (`missed`, by their place in it) out of the change log: the game kept other values there. */
-export async function dropChanges(write, missed) {
-    return _request("/changes/missed", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ write, missed }),
-    });
-}
-
-/** Mark entries of an action (by their index) as undone, or with `unsure` as maybe undone. */
-export async function markChangesUndone(id, indexes, { unsure } = {}) {
+/** Mark entries of an action (by their index) as undone: the game has their old values already. */
+export async function markChangesUndone(id, indexes) {
     return _request("/changes/undone", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, indexes, unsure }),
+        body: JSON.stringify({ id, indexes }),
     });
 }
 

@@ -435,3 +435,89 @@ test("the save line shows only while the save has problems, never under the poin
     await until(() => shown() === "", "gone once fixed");
     store.app.heartbeat = connected;
 });
+
+test("the cloud save line comes and goes only as Home opens, never under the pointer, and says why", async () => {
+    let trouble = null;
+    let reads = 0;
+    const real = router.routes.POST.get("/api/game/computed/read");
+    router.routes.POST.set("/api/game/computed/read", async (req, res) => {
+        const body = await req.json();
+        if (body.namespace !== "cloudSave") return real({ json: async () => body }, res);
+        reads++;
+        return trouble === "gone" ? res.status(500).json({ error: "No such value" }) : res.json({ value: trouble });
+    });
+    router.routes.GET.set("/api/account-check", (req, res) => res.json({ check: { problems: [{}, {}] } }));
+    const { Home } = await importRepo("src/ui/components/views/Home.js");
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const connected = store.app.heartbeat;
+    const { addEventListener } = globalThis.window;
+    const onFocus = [];
+    globalThis.window.addEventListener = (type, listener) => type === "focus" && onFocus.push(listener);
+    store.app.heartbeat = true;
+    store.app.activeTab = VIEWS.HOME.id;
+    const page = Home();
+    globalThis.window.addEventListener = addEventListener;
+    const [, line] = find(page, (node) => /home-save/.test(classOf(node)) && node.nodeName === "div");
+    const lists = find(page, (node) => /\bhome-lists\b/.test(classOf(node)))[0];
+    const shown = () => (line.attributes.hidden ? "" : text(line).trim());
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+    const leave = async () => {
+        store.app.activeTab = VIEWS.SUPPORT.id;
+        await settle();
+    };
+    /** Home opened from the sidebar, or the menu opened in the game with Home still on it (a focus). */
+    const open = async (how) => {
+        const before = reads;
+        if (how === "sidebar") {
+            await leave();
+            store.app.activeTab = VIEWS.HOME.id;
+        } else for (const listener of onFocus) listener();
+        await until(() => reads > before, "a read");
+        await settle();
+    };
+    await until(() => reads > 0, "the first read");
+    await settle();
+    assert.equal(shown(), "", "saves get through: no line");
+
+    trouble = { minutes: 12, why: "internet" };
+    await settle();
+    assert.equal(shown(), "", "nothing comes while Home stays open");
+    await open("focus");
+    assert.equal(shown(), "No cloud save for 12 min. Check your internet.");
+    assert.equal(find(line, (node) => node.nodeName === "button").length, 0);
+
+    trouble = null;
+    lists.listeners.pointerenter();
+    await open("focus");
+    assert.match(shown(), /12 min/, "nothing goes under the pointer");
+    lists.listeners.pointerleave();
+    await until(() => shown() === "", "gone once a save got through");
+
+    for (const [why, minutes, words] of [
+        ["cheat", 12, 'No cloud save for 12 min. "Stop cloud saving" is on.'],
+        ["account", 59, "No cloud save for 59 min. Another account signed in."],
+        ["refused", 60, "No cloud save for 1 h. The server refused it."],
+        ["", 150, "No cloud save for 2 h."],
+        ["a later word", 10, "No cloud save for 10 min."],
+    ]) {
+        trouble = { minutes, why };
+        await open("sidebar");
+        assert.equal(shown(), words);
+    }
+
+    trouble = "gone"; // an older game side, or the game closed
+    await open("sidebar");
+    assert.equal(shown(), "");
+    trouble = { minutes: 12, why: "internet" };
+    await open("sidebar");
+    store.app.heartbeat = false;
+    await until(() => shown() === "", "no line without the game");
+    const before = reads;
+    for (const listener of onFocus) listener();
+    await leave();
+    for (const listener of onFocus) listener();
+    await settle();
+    assert.equal(reads, before, "asked only on Home and with the game there");
+    router.routes.POST.set("/api/game/computed/read", real);
+    store.app.heartbeat = connected;
+});
