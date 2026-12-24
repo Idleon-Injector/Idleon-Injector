@@ -22,12 +22,14 @@ import {
 import { TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
 import {
     NO_CHARACTER,
+    itemBonusText,
     joinClasses,
     readCharacterInPlay,
     useWriteStatus,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { announce } from "../../../components/inPlace.js";
+import { NOT_GIVEN, ONCE, givesOf, packWords } from "../../../components/views/account/packWords.js";
 
 const { div, img, p, span } = van.tags;
 
@@ -77,13 +79,22 @@ const goneWithout = (art, onGone = () => {}) => {
     };
 };
 
+// A pressed banner is as wide as the game draws it, 711 px, so its small words can be read: two banners to a line beside
+// it, one where the window has no room for that, and there the picture takes all the rest.
+const BANNER = 711;
+const LINE = { one: 304, two: 2 * 304 + 6 };
+const sideWidth = (width, gap) => {
+    const free = width - gap;
+    return Math.min(BANNER, free - (free - LINE.two >= BANNER ? LINE.two : LINE.one));
+};
+
 const BundlesTab = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Bundles" });
     const catalogState = van.state([]);
     const bundleStates = new Map();
     const purchaseBlockMessage = van.state(null);
     const { status: buyAllStatus, run: runBuyAll } = useWriteStatus();
-    const press = usePress();
+    const press = usePress({ sideWidth });
     const grids = new Map(
         TABS.map(({ id }) => [id, PressGrid({ className: id === "starter" ? "bundle-grid is-cards" : "bundle-grid" })])
     );
@@ -125,7 +136,13 @@ const BundlesTab = () => {
                 return span({ class: drawn.val ? "sr-only" : "" }, owned() ? "Owned" : "Not owned");
             },
             art: () => bundlePictureUrl(bundle.code),
-            search: [bundle.code, ...bundle.items.map(({ name }) => name)].join(" "),
+            // By what it gives too, but not by what doesn't come with it.
+            search: [
+                bundle.code,
+                ...bundle.items.flatMap(({ name, bonuses = [] }) => [name, ...bonuses.map(itemBonusText)]),
+                packWords[bundle.code]?.pet?.[0] ?? "",
+                ...(givesOf(bundle.code) ?? []).flatMap(([label, lines]) => (label === NOT_GIVEN ? [] : lines)),
+            ].join(" "),
             failed: () => notSaved(failedFlip(state.failed, owned()), owned() ? "Not saved" : "Not bought"),
             bare: () => !owned(),
         });
@@ -157,7 +174,7 @@ const BundlesTab = () => {
     // items stay, and the slots it gave go as if never bought.
     const packDetail = (code) => {
         const state = getBundleState(code);
-        const { name, picture, starter, notOutYet, unknown, items } = state.bundle.rawVal;
+        const { name, picture, starter, notOutYet, items } = state.bundle.rawVal;
         void loadArt(
             "item",
             items.map(({ item }) => item)
@@ -168,7 +185,7 @@ const BundlesTab = () => {
         const drawn = van.state(Boolean(image));
         art.hidden = !image;
         if (image) goneWithout(art, () => (drawn.val = false));
-        const where = starter ? "card" : "banner";
+        const gives = notOutYet ? [] : givesOf(code);
         return div(
             {
                 class: () => joinClasses("press-lines bundle-pack", starter && drawn.val && "is-card"),
@@ -191,25 +208,43 @@ const BundlesTab = () => {
                 }),
                 items.length
                     ? div(
-                          { class: joinClasses("bundle-items", items.length > 3 && "is-many") },
-                          ...items.map(({ item, name: called, amount }) =>
+                          { class: joinClasses("bundle-items", items.length > 4 && "is-many") },
+                          ...items.map(({ item, name: called, amount, bonuses = [] }) =>
                               div(
                                   { class: "bundle-item" },
                                   span(ItemPicture(item, { box: 48, size: 44, most: 48 })),
                                   div(
                                       div({ class: "bundle-item__name" }, called),
-                                      div({ class: "bundle-item__amount" }, amount.toLocaleString("en-US"))
+                                      amount > 1 || !bonuses.length
+                                          ? div({ class: "bundle-item__amount" }, amount.toLocaleString("en-US"))
+                                          : null,
+                                      ...bonuses.map((bonus) =>
+                                          div({ class: "bundle-item__amount" }, itemBonusText(bonus))
+                                      )
                                   )
                               )
                           )
                       )
                     : null,
-                notOutYet || unknown
-                    ? null
-                    : p(
-                          { class: "bundle-about" },
-                          `${items.length ? "And the" : "Gives the"} bonuses on the ${where}. No gems or pets.`
+                gives
+                    ? div(
+                          { class: "bundle-gives" },
+                          ...gives.map(([label, lines]) =>
+                              div(
+                                  {
+                                      class: "bundle-gives__part",
+                                      // Bought again, a pack brings none of what the game adds once.
+                                      hidden: () =>
+                                          label === ONCE &&
+                                          !isOwned(state.owned.val) &&
+                                          Boolean(state.bundle.val.returns),
+                                  },
+                                  div({ class: "bundle-gives__label" }, label),
+                                  div(...lines.map((line) => div({ class: "bundle-gives__line" }, line)))
+                              )
+                          )
                       )
+                    : p({ class: "bundle-about" }, "Its bonuses aren't known yet.")
             )
         );
     };
@@ -567,7 +602,7 @@ const BundlesTab = () => {
     };
 
     return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container press-page",
+        rootClass: "tab-container scroll-container press-page bundles-page",
         title: "Bundles",
         description: "Packs the account has received. No gems or pets.",
         actions: RefreshButton({
