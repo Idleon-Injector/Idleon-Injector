@@ -373,9 +373,10 @@ for (const [file, label] of [
 
 test("bundles: Buy all asks in the tray with the inventory warning, and buys on the answer", async () => {
     const root = (await importRepo("src/ui/pages/account/bundles/bundles.js")).default.component();
-    const buyAll = () => elements(root).find((node) => node.nodeName === "button" && text(node).trim() === "Buy all");
     const inTray = (name) => elements(root).find((node) => String(node.attributes.class).split(" ").includes(name));
-    await until(() => buyAll() && /· \d+ owned/.test(text(inTray("tabbed-list__tools-label"))), "Buy all");
+    const rest = () => elements(inTray("bundle-all"));
+    const buyAll = () => rest().find((node) => node.nodeName === "button" && text(node).trim() === "Buy all");
+    await until(() => /^\d+ owned/.test(text(inTray("press-values__where"))), "Buy all");
     await settle(100);
     const buys = () => requests.filter((entry) => entry === "POST /api/toggle").length;
 
@@ -384,7 +385,7 @@ test("bundles: Buy all asks in the tray with the inventory warning, and buys on 
     await settle(100);
     assert.match(
         text(inTray("tabbed-list__tools-label")),
-        /^Buy \d+ gem shop packs?\? Free up inventory space first, or items may be lost\.$/,
+        /^Buy \d+ packs?\? Free up inventory space first, or items may be lost\.$/,
         "the first press asks, with the warning"
     );
     assert.equal(buys(), before, "nothing was bought");

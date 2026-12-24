@@ -767,30 +767,57 @@ test("press page: a tile's picture is asked for and painted once it comes near t
 });
 
 const BUNDLES = "src/ui/pages/account/bundles/bundles.js";
-// A bundle is a switch: on is owned. A flip buys it (on) or marks it not received (off).
+// A pack is a picture in the grid; pressed, the right side has its switch: on is owned. A flip buys it (on) or marks it not
+// received (off).
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
 const isOn = (row) => {
     const checked = switchOf(row).attributes.checked;
     return Boolean(typeof checked === "function" ? checked() : checked);
 };
 const flip = (row, on) => switchOf(row).listeners.change({ target: { checked: on } });
-// What a single flip says: the switch's word, or why its flip failed.
-const switchWords = (row) => text(byClass(row, "state-switch__words")[0]);
-// A row owned ("Unbuy" could take it away) or not ("Buy" could buy it), as the tests named them before the switch.
-const rowWith = (root, label) =>
-    byClass(root, "bundle-row").find((row) => (label === "Unbuy" ? isOn(row) : !isOn(row)));
-// Why a Buy all left a bundle without it, on the row's line under its name.
-const rowReason = (row) => text(byClass(row, "bundle-row__said")[0]);
-// Buy all, in the tray; the tray's line says how many bundles it acts on and how many are owned, or its question.
-const buyAllOf = (root) => button(root, "Buy all");
+// The line under the switch, and only why a flip failed.
+const switchNote = (row) => text(byClass(row, "press-switch__note")[0]);
+const flipReason = (row) =>
+    text(byClass(row, "press-switch__note").find((node) => classes(node).includes("is-failed")));
+const ownedFlag = (node) => node.attributes["data-code"] ?? /\bb[a-z]n_[a-z]\b/.exec(node.attributes["data-search"])[0];
+const packTiles = (root) => byClass(root, "press-tile");
+const packTile = (root, code) => packTiles(root).find((node) => ownedFlag(node) === code);
+const tileNote = (root, row) => text(byClass(packTile(root, ownedFlag(row)), "press-tile__note")[0]);
+const shownOwned = (tile) => !classes(tile).split(" ").includes("is-bare");
+// A pack's right side, pressed first unless it is there already.
+const openPack = async (root, code) => {
+    const side = () => byClass(root, "bundle-pack").find((node) => ownedFlag(node) === code);
+    if (!side()) {
+        await until(() => packTile(root, code), `the ${code} pack`);
+        packTile(root, code).listeners.click({ detail: 1 });
+        await until(side, `${code} on the right`);
+    }
+    return side();
+};
+// A pack owned ("Unbuy" could take it away) or not ("Buy" could buy it).
+const rowWith = async (root, label) => {
+    const found = () => packTiles(root).find((tile) => shownOwned(tile) === (label === "Unbuy"));
+    await until(found, "a pack");
+    return openPack(root, ownedFlag(found()));
+};
+// The right side with nothing pressed, for the open tab: how many packs it acts on, how many are owned, or its question.
+const restOf = (root) =>
+    byClass(root, "bundle-all").find(
+        ({ attributes: { hidden } }) => !(typeof hidden === "function" ? hidden() : hidden)
+    );
+const packLine = (root) => {
+    const [label] = byClass(restOf(root), "tabbed-list__tools-label");
+    if (/is-question|is-failure/.test(classes(label))) return text(label);
+    return `${text(label)} · ${text(byClass(restOf(root), "press-values__where")[0])}`;
+};
+const buyAllOf = (root) => button(byClass(root, "bundle-all")[0], "Buy all");
 const buyable = (root) => {
-    const [, total, owned] = /(\d+) (?:matching )?(?:gem shop|starter) packs? · (\d+) owned/.exec(trayLine(root)) ?? [];
+    const [, total, owned] = /(\d+) (?:matching )?packs? · (\d+) owned/.exec(packLine(root)) ?? [];
     return Number(total) - Number(owned);
 };
 const pressBuyAll = (root) => buyAllOf(root).listeners.click({ preventDefault() {}, currentTarget: buyAllOf(root) });
 const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click({});
 
-const ownedFlag = (row) => row.attributes["data-code"];
 const STARTER_PACKS = ["bon_w", "bon_x", "bon_y"];
 const showTab = (root, label) =>
     byClass(root, "tabbed-list__tab")
@@ -803,8 +830,8 @@ const failedAnswer = (error) =>
     new Response(JSON.stringify({ error }), { status: 500, headers: { "content-type": "application/json" } });
 
 test("bundles: a refused switch-off says why on its switch, once, and the next try clears it", async () => {
-    const root = await openPage(BUNDLES);
-    const row = rowWith(root, "Unbuy");
+    const root = await openPage(BUNDLES, "press-tile");
+    const row = await rowWith(root, "Unbuy");
     const received = gga.BundlesReceived.h;
     const realFetch = globalThis.fetch;
     // The game refuses when an inventory's items would fit nowhere (it would delete them).
@@ -816,14 +843,15 @@ test("bundles: a refused switch-off says why on its switch, once, and the next t
             : realFetch(url, options);
     try {
         await flip(row, false);
-        assert.equal(switchWords(row), "Needs room for 2 items first.");
-        assert.equal(rowReason(row), "", "said once: on the switch, not again under the name");
+        assert.equal(flipReason(row), "Needs room for 2 items first.");
+        assert.equal(tileNote(root, row), "Not saved", "and under its picture");
         assert.ok(isOn(row), "still bought");
     } finally {
         globalThis.fetch = realFetch;
     }
     await flip(row, false);
-    assert.equal(switchWords(row), "", "the retry cleared it");
+    assert.equal(flipReason(row), "", "the retry cleared it");
+    assert.equal(tileNote(root, row), "Not owned");
     assert.ok(!isOn(row));
     received[ownedFlag(row)] = 1;
 });
@@ -845,8 +873,8 @@ const failCatalogOnce = () => {
 };
 
 test("bundles: a Buy whose first ownership read fails reads the game again, so the row shows it owned", async () => {
-    const root = await openPage(BUNDLES);
-    const row = rowWith(root, "Buy");
+    const root = await openPage(BUNDLES, "press-tile");
+    const row = await rowWith(root, "Buy");
     const code = ownedFlag(row);
     const received = gga.BundlesReceived.h;
     const realFetch = globalThis.fetch;
@@ -860,8 +888,8 @@ test("bundles: a Buy whose first ownership read fails reads the game again, so t
     const restore = failCatalogOnce();
     try {
         await flip(row, true);
-        // The switch says why (until the read after the failure shows it owned, which takes the reason away).
-        assert.ok(["the game is busy", "Owned"].includes(switchWords(row)));
+        // Its switch says why (until the read after the failure shows it owned, which takes the reason away).
+        assert.ok(["the game is busy", ""].includes(flipReason(row)));
         await until(() => isOn(row), "the row to show the bundle owned");
     } finally {
         restore();
@@ -871,8 +899,8 @@ test("bundles: a Buy whose first ownership read fails reads the game again, so t
 });
 
 test("bundles: a failed Unbuy reads the game again, so the row shows what the game holds", async () => {
-    const root = await openPage(BUNDLES);
-    const row = rowWith(root, "Unbuy");
+    const root = await openPage(BUNDLES, "press-tile");
+    const row = await rowWith(root, "Unbuy");
     const code = ownedFlag(row);
     const received = gga.BundlesReceived.h;
     const realFetch = globalThis.fetch;
@@ -891,17 +919,13 @@ test("bundles: a failed Unbuy reads the game again, so the row shows what the ga
 });
 
 // Lumi: un-buy leaves the account as if the pack was never bought. The game moves the items in the slots it gave into
-// free ones; chest items without room wait in its slots (the catalog's `waiting`), said in one line on its row.
-test("bundles: an Unbuy reads the game again, and says under the name what waits in the pack's slots", async () => {
-    const root = await openPage(BUNDLES);
-    const row = rowWith(root, "Unbuy");
+// free ones; chest items without room wait in its slots (the catalog's `waiting`), said on its switch's line.
+test("bundles: an Unbuy reads the game again, and says on its switch what waits in the pack's slots", async () => {
+    const root = await openPage(BUNDLES, "press-tile");
+    const row = await rowWith(root, "Unbuy");
     const code = ownedFlag(row);
     const received = gga.BundlesReceived.h;
-    const waitingLine = () => byClass(row, "bundle-row__waiting")[0];
-    const shown = () => {
-        const hidden = waitingLine().attributes.hidden;
-        return !(typeof hidden === "function" ? hidden() : hidden);
-    };
+    const shown = () => /wait/.test(switchNote(row));
     const catalog = game.page.getBundleCatalog;
     let waiting = 3;
     game.page.getBundleCatalog = () =>
@@ -918,12 +942,12 @@ test("bundles: an Unbuy reads the game again, and says under the name what waits
         await flip(row, false);
         assert.deepEqual(asked, [`unbuy ${code}`], "through the game's unbuy, nothing else");
         await until(shown, "the read after it to show what waits");
-        assert.equal(text(waitingLine()), "3 items wait in its slots. Buy it again to get them.");
-        assert.equal(switchWords(row), "", "no failure: the un-buy went through");
+        assert.equal(switchNote(row), "3 items wait in its slots. Buy it again to get them.");
+        assert.equal(flipReason(row), "", "no failure: the un-buy went through");
 
         waiting = 1;
         await button(root, "Refresh").listeners.click({});
-        await until(() => text(waitingLine()).startsWith("1 item waits"), "one");
+        await until(() => switchNote(row).startsWith("1 item waits"), "one");
         received[code] = 1; // bought again: they're back in its slots
         await button(root, "Refresh").listeners.click({});
         await until(() => !shown(), "the line to go");
@@ -935,8 +959,8 @@ test("bundles: an Unbuy reads the game again, and says under the name what waits
 });
 
 test("bundles: the read after a failed Unbuy that answers after a newer Refresh doesn't put old ownership back", async () => {
-    const root = await openPage(BUNDLES);
-    const row = rowWith(root, "Unbuy");
+    const root = await openPage(BUNDLES, "press-tile");
+    const row = await rowWith(root, "Unbuy");
     const code = ownedFlag(row);
     const received = gga.BundlesReceived.h;
     const realFetch = globalThis.fetch;
@@ -969,10 +993,10 @@ test("bundles: the read after a failed Unbuy that answers after a newer Refresh 
 });
 
 test("bundles: an Unbuy that fails while the read after another failure runs gets a read of its own", async () => {
-    const root = await openPage(BUNDLES);
+    const root = await openPage(BUNDLES, "press-tile");
     const received = gga.BundlesReceived.h;
-    const first = rowWith(root, "Unbuy");
-    const second = rowWith(root, "Buy");
+    const first = await rowWith(root, "Unbuy");
+    const second = await rowWith(root, "Buy");
     const code = ownedFlag(second);
     received[code] = 1; // a second owned bundle
     await button(root, "Refresh").listeners.click({});
@@ -1009,10 +1033,10 @@ test("bundles: an Unbuy that fails while the read after another failure runs get
 });
 
 test("bundles: the read after a failure that answers after another bundle's Unbuy landed doesn't show it owned again", async () => {
-    const root = await openPage(BUNDLES);
+    const root = await openPage(BUNDLES, "press-tile");
     const received = gga.BundlesReceived.h;
-    const first = rowWith(root, "Unbuy");
-    const second = rowWith(root, "Buy");
+    const first = await rowWith(root, "Unbuy");
+    const second = await rowWith(root, "Buy");
     const code = ownedFlag(second);
     received[code] = 1; // a second owned bundle
     await button(root, "Refresh").listeners.click({});
@@ -1048,7 +1072,7 @@ test("bundles: the read after a failure that answers after another bundle's Unbu
 });
 
 test("bundles: Buy all ends when its ownership poll fails after another read showed a bundle owned", async () => {
-    const root = await openPage(BUNDLES);
+    const root = await openPage(BUNDLES, "press-tile");
     const count = buyable(root) - 1; // Robot Pack isn't out yet, so Buy all leaves it out
     const received = gga.BundlesReceived.h;
     const before = { ...received };
@@ -1080,7 +1104,7 @@ test("bundles: Buy all ends when its ownership poll fails after another read sho
     try {
         await pressBuyAll(root); // asks in the tray first
         void answerYes(root);
-        await until(() => /Some bundles didn't arrive/.test(trayLine(root)), "Buy all to end and say why");
+        await until(() => /Some packs didn't arrive/.test(packLine(root)), "Buy all to end and say why");
     } finally {
         globalThis.fetch = realFetch;
         // Every bundle back as it was, the ones this test bought first included.
@@ -1088,9 +1112,9 @@ test("bundles: Buy all ends when its ownership poll fails after another read sho
     }
 });
 
-test("bundles: a flip whose buy fails says why on its switch; Buy all says why on the row's line and the tray's", async () => {
-    const root = await openPage(BUNDLES);
-    const row = rowWith(root, "Buy");
+test("bundles: a flip whose buy fails says why on its switch; Buy all says why there too, and under each picture", async () => {
+    const root = await openPage(BUNDLES, "press-tile");
+    const row = await rowWith(root, "Buy");
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) =>
         String(url).includes("/toggle")
@@ -1101,13 +1125,16 @@ test("bundles: a flip whose buy fails says why on its switch; Buy all says why o
             : realFetch(url, options);
     try {
         await flip(row, true);
-        assert.equal(switchWords(row), "the cheat didn't run");
-        assert.equal(rowReason(row), "", "a single flip isn't said twice");
+        assert.equal(flipReason(row), "the cheat didn't run");
+        assert.equal(tileNote(root, row), "Not bought");
+        await button(root, "Refresh").listeners.click({});
+        await until(() => flipReason(row) === "" && tileNote(root, row) === "Not owned", "Refresh to take it back");
 
         await pressBuyAll(root); // asks in the tray first
         await answerYes(root);
-        await until(() => /Some bundles didn't arrive/.test(trayLine(root)), "Buy all to say why");
-        assert.equal(rowReason(row), "the cheat didn't run");
+        await until(() => /Some packs didn't arrive/.test(packLine(root)), "Buy all to say why");
+        assert.equal(flipReason(row), "the cheat didn't run");
+        assert.equal(tileNote(root, row), "Not bought");
     } finally {
         globalThis.fetch = realFetch;
     }
@@ -1115,39 +1142,41 @@ test("bundles: a flip whose buy fails says why on its switch; Buy all says why o
 
 // Robot Pack (bon_q) isn't sold yet: the game has no picture for it and buying gives nothing.
 test("bundles: Robot Pack says Not out yet, can't be switched on, and Buy all leaves it out", async () => {
-    const root = await openPage(BUNDLES);
-    const robot = () => byClass(root, "bundle-row").find((row) => row.attributes["data-code"] === "bon_q");
-    await until(() => robot(), "the Robot Pack row");
-    assert.equal(isOn(robot()), false);
-    assert.equal(switchWords(robot()), "Not out yet");
-    const locked = switchOf(robot()).attributes.disabled;
+    const root = await openPage(BUNDLES, "press-tile");
+    const robot = await openPack(root, "bon_q");
+    assert.equal(isOn(robot), false);
+    assert.equal(switchNote(robot), "Not out yet.");
+    assert.equal(tileNote(root, robot), "Not out yet");
+    const locked = switchOf(robot).attributes.disabled;
     assert.ok(typeof locked === "function" ? locked() : locked, "its switch is locked");
 
     const notOwned = buyable(root);
     pressBuyAll(root);
-    await until(() => /^Buy \d+ gem shop packs?\?/.test(trayLine(root)), "Buy all to ask");
-    assert.equal(Number(/^Buy (\d+)/.exec(trayLine(root))[1]), notOwned - 1, "Buy all asks for every pack but Robot");
+    await until(() => /^Buy \d+ packs?\?/.test(packLine(root)), "Buy all to ask");
+    assert.equal(Number(/^Buy (\d+)/.exec(packLine(root))[1]), notOwned - 1, "Buy all asks for every pack but Robot");
 });
 
-// A pack's picture comes from the player's running game, the name small under it; the fake game has none.
+// A pack's picture comes from the player's running game, the name under it; the fake game has none.
 const pictureOf = (row) => elements(row).find((node) => node.nodeName === "img");
-const bundleRow = (root, code) => byClass(root, "bundle-row").find((row) => row.attributes["data-code"] === code);
 
 // Lumi: packs in release order, as the game has them (bun_a..bun_z, bon_a.., ban_a..), not by name.
-test("bundles: the rows keep the game's order, not the names' order", async () => {
-    const root = await openPage(BUNDLES);
+test("bundles: the packs keep the game's order, not the names' order", async () => {
+    const root = await openPage(BUNDLES, "press-tile");
     const catalog = game.page.getBundleCatalog().map(({ code }) => code);
-    const rows = byClass(root, "bundle-row").map(ownedFlag);
+    await until(() => packTiles(root).length, "the packs");
+    const rows = packTiles(root).map(ownedFlag);
     const gemShop = (codes) => codes.filter((code) => !STARTER_PACKS.includes(code));
     assert.deepEqual(gemShop(rows), gemShop(catalog));
     assert.equal(rows[0], "bun_a", "Lava Supporter Pack first, not 5th Birthday Bundle");
 });
 
-test("bundles: without pictures from the game every row shows just its name, as before", async () => {
-    const root = await openPage(BUNDLES);
-    const rows = byClass(root, "bundle-row");
-    assert.equal(rows.filter(pictureOf).length, 0, "no row asks for a picture");
-    assert.equal(text(byClass(bundleRow(root, "bun_a"), "account-row__name")[0]), "Lava Supporter Pack");
+test("bundles: without pictures from the game every pack shows just its name, and says whether it is owned", async () => {
+    const root = await openPage(BUNDLES, "press-tile");
+    const lava = await openPack(root, "bun_a");
+    assert.equal(packTiles(root).filter(pictureOf).length, 0, "none asks for a picture");
+    assert.equal(text(byClass(packTile(root, "bun_a"), "press-tile__name")[0]), "Lava Supporter Pack");
+    assert.equal(byClass(packTile(root, "bun_a"), "sr-only").length, 0, "dim says nothing without one");
+    assert.equal(byClass(lava, "press-head__art")[0].hidden, true, "nothing kept for it on the right");
 });
 
 test("bundles: a pack the game has a picture of shows it above its name; one that doesn't load leaves the name", async () => {
@@ -1155,22 +1184,22 @@ test("bundles: a pack the game has a picture of shows it above its name; one tha
     // The real game's catalog: every pack's picture is loaded, but Robot Pack's, which the game hasn't got.
     game.page.getBundleCatalog = () => catalog().map((bundle) => ({ ...bundle, picture: !bundle.notOutYet }));
     try {
-        const root = await openPage(BUNDLES);
-        const lava = bundleRow(root, "bun_a");
-        const picture = pictureOf(lava);
-        assert.ok(picture, "the Lava Supporter Pack row has its picture");
+        const root = await openPage(BUNDLES, "press-tile");
+        const side = await openPack(root, "bun_a");
+        const lava = packTile(root, "bun_a");
+        const picture = pictureOf(side);
         assert.equal(picture.attributes.src, "/api/game/bundle-picture?code=bun_a");
         assert.equal(picture.attributes.alt, "", "the name says it, so the picture stays quiet for screen readers");
-        const group = byClass(lava, "account-row__name-group")[0];
-        const [first, name] = group.childNodes.filter((node) => node?.nodeType === 1);
-        assert.equal(first, picture, "the picture comes first");
-        assert.equal(text(name), "Lava Supporter Pack", "the name sits under it");
-        assert.equal(pictureOf(bundleRow(root, "bon_q")), undefined, "Robot Pack has no picture to ask for");
-        assert.equal(switchWords(bundleRow(root, "bon_q")), "Not out yet");
+        assert.ok(pictureOf(lava), "in the grid too");
+        assert.equal(classes(lava.childNodes[0]), "press-tile__art", "the picture comes first");
+        assert.equal(text(byClass(lava, "sr-only")[0]), shownOwned(lava) ? "Owned" : "Not owned");
+        assert.equal(pictureOf(packTile(root, "bon_q")), undefined, "Robot Pack has no picture to ask for");
 
         picture.onerror(); // the game closed, or wouldn't hand it over: a 404
-        assert.equal(picture.hidden, true);
-        assert.equal(text(name), "Lava Supporter Pack");
+        assert.equal(byClass(side, "press-head__art")[0].hidden, true);
+        pictureOf(lava).onerror();
+        assert.equal(lava.childNodes[0].hidden, true);
+        assert.equal(text(byClass(lava, "press-tile__name")[0]), "Lava Supporter Pack");
     } finally {
         game.page.getBundleCatalog = catalog;
     }
@@ -1205,46 +1234,34 @@ test("bundles: a buy is refused without the free inventory slots the game needs"
 });
 
 // Lumi: the starter packs go in a second tab of their own, with its own count. Buy all stays on the gem shop's tab
-// only: each starter pack puts its cape and outfit on, so they are bought one card at a time, and that tab's tray
-// says so where Buy all would be.
+// only: each starter pack puts its cape and outfit on, so they are bought one at a time, and that tab says so where
+// Buy all would be.
 test("bundles: the starter packs are their own tab, with their own count and no Buy all", async () => {
     const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
-    const root = await openPage(BUNDLES);
-    // The gem shop's packs are cards too, in a list of their own.
-    const starters = () =>
-        byClass(root, "bundle-cards").find((node) => !classes(node).includes("bundle-cards--banners")) ?? root;
-    const cards = () => byClass(starters(), "bundle-card");
-    await until(() => cards().length === 3, "the three starter pack cards");
+    const root = await openPage(BUNDLES, "press-tile");
+    const cards = () => packTiles(byClass(root, "bundle-grid").find((node) => classes(node).includes("is-cards")));
+    await until(() => cards().length === 3, "the three starter packs");
     assert.deepEqual(cards().map(ownedFlag).sort(), STARTER_PACKS, "only the starter packs are in their tab");
     const tabs = byClass(root, "tabbed-list__tab").map((node) => text(node).trim());
     assert.deepEqual(tabs, ["Gem shop packs", "Starter packs"]);
-    assert.match(trayLine(root), /^All \d+ gem shop packs · \d+ owned$/, "the gem shop tab counts its own packs");
-    const gemTotal = Number(/^All (\d+)/.exec(trayLine(root))[1]);
-    assert.equal(gemTotal, byClass(root, "bundle-row").length - 3, "and leaves the starter packs out");
+    assert.match(packLine(root), /^All \d+ packs · \d+ owned$/, "the gem shop tab counts its own packs");
+    const gemTotal = Number(/^All (\d+)/.exec(packLine(root))[1]);
+    assert.equal(gemTotal, packTiles(root).length - 3, "and leaves the starter packs out");
     // Buy all is the gem shop tab's tool: shown there, out of sight on the starter tab.
-    const buyAllShown = () => {
-        const tools = byClass(root, "tabbed-list__tab-tools").filter((node) => elements(node).includes(buyAllOf(root)));
-        const hidden = tools[0]?.attributes.hidden;
-        return tools.length === 1 && !(typeof hidden === "function" ? hidden() : hidden);
-    };
-    assert.ok(buyAllOf(root), "the gem shop tab has Buy all");
-    assert.ok(buyAllShown(), "and shows it");
+    const buyAllShown = () => elements(restOf(root)).includes(buyAllOf(root));
+    assert.ok(buyAllShown(), "the gem shop tab has Buy all");
     try {
         showTab(root, "Starter packs");
-        await until(() => trayLine(root) === "All 3 starter packs · 0 owned", "the starter tab's own count");
+        await until(() => packLine(root) === "All 3 packs · 0 owned", "the starter tab's own count");
         assert.equal(buyAllShown(), false, "the starter tab has no Buy all");
-        const note = byClass(root, "tabbed-list__tab-tools").find((node) => !elements(node).includes(buyAllOf(root)));
-        const noteHidden = note.attributes.hidden;
-        assert.equal(typeof noteHidden === "function" ? noteHidden() : noteHidden, false, "its tray says instead");
         assert.equal(
-            text(note).trim(),
-            "Buying one puts its cape and any outfit on the character in play, or the cape in the inventory if one is worn."
+            text(byClass(restOf(root), "bundle-about")[0]),
+            "Bought one at a time: each puts its cape and outfit on."
         );
-        assert.equal(elements(note).filter((node) => node.nodeName === "button").length, 0, "with nothing to press");
 
         // The top bar's search finds a starter pack in its tab too.
         searchHits.val = new Set(cards().filter((row) => ownedFlag(row) === "bon_y"));
-        await until(() => trayLine(root) === "1 matching starter pack · 0 owned", "the search's one card counted");
+        await until(() => packLine(root) === "1 matching pack · 0 owned", "the search's one card counted");
     } finally {
         searchHits.val = null;
         showTab(root, "Gem shop packs"); // the page comes back on the tab it was left on
@@ -1254,7 +1271,7 @@ test("bundles: the starter packs are their own tab, with their own count and no 
 
 // CodeRabbit on #342: Buy all checks who is in play before it asks; a tab opened meanwhile isn't asked in.
 test("bundles: a Buy all whose character check answers after another tab opened asks nothing", async () => {
-    const root = await openPage(BUNDLES);
+    const root = await openPage(BUNDLES, "press-tile");
     await until(() => buyable(root) > 0, "a gem shop pack to buy");
     const realFetch = globalThis.fetch;
     let release;
@@ -1268,11 +1285,11 @@ test("bundles: a Buy all whose character check answers after another tab opened 
         showTab(root, "Starter packs");
         release();
         await pressed;
-        await until(() => trayLine(root) === "All 3 starter packs · 0 owned", "the starter tab's own line");
+        await until(() => packLine(root) === "All 3 packs · 0 owned", "the starter tab's own line");
         assert.equal(byClass(root, "tabbed-list__yes").filter((node) => text(node).trim()).length, 0, "no question");
         showTab(root, "Gem shop packs");
-        await until(() => /^All \d+ gem shop packs · \d+ owned$/.test(trayLine(root)), "the gem shop tab's line");
-        assert.doesNotMatch(trayLine(root), /^Buy /, "and none waits on the gem shop tab either");
+        await until(() => /^All \d+ packs · \d+ owned$/.test(packLine(root)), "the gem shop tab's line");
+        assert.doesNotMatch(packLine(root), /^Buy /, "and none waits on the gem shop tab either");
     } finally {
         globalThis.fetch = realFetch;
         showTab(root, "Gem shop packs");
@@ -1388,8 +1405,9 @@ test("bundles: every pack the game lists is in the catalog, in the game's order,
 test("bundles: a pack the game didn't give says the free slots it needs, not a time-out", async () => {
     const received = gga.BundlesReceived.h;
     delete received.bun_b; // an earlier test's Buy all bought it
-    const root = await openPage(BUNDLES);
-    const row = byClass(root, "account-row").find((node) => ownedFlag(node) === "bun_b");
+    const root = await openPage(BUNDLES, "press-tile");
+    const row = await openPack(root, "bun_b");
+    assert.equal(switchNote(row), "Needs 3 free inventory slots.", "said before the flip too");
     const realFetch = globalThis.fetch;
     const realTimeout = globalThis.setTimeout;
     // The game takes the buy but drops the pack, so it is never received.
@@ -1402,7 +1420,7 @@ test("bundles: a pack the game didn't give says the free slots it needs, not a t
     globalThis.setTimeout = (fn, ms, ...args) => realTimeout(fn, ms >= 1000 ? 0 : ms, ...args); // the poll's waits
     try {
         await flip(row, true);
-        assert.equal(switchWords(row), "Needs 3 free inventory slots.");
+        assert.equal(flipReason(row), "Needs 3 free inventory slots.");
     } finally {
         globalThis.fetch = realFetch;
         globalThis.setTimeout = realTimeout;
@@ -1413,15 +1431,14 @@ test("bundles: a pack the game didn't give says the free slots it needs, not a t
 // #28: the count and Buy all covered every bundle, whatever the top bar's search showed.
 test("bundles: the count and Buy all follow the top bar's search, and a search changed while it asks drops the question", async () => {
     const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
-    const root = await openPage(BUNDLES);
+    const root = await openPage(BUNDLES, "press-tile");
     const received = gga.BundlesReceived.h;
     // The top bar's search leaves the rows whose code matches (null: not searching).
     const typeSearch = (value) =>
-        (searchHits.val = value
-            ? new Set(byClass(root, "account-row").filter((row) => ownedFlag(row).includes(value)))
-            : null);
+        (searchHits.val = value ? new Set(packTiles(root).filter((row) => ownedFlag(row).includes(value))) : null);
     // The gem shop tab's packs: the one open, which Buy all acts on.
-    const codes = byClass(root, "bundle-row")
+    await until(() => packTiles(root).length, "the packs");
+    const codes = packTiles(root)
         .map(ownedFlag)
         .filter((code) => !STARTER_PACKS.includes(code));
     const notOwned = codes.filter((code) => !received[code]);
@@ -1443,10 +1460,7 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
     };
     try {
         typeSearch(first);
-        await until(
-            () => trayLine(root) === "1 matching gem shop pack · 0 owned",
-            "the tray to count the one bundle shown"
-        );
+        await until(() => packLine(root) === "1 matching pack · 0 owned", "the tray to count the one bundle shown");
 
         typeSearch("no bundle is called this");
         await until(() => buyable(root) === 0, "the tray to count nothing");
@@ -1459,12 +1473,9 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
         typeSearch(first);
         await until(() => buyable(root) === 1, "the first bundle alone");
         await pressBuyAll(root);
-        assert.match(trayLine(root), /^Buy 1 gem shop pack\?/);
+        assert.match(packLine(root), /^Buy 1 pack\?/);
         typeSearch(second);
-        await until(
-            () => trayLine(root) === "1 matching gem shop pack · 0 owned",
-            "the question to go with the search"
-        );
+        await until(() => packLine(root) === "1 matching pack · 0 owned", "the question to go with the search");
         assert.deepEqual(bought, [], "a changed search buys nothing");
         await pressBuyAll(root);
         await answerYes(root);
@@ -1478,6 +1489,33 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
         globalThis.fetch = realFetch;
         for (const code of bought) delete received[code];
         typeSearch("");
+    }
+});
+
+// What a pack gives is said on the right, with a pack that can't be taken back, and one that comes back without its items.
+test("bundles: a pack says what it gives, that a paid one stays, and that one received before brings no items", async () => {
+    const catalog = game.page.getBundleCatalog;
+    const with_ = { bun_a: { owned: 1, paid: true }, bun_b: { owned: 0, returns: true, slots: 0 } };
+    game.page.getBundleCatalog = () => catalog().map((bundle) => ({ ...bundle, ...with_[bundle.code] }));
+    try {
+        const root = await openPage(BUNDLES, "press-tile");
+        const paid = await openPack(root, "bun_a");
+        assert.deepEqual(byClass(paid, "bundle-item__amount").map(text), ["1", "7"]);
+        assert.equal(text(byClass(paid, "bundle-about")[0]), "And the bonuses on the banner. No gems or pets.");
+        assert.match(switchNote(paid), /^Paid for, so it stays/);
+        const locked = switchOf(paid).attributes.disabled;
+        assert.ok(typeof locked === "function" ? locked() : locked, "its switch is locked");
+
+        const before = await openPack(root, "bun_b");
+        assert.match(switchNote(before), /^Its items were given before/);
+        const free = switchOf(before).attributes.disabled;
+        assert.ok(!(typeof free === "function" ? free() : free));
+
+        const bonuses = await openPack(root, "bun_i");
+        assert.equal(byClass(bonuses, "bundle-item").length, 0);
+        assert.equal(text(byClass(bonuses, "bundle-about")[0]), "Gives the bonuses on the banner. No gems or pets.");
+    } finally {
+        game.page.getBundleCatalog = catalog;
     }
 });
 

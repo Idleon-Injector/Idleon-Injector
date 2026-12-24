@@ -1,24 +1,34 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { bundlePictureUrl, executeCheatAction, fetchBundleCatalog } from "../../../services/api.js";
+import { loadArt } from "../../../services/gamePictures.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
-import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { ItemPicture } from "../../../components/views/account/components/ItemSlot.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
+import {
+    failedFlip,
+    PressAll,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressSwitch,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import { TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
 import {
     NO_CHARACTER,
-    createStaticRowReconciler,
+    joinClasses,
     readCharacterInPlay,
     useWriteStatus,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
-import { Said, announce, useSaid } from "../../../components/inPlace.js";
+import { announce } from "../../../components/inPlace.js";
 
-const { div, img, span } = van.tags;
+const { div, img, p, span } = van.tags;
 
 const BUY_POLL_INTERVAL_MS = 1000;
 const BUY_POLL_ATTEMPTS = 10;
@@ -26,26 +36,22 @@ const BUY_ALL_WARNING = "Free up inventory space first, or items may be lost.";
 
 // The page's two parts (Lumi, 2026-12-01): the gem shop's packs, and the starter packs its offers menu sells. Each tab
 // keeps its own count. Only the gem shop's has Buy all: each starter pack puts its cape and outfit on, so they are
-// bought one card at a time, and that tab's tray says so where Buy all would be (Lumi).
+// bought one at a time, and that tab says so where Buy all would be (Lumi).
 const TABS = [
-    { id: "gem-shop", label: "Gem shop packs", word: "gem shop pack" },
+    { id: "gem-shop", label: "Gem shop packs", about: BUY_ALL_WARNING },
     {
         id: "starter",
         label: "Starter packs",
-        word: "starter pack",
+        about: "Bought one at a time: each puts its cape and outfit on.",
         keywords: ["Offers", "Baby Troll", "Balloonfish", "Bubba the Seal"],
     },
 ];
 const tabOf = (bundle) => (bundle.starter ? "starter" : "gem-shop");
-const packWord = (tabId, n) => `${TABS.find((tab) => tab.id === tabId).word}${n === 1 ? "" : "s"}`;
+const packWord = (n) => `pack${n === 1 ? "" : "s"}`;
 
 // A pack without the free inventory slots it needs is dropped by the game (`slots`, from the catalog).
-const notReceived = (bundle) =>
-    new Error(
-        bundle.slots
-            ? `Needs ${bundle.slots} free inventory slot${bundle.slots === 1 ? "" : "s"}.`
-            : "Didn't arrive. Try again."
-    );
+const slotsWords = ({ slots }) => `Needs ${slots} free inventory slot${slots === 1 ? "" : "s"}.`;
+const notReceived = (bundle) => new Error(bundle.slots ? slotsWords(bundle) : "Didn't arrive. Try again.");
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const isOwned = (owned) => Number(owned) === 1;
 const createDeferred = () => {
@@ -58,72 +64,17 @@ const createDeferred = () => {
     return { promise, resolve, reject };
 };
 
-// A bundle: its picture and name, and a switch like every has-or-hasn't list (Lumi, 2026-11-27). On buys it (the game's
-// cheat, then a few seconds until the game shows it received), off un-buys it (the game's unbuy): its items stay, and
-// the slots it gave go as if never bought. The switch's word says "Buying" while a buy waits on the game; "Owned" is for
-// a screen reader, as the switch shows it. A single flip's failure is said on the switch; a Buy all's on the row's line under the name, which
-// the tray's line points to.
-// A pack the game lists but doesn't sell yet (the catalog's `notOutYet`: no picture in its files) can't be bought.
-const notOutYet = (bundle, state) => bundle.notOutYet && !isOwned(state.owned.val);
 const waitingWords = (n) => (n === 1 ? "1 item waits in its slots." : `${n} items wait in its slots.`);
 
-// The pack's picture from the running game, the gem shop's banner, with its name small underneath (Lumi, 2026-11-27).
-// One that doesn't load goes away and leaves the name as it was. The name stays for search and screen readers.
-// A starter pack's is its whole card from the game's offers menu (268x446), which bundles.css sizes.
-const BundlePicture = (bundle) => {
-    // Most banners are 711x130: the size holds the row's room until the picture comes.
-    const picture = img({
-        class: "bundle-picture",
-        src: bundlePictureUrl(bundle.code),
-        alt: "",
-        loading: "lazy",
-        width: bundle.starter ? 268 : 711,
-        height: bundle.starter ? 446 : 130,
-    });
-    // A banner shows at half the game's size, so a narrower banner stays narrower (bundles.css).
-    if (!bundle.starter)
-        picture.onload = () => picture.style.setProperty("--bundle-picture-w", `${picture.naturalWidth / 2}px`);
-    picture.onerror = () => (picture.hidden = true);
-    return picture;
+// The pack's picture from the running game: the gem shop's banner, or a starter pack's whole card from the offers menu.
+// One that doesn't load goes away and leaves the name (`onGone`: the right side stands differently then).
+const goneWithout = (art, onGone = () => {}) => {
+    const [picture] = art.childNodes;
+    picture.onerror = () => {
+        art.hidden = true;
+        onGone();
+    };
 };
-
-const BundleRow = ({ bundle, state, buyAllStatus, onBuy, onUnbuy }) =>
-    AccountRow({
-        // Each pack is a card: its picture as the game shows it, its name and switch right under it (bundles.css).
-        rowClass: "bundle-row bundle-card",
-        // The game's code stays off the page; the row keeps it for the page search ("bun_a") and its own tests.
-        rowProps: { "data-change-label": bundle.name, "data-code": bundle.code, "data-search": bundle.code },
-        info: div(
-            { class: "account-row__name-group" },
-            bundle.picture ? BundlePicture(bundle) : null,
-            span({ class: "account-row__name" }, bundle.name),
-            // Items an Unbuy couldn't move wait in the chest slots the pack gives (the catalog's `waiting`).
-            span(
-                {
-                    class: "bundle-row__waiting",
-                    hidden: () => isOwned(state.owned.val) || !state.waiting.val,
-                },
-                () => `${waitingWords(state.waiting.val)} Buy it again to get them.`
-            ),
-            Said({ said: state.said.said, className: "said--line bundle-row__said", kinds: ["failed"] })
-        ),
-        controls: StateSwitch({
-            checked: () => isOwned(state.owned.val),
-            words: () =>
-                state.pending.val
-                    ? "Buying"
-                    : isOwned(state.owned.val)
-                      ? "Owned"
-                      : notOutYet(bundle, state)
-                        ? "Not out yet"
-                        : "",
-            name: bundle.name,
-            // Buy all buys the bundles it asked about; a flip meanwhile would race it.
-            disabled: () => buyAllStatus.val === "loading" || notOutYet(bundle, state),
-            ownStatus: true,
-            onFlip: (on) => (on ? onBuy(bundle, state) : onUnbuy(bundle, state)),
-        }),
-    });
 
 const BundlesTab = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Bundles" });
@@ -131,24 +82,23 @@ const BundlesTab = () => {
     const bundleStates = new Map();
     const purchaseBlockMessage = van.state(null);
     const { status: buyAllStatus, run: runBuyAll } = useWriteStatus();
-    const lists = new Map(
-        TABS.map((tab) => {
-            const node = div({ class: tab.id === "starter" ? "bundle-cards" : "bundle-cards bundle-cards--banners" });
-            return [tab.id, { node, reconcile: createStaticRowReconciler(node) }];
-        })
+    const press = usePress();
+    const grids = new Map(
+        TABS.map(({ id }) => [id, PressGrid({ className: id === "starter" ? "bundle-grid is-cards" : "bundle-grid" })])
     );
     let catalogCache = [];
+    let listed = "";
 
     const getBundleState = (code, owned = 0) => {
         if (!bundleStates.has(code)) {
             const { status, run } = useWriteStatus();
             bundleStates.set(code, {
+                bundle: van.state(null), // as last read
                 owned: van.state(isOwned(owned) ? 1 : 0),
                 pending: van.state(false),
-                waiting: van.state(0),
                 status,
                 run,
-                said: useSaid(),
+                failed: van.state(null), // its switch's last failed save, a Buy all's too
             });
         }
         return bundleStates.get(code);
@@ -156,7 +106,108 @@ const BundlesTab = () => {
 
     const isBuyable = (bundle) => {
         const state = getBundleState(bundle.code, bundle.owned);
-        return !isOwned(state.owned.val) && !state.pending.val && !notOutYet(bundle, state);
+        return !isOwned(state.owned.val) && !state.pending.val && !bundle.notOutYet;
+    };
+
+    // Not owned stands back dim, which only a screen reader needs in words, or a page without the pack's picture.
+    const packTile = (bundle) => {
+        const state = getBundleState(bundle.code);
+        const owned = () => isOwned(state.owned.val);
+        const node = PressTile({
+            press,
+            id: bundle.code,
+            name: bundle.name,
+            note: () => {
+                if (state.pending.val) return "Buying";
+                if (bundle.notOutYet && !owned()) return "Not out yet";
+                return span({ class: bundle.picture ? "sr-only" : "" }, owned() ? "Owned" : "Not owned");
+            },
+            art: () => bundlePictureUrl(bundle.code),
+            search: [bundle.code, ...bundle.items.map(({ name }) => name)].join(" "),
+            failed: () => (failedFlip(state.failed, owned()) ? (owned() ? "Not saved" : "Not bought") : ""),
+            bare: () => !owned(),
+        });
+        const [art] = node.childNodes;
+        if (bundle.picture) goneWithout(art);
+        else art.remove();
+        return node;
+    };
+
+    // What its switch means now, or why it can't be used.
+    const switchNote = (state) => {
+        const bundle = state.bundle.val;
+        if (state.pending.val) return "Buying. This takes a few seconds.";
+        if (isOwned(state.owned.val))
+            return bundle.paid
+                ? "Paid for, so it stays: the game would hand its items out again."
+                : "Off marks it as not received. Its items stay.";
+        if (bundle.notOutYet) return "Not out yet.";
+        // Items an un-buy couldn't move wait in the chest slots the pack gives.
+        if (bundle.waiting) return `${waitingWords(bundle.waiting)} Buy it again to get them.`;
+        if (bundle.returns) return "Its items were given before, so it comes without them.";
+        return bundle.slots ? slotsWords(bundle) : "";
+    };
+
+    // A pressed pack: its picture, a switch like every has-or-hasn't thing (Lumi, 2026-11-27), and what it gives. On buys
+    // it (the game's cheat, then a few seconds until the game shows it received), off un-buys it (the game's unbuy): its
+    // items stay, and the slots it gave go as if never bought.
+    const packDetail = (code) => {
+        const state = getBundleState(code);
+        const { name, picture, starter, notOutYet, items } = state.bundle.rawVal;
+        void loadArt(
+            "item",
+            items.map(({ item }) => item)
+        );
+        const image = picture && img({ alt: "", src: bundlePictureUrl(code) });
+        const head = PressHead({ art: image || null, name });
+        const [art] = head.childNodes;
+        const drawn = van.state(Boolean(image));
+        art.hidden = !image;
+        if (image) goneWithout(art, () => (drawn.val = false));
+        const where = starter ? "card" : "banner";
+        return div(
+            {
+                class: () => joinClasses("press-lines bundle-pack", starter && drawn.val && "is-card"),
+                "data-code": code,
+            },
+            head,
+            div(
+                { class: "bundle-pack__body" },
+                PressSwitch({
+                    label: "Owned",
+                    thing: name,
+                    note: () => switchNote(state),
+                    checked: () => isOwned(state.owned.val),
+                    // Buy all buys the packs it asked about; a flip meanwhile would race it.
+                    disabled: () =>
+                        buyAllStatus.val === "loading" ||
+                        (isOwned(state.owned.val) ? state.bundle.val.paid : state.bundle.val.notOutYet),
+                    failed: state.failed,
+                    onFlip: (on) => (on ? buyBundle(state) : unbuyBundle(state)),
+                }),
+                items.length
+                    ? div(
+                          { class: joinClasses("bundle-items", items.length > 3 && "is-many") },
+                          ...items.map(({ item, name: called, amount }) =>
+                              div(
+                                  { class: "bundle-item" },
+                                  span(ItemPicture(item, { box: 48, size: 44, most: 48 })),
+                                  div(
+                                      div({ class: "bundle-item__name" }, called),
+                                      div({ class: "bundle-item__amount" }, amount.toLocaleString("en-US"))
+                                  )
+                              )
+                          )
+                      )
+                    : null,
+                notOutYet
+                    ? null
+                    : p(
+                          { class: "bundle-about" },
+                          `${items.length ? "And the" : "Gives the"} bonuses on the ${where}. No gems or pets.`
+                      )
+            )
+        );
     };
     // Buy all and the counts cover the open tab's bundles the top bar's search shows (#28).
     const shownBundles = (tabId) =>
@@ -197,8 +248,7 @@ const BundlesTab = () => {
         const askBuy = () => {
             const n = asked().length;
             return ask({
-                // Names the open tab's packs: Buy all buys only those.
-                question: `Buy ${n} ${packWord(tabId, n)}? ${BUY_ALL_WARNING}`,
+                question: `Buy ${n} ${packWord(n)}? ${BUY_ALL_WARNING}`,
                 confirmLabel: n === 1 ? "Buy it" : "Buy them",
                 from,
                 quiet: true,
@@ -226,25 +276,29 @@ const BundlesTab = () => {
 
     const applyCatalog = (catalog) => {
         catalogCache = catalog; // the game's order: release order (getAllBundles)
-        catalogState.val = catalogCache;
 
-        for (const bundle of catalogCache) {
+        for (const bundle of catalog) {
             const state = getBundleState(bundle.code, bundle.owned);
+            state.bundle.val = bundle;
             state.owned.val = bundle.owned;
-            state.waiting.val = bundle.waiting ?? 0;
             if (bundle.owned === 1) state.pending.val = false;
         }
 
-        for (const [tabId, list] of lists) {
-            const bundles = catalogCache.filter((bundle) => tabOf(bundle) === tabId);
-            list.reconcile(bundles.map((bundle) => `${bundle.code}:${bundle.name}:${bundle.picture}`).join("|"), () =>
-                bundles.map((bundle) => {
-                    const state = getBundleState(bundle.code, bundle.owned);
-                    state.row = BundleRow({ bundle, state, buyAllStatus, onBuy: buyBundle, onUnbuy: unbuyBundle });
-                    return state.row;
-                })
-            );
+        const now = JSON.stringify(
+            catalog.map(({ code, name, picture, notOutYet, items }) => [code, name, picture, notOutYet, items])
+        );
+        if (now !== listed) {
+            listed = now;
+            side.forget();
+            if (!catalog.some(({ code }) => code === press.open.rawVal)) press.close();
+            for (const [tabId, grid] of grids)
+                grid.replaceChildren(
+                    ...catalog
+                        .filter((bundle) => tabOf(bundle) === tabId)
+                        .map((bundle) => (getBundleState(bundle.code).row = packTile(bundle)))
+                );
         }
+        catalogState.val = catalog; // once the tiles are made: the counts read them
     };
 
     // An older read answering after a newer one would put back what the game held before it, and so would a read
@@ -309,30 +363,28 @@ const BundlesTab = () => {
                 }
             });
     };
-    // `onLine`: Buy all's failures are said on each row's line (the tray points there); a single flip's on its switch.
-    const failed = (state, what, caughtError, { onLine = false } = {}) => {
+    const failed = (what, caughtError) => {
         console.error(`[bundles] ${what}:`, caughtError);
-        if (onLine) state.said.say("failed", saveFailureReason(caughtError));
         readAfterFailure();
     };
 
-    async function buyBundle(bundle, state) {
+    async function buyBundle(state) {
+        const { code } = state.bundle.val;
         if (buyAllStatus.val === "loading" || isOwned(state.owned.val) || state.pending.val) return { cancelled: true };
-        state.said.clear();
         return state.run(
             async () => {
                 if (!(await ensurePlayerSelected())) throw new Error(purchaseBlockMessage.val ?? NO_CHARACTER);
 
                 state.pending.val = true;
                 try {
-                    await executeCheatAction(`buy ${bundle.code}`);
-                    const confirmed = await pollForOwnership(bundle.code, state);
-                    if (!confirmed) throw notReceived(bundle);
+                    await executeCheatAction(`buy ${code}`);
+                    const confirmed = await pollForOwnership(code, state);
+                    if (!confirmed) throw notReceived(state.bundle.val);
                 } finally {
                     state.pending.val = false;
                 }
             },
-            { onError: (caughtError) => failed(state, `Buy failed for ${bundle.code}`, caughtError) }
+            { onError: (caughtError) => failed(`Buy failed for ${code}`, caughtError) }
         );
     }
 
@@ -364,7 +416,7 @@ const BundlesTab = () => {
                     result: null,
                 };
 
-                state.said.clear();
+                state.failed.val = null;
                 entry.result = state.run(
                     async () => {
                         try {
@@ -380,8 +432,11 @@ const BundlesTab = () => {
                         }
                     },
                     {
-                        onError: (caughtError) =>
-                            failed(state, `Buy failed for ${bundle.code}`, caughtError, { onLine: true }),
+                        // Said where a flip's failure is: on its switch, and under its picture.
+                        onError: (caughtError) => {
+                            state.failed.val = { reason: saveFailureReason(caughtError), on: false };
+                            failed(`Buy failed for ${bundle.code}`, caughtError);
+                        },
                     }
                 );
                 return entry;
@@ -407,87 +462,122 @@ const BundlesTab = () => {
             }
 
             const results = await Promise.all(entries.map((entry) => entry.result));
-            if (results.some(({ ok }) => !ok)) throw new Error("Some bundles didn't arrive. Their lines say why.");
+            if (results.some(({ ok }) => !ok)) throw new Error("Some packs didn't arrive. Each says why.");
         });
     }
 
-    async function unbuyBundle(bundle, state) {
+    async function unbuyBundle(state) {
+        const { code } = state.bundle.val;
         if (buyAllStatus.val === "loading" || !isOwned(state.owned.val) || state.pending.val)
             return { cancelled: true };
-        state.said.clear();
         return state.run(
             async () => {
                 // The game's unbuy: the received mark goes, and the chest and inventory slots the pack gave go back
                 // as if never bought, their items moved in. It refuses (thrown) when it changed nothing.
-                await executeCheatAction(`unbuy ${bundle.code}`);
+                await executeCheatAction(`unbuy ${code}`);
                 unbuysLanded++;
                 state.owned.val = 0;
                 state.pending.val = false;
                 // Read the game again: items that couldn't move wait in the pack's slots (`waiting`).
-                await refreshCatalog().catch(() => {}); // ponytail: the row shows it un-bought; Refresh reads the rest
+                await refreshCatalog().catch(() => {}); // ponytail: it shows un-bought; Refresh reads the rest
             },
-            { onError: (caughtError) => failed(state, `Unbuy failed for ${bundle.code}`, caughtError) }
+            { onError: (caughtError) => failed(`Unbuy failed for ${code}`, caughtError) }
         );
     }
 
+    // ---- Nothing pressed: how many packs there are and are owned, and Buy all on the gem shop's tab. ----
+    const restOf = (tab) => {
+        const tray = ToolsTray({
+            activeId: van.state(tab.id),
+            busy: () => buyAllStatus.val === "loading",
+            toolsLabel: () => {
+                const { total } = totals(tab.id);
+                return isSearching() ? `${total} matching ${packWord(total)}` : `All ${total} ${packWord(total)}`;
+            },
+            tools: (_, ask) =>
+                tab.id === "starter"
+                    ? []
+                    : [
+                          ActionButton({
+                              label: "Buy all",
+                              status: buyAllStatus,
+                              disabled: () => loading.val || getBuyableBundles(tab.id).length === 0,
+                              onClick: (e) => {
+                                  e.preventDefault();
+                                  return askThenBuyAll(e, ask, tab.id);
+                              },
+                          }),
+                      ],
+        });
+        return div(
+            {
+                class: "press-values press-values--all bundle-all",
+                "data-tab": tab.id,
+                hidden: () => activeTab.val !== tab.id,
+            },
+            div({ class: "press-values__where", hidden: () => Boolean(tray.asking.val) }, () => {
+                const { owned, queued } = totals(tab.id);
+                return `${owned} owned${queued ? ` · ${queued} buying` : ""}`;
+            }),
+            tray.node,
+            p({ class: "bundle-about", hidden: () => Boolean(tray.asking.val) }, tab.about)
+        );
+    };
+
+    const list = TabbedList({
+        name: "Bundles",
+        activeId: activeTab,
+        page: "account.bundles",
+        busy: () => buyAllStatus.val === "loading",
+        onTab: press.close,
+        tabs: TABS.map(({ id, label }) => ({
+            id,
+            label,
+            content:
+                id === "starter"
+                    ? grids.get(id)
+                    : [
+                          div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press, "Buy all")),
+                          grids.get(id),
+                      ],
+        })),
+    });
+    const side = PressSide({
+        press,
+        list,
+        name: "Pack",
+        rest: div(...TABS.map(restOf)),
+        detail: packDetail,
+        on: () => catalogState.val.length > 0,
+    });
+
     const load = () => runLoad(refreshCatalog);
     load();
+    // Only the player's own Refresh takes back what failed.
+    const refresh = () => {
+        for (const state of bundleStates.values()) state.failed.val = null;
+        return load();
+    };
 
     return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+        rootClass: "tab-container scroll-container press-page",
         title: "Bundles",
-        description:
-            "Bundles the account has received. Off marks one as not received; its items stay. No gems or pets.",
+        description: "Packs the account has received. No gems or pets.",
         actions: RefreshButton({
-            onRefresh: load,
+            onRefresh: refresh,
             disabled: () => loading.val || buyAllStatus.val === "loading",
         }),
         state: { loading, error },
         loadingText: "Reading bundles",
         errorTitle: "Couldn't read bundles",
         initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Bundles",
-                activeId: activeTab,
-                page: "account.bundles",
-                busy: () => buyAllStatus.val === "loading",
-                tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: lists.get(tab.id).node })),
-                tools: toolsPerTab({
-                    "gem-shop": (ask) =>
-                        div(
-                            { class: "tabbed-list__tool-group" },
-                            ActionButton({
-                                label: "Buy all",
-                                status: buyAllStatus,
-                                disabled: () => loading.val || getBuyableBundles("gem-shop").length === 0,
-                                onClick: (e) => {
-                                    e.preventDefault();
-                                    return askThenBuyAll(e, ask, "gem-shop");
-                                },
-                            })
-                        ),
-                    // As seen in game: the cape goes on when the cape slot is free, else into the inventory.
-                    starter: () =>
-                        span(
-                            { class: "tabbed-list__tools-note" },
-                            "Buying one puts its cape and any outfit on the character in play, or the cape in the inventory if one is worn."
-                        ),
-                }),
-                toolsLabel: (activeId) => {
-                    const { total, owned, queued } = totals(activeId.val);
-                    const words = packWord(activeId.val, total);
-                    const all = isSearching() ? `${total} matching ${words}` : `All ${total} ${words}`;
-                    return `${all} · ${owned} owned${queued ? ` · ${queued} buying` : ""}`;
-                },
-            })
-        ),
+        body: div({ class: "account-list account-list--tabbed bundles-page" }, list, side),
     });
 };
 
 // Its lines, for the menu's search.
-const lines = async () => (await fetchBundleCatalog()).map(({ name }) => [name]);
+const lines = async () =>
+    (await fetchBundleCatalog()).map(({ name, items }) => [name, items.map((item) => item.name).join(", ")]);
 
 export default definePage({
     id: "account.bundles",

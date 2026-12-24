@@ -850,12 +850,13 @@ and Wardrobe and the three Clickers stay sidebar entries.
   levels, its name first and what it gives under it, and Set all has the pick of the two. That setting a level
   resets nothing is said once, under the title. A table line without the picked column (an
   upgrade that gets no free levels) isn't one of its lines.
-- **A bundle is a switch** (Lumi, 2026-11-27: "bundles is weird, it should be a switch like the rest"): on buys it, off
-  marks it not received (its items stay). Its word is "Buying" while the game confirms a buy and "Owned" once it has it.
-  A flip's failure is said on its switch; a Buy all's on each row's line, which the tray points to. Buy all asks in the
-  tray, since a full inventory loses what a bundle gives. A pack shows its gem shop banner from the running game first,
-  at half the game's size, and its name small and muted under it (Lumi, 2026-11-27); without a picture, the name alone
-  as before. A pack the game has no picture for isn't sold yet: "Not out yet", its switch locked.
+- **Packs are the game's own banners and cards** (What you press shows on the right), dim while not owned; what is with
+  one ("Buying", "Not bought", "Not out yet") stands at the end of its name's line, so nothing moves. A pressed one has
+  its switch (Lumi, 2026-11-27: "it should be a switch like the rest"): on buys it, off marks it not received. The line
+  under it says what that means now, before the flip: the free slots it needs, that its items were given before, or why
+  it can't be switched (paid for, not out yet). Under it the items it gives, only those the game's code hands over; the
+  rest is "the bonuses on the banner". Buy all asks first, since a full inventory loses what a pack gives. A pack without
+  a picture is its name alone.
 - **Storage's bags and chests are switches** with their slots under the name, and a note after them where a bag is every
   character's or can't be switched off ("+4 slots · Bought in the gem shop. The game adds it back."). Use all reaches
   past the rows (every bag on every character), so the quiet words beside it say so; it waits while the search hides rows.
