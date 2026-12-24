@@ -6,7 +6,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga, readCList } from "../../../services/api.js";
+import { gga, readCList, readComputedMany } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ClampedLevelRow } from "./ClampedLevelRow.js";
 import { useAccountLoad } from "./accountLoadPolicy.js";
@@ -16,6 +16,7 @@ import { ActionButton } from "./components/ActionButton.js";
 import { tabPictures } from "./components/GamePicture.js";
 import { PersistentAccountListPage } from "./components/PersistentAccountListPage.js";
 import { rowsInSlices } from "./rowSlices.js";
+import { upgradeWords } from "./components/UpgradesPage.js";
 import { TabbedList, loadParts, toolsPerTab } from "./tabShared.js";
 import {
     bonusText,
@@ -25,6 +26,7 @@ import {
     oneAtATime,
     runBulkSet,
     toInt,
+    toNum,
     useWriteStatus,
     writeVerified,
 } from "./accountShared.js";
@@ -79,9 +81,64 @@ export const readUpgrades = async ({
                 raw: String(def[0]),
                 name: upgradeName(def[0]),
                 bonus: upgradeBonus(def[def.length - 1]),
+                line: String(def[def.length - 1] ?? ""),
                 max: max > 0 && max < NO_MAX ? max : null,
             };
         });
+};
+
+/**
+ * The upgrades as an UpgradesPage's things: `levels` as the game holds them at `levelsPath`, `pictureOf(n)` the picture's
+ * name. `line` is the game's own sentence; its number is asked of the game (`givesNow`).
+ */
+export const upgradeThings = ({ upgrades, levels, levelsPath, pictureOf }) => {
+    const held = toIndexedArray(levels ?? []);
+    return upgrades.map((upgrade) => ({
+        id: `${levelsPath}[${upgrade.n}]`,
+        name: upgrade.name,
+        picture: pictureOf(upgrade.n),
+        words: upgradeWords(upgrade.line),
+        fields: [
+            {
+                path: `${levelsPath}[${upgrade.n}]`,
+                // The level the game holds, above the max too (the game counts it all): Max all lowers it.
+                value: toInt(held[upgrade.n], { min: 0 }),
+                max: upgrade.max,
+                limit: NO_MAX,
+            },
+        ],
+    }));
+};
+
+/** What each upgrade gives at its level now, as UpgradesPage's `gives` takes it: the game works the numbers out. */
+export const givesNow = async ({ upgrades, levelsPath, namespace, name }) => {
+    const given = await readComputedMany(
+        namespace,
+        name,
+        upgrades.map(({ n }) => [n, 0])
+    );
+    return upgrades.flatMap(({ n, line }, i) =>
+        given[i]?.ok && Number.isFinite(given[i].value)
+            ? [[`${levelsPath}[${n}]`, upgradeWords(line, () => given[i].value).now(0)]]
+            : []
+    );
+};
+
+/** What the class spends, as small tiles over its upgrades: { name, picture, option, full? }, by their account options. */
+export const spentThings = async (spent) => {
+    const values = await Promise.all(spent.map(({ option }) => gga(`OptionsListAccount[${option}]`)));
+    return spent.map(({ option, ...thing }, i) => ({
+        id: `option-${option}`,
+        ...thing,
+        fields: [
+            {
+                path: `OptionsListAccount[${option}]`,
+                label: "Amount",
+                value: Math.max(0, toNum(values[i], 0)),
+                running: true,
+            },
+        ],
+    }));
 };
 
 // The Compass's own pictures; the ones after them are shared by upgrades of a kind.

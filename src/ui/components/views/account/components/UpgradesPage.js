@@ -32,7 +32,6 @@ import {
     resolveNumberInput,
     runBulkSet,
     sentencesOf,
-    toNodes,
     useWriteStatus,
     writeVerified,
 } from "../accountShared.js";
@@ -142,17 +141,24 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  * @param {() => Promise<Array<[string, string]>>} [opts.gives] what things give now where only the game can work it out:
  *   [thing id, text]; asked again after every save, and it stands in place of `words`
  * @param {string} [opts.empty] what the page says when the game has none
+ * @param {{ page: string, tab?: string }} [opts.automation] the page's automation, linked beside the title
  *
- * A Group is { id, tab?, label?, note?(): string, word?(n), small?, large?, board?, columns?, things, sets?, flip? }:
- *   `small`: what the page has besides, over the groups (no tool for all touches it);
+ * A Group is { id, tab?, label?, note?(): string, word?(n), small?, large?, board?, columns?, things, sets?, flip?, after? }:
+ *   `tab`: the tab it stands on, or a list of them for what several share (the Compass's dust, over each path);
+ *   `small`: what the page has besides, over the groups (no tool for all touches it, unless it says so itself in `sets`:
+ *     it is then the last pick, called `pick`);
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
- *   `job`: groups with the same { id, label } are changed together (what each cave holds);
- *   `sets`: which fields a tool for all changes, [{ field: key, label, word? }]; the first field when not given, [] for
- *     none, "*" for every field of a thing (`word` says what those are);
- *   `flip`: { on: "Unlock all", did: "unlocked", label?, disabled?(), write?(things) } for things with `on`: turns all of
- *     them on. `write` resolves to the ones that took.
+ *   `job`: groups with the same { id, label } are changed together (what each cave holds); with `each` every one of them
+ *     can also be changed by itself (all medallions, or a world's);
+ *   `sets`: which fields a tool for all changes, [{ field: key, label, word?, typed? }]; the first field when not given,
+ *     [] for none, "*" for every field of a thing (`word` says what those are); `typed`: a number for all of them also
+ *     where each has its own max;
+ *   `flip`: { on: "Unlock all", off?: "Lock all", did: "unlocked", label?, disabled?(), write?(things, on) } for things
+ *     with `on`: turns all of them on, or off after a question. `write` resolves to the ones that took;
+ *   `after`: once a save changed one of its levels, worked or not (a sum the game works out again from them). One that
+ *     failed runs again with the next save. Its fields save to their paths, without a `write` of their own.
  * The page keeps its tiles while a read brings the same things (`key` in `load`), and what a thing works out by itself
  * (`note`, `mark`, `lines` that are functions, `write`, `disabled`) stays the first read's: it asks a state for what can
  * change, never what `read` had in hand.
@@ -178,6 +184,7 @@ export const UpgradesPage = ({
     total = null,
     opens = null,
     empty = "Nothing found",
+    automation = null,
 }) => {
     const inTurn = oneAtATime();
     const { loading, error, run } = useAccountLoad({ label: title, busy: inTurn.busy });
@@ -313,25 +320,29 @@ export const UpgradesPage = ({
     };
     const tileNode = (thing) => press.tiles.get(thing.id)?.node;
     const setsOf = (group) => {
-        if (group.small) return [];
         if (group.sets) return group.sets;
+        if (group.small) return [];
         const first = group.things.find(has)?.fields[0];
         return first ? [{ field: first.key ?? null, label: first.label ?? "Level" }] : [];
     };
 
     // ---- What is changed at once: a group's numbers or its switches, one pick each. ----
     const jobsOf = (group) => {
-        if (group.job) {
-            const all = groups.val.filter((other) => other.job?.id === group.job.id);
-            return all[0] === group
-                ? [{ id: group.job.id, group, things: all.flatMap((each) => each.things), label: group.job.label }]
-                : [];
-        }
-        const label = group.label ?? "";
+        const label = group.pick ?? group.label ?? "";
         const sets = setsOf(group);
         const several = sets.length + (group.flip ? 1 : 0) > 1;
         const of = { group, things: group.things };
+        const together = [];
+        if (group.job) {
+            const all = groups.val.filter((other) => other.job?.id === group.job.id);
+            const { id, label } = group.job;
+            const set = group.flip ? undefined : sets[0];
+            if (all[0] === group)
+                together.push({ id, group, things: all.flatMap((each) => each.things), label, ...(set && { set }) });
+            if (!group.job.each) return together;
+        }
         return [
+            ...together,
             ...sets.map((set) => ({
                 ...of,
                 id: `${group.id}|${set.field ?? ""}`,
@@ -343,10 +354,17 @@ export const UpgradesPage = ({
                 : []),
         ];
     };
-    const jobIdOf = (group) => group.job?.id ?? jobsOf(group)[0]?.id;
+    const jobIdOf = (group) =>
+        group.job && !group.job.each ? group.job.id : jobsOf(group).find(({ id }) => id !== group.job?.id)?.id;
     const activeTab = van.state(tabs?.[0].id ?? "");
-    const inTab = (group) => !tabs || (group.tab ?? tabs[0].id) === activeTab.val;
-    const jobs = () => groups.val.filter(inTab).flatMap(jobsOf);
+    const tabsOf = (group) => (tabs ? [group.tab ?? tabs[0].id].flat() : [""]);
+    const inTab = (group) => tabsOf(group).includes(activeTab.val);
+    // What the page has besides comes last: the picked one from the start is the page's own.
+    const jobs = () =>
+        groups.val
+            .filter(inTab)
+            .sort((a, b) => Boolean(a.small) - Boolean(b.small))
+            .flatMap(jobsOf);
     const picked = new Map(); // tab -> the picked job's id
     const pickedNow = () => getOrCreateState(picked, activeTab.val, null);
     // The things a job is for: with the top bar's search, only what it shows.
@@ -394,7 +412,7 @@ export const UpgradesPage = ({
     };
 
     const partOf = (group) => {
-        const jobHere = jobIdOf(group);
+        const jobHere = group.small ? null : jobIdOf(group);
         const all = jobHere ? PressAll(press, "Change all") : null;
         all?.addEventListener("click", () => (pickedNow().val = jobHere));
         const grid = PressGrid(
@@ -428,6 +446,12 @@ export const UpgradesPage = ({
     };
 
     const bodies = new Map((tabs ?? [{ id: "" }]).map((tab) => [tab.id, div()]));
+    // What several tabs share stands on the open one.
+    let shared = [];
+    onOther(
+        () => activeTab.val,
+        () => shared.forEach(({ on, node }) => on.includes(activeTab.val) && bodies.get(activeTab.val).prepend(node))
+    );
     const isEmpty = () => !loading.val && !error.val && !things().length;
     const list = tabs
         ? TabbedList({
@@ -441,9 +465,43 @@ export const UpgradesPage = ({
               body: div(bodies.get(""), () => (isEmpty() ? EmptyState({ title: empty }) : span({ hidden: true }))),
           });
 
+    // ---- What the game works out from a group's levels goes with them (`after`). ----
+    const owed = new Set(); // an `after` that failed: the next save, or Max all, runs it though no level changes
+    const owing = van.state(0);
+    const readLevels = (lines) =>
+        readGgaMany(lines.map(({ field }) => field.path)).then(
+            (all) => all.map((one) => (one?.ok ? Number(one.value ?? 0) : null)),
+            () => lines.map(() => null)
+        );
+    const settled = (after, lines, task) =>
+        inTurn(async () => {
+            const before = await readLevels(lines);
+            let refused = null;
+            await task(before).catch((error) => (refused = error));
+            // A refused save may still have landed; one that didn't leaves what the game worked out as it is.
+            const held = await readLevels(lines);
+            if (owed.has(after) || held.some((level, i) => level === null || level !== before[i]))
+                try {
+                    await after();
+                    owed.delete(after);
+                } catch (error) {
+                    owed.add(after);
+                    // The save's own failure is the one said.
+                    refused ??= error;
+                }
+            owing.val = owed.size;
+            if (refused) throw refused;
+        });
+
     // ---- A pressed one ----
-    const save = async (field, next) => {
-        const saved = field.write ? await inTurn(() => field.write(next)) : await writeVerified(field.path, next);
+    const save = async (thing, field, next) => {
+        const { after } = byId.get(thing.id).group;
+        if (after) await settled(after, [{ thing, field }], () => writeVerified(field.path, next));
+        const saved = after
+            ? next
+            : field.write
+              ? await inTurn(() => field.write(next))
+              : await writeVerified(field.path, next);
         void readGives();
         return saved;
     };
@@ -462,7 +520,7 @@ export const UpgradesPage = ({
         const label = field.label ?? "Level";
         const own = {
             valueState: valueOf(thing, field),
-            write: (next) => save(field, next),
+            write: (next) => save(thing, field, next),
             failure: failureOf(thing, field),
         };
         const named = thing.full ?? thing.name;
@@ -563,12 +621,23 @@ export const UpgradesPage = ({
     };
     // Lines that take more than their path save one after another; the others in one write.
     const writeLines = async (plan) => {
-        await runBulkSet({
-            entries: plan.filter(({ line }) => line.path),
-            getTargetValue: ({ value }) => value,
-            getValueState: ({ line }) => line.valueState,
-            getPath: ({ line }) => line.path,
-        });
+        const after = plan.length ? byId.get(plan[0].line.thing.id).group.after : null;
+        const writePaths = () =>
+            runBulkSet({
+                entries: plan.filter(({ line }) => line.path),
+                getTargetValue: ({ value }) => value,
+                getValueState: ({ line }) => line.valueState,
+                getPath: ({ line }) => line.path,
+            });
+        if (after) {
+            const lines = plan.map(({ line }) => line);
+            return settled(after, lines, (before) => {
+                // The levels it replaces are the game's own now, not the page's last read.
+                before.forEach((level, i) => level !== null && (lines[i].valueState.val = level));
+                return writePaths();
+            });
+        }
+        await writePaths();
         let failed = null;
         for (const { line, value } of plan.filter(({ line }) => !line.path)) {
             const before = line.valueState.val;
@@ -597,13 +666,14 @@ export const UpgradesPage = ({
         return bulk.run(task).then((result) => saidAll(result, lines));
     };
 
-    const isOff = (thing) => thing.on && !onOf(thing).val;
-    const flipping = () => (job()?.set ? [] : now().filter(isOff));
-    const flipAll = () => {
+    // The ones a flip to `on` changes.
+    const toFlip = (on, all) => all.filter((thing) => thing.on && onOf(thing).val !== on && !thing.on.disabled?.(!on));
+    const flipping = (on) => (job()?.set ? [] : now().filter((thing) => thing.on && onOf(thing).val !== on));
+    const flipAll = (on) => {
         // The group of this press, also when another one is picked while it waits for its turn.
         const { group } = job();
         const mine = now();
-        const which = () => mine.filter((thing) => isOff(thing) && !thing.on.disabled?.(false));
+        const which = () => toFlip(on, mine);
         const task = async () => {
             let all = which();
             if (unread() || !all.length) return { cancelled: true };
@@ -611,15 +681,15 @@ export const UpgradesPage = ({
                 await inTurn(async () => {
                     // A switch flipped just before has landed by now, and counts too.
                     all = which();
-                    const took = (await group.flip.write(all)) ?? all;
-                    for (const thing of took) onOf(thing).val = true;
+                    const took = (await group.flip.write(all, on)) ?? all;
+                    for (const thing of took) onOf(thing).val = on;
                 });
             } else {
                 await runBulkSet({
                     entries: all,
-                    getTargetValue: () => true,
+                    getTargetValue: () => on,
                     getValueState: onOf,
-                    getWrites: ({ entry }) => ({ path: entry.on.path, value: (entry.on.held ?? [0, 1])[1] }),
+                    getWrites: ({ entry }) => ({ path: entry.on.path, value: (entry.on.held ?? [0, 1])[Number(on)] }),
                     shouldWrite: () => true,
                 }).catch(async (caught) => {
                     // runBulkSet shows what the game holds as it holds it; a switch shows on or off.
@@ -687,7 +757,30 @@ export const UpgradesPage = ({
                 onDone: saidAll,
             });
             // Typing one number for all is for things without a max; the others have Max all.
-            const typed = () => linesNow().some(({ max }) => max === null);
+            const typed = () => {
+                const lines = linesNow();
+                return lines.length > 0 && (Boolean(job()?.set?.typed) || lines.some(({ max }) => max === null));
+            };
+            // Turning all of them off takes something away, so it asks.
+            const allOff = ActionButton({
+                label: () => job()?.group.flip?.off ?? "",
+                status: bulk.status,
+                variant: "danger",
+                className: "is-beside",
+                disabled: () => unread() || !flipping(false).length,
+                buttonProps: { hidden: () => Boolean(job()?.set) || !job()?.group.flip?.off },
+                onClick: (e) => {
+                    e.preventDefault();
+                    const n = flipping(false).length;
+                    const does = job().group.flip.off.split(" ")[0];
+                    ask({
+                        question: `${does} ${n} ${word(n)}?`,
+                        confirmLabel: `${does} ${n === 1 ? "it" : "them"}`,
+                        from: allOff,
+                        onConfirm: () => flipAll(false),
+                    });
+                },
+            });
             van.derive(() => (amount.hidden = !typed()));
             return [
                 div({ class: "press-jobs__row" }, jobPicker),
@@ -700,7 +793,7 @@ export const UpgradesPage = ({
                     label: "Max all",
                     status: bulk.status,
                     className: () => (typed() ? "is-beside" : ""),
-                    disabled: () => unread() || !short().length,
+                    disabled: () => unread() || (!short().length && !owing.val),
                     buttonProps: { hidden: () => !capped().length },
                     onClick: (e) => {
                         e.preventDefault();
@@ -710,13 +803,14 @@ export const UpgradesPage = ({
                 ActionButton({
                     label: () => job()?.group.flip?.on ?? "",
                     status: bulk.status,
-                    disabled: () => unread() || !flipping().length || Boolean(job()?.group.flip?.disabled?.()),
+                    disabled: () => unread() || !flipping(true).length || Boolean(job()?.group.flip?.disabled?.()),
                     buttonProps: { hidden: () => Boolean(job()?.set) || !job()?.group.flip },
                     onClick: (e) => {
                         e.preventDefault();
-                        return flipAll();
+                        return flipAll(true);
                     },
                 }),
+                allOff,
             ];
         },
     });
@@ -779,12 +873,14 @@ export const UpgradesPage = ({
                 byId.clear();
                 for (const group of found) for (const thing of group.things) byId.set(thing.id, { thing, group });
                 groups.val = found;
-                for (const [tab, body] of bodies)
-                    body.replaceChildren(
-                        ...found
-                            .filter((group) => !tabs || (group.tab ?? tabs[0].id) === tab)
-                            .flatMap((group) => toNodes(partOf(group)))
-                    );
+                for (const body of bodies.values()) body.replaceChildren();
+                shared = [];
+                for (const group of found) {
+                    const on = tabsOf(group);
+                    const node = partOf(group);
+                    if (on.length > 1) shared.push({ on, node });
+                    bodies.get(on.includes(activeTab.rawVal) ? activeTab.rawVal : on[0]).append(node);
+                }
                 if (isFirst) openOwn();
                 isFirst = false;
             };
@@ -805,6 +901,7 @@ export const UpgradesPage = ({
         title,
         description,
         total,
+        automation,
         reads: title,
         load: refresh,
         busy: () => bulk.status.val === "loading" || inTurn.busy(),
