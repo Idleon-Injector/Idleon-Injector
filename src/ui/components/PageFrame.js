@@ -131,11 +131,18 @@ export const PageBar = ({ bar, panel }, close) => {
         marks = found;
     };
 
-    // Each page's own width in rem, as its styles say it, read before the frame sets another.
+    // Each page's own width in rem, as its styles say it at this width of the window, without the one the frame has set.
     const widths = new WeakMap();
     const ownWidth = (page) => {
-        if (!widths.has(page)) widths.set(page, parseFloat(getComputedStyle(page).getPropertyValue("--page-measure")));
-        return widths.get(page);
+        const inner = window.innerWidth;
+        if (widths.get(page)?.inner !== inner) {
+            const set = page.style.getPropertyValue("--page-measure");
+            page.style.removeProperty("--page-measure");
+            const own = parseFloat(getComputedStyle(page).getPropertyValue("--page-measure"));
+            if (set) page.style.setProperty("--page-measure", set);
+            widths.set(page, { inner, own });
+        }
+        return widths.get(page).own;
     };
 
     /**

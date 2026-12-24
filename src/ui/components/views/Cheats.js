@@ -119,7 +119,7 @@ export const Cheats = () => {
         const found = cheatOf(cheats, value) ?? entriesOf(cheats, value)[0];
         activeId.val = found?.category || "general";
         // A setting is in its cheat's strength, which opens at the row.
-        if (setting) openId.val = value;
+        if (setting) openId.open(value);
         revealFound(() => {
             const row = rowOf(value);
             if (setting) return row?.querySelector(`[data-setting="${CSS.escape(setting)}"]`);
