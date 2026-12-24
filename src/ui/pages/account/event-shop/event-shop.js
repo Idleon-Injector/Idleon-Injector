@@ -38,6 +38,7 @@ import {
     oneAtATime,
     unwrapH,
     useWriteStatus,
+    mayHaveSaved,
     writeManyVerified,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
@@ -254,7 +255,7 @@ const EventShopTab = () => {
                     const now = await readSnapshot().catch(() => null);
                     if (!now) {
                         ready.val = false;
-                        throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
+                        throw mayHaveSaved(caught);
                     }
                     applySnapshot(now);
                     throw caught;

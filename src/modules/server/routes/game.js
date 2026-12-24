@@ -1,5 +1,5 @@
 const { createLogger } = require("../../utils/logger");
-const { createChangeLog, NO_ANSWER } = require("./changes");
+const { createChangeLog, runCommand, updateAfterUndo, NO_ANSWER } = require("./changes");
 const { valuesMatch } = require("../valuesMatch");
 
 const log = createLogger("API");
@@ -47,6 +47,80 @@ const failedWrite = (error) =>
     error.written === false
         ? { status: error.refused ? 409 : 500, body: { error: error.message }, landed: [] }
         : { status: 500, body: { error: error.reason ?? NO_ANSWER, unsure: true }, landed: null };
+
+const isText = (value) => typeof value === "string" && value !== "";
+/** `clear`: the game's cached totals built from the values written, which it counts again once they are gone. */
+const isClear = (clear) => Array.isArray(clear) && clear.every(isText);
+/** `after`: a change's stat update (`cheat`), and the read that works out its further writes from it (`then`). */
+const isAfter = (after) =>
+    isText(after?.cheat) &&
+    (after.then === undefined ||
+        (isText(after.then?.namespace) && isText(after.then.name) && Array.isArray(after.then.args ?? [])));
+
+/** Here, not on the page: a page that never gets a write's answer can't clear them. False when one wasn't cleared. */
+async function clearTotals(gameBridge, clear) {
+    const cleared = clear.map((path) =>
+        gameBridge.callHelper("deleteGamePath", [path]).then((result) => !result.error && !result.value?.error)
+    );
+    return (await Promise.all(cleared.map((one) => one.catch(() => false)))).every(Boolean);
+}
+
+/**
+ * The steps that belong to a change whose values landed: the stat update, then the writes `then` works out from it (the
+ * food stacks a set of gear can carry; logged with the change through `add`), then the stat update again. Those writes
+ * wait for the whole change: one that landed in part gets its stats only.
+ * @returns {Promise<{ ok: boolean, step?: "cheat"|"then", error?: string, value?: any, saved?: number }>} `step`: the one
+ *   that failed; `value`: what `then` read; `saved`: how many more values were saved
+ */
+async function runAfter(gameBridge, { cheat, then }, { whole, character, add }) {
+    let step = "cheat";
+    try {
+        await runCommand(gameBridge, cheat);
+        if (!then || !whole) return { ok: true };
+        step = "then";
+        const read = await gameBridge.callHelper("readComputedValue", [then.namespace, then.name, then.args ?? []]);
+        const failed = read.error?.text ?? read.value?.error;
+        if (failed) throw new Error(failed);
+        const value = read.value?.value;
+        const more = (Array.isArray(value) ? value : (value?.writes ?? [])).map((entry) => ({
+            path: `gga.${entry.path.replace(/^gga\./, "")}`,
+            value: entry.value,
+        }));
+        if (more.length) {
+            const { value: olds } = await gameBridge.callHelper("readGamePaths", [more.map(({ path }) => path)]);
+            const landed = add(
+                more,
+                // ponytail: values the character has live under the same name as saved (EquipmentQuantity). One kept
+                // elsewhere (Cards[2]) needs its slot named here first.
+                more.map(({ path }, i) => ({
+                    path: path.slice("gga.".length),
+                    before: olds?.results?.[i]?.value,
+                    hasBefore: Boolean(olds?.results?.[i]?.ok) && olds.results[i].value !== undefined,
+                    character: character ?? null,
+                    live: character !== undefined,
+                }))
+            );
+            let results;
+            try {
+                ({ results } = await writeGamePaths(gameBridge, more, character));
+            } catch (error) {
+                landed(failedWrite(error).landed);
+                throw error;
+            }
+            const kept = results.map((entry, i) => entry.ok && valuesMatch(more[i].value, entry.value));
+            landed(kept);
+            const missed = kept.indexOf(false);
+            if (missed >= 0)
+                throw new Error(results[missed].error ?? `Write mismatch at ${more[missed].path.slice(4)}`);
+            step = "cheat";
+            await runCommand(gameBridge, cheat);
+        }
+        return { ok: true, value, saved: more.length };
+    } catch (error) {
+        log.warn(`A change's ${step === "cheat" ? "stat update" : "further values"} failed: ${error.message}`);
+        return { ok: false, step, error: error.message };
+    }
+}
 
 // The game makes one picture at a time, a frame apart: a page asking for many at once (all 177 at once stalls the
 // game for about 0.2 s) costs it a millisecond or two a frame instead.
@@ -403,7 +477,7 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
     });
 
     app.post("/api/game/gga/write", async (req, res) => {
-        const { path, value, write, change } = await req.json();
+        const { path, value, write, change, clear = [] } = await req.json();
         if (!path || typeof path !== "string") {
             return res.status(400).json({ error: "Missing or invalid path (must be a non-empty string)" });
         }
@@ -421,7 +495,9 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
             return res.status(400).json({ error: "Invalid change" });
         }
 
-        const { status, body } = await changes.run({ write, change }, writes, async () => {
+        if (!isClear(clear)) return res.status(400).json({ error: "Invalid clear" });
+
+        const send = async () => {
             try {
                 const result = await gameBridge.callHelper("writeGamePath", [path, value]);
                 if (result.error) {
@@ -439,12 +515,20 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
                 log.debug(`Write path: ${path} = ${serialized}`);
                 // `value` is read back in the game's same call, before any game tick (writePath).
                 const kept = normalizeReadValue(data.value);
-                return { status: 200, body: { ok: true, value: kept }, landed: [valuesMatch(value, kept)] };
+                return {
+                    status: 200,
+                    body: { ok: true, value: kept },
+                    landed: [valuesMatch(value, kept)],
+                    wrote: true,
+                };
             } catch (err) {
                 log.error("Error in /api/game/gga/write:", err);
                 return failedWrite(err);
             }
-        });
+        };
+        const { status, body } = await changes.run({ write, change }, writes, send, async () =>
+            clear.length ? { cleared: await clearTotals(gameBridge, clear) } : {}
+        );
         res.status(status).json(body);
     });
 
@@ -476,7 +560,7 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
     });
 
     app.post("/api/game/gga/write-many", async (req, res) => {
-        const { writes, character, write, change, undo } = await req.json();
+        const { writes, character, write, change, undo, after, clear = [] } = await req.json();
         if (!Array.isArray(writes) || writes.length === 0) {
             return res.status(400).json({ error: "Missing or invalid writes (must be a non-empty array)" });
         }
@@ -512,16 +596,10 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
             return res.status(400).json({ error: "Invalid undo" });
         }
 
-        // The game's cached totals of what an Undo puts back (a delete makes the game count them again). Here, not on
-        // the page: a page that never gets the answer can't clear them.
-        const clearTotals = async () => {
-            const cleared = (undo?.clear ?? []).map((path) =>
-                gameBridge.callHelper("deleteGamePath", [path]).then((result) => !result.error && !result.value?.error)
-            );
-            return (await Promise.all(cleared.map((one) => one.catch(() => false)))).every(Boolean);
-        };
+        if (!isClear(clear)) return res.status(400).json({ error: "Invalid clear" });
+        if (after !== undefined && !isAfter(after)) return res.status(400).json({ error: "Invalid after" });
 
-        const { status, body } = await changes.run({ write, change, undo }, writes, async () => {
+        const send = async () => {
             try {
                 const data = await writeGamePaths(gameBridge, writes, character);
                 log.debug(`Batch write: ${writes.length} paths`);
@@ -529,17 +607,26 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
                     entry.ok ? { ...entry, value: normalizeReadValue(entry.value) } : entry
                 );
                 const landed = results.map((entry, i) => entry.ok && valuesMatch(writes[i].value, entry.value));
-                // A value the game kept differently was still written, so the totals built from it go too.
-                const cleared = !results.some((entry, i) => entry.ok && undo?.entries[i]) || (await clearTotals());
-                return { status: 200, body: { ...data, results, ...(undo && { cleared }) }, landed };
+                return { status: 200, body: { ...data, results }, landed, wrote: results.some((entry) => entry.ok) };
             } catch (err) {
                 // A refusal (another character in play) is an answer, not a fault: 409, and the reason for the page.
                 if (err.refused) log.warn(`Batch write refused: ${err.message}`);
                 else log.error("Error in /api/game/gga/write-many:", err);
-                if (err.written !== false) void clearTotals();
                 return failedWrite(err);
             }
-        });
+        };
+        // Once a value was written, or nobody knows (then it does no harm): the totals built from it, and the stats. An Undo
+        // runs the stat update its action was saved with.
+        const finish = async (landed, action, add) => {
+            const done = {};
+            // An Undo is told either way: it says so when a total may be off.
+            if (undo || clear.length) done.cleared = await clearTotals(gameBridge, clear);
+            const whole = Boolean(landed?.every(Boolean));
+            if (undo) done.after = await updateAfterUndo(gameBridge, action);
+            else if (after) done.after = await runAfter(gameBridge, after, { whole, character, add });
+            return done;
+        };
+        const { status, body } = await changes.run({ write, change, undo, after }, writes, send, finish);
         res.status(status).json(body);
     });
 }

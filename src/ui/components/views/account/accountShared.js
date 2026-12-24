@@ -453,20 +453,25 @@ export const readCharacterInPlay = (expected) =>
  * The values that land go in the change log as one action, unless `log` is false; an Undo's own writes (`undo`, see ggaMany) take theirs back.
  * `character`, the one the writes were planned for: when another one is in play by the time the game writes, nothing
  * is written and it rejects saying who is in play.
+ * `after`: the steps that belong to this change, which the injector does once the values landed, so they are done also
+ * when the page's connection goes: `cheat`, its stat update, and `then`, a computed read ({ namespace, name, args }) that
+ * works out further writes from the new stats (an array, or `{ writes }`); those join the action, and the stat update runs
+ * again. The result's `after`, or that of an error with `results`, says how it went (see ggaMany). An Undo of the action
+ * runs its stat update by itself.
  * A lost answer is asked for again (sendWrite). When nobody knows, the error is `unsure`: the values stay in the
  * change log, and the page reads the game again.
  *
  * @param {Array<{ path: string, value: any }>} writes
- * @param {{ log?: boolean, undo?: object, character?: string }} [options]
+ * @param {{ log?: boolean, undo?: object, clear?: string[], after?: object, character?: string }} [options]
  * @returns {Promise<any>}
  */
-export const writeManyVerified = (writes, { log = true, undo, character } = {}) => {
+export const writeManyVerified = (writes, { log = true, undo, clear, after, character } = {}) => {
     if (!writes.length) return Promise.resolve({ ok: true, results: [] });
     const change = undo || !log ? null : startChange(writes.map((entry) => entry.path));
-    return writeManyLogged(writes, change, { character, undo });
+    return writeManyLogged(writes, change, { character, undo, clear, after });
 };
 
-const writeManyLogged = async (writes, change, { character, undo }) => {
+const writeManyLogged = async (writes, change, options) => {
     const logged = change && (await change);
     logged?.entries.forEach((entry, i) => {
         // A `together` write is logged as one, so its Undo puts all of it back or none.
@@ -477,14 +482,14 @@ const writeManyLogged = async (writes, change, { character, undo }) => {
         if (entry.absent && writes[i].missing !== undefined)
             Object.assign(entry, { hasBefore: true, before: writes[i].missing });
     });
-    const result = await ggaMany(writes, { character, change: logged, undo }).catch((error) => {
+    const result = await ggaMany(writes, { ...options, change: logged }).catch((error) => {
         writes.forEach((entry) => countFail(entry.path));
         if (logged && error.unsure) keepUnsure(logged, error);
         else if (logged) finishChange(logged, 0);
         throw error;
     });
     result.results.forEach((entry, i) => (entry.ok ? countSave : countFail)(writes[i].path));
-    if (logged) finishChange(logged, result.results.filter((entry) => entry.ok).length);
+    if (logged) finishChange(logged, result.results.filter((entry) => entry.ok).length + (result.after?.saved ?? 0));
     const failed = result.results.find((entry) => !entry.ok);
     if (!failed) return result;
 
@@ -496,8 +501,19 @@ const writeManyLogged = async (writes, change, { character, undo }) => {
     const error = new Error(
         failed.error === "Write mismatch" ? `Write mismatch at ${failedPath}: expected ${expected}` : failed.error
     );
-    error.results = result.results;
-    throw error;
+    throw Object.assign(error, { results: result.results, after: result.after });
+};
+
+/**
+ * A failed save after which the page couldn't read the game either: why, and once that it may have saved, unless it
+ * surely never got there.
+ */
+export const mayHaveSaved = (error) => {
+    const why = error.noAnswer ? "Couldn't save." : error.message.replace(/\.?$/, ".");
+    return Object.assign(new Error(`${why}${error.unsure || error.noAnswer ? "" : " It may have saved."} Refresh.`), {
+        unsure: error.unsure,
+        action: error.action,
+    });
 };
 
 const toWriteEntries = (writeOrWrites) => {
@@ -640,8 +656,8 @@ export const oneAtATime = () => {
 };
 
 /**
- * The newest useWriteStatus run to start or fail: `{ run, anchor, reason }`, the run itself (an object of its own), the
- * control that ran it and, once it failed, why (null while it runs). A tray says its own tool's reason until that tool's
+ * The newest useWriteStatus run to start or fail: `{ run, anchor, action, reason }`, the run itself (an object of its
+ * own), the control that ran it, its action's id and, once it failed, why (null while it runs). A tray says its own tool's reason until that tool's
  * next try (ToolsTray).
  */
 export const lastRun = van.state(null);
@@ -678,7 +694,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
     };
 
     // Everything one run saves is one action (Undo all puts it back together).
-    const run = (task, options) => withAction({}, (action) => runTracked(task, options, action.anchor));
+    const run = (task, options) => withAction({}, (action) => runTracked(task, options, action));
 
     const runTracked = async (
         task,
@@ -689,7 +705,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
             onSuccess = null,
             onError = null,
         } = {},
-        anchor = null
+        { id: action, anchor = null }
     ) => {
         if (clearTimer) {
             clearTimeout(clearTimer);
@@ -698,7 +714,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
 
         status.val = loadingState;
         const thisRun = {};
-        lastRun.val = { run: thisRun, anchor, reason: null };
+        lastRun.val = { run: thisRun, anchor, action, reason: null };
         // A press's announcement (ActionButton) tells its own run from an earlier one's result by this count.
         const id = (status.runs = (status.runs ?? 0) + 1);
         const by = status.pressedBy;
@@ -724,7 +740,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
         } catch (error) {
             const reason = error?.message || "Couldn't save. Try again.";
             end("error", reason);
-            lastRun.val = { run: thisRun, anchor, reason };
+            lastRun.val = { run: thisRun, anchor, action, reason };
             if (id === status.runs) status.val = errorState;
             if (typeof onError === "function") onError(error);
             if (errorMs > 0 && id === status.runs) scheduleClear(errorMs);

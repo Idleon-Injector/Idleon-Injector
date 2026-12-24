@@ -127,10 +127,10 @@ const PlayerTab = () => {
             await inOwnAction(() => writeManyVerified(writes, { character: active }));
             return changes.length === 1 ? changes[0][1] : changes;
         } catch (caught) {
-            message.val =
-                caught.message === CHARACTER_CHANGED || caught.message === NO_CHARACTER
-                    ? caught.message
-                    : `${caught.message} Some values may have saved; Refresh shows them.`;
+            // Those three say it all: nothing was saved. One nobody knows the end of says itself that it may have been.
+            const isWhole = caught.noAnswer || [CHARACTER_CHANGED, NO_CHARACTER].includes(caught.message);
+            const rest = caught.unsure ? "Refresh." : "Some values may have saved; Refresh shows them.";
+            message.val = isWhole ? caught.message : `${caught.message} ${rest}`;
             throw caught;
         }
     };

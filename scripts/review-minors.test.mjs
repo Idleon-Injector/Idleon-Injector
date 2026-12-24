@@ -248,3 +248,31 @@ test("event shop: a write that can't be checked holds the switches until a Refre
     await until(() => !attrOf(box, "disabled"), "a Refresh to free them");
     assert.ok(isOn(box), "the Refresh shows the item the write owned");
 });
+
+// The menu's connection drops while a switch saves: the words come once, not "It may have saved. It may have saved."
+test("event shop: a dropped connection says once that it may have saved", async (t) => {
+    const realFetch = globalThis.fetch;
+    const kept = gga.OptionsListAccount[311];
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        gga.OptionsListAccount[311] = kept;
+    });
+    const root = await openPage("src/ui/pages/account/event-shop/event-shop.js", (r) =>
+        /^All \d+ items/.test(trayLine(r))
+    );
+    const isOn = (node) => Boolean(attrOf(node, "checked") ?? node.checked);
+    const box = elements(root).find((node) => node.attributes.role === "switch" && !isOn(node));
+    globalThis.fetch = async (url, options) => {
+        // The change arrives; from there on nothing does, the question what became of it included.
+        if (String(url).includes("/gga/write")) await realFetch(url, options);
+        if (/\/gga\/write|\/changes|\/gga\/read/.test(String(url)) && wroteOnce(url))
+            throw new TypeError("Failed to fetch");
+        return realFetch(url, options);
+    };
+    let gone = false;
+    const wroteOnce = (url) => (gone ||= String(url).includes("/gga/write"));
+    box.listeners.change({ target: { checked: true } });
+    await until(() => /It may have saved/.test(text(root)), "the switch to say it may have saved", 15000);
+    assert.match(text(root), /No answer from the game\. It may have saved\. Refresh\./);
+    assert.doesNotMatch(text(root), /may have saved\.[^.]*may have saved|Failed to fetch/);
+});

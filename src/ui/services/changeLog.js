@@ -392,8 +392,18 @@ export const finishChange = ({ action }, landed) => {
     else changesVersion.val++;
 };
 
+/** The newest save nobody knows the end of: the action a page's "It may have saved." is about. */
+export let lastUnsure = null;
+/**
+ * The action the newest Undo put back (`{ id, done: true }`), or may have (`done: false`): what a page still says about
+ * it ("It may have saved.") is over, and Undo says how that went.
+ */
+export const lastUndone = van.state(null);
+
 /** After a write nobody knows the end of (`error`): it stays in the log, and its page reads what the game holds now. */
 export const keepUnsure = ({ action, entries }, error) => {
+    lastUnsure = error.action = action.id;
+    action.unsure = true;
     countLogged(action, entries.length);
     // With no way to reach the injector there is nothing to read; the page keeps what it shows.
     if (!error.unreachable) reloadPlace.val = { ...action.place, unsure: true };
@@ -401,6 +411,7 @@ export const keepUnsure = ({ action, entries }, error) => {
 
 /**
  * Places whose shown values an undo changed: their page re-reads the game (Pages and the area views listen).
- * `unsure`: no undo, but a save nobody knows the end of; the page that made it says so itself.
+ * `unsure`: no undo, but a save nobody knows the end of; the page that made it says so itself. `after`: how the undone
+ * action's stat update went (as ggaMany's), when it has one.
  */
 export const reloadPlace = van.state(null);

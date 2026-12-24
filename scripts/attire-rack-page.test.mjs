@@ -26,27 +26,31 @@ let holdAttire = null;
 const toggle = router.routes.POST.get("/api/toggle");
 router.routes.POST.set("/api/toggle", async (req, res) => {
     const { action, on } = await req.json();
-    commands.push(action);
+    if (action !== "wide attirestats") commands.push(action);
     if (action === "wide attire" && holdAttire) {
         const held = holdAttire;
         holdAttire = null;
         await held;
-    }
-    if (action === "wide attirestats" && refuseStats > 0) {
-        refuseStats--;
-        return res.json({ ok: false, message: "The game is busy" });
     }
     if (action === "wide attire" && refuseAttire > 0) {
         refuseAttire--;
         return res.json({ ok: false, message: "The game is busy" });
     }
     if (action === "wide attire") fixture.cheatStates.wide.attire = on;
-    if (action === "wide attirestats" && holdStats) {
-        const answer = await new Promise((release) => holdStats(release));
-        if (answer) return res.json(answer);
-    }
     return toggle(req, res);
 });
+// The stat update reaches the game from the injector with a change or its undo, or from the page (Refresh).
+const cheat = game.page.cheat;
+game.page.cheat = async (action, ...rest) => {
+    if (action !== "wide attirestats") return cheat(action, ...rest);
+    commands.push(action);
+    if (refuseStats > 0) {
+        refuseStats--;
+        return { ok: false, message: "The game is busy" };
+    }
+    const answer = holdStats && (await new Promise((release) => holdStats(release)));
+    return answer || cheat(action, ...rest);
+};
 // The fake save writes no file, and takes what it's sent into the session, as the server's save does.
 router.routes.POST.set("/api/config/save", async (req, res) => {
     const body = await req.json();
@@ -356,14 +360,14 @@ test("a change of the character in play writes both its copies, logs one action,
     await until(() => shown(row(page, "Lumi_Main")) === names[2], "the row to show the old attire");
 });
 
-test("a saved character's change writes its saved copy only and leaves the stats alone", async () => {
+test("a saved character's change writes its saved copy only, and brings the stat update for its undo", async () => {
     const ran = commands.length;
     assert.equal(await pick("Lumi_Alt", "EquipmentGown2"), "success");
     const saved = gga.PlayerDATABASE.h.Lumi_Alt.h;
     assert.equal(saved.EquipmentOrder[0][15], "EquipmentGown2");
     assert.equal(saved.EquipmentQuantity[0][15], 1);
     assert.equal(gga.EquipmentOrder[0][15], "EquipmentGown3", "the character in play keeps its attire");
-    assert.deepEqual(commands.slice(ran), [], "the character in play's stats are left alone");
+    assert.deepEqual(commands.slice(ran), ["wide attirestats"]);
     const [action] = (await fetchChanges()).actions;
     assert.ok(action.entries.every(({ path }) => path.startsWith("PlayerDATABASE.h[Lumi_Alt]")));
 });
@@ -736,7 +740,7 @@ test("a change of the character in play that partly landed owes its stat update,
         field.listeners.change({ target: { value: next } });
         await until(() => /save-state--error/.test(saveState(node)), "the refusal in the row");
         assert.equal(gga.EquipmentOrder[0][15], next, "the live copy landed");
-        assert.deepEqual(commands.slice(ran), [], "no stat update yet");
+        assert.deepEqual(commands.slice(ran), ["wide attirestats"], "the stats of what landed");
     } finally {
         Object.defineProperty(slot, 15, { value: kept, writable: true, configurable: true });
     }
@@ -861,7 +865,7 @@ test("an older stat update that answers after a newer one failed leaves the newe
         // The pick of the character in play lands; its own stat update is refused.
         const node = row(root, "Lumi_Main");
         const [field] = pickerOf(node);
-        const next = item === "EquipmentGown5" ? "EquipmentGown6" : "EquipmentGown5";
+        const next = worn === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4";
         refuseStats = 1;
         field.listeners.change({ target: { value: next } });
         await until(() => /The game is busy/.test(text(node)), "the row's stat update to be refused");
@@ -883,7 +887,8 @@ test("an older stat update that answers after a newer one failed leaves the newe
 // CodeRabbit on #110: an older stat update the game refuses after a newer one worked says nothing over that success.
 test("an older stat update refused after a newer one worked says no failure", async () => {
     const root = await open();
-    const item = gga.EquipmentOrder[0][15] === "EquipmentGown5" ? "EquipmentGown6" : "EquipmentGown5";
+    const worn = gga.EquipmentOrder[0][15];
+    const item = worn === "EquipmentGown5" ? "EquipmentGown6" : "EquipmentGown5";
     const held = [];
     try {
         await giveEveryone(root, item);
@@ -895,7 +900,7 @@ test("an older stat update refused after a newer one worked says no failure", as
         // The pick of the character in play lands, and its own stat update works.
         const node = row(root, "Lumi_Main");
         const [field] = pickerOf(node);
-        field.listeners.change({ target: { value: item === "EquipmentGown5" ? "EquipmentGown6" : "EquipmentGown5" } });
+        field.listeners.change({ target: { value: worn === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4" } });
         await until(() => /save-state--success/.test(saveState(node)), "the row's pick to save");
         // The older update is refused now.
         held[0]({ ok: false, message: "The game is busy" });
@@ -1108,8 +1113,8 @@ test("the read after a failed card save doesn't overwrite a newer Refresh", asyn
     }
 });
 
-// #113 (CodeRabbit on #110): an undo's stat update failed after the player switched characters, and its failure line
-// was tagged to the character now in play, so the owing character's update didn't take it away.
+// #113 (CodeRabbit on #110): an undo's stat update failed, and the player switched characters. Alt's own update does
+// not settle what Main is owed: Refresh runs it once Main is back in play.
 test("an undo's stat failure belongs to the character it ran for, though another is in play when it fails", async () => {
     const root = await open();
     const node = row(root, "Lumi_Main");
@@ -1122,23 +1127,26 @@ test("an undo's stat failure belongs to the character it ran for, though another
     holdStats = (release) => held.push(release); // every stat update waits from here
     let mainLive;
     try {
-        await undoAction(action.id);
+        const undone = undoAction(action.id);
         await until(() => held.length > 0, "the undo's stat update to wait");
+        holdStats = null;
+        refuseStats = 100; // the page's own try right after it too
+        held.splice(0).forEach((release) => release({ ok: false, message: "The game is busy" }));
+        await undone;
+        showTab(root, "Appearance");
+        await until(() => /Undone, but the stats weren't worked out again/.test(trayLine(root)), "the undo's failure");
         await quiet();
         mainLive = gga.EquipmentOrder[0][15];
+        refuseStats = 0;
         gga.UserInfo[0] = "Lumi_Alt"; // she switches characters in the game, and picks attire for Alt
         const alt = row(root, "Lumi_Alt");
         const [altField] = pickerOf(alt);
-        const waiting = held.length;
         // One neither of them wears, so there is something to change.
         altField.listeners.change({ target: { value: "EquipmentGown2" } });
-        await until(() => held.length > waiting, "Alt's pick to read Alt in play and wait on its stat update");
-        holdStats = null;
-        held.splice(0).forEach((release) => release({ ok: false, message: "The game is busy" }));
-        showTab(root, "Appearance");
-        await until(() => /Undone, but the stats weren't worked out again/.test(trayLine(root)), "the undo's failure");
+        await until(() => /save-state--success/.test(saveState(alt)), "Alt's pick, with its own stat update");
     } finally {
         holdStats = null;
+        refuseStats = 0;
         held.splice(0).forEach((release) => release());
         gga.UserInfo[0] = "Lumi_Main";
         if (mainLive !== undefined) gga.EquipmentOrder[0][15] = mainLive; // one live copy in the fake game: Main's again
@@ -1376,4 +1384,41 @@ test("Give everyone, its answer lost: it worked, or the page says that nobody kn
     assert.match(trayLine(root), /No answer from the game\. It may have saved\./);
     await undoAction((await fetchChanges()).actions[0].id);
     assert.equal(attire(), before);
+});
+
+// The menu's connection drops as a change or its Undo arrives: the injector works the stats out all the same.
+test("a pick and an Undo the page never hears about still work the stats out, and the words go with the Undo", async (t) => {
+    const sent = globalThis.fetch;
+    const drop = () => {
+        let dead = false;
+        globalThis.fetch = async (url, options) => {
+            if (!dead && /\/gga\/write/.test(String(url))) {
+                dead = true;
+                await sent(url, options);
+            }
+            if (dead) throw new TypeError("Failed to fetch");
+            return sent(url, options);
+        };
+    };
+    const back = () => (globalThis.fetch = sent);
+    t.after(back);
+    const worn = gga.EquipmentOrder[0][15];
+    const next = worn === "EquipmentGown5" ? "EquipmentGown3" : "EquipmentGown5";
+    drop();
+    let ran = commands.length;
+    assert.equal(await pick("Lumi_Main", next), "error");
+    assert.equal(gga.EquipmentOrder[0][15], next);
+    assert.deepEqual(commands.slice(ran), ["wide attirestats"], "the stats after the pick");
+    assert.match(text(row(page, "Lumi_Main")), /It may have saved\./);
+    back();
+
+    const [action] = (await fetchChanges()).actions;
+    drop();
+    ran = commands.length;
+    await assert.rejects(undoAction(action.id), /may be undone/);
+    assert.equal(gga.EquipmentOrder[0][15], worn);
+    assert.deepEqual(commands.slice(ran), ["wide attirestats"], "the stats after the Undo");
+    back();
+    await undoAction(action.id); // the second press
+    await until(() => !/may have saved/.test(text(page)), "the words to go");
 });

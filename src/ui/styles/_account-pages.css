@@ -552,13 +552,14 @@
 }
 
 /*
- * A reason (or the warning of an undo that landed) runs to two short lines at most, inside the box it was given; the
- * title has it all.
+ * A reason (or the warning of an undo that landed) runs to two short lines at most, beside the button when that stays;
+ * the title has it all.
  */
 .undo-all--refused .undo-all__status,
 .undo-all--said .undo-all__status {
     display: -webkit-box;
-    width: auto;
+    width: max-content;
+    max-width: 152px;
     height: auto;
     overflow: hidden;
     clip-path: none;
