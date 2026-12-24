@@ -267,6 +267,7 @@ export const onOther = (what, then) => {
  * @param {boolean} [opts.small] a small one for a thing that is mostly a number (what a clicker has, a level): its picture
  *   with the name and the number beside it
  * @param {string} [opts.warning] what is risky about changing it: a small mark at rest, the words once it is pressed
+ * @param {() => boolean} [opts.hidden] while the game doesn't show it either (a dream cloud not reached yet)
  */
 export const PressTile = ({
     press,
@@ -281,6 +282,7 @@ export const PressTile = ({
     bare = () => false,
     small = false,
     warning = "",
+    hidden = null,
 }) => {
     const near = van.state(false);
     // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
@@ -291,6 +293,7 @@ export const PressTile = ({
         button(
             {
                 type: "button",
+                ...(hidden && { hidden }),
                 class: () =>
                     joinClasses(
                         "press-tile",

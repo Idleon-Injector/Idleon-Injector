@@ -684,3 +684,35 @@ export const pressDim = async (root, count) => {
     }
     return rows;
 };
+
+/**
+ * The same for the thing with this name: what it shows on the right, there already or once it is pressed. `at` picks one
+ * of several with the same name.
+ */
+export const pressNamed = async (root, name, at = 0) => {
+    const all = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(all)] : []);
+    const byClass = (from, one) => all(from).filter((node) => String(node.attributes.class).split(" ").includes(one));
+    const text = (node) =>
+        typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
+    const named = () =>
+        byClass(root, "press-tile").filter((tile) => text(byClass(tile, "press-tile__name")[0]).trim() === name)[at];
+    await until(named, `${name} on the page`);
+    const shown = () => {
+        const one = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);
+        const says = one && byClass(one, "press-head__name")[0];
+        return says && text(says).trim() === name ? one : null;
+    };
+    const open = String(named().attributes.class).split(" ").includes("is-open");
+    if (!open) await named().listeners.click({ currentTarget: named(), preventDefault() {}, detail: 1 });
+    await until(shown, `${name} on the right`);
+    return shown();
+};
+
+/** The row of its number there (`word` for one of several, "Qty"): what holds the field and hears Enter. */
+export const pressField = async (root, name, word = "", at = 0) => {
+    const all = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(all)] : []);
+    const rows = all(await pressNamed(root, name, at)).filter((node) =>
+        String(node.attributes.class).split(" ").includes("press-values")
+    );
+    return rows.find((row) => !word || row.attributes["data-change-label"] === `${name} · ${word}`);
+};

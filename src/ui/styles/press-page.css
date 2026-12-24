@@ -205,6 +205,45 @@
         inset 0 0 0 5px var(--c-accent);
 }
 
+/* Few things (FewGrid, components/PressLevels.js): as many to a line as their names fit in, bigger where there is room. */
+.press-few.press-grid {
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 16px 4px;
+}
+.press-few .press-tile__name {
+    max-width: calc(100% - 8px);
+    margin-right: 0;
+    margin-left: 0;
+}
+.viewport .press-few[data-roomy="true"] .press-tile {
+    padding: 14px 6px 10px;
+}
+.press-few[data-roomy="true"] .press-tile__name {
+    -webkit-line-clamp: 2;
+    margin-top: 10px;
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    letter-spacing: -0.01em;
+}
+.press-few[data-roomy="true"] .press-tile__note {
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+}
+/* A level that can still go up reads first; at its max it steps back. */
+.press-level.is-short > span {
+    font-weight: 600;
+    color: var(--c-text-main);
+}
+
+/* What a picture says by being clear or dim, in words for a screen reader and for a page without pictures. */
+.press-boxed:not(.no-pictures) .press-said {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
 /* ---- The right side ---- */
 .viewport .press-side__close {
     position: absolute;
@@ -564,6 +603,24 @@
     grid-row: 2;
 }
 
+/* The room of the longest right side of the page's (things with two numbers, with three), so nothing under it moves. */
+.press-page:not([data-press-sheet]) .press-tall-2 .press-side__one {
+    min-height: calc(var(--art-h) * 1px + 156px);
+}
+.press-page:not([data-press-sheet]) .press-tall-3 .press-side__one {
+    min-height: calc(var(--art-h) * 1px + 224px);
+}
+.press-page:not([data-press-sheet]) .press-tall-4 .press-side__one {
+    min-height: calc(var(--art-h) * 1px + 292px);
+}
+/* A part with nothing in it (a character without traps) says so where its first tile would be. */
+.press-none {
+    margin: 0;
+    padding: 28px 16px;
+    font-size: 0.9375rem;
+    color: var(--c-text-muted);
+}
+
 /* ---- Everything at once: the same places. A question stands where the name was, its answers under it. ---- */
 .press-values--all {
     display: grid;
@@ -760,6 +817,16 @@
     height: 40px;
     padding: 0 18px;
     background: var(--c-btn);
+}
+/* With no field over them they stand where the number is. */
+.press-values--all .press-buttons.is-alone {
+    grid-row: 3;
+    margin-top: 22px;
+}
+@media (hover: hover) {
+    .viewport .press-values--all .press-buttons > .account-btn:hover {
+        background: var(--c-btn-hover);
+    }
 }
 /* Two of them (Own all, Remove all) stand beside each other, and the two answers of their question as well; where the
    place is too narrow, close under each other. */
