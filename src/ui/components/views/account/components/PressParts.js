@@ -99,9 +99,29 @@ export const useTiles = (press) => {
     };
 };
 
-/** A grid of tiles whose pictures stand in the middle of one box of `[width, height]` px each (the same as `pictureIn`'s). */
-export const BoxGrid = ({ box, className = "" }, ...tiles) =>
-    PressGrid({ className, style: () => `--art-w: ${boxOf(box)[0]}; --art-h: ${boxOf(box)[1]}` }, ...tiles);
+/**
+ * A grid of tiles whose pictures stand in the middle of one box of `[width, height]` px each (the same as `pictureIn`'s).
+ * Eight to a line, or `per`, and fewer where the boxes would touch; `small` keeps room beside each for its words
+ * (PressTile's `small`). In a narrow window `longWords` writes all its names a step smaller, so the longest word stays
+ * whole, and `wraps` gives every note two lines, for the ones that don't fit on one.
+ */
+export const BoxGrid = ({ box, per = 8, small = false, longWords = false, wraps = false, className = "" }, ...tiles) =>
+    PressGrid(
+        {
+            className: joinClasses(
+                "press-grid--box",
+                longWords && "press-grid--long",
+                wraps && "press-grid--wraps",
+                className
+            ),
+            style: () => {
+                const [width, height] = boxOf(box);
+                const cell = small ? width + 112 : Math.max(76, width + 4);
+                return `--art-w: ${width}; --art-h: ${height}; --press-per: ${per}; --press-cell: ${cell}px`;
+            },
+        },
+        ...tiles
+    );
 const boxOf = (box) => (typeof box === "function" ? box() : box);
 
 /** The pressed thing's picture, as big as its place allows; `scale` for one that looks better at its own step. */
@@ -269,6 +289,7 @@ export const SetAllLevels = ({ press, ask, ...opts }) => {
  * @param {() => Array} opts.things the ones it acts on now (the open tab's, or the ones the top bar's search shows)
  * @param {(n: number) => string} opts.word what they are ("combat stamps"), or `label`, what the name says instead
  * @param {(thing: *) => string} opts.picture a thing's picture ("item:StampA1"), or `artOf(thing, box)` its URL
+ * @param {Node[]} [opts.drawn] what stands there instead, where the pictures draw themselves (a sigil in its tier's colour)
  * @param {() => Array} [opts.stack] the ones whose pictures stand there, the first in front, when not the first three
  * @param {() => string} [opts.where] a quiet line over the name ("12 at max")
  * @param {(ask: Function) => Array} opts.tools
@@ -285,6 +306,7 @@ export const PressRest = ({
     picture = null,
     artOf = (thing, box) => pictureIn(picture(thing), box),
     stack = things,
+    drawn = null,
     label = () => trayLabel(things().length, word),
     where = () => "",
     tools,
@@ -309,13 +331,14 @@ export const PressRest = ({
         { class: joinClasses("press-values press-values--all", className), hidden },
         div(
             { class: "press-head__art press-stack", "aria-hidden": "true" },
-            ...[2, 1, 0].map((i) =>
-                img({
-                    alt: "",
-                    hidden: () => !stack()[i],
-                    src: () => (stack()[i] ? artOf(stack()[i], stackBox(press)) : NOTHING),
-                })
-            )
+            ...(drawn ??
+                [2, 1, 0].map((i) =>
+                    img({
+                        alt: "",
+                        hidden: () => !stack()[i],
+                        src: () => (stack()[i] ? artOf(stack()[i], stackBox(press)) : NOTHING),
+                    })
+                ))
         ),
         div({ class: "press-values__where", hidden: () => Boolean(tray.asking.val) || !where() }, where),
         tray.node
