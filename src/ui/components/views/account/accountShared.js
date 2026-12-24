@@ -195,15 +195,21 @@ export const cleanNameEffect = (raw, fallback = "") =>
     );
 
 /**
- * A name the game writes in capitals (ROID_RAGIN) in normal case ("Roid Ragin"), keeping EXP and a numbered tier's
+ * A name the game writes in capitals (ROID_RAGIN) in normal case ("Roid Ragin"), keeping EXP, XP, AFK and a numbered tier's
  * Roman numeral (SPROUTLUCK_III: "Sproutluck III") as the game writes them.
  */
 export const normalCase = (text) =>
     cleanName(text)
         .toLowerCase()
         .replace(/(^|\s)\S/g, (start) => start.toUpperCase())
-        .replace(/\bExp\b/g, "EXP")
+        .replace(/\b(Exp|Xp|Afk)\b/g, (short) => short.toUpperCase())
         .replace(/\s(Ii|Iii|Iv|Vi|Vii|Viii|Ix)$/, (numeral) => numeral.toUpperCase());
+
+/** What wearing an item gives, as the game names it: "%_DROP_RATE" and 2 is "+2% Drop Rate". */
+export const itemBonusText = ({ key, value }) => {
+    const name = String(key).replace(/^%_?/, "").replace("FISHIN_EFFICINCY", "FISHING_EFFICIENCY");
+    return `+${value}${String(key).startsWith("%") ? "%" : ""} ${normalCase(name)}`;
+};
 
 // The number's place in a game description: "+{", "{%", "+{%", "-{%", "}x".
 const BONUS_NUMBER = /[+-]?\{%?\}?%?/g;

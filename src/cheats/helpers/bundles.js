@@ -6,6 +6,7 @@
 
 import { firebase, gameContext, gga, itemDefs } from "../core/globals.js";
 import { knownBundles } from "../constants.js";
+import { itemBonuses } from "./attire/outfits.js";
 import { getPetSprite } from "./petPictures.js";
 import { chestSize, isItem, takeSlots } from "./storageSlots.js";
 
@@ -13,11 +14,13 @@ import { chestSize, isItem, takeSlots } from "./storageSlots.js";
  * The free inventory slots a pack needs. The game drops a pack without them: no items, and it isn't received
  * (N.js, game version 144, ban_p and ban_q from version 145, ban_r from 146, the SERVER_ITEM_BUNDLE message):
  *   "bun_b"==b[2]?1!=BundlesReceived.h.bun_b&&3<=OpenInvSpace()&&(GiveItem(...),BundlesReceived.h.bun_b=1)
- * bun_s is received without its slot too, but then its item is lost. The other packs (bun_a only needs a "Blank"
- * anywhere in InventoryOrder) don't ask.
+ * bun_s is received without its slot too, but then its item is lost. The others don't ask.
+ * bun_a asks for one ("Blank" in InventoryOrder) and gives two items, bun_n for two and gives four: GiveItem drops what
+ * has no slot, so those two need here what they give.
  * ponytail: copied from the game by hand; a game update that changes a pack's items can change its count.
  */
 export const bundleSlots = {
+    bun_a: 2,
     bun_b: 3,
     bun_c: 1,
     bun_d: 4,
@@ -29,7 +32,7 @@ export const bundleSlots = {
     bun_k: 3,
     bun_l: 4,
     bun_m: 1,
-    bun_n: 2,
+    bun_n: 4,
     bun_o: 1,
     bun_p: 1,
     bun_q: 1,
@@ -66,7 +69,8 @@ export const bundleSlots = {
 
 /**
  * The items each pack gives, as the game's message hands them over (GiveItem; a starter pack's go on the character in
- * play). The rest of a pack (bonuses, gems, pets, event plays) is only in its picture's words.
+ * play). The rest of a pack (account bonuses, gems, pets, event plays) isn't an item; the Bundles page says it in words
+ * (src/ui/components/views/account/packWords.js).
  * ponytail: copied from the game by hand, like bundleSlots; game-assumptions.mjs compares both with each game version.
  */
 const bundleItems = {
@@ -115,6 +119,7 @@ const bundleItems = {
     ban_o: { EquipmentCape23: 1 },
     ban_p: { EquipmentCape24: 1, EquipmentHats152: 1 },
     ban_q: { EquipmentNametag45: 1 },
+    ban_r: { EquipmentNametag46: 1, Quest113: 500 },
     bon_w: { EquipmentCape10: 1 },
     bon_x: { EquipmentCape14: 1, EquipmentGown5: 1 },
     bon_y: { EquipmentCape16: 1, EquipmentGown8: 1 },
@@ -302,7 +307,7 @@ export function getAllBundles() {
  * `locked`: why it can't be un-bought (see lockedBecause). `unknown`: a pack newer than this menu, so what it gives isn't
  * known. `outfit`: see outfitBundles. `returns`: it was received before, so it comes back without its items (see returnBundle).
  *
- * @returns {Array<{ code: string, name: string, owned: 0 | 1, locked: string, unknown: boolean, outfit: boolean, returns: boolean, slots: number, items: Array<{ item: string, name: string, amount: number }>, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
+ * @returns {Array<{ code: string, name: string, owned: 0 | 1, locked: string, unknown: boolean, outfit: boolean, returns: boolean, slots: number, items: Array<{ item: string, name: string, amount: number, bonuses: Array<{ key: string, value: number }> }>, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
  *   `slots`: see bundleSlots, none for one that returns; `items`: see bundleItems
  */
 export function getBundleCatalog() {
@@ -325,6 +330,7 @@ export function getBundleCatalog() {
             item,
             name: String(itemDefs[item]?.h.displayName ?? item).replace(/[_|]/g, " "),
             amount,
+            bonuses: itemBonuses(itemDefs[item]?.h ?? {}),
         })),
         picture: Boolean(loaded[picturePath(code)]),
         notOutYet: !assets.exists(picturePath(code)),

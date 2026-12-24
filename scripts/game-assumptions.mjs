@@ -37,6 +37,11 @@ const stringsOf = (text, name) => {
 };
 
 const sorted = (list) => [...list].sort();
+/** The Bundles page's words for each pack: [code, its entry's text]. */
+const packWordsOf = (src) => {
+    const text = src("src/ui/components/views/account/packWords.js").match(/packWords = \{([\s\S]*?)\n\};/)[1];
+    return [...text.matchAll(/^ {4}(b\w\w_\w): (\{[\s\S]*?\}),$/gm)].map((m) => [m[1], m[2]]);
+};
 // { CardPack1: 4 } as "4 CardPack1".
 const itemList = (items) =>
     Object.entries(items)
@@ -146,8 +151,67 @@ export const ASSUMPTIONS = [
             const text = src("src/cheats/helpers/bundles.js").match(/bundleSlots = \{([^}]*)\}/)[1];
             const slots = Object.fromEntries([...text.matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], Number(m[2])]));
             // The starter packs ask for none; the injector keeps one free so their cape doesn't replace an item.
-            for (const pack of ["bon_w", "bon_x", "bon_y"]) delete slots[pack];
+            // bun_a asks for one in its own way.
+            for (const pack of ["bon_w", "bon_x", "bon_y", "bun_a"]) delete slots[pack];
+            if (slots.bun_n) slots.bun_n = 2; // it gives four: the injector keeps a slot for each
             return slots;
+        },
+    },
+    {
+        where: "src/ui/components/views/account/packWords.js (always)",
+        what: "packs the game's own formulas give a bonus for",
+        actual: (game) =>
+            sorted(
+                new Set(
+                    [
+                        ...game
+                            .replace(/\n/g, "")
+                            .matchAll(
+                                /(?:1==\s*|asNumber\()[\w$]+\.engine\.getGameAttribute\("BundlesReceived"\)\.h\.(b\w\w_\w)\b/g
+                            ),
+                    ].map((m) => m[1])
+                )
+            ),
+        expected: (src) =>
+            sorted(
+                packWordsOf(src)
+                    .filter(([, words]) => /always:/.test(words))
+                    .map(([code]) => code)
+            ),
+    },
+    {
+        where: "src/ui/components/views/account/packWords.js (also)",
+        what: "event plays, balls, bubbles and gift boxes each gem pack adds",
+        actual: (game) => {
+            const flat = game.replace(/\n/g, "");
+            const counts = {};
+            for (const { 1: code, index } of flat.matchAll(/"(b\w\w_\w)"==[\w$]+\[2\]/g)) {
+                const next = flat.slice(index + 9, index + 5000).search(/"b\w\w_\w"==[\w$]+\[2\]/);
+                const part = flat.slice(index, index + 9 + (next < 0 ? 900 : next));
+                const adds = part.matchAll(
+                    /"OptionsListAccount"\)\[(325|383|324|625|74)\]=[^,;]*?\[\1\]\)\s*\+\s*(\d+)/g
+                );
+                for (const [, slot, amount] of adds) (counts[code] ??= {})[slot] = Number(amount);
+                const boxes = part.split('"GiveGiftbox"').length - 1;
+                if (boxes) (counts[code] ??= {}).boxes = boxes;
+            }
+            return counts;
+        },
+        expected: (src) => {
+            const slots = {
+                "event plays": 325,
+                "Prisma Bubbles": 383,
+                "Cosmic Balls": 324,
+                "Omega Balls": 625,
+                "gift boxes": "boxes",
+            };
+            const counts = {};
+            for (const [code, words] of packWordsOf(src))
+                for (const [, amount, what] of words.matchAll(/"(\d+) ([\w ]+)"/g)) {
+                    const slot = what === "arcade balls" ? 74 : slots[what];
+                    if (slot) (counts[code] ??= {})[slot] = Number(amount);
+                }
+            return counts;
         },
     },
     {

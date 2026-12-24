@@ -11,7 +11,7 @@ import { StepPicker } from "./components/StepPicker.js";
 import { PictureRow } from "./components/PictureRow.js";
 import { slidingRow } from "./components/slidingRow.js";
 import { EmptyState } from "../../EmptyState.js";
-import { saveFailureReason } from "./autoSave.js";
+import { ignoreHeldKey, isSecondPress, saveFailureReason } from "./autoSave.js";
 
 const { div, button, span } = van.tags;
 
@@ -346,14 +346,6 @@ const trayReason = (run) => {
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
 };
 
-// An answer can stand where the button that asked stood: a press made before the question stood there this long is the
-// second one of a double press, and no answer. It counts from when it was pressed, as a busy page hears of it late.
-export const ANSWER_AFTER = 400;
-// Nor is a key held down since it asked: only a new press answers.
-export const ignoreHeldKey = (e) => {
-    if (e.repeat && e.key === "Enter") e.preventDefault();
-};
-
 /**
  * The tray of tools under a list's head (TabbedList, ListPanel), and the question a tool can ask in it before a risky
  * change (lowering, taking away). The question takes the tray's place, in its words and shapes, and waits for an
@@ -368,7 +360,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     const answer = (pick, event) => {
         const question = asking.val;
         if (!question) return;
-        if (pick && event?.isTrusted && event.timeStamp - question.askedAt < ANSWER_AFTER) return;
+        if (pick && isSecondPress(event, question.askedAt)) return;
         asking.val = null;
         // A keyboard player goes back to the button that asked, once it shows again (the next frame).
         if (question.byKeyboard) requestAnimationFrame(() => question.from?.focus({ preventScroll: true }));

@@ -107,6 +107,9 @@ const FILES = {
     // The names are the game's files (game 146).
     cog: "Cog",
     "summon-unit": "SummMob",
+    // World 1's: a bribe letter by its kind ("Oafk", "Opigbank": BribeDescriptions[n][3]) and "W", the Bribes' own mark
+    // (game 146, checked 2026-12-24).
+    bribe: "Bribe",
 };
 // The kinds that are a square of a bigger file: the file and the square's place and size in it. The arcade's rarer balls
 // stand only beside their counts in its shop; a main bar's skin is a piece of the bar, right of its health and mana,
@@ -184,7 +187,7 @@ const PAGE_FILES = (
     "ClassIcons1 ClassIcons2 ClassIcons14 ClassIcons16 ClassIcons29 ClassIcons40 ClassIcons48 ClassIcons49 " +
     "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
-    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3"
+    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 Coins5 ForgeB ExaltFrag SignStar2a"
 ).split(" ");
 const TOWN = {
     Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",

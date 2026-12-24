@@ -374,6 +374,11 @@ switches, picking the first option each time.
   rises as it is levelled, so Stamps shows the level alone, with no note.
 - **A state is a plain word before the field:** Equipped, Locked, Complete, Owned, in normal case, muted, with no box
   and no colour of its own. It steps aside while the row is saving and while Undo shows there.
+- **Undo never ends in a dead button.** An amount that runs on by itself (Meat Slices, feathers: `RUNS_ON` in undo.js names each) has moved on by the time
+  Undo is pressed: the button then asks "Put 1.2M back?" where it stands, and the next press does it. In History the
+  line says what it is now and asks for a second press. Anything else that changed since is still refused, with why.
+- **A choice that waits while its cheat is off is not shown as on** (Ballot, Attire Rack): it says that none is given, with
+  "Turn on" on the same line, and an outfit switched on joins the ones chosen before.
 - **Sections** are a plain heading a step larger than the rows, with the rows straight under it. The heading's row can carry the section's own controls (Set all) on the right.
 - **On/off is one switch** (`StateSwitch`) with the game's own word for the state beside it: Owned / Not owned,
   Unlocked / Locked, On / Off. It saves on flip; the row shows saving and the ✓ like any save, with no Undo (flipping
@@ -563,6 +568,11 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 - **A list of sentences becomes pictures with short names** (Ballot & Meritocracy; Lumi, 2026-12-23): the game's picture,
   a name of one to three words and what it gives; the whole sentence shows once pressed. The names stand in one list in
   the page, each with words of its sentence: another sentence in its place shows in full, never under a wrong name.
+- **A picture with words in it stands big enough to read them** (Bundles; Lumi, 2026-12-24): pressed, a banner has its
+  name over it and takes the whole right side, up to the game's own size. The side gets that room from the grid
+  (`usePress({ sideWidth })`): two banners to a line where both fit, one where they don't.
+- **What is only in a picture is said in words too:** what a pack gives stands under it, a muted word on the left (Always
+  on, Also, Not given) with its lines beside it, and the search finds it by them. What isn't sure isn't said.
 - **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
   for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
   line's end (`PressSwitch`) with what it means under its word. Why a flip failed stands over that line, which keeps its

@@ -18,8 +18,7 @@ import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
-import { ANSWER_AFTER, ignoreHeldKey } from "../tabShared.js";
-import { isMaybeSaved } from "../autoSave.js";
+import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
 
@@ -139,9 +138,10 @@ export const moveByKeys = (e, items) => {
 /**
  * A page's pressed thing. `want(names)` asks the game for the pictures of the tiles that come near the screen
  * (PressTile's `picture`) and resolves once they are in or can't come, so a page of hundreds asks for and paints only
- * what is looked at.
+ * what is looked at. `sideWidth(width, gap)`: how wide the right side is beside the list, for a page whose pictures need
+ * more than the usual (Bundles' banners).
  */
-export const usePress = ({ want = () => {} } = {}) => {
+export const usePress = ({ want = () => {}, sideWidth = null } = {}) => {
     /** The pressed thing's id, null for none. */
     const open = van.state(null);
     /** The sheet for everything at once, opened by its own button (PressAll): beside the page it always shows. */
@@ -183,6 +183,7 @@ export const usePress = ({ want = () => {} } = {}) => {
         all,
         sheet,
         sizes,
+        sideWidth,
         room,
         narrow,
         tiles,
@@ -628,14 +629,16 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const width = box.clientWidth;
         const tall = window.innerHeight;
         const sheet = width < SIDE_FROM || !window.matchMedia("(min-width: 1024px)").matches;
-        const own = Math.round(sheet ? Math.min(width, 520) : Math.max(300, Math.min(418, width * 0.264)));
+        const gap = Math.round(Math.max(28, Math.min(50, width * 0.032)));
+        const wide = press.sideWidth?.(width, gap) ?? Math.max(300, Math.min(418, width * 0.264));
+        const own = Math.round(sheet ? Math.min(width, 520) : wide);
         const big = sheet ? 3 : own >= 400 && tall >= 880 ? 5 : tall >= 740 ? 4 : 3;
         const sizes = { tile: 2, big, choice: own >= 356 ? 2 : 1.5 };
         const at = JSON.stringify([sheet, own, sizes]);
         if (at !== measured) {
             measured = at;
             box.style.setProperty("--press-side", `${own}px`);
-            box.style.setProperty("--press-gap", `${Math.round(Math.max(28, Math.min(50, width * 0.032)))}px`);
+            box.style.setProperty("--press-gap", `${gap}px`);
             box.style.setProperty("--press-big", String(sizes.big));
             box.style.setProperty("--press-choice", String(sizes.choice));
             box.style.setProperty("--press-box-w", String(boxFor(big)[0]));
