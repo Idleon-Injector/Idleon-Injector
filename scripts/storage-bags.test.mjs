@@ -123,7 +123,7 @@ const root = await open();
 test("each bag and chest is a row with its slots and a switch; the tray counts them and the slots", async () => {
     const bag = await rowOf(root, "InvBag4");
     assert.equal(text(byClass(bag, "press-head__name")[0]), "Inventory Bag D");
-    assert.equal(noteOf(bag), `+2 slots · Only for ${ME} · Off moves its items to free slots.`);
+    assert.equal(noteOf(bag), `+2 slots · Only for ${ME} · Off moves its items to free slots or the chest.`);
     assert.equal(tileNote(root, "InvBag1"), "+1 slot");
     assert.deepEqual([isOn(bag), failOf(bag)], [true, ""]);
     const off = await rowOf(root, "InvBag8");
@@ -181,7 +181,7 @@ test("a used bag the game would give back is locked, its reason under its name",
     const free = await rowOf(root, "InvBag5");
     assert.deepEqual(
         [switchOf(free).attributes.disabled, noteOf(free)],
-        [false, `+2 slots · Only for ${ME} · Off moves its items to free slots.`]
+        [false, `+2 slots · Only for ${ME} · Off moves its items to free slots or the chest.`]
     );
     // The third gem shop bag: free to switch on, locked once it is.
     const third = await rowOf(root, "InvBag23");

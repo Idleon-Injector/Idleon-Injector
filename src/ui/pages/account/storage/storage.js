@@ -119,6 +119,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
     const info = van.state(null); // the last read (storageSlots, src/cheats/helpers/storageSlots.js)
     const tiles = []; // by slot; `made` keeps those past the end, so what shows one still follows it when it's back
     const made = [];
+    const shown = van.state(0); // how many of them the page has: a big chest's come a part at a time
     const items = new Map(); // id -> { name, type }
     const itemOf = (item) => items.get(item) ?? { name: item, type: "" };
     // The most one slot holds; null when the game's own number is broken or the item isn't in the game any more.
@@ -224,6 +225,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
             }
             grid.append(...added);
         }
+        shown.val = tiles.length;
         void loadArt("item", Object.keys(next.items));
         return next;
     };
@@ -652,7 +654,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
     new ResizeObserver(() => {
         picture.val = window.matchMedia("(max-width: 600px)").matches ? PHONE_PICTURE : PICTURE;
     }).observe(grid);
-    const mine = () => tiles.slice(0, info.val?.size ?? 0);
+    const mine = () => (shown.val, tiles.slice(0, info.val?.size ?? 0));
     return {
         grid,
         info,
@@ -662,7 +664,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
         forgetFailures: () => {
             for (const { said, failure } of tiles) [said.val, failure.val] = [null, ""];
         },
-        used: () => (info.val, mine().filter((tile) => tile.item.val).length),
+        used: () => mine().filter((tile) => tile.item.val).length,
         openFirstFree: () => {
             const slot = mine().findIndex((tile) => !tile.item.val && tile.state.val === "open");
             press.toggle(idOf(slot));
@@ -826,7 +828,11 @@ const StoragePage = () => {
                 thing: name,
                 note: () =>
                     entry.val.stays ??
-                    (entry.val.used ? "Off moves its items to free slots." : "On gives the slots, without the item."),
+                    (!entry.val.used
+                        ? "On gives the slots, without the item."
+                        : tabId === "bags"
+                          ? "Off moves its items to free slots or the chest."
+                          : "Off moves its items to free slots."),
                 checked: () => entry.val.used,
                 disabled: () => Boolean(entry.val.stays),
                 failed: piece.failed,
