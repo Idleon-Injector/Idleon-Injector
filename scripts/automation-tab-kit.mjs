@@ -40,8 +40,11 @@ export async function automationTabKit() {
         // update the game took adds its keys, a file save that works writes them all.
         fileLacks: [],
     };
-    const gameTook = (body) =>
-        (fake.fileLacks = [...new Set([...fake.fileLacks, ...Object.keys(body.cheatConfig?.automation ?? {})])]);
+    const gameTook = (body) => {
+        const took = Object.keys(body.cheatConfig?.automation ?? {});
+        if (body.cheatConfig?.wide?.votebonus) took.push("wide.votebonus");
+        fake.fileLacks = [...new Set([...fake.fileLacks, ...took])];
+    };
     router.routes.POST.set("/api/toggle", async (req, res) => {
         const { action, on } = await req.json();
         commands.push([action, on]);

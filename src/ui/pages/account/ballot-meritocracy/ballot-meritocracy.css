@@ -10,7 +10,7 @@
     color: var(--c-text-body);
 }
 .votes-week,
-.votes-now > span {
+.votes-now__name {
     color: var(--c-accent);
 }
 /* A bonus without a short name shows its whole sentence. */
@@ -46,16 +46,23 @@
 .votes-now[hidden] {
     display: none;
 }
-.votes-now > span {
+.votes-now__name {
     margin-left: 4px;
     font-weight: 600;
 }
-/* "Change all" stands beside the week's bonus; without one, at the line's end. */
-.votes-now:not([hidden]) + .press-all {
-    margin-left: 0;
+/* A save the file lacks, with the way to send it again. */
+.votes-notice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
 }
-.votes-page .press-part .press-all {
-    align-self: center;
+.votes-notice[hidden] {
+    display: none;
+}
+.votes-page .press-values__where > .account-btn:not([hidden]) {
+    display: flex;
+    margin-top: 10px;
 }
 
 /* While all of them are off a pressed one's switch stands back, and can still be set for later. */
