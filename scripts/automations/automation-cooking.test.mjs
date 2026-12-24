@@ -427,3 +427,31 @@ test("the status says when nothing is switched on", async () => {
     await cheat("automation cooking", false);
     assert.equal(cooking().on, false);
 });
+
+test("the status names what can still be levelled: upgrades, meals or both", async () => {
+    const says = async (picks) => {
+        setGame();
+        setPicks(picks);
+        await cheat("automation cooking", true);
+        const { status } = cooking();
+        await cheat("automation cooking", false);
+        return status;
+    };
+    const meals = [{ id: "1", on: true }];
+    assert.equal(await says({ kitchens: [{ id: "0", on: true }], meals }), "Buying cheapest first; levelling meals");
+    assert.match(
+        await says({ kitchens: [{ id: "0", on: true, save: true }], meals }),
+        /^Saving for Kitchen 1 Speed, \d+ spice; levelling meals$/
+    );
+    assert.equal(
+        await says({ kitchens: [{ id: "0", on: true, stopAt: 0 }], meals }),
+        "Levelling meals",
+        "at its stop-at"
+    );
+    assert.equal(
+        await says({ kitchens: [{ id: "6", on: true }], meals }),
+        "Levelling meals",
+        "a kitchen not owned yet"
+    );
+    assert.equal(await says({ meals }), "Levelling meals");
+});

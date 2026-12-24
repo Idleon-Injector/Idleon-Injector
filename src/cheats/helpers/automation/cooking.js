@@ -121,12 +121,14 @@ export const cookingPicks = () => [
 export function cookingStatus() {
     const wait = cookingWaiting();
     if (wait) return wait;
-    if (!spicesInUse().size) return "Levelling meals";
-    const goals = [...spicesInUse()].flatMap((spice) => {
-        const goal = nextGoal(kitchenItems(spice));
+    const meals = cheatConfig.automation.meals.some(({ on }) => on);
+    const upgrades = [...spicesInUse()].map(kitchenItems);
+    if (meals && !upgrades.flat().length) return "Levelling meals";
+    const goals = upgrades.flatMap((items) => {
+        const goal = nextGoal(items);
         return goal ? [{ name: kitchenName(goal.id), cost: `${notate(goal.cost)} spice` }] : [];
     });
-    return buyingLine(goals);
+    return `${buyingLine(goals)}${meals ? "; levelling meals" : ""}`;
 }
 
 /** Every kitchen upgrade and meal with what the Cooking › Automation tab shows, and each spice's goal. */
