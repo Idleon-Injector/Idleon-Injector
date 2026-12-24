@@ -63,7 +63,11 @@ export const place = (node, anchor) => {
         const at = anchor.getBoundingClientRect();
         const mid = at.top + at.height / 2;
         const end = tools.getBoundingClientRect().right;
-        const boxes = [...tools.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width);
+        // Not the offer's own box: placed again for its reason, it may take the line it is on.
+        const boxes = [...tools.children]
+            .filter((child) => child !== node)
+            .map((child) => child.getBoundingClientRect())
+            .filter((box) => box.width);
         // The words' line ends where its words do.
         const words = document.createRange();
         if (tools.previousElementSibling) words.selectNodeContents(tools.previousElementSibling);
