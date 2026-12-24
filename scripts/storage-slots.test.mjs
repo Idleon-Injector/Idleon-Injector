@@ -78,6 +78,7 @@ gameContext["haxe.ds.StringMap"] = function StringMap() {
 };
 const {
     addStorageItem,
+    changeSlotItem,
     dropStorageItem,
     fillSlot,
     removeSlotItem,
@@ -669,6 +670,41 @@ for (const [kind, character] of PLACES) {
         assert.deepEqual(stats[4].h, NEW_RING);
     });
 
+    test(`change: in ${place} the new item takes the old one's place, and undo brings back all of it`, (t) => {
+        gearAt4(t);
+        const before = everything();
+        const [order, quantity, stats] = lists(kind, character);
+        const no = (args, message) => {
+            assert.throws(() => changeSlotItem(kind, 4, ...args, character), { message });
+            assert.equal(everything(), before, "nothing changed");
+        };
+        const ring = seen(kind, 4, character);
+        no(["Copper", "StoneW1", 1], "It changed in the game. Look again.");
+        no(
+            [ring, "Copper", 2e9 + 1],
+            `A slot holds ${storageSlots(kind, character).limits.bOre.toLocaleString("en-US")} at most.`
+        );
+        no([ring, "Brimstone1", 1], "Brimstone Sword isn't out yet.");
+        no([ring, "Copper", 0], "Add a whole number, 1 or more.");
+
+        const { from, name } = changeSlotItem(kind, 4, ring, "Copper", 5, character);
+        assert.deepEqual([from, name], ["Silver Stopwatch", "Copper Ore"]);
+        assert.deepEqual([order[4], quantity[4], stats[4].h], ["Copper", 5, {}]);
+        const { id, ...undo } = storageSlots(kind, character).undo.at(-1);
+        assert.deepEqual(undo, { slot: 4, item: "EquipmentRings13", amount: 1, put: "Copper" });
+        assert.equal(undoRemove(id).slot, 4);
+        assert.equal(everything(), before, "the copper is gone again");
+    });
+
+    test(`change: in ${place} undo leaves the new item when it isn't as it was put any more`, (t) => {
+        gearAt4(t);
+        const [order, quantity] = lists(kind, character);
+        changeSlotItem(kind, 4, seen(kind, 4, character), "Copper", 5, character);
+        quantity[4] = 7; // looted two more
+        assert.equal(undoRemove().slot, 0);
+        assert.deepEqual([order[0], order[4], quantity[4]], ["EquipmentRings13", "Copper", 7]);
+    });
+
     test(`remove: in ${place} a slot that holds something else by now stays as it is`, (t) => {
         gearAt4(t);
         const [order, quantity, stats] = lists(kind, character);
@@ -825,6 +861,12 @@ test("slots: the typed commands, counting slots from 1", (t) => {
     assert.equal(run("bags undo").message, "Silver Stopwatch is back in slot 5 of Last's inventory.");
     assert.equal(run("chests fill 1 StoneW1 1000").message, "Added 1,000 Weapon Upgrade Stone I to the chest.");
     assert.equal(gga.ChestOrder[0], "StoneW1");
+    assert.equal(
+        run("chests change 1 StoneW1 Copper 10").message,
+        "Weapon Upgrade Stone I changed to 10 Copper Ore in the chest. chests undo puts it back."
+    );
+    assert.equal(run("chests change 1 Copper").ok, false);
+    assert.equal(run("chests undo").message, "Weapon Upgrade Stone I is back in slot 1 of the chest.");
     assert.equal(run("chests remove 5").ok, false);
     assert.equal(run("chests fill x StoneW1").message, "That slot isn't open in the chest.");
 });
