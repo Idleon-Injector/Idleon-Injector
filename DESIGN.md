@@ -493,7 +493,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 ### What you press shows on the right (Lumi picked it from pictures, 2026-12-23)
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
-Board's Achievements, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
+Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
 goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
@@ -515,9 +515,10 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
   over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
   until one is typed (Lumi missed it when it only came with the number). A page whose things each have their own end
   has one button there instead (Max all, Complete all).
-- **A thing the game draws no picture of stays a row** (the Task Board's tasks, the merit shop): the name first and
-  big, what it asks for and how far it is under it. Beside a tab with a grid such a tab has the right side too, with
-  its Max all, so tabs, worlds and Cheats stay where they are from one to the next.
+- **A few big things stand four to a line in one box each** (the Task Board's tasks and merits: 96 px, 72 in a sheet,
+  three to a line on a phone). A task's picture is the badge of its stage. A thing the game has only a sentence for gets
+  a short name of ours, found by its picture ("Boss Keys"), and says the sentence on the right. Every tab of a page has
+  the right side, its field and its one button on the same line, so tabs, worlds and Cheats stay where they are.
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats

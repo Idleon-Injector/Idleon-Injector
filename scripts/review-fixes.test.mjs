@@ -109,23 +109,23 @@ test("task board: a task saved, then another world and back, shows what was save
     const before = [...gga.Tasks[1][0]];
     t.after(() => (gga.Tasks[1][0] = before));
     gga.Tasks[1][0][0] = 0;
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    const firstRow = () => byClass(root, "account-row")[0];
-    const shown = () => String(attrOf(inputs(firstRow())[0], "value"));
-    await until(() => shown() === "0", "the task to show 0");
-    type(inputs(firstRow())[0], 2);
-    enter(firstRow(), inputs(firstRow())[0]);
-    await until(() => settled(firstRow()), "the save to end");
+    const root = await openPage("src/ui/pages/account/task-board/tasks.js", (r) => byClass(r, "press-tile").length > 3);
+    const tile = () => byClass(root, "press-tile")[0];
+    const shown = () => text(byClass(tile(), "press-tile__note")[0]);
+    await until(() => shown() === "0 / 10", "the task to show 0");
+    click(tile());
+    await until(() => byClass(root, "is-task").length, "the task on the right");
+    const row = byClass(root, "is-task")[0];
+    type(inputs(row)[0], 2);
+    enter(row, inputs(row)[0]);
+    await until(() => settled(row), "the save to end");
     assert.equal(gga.Tasks[1][0][0], 2);
 
     pickOption(root, "World 2");
     await until(() => pageRead(root) && /World 2/.test(text(byClass(root, "is-picked")[0])), "World 2 to show");
     pickOption(root, "World 1");
     await until(() => /World 1/.test(text(byClass(root, "is-picked")[0])), "World 1 to show");
-    await until(() => shown() === "2", "the saved 2 to show");
+    await until(() => shown() === "2 / 10", "the saved 2 to show");
 });
 
 test("caves: an object switched on shows discovered when the read after its save fails", async (t) => {
@@ -201,22 +201,21 @@ test("levels: a level typed that the game already moved to shows, instead of the
     assert.equal(String(attrOf(field(), "value")), "12");
 });
 
-test("task board: a Refresh that reads new stage targets shows them on the rows it keeps", async (t) => {
+test("task board: a Refresh that reads new stage targets shows them on the task it keeps", async (t) => {
     const descriptions = gga.CustomLists.h.TaskDescriptions[0][0];
     const kept = [...descriptions];
     t.after(() => descriptions.splice(0, descriptions.length, ...kept));
     gga.Tasks[1][0][0] = 0;
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    const row = byClass(root, "account-row")[0];
-    const note = () => text(byClass(row, "account-row__note")[0]);
-    await until(() => / of 10$/.test(note()), "the first target");
+    const root = await openPage("src/ui/pages/account/task-board/tasks.js", (r) => byClass(r, "press-tile").length > 3);
+    click(byClass(root, "press-tile")[0]);
+    await until(() => byClass(root, "is-task").length, "the task on the right");
+    const row = byClass(root, "is-task")[0];
+    const asks = () => text(byClass(row, "press-head__line")[0]);
+    await until(() => / 10 /.test(asks()), "the first target");
     descriptions[5] = "20";
     click(button(root, "Refresh"));
-    await until(() => / of 20$/.test(note()), "the new target after Refresh");
-    assert.equal(byClass(root, "account-row")[0], row, "the row kept its node");
+    await until(() => / 20 /.test(asks()), "the new target after Refresh");
+    assert.equal(byClass(root, "is-task")[0], row, "the right side kept its node");
 });
 
 const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";
