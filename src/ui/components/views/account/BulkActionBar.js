@@ -127,7 +127,10 @@ export const SetAllNumberControl = ({
 };
 
 /** What a list's tray says it acts on: "All 30 combat stamps", or "3 matching combat stamps" while the top bar searches. */
-export const trayLabel = (n, word) => (isSearching() ? `${n} matching ${word(n)}` : `All ${n} ${word(n)}`);
+export const trayLabel = (n, word) => {
+    const many = n.toLocaleString("en-US");
+    return isSearching() ? `${many} matching ${word(n)}` : `All ${many} ${word(n)}`;
+};
 
 /** The lines in a list (a tab's pane, a ListPanel's rows) that Set all acts on: the ones the top bar's search shows. */
 export const setAllLines = (container) => linesIn(container, shownBySearch);

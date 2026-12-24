@@ -4,8 +4,13 @@
  */
 export const PAGE_PARTS = {
     "account.bubba": [
+        ["Meat Slices", ""],
+        ["Happiness", ""],
+        ["Pats this hour", ""],
+        ["Spare Coins", ""],
         ["Levelling now", "One at a time."],
         ["Emulsified", "One at a time. Needs 6 Megaflesh."],
+        ["Smoker", ""],
         ["No gift", ""],
     ],
     "account.cards": [["Other cards", ""]],
@@ -62,6 +67,8 @@ export const PAGE_PARTS = {
         ["Tarrific Resets", ""],
         ["Mongo Multipliers", ""],
         ["King Worm", ""],
+        ["Shiny Fish", ""],
+        ["Spirals", ""],
     ],
     "account.storage-tabs": [
         ["Change item", ""],
@@ -183,13 +190,16 @@ export const PAGE_PARTS = {
         ["Player", ""],
     ],
     "w2.islands": [
+        ["Trash", ""],
         ["Garbage", ""],
         ["Bottles", ""],
         ["Docks Bottle Days", ""],
         ["Garbage %", ""],
         ["Bottles %", ""],
+        ["Rando", ""],
         ["Loot %", ""],
         ["Double Boss %", ""],
+        ["Shimmer", ""],
         ["Dummy DPS", ""],
         ["Shimmers", ""],
         ["Base STR", ""],
@@ -199,6 +209,7 @@ export const PAGE_PARTS = {
         ["Total Damage %", ""],
         ["Class EXP %", ""],
         ["Skill Efficiency %", ""],
+        ["Fractal", ""],
         ["AFK hours", ""],
     ],
     "w2.killroy": [
@@ -344,9 +355,17 @@ export const PAGE_PARTS = {
         ["Omni Jade", ""],
     ],
     "w6.summoning": [["Endless wins", ""]],
+    "w7.clamwork": [
+        ["Pearls", ""],
+        ["Worker Class", ""],
+        ["Scurge", ""],
+        ["Clamworks", ""],
+    ],
+    "w7.coralreef.coralkid": [["Singularity", ""]],
     "w7.menagerie": [
         ["Unlocked", ""],
         ["Progress", ""],
+        ["The Red Jellyfish's caves", ""],
     ],
     "w7.research.observations": [
         ["Unlocked", ""],
@@ -358,6 +377,7 @@ export const PAGE_PARTS = {
         ["Manic deepest", ""],
         ["Biggest haul", ""],
         ["Grand discoveries", ""],
+        ["Other", ""],
     ],
     "w7.sushistation": [
         ["Bucks", ""],
@@ -366,5 +386,8 @@ export const PAGE_PARTS = {
         ["Saffron", ""],
         ["Fuel", ""],
     ],
-    "w7.zenithmarket": [["Clusters", ""]],
+    "w7.zenithmarket": [
+        ["Clusters", ""],
+        ["Zenith Clusters", ""],
+    ],
 };

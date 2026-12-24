@@ -181,21 +181,29 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
     const room = van.state({ width: 0, height: 0 });
     /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
     const narrow = van.state(false);
-    const tiles = new Map(); // id -> { node, picture, near }
+    const tiles = new Map(); // id -> { node, picture, near, inView }
     /** Goes up as tiles are made. */
     const made = van.state(0);
     const byNode = new WeakMap();
     let observer = null;
 
     // Asked first, then painted a few at a time with a pause after each: all of a screen's at once hold the page up.
+    // One lot after another, without the ones scrolled past meanwhile: a drag through 1983 items asks for the few it ends
+    // on, not for every picture on the way.
     const waiting = new Set();
-    const bringNear = async (came) => {
-        came.forEach((tile) => waiting.add(tile));
+    let lots = Promise.resolve();
+    const bringNear = (lot) => {
+        lot.forEach((tile) => waiting.add(tile));
+        lots = lots.then(() => bring(lot)).catch((error) => console.error("[pictures]", error));
+    };
+    const bring = async (lot) => {
+        const came = lot.filter((tile) => tile.inView);
+        for (const tile of lot) if (!tile.inView) waiting.delete(tile);
         const names = came.map((tile) => tile.picture).filter(Boolean);
         if (names.length) await want(names);
         while (came.length) {
             for (const tile of came.splice(0, AT_ONCE)) {
-                tile.near.val = true;
+                tile.near.val = tile.inView;
                 waiting.delete(tile);
             }
             await new Promise((resolve) => setTimeout(resolve, 0));
@@ -240,9 +248,13 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
             const isNear = ({ target, isIntersecting }) => isIntersecting || !scroller.contains(target);
             observer = new IntersectionObserver(
                 (entries) => {
-                    for (const entry of entries) if (!isNear(entry)) byNode.get(entry.target).near.val = false;
+                    for (const entry of entries) {
+                        const tile = byNode.get(entry.target);
+                        tile.inView = isNear(entry);
+                        if (!tile.inView) tile.near.val = false;
+                    }
                     const came = entries.filter(isNear).map(({ target }) => byNode.get(target));
-                    void bringNear(came.filter((tile) => !waiting.has(tile) && !tile.near.rawVal));
+                    bringNear(came.filter((tile) => !waiting.has(tile) && !tile.near.rawVal));
                 },
                 { root: scroller, rootMargin: "500px 0px" }
             );

@@ -551,6 +551,34 @@ test("a page's own nodes stand under a thing's fields, and a picture may follow 
     assert.ok(input(one), "with its level");
 });
 
+test("a page's own switch for some of a group turns those on and leaves the others", async () => {
+    held[OWNED] = [0, 0, 0];
+    const names = ["One", "Two", "Three"];
+    let flips = null;
+    const { root } = await open(null, {
+        read: async ({ held: holds, flip }) => {
+            flips = () => flip(["o0", "o1"], true);
+            return [
+                {
+                    id: "all",
+                    flip: { on: "Own all", did: "owned" },
+                    things: names.map((name, i) => ({
+                        id: `o${i}`,
+                        name,
+                        picture: "",
+                        note: () => (holds(`o${i}`, "on") ? "owned" : "not owned"),
+                        on: { label: "Owned", off: "Not owned", path: `Spelunk[${OWNED}][${i}]`, value: false },
+                    })),
+                },
+            ];
+        },
+    });
+    assert.deepEqual((await flips()).ok, true);
+    assert.deepEqual(held[OWNED], [1, 1, 0]);
+    await until(() => /^Two\s*owned/.test(text(byClass(root, "press-tile")[1])), "the tiles to follow");
+    assert.match(text(byClass(root, "press-tile")[2]), /not owned/);
+});
+
 const at = (i) => `Spelunk[${LEVELS}][${i}]`;
 const NONE_ONE = [
     { value: -1, label: "None" },

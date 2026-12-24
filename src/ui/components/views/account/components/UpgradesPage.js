@@ -71,10 +71,12 @@ import {
     useTiles,
 } from "./PressParts.js";
 
-const { div, h2, img, span } = van.tags;
+const { div, h2, img, input, label: labelTag, span } = van.tags;
 
 /** A number under a picture: in full below 100,000, shortened above it (3.48T), as on Cards. */
-const amountText = (n) => (n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n));
+export const amountText = (n) => (n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n));
+/** A tile's quiet lines where one number doesn't say it. */
+export const noteLines = (...lines) => span({ class: "press-note" }, ...lines.map((line) => span(line)));
 // A field without a max shows its number in full, up to one too long to read, and − and + move it by one.
 const FULL_BELOW = 1e15;
 
@@ -127,6 +129,10 @@ export const upgradeWords = (raw, gives = () => null) => {
 const BOXES = { tile: [80, 76], large: [128, 112], small: [52, 50] };
 /** What a picture needs of the grid's width before its line holds that many (a group's own `columns`). */
 const OWN_COLUMN = 92;
+/** Of a group of more than these (every item of the game), what is made with the page, and how many follow at a time. */
+const MANY = 200;
+const FIRST = 80;
+const SLICE = 40;
 /** A group's picture on the right, where the group to change is picked: as many stand on one line, up to five. */
 const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
 
@@ -138,8 +144,9 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  * @param {string} [opts.what] what a pressed one is, for assistive technology ("Trade")
  * @param {{ id: string, label: string }[]} [opts.tabs] a group's `tab` names the one it stands on
  * @param {(n: number) => string} opts.word what the things are ("upgrades"), where a group doesn't say its own
- * @param {(ctx: { held: (id: string, key?: string) => * }) => Promise<Group[]>} opts.read `held(id, key)`: what a
- *   thing's field (or its switch, "on") holds now, for a line that follows it
+ * @param {(ctx: { held: (id: string, key?: string) => *, flip: (ids: string[], on: boolean) => Promise }) =>
+ *   Promise<Group[]>} opts.read `held(id, key)`: what a thing's field (or its switch, "on") holds now, for a line that
+ *   follows it; `flip(ids, on)`: turns some of one group's things on or off, for a switch of the page's own
  * @param {() => *} [opts.total] what the game makes of it all, beside the title
  * @param {string} [opts.opens] the thing that is open from the start, on a page with nothing to change at once
  * @param {() => Promise<Array<[string, string]>>} [opts.gives] what things give now where only the game can work it out:
@@ -154,10 +161,12 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *   `small`: what the page has besides, over the groups (no tool for all touches it);
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
- *   `words`: its things have no pictures in the game: tiles of their names alone; `picture` stands for them on the right;
+ *   `missing`: the words of a switch over the grid that leaves only the things that are off ("Missing only");
+ *   `words`: its things have no pictures in the game: tiles of their names, with a level under those that have one;
+ *     `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
- *   `job`: groups with the same { id, label } are changed together (what each cave holds);
+ *   `job`: groups with the same { id, label } are changed together (what each cave holds), by the first one's `sets`;
  *   `sets`: which fields a tool for all changes, [{ field: key, label, word? }]; the first field when not given, [] for
  *     none, "*" for every field of a thing (`word` says what those are). One for a field with `steps` gives all the same
  *     step (AllToTool), asking first where it lowers one; `after()` runs once they are saved, and until it worked
@@ -204,7 +213,7 @@ export const UpgradesPage = ({
     automation = null,
 }) => {
     const inTurn = oneAtATime();
-    const { loading, error, run } = useAccountLoad({ label: title, busy: inTurn.busy });
+    const { loading, error, run, reload, pending } = useAccountLoad({ label: title, busy: inTurn.busy });
     const bulk = useWriteStatus();
     const groups = van.state([]);
     const things = () => groups.val.flatMap((group) => group.things);
@@ -310,6 +319,7 @@ export const UpgradesPage = ({
         const fit = pic ? Math.min(width / pic.width, height / pic.height) : 1;
         return fit < 1 ? fit : null;
     };
+    const wholeIn = (key, box) => pictureIn(key, box, fitOf(key, box));
     const square = (thing) => {
         const [now, max] = [valueOf(thing).val, maxNow(thing)];
         return span({ class: "press-square", style: `--fill: ${max ? Math.min(100, (100 * now) / max) : 0}%` }, now);
@@ -352,10 +362,11 @@ export const UpgradesPage = ({
             picture: typeof thing.picture === "function" ? "" : thing.picture,
             art: () => {
                 const own = pictureOf(thing);
-                return own ? pictureIn(own, boxOf(group), fitOf(own, boxOf(group))) : NOTHING;
+                return own ? wholeIn(own, boxOf(group)) : NOTHING;
             },
             search: [thing.full, thing.words?.short, thing.words?.more, thing.search].filter(Boolean).join(" "),
             failed: () => failures.on(thing.id) || notSaved(failedOn(thing)),
+            hidden: group.missing ? () => isIn(group, thing) && press.open.val !== thing.id : null,
             bare: () =>
                 thing.bare
                     ? thing.bare(has(thing) ? valueOf(thing).val : onOf(thing).val)
@@ -374,13 +385,20 @@ export const UpgradesPage = ({
         return first ? [{ field: first.key ?? null, label: first.label ?? "Level" }] : [];
     };
 
+    // "Missing only": the ones that are on step back, for the tools too; the pressed one stays until it is closed.
+    const missingOnly = new Map(); // a group's id -> whether it shows only those
+    const missingOf = (group) => getOrCreateState(missingOnly, group.id, false);
+    const isIn = (group, thing) => Boolean(group.missing) && missingOf(group).val && onOf(thing).val;
+
     // ---- What is changed at once: a group's numbers or its switches, one pick each. ----
     const jobsOf = (group) => {
         if (group.job) {
             const all = groups.val.filter((other) => other.job?.id === group.job.id);
-            return all[0] === group
-                ? [{ id: group.job.id, group, things: all.flatMap((each) => each.things), label: group.job.label }]
-                : [];
+            if (all[0] !== group) return [];
+            const of = { group, things: all.flatMap((each) => each.things) };
+            return group.sets
+                ? group.sets.map((set) => ({ ...of, id: `${group.job.id}|${set.field}`, set, label: set.label }))
+                : [{ ...of, id: group.job.id, label: group.job.label }];
         }
         const label = group.label ?? "";
         const sets = setsOf(group);
@@ -398,14 +416,15 @@ export const UpgradesPage = ({
                 : []),
         ];
     };
-    const jobIdOf = (group) => group.job?.id ?? jobsOf(group)[0]?.id;
+    const jobIdOf = (group) =>
+        jobsOf(group.job ? groups.val.find((other) => other.job?.id === group.job.id) : group)[0]?.id;
     const activeTab = van.state(tabs?.[0].id ?? "");
     const inTab = (group) => !tabs || (group.tab ?? tabs[0].id) === activeTab.val;
     const jobs = () => groups.val.filter(inTab).flatMap(jobsOf);
     const picked = new Map(); // tab -> the picked job's id
     const pickedNow = () => getOrCreateState(picked, activeTab.val, null);
     // The things a job is for: with the top bar's search, only what it shows.
-    const shownOf = (job) => job.things.filter((thing) => shownBySearch(tileNode(thing)));
+    const shownOf = (job) => job.things.filter((thing) => !isIn(job.group, thing) && shownBySearch(tileNode(thing)));
     const job = () => {
         const all = jobs();
         const own = all.find(({ id }) => id === pickedNow().val) ?? all[0] ?? null;
@@ -413,7 +432,8 @@ export const UpgradesPage = ({
         if (!own || !isSearching() || shownOf(own).length) return own;
         return all.find((other) => shownOf(other).length) ?? own;
     };
-    const now = () => (press.made.val, job() ? shownOf(job()) : []);
+    // Which tiles there are matters to the search only: hundreds come a few at a time.
+    const now = () => (isSearching() && press.made.val, job() ? shownOf(job()) : []);
     const word = (n) => (job()?.group.word ?? pageWord)(n);
     const fieldsOf = (thing, { field: key }) =>
         key === "*"
@@ -448,7 +468,37 @@ export const UpgradesPage = ({
             );
     };
 
+    // Groups of hundreds: { group, grid, things } with tiles still to make. A closed tab's come once it is opened, or
+    // searched.
+    let later = [];
+    let isGrowing = false;
+    const grow = async () => {
+        if (isGrowing) return;
+        isGrowing = true;
+        for (;;) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const part = later.find(({ group }) => inTab(group)) ?? (isSearching() ? later[0] : null);
+            if (!part) break;
+            part.grid.append(...part.things.splice(0, SLICE).map((thing) => tileOf(part.group, thing)));
+            if (!part.things.length) later = later.filter((other) => other !== part);
+        }
+        isGrowing = false;
+    };
+    van.derive(() => (activeTab.val, isSearching(), void grow()));
+    const missingSwitch = (group) =>
+        labelTag(
+            { class: "toggle-switch press-missing" },
+            input({
+                type: "checkbox",
+                checked: missingOf(group),
+                onchange: (e) => (missingOf(group).val = e.target.checked),
+            }),
+            span({ class: "slider" }),
+            span({ class: "label" }, group.missing)
+        );
+
     const partOf = (group) => {
+        const isMany = group.things.length > MANY;
         const jobHere = jobIdOf(group);
         const all = jobHere ? PressAll(press, "Change all") : null;
         all?.addEventListener("click", () => (pickedNow().val = jobHere));
@@ -459,7 +509,9 @@ export const UpgradesPage = ({
                     group.large && "press-grid--large",
                     group.columns && "press-grid--own",
                     group.board && "press-grid--board",
-                    group.words && "press-grid--words"
+                    group.words && "press-grid--words",
+                    group.words && group.things.some(has) && "has-levels",
+                    isMany && "press-grid--many"
                 ),
                 style: () => {
                     if (group.board) return `--columns: ${group.board}`;
@@ -468,18 +520,25 @@ export const UpgradesPage = ({
                     return `--art-w: ${width}; --art-h: ${height}; --word: ${wordOf(group)}px${own ? `; --columns: ${own}` : ""}`;
                 },
             },
-            ...group.things.map((thing) => tileOf(group, thing))
+            ...group.things.slice(0, isMany ? FIRST : MANY).map((thing) => tileOf(group, thing))
         );
+        if (isMany) later.push({ group, grid, things: group.things.slice(FIRST) });
         if (!group.label && !all) return grid;
         return div(
             { class: "account-section press-part" },
             div(
-                { class: joinClasses("account-section__header", !group.label && "is-unnamed") },
+                { class: joinClasses("account-section__header", !group.label && !group.missing && "is-unnamed") },
                 group.label ? h2({ class: "account-section__title" }, group.label) : null,
                 group.note ? span({ class: "account-section__note" }, group.note) : null,
+                group.missing ? missingSwitch(group) : null,
                 all
             ),
-            grid
+            grid,
+            group.missing
+                ? div({ hidden: () => !group.things.every((thing) => isIn(group, thing)) }, () =>
+                      EmptyState({ title: "Nothing missing" })
+                  )
+                : null
         );
     };
 
@@ -624,7 +683,8 @@ export const UpgradesPage = ({
                     label: remove.label,
                     status: write.status,
                     variant: "danger",
-                    disabled: unread,
+                    // Not while a reload only waits: one asked for meanwhile takes its turn before it.
+                    disabled: () => loading.val || Boolean(error.val),
                     onClick: (e) => {
                         e.preventDefault();
                         ask({
@@ -663,10 +723,13 @@ export const UpgradesPage = ({
     };
 
     // ---- Nothing pressed: the picked group, or what the top bar's search shows of it. ----
-    const unread = () => loading.val || Boolean(error.val);
-    // One that stopped part-way: the page shows what the game holds of it.
+    const unread = () => loading.val || pending.val || Boolean(error.val);
+    // One that stopped part-way: the page shows what the game holds of it, read once a switch flipped meanwhile landed.
     const saidIt = (result) => {
-        if (!result?.ok && !result?.cancelled) void load();
+        if (!result?.ok && !result?.cancelled) {
+            rest.drop();
+            reload();
+        }
         return result;
     };
     const saidAll = (result, lines) => {
@@ -713,21 +776,20 @@ export const UpgradesPage = ({
     /** The switches a press would turn on, or off. */
     const canFlip = (on) => (thing) => thing.on && onOf(thing).val !== on && !thing.on.disabled?.(!on);
     const flipping = (on = true) => (job()?.set ? [] : now().filter(canFlip(on)));
-    const flipAll = (on = true, mine = now()) => {
-        // The group of this press, also when another one is picked while it waits for its turn.
-        const { group } = job();
+    // `group` is the one of this press, also when another one is picked while it waits for its turn.
+    const flipAll = (on = true, mine = now(), group = job().group, status = bulk) => {
         const which = () => mine.filter(canFlip(on));
         const task = async () => {
             let all = which();
             if (unread() || !all.length) return { cancelled: true };
-            if (group.flip.write) {
-                await inTurn(async () => {
-                    // A switch flipped just before has landed by now, and counts too.
-                    all = which();
+            await inTurn(async () => {
+                // A switch flipped just before has landed by now, and counts too.
+                all = which();
+                if (group.flip.write) {
                     const took = (await group.flip.write(all, on)) ?? all;
                     for (const thing of took) onOf(thing).val = on;
-                });
-            } else {
+                    return;
+                }
                 await runBulkSet({
                     entries: all,
                     getTargetValue: () => on,
@@ -744,11 +806,21 @@ export const UpgradesPage = ({
                     });
                     throw caught;
                 });
-            }
+            });
             for (const thing of all) flipOf(thing).val = null;
             void readGives();
         };
-        return bulk.run(task).then(saidIt);
+        return status.run(task).then(saidIt);
+    };
+    // A page's own switch for some of them (`read`'s `flip`).
+    const flipThese = (ids, on) => {
+        const own = ids.map((id) => byId.get(id));
+        return flipAll(
+            on,
+            own.map(({ thing }) => thing),
+            own[0].group,
+            useWriteStatus()
+        );
     };
 
     // Typing one number for all is for things without a max; the others have Max all.
@@ -788,7 +860,7 @@ export const UpgradesPage = ({
                 const entries = lowering();
                 const n = entries.length;
                 ask({
-                    question: `${[verb, n, (job().set?.word ?? word)(n), to].filter(Boolean).join(" ")}?`,
+                    question: `${[verb, n.toLocaleString("en-US"), (job().set?.word ?? word)(n), to].filter(Boolean).join(" ")}?`,
                     confirmLabel: n === 1 ? `${verb} it` : `${verb} them`,
                     from: button,
                     onConfirm: () => lowerAll(entries),
@@ -841,7 +913,7 @@ export const UpgradesPage = ({
                 // Two picks of one group show two of its things.
                 art: img({
                     alt: "",
-                    src: () => pictureIn(standsFor(own[Math.min(i, own.length - 1)]), box),
+                    src: () => wholeIn(standsFor(own[Math.min(i, own.length - 1)]), box),
                 }),
                 label,
             })),
@@ -853,7 +925,11 @@ export const UpgradesPage = ({
     const count = () => {
         const { group, set } = job() ?? {};
         if (!group) return "";
-        if (!set) return `${now().filter((thing) => onOf(thing).val).length} ${group.flip.did}`;
+        if (!set) {
+            // With "Missing only" the count stays the group's own: of what it shows it would always be 0.
+            const of = group.missing && missingOf(group).val ? job().things : now();
+            return `${amountText(of.filter((thing) => onOf(thing).val).length)} ${group.flip.did}`;
+        }
         const lines = capped();
         return lines.length ? `${lines.filter(({ max, valueState }) => valueState.val >= max).length} at max` : "";
     };
@@ -861,7 +937,16 @@ export const UpgradesPage = ({
         press,
         things: now,
         word,
-        picture: standsFor,
+        artOf: (thing, box) => wholeIn(standsFor(thing), box),
+        // Names that share one picture show it once.
+        stack: () => {
+            const looks = new Map();
+            for (const thing of now()) {
+                if (!looks.has(standsFor(thing))) looks.set(standsFor(thing), thing);
+                if (looks.size === 3) break;
+            }
+            return [...looks.values()];
+        },
         where: count,
         activeId: activeTab,
         busy: () => bulk.status.val === "loading",
@@ -937,7 +1022,7 @@ export const UpgradesPage = ({
         // What a question asked about (a max, a level to lower) may be another after the read.
         rest.drop();
         return run(async () => {
-            const found = (await read({ held })).filter((group) => group.things.length);
+            const found = (await read({ held, flip: flipThese })).filter((group) => group.things.length);
             // Every number first: a max and a picture may follow another field's.
             const fields = found.flatMap((group) =>
                 group.things.flatMap((thing) => (thing.fields ?? []).map((field) => ({ thing, field })))
@@ -955,7 +1040,8 @@ export const UpgradesPage = ({
             const first = found.flatMap((group) => group.things.slice(0, 3).map(pictureOf));
             await wantPictures([...new Set([...names.slice(0, 40), ...first])]);
             void wantPictures(looks);
-            pictures.val = names.some((name) => art.get(name));
+            // One the page draws itself (a colour of the palette) says nothing about the game's.
+            pictures.val = names.some((name) => art.get(name) && !art.get(name).drawn);
             void press.again();
             for (const thing of found.flatMap((group) => group.things)) if (thing.on) onOf(thing).val = thing.on.value;
             // The tiles stay while the page's things are the same ones.
@@ -984,12 +1070,14 @@ export const UpgradesPage = ({
                 byId.clear();
                 for (const group of found) for (const thing of group.things) byId.set(thing.id, { thing, group });
                 groups.val = found;
+                later = [];
                 for (const [tab, body] of bodies)
                     body.replaceChildren(
                         ...buildNodes(() =>
                             found.filter((group) => !tabs || (group.tab ?? tabs[0].id) === tab).map(partOf)
                         )
                     );
+                void grow();
                 stepsHost.replaceChildren(
                     ...buildNodes(() =>
                         found
