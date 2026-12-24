@@ -719,7 +719,7 @@ test("Emperor: the gem shop's Emperor tries save, and the entries follow the gam
     });
     const root = await openPage(EMPEROR);
     const row = fieldNamed(root, "Emperor tries");
-    assert.match(text(root), /From the gem shop: each is \+1 entry a day and room for 6 more/);
+    assert.match(text(root), /\+1 entry a day each/);
     assert.equal(shown(row), "2");
     // Each try raises the saved-up cap by 6 in the game: a save reads the game again, so the entries' cap follows.
     thingies.MaxEmperorAttemptStack = 9;

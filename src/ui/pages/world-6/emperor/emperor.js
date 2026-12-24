@@ -307,9 +307,7 @@ const EmperorTab = () => {
         const { progress: won, metadata } = snapshot.val;
         const index = metadata.mapping[won % metadata.mapping.length];
         const description = metadata.descriptions[index];
-        return isPlaceholder(description)
-            ? ""
-            : `The next showdown gives ${rewardText(description, metadata.amounts[index])}`;
+        return isPlaceholder(description) ? "" : `Next: ${rewardText(description, metadata.amounts[index])}`;
     };
     const about = (text) => p({ class: "emperor-about" }, text);
     const rest = div(
@@ -317,9 +315,9 @@ const EmperorTab = () => {
         PressHead({ art: PagePicture("Emperor", 128), name: "Emperor", lines: [nextReward] }),
         progressRow,
         entriesRow,
-        about(() => (snapshot.val ? `${snapshot.val.daily} more a day, up to ${snapshot.val.capacity}` : "")),
+        about(() => (snapshot.val ? `${snapshot.val.daily} more a day` : "")),
         triesRow,
-        about("From the gem shop: each is +1 entry a day and room for 6 more")
+        about("+1 entry a day each")
     );
     const list = PressList({
         line: PressAllLine(press, "Showdowns and entries"),

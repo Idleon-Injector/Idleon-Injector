@@ -43,8 +43,8 @@ import { CROP_NAMES, cropsOf, readSeeds } from "../../../components/views/accoun
 
 const MARKET_SIZE = 8;
 const MARKETS = [
-    { id: "day", label: "Day Market", mode: 0, first: 2 },
-    { id: "night", label: "Night Market", mode: 1, first: 10 },
+    { id: "day", label: "Day Market", short: "Day", mode: 0, first: 2 },
+    { id: "night", label: "Night Market", short: "Night", mode: 1, first: 10 },
 ];
 // The crop every Night Market upgrade costs (FarmCropBean).
 const MAGIC_BEAN = "Bean";
@@ -136,10 +136,11 @@ const readMarkets = async () => {
             )
         ),
     ]);
-    return MARKETS.map(({ id, label, mode, first }, m) => ({
+    return MARKETS.map(({ id, label, short, mode, first }, m) => ({
         id,
         tab: "market",
         label,
+        short,
         things: each.map((n) => {
             const max = maxes[m][n];
             if (!max?.ok) throw new Error(max?.error || `Couldn't read the ${label}'s max levels`);
@@ -254,8 +255,6 @@ const FarmingPage = () => {
     const activeId = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeId);
     const field = FarmField({ pictures: (opts) => picturesOf("plots", opts) });
-    // What Set all sets on the Plots tab: the plots' ranks, or Land Rank's levels.
-    const column = van.state("rank");
     const isField = (tab) => tab === "plots";
     return UpgradesPage({
         title: "Farming",
@@ -276,27 +275,8 @@ const FarmingPage = () => {
             ]);
             return [...depot, ...markets, exotic, stickers];
         },
-        tabbed: {
-            // Five tabs: on a phone they take two rows instead of running off the side.
-            wrap: true,
-            tools: field.tools,
-            toolsOn: isField,
-            setAll: {
-                column,
-                columns: (tab) =>
-                    isField(tab)
-                        ? [
-                              { value: "rank", label: "Rank" },
-                              { value: "level", label: "Land Rank" },
-                          ]
-                        : null,
-                word: (n, tab, picked) => {
-                    const each = picked === "rank" ? "plot" : "upgrade";
-                    return n === 1 ? each : `${each}s`;
-                },
-                placeholder: "Value",
-            },
-        },
+        // Five tabs: on a phone they take two rows instead of running off the side.
+        tabbed: { wrap: true },
     });
 };
 

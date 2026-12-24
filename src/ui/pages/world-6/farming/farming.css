@@ -3,20 +3,6 @@
  * icons beside them, no boxes. Its sizes go by the list's own width (FarmField.js sets --columns, --pitch and --s, how many
  * times the game's own size a plant is).
  */
-.viewport .farming-tab .account-list > .tabbed-list[data-alone] {
-    max-width: 1270px;
-}
-
-/* Land Rank reaches under the cheats' place: an open cheat's settings lie over it as a card, not through it. */
-.farming-tab ~ .system-cheats.is-side.is-deep {
-    z-index: 6;
-    border-radius: 12px;
-    background: var(--c-panel);
-    box-shadow:
-        0 0 0 12px var(--c-panel),
-        var(--shadow-float);
-}
-
 /* ---- The field ---- */
 .field {
     /* A plant's height, its line over it and its rank under it. */
