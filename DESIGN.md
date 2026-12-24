@@ -533,6 +533,12 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   three to a line on a phone). A task's picture is the badge of its stage. A thing the game has only a sentence for gets
   a short name of ours, found by its picture ("Boss Keys"), and says the sentence on the right. Every tab of a page has
   the right side, its field and its one button on the same line, so tabs, worlds and Cheats stay where they are.
+- **A page of upgrades says only what there is** (`UpgradesPage`): its groups, and each thing's name,
+  picture, words, fields and switches. The page around them is the same everywhere, so they read as one family. What it
+  has besides the list (a currency, tries left) are small tiles over it, which no tool for all touches. Where several
+  groups can be changed at once, the right side first has a pick of which, each with one of its pictures. A thing the
+  game has a sentence for shows a short name of ours, and on the right the sentence with the number at this level where
+  the page can work it out as the game does; one it can't keeps the words alone. _test (upgrades-page)_
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
