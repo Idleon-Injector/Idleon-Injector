@@ -164,8 +164,8 @@ test("task board: Refresh shows the game's new progress, and the target follows 
     gga.Tasks[0][0][0] = 77777;
     const row = await openTile(root, tile);
     await button(root, "Refresh").listeners.click({});
-    // The fake game's stage targets are 10, 100, 1000, 5000.
-    await until(() => headLines(row)[1] === "77,777 so far", "Refresh to show the new progress");
+    // The fake game's stage targets are 10, 100, 1000, 5000 and on.
+    await until(() => headLines(row)[1] === "77,777 of 10", "Refresh to show the new progress");
     assert.equal(headLines(row)[0], "Do the thing 10 times.", "what the next stage asks, without the game's joke");
     await saveRow(row, 2);
     assert.match(saveState(row), /save-state--success/);
@@ -173,22 +173,47 @@ test("task board: Refresh shows the game's new progress, and the target follows 
     assert.equal(note(tile), "2 / 10");
     gga.Tasks[0][0][0] = 392557762295956.44;
     await button(root, "Refresh").listeners.click({});
-    await until(() => headLines(row)[1] === "393T so far", "a long number to show short");
+    await until(() => headLines(row)[1] === "393T of 1,000", "a long number to show short");
     await saveRow(row, 10);
     await until(() => headLines(row)[1] === "All 10 stages done", "the last stage to save");
-    assert.equal(headLines(row)[0], "Do the thing 5,000 times.", "the last stage's words stay");
+    assert.equal(headLines(row)[0], "Do the thing 500K times.", "the last stage's words stay");
 });
 
-// World 1's Achievement Hunter: the game's row lacks a field, so its list ends one short of the tenth badge.
-test("task board: a task whose list ends before the tenth badge still goes to ten", async () => {
-    gga.Tasks[1][0][0] = 4; // as many as the fake game's list has
+// World 1's Achievement Hunter: the game's row lacks a field, so its list has nine stages. With free tasks on, the game
+// went one further, which a normal player never can: the coordinator's pick on #696 is to leave that save alone.
+test("task board: a task goes as far as the game's list, and one above it is done", async () => {
+    const targets = gga.CustomLists.h.TaskDescriptions[0][0];
+    const last = targets.pop();
+    gga.Tasks[1][0][0] = 10;
+    try {
+        const root = await openTasks();
+        const tile = tilesOf(root, "tasks")[0];
+        assert.equal(note(tile), "9 / 9");
+        const row = await openTile(root, tile);
+        assert.equal(headLines(row)[1], "All 9 stages done");
+        assert.ok(!/above|over/.test(classes(row)), "no warning about it");
+        await press(button(row, "Max"));
+        assert.equal(gga.Tasks[1][0][0], 10, "nothing written over it");
+        gga.Tasks[1][0][0] = 8;
+        await button(root, "Refresh").listeners.click({});
+        await until(() => note(tile) === "8 / 9", "Refresh to show a stage open");
+        await press(button(row, "Max"));
+        await until(() => gga.Tasks[1][0][0] === 9 && note(tile) === "9 / 9", "Max to give the last stage and no more");
+    } finally {
+        targets.push(last);
+        gga.Tasks[1][0][0] = 4;
+    }
+});
+
+test("task board: the search finds a task by what it asks for and what its stages name", async () => {
     const root = await openTasks();
-    const tile = tilesOf(root, "tasks")[0];
-    assert.equal(note(tile), "4 / 10");
-    const row = await openTile(root, tile);
-    assert.equal(headLines(row)[1], "The game asks for no more. 10 is the last badge.");
-    await press(button(row, "Max"));
-    await until(() => gga.Tasks[1][0][0] === 10 && note(tile) === "10 / 10", "Max to give the last badge");
+    const words = (n) => {
+        const said = tilesOf(root, "tasks")[n].attributes["data-search"];
+        return typeof said === "function" ? said() : said;
+    };
+    assert.match(words(0), /Do the thing\b/);
+    assert.doesNotMatch(words(0), /420|[{}_]/, "the game's stand-ins aren't words");
+    assert.match(words(3), /Collect .*Leaf Stick Rock Log/);
 });
 
 test("task board: a stage the game didn't take says so under its badge, and Max all takes that back", async () => {

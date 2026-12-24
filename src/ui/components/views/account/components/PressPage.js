@@ -18,6 +18,7 @@ import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
+import { ANSWER_AFTER, ignoreHeldKey } from "../tabShared.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
 
@@ -527,10 +528,27 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             class: () => joinClasses("press-side", press.sheet.val && "is-sheet"),
             "aria-label": name,
             hidden: () => !shows(),
+            // The key that opened it is still down: focus is on its first button by then, which only a new press runs.
+            onkeydown: ignoreHeldKey,
         },
         cross,
         stage,
         div({ class: "press-side__cheats", "data-cheats-slot": "" })
+    );
+    // A sheet comes up under the pointer: the second press of a double one is none on what lies there now.
+    let cameUp = -ANSWER_AFTER;
+    van.derive(() => {
+        if (press.sheet.val && shows()) cameUp = performance.now();
+    });
+    side.addEventListener(
+        "click",
+        (e) => {
+            if (!e.isTrusted || !press.sheet.rawVal || e.timeStamp - cameUp >= ANSWER_AFTER) return;
+            if (cross.contains(e.target)) return;
+            e.preventDefault();
+            e.stopPropagation();
+        },
+        true
     );
     side.forget = () => {
         made.forEach((node) => node.remove());
@@ -541,7 +559,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
 
     // Closed from inside it, focus goes back to the thing it was about.
     const leave = (back) => {
-        const from = press.tiles.get(press.open.rawVal)?.node ?? list.querySelector(".press-all");
+        // Each tab has its own "Change all": the one on screen.
+        const from = press.tiles.get(press.open.rawVal)?.node ?? [...list.querySelectorAll(".press-all")].find(visible);
         press.close();
         if (back && from) from.focus({ preventScroll: true });
     };
