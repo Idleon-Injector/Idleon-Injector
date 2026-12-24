@@ -67,8 +67,14 @@ const createDeferred = () => {
 const waitingWords = (n) => (n === 1 ? "1 item waits in its slots." : `${n} items wait in its slots.`);
 
 // The pack's picture from the running game: the gem shop's banner, or a starter pack's whole card from the offers menu.
-// One that doesn't load goes away and leaves the name.
-const gone = (picture, art) => (picture.onerror = () => (art.hidden = true));
+// One that doesn't load goes away and leaves the name (`onGone`: the right side stands differently then).
+const goneWithout = (art, onGone = () => {}) => {
+    const [picture] = art.childNodes;
+    picture.onerror = () => {
+        art.hidden = true;
+        onGone();
+    };
+};
 
 const BundlesTab = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Bundles" });
@@ -122,7 +128,7 @@ const BundlesTab = () => {
             bare: () => !owned(),
         });
         const [art] = node.childNodes;
-        if (bundle.picture) gone(art.firstChild, art);
+        if (bundle.picture) goneWithout(art);
         else art.remove();
         return node;
     };
@@ -154,11 +160,16 @@ const BundlesTab = () => {
         );
         const image = picture && img({ alt: "", src: bundlePictureUrl(code) });
         const head = PressHead({ art: image || null, name });
-        if (image) gone(image, head.firstChild);
-        else head.firstChild.hidden = true;
+        const [art] = head.childNodes;
+        const drawn = van.state(Boolean(image));
+        art.hidden = !image;
+        if (image) goneWithout(art, () => (drawn.val = false));
         const where = starter ? "card" : "banner";
         return div(
-            { class: joinClasses("press-lines bundle-pack", starter && "is-card"), "data-code": code },
+            {
+                class: () => joinClasses("press-lines bundle-pack", starter && drawn.val && "is-card"),
+                "data-code": code,
+            },
             head,
             div(
                 { class: "bundle-pack__body" },

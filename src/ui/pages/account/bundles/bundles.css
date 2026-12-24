@@ -82,6 +82,10 @@
 .bundle-pack.is-card .press-head__art {
     width: 150px;
 }
+/* Its name can stand on the sheet's cross's line. */
+.press-page[data-press-sheet] .bundle-pack .press-head__words {
+    padding-right: 48px;
+}
 /* What it gives: each item's picture with its name and how many. */
 .bundle-item {
     display: grid;
