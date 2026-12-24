@@ -24,6 +24,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
 import {
     givesNow,
+    RESET_ALL,
     readCompassPictures,
     readUpgrades,
     spentThings,
@@ -125,7 +126,7 @@ const medallionGroups = async () => {
                 note: () => `${own.filter(({ id }) => owned.val.includes(id)).length} / ${own.length}`,
                 flip: {
                     on: "Unlock all",
-                    off: "Lock all",
+                    off: { label: "Lock all", verb: "Lock" },
                     did: "owned",
                     write: (things, on) =>
                         change(
@@ -174,6 +175,7 @@ const read = async () => {
             tab: path.id,
             pick: path.label,
             sets: [{ field: null, label: "Level", typed: true }],
+            reset: RESET_ALL,
             things: upgradeThings({
                 upgrades,
                 levels,

@@ -87,6 +87,9 @@ export const readUpgrades = async ({
         });
 };
 
+/** The upgrades' second button (a group's `reset`). */
+export const RESET_ALL = { label: "Reset all", verb: "Reset", to: "to 0" };
+
 /**
  * The upgrades as an UpgradesPage's things: `levels` as the game holds them at `levelsPath`, `pictureOf(n)` the picture's
  * name. `line` is the game's own sentence; its number is asked of the game (`givesNow`).

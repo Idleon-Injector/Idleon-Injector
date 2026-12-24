@@ -88,21 +88,6 @@ export const PAGE_PARTS = {
     "automation.summoning": [["While saving", ""]],
     "automation.sushi": [["Sort", ""]],
     "automation.traps": [["Claim at", ""]],
-    "classes.compass": [
-        ["Stardust", ""],
-        ["Moondust", ""],
-        ["Solardust", ""],
-        ["Cooldust", ""],
-        ["Novadust", ""],
-        ["Dust collected", ""],
-    ],
-    "classes.grimoire": [
-        ["Femur", ""],
-        ["Ribcage", ""],
-        ["Cranium", ""],
-        ["Bovinae", ""],
-        ["Bones collected", ""],
-    ],
     "classes.royalarmory": [
         ["Grade", ""],
         ["Collected", ""],
@@ -346,12 +331,8 @@ export const PAGE_PARTS = {
         ["Omni Jade", ""],
     ],
     "w6.summoning": [["Endless wins", ""]],
-    "w7.menagerie": [
-        ["Unlocked", ""],
-        ["Progress", ""],
-    ],
+    "w7.menagerie": [["Progress", ""]],
     "w7.research.observations": [
-        ["Unlocked", ""],
         ["Insight Lv", ""],
         ["Insight EXP", ""],
     ],

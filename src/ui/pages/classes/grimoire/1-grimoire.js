@@ -16,6 +16,7 @@ import { gga } from "../../../services/api.js";
 import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
 import {
     givesNow,
+    RESET_ALL,
     readUpgrades,
     spentThings,
     upgradeThings,
@@ -67,6 +68,7 @@ const read = async () => {
         {
             id: "upgrades",
             label: "Upgrades",
+            reset: RESET_ALL,
             things: upgradeThings({
                 upgrades,
                 levels,

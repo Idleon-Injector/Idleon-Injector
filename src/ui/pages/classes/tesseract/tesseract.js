@@ -19,6 +19,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { amountText, UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
 import {
     givesNow,
+    RESET_ALL,
     readUpgrades,
     spentThings,
     upgradeThings,
@@ -83,7 +84,7 @@ const mapGroups = async (held) => {
         tab: "maps",
         label: `World ${w + 1}`,
         job: { id: "maps", label: "All", each: true },
-        sets: [{ field: "*", label: "Kills", word: (n) => (n === 1 ? "map" : "maps") }],
+        sets: [{ field: "*", label: "Kills", word: (n) => (n === 1 ? "kill count" : "kill counts") }],
         word: (n) => (n === 1 ? "map" : "maps"),
         things: maps
             .filter(({ m }) => worldOf(m, targets[m], deathNoteMobs) === w + 1)
@@ -142,6 +143,7 @@ const read = async ({ held }) => {
             id: "upgrades",
             tab: "upgrades",
             pick: "Upgrades",
+            reset: RESET_ALL,
             things: upgradeThings({ upgrades, levels, levelsPath: LEVELS, pictureOf: (n) => `tesseract:${n}` }),
         },
         ...maps,

@@ -71,6 +71,28 @@
     font-weight: 600;
     color: var(--c-text-main);
 }
+/* Things the game shows as names alone: the board's squares, a name in the middle of each, lit once it is on. */
+.upgrades-page .press-grid.press-grid--words {
+    gap: 4px;
+}
+.viewport .press-grid--words .press-tile {
+    align-content: center;
+    min-height: 64px;
+    padding: 8px 6px;
+    border-radius: 9px;
+    background: var(--c-well-hover);
+}
+.viewport .press-grid--words .press-tile.is-bare {
+    background: var(--c-panel-dim);
+}
+.press-grid--words .press-tile__art,
+.press-grid--words .press-tile:not(.is-failed) .press-tile__note {
+    display: none;
+}
+.press-grid--words .is-bare .press-tile__name {
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
 /* The wash lies over the tile's own ring. */
 .press-grid--board .press-tile.is-open::after,
 .press-grid--board .press-tile:focus-visible::after {
@@ -149,6 +171,10 @@
 }
 
 /* ---- Everything at once ---- */
+.press-steps-all {
+    grid-column: 1 / -1;
+    justify-self: start;
+}
 .press-jobs__row {
     grid-row: 2;
     grid-column: 1 / -1;

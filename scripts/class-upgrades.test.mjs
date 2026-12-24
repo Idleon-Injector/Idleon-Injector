@@ -136,6 +136,41 @@ test("grimoire: the bones have a pick of their own, and AFK Bones is a switch", 
 
 // ---- Compass -----------------------------------------------------------------------------------------------------
 
+// Before the other Compass tests: their pages stay open, and would read again too.
+test("medallions: a read asked for while two switches save waits for both", async (t) => {
+    keeps(t, gga.Compass, 3);
+    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+    const root = await open(COMPASS, "Medallions");
+    const fetch = globalThis.fetch;
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    let reads = 0;
+    let saving = false;
+    globalThis.fetch = async (url, options) => {
+        const body = String(options?.body ?? "");
+        if (body.includes("CustomLists.h.RANDOlist[112]")) reads++;
+        else if (body.includes("Compass[3]")) {
+            saving = true;
+            await held;
+        }
+        return fetch(url, options);
+    };
+    t.after(() => (globalThis.fetch = fetch));
+    const flips = [];
+    for (const name of ["Slime", "Sheepie"]) {
+        const { switches } = await pressOne(root, name);
+        flips.push(switches.Owned.box.listeners.change({ target: { checked: true } }));
+    }
+    await until(() => saving, "the first switch to reach the game");
+    reloadPlace.val = { view: "", page: "" };
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(reads, 0, "no read while a switch saves");
+    release();
+    await Promise.all(flips);
+    await until(() => reads > 0, "the page to read again once both landed");
+    assert.ok(["slimeG", "sheep"].every((id) => gga.Compass[3].includes(id)));
+});
+
 test("compass: each path is its tab, its list read once, and the dust stands over the open one", async () => {
     const asked = [];
     const real = globalThis.fetch;
