@@ -492,7 +492,7 @@ export const UpgradesPage = ({
         );
     };
 
-    // A page of its own that can't be read says so in its tab; the other tabs work on.
+    // A page of its own that can't be read says so in its tab, without its tools; the other tabs work on.
     const unreadParts = new Map([...parts.keys()].map((id) => [id, van.state(null)]));
     const ownPage = ({ id, label, part }) => {
         const failed = unreadParts.get(id);
@@ -528,6 +528,7 @@ export const UpgradesPage = ({
         : PressList({
               body: div(bodies.get(""), () => (isEmpty() ? EmptyState({ title: empty }) : span({ hidden: true }))),
           });
+    van.derive(() => list.setAttribute("data-unread", String(Boolean(unreadParts.get(activeTab.val)?.val))));
 
     // ---- A pressed one ----
     const save = async (field, next) => {
