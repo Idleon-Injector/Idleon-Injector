@@ -302,7 +302,7 @@ const readRatKing = async ({ held, flip }) => {
                 picture: plantPicture(plant, form),
                 search: `${plantName(plant)} ${plantNumber(plant)} crown`,
                 on: {
-                    label: "Crown reclaimed",
+                    label: "Reclaimed",
                     off: "Not reclaimed",
                     path: CROWNS_PATH,
                     value: crowns.has(crown),

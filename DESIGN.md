@@ -140,7 +140,8 @@ Which kind a button is:
 - **Labels are in normal case,** like "Max all omega". Proper names keep theirs (Auto Play, Pets+).
 - **A quiet toggle that is on** (Watching, Saved) keeps its hover fill.
 - **"Click again"** (a risky press asking to be sure) lies over the button in the same shape, in the colours its kind has
-  on hover, and its wash drains away. A list with tabs asks over the list instead (Lists with tabs, below).
+  on hover, and its wash drains away. The second press of a double one is no answer. A list with tabs asks over the
+  list instead (Lists with tabs, below).
 - Tabs, navigation, on/off switches and tiles aren't action buttons. An on/off state is a switch (see Page layout).
 - **Icon-only buttons** stay bare until pointed at. **Disabled** ones fade, `cursor: not-allowed`.
 - **Focus:** a 2 px accent outline, 2 px out, on keyboard focus only (`:focus-visible`). **Press:** `scale(0.95)`.
@@ -545,8 +546,15 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   the page can work it out as the game does; one it can't keeps the words alone. A second button for all takes away
   ("Reset all", "Lock all") and asks first; a pick out of a few steps (a star, a kind) is a row of buttons, and "All to"
   for everyone. Things the game has no pictures of are tiles of their names alone. _test (upgrades-page)_
+- **Things that open one after another have switches too** (`openedBy`: territories, what the Rift unlocks, the arena's
+  bonuses). The game keeps one number for them; a switch moves it, and the line under its word says what goes with it
+  ("The ones before it come with it."). The number itself is a small tile over them. _test (upgrades-page)_
 - **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
   characters, its own right side, or a change for all that is planned from what the game holds by then.
+- **A tab with several groups can start its pick with "All"** (Summoning's colours, the crop seeds), picked at rest; a
+  group shows its own sign there (a colour's essence stone). A tab that is no list of things (Farming's field) keeps its
+  own page (Farming's field): what changes all of it still stands on the right, the cheats under it, so no tab moves
+  them. A long name takes a line more, never a cut. _test (upgrades-page)_
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
@@ -992,6 +1000,18 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **"Restart to use this"** stands, in amber, only at a setting that isn't what the injector started with.
 - **An automation's settings are on its page** in the Automation section, in that page's rows.
 - **Settings' drawing** is two sliders, Raw settings' a pair of braces.
+
+### Account Options (decided 2026-12-24)
+
+- **A line per slot, all as high:** its number in the game, its name over what it does (cut to one line), its value at
+  the right edge. The picked slot stands beside the list from 1280 px with its whole note, its warning and its field
+  (`detailSide.js`, the field of a pressed picture); in a smaller window it opens under its line. Nothing in the list
+  is edited in place, so nothing moves and no field is hit by accident.
+- **A value that wasn't saved** says so on its line once another slot is picked, and aloud: "Not saved", "Not undone", or
+  "May have saved" and "May be undone" where nobody knows.
+- **A slot the menu's search opens** is picked; a guess it opened stays in the list until Hide AI guesses is flipped.
+- **The side keeps what is being typed** when the window crosses 1280 px, focus and all, and nothing is saved by it. In a
+  field Escape takes the draft back first; without one it goes back to the slot's line.
 
 ### History (decided 2026-12-24)
 

@@ -135,6 +135,23 @@ test("the search looks everywhere and leaves the page alone, until This page onl
     assert.equal(open.val, true, "and the answers are back");
 });
 
+test("a line that stands in a picked line's detail beside the list is left alone (#735)", async () => {
+    await onlyThisPage(true);
+    const { closest } = rows[0];
+    rows[0].closest = (selector) => (selector.includes(".history-side") ? rows[0] : null);
+    const moved = { type: "childList", target: pane, addedNodes: [rows[0]], removedNodes: [] };
+    try {
+        await type("candy", settle);
+        pageChanged([moved]);
+        assert.deepEqual(matching(), ["Big Candy"], "it isn't searched, so it isn't hidden either");
+    } finally {
+        rows[0].closest = closest;
+        pageChanged([moved]);
+        await type("", settle);
+        await onlyThisPage(false);
+    }
+});
+
 test("another page starts the search fresh", async () => {
     await onlyThisPage(true);
     await type("candy", settle);
