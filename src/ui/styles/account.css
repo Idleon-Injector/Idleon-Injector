@@ -120,8 +120,9 @@
  * Advanced › Account Options: a line per slot (its number in the game, its name over what it does, its value), all as
  * high; the picked one's whole note and its field stand beside the list from 1280 px (history.css), else under the line.
  */
-.account-row.option-row {
+.tabbed-list__body .account-row.option-row.option-row {
     display: block;
+    min-height: 0;
     padding: 0;
 }
 .option-row.is-open {
@@ -133,7 +134,7 @@
     align-items: center;
     gap: 0 14px;
     width: 100%;
-    min-height: 56px;
+    min-height: 60px;
     padding: 7px var(--row-pad);
 }
 .option-row .option-row__head::after {
@@ -162,9 +163,9 @@
     font-weight: 450;
     color: var(--c-danger-soft-text);
 }
-.option-row > .option-detail {
+.viewport .option-row > .option-detail.row-detail {
     margin: 0;
-    padding: 0 var(--row-pad) 6px calc(var(--row-pad) + 2.6rem + 14px);
+    padding: 0 var(--row-pad) 2px calc(var(--row-pad) + 2.6rem + 14px);
     --press-side: 440px;
 }
 /* Under its line, the line's own note unfolds; beside the list the detail has it. */
@@ -189,6 +190,29 @@
     max-width: 27rem;
     margin-top: 18px;
     padding: 0;
+}
+.viewport .option-row > .option-detail > .press-values.option-item {
+    min-height: 0;
+    margin-top: 6px;
+}
+/* Its field is the one beside the list, not a number that ends a list's line (number-input.css). */
+.viewport .option-row > .option-detail > .press-field.option-item.account-row .number-input-wrapper > input {
+    flex: 1 1 auto;
+    padding: 0;
+    text-align: center;
+}
+.viewport
+    .option-row
+    > .option-detail
+    > .press-field.option-item.account-row
+    .number-input-wrapper
+    > .btn-icon.btn-sm.number-input-btn {
+    align-self: center;
+    height: 30px;
+    margin: 0 4px;
+}
+.viewport .option-row > .option-detail > .press-field.option-item.account-row .number-input-btn:first-child::before {
+    content: none;
 }
 /* A slot of words (a guild name, a list of ids) says when it goes on. */
 .viewport .option-detail .option-text > input {
@@ -235,9 +259,9 @@
     .option-row__value {
         max-width: 6rem;
     }
-    .option-row > .option-detail {
-        padding-left: var(--row-pad);
-        --press-side: 280px;
+    .viewport .option-row > .option-detail.row-detail {
+        padding-left: calc(var(--row-pad) + 2.1rem + 10px);
+        --press-side: 220px;
     }
 }
 
