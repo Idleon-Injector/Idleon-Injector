@@ -195,6 +195,13 @@
     min-height: 0;
     margin-top: 6px;
 }
+/* As wide as its number's size reckons with (--room, press-page.css), so a long one is whole. */
+.viewport .option-detail > .press-field.option-item.account-row .number-input-wrapper {
+    width: min(100%, var(--press-side) - 158px);
+}
+.viewport .option-detail > .press-field.option-item.account-row > .account-row__controls {
+    min-width: 0;
+}
 /* Its field is the one beside the list, not a number that ends a list's line (number-input.css). */
 .viewport .option-row > .option-detail > .press-field.option-item.account-row .number-input-wrapper > input {
     flex: 1 1 auto;
@@ -261,7 +268,7 @@
     }
     .viewport .option-row > .option-detail.row-detail {
         padding-left: calc(var(--row-pad) + 2.1rem + 10px);
-        --press-side: 220px;
+        --press-side: 300px;
     }
 }
 
