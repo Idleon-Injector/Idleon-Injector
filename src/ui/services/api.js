@@ -374,7 +374,8 @@ export const NO_ANSWER = "No answer from the game. It may have saved.";
  * When the answer gets lost, the server is asked for it again: a write that landed is a success, and one that never
  * got there fails as it did, also with the injector closed since before the write (`change.unreachable`).
  * The game's cached totals built from the values go along too (`clear`), so they are cleared whether the page hears it.
- * The error is marked `unsure` when nobody knows (then the change stays in the log), and `unreachable` when the server can't be
+ * The error is marked `unsure` when nobody knows (then the change stays in the log, and `write` is what readAnswer asks
+ * later), and `unreachable` when the server can't be
  * asked at all.
  */
 async function sendWrite(endpoint, body, writes, change) {
@@ -400,16 +401,22 @@ async function sendWrite(endpoint, body, writes, change) {
             { whole: true }
         );
     } catch (error) {
-        if (error.status) throw error;
-        const timeoutMs = Math.min(3000, requestLimit.timeoutMs);
-        return _request(`/changes/answer?write=${write}`, {}, { timeoutMs, whole: true }).catch((again) => {
+        if (error.status) throw Object.assign(error, { write });
+        return readAnswer(write).catch((again) => {
             if (again.status === 404 || (change?.unreachable && !again.status && !again.timedOut)) throw error;
             throw again.status
-                ? again
-                : Object.assign(new Error(NO_ANSWER), { unsure: true, unreachable: !again.timedOut });
+                ? Object.assign(again, { write })
+                : Object.assign(new Error(NO_ANSWER), { unsure: true, unreachable: !again.timedOut, write });
         });
     }
 }
+
+/**
+ * What became of a write whose answer got lost (an error's `write`): its answer. Rejects with why it failed, with
+ * `status` 404 when it never arrived, and without a `status` when the injector can't be asked now.
+ */
+export const readAnswer = (write) =>
+    _request(`/changes/answer?write=${write}`, {}, { timeoutMs: Math.min(3000, requestLimit.timeoutMs), whole: true });
 
 /**
  * Unified read/write helper with built-in typed verification.
