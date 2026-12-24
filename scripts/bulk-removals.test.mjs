@@ -2,7 +2,7 @@
 // on one click.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { answerReadsOf, importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // The tooltip that says "Click again to …" places itself on the next frame.
@@ -373,9 +373,10 @@ for (const [file, label] of [
 
 test("bundles: Buy all asks in the tray with the inventory warning, and buys on the answer", async () => {
     const root = (await importRepo("src/ui/pages/account/bundles/bundles.js")).default.component();
-    const buyAll = () => elements(root).find((node) => node.nodeName === "button" && text(node).trim() === "Buy all");
     const inTray = (name) => elements(root).find((node) => String(node.attributes.class).split(" ").includes(name));
-    await until(() => buyAll() && /· \d+ owned/.test(text(inTray("tabbed-list__tools-label"))), "Buy all");
+    const rest = () => elements(inTray("bundle-all"));
+    const buyAll = () => rest().find((node) => node.nodeName === "button" && text(node).trim() === "Buy all");
+    await until(() => /^\d+ owned/.test(text(inTray("press-values__where"))), "Buy all");
     await settle(100);
     const buys = () => requests.filter((entry) => entry === "POST /api/toggle").length;
 
@@ -384,7 +385,7 @@ test("bundles: Buy all asks in the tray with the inventory warning, and buys on 
     await settle(100);
     assert.match(
         text(inTray("tabbed-list__tools-label")),
-        /^Buy \d+ gem shop packs?\? Free up inventory space first, or items may be lost\.$/,
+        /^Buy \d+ packs?\? Free up inventory space first, or items may be lost\.$/,
         "the first press asks, with the warning"
     );
     assert.equal(buys(), before, "nothing was bought");
@@ -481,7 +482,7 @@ test("salt-lick.js: Refresh waits for a Max all, and Max all and Reset all wait 
         pressed = click(max());
         await until(() => write.reached, "the Max all write to be sent");
         await until(() => named("Refresh").every((node) => node.attributes.disabled), "Refresh to wait for Max all");
-        reread = holdNext((url, body) => url.endsWith("/game/gga/read") && body.path === "gga.SaltLick");
+        reread = holdNext((url, body) => pathsRead(url, body).includes("gga.SaltLick"));
         write.release();
         await until(() => reread.reached, "the read after the refused Max all");
         await until(
@@ -600,14 +601,18 @@ test("salt-lick.js: Max all and Reset all wait while the read after a refused Ma
         assert.equal(showsText(root, /Couldn't read the salt lick/), false, "no read failed yet");
         // Max all reads the levels first to plan its writes; the read after its refusal is the second one.
         let reads = 0;
-        const reread = holdNext(
-            (url, body) => url.endsWith("/game/gga/read") && body.path === "gga.SaltLick" && ++reads === 2
-        );
+        const reread = holdNext((url, body) => pathsRead(url, body).includes("gga.SaltLick") && ++reads === 2);
         const pressed = click(named("Max all")[0]);
         await until(() => reread.reached, "the read after the refused Max all");
-        reread.release(new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 }));
-        await pressed;
-        await until(() => showsText(root, /Couldn't read the salt lick/), "the failed read to be said, on screen");
+        // It fails alone too, when the reads it went out with failed as one.
+        const restoreReads = answerReadsOf((path) => path === "gga.SaltLick", { error: "The game didn't answer" });
+        try {
+            reread.release(new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 }));
+            await pressed;
+            await until(() => showsText(root, /Couldn't read the salt lick/), "the failed read to be said, on screen");
+        } finally {
+            restoreReads();
+        }
         await until(
             () => bulk().every((node) => node.attributes.disabled),
             "the bulk actions to wait after the failed read"
@@ -779,14 +784,14 @@ test("salt-lick.js: the reload after an undo and the read after a refused Max al
         // The undo has the pages of the tests above read again too (with a request for the game's pictures, which the fake
         // game has none of): they are done before the write lands.
         await until(() => Date.now() - lastSent > 400, "the other pages' reads to end");
-        const reads = holdAnswers((url, body) => url.endsWith("/game/gga/read") && body.path === "gga.SaltLick");
+        const reads = holdAnswers((url, body) => pathsRead(url, body).includes("gga.SaltLick"));
         write.release();
         await until(() => reads.count() > 0, "a read after the refused Max all");
         // A read that didn't wait for the first would be sent by now.
         await fetchConfig();
         await settle(200);
         assert.equal(reads.count(), 1, "the second read waits for the first");
-        const second = holdAnswers((url, body) => url.endsWith("/game/gga/read") && body.path === "gga.SaltLick");
+        const second = holdAnswers((url, body) => pathsRead(url, body).includes("gga.SaltLick"));
         reads.release();
         await until(() => second.count() === 1, "the second read, once the first answered");
         second.release();

@@ -27,6 +27,7 @@ const { button, div, input, p, span } = van.tags;
  * @param {string} [opts.openerClass]
  * @param {string} [opts.panelClass]
  * @param {boolean} [opts.startOpen] the list shows at once, where picking is the first thing to do
+ * @param {boolean} [opts.lazy] make the options when the list first opens, where many of them wait on one page
  * @param {string} [opts.placeholder] the search field's own words
  * @returns {{ opener: HTMLElement, panel: HTMLElement, list: HTMLElement, isOpen: () => boolean, close: () => void }}
  */
@@ -44,9 +45,11 @@ export const PickInPlace = ({
     openerClass = "",
     panelClass = "",
     startOpen = false,
+    lazy = false,
     placeholder = "Search",
 }) => {
     const open = van.state(startOpen);
+    const opened = van.state(startOpen || !lazy);
     const query = van.state("");
     const words = () => query.val.trim().toLowerCase();
     // Names that start with the typed words come first, then names with a word that does. Under headings the list's
@@ -96,6 +99,7 @@ export const PickInPlace = ({
           })
         : null;
     const list = div({ class: "pick-in-place__list", role: "listbox", "aria-label": name }, () => {
+        if (!opened.val) return div();
         // Once per draw: `options` can be long (Home's Pin a cheat lists every command).
         const options = shown();
         return div(
@@ -158,6 +162,7 @@ export const PickInPlace = ({
             onclick: () => {
                 open.val = !open.val;
                 if (!open.val) return close();
+                opened.val = true;
                 // The list takes focus where the player types or picks next.
                 requestAnimationFrame(() =>
                     (

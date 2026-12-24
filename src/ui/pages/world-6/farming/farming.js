@@ -36,6 +36,7 @@ import { ActionButton } from "../../../components/views/account/components/Actio
 import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { openTabFirst } from "../../../components/views/account/openTabFirst.js";
 import { TabbedList, loadParts, toolsPerTab } from "../../../components/views/account/tabShared.js";
 import {
     bonusText,
@@ -63,11 +64,21 @@ const farmName = (raw) =>
 
 // ---- Crop Depot --------------------------------------------------------------------------------------------------
 
-const CropDepotPart = ({ pictures: picturesOf }) => {
+const CropDepotPart = ({ pictures: picturesOf, showIn }) => {
     const pictures = picturesOf({ kind: "crop" });
-    const list = NumberList({ pictures });
+    // A list per seed: hundreds of crops, made a seed at a time while the tab is closed.
+    const shows = new Map();
+    const node = div({ class: "crop-depot" });
+    const showSeed = (seed, rows) => {
+        if (!shows.has(seed)) {
+            const list = NumberList({ pictures });
+            node.append(list.node);
+            shows.set(seed, showIn(list.show));
+        }
+        shows.get(seed)(rows);
+    };
     return {
-        content: list.node,
+        content: node,
         load: async () => {
             const [rawCrops, seeds] = await Promise.all([gga("FarmCrop.h"), readSeeds()]);
             const held = rawCrops ?? {};
@@ -82,7 +93,11 @@ const CropDepotPart = ({ pictures: picturesOf }) => {
                 section: seeds[seed].name,
             }));
             await pictures.load(rows.map((row) => row.key));
-            list.show(rows);
+            for (const seed of new Set(rows.map((row) => row.section)))
+                showSeed(
+                    seed,
+                    rows.filter((row) => row.section === seed)
+                );
         },
     };
 };
@@ -349,10 +364,15 @@ const FarmingTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Farming", busy });
     const activeId = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeId);
+    const showIn = openTabFirst(activeId);
     const load = () => run(() => loadParts(parts));
     // What Set all sets on the Plots tab: the plots' ranks, or Land Rank's levels.
     const column = van.state("rank");
-    for (const tab of TABS) parts.set(tab.id, tab.part({ pictures: (opts) => picturesOf(tab.id, opts) }));
+    for (const tab of TABS)
+        parts.set(
+            tab.id,
+            tab.part({ pictures: (opts) => picturesOf(tab.id, opts), showIn: (show) => showIn(tab.id, show) })
+        );
 
     load();
 
@@ -410,19 +430,19 @@ const lines = async () => {
     ]);
     const bonuses = toIndexedArray(rankBonuses ?? []);
     return [
-        ...CROP_NAMES.filter(Boolean).map((name) => [name]),
+        ...CROP_NAMES.filter(Boolean).map((name) => [name, "", "depot"]),
         ...linesOf(
             markets,
             (upgrade, i) =>
                 i < MARKETS.length * MARKET_SIZE &&
-                !UNLOCKS.has(farmName(upgrade[0])) && [farmName(upgrade[0]), bonusText(upgrade[1])]
+                !UNLOCKS.has(farmName(upgrade[0])) && [farmName(upgrade[0]), bonusText(upgrade[1]), "market"]
         ),
         ...linesOf(
             exotic,
-            (upgrade) => upgrade[0] !== "NAME_MAGNI" && [farmName(upgrade[0] ?? ""), bonusText(upgrade[1])]
+            (upgrade) => upgrade[0] !== "NAME_MAGNI" && [farmName(upgrade[0] ?? ""), bonusText(upgrade[1]), "exotic"]
         ),
-        ...linesOf(ranks, (_, i, name) => i < UPGRADE_COUNT && [normalCase(name), bonusText(bonuses[i])]),
-        ...linesOf(stickers, (_, i, name) => name !== "Nonexistent_Sticker" && [normalCase(name)]),
+        ...linesOf(ranks, (_, i, name) => i < UPGRADE_COUNT && [normalCase(name), bonusText(bonuses[i]), "plots"]),
+        ...linesOf(stickers, (_, i, name) => name !== "Nonexistent_Sticker" && [normalCase(name), "", "stickers"]),
     ];
 };
 

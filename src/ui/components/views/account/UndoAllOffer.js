@@ -5,6 +5,7 @@
  * It lies over the space beside that control, out of the layout, so nothing moves; it stays for UNDO_MS (longer
  * while the pointer or focus is on it), then goes. Undoing shows "saving…", then confirms in place (an accent wash
  * and ✓); a refusal says why there and pulses twice.
+ * A page's own change that isn't in the change log (a setting) offers it with `offerUndo`, which takes how to undo it.
  * Undo of a save nobody knows the end of stays until it is used, and so does one that got no answer itself: its button
  * stands beside the reason, for the next press.
  */
@@ -63,9 +64,11 @@ export const place = (node, anchor) => {
         const at = anchor.getBoundingClientRect();
         const mid = at.top + at.height / 2;
         const end = tools.getBoundingClientRect().right;
+        // Tools of pictures and full-width fields keep an empty line free for it.
+        const kept = tools.querySelector("[data-undo-line]");
         // Not the offer's own box: placed again for its reason, it may take the line it is on.
         const boxes = [...tools.children]
-            .filter((child) => child !== node)
+            .filter((child) => child !== kept && child !== node)
             .map((child) => child.getBoundingClientRect())
             .filter((box) => box.width);
         // The words' line ends where its words do.
@@ -74,9 +77,13 @@ export const place = (node, anchor) => {
         const said = tools.previousElementSibling ? [words.getBoundingClientRect()] : [];
         const middleOf = (box) => box.top + box.height / 2;
         const others = boxes.filter((box) => Math.abs(middleOf(box) - mid) >= 8);
-        const lines = [mid, ...said.map(middleOf), ...others.map(middleOf)];
+        const lines = kept
+            ? [middleOf(kept.getBoundingClientRect())]
+            : [mid, ...said.map(middleOf), ...others.map(middleOf)];
         for (const lineMid of lines) {
-            const onLine = [...boxes, ...said].filter((box) => Math.abs(middleOf(box) - lineMid) < 8);
+            // Beside a kept line the words may run to a second one, with their middle under it.
+            const near = (box) => (kept ? box.top < lineMid + 14 && box.bottom > lineMid - 14 : false);
+            const onLine = [...boxes, ...said].filter((box) => Math.abs(middleOf(box) - lineMid) < 8 || near(box));
             const used = Math.max(...onLine.map((box) => box.right));
             if (end - used < natural + GAP) continue;
             node.style.setProperty("--undo-all-bg", "transparent");
@@ -84,6 +91,19 @@ export const place = (node, anchor) => {
             node.style.left = `${anchor.offsetLeft + (end - at.left) - natural}px`;
             node.style.width = `${natural}px`;
             return false;
+        }
+        // A reason too long for what the words leave free of the kept line takes all of it while it stands there.
+        if (kept) {
+            const keptMid = lines[0];
+            const top = Math.min(keptMid - 14, ...said.map((box) => box.top));
+            const bottom = Math.max(keptMid + 14, ...said.map((box) => box.bottom));
+            const { left } = tools.getBoundingClientRect();
+            node.style.setProperty("--undo-all-bg", surfaceOf(tools));
+            node.style.top = `${middle(anchor) + (top + bottom) / 2 - mid}px`;
+            node.style.height = `${bottom - top}px`;
+            node.style.left = `${anchor.offsetLeft + left - at.left}px`;
+            node.style.width = `${end - left}px`;
+            return true;
         }
     }
     const right = anchor.offsetLeft - GAP;
@@ -152,7 +172,7 @@ const offer = (action, anchor) => {
         again.val = false;
         clearTimeout(self.timer);
         try {
-            const { warning } = await undoAction(action.id);
+            const { warning } = (await (action.undo ? action.undo() : undoAction(action.id))) ?? {};
             // Undone with a warning: it says so where a refusal would, and stays as long.
             reason.val = warning ?? "";
             state.val = "done";
@@ -216,6 +236,9 @@ const offer = (action, anchor) => {
     });
     return self;
 };
+
+/** Offer to undo what `anchor` just did with `undo`, which throws why when it can't. */
+export const offerUndo = (anchor, undo) => (lastBulkAction.val = { action: { id: null, entries: 1, anchor, undo } });
 
 van.derive(() => {
     const action = lastBulkAction.val?.action;

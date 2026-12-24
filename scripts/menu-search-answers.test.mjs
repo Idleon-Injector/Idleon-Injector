@@ -56,6 +56,7 @@ menuTree.val = buildMenuTree([
         ["Clover Shrine", "Drop Rate %"],
         ["Dropper", "Drop Rate of all characters on the same map, which nobody reads"],
     ]),
+    { ...page("account.storage-tabs", "Storage", []), world: "account" },
 ]);
 globalThis.window.requestIdleCallback = (fn) => setImmediate(fn);
 await readLines();
@@ -94,7 +95,7 @@ const type = async (value) => {
     await settle();
 };
 const more = () => panel.querySelector(".answers__more");
-const shownOften = () => !panel.querySelector(".answers__often").hidden;
+const headings = () => panel.querySelectorAll(".answers__heading").map(text);
 
 beforeEach(async () => {
     for (const listener of onPage.keydown) listener({ key: "Escape", target: field, preventDefault() {} });
@@ -105,8 +106,16 @@ beforeEach(async () => {
     await settle();
 });
 
-test("before a word is typed it lists what players look for, the things that are there", () => {
-    assert.ok(shownOften());
+/** Opens the search anew, before a word is typed. */
+const showEmpty = async () => {
+    onPage.keydown[0]({ key: "Escape", target: field, preventDefault() {} });
+    await settle();
+    field.listeners.focus();
+    await settle();
+};
+
+test("with nothing used yet it lists what players look for, the things that are there", () => {
+    assert.deepEqual(headings(), ["Popular"]);
     assert.deepEqual(names(), ["Loot straight to chest", "Drop rate", "Pets", "Stamps"]);
     assert.deepEqual(wheres(), ["wide autoloot", "multiply drop", "World 1", "World 1"]);
     assert.ok(more().hidden);
@@ -303,6 +312,7 @@ test("what a search found takes the focus, unless the player moved it on while t
         classList: { add() {}, remove() {} },
         scrollIntoView() {},
         addEventListener() {},
+        dispatchEvent() {},
         matches: () => true,
         focus: () => focused++,
     };
@@ -324,4 +334,90 @@ test("what a search found takes the focus, unless the player moved it on while t
     globalThis.document.activeElement = field;
     await appears();
     assert.equal(focused, 1);
+});
+
+test("before a word is typed it lists what was used last, the newest first, then what players look for", async () => {
+    localStorage.removeItem("searchLast");
+    // From the search: a page's line, then a cheat used right in its line.
+    await type("clover stamp");
+    await press(line("Drop Rate %").querySelector(".account-row__bonus"));
+    field.listeners.focus();
+    await type("wide autoloot");
+    await press(switchOf(answers()[0]));
+    // From the sidebar: a page; the one before it was opened by the answer, so it isn't listed twice.
+    store.openMenu({ world: 1, page: "w1.forge" });
+    await settle();
+    store.openMenu({ world: 1, page: "w1.statues" });
+    await settle();
+    await showEmpty();
+    assert.deepEqual(headings(), ["Last used", "Popular"]);
+    assert.deepEqual(
+        names(),
+        ["Forge", "Loot straight to chest", "Drop Rate %", "Drop rate", "Pets", "Stamps"],
+        "the open page is left out, what was used isn't popular as well"
+    );
+    assert.equal(wheres()[2], "Stamps · Clover Stamp");
+    await key("ArrowDown");
+    assert.equal(picked(), "Loot straight to chest", "the arrows pass over the headings");
+
+    // Kept as text by the browser: anything odd, and what the menu no longer has, is left out.
+    const gone = { label: "Old page", target: { world: 1, page: "w1.gone" } };
+    const old = { kind: "Cheat", label: "gone", command: "gone", target: { view: "CHEATS", cheat: "gone" } };
+    localStorage.setItem("searchLast", JSON.stringify([null, 3, {}, gone, old]));
+    await showEmpty();
+    assert.deepEqual(headings(), ["Popular"]);
+    // A page that moved since is still offered, on the tab it became.
+    const moved = { label: "Bags & Chests", target: { world: "account", page: "account.storage" } };
+    localStorage.setItem("searchLast", JSON.stringify([moved]));
+    await showEmpty();
+    assert.deepEqual(headings(), ["Last used", "Popular"]);
+    await press(answers()[0]);
+    assert.equal(store.app.menuPage, "account.storage-tabs");
+    assert.equal(tabRequest.val?.tab, "bags");
+    await showEmpty();
+    localStorage.setItem("searchLast", "{");
+    await showEmpty();
+    assert.deepEqual(headings(), ["Popular"]);
+    localStorage.removeItem("searchLast");
+});
+
+test("on the Cheats page the cheats used last and the popular ones are still listed", async () => {
+    localStorage.removeItem("searchLast");
+    await type("wide autoloot");
+    await press(switchOf(answers()[0]));
+    store.openMenu({ view: "CHEATS" });
+    await settle();
+    await showEmpty();
+    assert.deepEqual(names(), ["Loot straight to chest", "Drop rate", "Pets", "Stamps"]);
+    assert.deepEqual(headings(), ["Last used", "Popular"], "the Cheats page itself isn't listed");
+    localStorage.removeItem("searchLast");
+});
+
+test("a setting of the Settings page used last goes by its own name, and Settings isn't listed for it", async () => {
+    localStorage.removeItem("searchLast");
+    await type("which browser");
+    assert.equal(names()[0], "Which browser");
+    await press(answers()[0]);
+    await settle();
+    store.openMenu({ world: 1, page: "w1.statues" });
+    await settle();
+    await showEmpty();
+    assert.deepEqual(names().slice(0, 2), ["Which browser", "Loot straight to chest"]);
+    localStorage.removeItem("searchLast");
+});
+
+test("a stored entry that is damaged is left out, the others are listed", async () => {
+    const forge = { label: "Forge", where: "World 1", target: { world: 1, page: "w1.forge" } };
+    localStorage.setItem(
+        "searchLast",
+        JSON.stringify([
+            { label: "x", target: { bonus: "y" } },
+            { label: "x", target: { world: 1, page: "w1.forge", bonus: null } },
+            forge,
+        ])
+    );
+    await showEmpty();
+    assert.deepEqual(headings(), ["Last used", "Popular"]);
+    assert.equal(names()[0], "Forge");
+    localStorage.removeItem("searchLast");
 });

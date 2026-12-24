@@ -22,13 +22,14 @@ const { div, span } = van.tags;
  *   real cap, the value Max fills up to; a number that isn't a limit never gets the slash. A row with a cap has Max
  *   (DESIGN.md's Page standards), filling up to the cap, unless `maxAction` names its own.
  * - `renderBadge(value)` is a state (Equipped, Locked), a plain muted word just before the field.
- * - `unset` is a stored value that means "not set" (a locked talent's -1); the field shows it empty, and leaving the
- *   empty field untouched saves nothing.
+ * - `unset` is a stored value that means "no number here" (a locked talent's or a complete achievement's -1): the row
+ *   shows no field and no buttons, its badge says it, and only what the last save said (Undo) stays.
  * - `setAll` makes the row a line its list's Set all acts on (`linesIn`): `{ min, path }`, where `path` (the one place
  *   the value lives) lets many lines save in one write; without it each line saves through `write`. Only for a row
  *   whose `write` takes the value as the field shows it. `refuse(value)`, when given, names a value `write` can't take
  *   (Set all then writes nothing).
- * - `failure`, a state, holds why the last save failed ("" when it didn't), for a page that says it where the row was
+ * - `failure`, a state, holds why the last save failed ("" when it didn't; the page sets it to "" once something else
+ *   saved the value), for a page that says it where the row was
  *   opened from, once the row is closed.
  * - `dropWhenOff` puts the stored value back when `disabled` turns the row off, with what it said: what was typed was for
  *   something that's gone, and a field that's off can't take it back itself.
@@ -114,12 +115,9 @@ export const EditableNumberRow = ({
     };
     // A real cap is what Max fills up to, so a capped row has Max; it steps aside while the cap is unknown.
     const max = maxAction ?? (cap === null ? null : { value: capNow, hidden: () => capNow() === null });
+    const isUnset = (value) => unset !== null && value === unset;
     const formatCommittedValue = (value) =>
-        unset !== null && value === unset
-            ? ""
-            : typeof formatter === "function"
-              ? formatter(value ?? 0)
-              : String(value ?? 0);
+        isUnset(value) ? "" : typeof formatter === "function" ? formatter(value ?? 0) : String(value ?? 0);
     const { inputValue, status, reason, undo, handlers, run, isDisabled, applyValue, focus, blur, cancel } =
         useNumericEditor({
             valueState,
@@ -138,7 +136,12 @@ export const EditableNumberRow = ({
             off = now;
         });
     }
-    if (failure) van.derive(() => (failure.val = status.val === "error" ? reason.val : ""));
+    if (failure) {
+        // A refused undo isn't one: the value was saved, and the row says why it stays.
+        van.derive(() => (failure.val = status.val === "error" && !undo.refused.val ? reason.val : ""));
+        // The page took it back (All to saved it, a Refresh read it): the row lets go of it too.
+        van.derive(() => failure.val === "" && status.rawVal === "error" && cancel());
+    }
 
     // Buttons stay enabled while the row saves, so Tab onto one never loses focus; a click then saves after it.
     const renderBuiltInAction = (action, fallbackLabel, fallbackValue, variant = "quiet") => {
@@ -186,9 +189,19 @@ export const EditableNumberRow = ({
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     saveStateClass(status.val, undo),
                     oneLine.val && "account-row--one-line",
-                    rowMore && (rowMore.open() ? "has-more is-more" : "has-more")
+                    // A row that just lost its field (Done) has nothing open any more, and no "…" to close it with.
+                    rowMore && (rowMore.open() && !isUnset(valueState.val) ? "has-more is-more" : "has-more"),
+                    // Only the field: a list's row then shows no "…", a tap on the number gives it its − and +.
+                    rowMore && !max && !resetAction && !extraActions.length && "has-more--field"
                 ),
             ...handlers,
+            // While the number, its − or its + has the focus: on a phone the + stands where the row's "…" is.
+            onfocusin: (e) =>
+                row.toggleAttribute("data-in-number", row.querySelector(".number-input-wrapper").contains(e.target)),
+            onfocusout: (e) => {
+                row.removeAttribute("data-in-number");
+                handlers.onfocusout?.(e);
+            },
         },
         info,
         // The badge only adds what the field doesn't say, a state; the value and its cap show once, in the field.
@@ -209,6 +222,8 @@ export const EditableNumberRow = ({
                 class: () =>
                     joinClasses(
                         "account-row__controls",
+                        isUnset(valueState.val) &&
+                            `account-row__controls--${status.val || undo.offer.val ? "said" : "locked"}`,
                         typeof controlsClass === "function" ? controlsClass() : controlsClass
                     ),
             },

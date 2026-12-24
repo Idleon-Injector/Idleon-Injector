@@ -98,6 +98,8 @@
         flex: none;
     }
     .viewport .world-sub-pane .account-list {
+        /* Not as wide as its longest row of pictures: that one slides. */
+        min-width: 0;
         overflow: visible;
     }
     .viewport .world-sub-pane .tabbed-list {
@@ -107,6 +109,42 @@
     .viewport .world-sub-pane .tabbed-list__body {
         flex: none;
         overflow: visible;
+    }
+}
+
+/* The game's own window as it first opens (960 x 572): what stands over a page's list stands closer, so the list starts
+   in the upper half. */
+@media (max-height: 640px) and (min-width: 761px) and (max-width: 1023px) {
+    .viewport {
+        padding-top: 16px;
+    }
+    .viewport .tab-pane {
+        padding-bottom: 0;
+    }
+    .viewport .account-tab-header {
+        padding-top: 10px;
+        padding-bottom: 8px;
+    }
+    .viewport .account-tab-header__title {
+        font-size: 1.625rem;
+    }
+    .viewport .account-tab-header__desc {
+        margin-top: 2px;
+        line-height: 1.35;
+    }
+    .viewport .picture-row .picture-row__item {
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+    .viewport .picture-row .picture-row__art {
+        margin-bottom: 2px;
+    }
+    .viewport .account-page-toolbar {
+        padding-bottom: 4px;
+    }
+    .viewport .press-part > .account-section__header {
+        padding-top: 8px;
+        padding-bottom: 6px;
     }
 }
 

@@ -95,6 +95,19 @@ const clickerLetters = (src) => {
 };
 const placeNames = (src) =>
     [...src("src/ui/components/views/account/placeNames.js").matchAll(/"([^"]{2,})"/g)].map((m) => m[1]);
+/** The items of a type whose names aren't its prefix with a number from 1 to 400, which is what the pages' itemKeys reads. */
+const oddItems = (game, typeGen, prefix) => {
+    const ids = [];
+    let type = "";
+    // The game writes an item's type, then adds the item by name.
+    for (const [, setType, id] of game.matchAll(/typeGen="(\w+)"|addNewEquip\("(\w+)"/g)) {
+        if (setType) type = setType;
+        else if (type === typeGen) ids.push(id);
+    }
+    if (!ids.length) throw new Error(`no ${typeGen} items in the game's code`);
+    return ids.filter((id) => !(id.replace(prefix, "") >= 1 && id.replace(prefix, "") <= 400));
+};
+const oddKeys = (src, file, name, prefix) => stringsOf(src(file), name).filter((id) => id !== prefix);
 
 export const ASSUMPTIONS = [
     {
@@ -154,6 +167,66 @@ export const ASSUMPTIONS = [
                 ])
             );
         },
+    },
+    {
+        where: "src/ui/pages/account/task-board/tasks.js (MERITS)",
+        what: "the merits that have a short name",
+        // The page's own rule for one the game sells: words, and a price.
+        actual: (game) =>
+            sorted(
+                new Set(
+                    readList(game, "TaskShopDesc")
+                        .flat()
+                        .filter((merit) => merit[0] !== "IDK_YET" && merit[6] !== "cost")
+                        .map((merit) => String(merit[10]).replace(/^Task/, "task:"))
+                        .map((file) => (file.startsWith("task:") ? file : `item:${file}`))
+                )
+            ),
+        expected: (src) =>
+            sorted(
+                [
+                    ...src("src/ui/pages/account/task-board/tasks.js")
+                        .match(/\bMERITS = \{([\s\S]*?)\n\};/)[1]
+                        .matchAll(/"((?:task|item):\w+)":/g),
+                ].map((m) => m[1])
+            ),
+    },
+    {
+        where: "src/ui/pages/account/task-board/tasks.js (STAGES)",
+        what: "the most stages a task has",
+        actual: (game) =>
+            Math.max(
+                ...readList(game, "TaskDescriptions")
+                    .flat()
+                    .map((task) => task.slice(5).filter((target) => String(target).trim()).length)
+            ),
+        expected: 10,
+    },
+    {
+        where: "src/ui/pages/world-3/hat-rack/hat-rack.js (HAT_KEYS)",
+        what: "premium hats that aren't EquipmentHats1 to 400",
+        actual: (game) =>
+            [...game.replace(/\n/g, "").matchAll(/typeGen="aHelmetMTX";(?:(?!addNewEquip\().)*addNewEquip\("(\w+)"/g)]
+                .map((m) => m[1])
+                .filter((id) => !(Number(/^EquipmentHats(\d+)$/.exec(id)?.[1]) <= 400)),
+        expected: (src) =>
+            stringsOf(src("src/ui/pages/world-3/hat-rack/hat-rack.js"), "HAT_KEYS").filter(
+                (id) => id !== "EquipmentHats"
+            ),
+    },
+    {
+        where: "src/ui/pages/world-4/cape-vine/cape-vine.js (CAPE_KEYS)",
+        what: "capes that aren't EquipmentCape1 to 400",
+        actual: (game) => oddItems(game, "aCape", "EquipmentCape"),
+        expected: (src) => oddKeys(src, "src/ui/pages/world-4/cape-vine/cape-vine.js", "CAPE_KEYS", "EquipmentCape"),
+    },
+    {
+        where: "src/ui/pages/world-7/gallery/2-nametag.js (NAMETAG_KEYS)",
+        what: "nametags that aren't EquipmentNametag1 to 400",
+        // A replica isn't a nametag the Gallery shows.
+        actual: (game) => oddItems(game, "aNametag", "EquipmentNametag").filter((id) => !id.includes("Replica")),
+        expected: (src) =>
+            oddKeys(src, "src/ui/pages/world-7/gallery/2-nametag.js", "NAMETAG_KEYS", "EquipmentNametag"),
     },
     {
         where: "src/cheats/helpers/storageSlots.js (SHARED_BAGS)",
@@ -241,6 +314,16 @@ export const ASSUMPTIONS = [
             if (block === undefined) throw new Error("no CARD_REGIONS list");
             return [...block.matchAll(/\["([A-Z]+)", "[^"]*"\]/g)].map((m) => m[1]);
         },
+    },
+    {
+        // The page shows a pressed card's bonus as the card screen does; it asks the game for the level itself.
+        where: "src/ui/pages/account/cards/cards.js (bonusOf)",
+        what: "the card screen's bonus (the card's level times cList.CardStuff[..][..][4])",
+        actual: (game) =>
+            /RunCodeOfTypeXforThingY\("CardLv",""\+\w+\.string\(this\._GenINFO\[23\]\)\)\*\w+\.asNumber\(this\._GenINFO\[44\]\[4\]\)/.test(
+                game
+            ),
+        expected: true,
     },
     {
         // The card screen draws CardsBorder + the card's level (tier + 1); the page shows tier 1 to 6 in frames 2 to 7.
@@ -569,6 +652,15 @@ export const ASSUMPTIONS = [
                     .map(Number);
             return [...steps("MINIBOSS_SKULLS"), ...steps("WORLD_SKULLS")];
         },
+    },
+    {
+        where: "src/ui/pages/account/clickers/2-poppy.js (SPIRALS_GIVE)",
+        what: "what each of Poppy's Spirals gives, in the game's words",
+        actual: (game, src) => {
+            const words = src("src/ui/pages/account/clickers/2-poppy.js").match(/SPIRALS_GIVE =\s*"([^"]+)"/)[1];
+            return game.includes(words) ? words : null;
+        },
+        expected: (src) => src("src/ui/pages/account/clickers/2-poppy.js").match(/SPIRALS_GIVE =\s*"([^"]+)"/)[1],
     },
     {
         where: "src/cheats/helpers/gamePictures.js (SKULL_FONT)",

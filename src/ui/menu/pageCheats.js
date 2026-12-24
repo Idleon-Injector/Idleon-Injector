@@ -210,11 +210,9 @@ const rowsByCommand = new Map(
 
 /** The longest page command `value` runs ("w4 chips Copper 5" -> "w4 chips"), or "". */
 const pageCommandOf = (value) => {
-    const words = value.split(" ");
-    for (let i = words.length; i > 0; i--) {
-        const command = words.slice(0, i).join(" ");
+    // Asked several times for each of the list's ~9,500 cheats: cut a word off the end, nothing built per call.
+    for (let command = value; command; command = command.slice(0, Math.max(0, command.lastIndexOf(" "))))
         if (rowsByCommand.has(command) || command in PAGE_RUNS) return command;
-    }
     return "";
 };
 
@@ -230,8 +228,13 @@ export const pageOfCheat = (value) => {
     return rowsByCommand.get(command)?.key.split(":")[1] ?? PAGE_RUNS[command] ?? "";
 };
 
-/** A page's panel rows: all its system's rows, on every tab. */
-export const cheatsOfPage = (page) => PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
+/** A page's panel rows: all its system's rows, on every tab, a tab's own first. */
+export const cheatsOfPage = (page) => {
+    const rows = PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
+    // Three games of their own: Orion's boosts do nothing on Bubba's page.
+    if (page.system === "Clickers") return rows.filter((row) => row.tab === page.tab);
+    return page.tab ? [...rows].sort((a, b) => (b.tab === page.tab) - (a.tab === page.tab)) : rows;
+};
 
 /** Old command names that still run (the game side maps them in runCheat): search finds a cheat by them too. */
 export const OLD_NAMES = { "w5 collider": "w3 collider", "automation tarpit": "automation poppy" };

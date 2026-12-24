@@ -10,18 +10,23 @@ const oneLineOf = new WeakMap();
 // The words of a row that never take one line: a second line of them, also while it's hidden.
 const SECOND_LINE = ".account-row__titles > :nth-child(2), .account-row__desc, .account-row__note";
 
+// The row's own save mark, not one of a row inside it.
+const markOf = (row) => {
+    const mark = row.querySelector(".save-state");
+    return mark?.closest(".account-row") === row ? mark : null;
+};
+
 /**
  * How far down a row's save mark (✓, Undo) goes to stand level with the small line under the row's name, so they never
  * lie over the name itself; null for a row without a small line, or whose mark is under its words already.
  */
 const markDrop = (info) => {
-    const row = info.parentElement;
-    const mark = row.querySelector(".save-state");
+    const mark = markOf(info.parentElement);
     const small = info.querySelector(".account-row__titles > :nth-child(2)")?.getBoundingClientRect();
-    if (!small?.height || !mark || mark.closest(".account-row") !== row) return null;
+    if (!small?.height || !mark) return null;
     const box = mark.getBoundingClientRect();
     if (!box.height) return null;
-    const middle = box.top + box.height / 2 - (parseFloat(row.style.getPropertyValue("--mark-drop")) || 0);
+    const middle = box.top + box.height / 2 - (parseFloat(mark.style.getPropertyValue("--mark-drop")) || 0);
     if (middle > info.getBoundingClientRect().bottom) return null;
     return Math.round(small.top + Math.min(small.height, 18) / 2 - middle);
 };
@@ -38,7 +43,8 @@ export const watchOneLine = (info) => {
         entries.forEach(({ target }, i) => {
             const row = target.parentElement;
             row.toggleAttribute("data-mark-low", drops[i] !== null);
-            row.style.setProperty("--mark-drop", drops[i] === null ? "" : `${drops[i]}px`);
+            // On the mark, not the row: everything in a row inherits what is set on it, and is styled again.
+            markOf(row)?.style.setProperty("--mark-drop", drops[i] === null ? "" : `${drops[i]}px`);
         });
         // Every row is measured before the first one changes, and the class goes on here, before the rows are painted: the
         // state's own turn comes after that.
@@ -64,8 +70,9 @@ export const watchOneLine = (info) => {
     return oneLine;
 };
 
-// The row whose quiet buttons are open: one at a time.
-const openRow = van.state(null);
+// Whether the row opened last has its quiet buttons open: one at a time. Each row has a state of its own, so opening
+// one doesn't redraw every row of every page.
+let openRow = van.state(false);
 
 /**
  * On a touch screen nothing can be pointed at, so what comes up beside a row's value (− and +, Max, Exalted) waits
@@ -74,16 +81,20 @@ const openRow = van.state(null);
  * row's class.
  */
 export const RowMore = (info, name = null) => {
-    const open = () => openRow.val === info;
+    const open = van.state(false);
     return {
-        open,
+        open: () => open.val,
         button: button(
             {
                 type: "button",
                 class: "btn-quiet btn-icon row-more",
-                "aria-expanded": () => String(open()),
+                "aria-expanded": () => String(open.val),
                 "aria-label": `More for ${name ?? info.querySelector(".account-row__name")?.textContent ?? "this row"}`,
-                onclick: () => (openRow.val = open() ? null : info),
+                onclick: () => {
+                    if (openRow !== open) openRow.val = false;
+                    openRow = open;
+                    open.val = !open.val;
+                },
             },
             Icons.More()
         ),

@@ -1,14 +1,18 @@
 /**
  * Screenshot every page of the WebUI against the fake game, at desktop and overlay width, and flag the ones
  * that need a look: errors, anything too wide for the window, a break of the layout rules in DESIGN.md's Page
- * standards (layout.mjs, measured at rest and with every row's controls showing), and changes since the baseline.
+ * standards (layout.mjs, measured at rest and with every row's controls showing; boxes.mjs, with the longest numbers
+ * and with what a press opens), and changes since the baseline.
  *
  *   npm run page-shots                      run, compare with the baseline, print the flagged shots
  *   npm run page-shots -- --update-baseline  then make this run the new baseline (after the release check)
  *   npm run page-shots -- --only world-1     only the areas whose name contains "world-1"
  *   npm run page-shots -- --pages w1.anvil,w5.gaming   only these pages (a PR's summary shoots the pages it touches)
- *   npm run page-shots -- --widths 400,740,1024,1440   other window widths (default 1440,400)
+ *   npm run page-shots -- --widths 400,740,1024,1440   other window widths (default 1440,1280,960,800,400)
  *   npm run page-shots -- --config-copies <dir>   History's config history from this folder (none by default)
+ *   npm run page-shots -- --measure          only the layout rules on every page: no pictures, no comparing;
+ *                                            --pictures w1.anvil,w5.gaming takes those pages' pictures all the same
+ *   npm run page-shots -- --part 1/4         every fourth page, so four can run side by side
  *
  * Screenshots go to .scratch/page-shots/current (with report.json and, for changed shots, a diff image);
  * the baseline is .scratch/page-shots/baseline. Both stay outside git. Needs Chrome, Edge or Chromium
@@ -26,14 +30,65 @@ import { setTimeout as delay } from "node:timers/promises";
 import { startFakeApi } from "./fake-api.mjs";
 import { DIFF_THRESHOLD, areaOf, flagsFor, summarize } from "./report.mjs";
 import { collectLayout, layoutBreaks } from "./layout.mjs";
+import { pageBoxBreaks } from "./boxes.mjs";
 
 const require = createRequire(import.meta.url);
 const CDP = require("chrome-remote-interface");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
-/** Desktop, and the in-game overlay's width. */
+/**
+ * The pages whose rows, tables or columns fold in a small window beside the sidebar. A --measure run takes its width on
+ * these (and on those it takes pictures of) only: on every page it takes half as long again.
+ */
+const FOLDING = [
+    "settings",
+    "raw-settings",
+    "value-search",
+    "automation.overview",
+    "automation.construction",
+    "automation.sushi",
+    "w1.pets",
+    "w2.sigils",
+    "w3.construction.buildings",
+    "w3.refinery",
+    "w3.traps",
+    "w4.cooking.meals",
+    "w4.cooking.tables",
+    "w5.gaming",
+    "w5.sailing",
+    "w6.farming",
+    "w6.sneaking",
+    "w7.sushistation",
+    "w7.spelunking.caves",
+    "classes.royalarmory",
+];
+/** The pages with a row of pictures or a right side: also measured in the bigger window the Steam game starts with. */
+const PICTURED = [
+    "account.player",
+    "account.attire-rack",
+    "account.map",
+    "account.upgradevault",
+    "account.cards",
+    "account.storage-tabs",
+    "account.taskboard",
+    "account.orion",
+    "account.poppy",
+    "account.bubba",
+    "account.eventshop",
+    "account.dailygifts",
+    "w3.prayers",
+    "w3.traps",
+    "w5.hole.caverns",
+];
+/**
+ * Desktop, the Steam game's window as it first opens (what most players see) and its bigger one, a small window, and the
+ * in-game overlay's width. `asIs`: measured at its own height, since rules for a short window stop when it is stretched.
+ */
 const WIDTHS = [
     { width: 1440, height: 900 },
+    { width: 1280, height: 800, only: PICTURED },
+    { width: 960, height: 572, asIs: true },
+    { width: 800, height: 800, only: FOLDING },
     { width: 400, height: 800 },
 ];
 const MAX_HEIGHT = 8000;
@@ -73,10 +128,21 @@ const { values: args } = parseArgs({
         threshold: { type: "string", default: String(DIFF_THRESHOLD) },
         widths: { type: "string" },
         "config-copies": { type: "string" },
+        measure: { type: "boolean", default: false },
+        pictures: { type: "string", default: "" },
+        part: { type: "string", default: "1/1" },
     },
 });
 const widths = args.widths
-    ? args.widths.split(",").map((w) => ({ width: Number(w), height: Number(w) > 1000 ? 900 : 800 }))
+    ? args.widths
+          .split(",")
+          .map(Number)
+          .map((width) => ({
+              height: width > 1000 ? 900 : 800,
+              ...WIDTHS.find((own) => own.width === width),
+              width,
+              only: undefined,
+          }))
     : WIDTHS;
 
 async function launchBrowser() {
@@ -94,6 +160,8 @@ async function launchBrowser() {
             "--no-default-browser-check",
             "--force-color-profile=srgb",
             "--font-render-hinting=none",
+            // A mouse, also on a runner without one: rows rest until they are pointed at.
+            "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
             "about:blank",
         ],
         { stdio: "ignore" }
@@ -118,6 +186,12 @@ async function launchBrowser() {
     };
     return { client, close };
 }
+
+/**
+ * In the page: where it loaded its own modules from (/v-<version>/, webServer.js). The same file from another address
+ * is another module, with a state of its own.
+ */
+const MENU_FILES = `new URL("..", document.querySelector('link[href$="/entry/style.css"]').href).href`;
 
 /** Runs in the page: helpers the crawl calls through Runtime.evaluate. */
 const PAGE_HELPERS = String.raw`(() => {
@@ -147,14 +221,41 @@ const PAGE_HELPERS = String.raw`(() => {
         }
         return found;
     };
+    // The tabs the crawl opened on this page, and their names.
+    let opened = new Set();
+    let named = [];
     window.__shots = {
+        // What the page still waits for, "" when it is all there: the page itself, or a loader in it.
+        waits(page) {
+            if (page && !pane().querySelector('.world-sub-pane.active[data-page="' + page + '"]')?.childElementCount) return "the page";
+            return [...document.querySelectorAll(".loader-box")].some(visible) ? "a loader" : "";
+        },
+        enter() { opened = new Set(); named = []; },
+        // Whether the page's pick of its parts (a row of pictures or a picker, in place of tabs) stands on this one.
+        picked(name) {
+            const on = [...pane().querySelectorAll("button[aria-expanded], .picture-row__item.is-picked")].some((b) => visible(b) && (b.querySelector(".picture-row__name") ?? b).textContent.trim().startsWith(name));
+            if (on) named.push(name);
+            return on;
+        },
+        // The page's tabs the crawl didn't open: a tab row the page holds (shown or not), and what definePage names.
+        missed(declared) {
+            const place = pane().querySelector(".world-sub-pane.active") || pane();
+            const label = (b) => b.textContent.trim();
+            return [...new Set([
+                ...[...place.querySelectorAll(".account-sub-tab-btn")].filter((b) => !opened.has(b)).map(label),
+                ...declared.filter((name) => !named.some((n) => n.includes(name))),
+            ])];
+        },
         nextNav(skip) {
             const nav = navs().find((n) => !skip.includes(navKey(n)));
             return nav ? { key: navKey(nav), labels: [...nav.querySelectorAll(".account-sub-tab-btn")].map((b) => b.textContent.trim()) } : null;
         },
         click(key, index) {
             const nav = navs().find((n) => navKey(n) === key);
-            nav.querySelectorAll(".account-sub-tab-btn")[index].click();
+            const tab = nav.querySelectorAll(".account-sub-tab-btn")[index];
+            opened.add(tab);
+            named.push(tab.textContent.trim());
+            tab.click();
         },
         overflow() {
             sideways ??= sidewaysSelectors();
@@ -178,6 +279,12 @@ const PAGE_HELPERS = String.raw`(() => {
                     return { box, by: el.scrollWidth - el.clientWidth, culprit: describe(culprit) };
                 }),
             };
+        },
+        // Lists and grids with something in them that the page gives no height, so nothing of it shows.
+        flat() {
+            return [...pane().querySelectorAll(".tabbed-list, .tabbed-list__body, .press-grid")]
+                .filter((el) => visible(el) && el.clientHeight < Math.min(100, el.scrollHeight - 1))
+                .map((el) => describe(el) + " shows " + el.clientHeight + " of its " + el.scrollHeight + " px");
         },
         height() {
             let extra = 0;
@@ -267,7 +374,10 @@ async function main() {
     if (args.pages && args["update-baseline"]) throw new Error("--update-baseline needs a full run, without --pages.");
     if (args.widths && args["update-baseline"])
         throw new Error("--update-baseline needs a full run, without --widths.");
+    if (args.measure && args["update-baseline"])
+        throw new Error("--update-baseline needs pictures, without --measure.");
     const threshold = Number(args.threshold);
+    const pictured = args.pictures.split(",").map((id) => id.trim());
     const picked = args.pages ? new Set(args.pages.split(",").map((id) => id.trim())) : null;
     if (!(threshold >= 0 && threshold < 1)) throw new Error("--threshold is a share of pixels, like 0.001.");
     const api = await startFakeApi({ configCopiesDir: args["config-copies"] });
@@ -276,7 +386,7 @@ async function main() {
         console.warn(`${error.message.replace(/\.$/, "")}. Trying once more.`);
         return launchBrowser();
     });
-    const { Page, Runtime, Network, Emulation, Log } = client;
+    const { Page, Runtime, Network, Emulation, Input, Log } = client;
     const shots = [];
     try {
         await Promise.all([Page.enable(), Runtime.enable(), Network.enable(), Log.enable()]);
@@ -290,6 +400,8 @@ async function main() {
             if (type === "error") errors.push(a.map((x) => x.value ?? x.description?.split("\n")[0] ?? "").join(" "));
         });
         Log.entryAdded(({ entry }) => {
+            // The fake game hands out no pictures (fake-api.test.mjs), so a card asking for its monster's gets a 404.
+            if (/\/api\/game\/\w+-picture\?/.test(entry.url ?? "")) return;
             if (entry.level === "error")
                 errors.push(`${entry.text}${entry.url ? ` (${entry.url.replace(api.url, "/")})` : ""}`);
         });
@@ -321,22 +433,42 @@ async function main() {
             ({ loaderId: pageLoader } = await Page.navigate({ url }));
             await loaded;
         };
-        // Quiet: no request for 300ms (10s at most), then two frames.
-        const settle = async () => {
-            const start = Date.now();
-            let quietSince = Date.now();
-            while (Date.now() - start < 10000) {
-                await delay(50);
-                if (inflight.size) quietSince = Date.now();
-                else if (Date.now() - quietSince >= 300) break;
+        // Quiet: no request for `quiet` ms (10s at most), then two frames. On a slow machine a quiet moment comes before
+        // the page is there, so it goes on until the page shows and no loader does; one that never ends is an error.
+        let page = null;
+        const settle = async (quiet = args.measure ? 100 : 300) => {
+            const deadline = Date.now() + 30000;
+            for (;;) {
+                const start = Date.now();
+                let quietSince = Date.now();
+                while (Date.now() - start < 10000) {
+                    await delay(Math.min(50, quiet));
+                    if (inflight.size) quietSince = Date.now();
+                    else if (Date.now() - quietSince >= quiet) break;
+                }
+                await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+                const waits = await evaluate(`__shots.waits(${JSON.stringify(page?.id ?? "")})`);
+                if (!waits) return;
+                if (Date.now() > deadline) return void errors.push(`still waits for ${waits} after 30 seconds`);
             }
+        };
+
+        const touch = async (enabled) => {
+            await Emulation.setTouchEmulationEnabled({ enabled });
+            await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        };
+
+        const point = async (x, y) => {
+            await Input.dispatchMouseEvent({ type: "mouseMoved", x, y });
             await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
         };
 
         // Only its own: the width folders, the diffs and the report. Anything else kept in the folder stays.
         for (const own of [...widths.map(({ width }) => String(width)), "diff", "report.json"])
             await rm(join(args.out, own), { recursive: true, force: true });
-        for (const { width, height } of widths) {
+        const [part, parts] = args.part.split("/").map(Number);
+        let turn = 0;
+        for (const { width, height, only, asIs } of widths) {
             const metrics = (h) =>
                 Emulation.setDeviceMetricsOverride({ width, height: h, deviceScaleFactor: 1, mobile: false });
             await metrics(height);
@@ -344,7 +476,7 @@ async function main() {
             await evaluate("localStorage.clear()");
             await open(api.url);
             await evaluate(`(async () => {
-                const { menuTree } = await import("/menu/pageRegistry.js");
+                const { menuTree } = await import(${MENU_FILES} + "menu/pageRegistry.js");
                 for (let i = 0; i < 200 && !menuTree.val; i++) await new Promise((r) => setTimeout(r, 50));
             })()`);
             await evaluate(PAGE_HELPERS);
@@ -353,14 +485,16 @@ async function main() {
 
             // A world's pages are its list in the sidebar, so each one is opened by its id.
             const worlds = await evaluate(
-                `import("/menu/pageRegistry.js").then((r) => r.menuTree.val.map((w) => ({
+                `import(${MENU_FILES} + "menu/pageRegistry.js").then((r) => r.menuTree.val.map((w) => ({
                     name: w.folder,
                     open: { world: w.id },
                     pages: w.systems.flatMap((s) =>
-                        s.pages.map((p) => ({ id: p.id, path: s.pages.length > 1 ? [s.name, p.tab || p.system] : [s.name] }))
+                        s.pages.map((p) => ({ id: p.id, tabs: p.tabs ?? [], path: s.pages.length > 1 ? [s.name, p.tab || p.system] : [s.name] }))
                     ),
                 })))`
             );
+            // Nothing measured is no pass.
+            if (!worlds.length) throw new Error("The menu listed no pages.");
             if (picked) {
                 const known = new Set(worlds.flatMap((w) => w.pages.map((p) => p.id)));
                 const unknown = [...picked].filter((id) => !known.has(id));
@@ -369,37 +503,71 @@ async function main() {
                     w.pages.filter((p) => picked.has(p.id)).map((p) => [w.name, ...p.path.map(slug)].join("/"))
                 );
             }
-            const areas = [...VIEW_AREAS, ...worlds]
+            let areas = [...VIEW_AREAS, ...worlds]
                 .filter((area) => !args.only || area.name.includes(args.only))
                 .map((area) => (picked ? { ...area, pages: (area.pages ?? []).filter((p) => picked.has(p.id)) } : area))
                 .filter((area) => !picked || area.pages.length);
+            if (!areas.length) throw new Error(`--only: no area's name contains ${args.only}.`);
+            if (args.measure && only && !picked) {
+                const all = [...only, ...pictured.filter(Boolean)];
+                const known = new Set(areas.flatMap((area) => [area.name, ...(area.pages ?? []).map((p) => p.id)]));
+                const gone = only.filter((id) => !known.has(id));
+                if (gone.length && !args.only) throw new Error(`${width} px: no page is ${gone.join(", ")}.`);
+                areas = areas
+                    .map((area) =>
+                        area.pages ? { ...area, pages: area.pages.filter((p) => all.includes(p.id)) } : area
+                    )
+                    .filter((area) => (area.pages ? area.pages.length : all.includes(area.name)));
+            }
             if (picked) {
                 const kept = new Set(areas.flatMap((area) => (area.pages ?? []).map((p) => p.id)));
                 const dropped = [...picked].filter((id) => !kept.has(id));
                 if (dropped.length) throw new Error(`--only=${args.only} leaves out --pages ${dropped.join(", ")}.`);
             }
 
+            let picture = false;
             const shoot = async (path) => {
                 let name = `${width}/${path.join("/")}`;
                 for (let n = 2; shots.some((s) => s.name === name); n++) name = `${width}/${path.join("/")}-${n}`;
                 await settle();
                 const overflow = await evaluate("__shots.overflow()");
+                const flat = await evaluate("__shots.flat()");
                 // The layout rules, at rest and as on a touch screen, where every row shows its − / + and pickers.
                 const measure = () => evaluate(`(${collectLayout})(document)`);
                 const quiet = await measure();
-                await Emulation.setEmulatedMedia({ features: [{ name: "hover", value: "none" }] });
-                await evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+                await touch(true);
                 const shown = await measure();
-                await Emulation.setEmulatedMedia({ features: [] });
-                const layout = layoutBreaks(quiet, shown);
-                await metrics(Math.min(MAX_HEIGHT, Math.max(height, await evaluate("__shots.height()"))));
+                await touch(false);
+                const layout = [...flat, ...layoutBreaks(quiet, shown)];
+                if (!asIs) await metrics(Math.min(MAX_HEIGHT, Math.max(height, await evaluate("__shots.height()"))));
                 await settle();
-                const { data } = await Page.captureScreenshot({ format: "png" });
+                if (picture) {
+                    const { data } = await Page.captureScreenshot({ format: "png" });
+                    const file = join(args.out, `${name}.png`);
+                    await mkdir(dirname(file), { recursive: true });
+                    await writeFile(file, data, "base64");
+                }
+                // The boxes come after the picture: they need the longest numbers typed and the openers pressed.
+                await pageBoxBreaks({
+                    evaluate,
+                    settle: () => settle(40),
+                    touch,
+                    point,
+                    // A phone is touched, a small window pointed at; a wide one is either, a tablet's too.
+                    screens: width > 1023 ? [false, true] : [width <= 600],
+                    onOpen: (opened, breaks) =>
+                        layout.push(...breaks.map((b) => (opened ? `what "${opened}" opens: ${b}` : b))),
+                });
                 await metrics(height);
-                const file = join(args.out, `${name}.png`);
-                await mkdir(dirname(file), { recursive: true });
-                await writeFile(file, data, "base64");
-                shots.push({ name, errors, overflow, layout, diff: null, misses: Object.fromEntries(api.game.misses) });
+                // Last: a part that throws once it is opened or typed in counts like a page that throws as it loads.
+                shots.push({
+                    name,
+                    errors,
+                    overflow,
+                    layout,
+                    diff: null,
+                    misses: Object.fromEntries(api.game.misses),
+                });
                 errors = [];
                 api.game.misses.clear();
                 process.stdout.write(".");
@@ -415,20 +583,39 @@ async function main() {
                 }
             };
             for (const area of areas) {
-                for (const page of area.pages?.length ? area.pages : [null]) {
+                for (page of area.pages?.length ? area.pages : [null]) {
+                    if (turn++ % parts !== part - 1) continue;
+                    picture = !args.measure || pictured.includes(page?.id);
                     const open = page ? { ...area.open, page: page.id } : area.open;
                     await evaluate(
-                        `import("/state/store.js").then((m) => m.default.openMenu(${JSON.stringify(open)}))`
+                        `import(${MENU_FILES} + "state/store.js").then((m) => m.default.openMenu(${JSON.stringify(open)}))`
                     );
+                    await evaluate("__shots.enter()");
                     await settle();
                     await crawl([area.name, ...(page ? page.path.map(slug) : [])], []);
+                    const tabs = page?.tabs ?? [];
+                    const missing = () => evaluate(`__shots.missed(${JSON.stringify(tabs.map(({ label }) => label))})`);
+                    const isPicked = (name) => evaluate(`__shots.picked(${JSON.stringify(name)})`);
+                    // Parts behind a pick instead of tabs: each is opened as the search opens it.
+                    for (const label of await missing()) {
+                        const tab = tabs.find((t) => t.label === label);
+                        if (!tab || (await isPicked(label))) continue;
+                        await evaluate(
+                            `import(${MENU_FILES} + "state/store.js").then((m) => m.default.openMenu(${JSON.stringify({ ...open, tab: tab.id })}))`
+                        );
+                        await settle();
+                        if (await isPicked(label)) await shoot([area.name, ...page.path.map(slug), slug(label)]);
+                    }
+                    const missed = await missing();
+                    if (missed.length) shots.at(-1).errors.push(`tabs not measured: ${missed.join(", ")}`);
                 }
             }
+            page = null;
         }
         process.stdout.write("\n");
 
         // Compare with the baseline in a blank page.
-        const baselineNames = await listPngs(args.baseline);
+        const baselineNames = args.measure ? [] : await listPngs(args.baseline);
         await open("about:blank");
         for (const shot of shots) {
             if (!baselineNames.includes(shot.name)) continue;
@@ -450,7 +637,7 @@ async function main() {
         api.server.close();
     }
 
-    const summary = summarize(shots, await listPngs(args.baseline), threshold);
+    const summary = summarize(shots, args.measure ? [] : await listPngs(args.baseline), threshold);
     const report = {
         threshold,
         shots: shots.map((shot) => ({ ...shot, flags: flagsFor(shot, threshold) })),

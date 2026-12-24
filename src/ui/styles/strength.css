@@ -46,9 +46,6 @@
     width: auto;
     background: none;
 }
-.account-row.strength__row .number-input-wrapper.number-input-wrapper::after {
-    content: none;
-}
 .strength__row .number-input-wrapper > .number-input-btn {
     width: 36px;
     height: 36px;
@@ -190,17 +187,11 @@
     height: 18px;
 }
 
-/* In a list (the Cheats page, Home) it opens under the cheat's row, under its words where a picture stands before them. */
+/* In a list (the Cheats page) it opens under the cheat's row; on Home it floats there (home.css). */
 .system-cheats__row > .row-detail {
     order: 6;
     flex: 1 0 100%;
     margin: 8px calc(0px - var(--row-pad)) 2px;
-}
-@media (min-width: 761px) {
-    .system-cheats__row.has-art > .row-detail {
-        flex-basis: calc(100% - 58px);
-        margin-left: calc(58px - var(--row-pad));
-    }
 }
 
 /* ---- Beside a page: in the cheats' place, on to the window's edge ---- */
@@ -344,7 +335,15 @@
 @media (hover: hover) {
     .system-cheats.is-narrow .strength__row:not(:hover):not(:focus-within) .number-input-btn,
     .system-cheats.is-narrow .strength__row:not(:hover):not(:focus-within) .strength__free,
+    .system-cheats.is-narrow .strength__row .strength__free.is-off,
     .system-cheats.is-narrow .strength__row.can-free .number-input-btn {
         display: none;
+    }
+    /* A note keeps out of their room, or it would take a line more under the mouse and push the rows below. */
+    .system-cheats.is-narrow .strength__row--value:not(:hover):not(:focus-within) .account-row__note {
+        margin-right: 72px;
+    }
+    .system-cheats.is-narrow .strength__row--value.can-free:not(:hover):not(:focus-within) .account-row__note {
+        margin-right: 55px;
     }
 }

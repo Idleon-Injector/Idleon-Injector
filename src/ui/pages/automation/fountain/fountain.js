@@ -15,6 +15,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
@@ -110,7 +111,7 @@ const FountainAutomationTab = () => {
             picks.sync(automation.fountain);
             saving.sync(automation.fountainSaving);
             // The rows read these states as they are made, so they hold the game's entries first.
-            for (const upgrade of data.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
+            for (const upgrade of data.upgrades) setIfChanged(getOrCreateState(upgrades, upgrade.id, {}), upgrade);
             WATERS.forEach((_, w) => {
                 const rows = data.upgrades.filter((upgrade) => upgrade.water === w);
                 const used = COINS.flatMap((coin, c) => (rows.some((row) => row.currency === coin) ? [c] : []));
@@ -123,11 +124,14 @@ const FountainAutomationTab = () => {
                 groupReconcilers[w](used.join("|"), () => used.map((c) => CoinGroup(w, c)));
             });
             COINS.forEach((coin, c) => {
-                coins[c].val = data.currencies.find(({ name }) => name === coin) ?? { owned: 0, goal: null };
+                setIfChanged(coins[c], data.currencies.find(({ name }) => name === coin) ?? { owned: 0, goal: null });
             });
-            stacks.val = data.stacks;
-            waiting.val = data.waiting;
-            ids.val = data.upgrades.map(({ id }) => String(id));
+            setIfChanged(stacks, data.stacks);
+            setIfChanged(waiting, data.waiting);
+            setIfChanged(
+                ids,
+                data.upgrades.map(({ id }) => String(id))
+            );
         },
     });
     const [automation] = tab.entries;

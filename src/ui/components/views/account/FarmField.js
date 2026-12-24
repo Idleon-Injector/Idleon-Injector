@@ -21,6 +21,7 @@ import { ActionButton } from "./components/ActionButton.js";
 import { GamePicture } from "./components/GamePicture.js";
 import { widthOf } from "./components/ItemSlot.js";
 import { PickInPlace } from "./components/PickInPlace.js";
+import { notSaved } from "./components/PressPage.js";
 import { StateSwitch } from "./components/StateSwitch.js";
 import { StepPicker } from "./components/StepPicker.js";
 import {
@@ -96,7 +97,7 @@ const lacks = (kind, name) => {
     return art.get(`${kind}:${name}`) === null;
 };
 
-/** Whole up to a hundred thousand (1024), then short (1.05M), as an overgrowth doubles. */
+/** Whole up to a hundred thousand (1024), then short (1.05M): an overgrowth doubles, and a tile holds five digits. */
 const timesText = (raw) => {
     const n = toNum(parseNumber(String(raw)), 1);
     return n < 1e5 ? String(n) : formatNumber(n);
@@ -357,7 +358,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
     };
     /** A plot or an upgrade as a button: `says()` is its name for the tooltip and assistive technology. */
     const Tile = (key, className, says, props, ...inside) => {
-        const failed = van.state(false);
+        const failed = van.state("");
         const node = button(
             {
                 ...props,
@@ -367,7 +368,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
                 // A change that couldn't be saved is said in its card; closed, its tile still shows there is one.
                 "data-failed": () => String(failed.val),
                 "aria-expanded": () => String(open.val === key),
-                "aria-label": () => [...says(), failed.val && "Not saved"].filter(Boolean).join(", "),
+                "aria-label": () => [...says(), failed.val].filter(Boolean).join(", "),
                 onclick: (e) => press(key, e),
                 onfocus: (e) => moveTab(e.currentTarget),
                 onkeydown: onTileKey,
@@ -376,7 +377,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
         );
         withTooltip(
             node,
-            () => [...says(), failed.val && "Not saved"].filter(Boolean).join(" · "),
+            () => [...says(), failed.val].filter(Boolean).join(" · "),
             "top",
             () => open.val !== key
         );
@@ -444,7 +445,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
                     lacks("rank-star", starName(ranks[p].val))
                         ? span()
                         : Picture("plot__star", "rank-star", starName(ranks[p].val)),
-                () => String(ranks[p].val)
+                () => timesText(ranks[p].val)
             )
         );
         registerSetAllLine(node, {
@@ -474,7 +475,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
                 { class: "land-up__words", hidden: () => !lacks("land-rank", String(n)) },
                 () => upgrade()?.name ?? ""
             ),
-            span({ class: "land-up__level" }, () => String(levels[n].val))
+            span({ class: "land-up__level" }, () => timesText(levels[n].val))
         );
         registerSetAllLine(node, {
             row: node,
@@ -733,7 +734,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
     // One card, over the tiles beside its own. Each plot's insides are made when it first opens and stay, so a save, its
     // Undo and a reason it failed are still there when it's opened again.
     // `row-detail`: its rows aren't lines of the list, so Set all takes a rank once, from its plot.
-    const card = div({ class: "item-card field-card row-detail", role: "group", hidden: () => !open.val });
+    const card = div({ class: "field-card row-detail", role: "group", hidden: () => !open.val });
     const views = new Map();
     const showCard = (key) => {
         if (!views.has(key)) {
@@ -743,9 +744,10 @@ export const FarmField = ({ pictures: picturesOf }) => {
             van.derive(() => (view.hidden = open.val !== key));
             card.append(view);
             const { failed } = tiles.get(key);
-            new MutationObserver(
-                () => (failed.val = Boolean(view.querySelector(".is-save-failed, .save-state--error, .is-failed")))
-            ).observe(view, { subtree: true, attributes: true, attributeFilter: ["class"] });
+            new MutationObserver(() => {
+                const wrong = view.querySelector(".is-save-failed, .save-state--error, .is-failed");
+                failed.val = wrong ? notSaved(wrong.textContent || "failed") : "";
+            }).observe(view, { subtree: true, attributes: true, attributeFilter: ["class"] });
         }
         card.setAttribute("aria-label", key.startsWith("plot") ? `Plot ${Number(key.slice(5)) + 1}` : "Land Rank");
     };

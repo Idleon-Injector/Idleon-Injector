@@ -46,7 +46,7 @@
    pointer. */
 @media (min-width: 1100px) and (hover: hover) {
     .viewport .sigils-tab .tabbed-list__body .account-row {
-        grid-template-columns: minmax(0, 1fr) 29.125rem;
+        grid-template-columns: minmax(0, 1fr) 31rem;
     }
 }
 

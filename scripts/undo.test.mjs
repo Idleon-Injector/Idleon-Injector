@@ -3,7 +3,7 @@
 // back to that character even when another is in play, and a refused undo keeps the log entry and says why.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -42,6 +42,7 @@ async function openPage(file, ready) {
 }
 
 const findRow = (root, label) =>
+    pressedRow(root, label) ??
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 // The page shows its rows once it has read the game; until then its body is hidden.
 const pageRead = (root) =>
@@ -50,7 +51,11 @@ const pageRead = (root) =>
     );
 const rowLoaded = (label) => (root) => Boolean(findRow(root, label)) && pageRead(root);
 // A value shows once, in its field (VanJS writes a bound value to the attribute here).
-const fieldValue = (row) => String(elements(row).find((node) => node.nodeName === "input")?.attributes.value ?? "");
+// A field that writes its number out (Orion) sets the value itself.
+const fieldValue = (row) => {
+    const field = elements(row).find((node) => node.nodeName === "input");
+    return String(field?.attributes.value ?? field?.value ?? "");
+};
 const saveState = (row) => classes(byClass(row, "save-state")[0]);
 const undoButton = (row) => byClass(row, "save-state__undo")[0];
 const undoOffered = (row) => undoButton(row) && undoButton(row).attributes.hidden === false;
@@ -144,8 +149,11 @@ test("a bulk action is one action, and Undo all puts every value back", async ()
 test("a change made on one character goes back to that character while another is in play", async () => {
     const [first, second] = gga.GetPlayersUsernames;
     assert.equal(gga.UserInfo[0], first);
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", rowLoaded("Mining level"));
-    const row = findRow(root, "Mining level");
+    const root = await openPage(
+        "src/ui/pages/account/player/1-levels.js",
+        (r) => pageRead(r) && pressedRow(r, "Mining level")
+    );
+    const row = pressedRow(root, "Mining level");
     const oldLevel = gga.Lv0[2];
     const oldExp = gga.Exp0[2];
     await saveRow(row, oldLevel + 5);
@@ -196,8 +204,7 @@ test("an undo refused because the value moved shows what the game holds now", as
 
     await clickUndo(row);
     assert.equal(text(byClass(row, "save-state__label")[0]), "changed since: now 50");
-    const [input] = elements(row).filter((node) => node.nodeName === "input");
-    await until(() => String(input.attributes.value) === "50", "the field to show 50");
+    await until(() => fieldValue(row) === "50", "the field to show 50");
 });
 
 // CodeRabbit on #106: a field left focused through that reload kept its old value as if typed, and leaving it saved
@@ -206,6 +213,7 @@ test("a field focused through a refused undo's reload, then left untouched, save
     ola[253] = 100;
     const root = await openPage(OWL, rowLoaded(FEATHERS));
     const row = findRow(root, FEATHERS);
+    await until(() => findRow(root, "Feathers"), "the feathers on the right");
     const other = findRow(root, "Feathers");
     const [input] = elements(other).filter((node) => node.nodeName === "input");
     await saveRow(row, 47);
@@ -215,8 +223,7 @@ test("a field focused through a refused undo's reload, then left untouched, save
     input.listeners.focus({ target: input });
     await clickUndo(row);
     // The focused field keeps what it shows; the refused row's own field shows the same reload landing.
-    const [undone] = elements(row).filter((node) => node.nodeName === "input");
-    await until(() => String(undone.attributes.value) === "50", "the reload to land");
+    await until(() => fieldValue(row) === "50", "the reload to land");
     const asked = requests.length;
     input.listeners.blur({ target: input, relatedTarget: null });
     other.listeners.focusout({ target: input, currentTarget: other, relatedTarget: null });

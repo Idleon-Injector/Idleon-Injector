@@ -33,14 +33,17 @@ router.routes.POST.set("/api/game/gga/write-many", async (req, res) => {
     }
     return writeMany(req, res);
 });
-const read = router.routes.POST.get("/api/game/gga/read");
-router.routes.POST.set("/api/game/gga/read", async (req, res) => {
-    if (failReads > 0) {
-        failReads--;
-        return res.status(500).json({ error: "No answer" });
-    }
-    return read(req, res);
-});
+// A read alone, and the reads of one tick, which go out together and then each alone when that fails.
+for (const route of ["/api/game/gga/read", "/api/game/gga/read-many"]) {
+    const read = router.routes.POST.get(route);
+    router.routes.POST.set(route, async (req, res) => {
+        if (failReads > 0) {
+            if (route.endsWith("/read")) failReads--;
+            return res.status(500).json({ error: "No answer" });
+        }
+        return read(req, res);
+    });
+}
 await loadUi(router);
 globalThis.document.body = globalThis.document.createElement("body");
 globalThis.document.body.appendChild = (child) => globalThis.document.body.append(child);

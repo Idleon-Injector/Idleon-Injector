@@ -19,7 +19,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { gga, readGgaEntries } from "../../../services/api.js";
+import { gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { artReady } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { NumberList } from "../../../components/views/account/components/NumberList.js";
@@ -60,13 +60,15 @@ const PATHS = [
 
 const pathTab = (path, p) => ({
     ...path,
-    part: ({ pending, reload, bulk, pictures }) =>
+    part: ({ pending, reload, bulk, pictures, rowsOf, share }) =>
         UpgradesPart({
             levelsPath: "Compass[0]",
             definitions: "CompassUpg",
             only: (def) => Number(def[10]) === p,
             pictures: pictures({ kind: "compass" }),
             pictureNames: readCompassPictures,
+            rowsOf,
+            share,
             words: path.words ?? [`${path.label} upgrade`, `${path.label} upgrades`],
             pending,
             reload,
@@ -287,11 +289,22 @@ const TABS = [
     { id: "medallions", label: "Medallions", part: MedallionsTab, keywords: ["Medallion", "Tempest Medallions"] },
 ];
 
-// Its lines, for the menu's search.
-const lines = async () => [
-    ...(await readUpgrades({ definitions: "CompassUpg" })).map(({ name, bonus }) => [name, bonus]),
-    ...(await readMedallions()).map(({ name }) => [name]),
-];
+// Its lines, for the menu's search, each with its tab: a hit opens there, with all of that tab's rows.
+const lines = async () => {
+    const definitions = readCList("CompassUpg");
+    const ofPath = async ({ id }, p) =>
+        (
+            await readUpgrades({
+                definitions: "CompassUpg",
+                only: (def) => Number(def[10]) === p,
+                share: () => definitions,
+            })
+        ).map(({ name, bonus }) => [name, bonus, id]);
+    return [
+        ...(await Promise.all(PATHS.map(ofPath))).flat(),
+        ...(await readMedallions()).map(({ name }) => [name, "", "medallions"]),
+    ];
+};
 
 export default definePage({
     id: "classes.compass",

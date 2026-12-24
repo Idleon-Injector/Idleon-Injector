@@ -50,7 +50,7 @@ const renderAll = () => {
     rendered = true;
     for (const key of Object.keys(PAGE_CHEATS)) {
         const [world, system] = key.split(":");
-        SystemCheats({ world, system, id: key }, {});
+        SystemCheats({ world, system, id: key }, globalThis.document.createElement("div"));
     }
     HomeLists(useCheatsConfig());
 };

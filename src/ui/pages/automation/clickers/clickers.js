@@ -16,6 +16,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     cleanName,
@@ -95,9 +96,12 @@ export const useBubbaAutomation = () => {
                     });
                 })
             );
-            for (const upgrade of read.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
-            ids.val = read.upgrades.map(({ id }) => String(id));
-            data.val = read;
+            for (const upgrade of read.upgrades) setIfChanged(getOrCreateState(upgrades, upgrade.id, {}), upgrade);
+            setIfChanged(
+                ids,
+                read.upgrades.map(({ id }) => String(id))
+            );
+            setIfChanged(data, read);
         },
     });
     const [automation] = tab.entries;

@@ -1,0 +1,72 @@
+/*
+ * The gift codes (components/PressPage.js lays the page out): what each gives as one picture of 96 x 76, the code under it,
+ * then what it gives in words. Six of them, so all stand in one line, or in two or three.
+ */
+.gifts-page {
+    --art-w: 96;
+    --art-h: 76;
+    --art-scale: 1.5;
+}
+.gifts-page .press-head__art {
+    --art-scale: min(var(--press-big) / 2 - 0.5, var(--press-choice) * 2 - 2);
+}
+.gifts-page .press-stack {
+    --art-scale: 1;
+    --art-stack: 44;
+    align-items: center;
+}
+/* One height for every code and for all of them, so the buttons and the cheats stay where they are. */
+.press-page:not([data-press-sheet]) .gifts-page .press-head,
+.press-page:not([data-press-sheet]) .gifts-page .press-stack {
+    min-height: 152px;
+}
+.gifts-page .press-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+}
+.gifts-page [data-narrow-tiles] .press-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.viewport .gifts-page .press-tile {
+    justify-content: flex-start;
+    padding: 18px 8px 16px;
+}
+.gifts-page .tabbed-list .press-tile__name {
+    flex: none;
+    max-width: 100%;
+    margin: 12px 0 0;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    line-height: 1.375rem;
+}
+.gifts-page .press-tile__note {
+    margin-top: 2px;
+    line-height: 1.1875rem;
+    white-space: normal;
+}
+.viewport .gifts-page .press-values > .account-row__controls > .gift-redeem {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-width: 120px;
+    margin-left: 0;
+}
+.gift-failure,
+.gift-note {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    align-self: start;
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.gift-failure {
+    color: var(--c-danger-soft-text);
+}
+@media (max-width: 480px) {
+    .gifts-page [data-narrow-tiles] .press-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .gifts-page .press-tile {
+        --art-scale: 1;
+    }
+}

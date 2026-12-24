@@ -2,6 +2,7 @@
 // "Restart to use this" stands only at a setting that isn't what the injector started with. Raw settings lists every
 // setting as the file has it, but no map a page fills and no pins, and only takes code where code belongs.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
@@ -40,6 +41,9 @@ test("Settings holds the injector's own settings, and none of the cheats'", () =
     assert.deepEqual(
         settings().sort(),
         [
+            "cheatConfig.barColor",
+            "cheatConfig.barPins",
+            "cheatConfig.barPlace",
             "cheatConfig.fpsLimit",
             "cheatConfig.ingameUI",
             "cheatConfig.steamachieve",
@@ -69,6 +73,30 @@ test("Restart to use this stands only at the setting that was changed, until it 
     );
     await flip(false);
     await until(() => said("injectorConfig.webUiOnNetwork") === "", "the word to go");
+});
+
+test("Pins in the bar: any number, nothing for automatic, and words are refused", async () => {
+    const field = elements(row("cheatConfig.barPins")).find((n) => n.nodeName === "input");
+    assert.equal(field.attributes.placeholder ?? field.placeholder, "Automatic");
+    const stored = async () => (await fetchConfig()).cheatConfig.barPins;
+    const type = (value) => {
+        field.value = value;
+        field.listeners.input({ target: field });
+        byClass(row("cheatConfig.barPins"), "account-row__controls").listeners.keydown({
+            key: "Enter",
+            target: field,
+            preventDefault() {},
+        });
+    };
+    type("12");
+    await until(async () => (await stored()) === 12, "12 to save");
+    type("a few");
+    await until(() => /Needs a number up to 999/.test(text(row("cheatConfig.barPins"))), "the reason");
+    assert.equal(await stored(), 12);
+    type("0");
+    await until(async () => (await stored()) === 0, "0 to save");
+    type("");
+    await until(async () => (await stored()) === null, "automatic to save");
 });
 
 test("Reset names its setting", () => {
@@ -178,4 +206,30 @@ test("Raw settings keeps what was typed, but no edit that was taken back", async
     await until(() => /t \* 3/.test(text(rawRow(key))), "the list to read it");
     await pick(key);
     assert.equal(value(), "(t) => t * 3", "what is saved now");
+});
+
+test("Bar colour: six swatches in the bar's own colours, each with its name, the picked one named beside them", async () => {
+    const steps = elements(row("cheatConfig.barColor")).filter((n) => n.attributes?.role === "radio");
+    assert.deepEqual(
+        steps.map((n) => n.attributes["aria-label"]),
+        ["Black", "The game's own", "Lavender", "Red", "Brown", "Blue"]
+    );
+    const picked = () => text(byClass(row("cheatConfig.barColor"), "settings-row__picked"));
+    assert.equal(picked(), "Black");
+    steps[2].listeners.click({});
+    await until(async () => (await fetchConfig()).cheatConfig.barColor === "lavender", "the save");
+    assert.equal(picked(), "Lavender");
+
+    // The game's side has the colours (it can't share them with the page): the swatches show the same ones.
+    const { cheatConfig } = await importRepo("src/cheats/core/state.js");
+    const { barColours } = await importRepo("src/cheats/ui/strip.js");
+    const css = readFileSync(new URL("../src/ui/styles/config.css", import.meta.url), "utf8");
+    for (const barColor of ["black", "lavender", "red", "brown", "blue"]) {
+        cheatConfig.barColor = barColor;
+        const swatch = css.match(new RegExp(`\\.bar-colour--${barColor} \\{([^}]+)\\}`))[1];
+        for (const colour of barColours(null)) assert.ok(swatch.includes(colour), `${barColor}: ${colour}`);
+    }
+    cheatConfig.barColor = "game";
+    const own = css.match(/\.bar-colour--game \{([^}]+)\}/)[1];
+    for (const style of [0, 1, 2]) assert.ok(own.includes(barColours(style)[0]), `the game's own ${style}`);
 });

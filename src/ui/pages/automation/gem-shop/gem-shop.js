@@ -14,6 +14,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import {
     createStaticRowReconciler,
@@ -136,7 +137,7 @@ const GemShopAutomationTab = () => {
                     switchRow.append(
                         AutomationRow({ entry: automation, onSwitched: tab.readSwitches, column: COLUMNS.on })
                     );
-            for (const item of data.items) getOrCreateState(rows, item.id, {}).val = item;
+            for (const item of data.items) setIfChanged(getOrCreateState(rows, item.id, {}), item);
         },
     });
     const [automation] = tab.entries;

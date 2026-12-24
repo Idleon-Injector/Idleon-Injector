@@ -1,8 +1,9 @@
-// Home's two lists and the pins on every cheat row. Each cheat shows once: Pinned holds the pins, On every other cheat
+// Home's two lists and the pins on every cheat row. Each cheat shows once: Pinned holds the pins, Cheats every other one
 // that is on, but no automation (they have their own list, home-automations.test.mjs). A pin is saved in the config file
 // and read back, each list is A to Z by command, a row that loses its reason to be where it is stays until the pointer
 // leaves, and a failed save is said on its row. Autostart on the rows: autostart.test.mjs.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
@@ -36,6 +37,8 @@ router.routes.GET.set("/api/config", async (req, res) => {
 const { store } = await loadUi(router);
 // The pins and Home read the config again when the window comes back.
 globalThis.window = { addEventListener() {} };
+const onPage = {}; // what listens to the whole page
+globalThis.document.addEventListener = (type, listener) => (onPage[type] ??= []).push(listener);
 // Pin a cheat's search takes focus a frame after it opens.
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
@@ -61,7 +64,7 @@ const reset = async () => {
 const cheats = useCheatsConfig();
 await cheats.load();
 const resting = van.state(true); // no pointer on Home
-const [pinned, active] = HomeLists(cheats, resting);
+const [active, pinned] = HomeLists(cheats, resting);
 const listed = (list) =>
     find(list, (node) => node.attributes?.["data-cheat"]).map((row) => row.attributes["data-cheat"]);
 const rowIn = (list, cheat) => find(list, (node) => node.attributes?.["data-cheat"] === cheat)[0];
@@ -125,7 +128,7 @@ test("a pinned command the list has only by its values keeps its danger", async 
     assert.equal(find(row, (n) => /\bbtn-danger\b/.test(classOf(n))).length, 1, "its Run asks first");
 });
 
-test("an empty On says why: nothing on, only pinned ones on, or no game", async () => {
+test("an empty Cheats says why: nothing on or only pinned ones on; without a game it is not there", async () => {
     await reset();
     const says = () =>
         emptyOf(active).attributes.hidden ? "" : text(find(emptyOf(active), (n) => n.nodeName === "p")[0]);
@@ -138,7 +141,7 @@ test("an empty On says why: nothing on, only pinned ones on, or no game", async 
         store.data.activeCheatStates = {};
         await until(() => says() === "No cheat is on.", "none on");
         store.app.heartbeat = false;
-        await until(() => says() === "Not connected to the game.", "no game");
+        await until(() => active.attributes.hidden === true, "no game, which the automations over it say");
     } finally {
         store.app.heartbeat = connected;
         store.data.activeCheatStates = states;
@@ -254,11 +257,12 @@ test("Pin a cheat searches every cheat that isn't pinned, and a pick pins it; a 
     const options = () =>
         find(pinned, (node) => node.attributes?.role === "option").map((node) => node.attributes["data-id"]);
     const optionOf = (cheat) => find(pinned, (node) => node.attributes?.["data-id"] === cheat)[0];
-    const line = () => text(find(pinned, (node) => /said--line/.test(classOf(node)))[0] ?? "");
+    const line = () => text(find(pinned, (node) => /\bsaid\b/.test(classOf(node)))[0] ?? "");
     const search = (words) =>
         find(pinned, (node) => /pick-in-place__search/.test(classOf(node)))[0].listeners.input({
             target: { value: words },
         });
+    assert.deepEqual(options(), [], "no cheats listed before it first opens");
     press(opener);
     search("godlike");
     await until(() => options().includes(OFF), "the cheats to pick from");
@@ -266,7 +270,7 @@ test("Pin a cheat searches every cheat that isn't pinned, and a pick pins it; a 
 
     failSaves = 1;
     press(optionOf(OFF));
-    await until(() => line() === PIN_FAILED, "the failure under Pin a cheat");
+    await until(() => line() === PIN_FAILED, "the failure beside Pin a cheat");
     press(opener);
     search("food");
     await until(() => options().includes(OFF), "the search open again");
@@ -291,6 +295,66 @@ test("a new read of the config keeps a cheat's settings rows, so a focused field
     config.val = next;
     await until(() => shown() === "25× faster", "the new number in the same field");
     assert.ok(settingRow() === before, "the same row, not a new one");
+});
+
+test("a press outside a cheat's settings saves what was typed first; refused or not saved, they stay and say why", async () => {
+    const cheat = "w3 buildspd";
+    await reset();
+    await setPinned(cheat, true);
+    await until(() => listed(pinned).includes(cheat), "the pinned cheat");
+    const row = rowIn(pinned, cheat);
+    const opener = find(row, (node) => /row-opener/.test(classOf(node)))[0];
+    const isOpen = () => !find(row, (node) => classOf(node) === "row-detail")[0].attributes.hidden;
+    const outside = () => onPage.pointerdown.forEach((listener) => listener({ target: pinned }));
+    const why = () => text(find(row, (node) => /save-state__label/.test(classOf(node)))[0]);
+    /** The player types it and presses outside; a browser tells the row as its field is left. */
+    const type = (value) => {
+        const setting = find(row, (node) => /strength__row/.test(classOf(node)))[0];
+        const field = find(setting, (node) => node.nodeName === "input")[0];
+        field.focus();
+        field.listeners.focus?.({ target: field, currentTarget: field });
+        field.value = value;
+        field.listeners.input({ target: field, currentTarget: field });
+        field.blur = () => {
+            delete field.blur;
+            field.blur();
+            for (let at = field; at !== row; at = at.parentNode)
+                at.listeners?.focusout?.({ target: field, currentTarget: at, relatedTarget: null });
+        };
+        outside();
+    };
+    press(opener);
+    await until(() => isOpen() && find(row, (node) => /strength__row/.test(classOf(node))).length, "the settings");
+
+    type("0");
+    await until(() => why() === "Above 0", "the reason");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.ok(isOpen(), "open with the reason");
+    outside();
+    await until(() => !isOpen(), "the next press to close them");
+
+    press(opener);
+    await until(isOpen, "the settings again");
+    failSaves = 1;
+    type("30");
+    await until(() => /locked/.test(why()), "the failed save");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.ok(isOpen(), "open with the failure");
+
+    const before = saves;
+    type("30");
+    await until(() => !isOpen(), "closed once it's saved");
+    assert.ok(saves > before);
+    assert.match(String((await fetchConfig()).cheatConfig.w3.buildspd), /30/);
+});
+
+test("on a touch screen and in a narrow window an opened pinned row keeps its pin in sight", async () => {
+    const css = await readFile(new URL("../src/ui/styles/home.css", import.meta.url), "utf8");
+    const start = css.indexOf("@media (hover: hover) and (min-width: 601px) {");
+    const end = css.indexOf("\n}\n", start);
+    const hides = /\.cheat-pin\.is-pinned \{\s*opacity: 0;/;
+    assert.match(css.slice(start, end), hides);
+    assert.doesNotMatch(css.slice(0, start) + css.slice(end), hides);
 });
 
 test("a page's cheat row pins from its own pin, and a failed pin is said on that row", async () => {
@@ -348,7 +412,7 @@ test("the save line shows only while the save has problems, never under the poin
     store.app.activeTab = VIEWS.HOME.id;
     const page = Home();
     const line = find(page, (node) => /home-save/.test(classOf(node)))[0];
-    const lists = find(page, (node) => classOf(node) === "home-lists")[0];
+    const lists = find(page, (node) => /\bhome-lists\b/.test(classOf(node)))[0];
     const shown = () => (line.attributes.hidden ? "" : text(line));
     const news = () => (store.app.saveBroken = !store.app.saveBroken);
     assert.equal(shown(), "");
@@ -364,9 +428,96 @@ test("the save line shows only while the save has problems, never under the poin
     await until(() => shown() === "Your save has 1 problemFix", "one problem");
     press(find(line, (node) => node.nodeName === "button")[0]);
     assert.equal(store.app.activeTab, VIEWS.SUPPORT.id);
+    await new Promise((resolve) => setTimeout(resolve, 20)); // Home sees the player go
     store.app.activeTab = VIEWS.HOME.id;
     problems = [];
     news();
     await until(() => shown() === "", "gone once fixed");
+    store.app.heartbeat = connected;
+});
+
+test("the cloud save line comes and goes only as Home opens, never under the pointer, and says why", async () => {
+    let trouble = null;
+    let reads = 0;
+    const real = router.routes.POST.get("/api/game/computed/read");
+    router.routes.POST.set("/api/game/computed/read", async (req, res) => {
+        const body = await req.json();
+        if (body.namespace !== "cloudSave") return real({ json: async () => body }, res);
+        reads++;
+        return trouble === "gone" ? res.status(500).json({ error: "No such value" }) : res.json({ value: trouble });
+    });
+    router.routes.GET.set("/api/account-check", (req, res) => res.json({ check: { problems: [{}, {}] } }));
+    const { Home } = await importRepo("src/ui/components/views/Home.js");
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const connected = store.app.heartbeat;
+    const { addEventListener } = globalThis.window;
+    const onFocus = [];
+    globalThis.window.addEventListener = (type, listener) => type === "focus" && onFocus.push(listener);
+    store.app.heartbeat = true;
+    store.app.activeTab = VIEWS.HOME.id;
+    const page = Home();
+    globalThis.window.addEventListener = addEventListener;
+    const [, line] = find(page, (node) => /home-save/.test(classOf(node)) && node.nodeName === "div");
+    const lists = find(page, (node) => /\bhome-lists\b/.test(classOf(node)))[0];
+    const shown = () => (line.attributes.hidden ? "" : text(line).trim());
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+    const leave = async () => {
+        store.app.activeTab = VIEWS.SUPPORT.id;
+        await settle();
+    };
+    /** Home opened from the sidebar, or the menu opened in the game with Home still on it (a focus). */
+    const open = async (how) => {
+        const before = reads;
+        if (how === "sidebar") {
+            await leave();
+            store.app.activeTab = VIEWS.HOME.id;
+        } else for (const listener of onFocus) listener();
+        await until(() => reads > before, "a read");
+        await settle();
+    };
+    await until(() => reads > 0, "the first read");
+    await settle();
+    assert.equal(shown(), "", "saves get through: no line");
+
+    trouble = { minutes: 12, why: "internet" };
+    await settle();
+    assert.equal(shown(), "", "nothing comes while Home stays open");
+    await open("focus");
+    assert.equal(shown(), "No cloud save for 12 min. Check your internet.");
+    assert.equal(find(line, (node) => node.nodeName === "button").length, 0);
+
+    trouble = null;
+    lists.listeners.pointerenter();
+    await open("focus");
+    assert.match(shown(), /12 min/, "nothing goes under the pointer");
+    lists.listeners.pointerleave();
+    await until(() => shown() === "", "gone once a save got through");
+
+    for (const [why, minutes, words] of [
+        ["cheat", 12, 'No cloud save for 12 min. "Stop cloud saving" is on.'],
+        ["account", 59, "No cloud save for 59 min. Another account signed in."],
+        ["refused", 60, "No cloud save for 1 h. The server refused it."],
+        ["", 150, "No cloud save for 2 h."],
+        ["a later word", 10, "No cloud save for 10 min."],
+    ]) {
+        trouble = { minutes, why };
+        await open("sidebar");
+        assert.equal(shown(), words);
+    }
+
+    trouble = "gone"; // an older game side, or the game closed
+    await open("sidebar");
+    assert.equal(shown(), "");
+    trouble = { minutes: 12, why: "internet" };
+    await open("sidebar");
+    store.app.heartbeat = false;
+    await until(() => shown() === "", "no line without the game");
+    const before = reads;
+    for (const listener of onFocus) listener();
+    await leave();
+    for (const listener of onFocus) listener();
+    await settle();
+    assert.equal(reads, before, "asked only on Home and with the game there");
+    router.routes.POST.set("/api/game/computed/read", real);
     store.app.heartbeat = connected;
 });

@@ -376,7 +376,7 @@ function SushiStation() {
             },
         ];
         return div(
-            { class: "sushi-card sushi-card--sushi" },
+            { class: "sushi-card sushi-card--sushi number-fits" },
             Card({
                 picture: ItemPicture(String(index), { box: 48, size: 42, most: 50 }, "sushi"),
                 name: entry.name,
@@ -700,7 +700,8 @@ function SushiStation() {
                 name,
                 subLabel: does,
                 path: `Sushi[4][${index}]`,
-                formatted,
+                // The shakers' fields are the narrow ones: whole to a million, then short.
+                shortFrom: formatted ? 0 : 1e6,
                 float: formatted,
                 leading: () => Picture(picture, { box: 40, size: formatted ? 30 : 38, most: 40 }),
                 rowClass: "account-row--wide-controls sushi-resource",
@@ -825,7 +826,7 @@ function SushiStation() {
         { class: "sushi-side" },
         list.querySelector(".tabbed-list__tabs"),
         bucks,
-        div({ class: "sushi-shakers" }, salt, pepper, saffron),
+        div({ class: "sushi-shakers number-fits" }, salt, pepper, saffron),
         fuel
     );
     const main = editor.closesOnEscape(div({ class: "sushi-main" }, ...list.childNodes));

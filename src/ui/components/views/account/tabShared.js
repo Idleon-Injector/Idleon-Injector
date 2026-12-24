@@ -3,11 +3,13 @@ import { joinClasses, lastRun, toNodes } from "./accountShared.js";
 import { announce, replay } from "../../inPlace.js";
 import { restHeads, standHeads } from "../../standingHeads.js";
 import { labelOf, lastUndone, withAction } from "../../../services/changeLog.js";
+import { onOpenPage } from "../../../menu/openPage.js";
 import { searchHits } from "../../../menu/pageSearch.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
 import { SetAllTool, setAllLines, trayLabel } from "./BulkActionBar.js";
 import { StepPicker } from "./components/StepPicker.js";
-import { PickInPlace } from "./components/PickInPlace.js";
+import { PictureRow } from "./components/PictureRow.js";
+import { slidingRow } from "./components/slidingRow.js";
 import { EmptyState } from "../../EmptyState.js";
 import { saveFailureReason } from "./autoSave.js";
 
@@ -72,37 +74,6 @@ const buildTabNav = ({
     return { nav, buttons };
 };
 
-/**
- * A row of tabs that slides where it is wider than its page (a phone, tabbed-list.css): a fade at each edge that cuts
- * tabs off, and the open tab brought to the middle, at once when the list first shows. Returns `reveal(glide)`, for when
- * another tab opens.
- */
-const slideTabs = (nav, openTab) => {
-    const markCuts = () => {
-        const slides = nav.scrollWidth > nav.clientWidth + 2;
-        nav.classList.toggle("is-cut-start", slides && nav.scrollLeft > 2);
-        nav.classList.toggle("is-cut-end", slides && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
-    };
-    const reveal = (glide) => {
-        const tab = openTab();
-        if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first size brings it in
-        const left = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
-        const glides = glide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        nav.scrollTo({ left: Math.max(0, left), behavior: glides ? "smooth" : "auto" });
-    };
-    nav.addEventListener("scroll", markCuts, { passive: true });
-    // The row and each tab: a label can change its width (a count while searching).
-    let laidOut = false;
-    const resized = new ResizeObserver(() => {
-        markCuts();
-        if (laidOut || !nav.offsetWidth) return;
-        laidOut = true;
-        reveal(false);
-    });
-    [nav, ...nav.childNodes].forEach((node) => resized.observe(node));
-    return reveal;
-};
-
 /** A page's tabs where they don't stand on a list (the Map's worlds): TabbedList's row, sliding and all. */
 export const SlidingTabs = ({ tabs, activeId, label }) => {
     const { nav, buttons } = buildTabNav({
@@ -112,7 +83,7 @@ export const SlidingTabs = ({ tabs, activeId, label }) => {
         navClass: "tabbed-list__tabs",
         buttonClass: "tabbed-list__tab",
     });
-    const reveal = slideTabs(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
+    const reveal = slidingRow(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
     let first = true;
     van.derive(() => {
         void activeId.val;
@@ -149,7 +120,7 @@ let listCount = 0;
  * @param {string} [opts.page] the page id whose `tabs` (definePage) these are: a search hit on one opens it
  * @param {boolean} [opts.wrap] more tabs than a row holds (six on a phone): the tabs wrap onto rows instead of
  *   scrolling sideways
- * @param {string} [opts.pick] far more parts than a tab row holds (Hole's 18 caverns): one pick named for them
+ * @param {string} [opts.pick] far more parts than a tab row holds (Hole's 18 caverns): a row of pictures named for them
  *   ("Cavern") in place of the tabs; while the top bar searches, each part says how many of its rows match
  * @param {{val: string}} [opts.activeId] the open tab's id, when the page shows something of it outside the list (the
  *   stats beside its title)
@@ -184,13 +155,19 @@ export const toolsPerTab = (byTab) => (activeId, ask) =>
  * picked column, and Set all acts on that column's lines only.
  */
 const hasSetAll = (lines) => lines.length >= 2 && lines.some((line) => line.max === null);
-const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
+const withSetAll = (setAll, paneOf, activeId, tools, toolsLabel) => {
+    // The open tab's lines, counted once for all that shows them; a press takes them fresh.
+    let counted = [];
+    const openLines = van.derive(() => {
+        const pane = paneOf(activeId.val);
+        return onOpenPage(pane) ? (counted = setAllLines(pane)) : counted;
+    });
     const columnsOf = (tab) => (typeof setAll.columns === "function" ? setAll.columns(tab) : setAll.columns) ?? null;
     // The columns with a line now, and the one Set all acts on: the picked one, or where the search leaves none of its
     // lines, the first that has some. A table's line has every column; one with `ownColumn` only its own (Farming's plots
     // and upgrades are lines of their own).
     const filled = (tab) => {
-        const lines = allLinesOf(tab);
+        const lines = openLines.val;
         return (columnsOf(tab) ?? []).filter(({ value }) => lines.some((l) => !l.ownColumn || l.column === value));
     };
     const columnOf = (tab) => {
@@ -198,16 +175,15 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
         const columns = filled(tab);
         return columns.some(({ value }) => value === picked) ? picked : (columns[0]?.value ?? picked);
     };
-    const linesOf = (tab) =>
-        columnsOf(tab) ? allLinesOf(tab).filter((line) => line.column === columnOf(tab)) : allLinesOf(tab);
+    const linesOf = (tab, lines = openLines.val) =>
+        columnsOf(tab) ? lines.filter((line) => line.column === columnOf(tab)) : lines;
     const wordOf = (n, tab) => setAll.word(n, tab, columnOf(tab));
     // With a pick of columns the tool stays while the list has lines, so a player can pick another column
     // (Bubba's free levels have no max where every level has one). The tray shows by the same rule.
     const shown = (tab) => (columnsOf(tab) ? linesOf(tab).length >= 2 : hasSetAll(linesOf(tab)));
     return {
-        linesOf,
         shown,
-        tools: (activeId, ask) => {
+        tools: (_, ask) => {
             const word = (n) => wordOf(n, activeId.val);
             const { placeholder } = setAll;
             const picked = () => columnsOf(activeId.val)?.find((step) => step.value === columnOf(activeId.val));
@@ -219,7 +195,7 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
                 placeholder: () =>
                     picked()?.label ??
                     (typeof placeholder === "function" ? placeholder(activeId.val) : (placeholder ?? "Level")),
-                lines: () => linesOf(activeId.val),
+                lines: () => linesOf(activeId.val, setAllLines(paneOf(activeId.val))),
             });
             // The column pick, rebuilt only when the open tab's columns change (a tab without them shows none).
             const pick = div({ class: "tabbed-list__column-pick" }, () => {
@@ -240,7 +216,7 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
             return [pick, tool, ...toNodes(tools?.(activeId, ask))];
         },
         // The page's own words where it has them for the open tab; else what Set all acts on.
-        toolsLabel: (activeId) =>
+        toolsLabel: () =>
             toolsLabel?.(activeId) || trayLabel(linesOf(activeId.val).length, (n) => wordOf(n, activeId.val)),
     };
 };
@@ -311,45 +287,28 @@ export const TabbedList = ({
     });
     if (wrap) nav.classList.add("tabbed-list__tabs--wrap");
 
-    // The pick in place of the tabs: "Cavern [The Well]", the parts opening over the page like a character's names.
-    let picker = null;
-    if (pick) {
-        const matching = (tab) => {
-            if (!searchHits.val) return "";
-            const pane = body.childNodes[tabs.indexOf(tab)];
-            return `${[...searchHits.val].filter((row) => pane.contains(row)).length} matching`;
-        };
-        const labelNow = () => tabs.find((tab) => tab.id === activeId.val)?.label ?? "";
-        const choice = PickInPlace({
-            name: pick,
-            opener: () => {
-                const tab = tabs.find((t) => t.id === activeId.val);
-                return tab && matching(tab) ? `${tab.label} · ${matching(tab)}` : labelNow();
-            },
-            label: labelNow,
-            options: () => tabs.map((tab) => ({ id: tab.id, label: tab.label, note: matching(tab) })),
-            picked: () => activeId.val,
-            onPick: (id) => (activeId.val = id),
-        });
-        // A click on the list's own ground keeps it open; anywhere else (or Tab past the end) closes it.
-        choice.panel.tabIndex = -1;
-        picker = div(
-            {
-                class: "character-picker tabbed-list__pick",
-                onfocusout: (e) => {
-                    if (choice.isOpen() && !picker.contains(e.relatedTarget)) choice.close();
-                },
-            },
-            div({ class: "character-picker__line" }, span({ class: "character-picker__label" }, pick), choice.opener),
-            choice.panel
-        );
-    }
+    // The pick in place of the tabs: the parts as a row of pictures (the Hole's caverns), each tab's own `art`.
+    const matching = (tab) => {
+        if (!searchHits.val) return "";
+        const pane = body.childNodes[tabs.indexOf(tab)];
+        return `${[...searchHits.val].filter((row) => pane.contains(row)).length} matching`;
+    };
+    const picker = pick
+        ? PictureRow({
+              name: pick,
+              options: () =>
+                  tabs.map((tab) => ({ id: tab.id, label: tab.label, art: tab.art, note: () => matching(tab) })),
+              picked: () => activeId.val,
+              onPick: (id) => (activeId.val = id),
+              className: "tabbed-list__pick",
+          })
+        : null;
 
-    const reveal = slideTabs(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
+    const reveal = slidingRow(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
 
-    // A tab's lines, for its Set all: the rows in its pane.
-    const linesOf = (id) => setAllLines(body.childNodes[tabs.findIndex((tab) => tab.id === id)]);
-    const trayTools = setAll ? withSetAll(setAll, linesOf, tools, toolsLabel) : { tools, toolsLabel };
+    // A tab's pane holds the rows its Set all acts on.
+    const paneNow = (id) => body.childNodes[tabs.findIndex((tab) => tab.id === id)];
+    const trayTools = setAll ? withSetAll(setAll, paneNow, activeId, tools, toolsLabel) : { tools, toolsLabel };
     const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId, busy }) : null;
     if (tray) van.derive(() => (tray.node.hidden = !showsTools()));
 
@@ -387,19 +346,29 @@ const trayReason = (run) => {
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
 };
 
+// An answer can stand where the button that asked stood: a press made before the question stood there this long is the
+// second one of a double press, and no answer. It counts from when it was pressed, as a busy page hears of it late.
+export const ANSWER_AFTER = 400;
+// Nor is a key held down since it asked: only a new press answers.
+export const ignoreHeldKey = (e) => {
+    if (e.repeat && e.key === "Enter") e.preventDefault();
+};
+
 /**
  * The tray of tools under a list's head (TabbedList, ListPanel), and the question a tool can ask in it before a risky
  * change (lowering, taking away). The question takes the tray's place, in its words and shapes, and waits for an
- * answer: no popup and no timer. Cancel or Escape drop it unanswered; `drop` does too (another tab), and so does a
- * change in the page search, since the question counted the rows the search showed when it was asked.
+ * answer: no popup and no timer (a press in its first moment is a double press and no answer). Cancel or Escape drop it unanswered; `drop` does too (another tab), and so does a
+ * change in the page search, since the question counted the rows the search showed when it was asked. `asking` holds the
+ * open question, or null.
  */
-const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
+export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     const asking = van.state(null);
     const questionId = `tabbed-list-question-${++listCount}`;
     // `pick`: the answer's run (onConfirm, or the second answer's), or null for Cancel.
-    const answer = (pick) => {
+    const answer = (pick, event) => {
         const question = asking.val;
         if (!question) return;
+        if (pick && event?.isTrusted && event.timeStamp - question.askedAt < ANSWER_AFTER) return;
         asking.val = null;
         // A keyboard player goes back to the button that asked, once it shows again (the next frame).
         if (question.byKeyboard) requestAnimationFrame(() => question.from?.focus({ preventScroll: true }));
@@ -421,7 +390,8 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             class: answerClass("tabbed-list__yes"),
             "aria-describedby": questionId,
             disabled: () => Boolean(busy?.()),
-            onclick: () => answer((q) => q.onConfirm),
+            onkeydown: ignoreHeldKey,
+            onclick: (e) => answer((q) => q.onConfirm, e),
         },
         () => asking.val?.confirmLabel ?? ""
     );
@@ -432,7 +402,8 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             "aria-describedby": questionId,
             hidden: () => !asking.val?.other,
             disabled: () => Boolean(busy?.()),
-            onclick: () => answer((q) => q.other.onConfirm),
+            onkeydown: ignoreHeldKey,
+            onclick: (e) => answer((q) => q.other.onConfirm, e),
         },
         () => asking.val?.other?.label ?? ""
     );
@@ -457,7 +428,7 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         // Pressed from the keyboard, the asking button holds focus: the answer takes it. A click leaves focus alone,
         // so nothing is ringed that the pointer didn't touch.
         const byKeyboard = document.activeElement === from;
-        asking.val = {
+        const asked = {
             question,
             confirmLabel,
             from,
@@ -468,8 +439,13 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             quiet,
             lowered: lowers?.(),
             byKeyboard,
+            askedAt: performance.now(),
         };
-        if (byKeyboard) requestAnimationFrame(() => yesButton.focus({ preventScroll: true }));
+        asking.val = asked;
+        requestAnimationFrame(() => {
+            asked.askedAt = performance.now(); // on screen from this frame on
+            if (byKeyboard) yesButton.focus({ preventScroll: true });
+        });
     };
     van.derive(() => {
         searchHits.val;
@@ -521,11 +497,14 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     // Escape drops the question wherever focus is (a click on a tool left it outside the tray), but only on the page
     // showing: a page left open in the background keeps its question, and leaves Escape to the one on screen.
     document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || !asking.val || e.defaultPrevented || !node.getClientRects().length) return;
+        if (e.key !== "Escape" || !asking.val || e.defaultPrevented) return;
+        // Its line too: a tray laid out with its page (`display: contents`) has no box of its own.
+        if (![node, node.children[0]].some((part) => part.getClientRects().length)) return;
         e.preventDefault();
         answer(false);
     });
-    return { node, drop: () => (asking.val = null) };
+    // `clear`: the player's own Refresh takes back why a tool stopped, as it does on the switches and the page's lines.
+    return { node, asking, drop: () => (asking.val = null), clear: () => (failed.val = null) };
 };
 
 /**
@@ -555,8 +534,9 @@ export const ListPanel = ({
 }) => {
     const isEmpty = () => Boolean(empty?.());
     const rows = div({ class: "tabbed-list__body", hidden: isEmpty }, ...toNodes(body));
-    const trayTools = setAll ? withSetAll(setAll, () => setAllLines(rows), tools, toolsLabel) : { tools, toolsLabel };
-    const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId: van.state("") }) : null;
+    const activeId = van.state("");
+    const trayTools = setAll ? withSetAll(setAll, () => rows, activeId, tools, toolsLabel) : { tools, toolsLabel };
+    const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId }) : null;
     return div(
         {
             class: () =>

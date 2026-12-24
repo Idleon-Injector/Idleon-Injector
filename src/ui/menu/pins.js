@@ -8,7 +8,7 @@
  * rows can't undo each other. Once the last save answers, the pins are the file's again.
  */
 import van from "../vendor/van-1.6.0.js";
-import { fetchCheatsData, fetchConfig, inConfigTurn, saveConfigPart } from "../services/api.js";
+import { fetchCheatsData, readConfigInTurn, saveConfigPart } from "../services/api.js";
 import { takeStartup } from "./autostart.js";
 import { withNewNames } from "./pageCheats.js";
 import { valueCommandOf } from "./valueCommands.js";
@@ -30,9 +30,9 @@ export const takePins = (file) => {
     confirmed = pinsOf(file);
     if (!saving) pins.val = confirmed;
 };
-// In the config turn, so a read can't answer with a list older than a save sent before it.
+// In the config's turn, so a read can't answer with a list older than a save sent before it.
 const loadPins = () =>
-    inConfigTurn(fetchConfig)
+    readConfigInTurn()
         .then((file) => {
             takePins(file);
             takeStartup(file); // the same read, for every row's Autostart

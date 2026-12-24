@@ -130,7 +130,7 @@ test("Traps' Set all sets the picked column of the picked character's traps, and
         db[other].h.PldTraps = before.other;
     });
     const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
-    const pick = byClass(root, "pick-in-place__option").find((option) => text(option).includes(other));
+    const pick = byClass(root, "picture-row__item").find((option) => text(option).includes(other));
     pick.listeners.click({ preventDefault() {}, currentTarget: pick });
     const tray = byClass(root, "tabbed-list__tools")[0];
     const setAll = (value) => {
@@ -166,7 +166,7 @@ test("Traps' Set all asks again when another character is picked while it asks (
     t.after(() => ([db[other].h.PldTraps, db[third].h.PldTraps] = before));
     const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
     const pick = (name) => {
-        const option = byClass(root, "pick-in-place__option").find((node) => text(node).includes(name));
+        const option = byClass(root, "picture-row__item").find((node) => text(node).includes(name));
         option.listeners.click({ preventDefault() {}, currentTarget: option });
     };
     const tray = byClass(root, "tabbed-list__tools")[0];
@@ -200,7 +200,7 @@ test("A trap row's save keeps a Set all that lands on another column while it sa
         db[other].h.PldTraps = before;
     });
     const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
-    const pick = byClass(root, "pick-in-place__option").find((option) => text(option).includes(other));
+    const pick = byClass(root, "picture-row__item").find((option) => text(option).includes(other));
     pick.listeners.click({ preventDefault() {}, currentTarget: pick });
     const tray = byClass(root, "tabbed-list__tools")[0];
     const expPick = elements(tray).find((node) => node.attributes.role === "radio" && text(node) === "EXP");
@@ -442,15 +442,86 @@ test("Prayers' Unequip all refuses once another character is picked than the one
     unequipAll.listeners.click({ currentTarget: unequipAll, preventDefault() {} });
     await until(() => text(root).includes(`from ${first}?`), "the question to name the character picked");
 
-    const option = byClass(root, "pick-in-place__option").find(
-        (node) => text(byClass(node, "pick-in-place__option-label")[0]) === other
-    );
+    const them = () =>
+        byClass(root, "picture-row__item").find((node) => text(byClass(node, "picture-row__name")[0]) === other);
+    await until(them, "the characters");
+    const option = them();
     option.listeners.click({ currentTarget: option, preventDefault() {} });
     const yes = byClass(root, "tabbed-list__yes")[0];
     yes.listeners.click({ currentTarget: yes, preventDefault() {} });
     await until(() => text(root).includes("Character changed") || db[other].h.Prayers[0] === -1, "Unequip all to end");
     assert.deepEqual([...db[other].h.Prayers], otherBefore, `${other}'s prayers stay on`);
     assert.deepEqual([...db[first].h.Prayers], firstBefore, `${first}'s prayers stay on too`);
+});
+
+const PRAYERS = "src/ui/pages/world-3/prayers/prayers.js";
+const people = (root) => byClass(root, "picture-row__item");
+const pickedOf = (root) => byClass(root, "is-picked")[0];
+
+test("Prayers: a change that fails after another character was pressed keeps the page where it is said", async (t) => {
+    const kept = gga.PrayersUnlocked[0];
+    const root = await openPage(PRAYERS, (r) => byClass(r, "prayer-row").length > 0);
+    await until(() => pickedOf(root), "the characters");
+    const first = pickedOf(root);
+    const other = people(root).find((node) => node !== first);
+    const realFetch = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    let held = false;
+    Object.defineProperty(gga.PrayersUnlocked, 0, { get: () => kept, set() {}, configurable: true, enumerable: true });
+    globalThis.fetch = async (url, options) => {
+        if (String(url).includes("write") && !held) {
+            held = true;
+            await gate;
+        }
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        release();
+        Object.defineProperty(gga.PrayersUnlocked, 0, {
+            value: kept,
+            writable: true,
+            configurable: true,
+            enumerable: true,
+        });
+    });
+    const row = byClass(root, "prayer-row")[0];
+    type(inputs(row)[0], kept + 1);
+    enter(row, inputs(row)[0]);
+    await until(() => held, "the write to start");
+    other.listeners.click({ currentTarget: other, preventDefault() {} });
+    await until(() => byClass(root, "is-next")[0] === other, "the press to wait");
+    release();
+    await until(() => byClass(root, "is-next").length === 0, "the save to end");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(pickedOf(root), first, "the character the change was for stays");
+    assert.match(text(root), /Operation incomplete/, "and the failure over its prayers");
+});
+
+test("Prayers: the characters come in with the prayers, not after them", async (t) => {
+    const realFetch = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    let held = false;
+    globalThis.fetch = async (url, options) => {
+        if (!String(options?.body ?? "").includes("ClassNames") && !String(url).includes("ClassNames"))
+            return realFetch(url, options);
+        held = true;
+        await gate;
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        release();
+    });
+    const root = (await importRepo(PRAYERS)).default.component();
+    await until(() => held, "the classes to be read");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(byClass(root, "prayer-row").length, 0, "no prayers that the characters would push down");
+    release();
+    await until(() => byClass(root, "prayer-row").length > 0, "the prayers");
+    assert.ok(people(root).length > 1, "the characters stand over them already");
 });
 
 test("Library: a save for one character that answers after a Refresh to another stays off the new rows", async () => {

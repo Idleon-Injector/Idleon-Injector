@@ -2,7 +2,7 @@
 // character or slot it was asked for, and its result shows where the player acted.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -126,6 +126,64 @@ test("Hat Rack: a hat the game adds gets its own row and the other rows stay as 
     await until(() => rackRowFor(root, "InGameHat"), "the page to show the hat the game added");
     assert.equal(rackRowFor(root, hat(1)), before, "the first hat keeps its row");
     assert.equal(rackRows(root).at(-1), rackRowFor(root, "InGameHat"), "the new hat comes last");
+});
+
+test("Hat Rack: only the hats are read, never the game's whole item list, and another item on the rack by its id", async () => {
+    setRack([hat(1), "Copper"], [hat(1)]);
+    const realFetch = globalThis.fetch;
+    const reads = [];
+    globalThis.fetch = (url, options) => {
+        if (/ItemDefinitionsGET/.test(options?.body)) reads.push([String(url), JSON.parse(options.body)]);
+        return realFetch(url, options);
+    };
+    let root;
+    try {
+        root = await openPage(HAT_RACK, (r) => rackRows(r).length === 13);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.ok(
+        reads.every(([url, body]) => url.endsWith("/read-entries") && body.fields.length),
+        "a read of the whole list stops the game while it is copied"
+    );
+    assert.deepEqual(reads.at(-1)[1].keys, ["Copper"]);
+    assert.match(text(rackRowFor(root, "Copper")), /Copper Ore.*Not a premium hat/);
+});
+
+test("Hat Rack: a saved change shows even when another item's name can't be read, and Refresh gets the name", async () => {
+    setRack([hat(1), hat(2)], [hat(1), hat(2)]);
+    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options) => {
+        if (/ItemDefinitionsGET/.test(options?.body)) throw new Error("the connection dropped");
+        return realFetch(url, options);
+    };
+    try {
+        gga.Spelunk[46].push("Copper");
+        await quietly(async () => {
+            flip(rackRowFor(root, hat(1)), false);
+            await until(() => rackRowFor(root, "Copper"), "the page to show what the rack holds");
+        });
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    const isOn = (itemId) => /\bis-on\b/.test(classes(byClass(rackRowFor(root, itemId), "state-switch")[0]));
+    assert.deepEqual([...gga.Spelunk[46]], [hat(2), "Copper"]);
+    assert.deepEqual([isOn(hat(1)), isOn(hat(2)), isOn("Copper")], [false, true, true]);
+    assert.doesNotMatch(text(rackRowFor(root, "Copper")), /Copper Ore/);
+
+    click(buttonIn(root, "Refresh"));
+    await until(() => /Copper Ore/.test(text(rackRowFor(root, "Copper"))), "the item's name");
+    assert.equal(rackRows(root).length, 13, "the item has one row");
+});
+
+test("Hat Rack: the menu's search finds every premium hat, the one with a name for an id too", async () => {
+    const lines = await (await importRepo(HAT_RACK)).default.lines();
+    assert.equal(lines.length, PREMIUM_HATS.length);
+    assert.ok(
+        lines.some(([name]) => name === "Ice Cream Sundae"),
+        "EquipmentHatsBeg1 is one of them"
+    );
 });
 
 test("Hat Rack: a half-done Add all shows the hats that landed, and the next switch keeps them", async () => {
@@ -264,16 +322,27 @@ const askGame = ({ pictures }) => {
         globalThis.document.createElement = (name) => {
             const node = realCreate(name);
             if (name !== "canvas") return node;
+            // A strip is read whole (`strip`: its hats, 100 px each) and cut up, then painted on one sheet and cut up again
+            // (`hats`: which stands where on it, by its left edge).
+            let strip = null;
+            const hats = {};
             node.getContext = () => ({
-                drawImage: (source, sx) => (node.hat = source.hat ?? hatStrips.get(source.src)[sx / 100]),
+                drawImage: (source, x, ...rest) => {
+                    if (hatStrips.has(source.src)) strip = hatStrips.get(source.src).slice(-x / 100);
+                    node.hat = source.hat;
+                    hats[rest.length === 3 ? x : 0] = node.hat;
+                },
+                putImageData: (pixels, x) => (node.hat = pixels.strip?.[Math.floor(-x / 100)] ?? pixels.hats[-x]),
                 // The tall hat fills its picture; the others fill the middle 10x6 of theirs.
                 getImageData: (x, y, w, h) => {
                     const data = new Uint8ClampedArray(w * h * 4);
-                    const full = node.hat === hat(12);
                     for (let py = 0; py < h; py++)
-                        for (let px = 0; px < w; px++)
-                            if (full || (px >= 5 && px < 15 && py >= 2 && py < 8)) data[(py * w + px) * 4 + 3] = 255;
-                    return { data };
+                        for (let px = 0; px < w; px++) {
+                            const at = px % 100;
+                            const full = strip?.[Math.floor(px / 100)] === hat(12) && at < 4;
+                            if (full || (at >= 5 && at < 15 && py >= 2 && py < 8)) data[(py * w + px) * 4 + 3] = 255;
+                        }
+                    return { data, strip, hats };
                 },
                 clearRect: () => {},
             });
@@ -357,7 +426,7 @@ test("Hat Rack: each hat is cut to its picture and drawn at an even size in the 
 
 test("Hat Rack: with more hats than a strip holds, pictures are asked 40 at a time, each hat once", async () => {
     const defs = gga.ItemDefinitionsGET.h;
-    const extra = Array.from({ length: 95 }, (_, i) => `EquipmentHatsX${i}`);
+    const extra = Array.from({ length: 95 }, (_, i) => `EquipmentHats${201 + i}`);
     for (const id of extra)
         defs[id] = {
             h: { displayName: id, Type: "PREMIUM_HELMET", typeGen: "aHelmetMTX", UQ1txt: "%_MONEY", UQ2txt: "0" },
@@ -506,6 +575,13 @@ const typeAndEnter = async (row, value) => {
     await until(() => /save-state--(success|error)/.test(classes(byClass(row, "save-state")[0])), "the save to finish");
 };
 
+// A mob's characters show, and are made, once its name opens them.
+const openDeathNote = () => openPage("src/ui/pages/world-3/death-note/death-note.js", (r) => firstMobRow(r));
+const firstMobRow = (root) => byClass(root, "dn-mob-row")[0];
+const openMob = (row) => click(byClass(row, "row-opener")[0]);
+const playerRow = (row, name) =>
+    byClass(row, "dn-player-row").find((r) => text(byClass(r, "account-row__name")[0]) === name);
+
 test("Death Note: a kill count saves to the character on its row, whoever is in play now", async () => {
     gga.UserInfo[0] = "Lumi_Main";
     // The real game keeps numbers for the kill requirement.
@@ -515,13 +591,11 @@ test("Death Note: a kill count saves to the character on its row, whoever is in 
     gga.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Main.h.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Alt.h.KillsLeft2Advance[0][0] = required - 5;
-    const root = await openPage("src/ui/pages/world-3/death-note/death-note.js", (r) =>
-        byClass(r, "dn-player-row").some((row) => text(row).includes("In play"))
-    );
-    const firstRowOf = (name) =>
-        byClass(root, "dn-player-row").find((row) => text(byClass(row, "account-row__name")[0]) === name);
-    const mainRow = firstRowOf("Lumi_Main");
-    const altRow = firstRowOf("Lumi_Alt");
+    const row = firstMobRow(await openDeathNote());
+    openMob(row);
+    const mainRow = playerRow(row, "Lumi_Main");
+    const altRow = playerRow(row, "Lumi_Alt");
+    assert.match(text(mainRow), /In play/);
 
     switchCharacter("Lumi_Alt");
     await typeAndEnter(mainRow, 7);
@@ -590,12 +664,9 @@ test("Death Note: a switch while the live kills save leaves the new character's 
     gga.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Main.h.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Alt.h.KillsLeft2Advance[0][0] = required - 5;
-    const root = await openPage("src/ui/pages/world-3/death-note/death-note.js", (r) =>
-        byClass(r, "dn-player-row").some((row) => text(row).includes("In play"))
-    );
-    const mainRow = byClass(root, "dn-player-row").find(
-        (row) => text(byClass(row, "account-row__name")[0]) === "Lumi_Main"
-    );
+    const row = firstMobRow(await openDeathNote());
+    openMob(row);
+    const mainRow = playerRow(row, "Lumi_Main");
     const hold = holdWrites();
     try {
         const save = quietly(() => typeAndEnter(mainRow, 7));
@@ -748,14 +819,16 @@ const setMobKills = (kills) => {
 const dbKills = (name) => gga.CustomLists.h.MapDetails[0][0][0] - gga.PlayerDATABASE.h[name].h.KillsLeft2Advance[0][0];
 const liveKills = () => gga.CustomLists.h.MapDetails[0][0][0] - gga.KillsLeft2Advance[0][0];
 const isHidden = (node) => Boolean(node.attributes.hidden);
-const openDeathNote = () =>
-    openPage(DEATH_NOTE, (r) => byClass(r, "dn-player-row").some((row) => text(row).includes("In play")));
-const firstMobRow = (root) => byClass(root, "dn-mob-row")[0];
 const skullOpener = (row) => byClass(row, "dn-skull-opener")[0];
 const skullOption = (row, id) =>
     elements(row).find((node) => node.attributes.role === "option" && node.attributes["data-id"] === id);
-const pickSkull = (row, id) => {
+// The skulls are made when the pick first opens.
+const openSkullPick = (row) => {
     click(skullOpener(row));
+    return until(() => skullOption(row, "0"), "the skulls to pick from");
+};
+const pickSkull = async (row, id) => {
+    await openSkullPick(row);
     return click(skullOption(row, id));
 };
 const rowSaved = (row) => /save-state--success/.test(classes(byClass(row, "save-state")[0]));
@@ -779,6 +852,8 @@ test("Death Note: a mob's skull shows what its kills earned on every character, 
     const second = byClass(root, "dn-mob-row")[1];
     assert.ok(classes(byClass(skullOpener(second), "dn-skull")[0]).includes("is-none"));
     assert.equal(skullOpener(second).attributes["aria-label"].endsWith("skull: None"), true);
+    assert.equal(skullOption(row, "0"), undefined, "a pick nobody opened has no skulls to draw");
+    await openSkullPick(row);
     // The pick lists none and the seven skulls, each with the kills it needs; the earned one is marked.
     const options = elements(row).filter((node) => node.attributes.role === "option");
     assert.deepEqual(
@@ -798,6 +873,7 @@ test("Death Note: past 1B kills a mob's skull is Eclipse once the rift's bonus i
         gga.Rift[0] = 20;
         const root = await openDeathNote();
         assert.equal(skullWord(root), "Eclipse");
+        await openSkullPick(firstMobRow(root));
         assert.equal(text(skullOption(firstMobRow(root), "7")), "Eclipse1B");
     } finally {
         gga.Rift[0] = 0;
@@ -926,7 +1002,8 @@ test("Death Note: picks made quickly one after another end on the last one", asy
     setMobKills({ Lumi_Main: 1_000 });
     const root = await openDeathNote();
     const row = firstMobRow(root);
-    const picks = ["1", "3", "5", "4"].map((id) => pickSkull(row, id)); // Copper, Gold, Dementia, then Platinum
+    await openSkullPick(row);
+    const picks = ["1", "3", "5", "4"].map((id) => click(skullOption(row, id))); // Copper, Gold, Dementia, then Platinum
     await Promise.all(picks);
     await until(() => liveKills() === 1_000_000 && rowSaved(row), "the last pick to land");
     assert.equal(total(row), "1M");
@@ -965,6 +1042,7 @@ test("Death Note: a miniboss's skull follows its own steps, and every miniboss h
             rows.map((row) => (classes(skull(row)).includes("is-none") ? "none" : text(skull(row)))),
             ["none", "none", "Normal", "Lava"]
         );
+        await openSkullPick(rows[0]);
         assert.deepEqual(
             elements(rows[0])
                 .filter((node) => node.attributes.role === "option")
@@ -972,11 +1050,10 @@ test("Death Note: a miniboss's skull follows its own steps, and every miniboss h
             ["None0", "Normal100", "Copper250", "Iron1K", "Gold5K", "Platinum25K", "Dementia100K", "Lava1M"]
         );
         // Up: saves at once, said by the row.
-        click(skullOpener(rows[0]));
         await pressed(inPick(skullOption(rows[0], "3")));
         await until(() => gga.Ninja[105][0] === 5_000, "Gold's kills");
         // Down: asks first.
-        click(skullOpener(rows[3]));
+        await openSkullPick(rows[3]);
         clicks.listeners.pointerdown({ target: inPick(skullOption(rows[3], "0")) });
         await click(skullOption(rows[3], "0"));
         await until(() => !isHidden(question(rows[3])), "the question");
@@ -1174,7 +1251,8 @@ test("Death Note: a character's kills typed while a skull saves land after it", 
     setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
     const root = await openDeathNote();
     const row = firstMobRow(root);
-    const altRow = byClass(row, "dn-player-row").find((r) => text(byClass(r, "account-row__name")[0]) === "Lumi_Alt");
+    openMob(row);
+    const altRow = playerRow(row, "Lumi_Alt");
     // Only the skull's write is held on its way to the game; the typed one would overtake it.
     const realFetch = globalThis.fetch;
     let release;
@@ -1199,7 +1277,73 @@ test("Death Note: a character's kills typed while a skull saves land after it", 
         globalThis.fetch = realFetch;
     }
 });
+
+test("Death Note: a mob's characters are made when it opens, stay with their drafts while it's closed, and an open mob stays open through a rebuild", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
+    const root = await openDeathNote();
+    assert.equal(byClass(root, "dn-player-row").length, 0, "no character's row before a mob opens");
+    const row = firstMobRow(root);
+    openMob(row);
+    const altRow = playerRow(row, "Lumi_Alt");
+    assert.equal(byClass(root, "dn-player-row").length, PLAYERS.length, "only the opened mob's");
+    // A save made elsewhere on the row (a skull) shows on the characters' rows, closed or not.
+    openMob(row);
+    assert.ok(isHidden(altRow.parentNode), "closed");
+    await pickSkull(row, "1");
+    openMob(row);
+    assert.equal(playerRow(row, "Lumi_Alt"), altRow, "the same row, kept");
+    assert.equal(elements(altRow).find((node) => node.nodeName === "input").value, "33.3K");
+
+    // Another character in play makes the rows again: the open mob's come with it.
+    switchCharacter("Lumi_Alt");
+    try {
+        click(buttonIn(root, "Refresh"));
+        await until(() => firstMobRow(root) !== row, "the rows to be made again");
+        const again = firstMobRow(root);
+        assert.match(text(playerRow(again, "Lumi_Alt")), /In play/);
+        assert.ok(!isHidden(playerRow(again, "Lumi_Alt").parentNode), "still open");
+    } finally {
+        switchCharacter("Lumi_Main");
+    }
+});
+
 const DN_MOBS_W1 = () => gga.CustomLists.h.DeathNoteMobs[0].filter(Boolean).length;
+
+// Each read waits for the game's next frame, so two reads that don't need each other go out together. Held: the first
+// one's answer; the other is asked all the same.
+for (const [page, held, meanwhile] of [
+    ["world-3/death-note/death-note.js", /DeathNoteMobs/, /"gga\.KillsLeft2Advance"/],
+    ["world-3/library/library.js", /TalentOrder/, /SkillLevelsMAX/],
+    ["world-3/equinox/equinox.js", /DreamChallenge/, /"gga\.Dream"/],
+    ["world-3/prayers/prayers.js", /PlayerDATABASE/, /MonsterDefinitionsGET/],
+    ["world-3/hat-rack/hat-rack.js", /ItemDefinitionsGET/, /Spelunk\[46\]/],
+    ["world-2/killroy/killroy.js", /"gga\.CustomLists\.h\.Tome"/, /DeathNoteMobs/],
+    ["world-1/pets/pets.js", /CompanionDB/, /petTokens/],
+]) {
+    test(`${page}: a read that doesn't need another one's answer doesn't wait for it`, async () => {
+        gga.UserInfo[0] = "Lumi_Main";
+        const realFetch = globalThis.fetch;
+        let release;
+        const gate = new Promise((resolve) => (release = resolve));
+        let asked = false;
+        globalThis.fetch = async (url, options) => {
+            const body = String(options?.body ?? "");
+            if (meanwhile.test(body)) asked = true;
+            if (held.test(body)) await gate;
+            return realFetch(url, options);
+        };
+        try {
+            const root = (await importRepo(`src/ui/pages/${page}`)).default.component();
+            await until(() => asked, "the other read to be asked");
+            release();
+            await until(() => pageRead(root), "the page to load");
+        } finally {
+            release();
+            globalThis.fetch = realFetch;
+        }
+    });
+}
 
 const openLibrary = async () => {
     const root = await openPage("src/ui/pages/world-3/library/library.js", (r) =>
@@ -1239,7 +1383,7 @@ test("Library: a save whose check waits through a Refresh to another character r
     const gate = new Promise((resolve) => (release = resolve));
     let held = 0;
     globalThis.fetch = async (url, options) => {
-        if (String(url).endsWith("/gga/read") && ++held === 1) await gate;
+        if (pathsRead(url, options?.body).length && ++held === 1) await gate;
         return realFetch(url, options);
     };
     try {
@@ -1835,6 +1979,7 @@ test("Cogs: a read back to the shown stat clears text the game caught up with an
     gga.CogMap[1].h = { a: 50, b: 2 }; // the game reaches what was typed: no draft left
     click(buttonIn(root, "Refresh"));
     await until(() => other().value === "2", "the first read");
+    await until(() => !attr(buttonIn(root, "Refresh"), "disabled"), "the first read to end"); // a press before does nothing
     gga.CogMap[1].h = { a: 11, b: 3 }; // and moves back to the value the field last showed
     click(buttonIn(root, "Refresh"));
     await until(() => other().value === "3", "the second read");
@@ -2504,7 +2649,7 @@ test("Cogs: a stat saved checks every stat the cog has, not only those shown", a
     assert.deepEqual({ ...gga.CogMap[1].h }, { a: 11, b: 1, c: 5 });
 });
 
-test("Cogs: a kind saved with its answer lost reads the board, so the next pick starts from it", async (t) => {
+test("Cogs: a kind saved with only its answer lost counts as saved, and the next pick starts from it", async (t) => {
     const { popup } = await openCog(t, "Cog2B1", { a: 20, c: 4 });
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
@@ -2512,6 +2657,30 @@ test("Cogs: a kind saved with its answer lost reads the board, so the next pick 
         const answer = await realFetch(url, options);
         if (!String(url).includes("/write")) return answer;
         globalThis.fetch = realFetch;
+        throw new TypeError("connection lost");
+    };
+    const kind = () => statRow(popup, "kind");
+    await quietly(async () => {
+        click(buttonIn(kind(), "Nooby"));
+        await until(() => rowSaved(kind()) && stepPicked(kind()) === "Nooby", "the kind to be saved");
+    });
+    assert.equal(gga.CogOrder[1], "Cog0B1");
+    click(buttonIn(kind(), "Decent"));
+    await until(() => gga.CogOrder[1] === "Cog1B1", "the next kind to save");
+    assert.equal(boardStatus(popup), "");
+});
+
+test("Cogs: a kind saved with its answer and the read after it lost reads the board, so the next pick starts from it", async (t) => {
+    const { popup } = await openCog(t, "Cog2B1", { a: 20, c: 4 });
+    const realFetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = realFetch));
+    // The write's answer is lost, and so is the read that looks whether it landed.
+    let wrote = false;
+    globalThis.fetch = async (url, options) => {
+        const answer = await realFetch(url, options);
+        if (!wrote && !String(url).includes("/write")) return answer;
+        if (wrote) globalThis.fetch = realFetch;
+        wrote = true;
         return new Response(JSON.stringify({ error: "no answer" }), {
             status: 500,
             headers: { "content-type": "application/json" },
@@ -2883,50 +3052,4 @@ test("Atom Collider: Max all and Reset all wait while the levels are read again,
     }
     click(buttonIn(root, "Refresh"));
     await until(() => enabled(maxAll) && enabled(resetAll), "a read that works to free them");
-});
-
-// Review of #207: the panel's own Up and Down ran too, so Down from the first name went to the sixth, not the fifth.
-test("Character picker: Down moves one line down the columns, once", async (t) => {
-    const { createCharacterSelector } = await importRepo(
-        "src/ui/components/views/account/components/CharacterSelector.js"
-    );
-    // What the browser does here: a focus, the columns the list is laid out in, and a key going up from the name.
-    const proto = Object.getPrototypeOf(globalThis.document.createElement("div"));
-    proto.querySelectorAll = function (selector) {
-        return elements(this).filter((node) => node !== this && classes(node).split(" ").includes(selector.slice(1)));
-    };
-    proto.querySelector = function (selector) {
-        return this.querySelectorAll(selector)[0] ?? null;
-    };
-    proto.focus = function () {
-        globalThis.document.activeElement = this;
-    };
-    globalThis.getComputedStyle = () => ({ gridTemplateColumns: "1fr 1fr 1fr 1fr" });
-    t.after(() => {
-        delete proto.querySelectorAll;
-        delete proto.querySelector;
-        delete proto.focus;
-        delete globalThis.getComputedStyle;
-        delete globalThis.document.activeElement;
-    });
-    const press = (from, key) => {
-        let stopped = false;
-        const event = { key, target: from, preventDefault() {}, stopPropagation: () => (stopped = true) };
-        for (let node = from; node && !stopped; node = node.parentNode) {
-            (node.handlers?.keydown ?? []).forEach((handler) => handler(event));
-        }
-    };
-
-    const picker = createCharacterSelector({
-        id: "test-character",
-        selected: { val: "" },
-        onChange() {},
-        info: null,
-    });
-    picker.setCharacters(gga.GetPlayersUsernames);
-    await until(() => byClass(picker.node, "pick-in-place__option").length > 5, "the names to show");
-    const options = byClass(picker.node, "pick-in-place__option");
-    options[0].focus();
-    press(options[0], "ArrowDown");
-    assert.equal(globalThis.document.activeElement, options[4], "the name one line down");
 });

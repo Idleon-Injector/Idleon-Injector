@@ -30,7 +30,7 @@ const walk = (node, visit) => {
 const FIELD_SIGNS = ["path", "writePath", "tooltip", "onClick", "index", "key", "min", "max"];
 // Buttons that only say what to do, not with what.
 const BARE =
-    /^(add|all|buy|cancel|delete|done|lock|own|print|remove|reset|undo|unlock|use)( all| it| them| on| off)?$|^not available$/i;
+    /^(add|all|buy|cancel|delete|done|lock|own|print|remove|reset|save|turn|undo|unlock|use)( again| all| it| them| on| off)?$|^not available$/i;
 
 /** The parts one page file declares, each `[name, what it says about it]`, by name. */
 const partsOf = (code) => {
@@ -43,7 +43,8 @@ const partsOf = (code) => {
         if (node.type !== "ObjectExpression") return;
         const name = textOf(prop(node, "label")) || textOf(prop(node, "name"));
         if (!name || !FIELD_SIGNS.some((key) => prop(node, key))) return;
-        const about = ["tooltip", "description", "note"].map((key) => textOf(prop(node, key))).find(Boolean) ?? "";
+        const about =
+            ["tooltip", "description", "note", "search"].map((key) => textOf(prop(node, key))).find(Boolean) ?? "";
         parts.set(name, parts.get(name) || about);
     });
     return parts;

@@ -12,7 +12,7 @@ import { PAGE_PARTS } from "./pageParts.js";
 import { pageWords } from "./menuSearch.js";
 import { configDescriptions } from "../config/configDescriptions.js";
 import { strengthRow } from "../config/strengthWords.js";
-import { INJECTOR_NAMES, placeOfSetting } from "./settingPlaces.js";
+import { BAR_NAMES, INJECTOR_NAMES, placeOfSetting } from "./settingPlaces.js";
 
 export { primeSearch, searchMenu } from "./menuSearch.js";
 
@@ -187,6 +187,8 @@ export const WORLDS = [
  * History entry still find their page.
  */
 export const MOVED_PAGES = {
+    "account.storage-items": "account.storage-tabs",
+    "account.storage": "account.storage-tabs",
     "account.automation.overview": "automation.overview",
     "account.automation.shops": "automation.shops",
     "w2.bubbles.automation": "automation.alchemy",
@@ -207,6 +209,8 @@ export const MOVED_PAGES = {
 
 /** The tab of the new page each old one became, where it became one. */
 export const MOVED_TABS = {
+    "account.storage-items": "chest",
+    "account.storage": "bags",
     "w7.sushistation.general": "collection",
     "w7.sushistation.station": "station",
     "w7.sushistation.shop": "upgrades",
@@ -494,7 +498,7 @@ const settingsPageEntries = () => {
             kind: "Setting",
             label: key.startsWith("injectorConfig.")
                 ? injectorLabel(name, description)
-                : settingLabel(key, description),
+                : (BAR_NAMES[name] ?? settingLabel(key, description)),
             words: [name],
             where: "Setting · Settings",
             note: "Settings",

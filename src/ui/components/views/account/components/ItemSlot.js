@@ -60,7 +60,8 @@ export const scrollerOf = (node) => {
  * @param {() => { box: number, size: number, most?: number }} opts.picture how big it's drawn (GamePicture)
  * @param {() => ("open"|"locked"|"closed")} [opts.state] "locked": the player's own lock, a small padlock on the corner;
  *   "closed": not the player's yet
- * @param {() => boolean} [opts.selected] its card is open
+ * @param {() => boolean} [opts.selected] its card is open, or it is the pressed one
+ * @param {() => boolean} [opts.failed] a change of it failed: the page says why where it opens
  * @param {object} [opts.props] the button's own: aria-label, onclick, ...
  */
 export const ItemSlot = ({
@@ -71,6 +72,7 @@ export const ItemSlot = ({
     picture,
     state = () => "open",
     selected = () => false,
+    failed = () => false,
     props = {},
 }) => {
     const nameless = () => (artReady.val, !item() || art.get(`${kind}:${item()}`) !== null);
@@ -83,6 +85,7 @@ export const ItemSlot = ({
                     "item-slot",
                     item() && "is-filled",
                     selected() && "is-open",
+                    failed() && "is-failed",
                     state() !== "open" && `is-${state()}`
                 ),
         },

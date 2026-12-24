@@ -251,15 +251,18 @@
 
 .cogs-value {
     min-width: 8.5rem;
+    box-sizing: border-box;
+    padding-right: 32px;
     font-size: var(--size-value);
-    font-weight: 550;
-    color: var(--c-text-main);
-    text-align: center;
+    font-weight: 450;
+    color: var(--c-text-muted);
+    text-align: right;
     font-variant-numeric: tabular-nums;
 }
 
 .cogs-value--word {
     min-width: 0;
+    padding-right: 0;
     padding-left: 14px;
     font-size: var(--size-body);
     text-align: left;
@@ -295,7 +298,7 @@
 }
 
 .cogs-add .pick-in-place {
-    flex: 1 0 100%;
+    flex: 1 0 calc(100% - 8px);
     margin: 0 4px 8px;
 }
 
@@ -365,5 +368,21 @@
     .cogs-editor .number-input-wrapper {
         width: auto;
         flex: 1 1 auto;
+    }
+}
+
+/* A cog's kinds and types fold onto more lines in a narrow window: at rest they keep that room, as a captain's bonus kinds do
+   (sailing.css). */
+@media (hover: hover) and (max-width: 1023px) {
+    .viewport .cogs-tab .account-row:not(:hover):not(:focus-within) .step-picker {
+        flex-direction: row-reverse;
+    }
+    .viewport .cogs-tab .account-row:not(:hover):not(:focus-within) .step-picker__step:not(.is-picked) {
+        display: block;
+        visibility: hidden;
+    }
+    .viewport .cogs-tab .account-row:not(:hover):not(:focus-within) .step-picker__step.is-picked {
+        order: -1;
+        margin-right: -4px;
     }
 }

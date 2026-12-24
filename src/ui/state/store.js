@@ -33,12 +33,15 @@ const safeParseJSON = (key, fallback = []) => {
 // The menu opens where the player left it; the very first start shows Home.
 const MENU_LAST_KEY = "menuLast";
 const savedMenu = safeParseJSON(MENU_LAST_KEY, null) || {};
-// A page that moved opens where it is now, on the tab it became.
-if (MOVED_PAGES[savedMenu.page]) {
-    const page = MOVED_PAGES[savedMenu.page];
-    if (MOVED_TABS[savedMenu.page]) tabRequest.val = { page, tab: MOVED_TABS[savedMenu.page] };
-    Object.assign(savedMenu, { world: worldOfPage(page), page });
-}
+/** A place kept from before its page moved (the last one, a search's): where it is now, on the tab it became. */
+export const placeNow = (target) => {
+    const page = MOVED_PAGES[target.page];
+    return page ? { ...target, world: worldOfPage(page), page, tab: target.tab ?? MOVED_TABS[target.page] } : target;
+};
+// Its `tab` is the view (Home, Pages); the tab of a page isn't kept.
+const { tab: savedTab, ...savedPlace } = placeNow({ world: savedMenu.world, page: savedMenu.page });
+if (savedTab) tabRequest.val = { page: savedPlace.page, tab: savedTab };
+Object.assign(savedMenu, savedPlace);
 const isKnownView = (id) =>
     Object.values(VIEWS).some((view) => view.id === id) && (id !== VIEWS.PAGES.id || findWorld(savedMenu.world));
 
@@ -300,7 +303,9 @@ const AccountService = {
             const [schemaRes, dataRes] = await Promise.all([
                 hasSchema
                     ? Promise.resolve(null)
-                    : fetch("/config/optionsAccountSchema.json").catch(() => ({ ok: false })),
+                    : fetch(new URL("../config/optionsAccountSchema.json", import.meta.url).href).catch(() => ({
+                          ok: false,
+                      })),
                 API.gga("OptionsListAccount"),
             ]);
 
@@ -380,7 +385,8 @@ const store = {
      * `{ view: "CHEATS", cheat, setting, focus }` shows that cheat's row, and with `setting` that setting in it;
      * `{ view: "CONFIG" or "RAW", setting }` shows that setting there; `focus` (picked by keyboard) also focuses the row or the setting's field. It never runs the cheat.
      */
-    openMenu: (target) => {
+    openMenu: (kept) => {
+        const target = placeNow(kept);
         const opens = ++appState.menuOpens;
         // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
         const { page, tab, pick, part, bonus } = target;

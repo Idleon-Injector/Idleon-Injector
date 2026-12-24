@@ -1,10 +1,10 @@
 /**
- * Home's two lists of cheats, one under the other, their rows in two columns where they fit. Each cheat shows once.
- * Pinned: the cheats the player keeps close to turn on now and then (menu/pins.js), on or off, and at its end Pin a
- * cheat, a search of every cheat. On: every other cheat that is on now, however it was turned on. The automations have a
- * list of their own (HomeAutomations.js).
+ * Home's two lists of cheats, one under the other, small under the automations (HomeAutomations.js) and in their columns.
+ * Each cheat shows once. Pinned: the cheats the player keeps close to turn on now and then (menu/pins.js), on or off, and
+ * at the end of its title Pin a cheat, a search of every cheat. Cheats: every other cheat that is on now, however it was
+ * turned on.
  *
- * Each row is a page's cheat row (`CheatRow`, SystemCheats.js) with the picture of its page before it. Each list is A to
+ * Each row is a page's cheat row (`CheatRow`, SystemCheats.js) with the cheat's own picture before it. Each list is A to
  * Z by command. A row that loses its reason to be where it is stays in its place while the pointer is on Home's lists or
  * focus is in its own: nothing moves under the player's hand.
  */
@@ -12,15 +12,17 @@
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { AUTOMATIONS } from "../menu/automations.js";
-import { PAGE_RUNS, pageRowOf } from "../menu/pageCheats.js";
+import { pageRowOf } from "../menu/pageCheats.js";
 import { cheatOf, entriesOf, rowCommandsOf } from "../menu/cheatIndex.js";
 import { cheatName } from "../menu/cheatNames.js";
+import { cheatPicture } from "../menu/cheatPictures.js";
 import { startup } from "../menu/autostart.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
 import { pins, isPinned, setPinned } from "../menu/pins.js";
 import { Icons } from "../assets/icons.js";
 import { CheatRow, PIN_FAILED } from "./SystemCheats.js";
 import { Said, useSaid } from "./inPlace.js";
+import { buildNodes } from "./views/account/accountShared.js";
 import { PickInPlace } from "./views/account/components/PickInPlace.js";
 
 const { aside, button, div, p, span } = van.tags;
@@ -57,9 +59,87 @@ const arrive = (el) => {
     el.addEventListener("animationend", () => el.classList.remove("is-arriving"), { once: true });
 };
 
-/** The page whose picture a cheat wears, "" for a cheat of no page. */
-const placeOf = (command) =>
-    AUTOMATIONS[command]?.place ?? pageRowOf(command)?.key.split(":")[1] ?? PAGE_RUNS[command] ?? "";
+/**
+ * Places what floats over Home at its button (home.css): it ends with the button's column where the page ends beside it,
+ * and stands over it where the window ends under it and there is room above.
+ */
+const fit = (panel) => {
+    panel.classList.remove("is-above", "is-end");
+    const page = panel.closest(".home-lists").getBoundingClientRect();
+    const { right, bottom, height } = panel.getBoundingClientRect();
+    if (right > page.right) panel.classList.add("is-end");
+    if (bottom <= window.innerHeight) return;
+    if (panel.parentElement.getBoundingClientRect().top - Math.max(0, page.top) > height)
+        panel.classList.add("is-above");
+    else panel.scrollIntoView({ block: "nearest" });
+};
+
+const SAVING = ".save-state--loading, .state-switch.is-saving";
+const NOT_SAVED = ".save-state--error, .state-switch.is-failed";
+/** Whether all in a cheat's settings is saved, once no save runs in them; the page says so 30 ms after a press at the latest. */
+const allSaved = async (settings) => {
+    do await new Promise((resolve) => setTimeout(resolve, 30));
+    while (settings.querySelector(SAVING));
+    return !settings.querySelector(NOT_SAVED);
+};
+
+/**
+ * The cheat whose settings are open, for both lists: they float at its row (`rowOf`) until a press or the keyboard goes
+ * elsewhere and what was typed in them is saved. A value that's refused or a save that fails keeps them open, saying
+ * why, until the next press.
+ */
+const useOpenSettings = (rowOf) => {
+    const openId = van.state(null);
+    const row = () => rowOf(openId.rawVal);
+    const settings = () => row()?.querySelector(".row-detail");
+    van.derive(() => {
+        if (openId.val) requestAnimationFrame(() => settings() && fit(settings()));
+    });
+    // How the save that the last press or key left behind ends (`allSaved`); null when there is none.
+    let left = null;
+    let asks = 0;
+    /** `typed`: a field in them was just left. */
+    const leave = (typed = false) => (left = typed || settings()?.querySelector(SAVING) ? allSaved(settings()) : null);
+    const close = async (next = null) => {
+        const ask = ++asks;
+        if ((!left || (await left)) && ask === asks) openId.val = next;
+    };
+    document.addEventListener(
+        "pointerdown",
+        ({ target }) => {
+            if (!settings() || settings().contains(target)) return;
+            const typed = settings().contains(document.activeElement);
+            if (typed) document.activeElement.blur(); // it saves as it's left; not every browser says so of one taken out
+            leave(typed);
+            if (!row().contains(target)) void close();
+        },
+        true
+    );
+    document.addEventListener("focusin", ({ target, relatedTarget }) => {
+        if (!settings() || row().contains(target)) return;
+        if (relatedTarget && settings().contains(relatedTarget)) leave(true);
+        void close();
+    });
+    return {
+        // As the rows' `openId`: their names open and close by the same rule.
+        get val() {
+            return openId.val;
+        },
+        set val(next) {
+            void close(next);
+        },
+        /** A key on Home's lists; Escape closes them at once, as it takes back what was typed. */
+        onkeydown: (e) => {
+            leave();
+            if (e.key !== "Escape" || !settings()) return;
+            e.preventDefault();
+            e.stopPropagation();
+            row().querySelector(".row-opener").focus({ preventScroll: true });
+            asks++;
+            openId.val = null;
+        },
+    };
+};
 
 /**
  * One list. `wanted` gives the cheats it holds now; `pin` keeps the row's own pin (Pinned's unpin). A row that loses its
@@ -71,13 +151,15 @@ const CheatList = ({
     id,
     title,
     config,
+    settings,
     meta = null,
     wanted,
     resting,
     pin = false,
     empty,
     top = null,
-    foot = null,
+    tool = null,
+    hidden = () => false,
 }) => {
     // The cheats that stay while the player works on Home; they go when the pointer (or focus) leaves, but not before
     // the saves sent from their row answer (`saving`), so a failure is said on the row the player used.
@@ -101,11 +183,10 @@ const CheatList = ({
         save.then(answered, answered);
     };
 
-    const openId = van.state(null);
     const hasRows = van.state(true);
     // One element per cheat, kept while it is listed, so a row keeps its state; a new one arrives in the accent.
     const rows = new Map();
-    const rowsNode = div({ class: "home-list__rows" });
+    const rowsNode = div({ class: "home-list__rows home-grid" });
     let ready = false;
     let knowsCheats = false;
     const firstStates = store.data.activeCheatStates;
@@ -126,14 +207,17 @@ const CheatList = ({
         names.forEach((name, i) => {
             let el = rows.get(name);
             if (!el) {
-                el = CheatRow(rowOf(name), {
-                    openId,
-                    config,
-                    pin,
-                    onPin: linger,
-                    art: placeOf(name),
-                    rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
-                });
+                // What the row follows ends with it.
+                [el] = buildNodes(() =>
+                    CheatRow(rowOf(name), {
+                        openId: settings,
+                        config,
+                        pin,
+                        onPin: linger,
+                        art: cheatPicture(name),
+                        rowClass: () => `my-cheat${store.isCheatOn(name) ? "" : " is-off"}`,
+                    })
+                );
                 rows.set(name, el);
                 if (ready) arrive(el);
             }
@@ -151,6 +235,8 @@ const CheatList = ({
             id,
             class: `system-cheats home-list ${id}`,
             "aria-label": title,
+            hidden: () => !hasRows.val && hidden(),
+            onkeydown: settings.onkeydown,
             // The row with focus keeps its part too: moved, it would drop the focus (#344).
             onfocusin: (e) => linger(e.target.closest("[data-cheat]")?.dataset.cheat),
             // A switch flipped here keeps its row in place until the player leaves (a pin pressed too: `onPin`).
@@ -167,14 +253,14 @@ const CheatList = ({
             div(
                 { class: "account-section__header" },
                 span({ class: "account-section__title" }, title),
-                meta && span({ class: "account-section__meta system-cheats__count" }, meta)
+                meta && span({ class: "account-section__meta system-cheats__count" }, meta),
+                tool
             ),
             div(
                 { class: "tabbed-list__body system-cheats__rows home-list__body" },
                 top,
                 rowsNode,
-                div({ class: "home-list__empty", hidden: () => hasRows.val }, ...empty),
-                foot
+                div({ class: "home-list__empty", hidden: () => hasRows.val }, ...empty)
             )
         )
     );
@@ -183,12 +269,13 @@ const CheatList = ({
         if (resting.val && !keyboardIn()) letGo();
     });
     panel.held = () => lingering.val;
+    panel.rowOf = (cheat) => rows.get(cheat);
     return panel;
 };
 
 /**
- * Pinned's last line: Pin a cheat opens a search of every cheat in place;
- * a pick pins it. A pin that can't be saved is said under it, and the next pin that saves takes that away.
+ * At the end of Pinned's title: Pin a cheat opens a search of every cheat, which floats at it; a pick pins the cheat. A
+ * pin that can't be saved is said beside it, and the next pin that saves takes that away.
  */
 const PinACheat = () => {
     const { said, say, clear } = useSaid();
@@ -199,6 +286,7 @@ const PinACheat = () => {
         look: "row",
         openerClass: "home-pin-add__opener",
         search: true,
+        lazy: true,
         // A row per command, as the Cheats area has them: the values of one that takes a pick ("drop item0") are its one
         // row ("drop"). Asked again on every pin and page change, so from the index, not a walk of the list.
         options: () =>
@@ -212,15 +300,24 @@ const PinACheat = () => {
             ),
         panelClass: "settings-add__list home-pin-add__list",
     });
-    return div({ class: "home-pin-add" }, pick.opener, Said({ said, className: "said--line" }), pick.panel);
+    const add = div(
+        { class: "home-pin-add", onclick: () => requestAnimationFrame(() => pick.isOpen() && fit(pick.panel)) },
+        Said({ said }),
+        pick.opener,
+        pick.panel
+    );
+    document.addEventListener("pointerdown", (e) => pick.isOpen() && !add.contains(e.target) && pick.close(), true);
+    return add;
 };
 
-/** Pinned, then On. `cheats` is Home's read of the config (`useCheatsConfig`), `resting` whether no pointer is on Home. */
+/** The cheats that are on, then Pinned. `cheats` is Home's read of the config (`useCheatsConfig`), `resting` whether no pointer is on Home. */
 export const HomeLists = ({ config, loadFailed, load }, resting) => {
+    const settings = useOpenSettings((cheat) => on.rowOf(cheat) ?? pinned.rowOf(cheat));
     const pinned = CheatList({
         id: "home-pinned",
         title: "Pinned",
         config,
+        settings,
         resting,
         pin: true,
         wanted: () => pins.val,
@@ -231,37 +328,33 @@ export const HomeLists = ({ config, loadFailed, load }, resting) => {
             button({ type: "button", class: "btn-quiet btn-sm", onclick: load }, "Try again")
         ),
         empty: [p("Nothing pinned yet. Pin the cheats you use often.")],
-        foot: PinACheat(),
+        tool: PinACheat(),
     });
-    // A cheat shows once: Pinned holds its own (and the ones it keeps while the player unpins), On the rest.
+    // A cheat shows once: Pinned holds its own (and the ones it keeps while the player unpins), Cheats the rest.
     const inPinned = (cheat) => pins.val.includes(cheat) || pinned.held().includes(cheat);
     const active = () => store.getActiveCheats().filter((cheat) => !AUTOMATIONS[cheat]);
     const onNow = () => active().filter((cheat) => !inPinned(cheat));
     const on = CheatList({
         id: "home-active",
-        title: "On",
+        title: "Cheats",
         config,
+        settings,
         meta: () => (onNow().length ? `${onNow().length} on` : ""),
         resting,
         wanted: onNow,
+        // The automations over it say that there is no game.
+        hidden: () => !store.app.heartbeat,
         empty: [
-            p(() =>
-                !store.app.heartbeat
-                    ? "Not connected to the game."
-                    : active().length
-                      ? "No other cheat is on."
-                      : "No cheat is on."
-            ),
+            p(() => (active().length ? "No other cheat is on." : "No cheat is on.")),
             button(
                 {
                     type: "button",
                     class: "btn-quiet btn-sm",
-                    hidden: () => !store.app.heartbeat,
                     onclick: () => store.openMenu({ view: "CHEATS" }),
                 },
                 "Open Cheats"
             ),
         ],
     });
-    return [pinned, on];
+    return [on, pinned];
 };

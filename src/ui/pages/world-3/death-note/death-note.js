@@ -280,6 +280,7 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
         opener: Skull(skull),
         label: () => (skull() < 0 ? "None" : SKULL_NAMES[skull()]),
         options: () => skullOptions(steps()),
+        lazy: true,
         picked: () => idOf(skull()),
         onPick: choose,
         disabled,
@@ -402,15 +403,6 @@ const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue }) =
 const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, steps, setTotal, queue }) => {
     const playerNames = Object.keys(mob.perCharacterKills);
     const totalKills = () => playerNames.reduce((sum, name) => sum + toInt(getKillState(mob.mobId, name).val), 0);
-    const playerRows = playerNames.map((name) =>
-        PlayerKillRow({
-            playerName: name,
-            killState: getKillState(mob.mobId, name),
-            isCurrentPlayer: name === currentPlayer,
-            mob,
-            queue,
-        })
-    );
     // Saving… and ✓ beside the total; a failure is said under the row instead, where it stays until the next try, so
     // the words never lie over the skull the player tries again with.
     const saving = useWriteStatus({ successMs: SUCCESS_MS, errorMs: 0 });
@@ -440,12 +432,35 @@ const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, ste
         // A mob with no map has no kills to set (none of its characters' rows can save either).
         disabled: () => !writable(mob) || !playerNames.length,
     });
+    // The characters' rows, made when the mob first opens: with every mob's made up front they were most of the page.
+    // From then on they stay mounted (they keep their saves and Undo); closed, they're hidden.
+    const players = div({ class: "row-detail", hidden: () => !isOpen() });
+    const makePlayerRows = () => {
+        if (players.firstChild) return;
+        players.append(
+            ...playerNames.map((name) =>
+                PlayerKillRow({
+                    playerName: name,
+                    killState: getKillState(mob.mobId, name),
+                    isCurrentPlayer: name === currentPlayer,
+                    mob,
+                    queue,
+                })
+            )
+        );
+    };
+    // Made again while open (a character more, pictures that start working): open rows come with it.
+    if (isOpen()) makePlayerRows();
+    const toggle = () => {
+        makePlayerRows();
+        onOpen();
+    };
     const row = AccountRow({
         rowClass: () =>
             `dn-mob-row${picture ? " dn-row--picture" : ""}${isOpen() ? " is-open" : ""} ${saveStateClass(shown.val)}`,
         rowProps: picture ? { onmouseenter: picture.play, onmouseleave: picture.stop } : {},
         info: button(
-            { type: "button", class: "row-opener", "aria-expanded": () => String(isOpen()), onclick: onOpen },
+            { type: "button", class: "row-opener", "aria-expanded": () => String(isOpen()), onclick: toggle },
             picture?.box ?? null,
             span({ class: "account-row__name" }, mob.mobName)
         ),
@@ -456,12 +471,11 @@ const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, ste
             span({ class: "dn-mob-row__total" }, () => formatNumber(totalKills())),
         ],
     });
-    // The characters' rows stay mounted (they keep their saves and Undo); closed, they're hidden.
     row.append(
         skull.panel,
         skull.question,
         div({ class: "row-detail dn-failed", role: "status", hidden: () => !failure.val }, () => failure.val),
-        div({ class: "row-detail", hidden: () => !isOpen() }, ...playerRows)
+        players
     );
     return { row, kills: totalKills, names: playerNames };
 };
@@ -824,24 +838,30 @@ const DeathNoteTab = () => {
 
     const load = async () =>
         run(async () => {
-            if (!staticMeta) staticMeta = await buildStaticMeta();
-            // Pictures that start working on a Refresh (the game got past character select) rebuild the rows; one
-            // that failed is asked again.
-            const firstMob = staticMeta.worlds.W1?.[0]?.mobId;
-            if (!pictures && firstMob)
-                pictures = Boolean(await loadMonsterFrames(`mob:${firstMob}`, () => fetchMobFrames(firstMob)));
-            pictureOf.forEach((picture) => picture.retry());
-            skullArt.val ??= await loadSkullArt();
-
-            const [currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills, rawSkulls, rawCrystalSkulls, rift] =
+            // The mobs with their pictures, the skulls' and the kills don't wait for each other.
+            const readMobs = async () => {
+                if (!staticMeta) staticMeta = await buildStaticMeta();
+                // Pictures that start working on a Refresh (the game got past character select) rebuild the rows; one
+                // that failed is asked again.
+                const firstMob = staticMeta.worlds.W1?.[0]?.mobId;
+                if (!pictures && firstMob)
+                    pictures = Boolean(await loadMonsterFrames(`mob:${firstMob}`, () => fetchMobFrames(firstMob)));
+                pictureOf.forEach((picture) => picture.retry());
+            };
+            const readSkullArt = async () => (skullArt.val ??= await loadSkullArt());
+            const [[currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills, rawSkulls, rawCrystalSkulls, rift]] =
                 await Promise.all([
-                    readCharacterInPlay(),
-                    gga("GetPlayersUsernames"),
-                    gga("KillsLeft2Advance"),
-                    gga("Ninja[105]"),
-                    gga(SKULLS_PATH),
-                    gga(CRYSTAL_SKULLS_PATH),
-                    gga("Rift[0]"),
+                    Promise.all([
+                        readCharacterInPlay(),
+                        gga("GetPlayersUsernames"),
+                        gga("KillsLeft2Advance"),
+                        gga("Ninja[105]"),
+                        gga(SKULLS_PATH),
+                        gga(CRYSTAL_SKULLS_PATH),
+                        gga("Rift[0]"),
+                    ]),
+                    readMobs(),
+                    readSkullArt(),
                 ]);
             eclipse.val = Number(rift) >= ECLIPSE_RIFT;
             skulls.val = readCount(rawSkulls);

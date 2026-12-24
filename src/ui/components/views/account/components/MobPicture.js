@@ -15,7 +15,7 @@ const stillOf = (key) => {
     const cell = document.createElement("canvas");
     cell.width = picture.width;
     cell.height = picture.height;
-    cell.getContext("2d").drawImage(
+    cell.getContext("2d", { willReadFrequently: true }).drawImage(
         picture.image,
         picture.x,
         0,

@@ -2,95 +2,107 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { readCList, readGgaEntries } from "../../../../services/api.js";
 import { toIndexedArray } from "../../../../utils/index.js";
 import { normalCase } from "../accountShared.js";
-import { PickInPlace } from "./PickInPlace.js";
+import { rowSaving } from "../autoSave.js";
+import { GamePicture, loadPictures } from "./GamePicture.js";
+import { PictureRow, ROW_PICTURE } from "./PictureRow.js";
 
-const { div, span } = van.tags;
+/** Each character's class by its name: its number (its picture's name) and what it's called. */
+const readClasses = async (roster) => {
+    const [classNames, entries] = await Promise.all([
+        readCList("ClassNames"),
+        readGgaEntries("PlayerDATABASE.h", roster, ["CharacterClass"]),
+    ]);
+    const list = toIndexedArray(classNames);
+    const classes = {};
+    for (const name of roster) {
+        const number = Number(entries[name]?.h?.CharacterClass ?? entries[name]?.CharacterClass);
+        const raw = list[number];
+        // The game's capitals in normal case ("Death Bringer").
+        if (typeof raw === "string" && raw.length > 1)
+            classes[name] = { number: String(number), label: normalCase(raw) };
+    }
+    return classes;
+};
+
+/** Each character's class by its name, in normal case. */
+export const classesOf = async (roster) =>
+    Object.fromEntries(Object.entries(await readClasses(roster)).map(([name, { label }]) => [name, label]));
+
+// The white figure Account has in the sidebar: for every character at once, and for one whose class can't be read.
+const FIGURE = "1";
 
 /**
- * The character a page shows (Prayers, 3D Printer, Traps), picked on the line under the title: "Character", the name
- * in the page's own shape, and a line about that character. The names open over the page, under the line, so nothing
- * below moves: each name with its class under it, in as many columns as the page is wide. Picking one calls `onChange`
- * with `{ target: { value } }`, the value `getValue` gives that name.
+ * The character a page shows (Levels, Prayers, Traps), picked on the line under the title out of everyone the account
+ * has: each its class's picture, its name and its class (PictureRow). Picking one calls `onChange` with
+ * `{ target: { value } }`, the value `getValue` gives that name.
+ *
+ * @param {object} opts
+ * @param {string} opts.id
+ * @param {{ val: string }} opts.selected
+ * @param {() => boolean} opts.disabled while it reads or saves: a press then waits for its end (PictureRow's `busy`)
+ * @param {(event: { target: { value: string } }) => *} opts.onChange
+ * @param {() => string} [opts.info] a line about that character
+ * @param {(name: string) => string} [opts.getValue]
+ * @param {() => boolean} [opts.stay] whether a save that failed holds the page on its character (PictureRow)
+ * @param {string} [opts.className]
  */
-export const createCharacterSelector = ({ id, selected, disabled, onChange, info, getValue = (name) => name }) => {
+export const createCharacterSelector = ({
+    id,
+    selected,
+    disabled,
+    onChange,
+    info,
+    getValue = (name) => name,
+    stay,
+    className,
+}) => {
     const names = van.state([]);
     const classes = van.state({});
+    const pictures = van.state(false);
     const valueOf = (name) => String(getValue(name, names.val.indexOf(name)));
-    const shownName = () => names.val.find((name) => valueOf(name) === String(selected.val)) ?? "";
-    const pick = PickInPlace({
+    const node = PictureRow({
+        id,
         name: "Character",
-        opener: shownName,
-        options: () => names.val.map((name) => ({ id: valueOf(name), label: name, note: classes.val[name] ?? "" })),
+        options: () =>
+            names.val.map((name) => ({
+                id: valueOf(name),
+                label: name,
+                note: () => classes.val[name]?.label ?? "",
+                art: GamePicture({
+                    kind: "class",
+                    name: () => classes.val[name]?.number ?? FIGURE,
+                    shown: pictures,
+                    ...ROW_PICTURE,
+                }),
+            })),
         picked: () => String(selected.val),
         onPick: (value) => onChange({ target: { value } }),
-        disabled,
-        openerClass: "character-picker__opener",
-        panelClass: "character-picker__list",
-    });
-    pick.opener.id = id;
-    // A click on the list's own ground keeps it open; anywhere else (or Tab past the end) closes it.
-    pick.panel.tabIndex = -1;
-    // The names run in columns: Left and Right step one name, Up and Down one line, Home and End to the ends. On the
-    // list inside the panel, so a key moved here stops before the panel's own one-step Up and Down.
-    pick.list.addEventListener("keydown", (e) => {
-        const options = [...pick.panel.querySelectorAll(".pick-in-place__option")];
-        const at = options.indexOf(document.activeElement);
-        if (at < 0) return;
-        const grid = pick.panel.querySelector(".pick-in-place__options");
-        const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length || 1;
-        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[e.key];
-        const to = e.key === "Home" ? 0 : e.key === "End" ? options.length - 1 : step === undefined ? null : at + step;
-        if (to === null) return;
-        e.preventDefault();
-        e.stopPropagation();
-        options[Math.max(0, Math.min(options.length - 1, to))].focus();
+        // A row's save loop too: a second number typed while the first one writes belongs to this character.
+        busy: () => disabled() || rowSaving(),
+        stay,
+        info,
+        className,
     });
 
-    const node = div(
-        {
-            class: "character-picker",
-            onfocusout: (e) => {
-                if (pick.isOpen() && !node.contains(e.relatedTarget)) pick.close();
-            },
-        },
-        div(
-            { class: "character-picker__line" },
-            span({ class: "character-picker__label" }, "Character"),
-            pick.opener,
-            info ? span({ class: "character-picker__info" }, info) : null
-        ),
-        pick.panel
-    );
-
-    // Each character's class, read once per roster: the game's capitals in normal case ("Death Bringer").
     let asked = "";
-    const readClasses = async (roster) => {
-        const key = roster.join("|");
-        asked = key;
-        try {
-            const [classNames, entries] = await Promise.all([
-                readCList("ClassNames"),
-                readGgaEntries("PlayerDATABASE.h", roster, ["CharacterClass"]),
-            ]);
-            if (asked !== key) return;
-            const list = toIndexedArray(classNames);
-            const next = {};
-            for (const name of roster) {
-                const raw = list[Number(entries[name]?.h?.CharacterClass ?? entries[name]?.CharacterClass)];
-                if (typeof raw === "string" && raw.length > 1) next[name] = normalCase(raw);
-            }
-            classes.val = next;
-        } catch {
-            // ponytail: a class is only a reminder under the name; without it the names still pick.
-        }
-    };
-
     return {
         node,
-        setCharacters: (next) => {
-            if (JSON.stringify(next) === JSON.stringify(names.val)) return;
-            names.val = [...next];
-            readClasses(names.val);
+        /**
+         * Shows these characters, with their classes and pictures: wait for it before the page's rows show, and nothing
+         * comes in later and moves them. Read once for the same characters, again while something is missing.
+         */
+        setCharacters: async (next) => {
+            const key = JSON.stringify(next);
+            const same = key === JSON.stringify(names.val);
+            if (same && pictures.val && next.some((name) => classes.val[name])) return;
+            asked = key;
+            // ponytail: a class is only a reminder under the name; without it the names still pick.
+            const read = await readClasses(next).catch(() => ({}));
+            const numbers = Object.values(read).map(({ number }) => number);
+            await loadPictures("class", [...new Set([FIGURE, ...numbers])], pictures);
+            if (asked !== key) return;
+            classes.val = read;
+            if (!same) names.val = [...next];
         },
     };
 };

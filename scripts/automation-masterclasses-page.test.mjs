@@ -12,6 +12,7 @@ import { automationTabKit } from "./automation-tab-kit.mjs";
 const kit = await automationTabKit();
 const { text, byClass, sent, fileSent, status, until } = kit;
 const { readComputed } = await importRepo("src/ui/services/api.js");
+const { allRowsMade } = await importRepo("src/ui/components/views/account/rowSlices.js");
 const game = await readComputed("automation", "grimoire");
 const page = (await importRepo("src/ui/pages/automation/masterclasses/masterclasses.js")).default.component();
 const row = (name) => kit.row(page, name);
@@ -35,7 +36,10 @@ const value = (node, column) =>
             ?.childNodes.at(-1)
     );
 const saved = (node) => kit.saveSwitch(node).attributes.checked;
-await until(() => row("Femur") && byClass(page, "automation-pick").length, "the Grimoire automation tab to load");
+await until(
+    () => row("Femur") && byClass(page, "automation-pick").length && allRowsMade(),
+    "the Grimoire automation tab to load"
+);
 const femurUpgrade = game.upgrades.find(
     ({ open, level, max, currency }) => currency === "femur" && open && level < (max ?? Infinity)
 );
@@ -203,4 +207,40 @@ test("the Royal Armory tab lists the statues with their odds; Enable all covers 
     await kit.idle();
     assert.ok(sent("statues").every(({ on }) => !on));
     await openTab("Grimoire");
+});
+
+test("a read that finds nothing new leaves the rows as they are", async () => {
+    const words = () => pick(femurUpgrade.id).childNodes.flatMap((node) => byClass(node, "value-cell"));
+    const nodes = () => words().map((cell) => cell.childNodes.at(-1).childNodes[0]);
+    const before = nodes();
+    assert.ok(before.length && before.every(Boolean));
+    await kit.button(page, "Refresh").listeners.click({ preventDefault() {} });
+    await kit.idle();
+    nodes().forEach((node, i) => assert.ok(node === before[i], `value ${i} was drawn again`));
+});
+
+test("once every tab was read, a read asks for the open tab only, and a tab opened again is read again", async () => {
+    const reads = [];
+    const fetch = globalThis.fetch;
+    globalThis.fetch = (url, options) => {
+        // "list" is every automation's state, asked for with each read.
+        const name = /computed\/read$/.test(url) && JSON.parse(options.body).name;
+        if (name && name !== "list") reads.push(name);
+        return fetch(url, options);
+    };
+    try {
+        await openTab("Grimoire");
+        reads.length = 0;
+        await kit.button(page, "Refresh").listeners.click({ preventDefault() {} });
+        await kit.idle();
+        assert.deepEqual(reads, ["grimoire"]);
+        reads.length = 0;
+        await openTab("Compass");
+        await until(() => reads.length, "the Compass tab's read");
+        await kit.idle();
+        assert.deepEqual(reads, ["compass"]);
+    } finally {
+        globalThis.fetch = fetch;
+        await openTab("Grimoire");
+    }
 });

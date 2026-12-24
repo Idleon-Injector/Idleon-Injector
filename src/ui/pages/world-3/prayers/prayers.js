@@ -111,6 +111,8 @@ const PrayersTab = () => {
         id: "prayers-character",
         selected,
         disabled: () => busy.val || loading.val || Boolean(error.val),
+        // A change that failed says so over the prayers: they stay.
+        stay: () => Boolean(message.val),
         onChange: (event) => {
             if (!busy.val) selected.val = event.target.value;
         },
@@ -143,11 +145,12 @@ const PrayersTab = () => {
         ]);
         const roster = toIndexedArray(rawNames);
         const names = roster.filter((name) => typeof name === "string" && name && !name.startsWith("__"));
-        const entries = await readGgaEntries("PlayerDATABASE.h", names, ["Prayers", "CharacterClass", "Lv0"]);
         const trials = toIndexedArray(rawTrials).map((raw) => toIndexedArray(raw)[2]);
         const trialKeys = [...new Set(trials.filter((key) => typeof key === "string" && key.length > 0))];
-        const trialMonsters =
-            trialKeys.length > 0 ? await readGgaEntries("MonsterDefinitionsGET.h", trialKeys, ["Name"]) : {};
+        const [entries, trialMonsters] = await Promise.all([
+            readGgaEntries("PlayerDATABASE.h", names, ["Prayers", "CharacterClass", "Lv0"]),
+            trialKeys.length > 0 ? readGgaEntries("MonsterDefinitionsGET.h", trialKeys, ["Name"]) : {},
+        ]);
         if (!names.includes(current)) throw new Error(CHARACTER_CHANGED);
         await readCharacterInPlay(current);
         const levels = toIndexedArray(rawLevels).map(Number);
@@ -197,7 +200,7 @@ const PrayersTab = () => {
     const applySnapshot = (next) => {
         if (!next.players.some((player) => player.name === selected.val)) selected.val = next.current;
         snapshot.val = next;
-        characterSelector.setCharacters(next.players.map((player) => player.name));
+        void characterSelector.setCharacters(next.players.map((player) => player.name));
         next.definitions.forEach(({ id, data }) => {
             getOrCreateState(levelStates, id).val = next.levels[id];
             getOrCreateState(metadataStates, id, data).val = data;
@@ -210,10 +213,15 @@ const PrayersTab = () => {
     const load = async () => {
         if (busy.val) return;
         busy.val = true;
+        message.val = "";
         try {
             await runLoad(async () => {
                 const next = await readSnapshot();
-                await pictures.load(next.definitions.map(({ id }) => String(id)));
+                // The row over the prayers too, or it would push them down when it comes in.
+                await Promise.all([
+                    pictures.load(next.definitions.map(({ id }) => String(id))),
+                    characterSelector.setCharacters(next.players.map((player) => player.name)),
+                ]);
                 applySnapshot(next);
             });
         } finally {
@@ -309,7 +317,11 @@ const PrayersTab = () => {
                     message.val += ` Prayer effect cache refresh failed: ${cacheError.message}`;
                 }
             }
-            await runLoad(async () => applySnapshot(await readSnapshot()));
+            await runLoad(async () => {
+                const next = await readSnapshot();
+                await characterSelector.setCharacters(next.players.map((player) => player.name));
+                applySnapshot(next);
+            });
             throw caught;
         } finally {
             busy.val = false;

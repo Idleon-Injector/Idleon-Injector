@@ -4,7 +4,7 @@
 // run a dangerous button. On the fake game, through the listeners a player triggers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -49,7 +49,11 @@ const type = (input, value) => {
 };
 const enter = (row, input) => row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
 const pickOption = (root, label) =>
-    click(byClass(root, "pick-in-place__option").find((node) => text(node).includes(label)));
+    click(
+        [...byClass(root, "picture-row__item"), ...byClass(root, "pick-in-place__option")].find((node) =>
+            text(node).includes(label)
+        )
+    );
 // The tray's Set all: its number, then its button; and the tray's line (what it acts on, or its question).
 const setAll = (root, value) => {
     type(inputs(byClass(root, "account-setall-row")[0])[0], value);
@@ -57,7 +61,7 @@ const setAll = (root, value) => {
 };
 const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
 
-test("levels: a Set all question asked for one character asks again once another is picked", async (t) => {
+test("levels: a Set all question goes once another character is picked, and changes neither", async (t) => {
     const db = gga.PlayerDATABASE.h;
     const [first, other] = gga.GetPlayersUsernames;
     const before = { live: [...gga.Lv0], other: [...db[other].h.Lv0] };
@@ -68,16 +72,18 @@ test("levels: a Set all question asked for one character asks again once another
     // Every skill above 10 on both, so the same lines would go down on either.
     gga.Lv0 = gga.Lv0.map((level, i) => (i ? 50 : level));
     db[other].h.Lv0 = db[other].h.Lv0.map((level, i) => (i ? 60 : level));
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
-    const lastRow = () => byClass(root, "account-row").at(-1);
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
+    const last = () => text(byClass(byClass(root, "press-tile").at(-1), "press-tile__note")[0]);
     setAll(root, 10);
     await until(() => /^Lower/.test(trayLine(root)), "Set all to ask about lowering");
 
+    const yes = byClass(root, "tabbed-list__yes")[0];
     pickOption(root, other);
-    await until(() => String(attrOf(inputs(lastRow())[0], "value")) === "60", `${other}'s levels to show`);
-    click(byClass(root, "tabbed-list__yes")[0]);
+    await until(() => last() === "60", `${other}'s levels to show`);
+    assert.match(trayLine(root), /^All/, "the question goes with its character");
+    assert.equal(attrOf(inputs(byClass(root, "account-setall-row")[0])[0], "value"), "", "and so does its number");
+    click(yes);
     await wait(300);
-    assert.match(trayLine(root), /^Lower/, "it asks again");
     assert.deepEqual(
         [...db[other].h.Lv0],
         db[other].h.Lv0.map((level, i) => (i ? 60 : level)),
@@ -87,76 +93,39 @@ test("levels: a Set all question asked for one character asks again once another
         gga.Lv0.slice(1).every((level) => level === 50),
         `${first} untouched`
     );
-    click(button(root, "Cancel"));
 });
 
 test("levels: Set all keeps a skill level at 1 or more", async (t) => {
     const before = [...gga.Lv0];
     t.after(() => (gga.Lv0 = before));
     gga.Lv0 = gga.Lv0.map((level, i) => (i ? 0 : level));
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
     // Every skill at 0: a Set all of 0 raises them to 1, the lowest a skill level goes.
     setAll(root, 0);
     await until(() => gga.Lv0.slice(2, 8).every((level) => level === 1), "the skill levels to go to 1");
-});
-
-test("task board: a Set all question asked for one world asks again once another is picked", async (t) => {
-    const before = structuredClone([gga.Tasks[1][0], gga.Tasks[1][1]]);
-    t.after(() => ([gga.Tasks[1][0], gga.Tasks[1][1]] = before));
-    gga.Tasks[1][0] = gga.Tasks[1][0].map(() => 3);
-    gga.Tasks[1][1] = gga.Tasks[1][1].map(() => 3);
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    setAll(root, 1);
-    await until(() => /^Lower/.test(trayLine(root)), "Set all to ask about lowering");
-
-    pickOption(root, "World 2");
-    await until(
-        () => pageRead(root) && /World 2/.test(text(byClass(root, "character-picker__opener")[0])),
-        "World 2 to show"
-    );
-    click(byClass(root, "tabbed-list__yes")[0]);
-    await wait(300);
-    assert.match(trayLine(root), /^Lower/, "it asks again");
-    assert.deepEqual(
-        [...gga.Tasks[1][0]],
-        before[0].map(() => 3),
-        "World 1's tasks are untouched"
-    );
-    assert.deepEqual(
-        [...gga.Tasks[1][1]],
-        before[1].map(() => 3),
-        "World 2's tasks wait for the new answer"
-    );
-    click(button(root, "Cancel"));
 });
 
 test("task board: a task saved, then another world and back, shows what was saved", async (t) => {
     const before = [...gga.Tasks[1][0]];
     t.after(() => (gga.Tasks[1][0] = before));
     gga.Tasks[1][0][0] = 0;
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    const firstRow = () => byClass(root, "account-row")[0];
-    const shown = () => String(attrOf(inputs(firstRow())[0], "value"));
-    await until(() => shown() === "0", "the task to show 0");
-    type(inputs(firstRow())[0], 2);
-    enter(firstRow(), inputs(firstRow())[0]);
-    await until(() => settled(firstRow()), "the save to end");
+    const root = await openPage("src/ui/pages/account/task-board/tasks.js", (r) => byClass(r, "press-tile").length > 3);
+    const tile = () => byClass(root, "press-tile")[0];
+    const shown = () => text(byClass(tile(), "press-tile__note")[0]);
+    await until(() => shown() === "0 / 10", "the task to show 0");
+    click(tile());
+    await until(() => byClass(root, "is-task").length, "the task on the right");
+    const row = byClass(root, "is-task")[0];
+    type(inputs(row)[0], 2);
+    enter(row, inputs(row)[0]);
+    await until(() => settled(row), "the save to end");
     assert.equal(gga.Tasks[1][0][0], 2);
 
     pickOption(root, "World 2");
-    await until(
-        () => pageRead(root) && /World 2/.test(text(byClass(root, "character-picker__opener")[0])),
-        "World 2 to show"
-    );
+    await until(() => pageRead(root) && /World 2/.test(text(byClass(root, "is-picked")[0])), "World 2 to show");
     pickOption(root, "World 1");
-    await until(() => /World 1/.test(text(byClass(root, "character-picker__opener")[0])), "World 1 to show");
-    await until(() => shown() === "2", "the saved 2 to show");
+    await until(() => /World 1/.test(text(byClass(root, "is-picked")[0])), "World 1 to show");
+    await until(() => shown() === "2 / 10", "the saved 2 to show");
 });
 
 test("caves: an object switched on shows discovered when the read after its save fails", async (t) => {
@@ -172,7 +141,7 @@ test("caves: an object switched on shows discovered when the read after its save
     globalThis.fetch = async (url, options) => {
         const path = options?.body ? JSON.parse(options.body).path : null;
         if (String(url).endsWith("/gga/write") && path === "gga.Spelunk[6]") wrote = true;
-        else if (wrote && String(url).endsWith("/gga/read") && path === "gga.Spelunk[6]")
+        else if (wrote && pathsRead(url, options?.body).includes("gga.Spelunk[6]"))
             return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
         return realFetch(url, options);
     };
@@ -220,8 +189,9 @@ test("levels: a level typed that the game already moved to shows, instead of the
     const before = [...gga.Lv0];
     t.after(() => (gga.Lv0 = before));
     gga.Lv0[2] = 10;
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
-    const row = byClass(root, "account-row").find((node) => /Mining level/.test(text(node)));
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
+    await until(() => pressedRow(root, "Mining level"), "the skill on the right");
+    const row = pressedRow(root, "Mining level");
     const field = () => inputs(row)[0];
     await until(() => String(attrOf(field(), "value")) === "10", "the level to show 10");
     gga.Lv0[2] = 12; // the game moved on
@@ -231,22 +201,21 @@ test("levels: a level typed that the game already moved to shows, instead of the
     assert.equal(String(attrOf(field(), "value")), "12");
 });
 
-test("task board: a Refresh that reads new stage targets shows them on the rows it keeps", async (t) => {
+test("task board: a Refresh that reads new stage targets shows them on the task it keeps", async (t) => {
     const descriptions = gga.CustomLists.h.TaskDescriptions[0][0];
     const kept = [...descriptions];
     t.after(() => descriptions.splice(0, descriptions.length, ...kept));
     gga.Tasks[1][0][0] = 0;
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    const row = byClass(root, "account-row")[0];
-    const note = () => text(byClass(row, "account-row__note")[0]);
-    await until(() => / of 10$/.test(note()), "the first target");
+    const root = await openPage("src/ui/pages/account/task-board/tasks.js", (r) => byClass(r, "press-tile").length > 3);
+    click(byClass(root, "press-tile")[0]);
+    await until(() => byClass(root, "is-task").length, "the task on the right");
+    const row = byClass(root, "is-task")[0];
+    const asks = () => text(byClass(row, "press-head__line")[0]);
+    await until(() => / 10 /.test(asks()), "the first target");
     descriptions[5] = "20";
     click(button(root, "Refresh"));
-    await until(() => / of 20$/.test(note()), "the new target after Refresh");
-    assert.equal(byClass(root, "account-row")[0], row, "the row kept its node");
+    await until(() => / 20 /.test(asks()), "the new target after Refresh");
+    assert.equal(byClass(root, "is-task")[0], row, "the right side kept its node");
 });
 
 const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";

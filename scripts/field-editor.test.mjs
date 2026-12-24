@@ -2,7 +2,7 @@
 // focus. The real page modules on the fake game.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -20,6 +20,7 @@ const classes = (node) => String(typeof node.attributes.class === "function" ? "
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
 const inputs = (row) => elements(row).filter((node) => node.nodeName === "input");
 const findRow = (root, label) =>
+    pressedRow(root, label) ??
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 
 async function openPage(file, label) {
@@ -70,7 +71,8 @@ const leave = (row, input, to = null) => {
 const stateOf = (row) => /save-state--(\w+)/.exec(classes(byClass(row, "save-state")[0]))?.[1] ?? null;
 const settled = (row) => until(() => ["success", "error"].includes(stateOf(row)), "the save to finish");
 // This field binds its text to the draft; the test DOM records that binding as the value attribute.
-const shown = (input) => String(input.attributes.value);
+// A field that writes its number out (Orion) sets the value itself.
+const shown = (input) => String(input.attributes.value ?? input.value);
 // VanJS draws state changes on its next tick.
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const clickRefresh = (root) =>
@@ -154,7 +156,11 @@ test("a save the game took part of reads the game again even when History can't 
 // A reload rebuilds the rows on some pages (Upgrade Vault), which took the reason and the typed value away.
 test("a save the game refused outright keeps its reason and the typed value, and reads nothing again", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const root = await openPage("src/ui/pages/account/upgrade-vault/upgrade-vault.js", "Natural Talent");
+    const root = (await importRepo("src/ui/pages/account/upgrade-vault/upgrade-vault.js")).default.component();
+    const tile = () => byClass(root, "press-tile").find((node) => text(node).startsWith("Natural Talent"));
+    await until(() => Boolean(tile()), "the vault to load");
+    tile().listeners.click({});
+    await until(() => Boolean(findRow(root, "Natural Talent")), "the right side");
     const row = findRow(root, "Natural Talent");
     const [input] = inputs(row);
     const restore = refuseWrites(game.gga.UpgVault, 1);
@@ -243,15 +249,15 @@ test("a focused choice shows the tier Set all gave it", async () => {
 // a reload changed that value while the field had focus.
 test("leaving a rounded field the reload changed while it had focus saves nothing", async () => {
     const ola = game.gga.OptionsListAccount;
-    ola[253] = 1234567;
+    ola[253] = 1234567e12;
     const root = await openPage("src/ui/pages/account/clickers/1-orion.js", "Feathers");
     const row = findRow(root, "Feathers");
     const [input] = inputs(row);
-    await until(() => input.value === "1.23M", "the page to show the value");
+    await until(() => /^1\.23\D/.test(input.value), "the page to show the value");
     focus(input);
-    ola[253] = 2345678;
+    ola[253] = 2345678e12;
     clickRefresh(root);
-    await until(() => input.value === "2.35M", "the field to show the reloaded value");
+    await until(() => /^2\.35\D/.test(input.value), "the field to show the reloaded value");
     const start = requests.length;
     leave(row, input);
     await tick();
@@ -260,7 +266,7 @@ test("leaving a rounded field the reload changed while it had focus saves nothin
         [],
         "no rounded copy is written"
     );
-    assert.equal(ola[253], 2345678);
+    assert.equal(ola[253], 2345678e12);
 });
 
 // #117: save 2, queue 3, then type 2 without Enter: once 3 lands, the field keeps the 2 the player typed.
@@ -373,4 +379,24 @@ test("Max on a whole-number row holding 198.82 saves the cap of 199, though the 
     await settled(row);
     assert.deepEqual(writes, [199]);
     assert.equal(valueState.val, 199);
+});
+
+// Review of #652: Done took the field and the "…" away, and the phone's highlight of an opened row stayed.
+test("a row opened on a phone isn't marked open any more once Done took its field away", async () => {
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const { EditableNumberRow } = await importRepo("src/ui/components/views/account/EditableNumberRow.js");
+    const COMPLETE = -1;
+    const valueState = van.state(7);
+    const row = EditableNumberRow({
+        valueState,
+        normalize: Number,
+        write: async (next) => next,
+        unset: COMPLETE,
+        renderInfo: () => "Achievement",
+    });
+    byClass(row, "row-more")[0].listeners.click({ currentTarget: null, preventDefault() {}, stopPropagation() {} });
+    await until(() => classes(row).includes("is-more"), "the row to open");
+    valueState.val = COMPLETE;
+    await until(() => byClass(row, "account-row__controls--locked").length > 0, "the field to go");
+    assert.ok(!classes(row).includes("is-more"), classes(row));
 });

@@ -2,7 +2,7 @@
 // holds, a failed save says why once, on the switch, and a save that waits keeps the click that asked for it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pressDim, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -190,10 +190,16 @@ test("account options: a refused on/off save goes back, and says why once (in th
     }
 });
 
+// The page's rows whose switch shows `off`. The Event Shop shows a pressed item's on the right: two are pressed.
+const switchedOff = async (file, off) => {
+    if (file.endsWith("event-shop.js")) return pressDim(await openPage(file, pageRead), 2);
+    const root = await openPage(file, (root) => pageRead(root) && byClass(root, "state-switch").length > 1);
+    return byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === off);
+};
+
 // Two switches showing `off`, the second flipped on while the first one's save waits on the game: both land.
 const twoFlipsLand = async (file, off, on, gameHoldsBoth) => {
-    const root = await openPage(file, (root) => pageRead(root) && byClass(root, "state-switch").length > 1);
-    const rows = byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === off);
+    const rows = await switchedOff(file, off);
     assert.ok(rows.length >= 2, `two rows show ${off}`);
     const [first, second] = rows;
     await flipBothWhileFirstSaves(first, second);
@@ -311,8 +317,7 @@ for (const [name, file, list, index, off] of [
     test(`${name}: a refused row save is said once, on the switch`, async () => {
         let restore = () => {};
         try {
-            const root = await openPage(file, (root) => pageRead(root) && byClass(root, "state-switch").length > 1);
-            const row = byClass(root, "account-row").find((row) => switchOf(row) && wordsOf(row) === off);
+            const [row] = await switchedOff(file, off);
             restore = refuseWrites(list(), index);
             await flip(row, true);
             await until(() => wordsOf(row) !== off, "the switch to say why");
@@ -463,7 +468,7 @@ test("event shop: Own all keeps its button's action through the queue", async ()
     try {
         const page = await openPage(
             "src/ui/pages/account/event-shop/event-shop.js",
-            (root) => pageRead(root) && byClass(root, "state-switch").length > 1
+            (root) => pageRead(root) && byClass(root, "press-tile").length > 1
         );
         const { changeLog, done } = await startLog(page);
         cleanups.push(done);
@@ -1187,7 +1192,7 @@ test("forge: an answer lost for good, whose read-back fails too, says so and kee
     const lostFetch = globalThis.fetch;
     // The read after the write fails too (the old values, read before it, still come).
     globalThis.fetch = async (url, options) =>
-        String(url).endsWith("/gga/read") && String(options?.body).includes("FurnaceLevels[2]")
+        restore.lost() && pathsRead(url, options?.body).some((path) => path.includes("FurnaceLevels[2]"))
             ? new Response(JSON.stringify({ error: "connection lost" }), {
                   status: 500,
                   headers: { "content-type": "application/json" },
