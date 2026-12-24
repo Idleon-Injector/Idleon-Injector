@@ -2,7 +2,7 @@
 // on one click.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerReadsOf, importRepo, loadUi, pathsRead, pressedRow, until } from "./known-bugs/index.mjs";
+import { answerReadsOf, importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // The tooltip that says "Click again to …" places itself on the next frame.

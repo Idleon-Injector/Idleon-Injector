@@ -45,7 +45,6 @@ const pressAll = async (root, names) => {
     }
     return rows;
 };
-const tileNames = (root) => byClass(root, "press-tile").map((tile) => text(byClass(tile, "press-tile__name")[0]));
 const switchRows = (root, words) =>
     byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === words);
 
