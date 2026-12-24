@@ -46,7 +46,7 @@ const read = async () => {
             id: "bones",
             small: true,
             pick: "Bones",
-            word: (n) => (n === 1 ? "line of bones" : "lines of bones"),
+            word: (n) => (n === 1 ? "bone count" : "bone counts"),
             sets: [{ field: null, label: "Amount" }],
             things: [
                 ...bones,

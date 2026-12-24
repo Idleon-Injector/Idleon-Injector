@@ -135,7 +135,7 @@ const read = async ({ held }) => {
             tab: "upgrades",
             small: true,
             pick: "Tachyons",
-            word: () => "kinds of tachyons",
+            word: (n) => (n === 1 ? "tachyon count" : "tachyon counts"),
             sets: [{ field: null, label: "Amount" }],
             things: tachyons,
         },

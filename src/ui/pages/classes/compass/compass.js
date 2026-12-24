@@ -166,7 +166,7 @@ const read = async () => {
             tab: PATHS.map(({ id }) => id),
             small: true,
             pick: "Dust",
-            word: () => "kinds of dust",
+            word: (n) => (n === 1 ? "dust count" : "dust counts"),
             sets: [{ field: null, label: "Amount" }],
             things: dust,
         },

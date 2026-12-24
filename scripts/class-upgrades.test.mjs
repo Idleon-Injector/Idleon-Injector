@@ -123,11 +123,15 @@ test("grimoire: the bones have a pick of their own, and AFK Bones is a switch", 
     keeps(t, gga, "OptionsListAccount");
     const root = await open(GRIMOIRE);
     pick(root, "Bones");
-    await until(() => /All 6 /.test(text(restOf(root))) || /bones/.test(text(restOf(root))), "the bones");
+    await until(() => /All 5 bone counts/.test(text(restOf(root))), "the bones, without the switch");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    type(field(restOf(root)), 1);
+    click(button(restOf(root), "Set all"));
+    await until(() => /Lower \d bone counts to 1\?/.test(text(restOf(root))), "the question, of no level");
+    click(button(restOf(root), "Cancel"));
+    await until(() => button(restOf(root), "Set all"), "the tools again");
     type(field(restOf(root)), 9e9);
     click(button(restOf(root), "Set all"));
-    await until(() => /Lower/.test(text(restOf(root))) || gga.OptionsListAccount[330] === 9e9, "the answer");
-    if (/Lower/.test(text(restOf(root)))) click(byClass(restOf(root), "tabbed-list__yes")[0]);
     await until(() => gga.OptionsListAccount.slice(329, 334).every((n) => n === 9e9), "every kind of bone");
     const { switches } = await pressOne(root, "AFK Bones");
     await switches.Unlocked.box.listeners.change({ target: { checked: false } });

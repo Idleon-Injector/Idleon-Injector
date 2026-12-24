@@ -806,16 +806,21 @@ export const UpgradesPage = ({
             disabled: (id) => isSearching() && !shownOf(all.find((each) => each.id === id)).length,
         });
     };
+    // A line kept while another pick has words on it, so the picks stay where they are.
+    const noWords = () => (jobs().length > 1 ? "\u00a0" : "");
     const count = () => {
         const { group, set } = job() ?? {};
         if (!group) return "";
         if (!set) return `${now().filter((thing) => onOf(thing).val).length} ${group.flip.did}`;
         const lines = capped();
-        return lines.length ? `${lines.filter(({ max, valueState }) => valueState.val >= max).length} at max` : "";
+        return lines.length
+            ? `${lines.filter(({ max, valueState }) => valueState.val >= max).length} at max`
+            : noWords();
     };
     const rest = PressRest({
         press,
-        things: now,
+        // With a number for all: the ones that hold one (not AFK Bones, a switch among the bones).
+        things: () => (job()?.set ? now().filter(has) : now()),
         word,
         picture: standsFor,
         where: count,
@@ -831,6 +836,7 @@ export const UpgradesPage = ({
                 bulk,
                 lines: linesNow,
                 word: (n) => (job()?.set?.word ?? word)(n),
+                isLevel: () => (job()?.set?.label ?? "Level") === "Level",
                 disabled: () => unread() || !linesNow().length,
                 write: writeLines,
                 onDone: saidAll,

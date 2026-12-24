@@ -219,13 +219,13 @@
     justify-self: start;
     margin-left: 8px;
 }
-/* Reset all, where a number for all stands: on Set all's line, under Max all. */
+/* Reset all, where a number for all stands: under Set all, whose line keeps its end free for Undo all. */
 .viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-under {
-    grid-row: 4;
-    grid-column: 3;
+    grid-row: 5;
+    grid-column: 2 / -1;
     height: 32px;
-    margin: 6px 0 0 8px;
-    padding: 0 12px;
+    margin: 8px 0 0;
+    padding: 0 14px;
 }
 .upgrades-page .press-values--all .account-setall-row input::placeholder {
     font-size: 0.875rem;
