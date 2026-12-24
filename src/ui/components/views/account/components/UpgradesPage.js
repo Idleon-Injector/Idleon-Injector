@@ -173,9 +173,10 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * @param {string} [opts.what] what a pressed one is, for assistive technology ("Trade")
  * @param {{ id: string, label: string }[]} [opts.tabs] a group's `tab` names the one it stands on
  * @param {(n: number) => string} opts.word what the things are ("upgrades"), where a group doesn't say its own
- * @param {(ctx: { held: (id: string, key?: string) => *, hold: (id: string, key: string, value: *) => void }) =>
+ * @param {(ctx: { held: (id: string, key?: string) => *, hold: (id: string, key: string, value: *) => void, picked: () => string|null }) =>
  *   Promise<Group[]>} opts.read `held(id, key)`: what a thing's field (or its switch, "on") holds now, for a line that
- *   follows it; `hold` says what it holds after another thing's save moved it
+ *   follows it; `hold` says what it holds after another thing's save moved it; `picked()`: the field that is changed for all
+ *   now, for a line that says that one
  * @param {() => *} [opts.total] what the game makes of it all, beside the title
  * @param {string} [opts.opens] the thing that is open from the start, on a page with nothing to change at once
  * @param {() => Promise<Array<[string, string]>>} [opts.gives] what things give now where only the game can work it out:
@@ -192,6 +193,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *     its level on it: they have no pictures, their names stand on the right;
  *   `words`: its things have no pictures in the game: tiles of their names alone; `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
+ *   `box`: its pictures' room in a tile ([width, height]), for ones that lie flat;
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
  *   `job`: groups with the same { id, label } are changed together (what each cave holds);
  *   `sets`: which fields a tool for all changes, [{ field: key, label, word?, picture? }]; the first field when not given, []
@@ -205,11 +207,12 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * The page keeps its tiles while a read brings the same things (`key` in `load`), and what a thing works out by itself
  * (`note`, `mark`, `lines` that are functions, `write`, `disabled`) stays the first read's: it asks a state for what can
  * change, never what `read` had in hand.
- * A Thing is { id, name, full?, picture: "kind:name", looks?, moving?, words?, lines?, note?, mark?, bare?, search?,
+ * A Thing is { id, name, full?, picture: "kind:name", looks?, moving?, trim?, words?, lines?, note?, mark?, bare?, search?,
  * fields?, on?, switches?, more?, remove? };
  * one the game never gives a level (its max is 0) comes without fields.
  *   `picture`: a function for one that changes with what the page holds, `looks` then every one it can be;
  *   `moving()`: a picture that moves while its tile is pointed at (MobPicture), in the still one's place in the grid;
+ *   `trim`: its picture lies small in an empty frame, which is left away (a number: the biggest step it's drawn at);
  *   `words`: upgradeWords; `lines`: other lines under the name (text, or functions of it);
  *   `note(value, max)`: the tile's quiet line in place of its level; `mark()`: a word after the level ("×2");
  *   `on`: { label: "Unlocked", off: "Locked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) }; `is()`
@@ -320,7 +323,7 @@ export const UpgradesPage = ({
     };
     const boxOf = (group) => {
         if (group.small) return BOXES.small;
-        const [width, height] = BOXES[group.large ? "large" : "tile"];
+        const [width, height] = group.box ?? BOXES[group.large ? "large" : "tile"];
         // As many to a line as the grid gives, so a picture never touches the next one.
         const room = press.room.val.width - 14;
         const tile = Math.floor(
@@ -410,7 +413,8 @@ export const UpgradesPage = ({
             drawn: alive?.box,
             art: () => {
                 const own = pictureOf(thing);
-                return own ? pictureIn(own, boxOf(group), fitOf(own, boxOf(group))) : NOTHING;
+                if (!own) return NOTHING;
+                return pictureIn(own, boxOf(group), thing.trim ? null : fitOf(own, boxOf(group)), thing.trim);
             },
             search: [thing.full, thing.words?.short, thing.words?.more, thing.search].filter(Boolean).join(" "),
             failed: () => failures.on(thing.id) || notSaved(failedOn(thing)),
@@ -424,6 +428,8 @@ export const UpgradesPage = ({
         if (alive) {
             node.addEventListener("mouseenter", alive.play);
             node.addEventListener("mouseleave", alive.stop);
+            // Pressed it stands still, as it does on the right.
+            node.addEventListener("click", alive.stop);
         }
         if (thing.place) [node.style.gridColumn, node.style.gridRow] = thing.place;
         return node;
@@ -569,7 +575,7 @@ export const UpgradesPage = ({
         return saved;
     };
     const headOf = (thing) => ({
-        art: BigPicture(press, () => standsFor(thing)),
+        art: BigPicture(press, () => standsFor(thing), null, Boolean(thing.trim)),
         name: thing.full ?? thing.name,
         lines: [
             ...(thing.words || gives
@@ -909,8 +915,11 @@ export const UpgradesPage = ({
                 // Two picks of one group show two of its things, or what each is (a kitchen's Fire).
                 art: img({
                     alt: "",
-                    src: () =>
-                        pictureIn((set ?? group.flip)?.picture ?? standsFor(own[Math.min(i, own.length - 1)]), box),
+                    src: () => {
+                        const thing = own[Math.min(i, own.length - 1)];
+                        const sign = (set ?? group.flip)?.picture;
+                        return pictureIn(sign ?? standsFor(thing), box, null, !sign && Boolean(thing.trim));
+                    },
                 }),
                 label,
             })),
@@ -930,7 +939,7 @@ export const UpgradesPage = ({
         press,
         things: now,
         word,
-        picture: standsFor,
+        artOf: (thing, box) => pictureIn(standsFor(thing), box, null, Boolean(thing.trim)),
         where: count,
         activeId: activeTab,
         busy: () => bulk.status.val === "loading",
@@ -1011,7 +1020,9 @@ export const UpgradesPage = ({
         // What a question asked about (a max, a level to lower) may be another after the read.
         rest.drop();
         return run(async () => {
-            const found = (await read({ held, hold })).filter((group) => group.things.length);
+            const found = (await read({ held, hold, picked: () => job()?.set?.field ?? null })).filter(
+                (group) => group.things.length
+            );
             // Every number first: a max and a picture may follow another field's.
             const fields = found.flatMap((group) =>
                 group.things.flatMap((thing) => (thing.fields ?? []).map((field) => ({ thing, field })))
