@@ -194,8 +194,7 @@ const CapeVineTab = () => {
 
     return UpgradesPage({
         title: "Cape Vine",
-        description:
-            "Capes on Cathie's vine. Taking one off also takes it off your Slab.",
+        description: "Capes on Cathie's vine. Taking one off also takes it off your Slab.",
         what: "Cape",
         word: (n) => `cape${n === 1 ? "" : "s"}`,
         read,
