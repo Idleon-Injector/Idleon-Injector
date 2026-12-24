@@ -13,11 +13,13 @@ import { chestSize, isItem, takeSlots } from "./storageSlots.js";
  * The free inventory slots a pack needs. The game drops a pack without them: no items, and it isn't received
  * (N.js, game version 144, ban_p and ban_q from version 145, ban_r from 146, the SERVER_ITEM_BUNDLE message):
  *   "bun_b"==b[2]?1!=BundlesReceived.h.bun_b&&3<=OpenInvSpace()&&(GiveItem(...),BundlesReceived.h.bun_b=1)
- * bun_s is received without its slot too, but then its item is lost. The other packs (bun_a only needs a "Blank"
- * anywhere in InventoryOrder) don't ask.
+ * bun_s is received without its slot too, but then its item is lost. The others don't ask.
+ * bun_a asks for one ("Blank" in InventoryOrder) and gives two items, bun_n for two and gives four: GiveItem drops what
+ * has no slot, so those two need here what they give.
  * ponytail: copied from the game by hand; a game update that changes a pack's items can change its count.
  */
 export const bundleSlots = {
+    bun_a: 2,
     bun_b: 3,
     bun_c: 1,
     bun_d: 4,
@@ -29,7 +31,7 @@ export const bundleSlots = {
     bun_k: 3,
     bun_l: 4,
     bun_m: 1,
-    bun_n: 2,
+    bun_n: 4,
     bun_o: 1,
     bun_p: 1,
     bun_q: 1,

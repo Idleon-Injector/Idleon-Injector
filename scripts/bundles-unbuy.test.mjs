@@ -271,8 +271,8 @@ test("buy: a pack un-bought before comes back without its items, one never recei
         );
         assert.equal(gga.BundlesReceived.h.bun_b, 1);
         assert.deepEqual(sent, [], "the game isn't asked for its items again");
-        assert.equal(runCheat("buy bun_a", {}).ok, true);
-        assert.deepEqual(sent, [["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bun_a"]]);
+        assert.equal(runCheat("buy bun_i", {}).ok, true);
+        assert.deepEqual(sent, [["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bun_i"]]);
     } finally {
         delete game.firebase.addToMessageQueue;
         restore();
@@ -369,6 +369,25 @@ test("catalog: a pack from a newer game is marked, and so are the packs that put
         assert.deepEqual([pack("bon_w").outfit, pack("bon_x").outfit, pack("bun_a").outfit], [false, true, false]);
     } finally {
         delete messages.bzz_z;
+    }
+});
+
+// Seen in the game: Lava Supporter Pack with a full inventory never came, and the page couldn't say why.
+test("catalog: every pack that gives items needs a slot for each of them", () => {
+    const short = getBundleCatalog()
+        .filter(({ slots, items, outfit }) => !outfit && slots < items.length) // a starter pack's go on the character
+        .map(({ code, slots, items }) => [code, slots, items.length]);
+    assert.deepEqual(short, []);
+});
+
+test("buy: Lava Supporter Pack asks for its slots before it is sent", async () => {
+    await importRepo("src/cheats/cheats/standalone.js");
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const restore = account({ packs: { bon_x: 1, bon_y: 1 }, me: full(0, 59) });
+    try {
+        assert.deepEqual(runCheat("buy bun_a", {}), { ok: false, message: "Needs 2 free inventory slots." });
+    } finally {
+        restore();
     }
 });
 
