@@ -17,6 +17,7 @@ import {
     searchEntries,
     searchMenu,
 } from "../src/ui/menu/menuModel.js";
+import { AUTOMATIONS } from "../src/ui/menu/automations.js";
 import { codeOf, valuesOf } from "../src/ui/menu/valueCommands.js";
 
 const require = createRequire(import.meta.url);
@@ -189,6 +190,22 @@ test("every module under src/ui/pages declares a page in its world and system fo
         assert.ok(ids.has(now), `${old} moved to ${now}, which must exist`);
         assert.ok(!ids.has(old), `${old} moved, so no page keeps its id`);
     }
+    // Home and the overview show the automations in the sidebar's order, and one page's in its tabs' order.
+    const sidebar = WORLDS.find(({ id }) => id === "automation").systems;
+    const places = Object.values(AUTOMATIONS).map(({ page, tab }) => {
+        const { system, tabs = [] } = pages.find(({ id }) => id === `automation.${page}`);
+        return (
+            sidebar.indexOf(system) * 100 +
+            Math.max(
+                0,
+                tabs.findIndex(({ id }) => id === tab)
+            )
+        );
+    });
+    assert.deepEqual(
+        places,
+        [...places].sort((a, b) => a - b)
+    );
 });
 
 test("search finds a moved automation page by its old words, under the Automation section", () => {

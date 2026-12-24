@@ -1,7 +1,7 @@
 /**
- * Automation › Critter Traps: the traps automation's switch and how many done traps it waits for, then one line per
- * character: its done and placed traps, and when its next one is done. The automation claims every character's done
- * traps with whoever is in play, the Trapper Drone's way; there is nothing to pick per character.
+ * Automation › Critter Traps: the traps automation's switch and how many done traps it waits for, and every character
+ * with its done and placed traps, and when its next one is done. The automation claims every character's done traps with
+ * whoever is in play, the Trapper Drone's way; there is nothing to pick per character.
  *
  * Reads readComputed("automation", "traps") ({ characters: [{ name, done, placed, next }] }, next in seconds or null)
  * and saves cheatConfig.automation.trapsMinReady.
@@ -12,46 +12,50 @@ import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatTimeLeft } from "../../../utils/numberFormat.js";
 import { setIfChanged } from "../../../utils/index.js";
-import { Said } from "../../../components/inPlace.js";
-import { createStaticRowReconciler, getOrCreateState } from "../../../components/views/account/accountShared.js";
+import { getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
-    AutomationPage,
     AutomationStats,
-    SettingRow,
-    ValuesRow,
-    automationColumns,
     createAutomationSetting,
     useAutomationTab,
 } from "../../../components/views/account/automation.js";
-import { ValueTableHead } from "../../../components/views/account/EditableFieldsRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import {
+    AutomationPress,
+    SettingField,
+    factThing,
+    useAutomationPress,
+} from "../../../components/views/account/automationPress.js";
+import { FIGURE, readClasses } from "../../../components/views/account/components/CharacterSelector.js";
 
-const { div } = van.tags;
+const { div, span } = van.tags;
 
 const CHEAT = "automation traps";
 const DESCRIPTION = "Claims done traps with whoever is in play.";
-const NEXT = "Next done";
-const COLUMNS = automationColumns({ values: ["Done", "Placed", { name: NEXT, width: "9.5rem" }], stopAt: null });
-
-const nextText = ({ placed, next }) => {
-    if (!placed) return "None placed";
-    return next === null ? "All done" : `In ${formatTimeLeft(next / 3600)}`;
-};
 
 const TrapsAutomationTab = () => {
     const characters = new Map(); // name -> state of its traps as the game last read them
-    const totals = van.state(null);
-    const listNode = div();
-    const reconcile = createStaticRowReconciler(listNode);
+    const classes = van.state({}); // name -> its class, for its picture
+    const page = useAutomationPress();
+    const grid = page.group("characters");
+    const body = div(grid.node);
 
-    const CharacterRow = (name) => {
-        const traps = getOrCreateState(characters, name, null);
-        return ValuesRow({
+    const characterThing = ({ name }) => {
+        const now = () => characters.get(name).val;
+        const nextText = () => {
+            const { placed, next } = now();
+            if (!placed) return "";
+            return next === null ? "All done" : `Next one in ${formatTimeLeft(next / 3600)}`;
+        };
+        return factThing({
+            tab,
+            id: name,
             name,
-            values: [
-                { name: "Done", text: () => traps.val?.done ?? "" },
-                { name: "Placed", text: () => traps.val?.placed ?? "" },
-                { name: NEXT, quiet: true, text: () => (traps.val ? nextText(traps.val) : "") },
+            picture: () => `class:${classes.val[name]?.number ?? FIGURE}`,
+            note: () => span(now().placed ? `${now().done} of ${now().placed} done` : "No traps"),
+            bare: () => !now().placed,
+            facts: [
+                () => classes.val[name]?.label ?? "",
+                () => (now().placed ? `${now().done} of ${now().placed} traps done` : "No traps placed"),
+                nextText,
             ],
         });
     };
@@ -59,59 +63,52 @@ const TrapsAutomationTab = () => {
     const tab = useAutomationTab({
         label: "Critter Traps automation",
         cheats: [CHEAT],
-        switchColumn: COLUMNS.on,
+        shownIn: [body],
         read: async (automation) => {
             const data = await readComputed("automation", "traps");
+            const names = data.characters.map(({ name }) => name);
+            // ponytail: a class is only the picture; without it everyone has the plain figure.
+            if (names.some((name) => !classes.val[name])) classes.val = await readClasses(names).catch(() => ({}));
+            await page.ready(names.map((name) => `class:${classes.val[name]?.number ?? FIGURE}`));
             minReady.sync(automation.trapsMinReady);
             for (const traps of data.characters) setIfChanged(getOrCreateState(characters, traps.name, null), traps);
-            reconcile(data.characters.map(({ name }) => name).join("|"), () =>
-                data.characters.map(({ name }) => CharacterRow(name))
-            );
-            const sum = (key) => data.characters.reduce((total, traps) => total + traps[key], 0);
-            totals.val = { done: sum("done"), placed: sum("placed") };
+            grid.show(data.characters.map(characterThing));
         },
     });
     const minReady = createAutomationSetting("trapsMinReady", { afterSave: tab.afterSave });
+    const sum = (key) => grid.things().reduce((total, { id }) => total + characters.get(id).val[key], 0);
 
     tab.load();
 
-    return AutomationPage({
+    return AutomationPress({
+        page,
         title: "Critter Traps",
-        page: "automation.traps",
         description: DESCRIPTION,
-        total: AutomationStats(() => (totals.val ? [[`${totals.val.done} / ${totals.val.placed}`, "done"]] : [])),
-        columns: COLUMNS,
+        total: AutomationStats(() => (grid.ids.val.length ? [[`${sum("done")} / ${sum("placed")}`, "done"]] : [])),
+        what: "the traps",
+        name: "Character",
+        views: [
+            {
+                tab,
+                word: (n) => (n === 1 ? "character" : "characters"),
+                where: () => `${sum("placed")} traps`,
+                things: grid.things,
+                settings: [
+                    SettingField({
+                        setting: minReady,
+                        word: "Claim at",
+                        thing: "Critter Traps",
+                        min: 1,
+                        max: 100,
+                        note: "Waits until this many traps are done, across all characters",
+                    }),
+                ],
+            },
+        ],
+        body,
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
         busy: () => tab.loading.val,
-        notices: Said({ said: tab.waiting.over(van.state(null)), className: "said--line" }),
-        what: "the traps",
-        body: [
-            AccountSection({
-                title: "Settings",
-                body: [
-                    tab.switches,
-                    SettingRow({
-                        setting: minReady,
-                        name: "Claim at",
-                        title: "Done traps",
-                        min: 1,
-                        max: 100,
-                        detail: "Waits until this many traps are done, across all characters.",
-                        column: 2,
-                    }),
-                ],
-            }),
-            // The characters have no switch of their own, so the head leaves the On column unnamed.
-            ValueTableHead({
-                name: "Character",
-                columns: [
-                    ...COLUMNS.names.slice(0, 3).map((label) => ({ label, column: "number" })),
-                    { label: "", column: "switch" },
-                ],
-            }),
-            listNode,
-        ],
     });
 };
 

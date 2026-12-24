@@ -125,13 +125,16 @@ export const BoxGrid = ({ box, per = 8, small = false, longWords = false, wraps 
     );
 const boxOf = (box) => (typeof box === "function" ? box() : box);
 
-/** The pressed thing's picture, as big as its place allows; `scale` for one that looks better at its own step. */
-export const BigPicture = (press, key, scale = null) =>
+/**
+ * The pressed thing's picture, as big as its place allows; `scale` for one that looks better at its own step, `trim` as
+ * in pictureIn.
+ */
+export const BigPicture = (press, key, scale = null, trim = false) =>
     img({
         alt: "",
         src: () => {
             const now = typeof key === "function" ? key() : key;
-            return now ? pictureIn(now, bigBox(press), scale) : NOTHING;
+            return now ? pictureIn(now, bigBox(press), scale, trim) : NOTHING;
         },
     });
 

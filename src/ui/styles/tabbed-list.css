@@ -789,23 +789,16 @@
 .value-head__label.column--number,
 .column--field > .value-cell__label,
 .column--field > .statue-cell__label,
-.column--number > .value-cell__label,
-.column--number > .automation-value {
+.column--number > .value-cell__label {
     padding-right: var(--after);
     padding-left: 0;
     text-align: right;
 }
-/* A name or a read-only number too long for its column runs out to the left, and a number's cap stands in the room after
-   its digits. */
+/* A name too long for its column runs out to the left. */
 .value-head__label.column--field,
-.value-head__label.column--number,
-.column--number > .automation-value {
+.value-head__label.column--number {
     display: flex;
     justify-content: flex-end;
-}
-.column--number > .automation-value > .capped-value {
-    flex: none;
-    margin-right: calc(-1 * var(--cap-room));
 }
 /* On the second place of a folded line a name has room before it. */
 @media (max-width: 1023px) {
@@ -995,10 +988,9 @@
     }
 
     /* The column names are said once, in the list's head (folded the same way, two to a line), not over every value.
-       Lines without a head over them (a page's Settings) keep their names, and so does a field the head names
-       differently (value-cell--named: the Gem shop's "Per day" under "Amount"). */
-    .value-head ~ .value-row .value-cell:not(.value-cell--named) .value-cell__label,
-    .value-head ~ * .value-row .value-cell:not(.value-cell--named) .value-cell__label {
+       Lines without a head over them (a page's Settings) keep their names. */
+    .value-head ~ .value-row .value-cell .value-cell__label,
+    .value-head ~ * .value-row .value-cell .value-cell__label {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -1057,22 +1049,18 @@
     .value-head .value-cells {
         padding-left: 20px;
     }
-    /* Four or more columns always stand under it, and so do an automation's items, whose switch ends the name's line. */
-    .value-table--wide .value-row,
-    .automation-rows .value-row {
+    /* Four or more columns always stand under it. */
+    .value-table--wide .value-row {
         display: grid;
     }
-    .value-table--wide .value-head .value-cells,
-    .automation-rows .value-head .value-cells {
+    .value-table--wide .value-head .value-cells {
         padding-left: 0;
     }
-    .value-table--wide .value-row > .account-row__controls,
-    .automation-rows .value-row > .account-row__controls {
+    .value-table--wide .value-row > .account-row__controls {
         width: 100%;
         margin-left: 0;
     }
-    .value-table--wide .value-row > .account-row__controls > .save-state,
-    .automation-rows .value-row > .account-row__controls > .save-state {
+    .value-table--wide .value-row > .account-row__controls > .save-state {
         position: absolute;
         top: 10px;
         right: 14px;

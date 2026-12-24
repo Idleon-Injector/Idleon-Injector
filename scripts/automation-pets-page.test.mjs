@@ -32,12 +32,11 @@ const page = (await importRepo("src/ui/pages/automation/pets/pets.js")).default;
 const tab = page.component();
 await until(() => kit.row(tab, "Pets"), "the tab to load");
 
-test("the automation's switch under Settings, off at first and saying Off; then the free pet, and no event wish", () => {
-    assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Settings"]);
-    assert.ok(kit.row(tab, "Free pet"));
-    assert.equal(kit.row(tab, "Event wish"), undefined);
-    assert.equal(byClass(tab, "automation-pick").length, 1);
-    assert.equal(byClass(kit.row(tab, "Free pet"), "step-picker").length, 1, "the free pet has the box pick");
+const freePet = () => kit.thing(tab, "Free pet");
+
+test("the automation's switch, off at first and saying Off; then the free pet, and no event wish", async () => {
+    assert.deepEqual(byClass(tab, "press-tile__name").map(text), ["Free pet"]);
+    assert.equal(byClass(await freePet(), "step-picker").length, 1, "the free pet has the box pick");
     assert.equal(byClass(tab, "number-input").length, 0, "no stop-at");
     assert.equal(kit.running("automation pets"), false);
     assert.equal(status(tab, "Pets"), "Off");
@@ -63,21 +62,21 @@ test("it's in the Automation section in World 1's place, and on the Overview", a
 });
 
 test("the box pick saves Legacy, and the current set as no box", async () => {
-    await kit.choose(kit.row(tab, "Free pet"), "box", 1);
+    await kit.choose(await freePet(), "box", 1);
     assert.equal(kit.sent("pets").find(({ id }) => id === "daily").box, "legacy");
-    await kit.choose(kit.row(tab, "Free pet"), "box", 0);
+    await kit.choose(await freePet(), "box", 0);
     assert.equal(kit.sent("pets").find(({ id }) => id === "daily").box, undefined);
 });
 
 test("the free pet has its own switch; switching it on switches Pets on too", async () => {
     assert.equal(kit.running("automation pets"), false);
-    await kit.flip(kit.row(tab, "Free pet"), false);
+    await kit.flip(await freePet(), false);
     // Off is left out of the list, as on the other automation pages; the old wish entry rides along untouched.
     assert.deepEqual(
         kit.sent("pets").map(({ id, on }) => [id, on]),
         [["wish", true]]
     );
-    await kit.flip(kit.row(tab, "Free pet"), true);
+    await kit.flip(await freePet(), true);
     assert.equal(kit.sent("pets").find(({ id }) => id === "daily").on, true);
     assert.equal(kit.running("automation pets"), true);
 });

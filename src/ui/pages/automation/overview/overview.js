@@ -1,18 +1,18 @@
 /**
  * Automation › Overview, the section's home: every automation declared with a label, with its switch and what it is
- * doing, so everything running can be seen and stopped in one place. A new system shows here by declaring its
- * automation; this page needs no edit. Each one's own page says what it buys.
+ * doing, so everything running can be seen and stopped in one place, as big as Home shows the ones that are on. A new
+ * system shows here by declaring its automation; this page needs no edit. They stand in the sidebar's order. Each one's own page says what it buys.
  *
- * One list in the shared panel (ListPanel), its tray holding Enable all | Disable all like every automation page's.
+ * On the right, where every automation page has them, Enable all and Disable all and what was done last.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage, whenShown } from "../../../menu/menuModel.js";
+import { inMenuOrder } from "../../../menu/automations.js";
 import { fetchConfig } from "../../../services/api.js";
 import { AutomationPicture } from "../../../components/PagePicture.js";
-import { Said, announce, useSaid } from "../../../components/inPlace.js";
+import { announce, useSaid } from "../../../components/inPlace.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { createStaticRowReconciler, useWriteStatus } from "../../../components/views/account/accountShared.js";
 import {
@@ -21,19 +21,26 @@ import {
     readAutomations,
     readWhileRunning,
     showAutomation,
-    useStillWaiting,
     switchAll,
+    useStillWaiting,
 } from "../../../components/views/account/automation.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import {
+    AutomationPress,
+    automationPicture,
+    useAutomationPress,
+} from "../../../components/views/account/automationPress.js";
 
 const { div } = van.tags;
 
 const PAGE_ID = "automation.overview";
+/** The width of an automation's picture, in px: as on Home. */
+const PICTURE = 75;
 const noun = (n) => (n === 1 ? "automation" : "automations");
 
 const OverviewPage = () => {
+    const page = useAutomationPress();
     const entries = new Map(); // cheat -> state of its entry
+    const rows = new Map(); // cheat -> its row
     const list = van.state([]);
     const read = van.state(false); // the list has been read once
     const { loading, error, run } = useAccountLoad({ label: "Automation" });
@@ -41,26 +48,32 @@ const OverviewPage = () => {
     const waiting = useStillWaiting();
     const bulk = useWriteStatus();
     const bulkSaid = useSaid();
-    const rowsNode = div({ class: "account-item-stack" });
+    const rowsNode = div({ class: "auto-entries" });
     const reconcile = createStaticRowReconciler(rowsNode);
+
+    // An automation's row: its picture steps back while it is off, as everywhere in this section.
+    const Entry = (cheat) => {
+        const entry = entries.get(cheat);
+        const row = AutomationRow({ entry, onSwitched: load, art: AutomationPicture(cheat, PICTURE) });
+        rows.set(cheat, row);
+        return div({ class: () => `auto-entry${entry.val.on ? "" : " is-off"}` }, row);
+    };
 
     // The page's read, as a step: it reads after every switch asked for before it.
     const readList = async () => {
-        const [automations, { startupCheats = [] }] = await Promise.all([readAutomations(), fetchConfig()]);
+        const [found, { startupCheats = [] }] = await Promise.all([readAutomations(), fetchConfig()]);
+        const automations = inMenuOrder(found);
         for (const automation of automations) {
             if (!entries.has(automation.cheat)) entries.set(automation.cheat, van.state(automation));
             else showAutomation(entries.get(automation.cheat), automation);
         }
+        reconcile(automations.map(({ cheat }) => cheat).join("|"), () => automations.map(({ cheat }) => Entry(cheat)));
         list.val = automations.map((automation) => ({
             ...automation,
             atStart: startupCheats.includes(automation.cheat),
         }));
         read.val = true;
-        reconcile(automations.map(({ cheat }) => cheat).join("|"), () =>
-            automations.map(({ cheat }) =>
-                AutomationRow({ entry: entries.get(cheat), onSwitched: load, art: AutomationPicture(cheat) })
-            )
-        );
+        await page.ready(automations.map(({ cheat }) => automationPicture(cheat)));
         error.val = null; // this read, the newest to run, worked: an older one's failure goes
     };
     const load = () => run(() => inTurn(readList, waiting.onLate));
@@ -68,7 +81,7 @@ const OverviewPage = () => {
     // For the tools: off now or at start (a startup save that failed, say) still needs the switch. One that can't
     // start at launch (Sushi) is never wanted at start.
     // Each row's state as it shows now (a click shows at once, before its read), so a switch flipped while Disable all
-    // asks changes what the answer stops, and the tray asks again (#323 review).
+    // asks changes what the answer stops, and it asks again (#323 review).
     const behind = (on) =>
         list.val.filter(
             (automation) =>
@@ -93,7 +106,9 @@ const OverviewPage = () => {
     const busy = () => loading.val || bulk.status.val === "loading";
     const running = () => behind(false).map(({ cheat }) => cheat);
 
-    // Enable all runs on one press; Disable all asks in the tray first.
+    // Enable all runs on one press; Disable all asks first.
+    // ponytail: the tools act on every automation, also while the top bar searches the page, and the title says so;
+    // switchAll's `only` could take the rows the search shows, if that's wanted.
     const tools = (ask) => {
         const disableAll = ActionButton({
             label: "Disable all",
@@ -147,31 +162,39 @@ const OverviewPage = () => {
         read: () => readList().catch((caught) => (error.val = caught.message)),
     });
 
-    return PersistentAccountListPage({
-        // The Automation section's measure, so its pages line up when switching between them.
-        rootClass: "tab-container scroll-container automation-page",
+    const known = () => list.val.map(({ cheat }) => entries.get(cheat));
+    return AutomationPress({
+        page,
         title: "Overview",
+        className: "auto-overview",
         description:
             "Does what you'd do by hand, with your own resources. A switch turns one on now and at every start.",
-        actions: RefreshButton({ onRefresh: load, disabled: busy }),
-        // Above the body, so it shows during the first load too.
-        topNotices: Said({ said: waiting.over(bulkSaid.said), className: "said--line" }),
-        state: { loading, error },
-        loadingText: "Reading automations",
-        errorTitle: "Couldn't read automations",
-        initialWrapperClass: "account-list",
+        what: "automations",
+        name: "Automation",
+        sheetWord: "Enable or disable all",
+        views: [
+            {
+                tab: { switches: null, waiting, entries: known },
+                bulk: { said: bulkSaid.said, tools },
+                word: noun,
+                // The tools act on every automation, also while the page is searched.
+                title: () => `All ${list.val.length} ${noun(list.val.length)}`,
+                where: () => `${known().filter((entry) => entry.val.on).length} on`,
+                things: () =>
+                    list.val.map(({ cheat }) => ({
+                        node: rows.get(cheat),
+                        picture: automationPicture(cheat),
+                        bare: () => !entries.get(cheat).val.on,
+                    })),
+            },
+        ],
         body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                className: "automation-list",
-                body: rowsNode,
-                // ponytail: the tools act on every automation, also while the top bar searches the page; switchAll's
-                // `only` could take the rows the search shows, if that's wanted.
-                tools: (_, ask) => tools(ask),
-                toolsLabel: () => `All ${list.val.length} ${noun(list.val.length)}`,
-                empty: () => (read.val && !list.val.length ? "No automations yet" : null),
-            })
+            rowsNode,
+            div({ class: "auto-why", hidden: () => !read.val || list.val.length > 0 }, "No automations yet")
         ),
+        state: { loading, error },
+        load,
+        busy,
     });
 };
 
