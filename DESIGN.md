@@ -538,11 +538,11 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   picture, words, fields and switches. The page around them is the same everywhere, so they read as one family. What it
   has besides the list (a currency, tries left) are small tiles over it, which no tool for all touches unless they are
   given a pick of their own, the last one ("Bones"); what several tabs share (the Compass's dust) stands over whichever
-  is open. Reset all stands under Set all, whose line keeps its end free for Undo all. Where several
+  is open. Where several
   groups can be changed at once, the right side first has a pick of which, each with one of its pictures. A thing the
   game has a sentence for shows a short name of ours, and on the right the sentence with the number at this level where
   the page can work it out as the game does; one it can't keeps the words alone. A second button for all takes away
-  ("Reset all", "Lock all") and asks first; a pick out of a few steps (a star, a kind) is a row of buttons, and "All to"
+  ("Reset all", "Lock all"), beside the first, and asks first; where a number is typed for all, 0 is the Reset; a pick out of a few steps (a star, a kind) is a row of buttons, and "All to"
   for everyone. Things the game has no pictures of are tiles of their names alone. _test (upgrades-page)_
 - **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
   characters, its own right side, or a change for all that is planned from what the game holds by then.
