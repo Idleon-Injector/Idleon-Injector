@@ -541,8 +541,9 @@ const listenForBack = () => {
  * @param {Node} opts.rest what changes everything shown at once
  * @param {(id: string) => Node} opts.detail
  * @param {() => boolean} [opts.on] whether the page has a right side now (a page's other tab hasn't)
- * @returns {HTMLElement & { forget: () => void }} `forget()` drops the kept details, once the page's things are others,
- *   with what was typed in them; the keys go on in the pressed thing's new ones
+ * @returns {HTMLElement & { forget: (ids?: string[]) => void }} `forget()` drops the kept details, once the page's things
+ *   are others, with what was typed in them; the keys go on in the pressed thing's new ones. With `ids` only theirs (a
+ *   page whose parts are read apart)
  */
 export const PressSide = ({ press, list, name, rest, detail, on = () => true }) => {
     const made = new Map(); // id -> node
@@ -589,18 +590,24 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         },
         true
     );
-    const dropDetails = () => {
-        const typing = press.open.rawVal !== null && made.get(press.open.rawVal)?.contains(document.activeElement);
-        made.forEach((node) => node.remove());
-        made.clear();
+    const dropDetails = (ids = [...made.keys()]) => {
+        const typing = ids.includes(press.open.rawVal) && made.get(press.open.rawVal)?.contains(document.activeElement);
+        for (const id of ids) {
+            made.get(id)?.remove();
+            made.delete(id);
+        }
         dropped.val++;
         if (typing) press.enter();
     };
-    side.forget = () => {
-        dropDetails();
-        press.tiles.clear();
+    side.forget = (ids) => {
+        dropDetails(ids);
+        for (const id of ids ?? [...press.tiles.keys()]) press.tiles.delete(id);
     };
-    if (press.whose) onOther(() => ownerOf(press), dropDetails);
+    if (press.whose)
+        onOther(
+            () => ownerOf(press),
+            () => dropDetails()
+        );
 
     // Closed from inside it, focus goes back to the thing it was about.
     const leave = (back) => {
