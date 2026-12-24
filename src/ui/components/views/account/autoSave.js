@@ -344,8 +344,10 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
             }
             if (isEditField(e.target)) label = labelOf(e.target) || label;
             // Chromium says the focus left while a row is being taken off the page (a read made its list again): nobody
-            // committed that draft, and it may be another character's by now. After an ordinary leaving this runs at once.
+            // committed that draft, and it may be another character's by now. The row is gone a moment after the event;
+            // after an ordinary leaving this runs at once.
             const { currentTarget: row, target: field } = e;
+            if (next) return void save(field);
             queueMicrotask(() => (row?.isConnected === false ? revert?.() : void save(field)));
         },
     };
