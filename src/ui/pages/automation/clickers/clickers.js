@@ -133,8 +133,7 @@ const usePoppyAutomation = (page) =>
         page,
         id: "poppy",
         label: "Poppy",
-        description:
-            "Buys switched-on upgrades with fish and tartar fish. While Poppy's menu is closed, it also plays her shiny catch.",
+        description: "Buys switched-on upgrades and, while Poppy's menu is closed, plays her shiny catch.",
         words: ["upgrade", "upgrades"],
         groups: [
             {
