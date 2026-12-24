@@ -243,7 +243,10 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         return loop.turn;
     };
 
-    /** Put back what the offered save changed; a refusal says why where the ✓ was, and pulses. */
+    /**
+     * Put back what the offered save changed; a refusal says why where the ✓ was, and pulses. A number that moved on
+     * asks first: Undo comes back as that question (`offer.val.ask`). Resolves to true when it asks.
+     */
     const undo = async () => {
         const action = offer.val;
         if (!action) return;
@@ -251,7 +254,19 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         endOffer();
         // It takes its turn too, so a switch flipped before it answers doesn't run beside it.
         lastSave = null;
-        const outcome = await inTurn(() => track(() => undoAction(action.id), "undo", "undo"));
+        let ask = null;
+        const putBack = () =>
+            undoAction(action.id, { moved: Boolean(action.ask) }).catch((error) => {
+                if (!error.ask) throw error;
+                ask = error.ask;
+                return { cancelled: true };
+            });
+        const savedFor = subject?.();
+        const outcome = await inTurn(() => track(putBack, "undo", "undo"));
+        if (ask && !held && subject?.() === savedFor) {
+            startOffer({ ...action, ask });
+            return true;
+        }
         if (!outcome.ok) return;
         washed.val = true;
         setTimeout(() => (washed.val = false), WASH_MS);
@@ -387,14 +402,18 @@ export const SaveState = ({ status, reason, undo = null, className = "" }) => {
                       hidden: () => !undo.offer.val || status.val === "loading" || status.val === "error",
                       title: "Put back the value from before this save",
                       // The promise is for tests; the browser ignores it.
-                      onclick: () => undo.run(),
+                      onclick: async (event) => {
+                          const { currentTarget: button, detail } = event ?? {};
+                          // Hidden while it ran: a key's press finds the question where it was.
+                          if ((await undo.run()) && detail === 0) setTimeout(() => button.focus());
+                      },
                       onmouseenter: () => undo.hold("pointer", true),
                       onmouseleave: () => undo.hold("pointer", false),
                       onfocus: () => undo.hold("focus", true),
                       onblur: () => undo.hold("focus", false),
                   },
                   Icons.Undo({ class: "save-state__undo-icon" }),
-                  "Undo"
+                  () => undo.offer.val?.ask ?? "Undo"
               )
             : null,
         span({ class: "save-state__mark", "aria-hidden": "true" }, () =>

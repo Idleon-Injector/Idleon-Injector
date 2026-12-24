@@ -81,6 +81,7 @@ const Group = (data, openId) => {
     const state = van.state("idle"); // "idle" | "loading" | "refused" | "warned" (undone, with a warning)
     const reason = van.state("");
     const washed = van.state(false);
+    let asked = false; // the last refusal was a question (a number moved on), so the next press is the yes
     const id = () => data.val.id;
     const detailId = `change-group-${++opened}`;
     const isOpen = () => openId.val === id();
@@ -91,16 +92,19 @@ const Group = (data, openId) => {
 
     const undo = async () => {
         if (state.val === "loading") return;
+        const moved = asked;
+        asked = false;
         state.val = "loading";
         reason.val = "";
         try {
             // The log is read again once it lands (changesVersion), so the line shows what the game holds now.
-            const { warning } = await undoAction(id());
+            const { warning } = await undoAction(id(), { moved });
             reason.val = warning ?? "";
             state.val = warning ? "warned" : "idle";
             washed.val = true;
             setTimeout(() => (washed.val = false), WASH_MS);
         } catch (error) {
+            asked = Boolean(error?.ask);
             reason.val = sentence(error?.message || "not undone");
             state.val = "refused";
         }

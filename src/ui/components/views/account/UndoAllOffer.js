@@ -144,6 +144,8 @@ const offer = (action, anchor) => {
     const over = van.state(false);
     /** The next press may work, though this one was refused. */
     const again = van.state(false);
+    /** The refusal was a question (a number moved on), so the next press is the yes. */
+    let asked = false;
     let stays = Boolean(action.unsure);
     // The pointer and focus each keep the offer; it goes only once neither is on it.
     const holds = { pointer: false, focus: false };
@@ -168,11 +170,13 @@ const offer = (action, anchor) => {
     };
     const undo = async () => {
         if (state.val !== "offer" && !again.val) return;
+        const moved = asked;
+        asked = false;
         state.val = "loading";
         again.val = false;
         clearTimeout(self.timer);
         try {
-            const { warning } = (await (action.undo ? action.undo() : undoAction(action.id))) ?? {};
+            const { warning } = (await (action.undo ? action.undo() : undoAction(action.id, { moved }))) ?? {};
             // Undone with a warning: it says so where a refusal would, and stays as long.
             reason.val = warning ?? "";
             state.val = "done";
@@ -181,7 +185,9 @@ const offer = (action, anchor) => {
         } catch (error) {
             reason.val = error?.message || "not undone";
             state.val = "refused";
-            stays = again.val = Boolean(error?.again);
+            asked = Boolean(error?.ask);
+            again.val = Boolean(error?.again);
+            stays = again.val && !asked;
             if (!held()) hideIn(UNDO_MS);
         }
         // The words need more room than the button did; they are there from VanJS's next draw on.

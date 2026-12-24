@@ -181,18 +181,59 @@ test("a change made on one character goes back to that character while another i
     switchCharacter(first);
 });
 
-test("an undo refused because the game changed the value keeps the entry and says why", async () => {
+test("a number the game moved on is asked about first, and goes back on the second press", async () => {
     const root = await openPage(OWL, rowLoaded(FEATHERS));
     const row = findRow(root, FEATHERS);
+    const before = ola[254];
     await saveRow(row, 31);
     ola[254] = 33; // the game moved on
 
     await clickUndo(row);
-    assert.match(saveState(row), /save-state--error/);
-    assert.match(saveState(row), /save-state--refused/, "the reason pulses");
-    assert.equal(text(byClass(row, "save-state__label")[0]), "changed since: now 33");
-    assert.equal(ola[254], 33, "nothing written");
+    const [button] = byClass(row, "save-state__undo");
+    await until(() => !button.hidden && text(button) === `Put ${before} back?`, "the question where Undo was");
+    assert.equal(ola[254], 33, "nothing written yet");
     assert.equal((await newest()).entries[0].undone, false, "still in the log, still undoable");
+
+    ola[254] = 36; // and it moves on while she reads
+    await clickUndo(row);
+    assert.equal(ola[254], before, "the old value is back");
+    assert.equal((await newest()).entries[0].undone, true);
+    await until(() => fieldValue(row) === String(before), "the field to show it");
+});
+
+test("a number still moving as Undo writes goes back once the player said yes", async () => {
+    ola[253] = 100;
+    await withAction({ label: "test" }, () => writeVerified("OptionsListAccount[253]", 5000));
+    const { id } = await newest();
+    ola[253] = 5200;
+    await assert.rejects(undoAction(id), {
+        message: "now 5.2K. Undo again to put 100 back",
+        ask: "Put 100 back?",
+        again: true,
+    });
+    assert.equal(ola[253], 5200, "nothing written");
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options = {}) => {
+        if (String(url).endsWith("/game/gga/write-many")) ola[253] += 40; // on every frame
+        return realFetch(url, options);
+    };
+    try {
+        await undoAction(id, { moved: true });
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.equal(ola[253], 100);
+});
+
+test("only a number is asked about: anything else that changed since is refused, a yes or not", async () => {
+    const before = gga.Gaming?.[11];
+    await withAction({ label: "test" }, () => writeVerified("Gaming[11]", "a_b"));
+    const { id } = await newest();
+    gga.Gaming[11] = "a_c";
+    for (const moved of [false, true])
+        await assert.rejects(undoAction(id, { moved }), { message: /^changed since: now/ });
+    assert.equal(gga.Gaming[11], "a_c");
+    gga.Gaming[11] = before;
 });
 
 // In-game check: Undo said "changed since: now 50" while the row's field still showed the 47 it had saved.
@@ -203,7 +244,6 @@ test("an undo refused because the value moved shows what the game holds now", as
     ola[254] = 50; // the game moved on
 
     await clickUndo(row);
-    assert.equal(text(byClass(row, "save-state__label")[0]), "changed since: now 50");
     await until(() => fieldValue(row) === "50", "the field to show 50");
 });
 
@@ -311,10 +351,31 @@ test("History lists the actions newest first, grouped, with old → new and Undo
     const bulk = groups.find((group) => /CauldronInfo\[4\]/.test(text(group)));
     assert.match(text(bulk), /values/);
     assert.match(text(bulk), /undone/i);
-    const refused = groups.find((group) => /OptionsListAccount\[254\]/.test(text(group)) && /31/.test(text(group)));
-    assert.match(text(refused), /31/);
+    const refused = groups.find((group) => /OptionsListAccount\[254\]/.test(text(group)) && /47/.test(text(group)));
+    assert.match(text(refused), /47/);
     assert.match(text(refused), /→/);
-    assert.equal(byClass(refused, "change-group__button")[0].attributes.hidden, false, "still undoable");
+    const [button] = byClass(refused, "change-group__button");
+    assert.equal(button.attributes.hidden, false, "still undoable");
+
+    // Something newer was saved there: its old value isn't offered over that one.
+    button.listeners.click({});
+    await until(() => text(refused).includes("Changed since: now"), "the refusal");
+});
+
+test("History says what a number that moved on is now, and puts the old one back on the second press", async () => {
+    const { History } = await importRepo("src/ui/components/views/History.js");
+    ola[253] = 100;
+    await withAction({ label: "Feathers" }, () => writeVerified("OptionsListAccount[253]", 700));
+    ola[253] = 720;
+    const root = History();
+    await until(() => /100→700/.test(text(byClass(root, "change-group")[0])), "History to list the save");
+    const [group] = byClass(root, "change-group");
+    const [button] = byClass(group, "change-group__button");
+    button.listeners.click({});
+    await until(() => text(group).includes("Now 720. Undo again to put 100 back"), "the question");
+    assert.equal(ola[253], 720, "nothing written yet");
+    button.listeners.click({});
+    await until(() => ola[253] === 100, "the old value to be back");
 });
 
 test("a character's undo is refused when who is in play can't be read", async () => {
