@@ -29,7 +29,7 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { announce } from "../../../components/inPlace.js";
-import { NOT_GIVEN, givesOf, packWords } from "../../../components/views/account/packWords.js";
+import { NOT_GIVEN, ONCE, givesOf, packWords } from "../../../components/views/account/packWords.js";
 
 const { div, img, p, span } = van.tags;
 
@@ -231,7 +231,14 @@ const BundlesTab = () => {
                           { class: "bundle-gives" },
                           ...gives.map(([label, lines]) =>
                               div(
-                                  { class: "bundle-gives__part" },
+                                  {
+                                      class: "bundle-gives__part",
+                                      // Bought again, a pack brings none of what the game adds once.
+                                      hidden: () =>
+                                          label === ONCE &&
+                                          !isOwned(state.owned.val) &&
+                                          Boolean(state.bundle.val.returns),
+                                  },
                                   div({ class: "bundle-gives__label" }, label),
                                   div(...lines.map((line) => div({ class: "bundle-gives__line" }, line)))
                               )

@@ -1598,6 +1598,8 @@ test("bundles: a pack says what it gives, that a paid one stays, and that one re
             ],
         },
         bun_b: { owned: 0, returns: true, slots: 0 },
+        bon_c: { owned: 0, returns: true },
+        bon_x: { owned: 1 },
     };
     game.page.getBundleCatalog = () => [
         ...catalog().map((bundle) => ({ ...bundle, ...with_[bundle.code] })),
@@ -1627,6 +1629,17 @@ test("bundles: a pack says what it gives, that a paid one stays, and that one re
         assert.deepEqual(gives(await openPack(root, "bon_d")), [
             ["Also", "15 event plays"],
             ["Not given", "Gems, pet crystals and the Axolotl pet (+50% AFK gains)"],
+        ]);
+        // Bought again, a pack brings none of what the game adds once, so that isn't said; a new one says it.
+        const once = (detail) =>
+            byClass(detail, "bundle-gives__part").find((part) => text(part.childNodes[0]) === "Also").attributes.hidden;
+        const again = await openPack(root, "bon_c");
+        assert.equal(once(again), true);
+        assert.equal(once(await openPack(root, "bon_d")), false);
+        // Auto Loot and its slots hang on Auto Loot Pack, which comes along with a starter pack.
+        assert.deepEqual(gives(await openPack(root, "bon_x")).slice(0, 2), [
+            ["Always on", "+15 inventory slots+22 storage slotsMore carry cap"],
+            ["Also", "Auto Loot Pack: Auto Loot, +5 inventory and +8 storage slots"],
         ]);
         assert.equal(text(byClass(await openPack(root, "ban_z"), "bundle-about")[0]), "Its bonuses aren't known yet.");
 

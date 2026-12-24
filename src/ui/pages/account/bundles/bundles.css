@@ -93,7 +93,7 @@
 .bundle-pack.is-card {
     display: grid;
     grid-template-rows: auto 1fr;
-    grid-template-columns: 268px minmax(0, 1fr);
+    grid-template-columns: minmax(112px, 268px) minmax(240px, 1fr);
     column-gap: 32px;
 }
 .bundle-pack.is-card .press-head {
@@ -192,5 +192,9 @@
     .bundle-pack.is-card {
         grid-template-columns: 112px minmax(0, 1fr);
         column-gap: 20px;
+    }
+    /* What kind stands over its lines there. */
+    .bundle-pack.is-card .bundle-gives__part {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

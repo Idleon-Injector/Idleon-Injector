@@ -179,7 +179,7 @@ export const ASSUMPTIONS = [
     },
     {
         where: "src/ui/components/views/account/packWords.js (also)",
-        what: "event plays and arcade balls each gem pack adds",
+        what: "event plays, balls, bubbles and gift boxes each gem pack adds",
         actual: (game) => {
             const flat = game.replace(/\n/g, "");
             const counts = {};
@@ -190,11 +190,19 @@ export const ASSUMPTIONS = [
                     /"OptionsListAccount"\)\[(325|383|324|625|74)\]=[^,;]*?\[\1\]\)\s*\+\s*(\d+)/g
                 );
                 for (const [, slot, amount] of adds) (counts[code] ??= {})[slot] = Number(amount);
+                const boxes = part.split('"GiveGiftbox"').length - 1;
+                if (boxes) (counts[code] ??= {}).boxes = boxes;
             }
             return counts;
         },
         expected: (src) => {
-            const slots = { "event plays": 325, "Prisma Bubbles": 383, "Cosmic Balls": 324, "Omega Balls": 625 };
+            const slots = {
+                "event plays": 325,
+                "Prisma Bubbles": 383,
+                "Cosmic Balls": 324,
+                "Omega Balls": 625,
+                "gift boxes": "boxes",
+            };
             const counts = {};
             for (const [code, words] of packWordsOf(src))
                 for (const [, amount, what] of words.matchAll(/"(\d+) ([\w ]+)"/g)) {

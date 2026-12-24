@@ -9,6 +9,8 @@
  * ponytail: read by hand; game-assumptions.mjs compares which packs have a bonus of their own, and the counts, with each
  * game version. A pack that isn't here says its bonuses aren't known yet.
  */
+/** What the game marks as received along with a starter pack; the slots of its own are only the rest of its banner's. */
+const AUTO_LOOT_PACK = "Auto Loot Pack: Auto Loot, +5 inventory and +8 storage slots";
 const DAILY_GEMS = (days) => `350 gems a day for ${days} days`;
 
 export const packWords = {
@@ -33,7 +35,7 @@ export const packWords = {
     bun_s: { always: ["Free bubble, meal and stamp levels every day"] },
     bun_t: {},
     bun_u: { always: ["+30% AFK gains", "1.50x villager EXP"] },
-    bun_v: { always: ["+200% Drop Rate", "+5 ribbons every day"] },
+    bun_v: { always: ["+200% Drop Rate", "Unlocks the Ribbon Shelf", "+5 ribbons every day"] },
     bun_w: {},
     // Its banner says nothing of the tachyons; the game's formula for them does.
     bun_x: { always: ["1.20x tachyons"], also: ["20 Prisma Bubbles"] },
@@ -93,7 +95,10 @@ export const packWords = {
     ban_h: { pet: ["Crab"] },
     ban_i: { always: ["+50% Summoning winner bonuses"], also: ["15 event plays"], pet: ["Rice", "4x Summoning EXP"] },
     ban_j: {
-        always: ["2x currency in Sushi Station, Minehead and Jelly Operator"],
+        always: [
+            "2x currency in Sushi Station, Minehead and Jelly Operator",
+            "1 more slot to unlock in Jelly Operator",
+        ],
         pet: ["Jelly", "10x farming sticker chance"],
     },
     ban_k: {
@@ -113,18 +118,23 @@ export const packWords = {
     ban_n: { also: ["20 event plays"], pet: ["", "+30% Lumi per hour"] },
     ban_o: { always: ["+3 golden vines"], pet: ["Catherine", "+10% Cape Vine bonus multi"] },
     ban_p: { also: ["20 gift boxes"] },
-    ban_q: { pet: ["", "2x Ore Muncher EXP"] },
+    ban_q: { also: ["5 gift boxes"], pet: ["", "2x Ore Muncher EXP"] },
     ban_r: { also: ["20 event plays", "6 Omega Balls"] },
-    // The starter packs' slots include Auto Loot's, which they give too. Baby Troll's card says 4, Auto Loot gives 5.
-    bon_w: { always: ["Auto Loot", "More inventory and storage slots", "More carry cap"], pet: ["Baby Troll"] },
+    bon_w: { always: ["More carry cap"], also: [AUTO_LOOT_PACK], pet: ["Baby Troll"] },
     bon_x: {
-        always: ["Auto Loot", "+20 inventory slots", "+30 storage slots", "More carry cap"],
+        always: ["+15 inventory slots", "+22 storage slots", "More carry cap"],
+        also: [AUTO_LOOT_PACK],
         pet: ["Balloonfish"],
     },
-    bon_y: { always: ["Auto Loot", "+24 inventory slots", "+35 storage slots", "More carry cap"], pet: ["Bubba"] },
+    bon_y: {
+        always: ["+19 inventory slots", "+27 storage slots", "More carry cap"],
+        also: [AUTO_LOOT_PACK],
+        pet: ["Bubba"],
+    },
 };
 
 export const NOT_GIVEN = "Not given";
+export const ONCE = "Also";
 
 /** The packs whose picture has no pet crystals: the first ones, and Equinox Dreamer. */
 const isWithoutCrystals = (code) => /^bun_[a-nq]$/.test(code);
@@ -144,7 +154,7 @@ export const givesOf = (code) => {
     ].filter(Boolean);
     return [
         ["Always on", pack.always ?? []],
-        ["Also", pack.also ?? []],
+        [ONCE, pack.also ?? []],
         [
             NOT_GIVEN,
             [missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}` : missing[0]],
