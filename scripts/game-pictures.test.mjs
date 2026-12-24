@@ -59,6 +59,12 @@ const files = {
     "assets/data/FarmPlant42.png": picture("Plant42", 86, 78),
     "assets/data/FarmStickerM6.png": picture("Megacrop6", 40, 40),
     "assets/data/RankStar6.png": picture("Star6", 86, 22),
+    "assets/data/GamingFert.png": picture("Garden", 600, 150),
+    "assets/data/GamingMut.png": picture("Mutation", 40, 40),
+    "assets/data/Cooking_x1.png": picture("Ladle", 36, 36),
+    "assets/data/CookingF1.png": picture("Flame", 13, 16),
+    "assets/data/CookingNew.png": picture("New", 60, 30),
+    "assets/data/GemP43.png": picture("GemP43", 70, 70),
     "assets/data/NjUpgI16.png": picture("Ninja16", 4, 2),
     "assets/data/NjUpgI17.png": picture("Ninja17", 4, 2),
     "assets/data/NjJupg43.png": picture("Jade43", 132, 78),
@@ -475,6 +481,36 @@ test("a plot's rank star comes without the bar it stands on, and keeps what it c
             assert.equal(seen[row * 22 + column], column <= 14, `${column},${row}`);
 });
 
+test("what Gaming's garden levels comes without the ground it's painted on", () => {
+    // White, the grey shade under it, and dark ground.
+    const data = Uint8ClampedArray.from([255, 255, 255, 255, 127, 120, 90, 255, 40, 80, 30, 255]);
+    tiled = { data };
+    try {
+        assert.deepEqual(getGamePictures("garden", ["0", "mutation", "3", "toString"]).pictures, [
+            { x: 0, width: 105, height: 66 },
+            { x: 105, width: 27, height: 26 },
+            null,
+            null,
+        ]);
+    } finally {
+        tiled = null;
+    }
+    assert.deepEqual([data[3], data[7], data[11]], [255, 0, 0]);
+});
+
+test("the pictures only the automation pages show: a kitchen's upgrades and a gem shop item without one of its own", () => {
+    assert.deepEqual(getGamePictures("page", ["Cooking_x1", "CookingF1", "CookingNew", "GemP43", "GemP44"]), {
+        png: "data:image/png;179x70;Ladle@0,0 Flame@36,0 New@49,0 GemP43@109,0",
+        pictures: [
+            { x: 0, width: 36, height: 36 },
+            { x: 36, width: 13, height: 16 },
+            { x: 49, width: 60, height: 30 },
+            { x: 109, width: 70, height: 70 },
+            null,
+        ],
+    });
+});
+
 test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", () => {
     for (const [kind, name, label, width, height] of [
         ["statue", "G4", "Statue4Gold", 41, 50],
@@ -637,7 +673,7 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
     }
 });
 
-test("Gaming's signs are letters or white drawings without their screen's ground, and the Hole's letters too", () => {
+test("Gaming's signs are letters, its drawings come clean, and the Hole's letters too", () => {
     for (const [id, letters] of [
         [585, [0x3a, 0xa5]],
         [675, [0x6d, 0x72]],
@@ -652,7 +688,7 @@ test("Gaming's signs are letters or white drawings without their screen's ground
                 },
             },
         };
-    files["assets/data/GamingFert.png"] = picture("Fertilizer", 597, 235);
+    files["assets/data/GamingMut.png"] = picture("Mutations", 640, 440);
     files["assets/data/GamingRatCrown.png"] = picture("Crown", 26, 22);
     globals.cList.HolesInfo = { 51: ["\u8a87"] };
     // White, the screen's grey, its shadow.
@@ -669,9 +705,10 @@ test("Gaming's signs are letters or white drawings without their screen's ground
                 null,
             ],
         });
+        // A garden drawing goes without its ground, and the evolution's without the end of a word in its corner.
         assert.equal(
-            getGamePictures("gaming", ["SproutValue", "Evolve"]).png,
-            "data:image/png;105x66;Fertilizer[48,43]@0,0 255,0,0@0,0"
+            getGamePictures("garden", ["evolve", "palette"]).png,
+            "data:image/png;94x77;Mutations[508,121]@0,0 255,0,0@0,0 -3x11@0,0"
         );
         // Six harp strings, C to A; the measurements by the game's own row of signs. A file of the Hole stays itself.
         assert.deepEqual(
@@ -680,7 +717,7 @@ test("Gaming's signs are letters or white drawings without their screen's ground
         );
     } finally {
         tiled = null;
-        delete files["assets/data/GamingFert.png"];
+        delete files["assets/data/GamingMut.png"];
         delete files["assets/data/GamingRatCrown.png"];
         delete globals.cList.HolesInfo;
         for (const id of [585, 675, 324]) delete fonts[id];

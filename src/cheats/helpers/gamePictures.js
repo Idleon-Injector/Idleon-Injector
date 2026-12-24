@@ -111,7 +111,8 @@ const FILES = {
     // (game 146, checked 2026-12-24).
     bribe: "Bribe",
 };
-// The kinds that are a square of a bigger file: the file and the square's place and size in it. The arcade's rarer balls
+// The kinds that are a piece of a bigger file: the file, the piece's place in it, its width and its height (a square
+// without one). The arcade's rarer balls
 // stand only beside their counts in its shop; a main bar's skin is a piece of the bar, right of its health and mana,
 // clear of its lines (UImain_a is WeeklySHOP[0][0]). Checked 2026-12-22 (game 146).
 const BALLS = new Map([
@@ -120,12 +121,23 @@ const BALLS = new Map([
     ["cosmic", ["PachiShopBG", 13, 23, 18]],
     ["omega", ["PachiShopBG", 12, 58, 20]],
 ]);
+// What Gaming's garden levels: the white pictures of its Fertilizer page (0 to 2) and its mutations' own, which stand on
+// painted ground (clearGround). Checked 2026-12-23 (game 146).
+const GARDEN = new Map([
+    ["0", ["GamingFert", 48, 43, 105, 66]],
+    ["1", ["GamingFert", 244, 35, 97, 75]],
+    ["2", ["GamingFert", 437, 38, 111, 73]],
+    ["mutation", ["GamingMut", 7, 7, 27, 26]],
+    ["evolve", ["GamingMut", 508, 121, 94, 77]],
+    ["palette", ["GamingBG", 729, 367, 54, 50]],
+]);
 // rank-star: the star of a plot's rank, its tier 0 to 6, at the left end of the bar its rank is written on. The strip takes
 // the bar off (clearBar).
 const STAR_SIZE = 22;
 const PARTS = {
     "arcade-ball": (name) => BALLS.get(name),
     "main-bar": (letter) => [`UImain_${letter}`, 600, 4, 58],
+    garden: (name) => GARDEN.get(name),
     "rank-star": (tier) => (/^[0-6]$/.test(tier) ? [`RankStar${tier}`, 0, 0, STAR_SIZE] : null),
 };
 // The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
@@ -151,9 +163,8 @@ const DREAM_CLOUDS = { Cloud: "Dream_Cloud", Cloud2: "Dream_Cloud2" };
 // The signs the Sushi Station's screen writes as letters: beside its Bucks and its Fuel, and on a perfect sushi, each
 // [font, letter] (checked 2026-12-22, game 146).
 const SUSHI_SIGNS = { Bucks: [472, "\u7b52"], Fuel: [223, "\u501f"], Perfect: [650, "\u8077"] };
-// What World 5's Gaming screens show besides its imports and plants (gaming): signs written as letters ([font, letter]), and
-// the white drawings of its Fertilizer, Mutation and side screens, each a square of that screen's file on its grey ground,
-// which goes (keepWhite). Checked in the code and files of game 146.
+// What World 5's Gaming screens show besides its imports and plants (gaming): signs written as letters ([font, letter]).
+// The white drawings of its upgrades are the garden kind's. Checked in the code of game 146.
 const GAMING_SIGNS = {
     Bits: [336, "\u8ff7"],
     DNA: [585, ":"],
@@ -162,13 +173,6 @@ const GAMING_SIGNS = {
     Nugget: [585, "'"],
     Acorn: [585, "]"],
     Mail: [585, "7"],
-};
-const GAMING_SQUARES = {
-    SproutValue: ["GamingFert", 48, 43, 105, 66],
-    SproutSpeed: ["GamingFert", 244, 35, 97, 75],
-    SproutCapacity: ["GamingFert", 437, 38, 111, 73],
-    Mutation: ["GamingBG", 726, 136, 57, 54],
-    Evolve: ["GamingMut", 508, 121, 94, 77],
 };
 // The Hole's harp strings stand by their note in one font (C, D, E, F, G and A, as Holes[19] keeps them), and the
 // Measurer's screen draws measurement n as letter n of its own row of signs (HolesInfo[51]) in another.
@@ -215,7 +219,8 @@ const PAGE_FILES = (
     "ClassIcons1 ClassIcons2 ClassIcons14 ClassIcons16 ClassIcons29 ClassIcons40 ClassIcons48 ClassIcons49 " +
     "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
-    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 Coins5 ForgeB ExaltFrag SignStar2a"
+    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 Coins5 ForgeB ExaltFrag SignStar2a " +
+    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43"
 ).split(" ");
 const TOWN = {
     Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
@@ -243,11 +248,11 @@ const filePicture = (path) => {
     return image ? { source: sourceOf(image), x: 0, y: 0, width: image.width, height: image.height } : null;
 };
 
-/** A square of a bigger file (PARTS). */
+/** A piece of a bigger file (PARTS). */
 const partPicture = (kind, name) => {
-    const [file, x, y, size] = PARTS[kind](name) ?? [];
+    const [file, x, y, width, height = width] = PARTS[kind](name) ?? [];
     const whole = file && filePicture(`assets/data/${file}.png`);
-    return whole ? { ...whole, x, y, width: size, height: size } : null;
+    return whole ? { ...whole, x, y, width, height } : null;
 };
 
 /**
@@ -306,14 +311,10 @@ const sushiPicture = (name) => {
 
 const letterOf = (font, letter) => letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
 
-/** What Gaming's screens show ("DNA", "SproutValue"), or the crown the King Rat lost ("Crown"). */
+/** What Gaming's screens show ("DNA"), or the crown the King Rat lost ("Crown"). */
 const gamingPicture = (name) => {
     if (name === "Crown") return filePicture("assets/data/GamingRatCrown.png");
-    if (Object.prototype.hasOwnProperty.call(GAMING_SIGNS, name)) return letterOf(...GAMING_SIGNS[name]);
-    if (!Object.prototype.hasOwnProperty.call(GAMING_SQUARES, name)) return null;
-    const [file, x, y, width, height] = GAMING_SQUARES[name];
-    const whole = filePicture(`assets/data/${file}.png`);
-    return whole && { ...whole, x, y, width, height };
+    return Object.prototype.hasOwnProperty.call(GAMING_SIGNS, name) ? letterOf(...GAMING_SIGNS[name]) : null;
 };
 
 /** What the Hole's screens write as letters: a harp string by its note, or a measurement. */
@@ -441,12 +442,12 @@ const clearShade = (pen, { x, width, height }, shade) => {
     pen.putImageData(pixels, x, 0);
 };
 
-/** Keeps only the white of a drawing in the strip: its screen's grey ground and shadow go. */
-const keepWhite = (pen, { x, width, height }) => {
+/** Takes the ground and the shade off a white picture in the strip: whatever isn't bright. */
+const clearGround = (pen, { x, width, height }) => {
     const pixels = pen.getImageData(x, 0, width, height);
     const { data } = pixels;
     for (let at = 0; at < data.length; at += 4)
-        if (Math.min(data[at], data[at + 1], data[at + 2]) < 150) data[at + 3] = 0;
+        if (Math.max(data[at], data[at + 1], data[at + 2]) < 128) data[at + 3] = 0;
     pen.putImageData(pixels, x, 0);
 };
 
@@ -554,11 +555,13 @@ export function drawGamePictures(kind, names) {
                 if (place && names[i] === "ShinyBar")
                     SHINY_BAR.widths.forEach((width, row) => pen.clearRect(place.x, SHINY_BAR.from + row, width, 1));
             });
-        if (kind === "gaming")
-            pictures.forEach(
-                (place, i) =>
-                    place && Object.prototype.hasOwnProperty.call(GAMING_SQUARES, names[i]) && keepWhite(pen, place)
-            );
+        if (kind === "garden")
+            pictures.forEach((place, i) => {
+                if (!place) return;
+                clearGround(pen, place);
+                // The end of a word stands in the corner over the branch.
+                if (names[i] === "evolve") pen.clearRect(place.x, 0, 3, 11);
+            });
         if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
         return { strip, pictures };
     } catch {
