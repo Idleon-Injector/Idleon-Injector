@@ -1,6 +1,6 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { captureGesture, lastUndone } from "../../../../services/changeLog.js";
-import { SUCCESS_MS, saveFailureReason } from "../autoSave.js";
+import { SUCCESS_MS, isMaybeSaved, saveFailureReason } from "../autoSave.js";
 import { joinClasses, resolveValue } from "../accountShared.js";
 
 const { input, label, span } = van.tags;
@@ -129,7 +129,8 @@ export const StateSwitch = ({
             failure() ? failure() : typeof words === "function" ? words() : words[isOn() ? 0 : 1]
         ),
         span({ class: "account-write-feedback", role: "status" }, () => {
-            if (failure()) return `Not saved: ${failure()}`;
+            // "It may have saved." says on its own what isn't known.
+            if (failure()) return isMaybeSaved(failure()) ? failure() : `Not saved: ${failure()}`;
             const state = ownStatus ? own.val : resolveValue(status);
             return state === "loading" ? "Saving…" : state === "success" ? "Saved" : "";
         }),

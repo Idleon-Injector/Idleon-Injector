@@ -10,6 +10,7 @@ import { ItemPicture } from "../../../components/views/account/components/ItemSl
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import {
     failedFlip,
+    notSaved,
     PressAll,
     PressGrid,
     PressHead,
@@ -125,7 +126,7 @@ const BundlesTab = () => {
             },
             art: () => bundlePictureUrl(bundle.code),
             search: [bundle.code, ...bundle.items.map(({ name }) => name)].join(" "),
-            failed: () => (failedFlip(state.failed, owned()) ? (owned() ? "Not saved" : "Not bought") : ""),
+            failed: () => notSaved(failedFlip(state.failed, owned()), owned() ? "Not saved" : "Not bought"),
             bare: () => !owned(),
         });
         const [art] = node.childNodes;

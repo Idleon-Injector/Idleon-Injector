@@ -39,6 +39,7 @@ import { PersistentAccountListPage } from "../../../components/views/account/com
 import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PictureRow, ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
 import {
+    notSaved,
     paintAt,
     PressAll,
     PressChoices,
@@ -383,7 +384,7 @@ const CardsTab = () => {
             picture: card.picture,
             art: () => (card.picture ? cardAt(card, amountOf(card).val, press.sizes.val.tile) : NOTHING),
             search: card.bonus ? bonusText(card.bonus) : "",
-            failed: () => (failureOf(card).val ? "Not saved" : ""),
+            failed: () => notSaved(failureOf(card).val),
         });
 
     // A pressed card: what it gives and how far the next tier is, its tier as the card in the six frames, its amount.

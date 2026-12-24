@@ -19,6 +19,7 @@ import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
 import { ANSWER_AFTER, ignoreHeldKey } from "../tabShared.js";
+import { isMaybeSaved } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
 
@@ -232,7 +233,7 @@ export const usePress = ({ want = () => {} } = {}) => {
  * @param {*} [opts.note]
  * @param {string} [opts.picture] its picture's name, for `want`
  * @param {() => string} opts.art
- * @param {() => string} [opts.failed] what is wrong with it in two or three words ("Not saved"), "" for nothing: said in
+ * @param {() => string} [opts.failed] what is wrong with it in two or three words (notSaved), "" for nothing: said in
  *   the note's place, so a save that failed after another thing was pressed isn't lost. The page takes it back once the
  *   tools for everything saved it, or on the player's own Refresh (not on every read: an undo reads too)
  * @param {() => boolean} [opts.bare] whether there is nothing on it (no attire): its picture stands back
@@ -441,6 +442,9 @@ export const PressSwitch = ({
     if (action) row.append(action);
     return row;
 };
+/** What a picture says of a save that failed (its reason): "Not saved", unless nobody knows. "" for no reason. */
+export const notSaved = (reason, words = "Not saved") =>
+    !reason ? "" : isMaybeSaved(reason) ? "May have saved" : words;
 /** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */
 export const failedFlip = ({ val: record }, on) =>
     record && !record.gone && record.on === Boolean(on) ? record.reason : "";

@@ -81,7 +81,9 @@ export const place = (node, anchor) => {
             ? [middleOf(kept.getBoundingClientRect())]
             : [mid, ...said.map(middleOf), ...others.map(middleOf)];
         for (const lineMid of lines) {
-            const onLine = [...boxes, ...said].filter((box) => Math.abs(middleOf(box) - lineMid) < 8);
+            // Beside a kept line the words may run to a second one, with their middle under it.
+            const near = (box) => (kept ? box.top < lineMid + 14 && box.bottom > lineMid - 14 : false);
+            const onLine = [...boxes, ...said].filter((box) => Math.abs(middleOf(box) - lineMid) < 8 || near(box));
             const used = Math.max(...onLine.map((box) => box.right));
             if (end - used < natural + GAP) continue;
             node.style.setProperty("--undo-all-bg", "transparent");
@@ -89,6 +91,19 @@ export const place = (node, anchor) => {
             node.style.left = `${anchor.offsetLeft + (end - at.left) - natural}px`;
             node.style.width = `${natural}px`;
             return false;
+        }
+        // A reason too long for what the words leave free of the kept line takes all of it while it stands there.
+        if (kept) {
+            const keptMid = lines[0];
+            const top = Math.min(keptMid - 14, ...said.map((box) => box.top));
+            const bottom = Math.max(keptMid + 14, ...said.map((box) => box.bottom));
+            const { left } = tools.getBoundingClientRect();
+            node.style.setProperty("--undo-all-bg", surfaceOf(tools));
+            node.style.top = `${middle(anchor) + (top + bottom) / 2 - mid}px`;
+            node.style.height = `${bottom - top}px`;
+            node.style.left = `${anchor.offsetLeft + left - at.left}px`;
+            node.style.width = `${end - left}px`;
+            return true;
         }
     }
     const right = anchor.offsetLeft - GAP;

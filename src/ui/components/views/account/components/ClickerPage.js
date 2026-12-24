@@ -27,6 +27,7 @@ import { PersistentAccountListPage } from "./PersistentAccountListPage.js";
 import {
     bigBox,
     pictureIn,
+    notSaved,
     PressAll,
     PressChoices,
     PressGrid,
@@ -152,7 +153,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             name: field.label,
             note: () => amountText(stateOf(field).val ?? 0),
             search: field.search,
-            failed: () => (failureOf(field).val ? "Not saved" : ""),
+            failed: () => notSaved(failureOf(field).val),
             ...opts,
         });
     const valueLine = (tab) =>
