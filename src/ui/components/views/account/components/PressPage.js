@@ -729,8 +729,13 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     grew.observe(stage);
 
     // ---- Tab reaches one tile: the open one, or the one the keys were on last. ----
+    // The tiles as they stand on the page: one part's, made again, are the last in press.tiles.
+    const inOrder = () => {
+        const own = new Set([...press.tiles.values()].map(({ node }) => node));
+        return [...list.querySelectorAll(PRESSED)].filter((node) => own.has(node));
+    };
     const settle = () => {
-        const nodes = [...press.tiles.values()].map(({ node }) => node);
+        const nodes = inOrder();
         const now = nodes.find((node) => node.tabIndex === 0 && visible(node));
         if (!now) nodes.find(visible)?.setAttribute("tabindex", "0");
     };
@@ -743,11 +748,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         if (tile) reach(tile);
     });
     list.addEventListener("keydown", (e) => {
-        if (!e.target.closest?.(PRESSED)) return;
-        moveByKeys(
-            e,
-            [...press.tiles.values()].map(({ node }) => node)
-        );
+        if (e.target.closest?.(PRESSED)) moveByKeys(e, inOrder());
     });
     van.derive(() => {
         void searchHits.val;
