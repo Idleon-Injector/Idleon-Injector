@@ -1,126 +1,63 @@
-import van from "../../../vendor/van-1.6.0.js";
+/**
+ * World 7 - Spelunking: Shop
+ *
+ * The shop's upgrades (SpelunkUpg[n]: [0] name, [3] max, [4] what a level gives, [12] the game's text), each with its
+ * level (Spelunk[5][n], -1 for one the shop doesn't show yet).
+ */
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import {
-    bonusText,
-    cleanName,
-    createStaticRowReconciler,
-    realMax,
-    toInt,
-} from "../../../components/views/account/accountShared.js";
+import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { bonusText, cleanName, linesOf, realMax, toInt } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+// The names too long for two lines under a picture; the right side and the search have them in full.
+const SHORT_NAMES = {
+    Unexplainable_daily_Amber_Gains_to_satiate_the_playerbase: "Daily Amber",
+    The_Unaffiliated_Warhammer: "The Warhammer",
+    Uncanny_Ability_to_Find_Narrow_Passages: "Narrow Passages",
+    Blue_Amber_Exclusivity_Agreement: "Blue Amber",
+    A_Truly_Exalted_Find: "Exalted Find",
+    A_Scintillatingly_Prismatic_Find: "Prismatic Find",
+    "A_Bunch-of-Random-Junk-ly_Find": "Random Junk Find",
+    Partaking_in_Skull_Fluid: "Skull Fluid",
+    Nova_X_Elixir_Crossover_Events: "Elixir Novas",
+    "Min-Maxed_Nova_Blasts": "Min-Maxed Novas",
+    The_Green_Amber_Clause_of_the_Contract: "Green Amber",
+    The_Red_Amber_Fine_Print_of_the_Contract: "Red Amber",
+    "The_Pink_Amber_Purposefully-Misleading-Part_of_the_Contract": "Pink Amber",
+};
+/** The game writes one name in signs its font has no letters for. */
+const nameOf = (raw, index) => (/[a-z]/i.test(raw ?? "") ? cleanName(raw) : `Upgrade ${index + 1}`);
 
-const SHOP_LEVELS_PATH = "Spelunk[5]";
-
-const shopPicture = (index) => `ShopUpg${index}`;
-
-const ShopUpgradeRow = ({ entry, pictures }) =>
-    ClampedLevelRow({
-        valueState: entry.levelState,
-        writePath: `${SHOP_LEVELS_PATH}[${entry.index}]`,
-        max: entry.maxLevel,
-        integerMode: "round",
-        renderInfo: () => [pictures.of(shopPicture(entry.index)), RowTitles({ bonus: entry.bonus, name: entry.name })],
-        rowClass: pictures.rowClass,
-        maxAction: entry.maxLevel === null ? null : true,
-    });
-
-const buildShopDefinitions = (rawDefinitions) =>
-    toIndexedArray(rawDefinitions ?? [])
-        .map((rawDefinition, index) => {
-            const definition = toIndexedArray(rawDefinition ?? []);
-            const rawName = String(definition[0] ?? "").trim();
-            if (!rawName || rawName === "_") return null;
-
+const read = async () => {
+    const [definitions, rawLevels] = await Promise.all([readCList("SpelunkUpg"), gga("Spelunk[5]")]);
+    const levels = toIndexedArray(rawLevels ?? []);
+    const things = toIndexedArray(definitions ?? [])
+        .map((upgrade, index) => ({ upgrade: toIndexedArray(upgrade ?? []), index }))
+        .filter(({ upgrade }) =>
+            String(upgrade[0] ?? "")
+                .replace(/_/g, "")
+                .trim()
+        )
+        .map(({ upgrade, index }) => {
+            const name = nameOf(upgrade[0], index);
             return {
-                index,
-                rawName,
-                name: cleanName(rawName, `Upgrade ${index + 1}`),
-                bonus: bonusText(definition[12]),
-                maxLevel: realMax(definition[3]),
+                id: String(index),
+                name: SHORT_NAMES[upgrade[0]] ?? name,
+                full: name,
+                picture: `cave:ShopUpg${index}`,
+                words: upgradeWords(upgrade[12], (level) => level * Number(upgrade[4])),
+                fields: [
+                    {
+                        path: `Spelunk[5][${index}]`,
+                        value: toInt(levels[index], { min: 0 }),
+                        max: realMax(upgrade[3]),
+                    },
+                ],
             };
-        })
-        .filter(Boolean);
-
-function SpelunkingShopTab() {
-    const { loading, error, run } = useAccountLoad({ label: "Spelunking Shop" });
-    const upgradeEntries = van.state([]);
-    const pictures = rowPictures({ kind: "cave", box: 48, size: 40 });
-    const shopListNode = div();
-    const reconcileShopRows = createStaticRowReconciler(shopListNode);
-    let definitionsCache = [];
-
-    const reconcileRows = () => {
-        reconcileShopRows(upgradeEntries.val.map((entry) => entry.rawName).join("|"), () =>
-            upgradeEntries.val.map((entry) => ShopUpgradeRow({ entry, pictures }))
-        );
-    };
-
-    const load = async () =>
-        run(async () => {
-            definitionsCache = buildShopDefinitions(await readCList("SpelunkUpg"));
-
-            const [levels] = await Promise.all([
-                gga(SHOP_LEVELS_PATH),
-                pictures.load(definitionsCache.map((definition) => shopPicture(definition.index))),
-            ]);
-            const rawLevels = toIndexedArray(levels ?? []);
-            const existing = upgradeEntries.val;
-            const sameShape =
-                existing.length === definitionsCache.length &&
-                existing.every(
-                    (entry, i) =>
-                        entry.index === definitionsCache[i].index && entry.rawName === definitionsCache[i].rawName
-                );
-
-            if (!sameShape) {
-                upgradeEntries.val = definitionsCache.map((definition) => ({
-                    ...definition,
-                    levelState: van.state(toInt(rawLevels[definition.index], { min: 0 })),
-                }));
-                reconcileRows();
-                return;
-            }
-
-            for (const entry of existing) {
-                entry.levelState.val = toInt(rawLevels[entry.index], { min: 0 });
-            }
         });
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Shop",
-        description: "Spelunking shop upgrade levels.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the spelunking shop",
-        errorTitle: "Couldn't read the spelunking shop",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                className: "field-columns",
-                setAll: { word: (n) => (n === 1 ? "upgrade" : "upgrades") },
-                body: shopListNode,
-                empty: () => (upgradeEntries.val.length ? null : "No upgrades found"),
-            })
-        ),
-    });
-}
-
-// Its lines, for the menu's search.
-const lines = async () => buildShopDefinitions(await readCList("SpelunkUpg")).map(({ name, bonus }) => [name, bonus]);
+    return [{ id: "upgrades", things }];
+};
 
 export default definePage({
     id: "w7.spelunking.shop",
@@ -129,6 +66,19 @@ export default definePage({
     tab: "Shop",
     description: "Spelunking shop upgrade levels.",
     keywords: ["Spelunk", "Spelunking Upgrades"],
-    lines,
-    component: SpelunkingShopTab,
+    // Its lines, for the menu's search.
+    lines: async () =>
+        linesOf(
+            await readCList("SpelunkUpg"),
+            (upgrade, i) =>
+                String(upgrade[0] ?? "").replace(/_/g, "") && [nameOf(upgrade[0], i), bonusText(upgrade[12])]
+        ),
+    component: () =>
+        UpgradesPage({
+            title: "Shop",
+            description: "Spelunking shop upgrade levels.",
+            word: (n) => (n === 1 ? "upgrade" : "upgrades"),
+            read,
+            empty: "No upgrades found",
+        }),
 });

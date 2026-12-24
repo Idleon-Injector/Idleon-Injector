@@ -1,121 +1,62 @@
-import van from "../../../vendor/van-1.6.0.js";
+/**
+ * World 7 - Advice Fish
+ *
+ * The Big Fish and what each one's advice gives (Spelunky[18][n]: "Advice_on_Sleeping,Don't_do_it_while_awake._@_+{%_...,
+ * 20,31"), with its level (Spelunk[11][n]).
+ */
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import {
-    bonusText,
-    cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
-    toInt,
-} from "../../../components/views/account/accountShared.js";
+import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { bonusText, cleanName, toInt } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+// The fish all look the same, so each shows the thing its advice is about; one a game update brings shows the fish.
+const PICTURES = [
+    "skull:0", // mobs come back faster
+    "cave:ShopUpg4", // Stamina in Spelunking
+    "cave:ShopUpg12", // Spelunking by itself
+    "skull:4", // kills per kill
+    "page:ClassSwap", // Class EXP
+    "item:PeanutG", // golden food
+    "royal:0", // Royal Guardian
+];
+const FISH = "page:W7_fish";
 
-const BIG_FISH_LEVELS_PATH = "Spelunk[11]";
+const fishOf = (raw) => (Array.isArray(raw) ? raw : String(raw ?? "").split(","));
+/** "Advice on Sleeping": what it is about is enough under a picture. */
+const shortName = (name) => cleanName(name).replace(/^Advice on /, "");
+/** What a level gives, as the game works it out: it nears the fish's own most as the level goes up. */
+const given = (most) => (level) => Math.round((100 * Number(most) * level) / (100 + level)) / 100;
 
-const splitDefinition = (rawDefinition) =>
-    Array.isArray(rawDefinition) ? toIndexedArray(rawDefinition ?? []) : String(rawDefinition ?? "").split(",");
-
-const BigFishRow = ({ entry, levelState }) =>
-    SimpleNumberRow({
-        entry,
-        valueState: levelState,
-    });
-
-// "Advice_on_Sleeping,Don't_do_it_while_awake._@_+{%_Spelunking_AFK_Gains": the bonus after the joke.
-const bigFishBonus = (line) =>
-    bonusText(
-        String(line ?? "")
-            .split("_@_")
-            .pop()
-    );
-
-const BigFishTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Big Fish" });
-    const entriesState = van.state([]);
-    const levelStates = new Map();
-    const listNode = div();
-    const reconcileRows = createStaticRowReconciler(listNode);
-
-    const buildEntries = (rawDefinitions) =>
-        toIndexedArray(rawDefinitions ?? [])
-            .map((rawDefinition, index) => {
-                const definition = splitDefinition(rawDefinition);
-                const rawName = String(definition[0] ?? "").trim();
-                if (!rawName) return null;
-
-                return {
-                    index,
-                    path: `${BIG_FISH_LEVELS_PATH}[${index}]`,
-                    rawName,
-                    info: RowTitles({
-                        bonus: bigFishBonus(definition[1]),
-                        name: cleanName(rawName, `Big Fish ${index}`),
-                    }),
-                    name: cleanName(rawName, `Big Fish ${index}`),
-                    formatted: false,
-                    showIndex: false,
-                };
-            })
-            .filter(Boolean);
-
-    const reconcileBigFishRows = () => {
-        reconcileRows(entriesState.val.map((entry) => entry.rawName).join("|"), () =>
-            entriesState.val.map((entry) =>
-                BigFishRow({
-                    entry,
-                    levelState: getOrCreateState(levelStates, entry.index),
-                })
-            )
-        );
-    };
-
-    const load = async () =>
-        run(async () => {
-            entriesState.val = buildEntries(await readCList("Spelunky[18]"));
-            reconcileBigFishRows();
-
-            const levels = toIndexedArray((await gga(BIG_FISH_LEVELS_PATH)) ?? []);
-            for (const entry of entriesState.val) {
-                getOrCreateState(levelStates, entry.index).val = toInt(levels[entry.index], { min: 0 });
-            }
-        });
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Advice Fish",
-        description: "Big Fish bonus levels.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the Big Fish",
-        errorTitle: "Couldn't read the Big Fish",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                body: listNode,
-                empty: () => (entriesState.val.length ? null : "No Big Fish found"),
-                setAll: { word: (n) => (n === 1 ? "Big Fish bonus" : "Big Fish bonuses") },
-            })
-        ),
-    });
+const read = async () => {
+    const [fish, rawLevels] = await Promise.all([readCList("Spelunky[18]"), gga("Spelunk[11]")]);
+    const levels = toIndexedArray(rawLevels ?? []);
+    const things = toIndexedArray(fish ?? [])
+        .map(fishOf)
+        .map(([name, text, most], index) => ({
+            id: String(index),
+            name: shortName(name),
+            full: cleanName(name),
+            picture: PICTURES[index] ?? FISH,
+            words: upgradeWords(text, given(most)),
+            fields: [{ path: `Spelunk[11][${index}]`, value: toInt(levels[index], { min: 0 }) }],
+        }))
+        .filter(({ name }) => name);
+    return [{ id: "fish", things }];
 };
 
 // Its lines, for the menu's search.
 const lines = async () =>
-    toIndexedArray((await readCList("Spelunky[18]")) ?? []).map((fish) => {
-        const [name, joke] = splitDefinition(fish);
-        return [cleanName(name), bigFishBonus(joke)];
-    });
+    toIndexedArray((await readCList("Spelunky[18]")) ?? [])
+        .map(fishOf)
+        .map(([name, text]) => [
+            cleanName(name),
+            bonusText(
+                String(text ?? "")
+                    .split("_@_")
+                    .pop()
+            ),
+        ]);
 
 export default definePage({
     id: "w7.advicefish",
@@ -124,5 +65,13 @@ export default definePage({
     description: "Big Fish bonus levels.",
     keywords: ["Big Fish"],
     lines,
-    component: BigFishTab,
+    component: () =>
+        UpgradesPage({
+            title: "Advice Fish",
+            description: "The Big Fish and the level of what each one's advice gives.",
+            what: "Big Fish",
+            word: () => "Big Fish",
+            read,
+            empty: "No Big Fish found",
+        }),
 });
