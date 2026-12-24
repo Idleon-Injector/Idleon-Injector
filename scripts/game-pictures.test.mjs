@@ -637,6 +637,56 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
     }
 });
 
+test("Gaming's signs are letters or white drawings without their screen's ground, and the Hole's letters too", () => {
+    for (const [id, letters] of [
+        [585, [0x3a, 0xa5]],
+        [675, [0x6d, 0x72]],
+        [324, [0x8a87]],
+    ])
+        fonts[id] = {
+            font: {
+                _glyphs: { h: Object.fromEntries(letters.map((letter, i) => [letter, { tileID: i }])) },
+                _tileset: {
+                    __bitmapData: { image: { buffer: { __srcImage: { label: `font${id}` } } } },
+                    __data: letters.map((_, i) => ({ x: 10 * i, y: 0, width: 24, height: 2 })),
+                },
+            },
+        };
+    files["assets/data/GamingFert.png"] = picture("Fertilizer", 597, 235);
+    files["assets/data/GamingRatCrown.png"] = picture("Crown", 26, 22);
+    globals.cList.HolesInfo = { 51: ["\u8a87"] };
+    // White, the screen's grey, its shadow.
+    tiled = { data: Uint8ClampedArray.from([255, 255, 255, 255, 80, 80, 80, 255, 36, 36, 36, 255]) };
+    try {
+        assert.deepEqual(getGamePictures("gaming", ["DNA", "RatKing", "Crown", "Bits", "GamingFert", "toString"]), {
+            png: "data:image/png;74x22;font585@0,0 font585[10,0]@24,0 Crown@48,0",
+            pictures: [
+                { x: 0, width: 24, height: 2 },
+                { x: 24, width: 24, height: 2 },
+                { x: 48, width: 26, height: 22 },
+                null, // a font the game doesn't have
+                null,
+                null,
+            ],
+        });
+        assert.equal(
+            getGamePictures("gaming", ["SproutValue", "Evolve"]).png,
+            "data:image/png;105x66;Fertilizer[48,43]@0,0 255,0,0@0,0"
+        );
+        // Six harp strings, C to A; the measurements by the game's own row of signs. A file of the Hole stays itself.
+        assert.deepEqual(
+            getGamePictures("hole", ["String0", "String5", "String6", "Measure0", "Measure1", "UIbuildUpg3"]).png,
+            "data:image/png;132x60;font675@0,0 font675[10,0]@24,0 font324@48,0 Schematic3@72,0"
+        );
+    } finally {
+        tiled = null;
+        delete files["assets/data/GamingFert.png"];
+        delete files["assets/data/GamingRatCrown.png"];
+        delete globals.cList.HolesInfo;
+        for (const id of [585, 675, 324]) delete fonts[id];
+    }
+});
+
 test("a captain by rarity and a boat by the frame its levels give it; no frame past the sheet", () => {
     assert.deepEqual(getGamePictures("captain", ["0", "2", "8", "-1", "x"]), {
         png: "data:image/png;54x35;Captains@0,0 Captains[0,105]@27,0",

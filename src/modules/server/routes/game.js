@@ -211,6 +211,7 @@ const PICTURE_KINDS = [
     "import",
     "plant",
     "hole",
+    "gaming",
     "captain",
     "boat",
     "cave",
