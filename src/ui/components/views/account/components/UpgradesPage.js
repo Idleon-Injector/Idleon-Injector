@@ -904,9 +904,9 @@ export const UpgradesPage = ({
                 groups.val = found;
                 for (const [tab, body] of bodies)
                     body.replaceChildren(
-                        ...found
-                            .filter((group) => !tabs || (group.tab ?? tabs[0].id) === tab)
-                            .flatMap((group) => toNodes(partOf(group)))
+                        ...buildNodes(() =>
+                            found.filter((group) => !tabs || (group.tab ?? tabs[0].id) === tab).map(partOf)
+                        )
                     );
                 stepsHost.replaceChildren(
                     ...buildNodes(() =>

@@ -327,7 +327,8 @@ export const AllToTool = ({
                 question: `Lower ${n} ${word(n)} to ${stepName(step)}?`,
                 confirmLabel: n === 1 ? "Lower it" : "Lower them",
                 from: stepButton,
-                lowers: lowered,
+                // The same lines by their rows: a page may make its lines anew each time.
+                lowers: () => lowered().map((line) => line.row ?? line),
                 again: askOrRun,
                 onConfirm: press,
             });

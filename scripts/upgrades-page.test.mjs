@@ -401,3 +401,151 @@ test("a read with another bonus or another place for a switch makes the page's t
     await until(() => held[OWNED][2] === 1, "the switch to save at its new place");
     assert.equal(held[OWNED][1], 0);
 });
+
+const yesOf = (rest) => byClass(rest, "tabbed-list__yes")[0];
+
+test("Reset all takes the numbers to 0 once answered, and not one that rose after it asked", async () => {
+    held[LEVELS] = [3, 0, 7];
+    const { rest } = await open(() => [
+        {
+            id: "all",
+            reset: { label: "Reset all", verb: "Reset", to: "to 0" },
+            things: [upgrade(0, 50), upgrade(1, 20), upgrade(2, 9)],
+        },
+    ]);
+    click(button(rest, "Reset all"));
+    await until(() => /Reset 2 upgrades to 0\?/.test(text(rest)), "the question");
+    assert.deepEqual(held[LEVELS], [3, 0, 7], "nothing is saved yet");
+    held[LEVELS][1] = 5;
+    click(yesOf(rest));
+    await until(() => held[LEVELS][0] === 0, "the reset");
+    await settle();
+    assert.deepEqual(held[LEVELS], [0, 5, 0]);
+});
+
+test("Lock all turns off what is on, asking first, through the page's own write", async () => {
+    held[LEVELS] = [1, 0, 1];
+    const wrote = [];
+    const lock = (i) => ({
+        id: `u${i}`,
+        name: `Upgrade ${i}`,
+        picture: "",
+        on: { label: "Unlocked", off: "Locked", path: `Spelunk[${LEVELS}][${i}]`, value: held[LEVELS][i] === 1 },
+    });
+    const { rest, root } = await open(() => [
+        {
+            id: "all",
+            things: [lock(0), lock(1), lock(2)],
+            flip: {
+                on: "Unlock all",
+                did: "unlocked",
+                off: { label: "Lock all", verb: "Lock" },
+                write: async (things, on) => {
+                    wrote.push([things.map(({ id }) => id), on]);
+                    return things.slice(0, 1);
+                },
+            },
+        },
+    ]);
+    assert.match(text(rest), /2 unlocked/);
+    click(button(rest, "Lock all"));
+    await until(() => /Lock 2 upgrades\?/.test(text(rest)), "the question");
+    assert.equal(wrote.length, 0);
+    click(yesOf(rest));
+    await until(() => wrote.length === 1 && /1 unlocked/.test(text(rest)), "the locks");
+    assert.deepEqual(wrote, [[["u0", "u2"], false]]);
+    assert.match(text(byClass(root, "press-tile")[0]), /Locked/, "only what the write took shows it");
+});
+
+test("a pick in a number's place saves its step, the same for all asks where it lowers, and its clean-up runs", async () => {
+    held[LEVELS] = [2, 0];
+    const steps = [
+        { value: 0, label: "None" },
+        { value: 1, label: "One" },
+        { value: 2, label: "Two" },
+    ];
+    let cleaned = 0;
+    const star = (i) => ({
+        id: `u${i}`,
+        name: `Upgrade ${i}`,
+        picture: "",
+        fields: [{ key: "stars", label: "Stars", path: `Spelunk[${LEVELS}][${i}]`, value: held[LEVELS][i], steps }],
+    });
+    const { rest, root } = await open(() => [
+        {
+            id: "all",
+            sets: [{ field: "stars", label: "Stars", after: async () => cleaned++, behind: () => false }],
+            things: [star(0), star(1)],
+        },
+    ]);
+    const radio = (node, label) =>
+        elements(node).find(
+            (each) => /radio|button/.test(each.attributes.role ?? each.nodeName) && text(each).trim() === label
+        );
+    click(radio(rest, "One"));
+    await until(() => /Lower 1 upgrade/.test(text(rest)), "the question about the one that goes down");
+    assert.deepEqual(held[LEVELS], [2, 0]);
+    click(yesOf(rest));
+    await until(() => held[LEVELS].every((n) => n === 1) && cleaned === 1, "both at the step, cleaned up once");
+
+    const { one } = await pressOne(root, "Upgrade 1");
+    click(radio(one, "Two"));
+    await until(() => held[LEVELS][1] === 2, "its own pick");
+    assert.equal(held[LEVELS][0], 1);
+});
+
+test("a field keeps to its own lowest number and to a max that follows another field", async () => {
+    [held[LEVELS], held[OWNED]] = [[-1], [1]];
+    const { root, rest } = await open(() => [
+        {
+            id: "all",
+            sets: [{ field: "amount", label: "Amount" }],
+            things: [
+                {
+                    id: "one",
+                    name: "Coin",
+                    picture: "",
+                    fields: [
+                        {
+                            key: "amount",
+                            label: "Amount",
+                            path: `Spelunk[${LEVELS}][0]`,
+                            value: held[LEVELS][0],
+                            min: -1,
+                            max: () => 10 * Number(held[OWNED][0]),
+                        },
+                        { key: "rarity", label: "Rarity", path: `Spelunk[${OWNED}][0]`, value: 1, max: 6 },
+                    ],
+                },
+            ],
+        },
+    ]);
+    held[OWNED][0] = 3;
+    click(button(rest, "Max all"));
+    await until(() => held[LEVELS][0] === 30, "the max of now, not of the read");
+    const { one } = await pressOne(root, "Coin");
+    const row = elements(one).find((node) => node.attributes["data-change-label"] === "Coin · Amount");
+    const field = input(row);
+    field.value = "-1";
+    field.listeners.input({ target: field });
+    row.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
+    await until(() => held[LEVELS][0] === -1, "its lowest number");
+});
+
+test("a page's own nodes stand under a thing's fields, and a picture may follow what the page holds", async () => {
+    held[LEVELS] = [1];
+    const { root } = await open(() => [
+        {
+            id: "all",
+            picture: "",
+            words: true,
+            things: [
+                upgrade(0, 5, { picture: () => "", looks: [], more: () => globalThis.document.createElement("hr") }),
+            ],
+        },
+    ]);
+    assert.equal(byClass(root, "press-grid--words").length, 1);
+    const { one } = await pressOne(root, "Upgrade 0");
+    assert.ok(elements(one).some((node) => node.nodeName.toLowerCase() === "hr"));
+    assert.ok(input(one), "with its level");
+});
