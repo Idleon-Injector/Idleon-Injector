@@ -140,7 +140,8 @@ Which kind a button is:
 - **Labels are in normal case,** like "Max all omega". Proper names keep theirs (Auto Play, Pets+).
 - **A quiet toggle that is on** (Watching, Saved) keeps its hover fill.
 - **"Click again"** (a risky press asking to be sure) lies over the button in the same shape, in the colours its kind has
-  on hover, and its wash drains away. A list with tabs asks over the list instead (Lists with tabs, below).
+  on hover, and its wash drains away. The second press of a double one is no answer. A list with tabs asks over the
+  list instead (Lists with tabs, below).
 - Tabs, navigation, on/off switches and tiles aren't action buttons. An on/off state is a switch (see Page layout).
 - **Icon-only buttons** stay bare until pointed at. **Disabled** ones fade, `cursor: not-allowed`.
 - **Focus:** a 2 px accent outline, 2 px out, on keyboard focus only (`:focus-visible`). **Press:** `scale(0.95)`.

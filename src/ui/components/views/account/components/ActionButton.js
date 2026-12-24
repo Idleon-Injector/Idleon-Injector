@@ -116,7 +116,9 @@ export const ActionButton = ({
                           const question = typeof confirm === "function" ? confirm() : confirm;
                           // A question that went away (Set count raised after it asked) takes "Click again" with it.
                           if (!question) disarm(buttonNode);
-                          else if (!clickAgain(buttonNode, question, { targets: resolveValue(confirmTargets) }))
+                          else if (
+                              !clickAgain(buttonNode, question, { targets: resolveValue(confirmTargets), event: e })
+                          )
                               return undefined;
                       }
                       if (shared) status.pressedBy = buttonNode;
