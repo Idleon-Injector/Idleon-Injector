@@ -42,7 +42,9 @@ const open = async () => {
         if (!Object.hasOwn(input, "value"))
             Object.defineProperty(input, "value", {
                 get: () => input.attributes.value,
-                set: (next) => (input.attributes.value = next),
+                set(next) {
+                    input.attributes.value = next;
+                },
             });
         input.tagName = "INPUT";
         input.focus();
