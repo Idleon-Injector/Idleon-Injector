@@ -48,7 +48,7 @@ export const saveWarning = (message = "") => {
 const countFrom = (raw) => {
     const text = String(raw).trim();
     if (text && !/^\d{1,3}$/.test(text)) throw new Error("Needs a number up to 999");
-    return text && Number(text);
+    return text ? Number(text) : null;
 };
 const numberFrom = (raw) => {
     const text = String(raw).trim();

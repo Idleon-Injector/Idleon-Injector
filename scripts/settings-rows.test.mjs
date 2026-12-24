@@ -95,7 +95,7 @@ test("Pins in the bar: any number, nothing for automatic, and words are refused"
     type("0");
     await until(async () => (await stored()) === 0, "0 to save");
     type("");
-    await until(async () => (await stored()) === "", "automatic to save");
+    await until(async () => (await stored()) === null, "automatic to save");
 });
 
 test("Reset names its setting", () => {
