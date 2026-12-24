@@ -234,6 +234,7 @@ const FarmingPage = () => {
         return {
             id: "exotic",
             tab: "exotic",
+            wraps: true,
             things: info
                 .map((raw, n) => ({ n, def: toIndexedArray(raw ?? []) }))
                 // The game's placeholders for upgrades still to come.
@@ -243,7 +244,7 @@ const FarmingPage = () => {
                     name: farmName(def[0]),
                     picture: `crop:${def[2]}`,
                     words: upgradeWords(def[1]),
-                    mark: () => (labelled.val.includes(n) ? "· Organic" : ""),
+                    mark: () => (labelled.val.includes(n) ? "·\u00a0Organic" : ""),
                     fields: [
                         { path: `FarmUpg[${EXOTIC_FIRST + n}]`, value: toInt(levels[EXOTIC_FIRST + n], { min: 0 }) },
                     ],

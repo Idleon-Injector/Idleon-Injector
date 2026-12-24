@@ -1016,7 +1016,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
                 }),
                 ActionButton({
                     label: "Grow all",
-                    className: "is-beside",
+                    className: "is-under",
                     buttonProps: { hidden: () => allNow().id !== "rank" },
                     status: ripening.status,
                     disabled: () => !beds.some((_, p) => growing(p)),
