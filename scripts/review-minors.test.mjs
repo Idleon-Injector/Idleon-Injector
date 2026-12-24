@@ -193,7 +193,7 @@ test("trophies: a trophy added shows in the gallery when the read after its save
     });
     const root = await openPage("src/ui/pages/world-7/gallery/1-trophy.js", tilesShow);
     const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
-    const off = byClass(root, "press-tile").find((tile) => /Not In gallery$/.test(text(tile)));
+    const off = byClass(root, "press-tile").find((tile) => /Not in$/.test(text(tile)));
     const { box } = (await pressOne(root, text(byClass(off, "press-tile__name")[0]))).switches["In gallery"];
     let wrote = false;
     globalThis.fetch = async (url, options) => {

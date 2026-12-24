@@ -145,7 +145,7 @@ test("caves: an object switched on shows discovered when the read after its save
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
     const root = await openPage(CAVES, (r) => byClass(r, "press-tile").length > 20);
-    const off = byClass(root, "press-tile").find((tile) => /Not Discovered$/.test(text(tile)));
+    const off = byClass(root, "press-tile").find((tile) => /Not found$/.test(text(tile)));
     const box = await objectSwitch(root, text(byClass(off, "press-tile__name")[0]));
     let wrote = false;
     globalThis.fetch = async (url, options) => {

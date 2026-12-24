@@ -255,7 +255,7 @@ test("menagerie: a switch flipped while another saves still saves", async () => 
     try {
         menagerie[2].fill(0);
         const root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", pageRead);
-        const tiles = byClass(root, "press-tile").filter((tile) => /Not Unlocked$/.test(text(tile)));
+        const tiles = byClass(root, "press-tile").filter((tile) => /Locked$/.test(text(tile)));
         const boxes = [];
         for (const tile of tiles.slice(0, 2))
             boxes.push((await pressOne(root, text(byClass(tile, "press-tile__name")[0]))).switches.Unlocked.box);

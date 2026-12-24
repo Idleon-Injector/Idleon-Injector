@@ -645,14 +645,13 @@ test("Summoning: a reload asked for while two win switches save waits for both",
 // World 7's pages of pictures: two of them that are off, each with its switch on the right.
 const tileName = (tile) => text(byClass(tile, "press-tile__name")[0]);
 const isBare = (tile) => classes(tile).includes("is-bare");
-const offOnes = async (file, label, tab = null) => {
+const offOnes = async (file, label, offWord, tab = null) => {
     const root = await openPage(`src/ui/pages/world-7/${file}`, (r) => byClass(r, "press-tile").length > 1);
     if (tab)
         elements(root)
             .find((node) => node.attributes.role === "tab" && text(node) === tab)
             .listeners.click();
-    const words = `Not ${label}`;
-    const off = byClass(root, "press-tile").filter((tile) => isBare(tile) && text(tile).includes(words));
+    const off = byClass(root, "press-tile").filter((tile) => isBare(tile) && text(tile).endsWith(offWord));
     const boxes = [];
     for (const tile of off.slice(0, 2)) boxes.push((await pressOne(root, tileName(tile))).switches[label].box);
     return {
@@ -666,7 +665,7 @@ test("Trophies: a reload asked for while two trophy switches save waits for both
     const before = gga.Spelunk[16].slice();
     t.after(() => (gga.Spelunk[16] = before));
     gga.Spelunk[16] = before.map(() => -1);
-    const { first, second, show } = await offOnes("gallery/1-trophy.js", "In gallery");
+    const { first, second, show } = await offOnes("gallery/1-trophy.js", "In gallery", "Not in");
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first,
         second,
@@ -680,7 +679,7 @@ test("Trophies: a reload asked for while two trophy switches save waits for both
 test("Menagerie: a reload asked for while two unlock switches save waits for both", async (t) => {
     const before = structuredClone(gga.Menagerie);
     t.after(() => gga.Menagerie.splice(0, gga.Menagerie.length, ...before));
-    const { first, second, show } = await offOnes("menagerie/menagerie.js", "Unlocked", "Unlocks");
+    const { first, second, show } = await offOnes("menagerie/menagerie.js", "Unlocked", "Locked", "Unlocks");
     const readsWhileWriting = await reloadDuringTwoEdits(t, { first, second, pageReads: ["gga.Menagerie"] });
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     await show();
@@ -691,7 +690,7 @@ test("Spelunking Caves: a reload asked for while two object switches save waits 
     const before = gga.Spelunk[6];
     t.after(() => (gga.Spelunk[6] = before));
     gga.Spelunk[6] = [...before];
-    const { first, second, show } = await offOnes("spelunking/1-caves.js", "Discovered");
+    const { first, second, show } = await offOnes("spelunking/1-caves.js", "Discovered", "Not found");
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first,
         second,
