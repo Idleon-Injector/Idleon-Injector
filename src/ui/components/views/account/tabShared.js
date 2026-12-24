@@ -2,7 +2,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { joinClasses, lastRun, toNodes } from "./accountShared.js";
 import { announce, replay } from "../../inPlace.js";
 import { restHeads, standHeads } from "../../standingHeads.js";
-import { labelOf, withAction } from "../../../services/changeLog.js";
+import { labelOf, lastUndone, withAction } from "../../../services/changeLog.js";
 import { searchHits } from "../../../menu/pageSearch.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
 import { SetAllTool, setAllLines, trayLabel } from "./BulkActionBar.js";
@@ -482,6 +482,11 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         // A run refused at once fails before its start is seen here: it was pressed on the tab still open.
         failed.val = { ...run, tab: pressedOn.get(run.run) ?? activeId.rawVal };
         announce(`${labelOf(run.anchor)}: ${trayReason(run)}`);
+    });
+    // Once what it did is undone, why it stopped is over too ("It may have saved.").
+    van.derive(() => {
+        const undone = lastUndone.val;
+        if (undone && failed.rawVal?.action === undone.id) failed.val = null;
     });
     // Escape drops the question wherever focus is (a click on a tool left it outside the tray), but only on the page
     // showing: a page left open in the background keeps its question, and leaves Escape to the one on screen.

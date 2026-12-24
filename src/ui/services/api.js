@@ -4,6 +4,8 @@
  * purely handles data: Returns Promises that resolve with data or reject with Error.
  */
 
+import { cachesOf } from "./cachedTotals.js";
+
 const API_BASE = "/api";
 
 /** How long a request waits for the server's answer before it fails like any other failed request. Tests lower it. */
@@ -22,6 +24,14 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
     const url = `${API_BASE}/${cleanEndpoint}`;
     const controller = new AbortController();
     let timer = null;
+    // Reads are the GETs and the POSTs that only read (gga/read-many, computed/read, ...).
+    const isRead = !options.method || options.method === "GET" || /\/read(-\w+)?$/.test(cleanEndpoint);
+    /** What a request says that got no answer, in place of the browser's own words ("Failed to fetch"). */
+    const noAnswer = (props) =>
+        Object.assign(new Error(isRead ? "Couldn't load. Try again." : "Couldn't save. Try again."), {
+            noAnswer: true,
+            ...props,
+        });
 
     const answer = (async () => {
         const response = await fetch(url, { ...options, signal: controller.signal });
@@ -47,22 +57,19 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
     })();
     // A request with no answer after timeoutMs fails, and its answer is dropped if it comes after all: the page never
     // shows it, so it can't call a save done or put an older value over a newer one.
-    const noAnswer = new Promise((_resolve, reject) => {
+    const tooLate = new Promise((_resolve, reject) => {
         if (!(timeoutMs > 0)) return;
         timer = setTimeout(() => {
-            // Reads are the GETs and the POSTs that only read (gga/read-many, computed/read, ...).
-            const read = !options.method || options.method === "GET" || /\/read(-\w+)?$/.test(cleanEndpoint);
-            const reason = read ? "Couldn't load. Try again." : "Couldn't save. Try again.";
-            reject(Object.assign(new Error(reason), { timedOut: true }));
+            reject(noAnswer({ timedOut: true }));
             controller.abort();
         }, timeoutMs);
     });
 
     try {
-        return await Promise.race([answer, noAnswer]);
+        return await Promise.race([answer, tooLate]);
     } catch (error) {
         console.error(`API Error [${endpoint}]:`, error);
-        throw error;
+        throw error.status || error.noAnswer ? error : noAnswer({ cause: error });
     } finally {
         clearTimeout(timer);
         answer.catch(() => {}); // the aborted request's own rejection, once the race is over
@@ -360,18 +367,22 @@ export const matchesVerifiedValue = (expected, actual) => {
 };
 
 // What a save says when nobody knows if it landed (the server says the same when the game's answer gets lost).
-const NO_ANSWER = "No answer from the game. It may have saved.";
+export const NO_ANSWER = "No answer from the game. It may have saved.";
 
 /**
  * Send a game write. `change` (startChange's) goes along, so the server has it in the change log before the game writes.
  * An Undo's write brings `undo` in `body` instead: what it puts back, which the server marks once the game answered.
  * When the answer gets lost, the server is asked for it again: a write that landed is a success, and one that never
- * got there fails as it did, also with the injector closed since before the write (`change.unreachable`). The error is
- * marked `unsure` when nobody knows (then the change stays in the log), and `unreachable` when the server can't be
- * asked at all.
+ * got there fails as it did, also with the injector closed since before the write (`change.unreachable`).
+ * The game's cached totals built from the values go along too (`clear`), so they are cleared whether the page hears it.
+ * The error is marked `unsure` when nobody knows (then the change stays in the log, and `write` is what readAnswer asks
+ * later), and `unreachable` when the server can't be asked at all.
  */
 async function sendWrite(endpoint, body, writes, change) {
     const write = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    const clear = (body.clear ?? cachesOf(writes.map(({ path }) => path.replace(/^gga\./, "")))).map(
+        (path) => `gga.${path}`
+    );
     let logged;
     if (change) {
         const { id, page, label, place } = change.action;
@@ -385,21 +396,27 @@ async function sendWrite(endpoint, body, writes, change) {
             {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ ...body, write, change: logged }),
+                body: JSON.stringify({ ...body, clear: clear.length ? clear : undefined, write, change: logged }),
             },
             { whole: true }
         );
     } catch (error) {
-        if (error.status) throw error;
-        const timeoutMs = Math.min(3000, requestLimit.timeoutMs);
-        return _request(`/changes/answer?write=${write}`, {}, { timeoutMs, whole: true }).catch((again) => {
+        if (error.status) throw Object.assign(error, { write });
+        return readAnswer(write).catch((again) => {
             if (again.status === 404 || (change?.unreachable && !again.status && !again.timedOut)) throw error;
             throw again.status
-                ? again
-                : Object.assign(new Error(NO_ANSWER), { unsure: true, unreachable: !again.timedOut });
+                ? Object.assign(again, { write })
+                : Object.assign(new Error(NO_ANSWER), { unsure: true, unreachable: !again.timedOut, write });
         });
     }
 }
+
+/**
+ * What became of a write whose answer got lost (an error's `write`): its answer. Rejects with why it failed, with
+ * `status` 404 when it never arrived, and without a `status` when the injector can't be asked now.
+ */
+export const readAnswer = (write) =>
+    _request(`/changes/answer?write=${write}`, {}, { timeoutMs: Math.min(3000, requestLimit.timeoutMs), whole: true });
 
 /**
  * Unified read/write helper with built-in typed verification.
@@ -462,12 +479,14 @@ export async function deleteGga(path) {
  *
  * @param {Array<{ path: string, value: any, expect?: any, together?: boolean }>} writes
  * @param {{ character?: string, change?: object, undo?: { id: string, entries: Array<Array<number>|null>, back:
- *   number[], clear: string[] } }} [options] - `change`: startChange's, to log with the last writes; `undo`: the entries of an action
- *   each write puts back, those that are back already, and the cached totals to clear after (`cleared` says if that worked)
+ *   number[] }, clear?: string[], after?: { cheat: string, then?: { namespace: string, name: string, args?: Array } } }}
+ *   [options] - `change`: startChange's, to log with the last writes; `undo`: the entries of an action each write puts
+ *   back, and those that are back already; `clear`: the cached totals to clear after (by default the ones of these
+ *   paths; `cleared` says if that worked); `after`: the steps that belong to the change, see writeManyVerified
  * @returns {Promise<{ ok: boolean, results: Array<{ path: string, ok: boolean, actual?: any, error?: string }>,
- *   cleared?: boolean }>}
+ *   cleared?: boolean, after?: { ok: boolean, step?: "cheat"|"then", error?: string, value?: any, saved?: number } }>}
  */
-export async function ggaMany(writes, { character, change, undo } = {}) {
+export async function ggaMany(writes, { character, change, undo, clear, after } = {}) {
     const normalizedWrites = Array.isArray(writes)
         ? writes.map((entry) => {
               const rawPath = typeof entry?.path === "string" ? entry.path : "";
@@ -482,7 +501,7 @@ export async function ggaMany(writes, { character, change, undo } = {}) {
 
     const writeResult = await sendWrite(
         "/game/gga/write-many",
-        { writes: normalizedWrites, character, undo },
+        { writes: normalizedWrites, character, undo, clear, after },
         normalizedWrites,
         change
     );
@@ -519,6 +538,7 @@ export async function ggaMany(writes, { character, change, undo } = {}) {
         ok: results.every((result) => result.ok),
         results,
         cleared: writeResult?.cleared,
+        after: writeResult?.after,
     };
 }
 
@@ -674,7 +694,10 @@ export async function fetchChanges() {
     return _request("/changes");
 }
 
-/** Mark entries of an action (by their index) as undone: the game has their old values already. */
+/**
+ * Mark entries of an action (by their index) as undone: the game has their old values already. Its stat update runs
+ * again (`after`, as ggaMany's).
+ */
 export async function markChangesUndone(id, indexes) {
     return _request("/changes/undone", {
         method: "POST",

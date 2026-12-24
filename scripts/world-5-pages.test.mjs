@@ -678,7 +678,7 @@ test("Captains: a Remove that fails says why in its row, and the page reads the 
     } finally {
         restore();
     }
-    assert.match(refusalOf(removeRow), /Connection lost/);
+    assert.match(refusalOf(removeRow), /Couldn't save\. Try again\./);
     assert.equal(gga.Captains[7][0], before[7][0], "the captain stays");
     const [, level] = byTag(rowNamed(pane, "Captain 8"), "input");
     const shown = largeFormatter(Number(before[7][3]) + 5);

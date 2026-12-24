@@ -408,7 +408,13 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   at its right end.
 - **Undo all** comes up at the free right end of the tray's line, never over a control (`data-undo-at-end`). When the
   tools wrap (a phone) and that line is full, it goes to the end of the tray's first line, then of another line of
-  tools; only with no room anywhere does it take its old place.
+  tools; only with no room anywhere does it take its old place. After a save nobody could confirm it stays until it is
+  used, and after an Undo that may work on the next press the button stays beside the reason.
+- **What belongs to a change travels with it:** the steps after its values (the character's numbers, the food that goes
+  with the gear, a total the game keeps ready) go along with the write (`after` of `writeManyVerified`; the totals by
+  themselves), and the server runs them, after an Undo too. A page sends no request of its own for them, so a lost
+  connection never leaves a change half done.
+- **"It may have saved." is said once** and goes when that save is undone.
 - **Rows** have no ground of their own. The one under the pointer gets a faint fill and its buttons. No hover popup explains
   a button; one that lowers or removes turns red only under the pointer.
 - **A switch shows its word only when on** where the off word would repeat down the list: "Exalted", never "Not
@@ -663,8 +669,9 @@ World 6 uses the World 5 pieces and the Page standards; a few grew, and are now 
   Ninja Knowledge (Lumi: "it's the same as ninja knowledge and can just be implemented with a button to enable it").
   It is lavender while on. In a table it takes the last column (`ValueTableRow`'s `action`), and a line that can't have
   it keeps that column empty, as a line without a value keeps its own (`blank`).
-- **A save that the game caches** clears the cache after it (and Undo does too): Endless wins and the opponents won
-  clear `DNSM.h.SummWinBonus`, so the win bonuses follow at once.
+- **A save that the game caches** clears the cache after it (and Undo does too; the list is in
+  `src/ui/services/cachedTotals.js`): Endless wins and the opponents won clear `DNSM.h.SummWinBonus`, so the win bonuses
+  follow at once.
 - **The game's placeholders stay out** (NAME_MAGNI, UNDER_CONSTRUCTION, Nonexistent_Sticker, "something World 7ish").
 - **A row's own question** (Emperor's Reset) puts its answer beside the row's name and keeps the button's room, so
   nothing moves while it asks.
