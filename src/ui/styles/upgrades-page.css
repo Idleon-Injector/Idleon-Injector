@@ -10,7 +10,7 @@
 }
 /* What the page has besides: small tiles, each over one and a half of the grid's. */
 .upgrades-page .press-grid.press-stats {
-    grid-template-columns: repeat(auto-fill, minmax(min(188px, calc(50% - 1px)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(184px, calc(50% - 1px)), 1fr));
     gap: 2px;
 }
 .viewport .press-stats .press-tile {
@@ -218,6 +218,14 @@
     grid-column: 2 / -1;
     justify-self: start;
     margin-left: 8px;
+}
+/* Reset all, where a number for all stands: on Set all's line, under Max all. */
+.viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-under {
+    grid-row: 4;
+    grid-column: 3;
+    height: 32px;
+    margin: 6px 0 0 8px;
+    padding: 0 12px;
 }
 .upgrades-page .press-values--all .account-setall-row input::placeholder {
     font-size: 0.875rem;

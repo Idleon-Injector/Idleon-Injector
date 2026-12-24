@@ -734,7 +734,7 @@ export const UpgradesPage = ({
             label: () => lowerOf()?.label ?? "",
             status: bulk.status,
             variant: "danger",
-            className: () => (typed() ? "" : "is-off-all"),
+            className: () => (typed() ? "is-under" : "is-off-all"),
             disabled: () => unread() || !lowering().length,
             buttonProps: { hidden: () => !lowerOf() },
             onClick: (e) => {
@@ -905,11 +905,15 @@ export const UpgradesPage = ({
                 ...(group.picture ? [group.picture] : []),
                 ...group.things.map(pictureOf),
             ]);
-            // Each group's first ones stand on the right as well, however far down its tiles are.
-            const first = found.flatMap((group) => group.things.slice(0, 3).map(pictureOf));
-            const instead = found.flatMap((group) => group.things.map((thing) => thing.instead)).filter(Boolean);
-            await wantPictures([...new Set([...names.slice(0, 40), ...first, ...instead])]);
-            void wantPictures(looks);
+            // Each group's first ones stand on the right as well, however far down its tiles are. The page waits for the
+            // open tab's only.
+            const firstOf = (group) => [
+                ...group.things.slice(0, 3).map(pictureOf),
+                ...group.things.map((thing) => thing.instead).filter(Boolean),
+            ];
+            const here = found.filter((group) => !tabs || tabsOf(group).includes(activeTab.rawVal));
+            await wantPictures([...new Set([...names.slice(0, 40), ...here.flatMap(firstOf)])]);
+            void wantPictures([...new Set([...found.flatMap(firstOf), ...looks])]);
             pictures.val = names.some((name) => art.get(name));
             void press.again();
             for (const thing of found.flatMap((group) => group.things)) {
