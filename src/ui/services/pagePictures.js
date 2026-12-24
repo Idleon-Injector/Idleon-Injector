@@ -192,6 +192,14 @@ const partsOf = (name) => {
 const keyOf = (name) => partsOf(name).join(":");
 const artOf = (name) => art.get(keyOf(name));
 
+/** A place's picture for the strip in the game's bar (scripts/strip-pins.mjs): its "kind:name", and what of it to show. */
+export const gamePictureOf = (name) => {
+    const own = placeOf(name);
+    if (!own) return null;
+    const { box, whole, oval } = PICTURES[own] ?? {};
+    return { picture: keyOf(own), ...(box && { box }), ...((whole || oval) && { whole: true }) };
+};
+
 const makeCanvas = (width, height) => {
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(width));

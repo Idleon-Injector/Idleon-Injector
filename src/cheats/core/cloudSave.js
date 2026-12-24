@@ -19,6 +19,15 @@ let played = 0;
 let begun = 0;
 let saved = 0;
 
+// Who shows the trouble in the game itself (the strip in its bar), and the minutes it was last told; 0 for none.
+let listener = null;
+let told = 0;
+/** Runs `show` with the trouble each time its minutes change, and with null once a save got through. */
+export const onCloudSaveTrouble = (show) => {
+    listener = show;
+    told = 0;
+};
+
 const status = () => {
     const now = firebase.saveStatus?.();
     if (now === SAVED) saved = begun;
@@ -38,6 +47,11 @@ export function cloudSaveTimer(value, before) {
     if (value === 0) played = begun = saved = 0;
     status();
     if (value === before + 1 && !(gga.CloudSaveCD?.[0] > SAVE_EVERY_S)) played++;
+    const minutes = played - saved < TROUBLE_S ? 0 : Math.floor((played - saved) / 60);
+    if (listener && minutes !== told) {
+        told = minutes;
+        listener(cloudSaveTrouble());
+    }
     return value;
 }
 

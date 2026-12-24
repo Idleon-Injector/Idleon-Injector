@@ -21,7 +21,7 @@ gga.CloudsaveTimer = 5000;
 gga.CustomLists = { h: {} };
 gga.ItemDefinitionsGET = { h: {} };
 await setup();
-const { cloudSaveTrouble } = await importRepo("src/cheats/core/cloudSave.js");
+const { cloudSaveTrouble, onCloudSaveTrouble } = await importRepo("src/cheats/core/cloudSave.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 const { getHookFailures } = await importRepo("src/cheats/core/hooks.js");
 
@@ -147,4 +147,19 @@ test("a game update that takes the status away: nothing said, and the game's sec
     assert.equal(cloudSaveTrouble(), null);
     context.FirebaseStorage.saveStatus = saveStatus;
     assert.equal(state.cheatState.cloudz, false);
+});
+
+test("the strip in the game's bar is told once a minute while it lasts, and once when a save got through", () => {
+    const told = [];
+    onCloudSaveTrouble((trouble) => told.push(trouble?.minutes ?? null));
+    play(12);
+    assert.deepEqual(told, []);
+    answer = 0;
+    play(12.1);
+    assert.ok(told.length > 1 && told.every((minutes, i) => minutes === 10 + i), String(told)); // from the last good save
+    answer = 1;
+    play(4.1);
+    assert.equal(told.at(-1), null);
+    assert.equal(told.filter((minutes) => minutes === null).length, 1);
+    onCloudSaveTrouble(null);
 });

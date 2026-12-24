@@ -292,6 +292,33 @@ test("code that doesn't parse is refused with the reason, and nothing is written
     assert.match(file(), /fasteggs: \(t\) => t \* 2/);
 });
 
+test("pinned cheats go to the running game with the save, for the strip in its bar", async (t) => {
+    useInstall(t);
+    const { config } = start();
+    const router = new TinyRouter();
+    const sent = [];
+    const game = {
+        callHelper: async (name, args) => (sent.push([name, args]), { value: "{}" }),
+        isAttached: async () => true,
+        updateConfig: async () => ({}),
+    };
+    loadCommonJs("src/modules/server/routes/config.js", { "../../config/configManager": config }).setupConfigRoutes(
+        router,
+        game,
+        { cheatConfig: config.getCheatConfig(), startupCheats: config.getStartupCheats() }
+    );
+    const save = (injectorConfig) => request(router, "POST", "/api/config/save", { injectorConfig });
+    assert.equal((await save({ pinnedCheats: ["godlike hp", "drop"] })).statusCode, 200);
+    assert.deepEqual(sent, [["setPinnedCheats", [["godlike hp", "drop"]]]]);
+    // A save of something else sends no pins, and a game that is gone doesn't fail the save.
+    await save({ logLevel: "info" });
+    assert.equal(sent.length, 1);
+    game.callHelper = async () => {
+        throw new Error("WebSocket is not open: readyState 3 (CLOSED)");
+    };
+    assert.equal((await save({ pinnedCheats: [] })).statusCode, 200);
+});
+
 test("a save the running game refuses is still written, and says the game kept its old settings", async (t) => {
     const dir = useInstall(t);
     const { config } = start();

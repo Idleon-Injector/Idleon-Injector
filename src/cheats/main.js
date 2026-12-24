@@ -7,7 +7,7 @@
 
 // Runtime-injected globals (defined by cheatInjection.js before this runs)
 
-/* global startupCheats, cheatConfig, webPort, webKey */
+/* global startupCheats, cheatConfig, webPort, webKey, pinnedCheats */
 if (!startupCheats || !cheatConfig || !webPort || !window) {
     throw new Error("cheatConfig, startupCheats, webPort and window must be defined!");
 }
@@ -17,6 +17,7 @@ import {
     setCheatConfig,
     setStartupCheats,
     setWebPort,
+    setPinnedCheats,
     updateCheatConfig,
     readCheatConfig,
 } from "./core/state.js";
@@ -56,6 +57,7 @@ import "virtual:automations";
 setCheatConfig(cheatConfig);
 setStartupCheats(startupCheats);
 setWebPort(webPort, webKey);
+if (typeof pinnedCheats !== "undefined") setPinnedCheats(pinnedCheats);
 installEarlyHooks();
 
 // Wrapper functions for global context binding
@@ -86,6 +88,7 @@ window.cheat = cheat;
 window.setup = setup;
 window.updateCheatConfig = updateCheatConfig;
 window.readCheatConfig = readCheatConfig;
+window.setPinnedCheats = setPinnedCheats;
 
 // WebUI API
 window.getAutoCompleteSuggestions = getAutoCompleteSuggestions;

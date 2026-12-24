@@ -6,6 +6,10 @@ export const configDescriptions = {
     "cheatConfig.fastHpText": "Shows your HP and MP without working out the maximums twice a frame",
     "cheatConfig.fastQuestList": "Sorts the quest list without a freeze on map changes",
     "cheatConfig.ingameUI": "Enables the in-game UI overlay",
+    "cheatConfig.barPlace": "Where the Cheats button sits in the game's top bar: left, middle or right",
+    "cheatConfig.barPins":
+        "How many pinned cheats the top bar shows; the rest are behind +N. Empty: as many as look good",
+    "cheatConfig.barColor": "The top bar's color: black, game (the game's own), lavender, red, brown or blue",
     "cheatConfig.smallSave":
         "Leaves the game's fixed lists out of its save on this PC, so saving doesn't freeze the game",
     "cheatConfig.fpsLimit": "Draws the game 60 times a second at most. Game speed stays the same",

@@ -17,6 +17,12 @@
  */
 export const cheatState = {};
 
+// Who shows the cheats' state in the game itself (the strip in its bar): told after each change, so it never has to look.
+const listeners = new Set();
+/** Runs `listener` after a cheat ran, an automation went on or off, or the settings or the pins changed. */
+export const onCheatNews = (listener) => listeners.add(listener);
+export const tellCheatNews = () => listeners.forEach((listener) => listener());
+
 /**
  * The cheat configuration object (injected at runtime).
  * @type {object|null}
@@ -24,6 +30,8 @@ export const cheatState = {};
 export let cheatConfig = null;
 export let startupCheats = [];
 export let webPort = null;
+/** The cheats pinned to Home, for the strip in the game's bar (ui/strip.js). */
+export let pinnedCheats = [];
 /** The key the game connects to the injector's WebSocket with. */
 export let webKey = null;
 
@@ -49,6 +57,7 @@ export const nomoreBlocks = (item) => cheatConfig?.nomore?.items.some((regex) =>
  */
 export function updateCheatConfig(newConfig) {
     mergeCheatConfig(cheatConfig, newConfig);
+    tellCheatNews();
 }
 
 /**
@@ -90,6 +99,15 @@ function mergeCheatConfig(target, source) {
  */
 export function setStartupCheats(cheats) {
     startupCheats = cheats || [];
+}
+
+/**
+ * Set the pinned cheats: at start, and each time the menu saves them.
+ * @param {string[]} pins - Cheat commands
+ */
+export function setPinnedCheats(pins) {
+    pinnedCheats = pins || [];
+    tellCheatNews();
 }
 
 /**

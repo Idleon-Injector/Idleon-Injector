@@ -14,7 +14,7 @@
  */
 
 import { gga } from "./globals.js";
-import { cheatState } from "./state.js";
+import { cheatState, tellCheatNews } from "./state.js";
 
 const KEPT = 3;
 const SECOND = 1000;
@@ -212,7 +212,10 @@ function startLoop(automation) {
  * command. It hears the game's console (src/modules/game/cheatInjection.js), with the menu on or off, and sends the
  * new lists to the console window and every open menu.
  */
-const tellSwitched = ({ id, timer }) => console.log("[Automations] switched", id, timer === null ? "off" : "on");
+const tellSwitched = ({ id, timer }) => {
+    console.log("[Automations] switched", id, timer === null ? "off" : "on");
+    tellCheatNews();
+};
 
 /**
  * Turn an automation on or off, or flip it when `on` is undefined.

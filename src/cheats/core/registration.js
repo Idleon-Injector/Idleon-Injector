@@ -4,7 +4,7 @@
  * Contains cheat registration functions and the main cheat dispatcher.
  */
 
-import { cheatState, setupDone, cheatConfig } from "./state.js";
+import { cheatState, setupDone, cheatConfig, tellCheatNews } from "./state.js";
 import { followToggles } from "./automations.js";
 // Note: setup.js is imported dynamically below to avoid circular dependency
 
@@ -85,6 +85,8 @@ export function runCheat(action, context, on) {
         // The stack stays in the game's console; the result carries only the reason.
         console.error(`Cheat '${action}' failed:`, error);
         return { ok: false, message: error?.message || String(error) };
+    } finally {
+        tellCheatNews();
     }
 }
 
