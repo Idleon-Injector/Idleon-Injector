@@ -130,7 +130,7 @@ const OWN_COLUMN = 92;
 /** The pick that changes every group of a tab. */
 const ALL = "all";
 /** A group's picture on the right, where the group to change is picked: as many stand on one line, up to five. */
-const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
+const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66, 66] : [56, 66]);
 
 /**
  * @param {object} opts
@@ -836,7 +836,7 @@ export const UpgradesPage = ({
         const box = choiceBox(all.length);
         return PressChoices({
             name: "Change all of",
-            className: `press-jobs ${all.length < 4 ? "" : "is-many"}`,
+            className: `press-jobs ${all.length < 3 ? "" : all.length === 3 ? "is-three" : "is-many"}`,
             options: all.map(({ id, group, things: own, label }, i) => {
                 // Two picks of one group show two of its things.
                 const nth = all.slice(0, i).filter((other) => other.group === group).length;
