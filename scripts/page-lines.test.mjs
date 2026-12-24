@@ -36,6 +36,7 @@ const NO_LINES = {
 const words = (value) =>
     value
         .toLowerCase()
+        .replace(/\u00ad/g, "")
         .replace(/[_\s]+/g, " ")
         .trim();
 const isLeaf = (el) => !el.childNodes.some((child) => child.nodeType === 1);
