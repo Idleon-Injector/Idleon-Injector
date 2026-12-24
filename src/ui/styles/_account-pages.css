@@ -559,7 +559,7 @@
 .undo-all--said .undo-all__status {
     display: -webkit-box;
     width: max-content;
-    max-width: 24ch;
+    max-width: 152px;
     height: auto;
     overflow: hidden;
     clip-path: none;
