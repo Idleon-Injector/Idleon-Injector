@@ -49,7 +49,7 @@
     display: inline;
 }
 .is-wide .bubba-doing--levelling::before {
-    content: " \00b7 ";
+    content: " · ";
 }
 .bubba-part--dice .press-tile__art img {
     width: 50px;
