@@ -236,7 +236,7 @@ export const SetAllLevels = ({ press, ask, ...opts }) => {
  * @param {{ val: string }} [opts.activeId] the page's open tab: a question asked on one goes once another opens
  * @param {() => boolean} [opts.busy]
  * @param {string} [opts.className] `press-pair` for two buttons beside each other
- * @returns {HTMLElement & { drop: () => void }}
+ * @returns {HTMLElement & { drop: () => void, clear: () => void }}
  */
 export const PressRest = ({
     press,
@@ -285,6 +285,7 @@ export const PressRest = ({
     onOther(() => activeId.val, tray.drop);
     onOther(() => ownerOf(press), tray.drop);
     node.drop = tray.drop;
+    node.clear = tray.clear; // the player's own Refresh takes back why a tool stopped
     return node;
 };
 
