@@ -144,8 +144,8 @@ const SKULL_FONT = 474;
 // a town's two.
 const DOT_FONT = 106;
 const DOTS = { here: "'", open: "[", locked: "]", townhere: "\u00a5", townopen: "\u20b9" };
-// Equinox: an upgrade ("Upg0" to "Upg13") is a letter of font 221, "a" for the first; a dream's cloud is a file, and the
-// ones from the 37th dream on have the second (checked in the code of game 146).
+// Equinox: an upgrade ("Upg0" to "Upg12") is a letter of font 221, "a" for the first (the 14th's letter is empty); a
+// dream's cloud is a file, and the ones from the 37th dream on have the second (checked in the code of game 146).
 const DREAM_FONT = 221;
 const DREAM_CLOUDS = { Cloud: "Dream_Cloud", Cloud2: "Dream_Cloud2" };
 // The signs the Sushi Station's screen writes as letters: beside its Bucks and its Fuel, and on a perfect sushi, each
@@ -359,7 +359,7 @@ const skullPicture = (name) =>
 const dreamPicture = (name) => {
     if (Object.prototype.hasOwnProperty.call(DREAM_CLOUDS, name))
         return filePicture(`assets/data/${DREAM_CLOUDS[name]}.png`);
-    const [, n] = name.match(/^Upg(\d|1[0-3])$/) ?? [];
+    const [, n] = name.match(/^Upg(\d|1[0-2])$/) ?? [];
     if (!n) return null;
     const letter = String.fromCharCode("a".charCodeAt(0) + Number(n));
     return letterPicture(gameContext["com.stencyl.Data"].get().resources.get(DREAM_FONT), letter);
