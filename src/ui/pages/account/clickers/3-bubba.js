@@ -185,16 +185,11 @@ const createThings = ({ upgrades, traits, gifts, smokeBonuses }, valueOf) => {
         name: words(name),
         search: "Charisma attribute",
         picture: () => `clicker:Attribute${i}`,
-        // On narrow tiles what it is doing stands under its level.
         note: () =>
             span(
                 `Lv ${amountText(valueOf(`Bubba[3][${i}]`))}`,
-                span(
-                    { class: "bubba-doing" },
-                    [is(RUN.levelling, i) && "levelling", is(RUN.emulsified, i) && "emulsified"]
-                        .filter(Boolean)
-                        .map((doing) => span(span({ class: "bubba-dot" }, " · "), doing))
-                )
+                is(RUN.levelling, i) ? span({ class: "bubba-doing bubba-doing--levelling" }, "levelling") : null,
+                is(RUN.emulsified, i) ? span({ class: "bubba-doing" }, "emulsified") : null
             ),
         lines: ["Opens with the Charisma upgrade."],
         fields: [field(3, i, "Level", { max: ATTRIBUTE_MAX, group: "charisma" })],

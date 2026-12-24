@@ -33,17 +33,23 @@
     width: 87px;
     height: 70px;
 }
-/* On narrow tiles what it is doing stands under its level, on a line that is always kept. */
-.bubba-page__parts:not(.is-wide) .bubba-part--charisma .press-tile__note {
-    min-height: 2.25rem;
+/* What it is doing stands under its level, a line each, and the lines are always kept: one can be doing both. */
+.bubba-part--charisma .press-tile__note {
+    min-height: 2.8rem;
+    line-height: 1.15;
 }
-.bubba-page__parts:not(.is-wide) .bubba-doing {
+.bubba-doing {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
-.bubba-page__parts:not(.is-wide) .bubba-doing > :first-child .bubba-dot {
-    display: none;
+/* A wide tile has the room to say it is levelling beside its level. */
+.is-wide .bubba-part--charisma .press-tile__note {
+    min-height: 1.9rem;
+}
+.is-wide .bubba-doing--levelling {
+    display: inline;
+}
+.is-wide .bubba-doing--levelling::before {
+    content: " \00b7 ";
 }
 .bubba-part--dice .press-tile__art img {
     width: 50px;
