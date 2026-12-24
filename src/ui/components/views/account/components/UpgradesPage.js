@@ -174,7 +174,7 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *   `picture`: a function for one that changes with what the page holds, `looks` then every one it can be;
  *   `words`: upgradeWords; `lines`: other lines under the name (text, or functions of it);
  *   `note(value, max)`: the tile's quiet line in place of its level; `mark()`: a word after the level ("×2");
- *   `on`: { label: "Unlocked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) };
+ *   `on`: { label: "Unlocked", off: "Locked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) };
  *   `switches`: more switches, as PressSwitch takes them (without `thing`);
  *   `more()`: what only this page has, as nodes under its fields (a captain's Remove).
  * A Field is { key?, label?, about?, path, value, min?, max?, limit?, running?, steps?, write?(next) }: `min` 0 when not
@@ -276,7 +276,15 @@ export const UpgradesPage = ({
     };
     // The room the longest word of its names needs in a narrow tile (0.8125rem), so no name breaks inside a word.
     const wordOf = (group) =>
-        Math.ceil(6.5 * Math.max(...group.things.flatMap(({ name }) => name.split(/[\s-]/)).map((w) => w.length)) - 6);
+        Math.ceil(
+            Math.max(
+                ...group.things
+                    .flatMap(({ name }) => name.split(/[\s-]/))
+                    .map((w) =>
+                        [...w].reduce((sum, c) => sum + (/[mw]/i.test(c) ? 11.4 : /[filrtj'.,]/.test(c) ? 4.6 : 7.5), 0)
+                    )
+            )
+        );
     // One bigger than its room comes down to it, whole; the others take the biggest whole step (pictureIn's own).
     const fitOf = (key, [width, height]) => {
         const pic = art.get(key);
@@ -303,7 +311,7 @@ export const UpgradesPage = ({
     };
     // On is clear and off is dim, which only a screen reader needs in words, or a page without pictures.
     const state = (thing) =>
-        thing.on ? span({ class: "press-state" }, onOf(thing).val ? thing.on.label : `Not ${thing.on.label}`) : "";
+        thing.on ? span({ class: "press-state" }, onOf(thing).val ? thing.on.label : thing.on.off) : "";
     const tileOf = (group, thing) => {
         const node = PressTile({
             press,
@@ -313,7 +321,7 @@ export const UpgradesPage = ({
             note: () => {
                 if (group.board) return square(thing);
                 if (!has(thing)) return thing.note ? thing.note(onOf(thing).val) : state(thing);
-                return thing.on ? span(level(thing), state(thing)) : level(thing);
+                return thing.on ? span(level(thing), " ", state(thing)) : level(thing);
             },
             picture: typeof thing.picture === "function" ? "" : thing.picture,
             art: () => {

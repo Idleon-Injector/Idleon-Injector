@@ -25,6 +25,9 @@
 .upgrades-page .press-grid.press-grid--own {
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 }
+.upgrades-page .press-grid--own .press-tile__name {
+    -webkit-line-clamp: 3;
+}
 /* The game's board: squares with only their level on them, a wash rising with it. */
 .upgrades-page .press-grid.press-grid--board {
     grid-template-columns: repeat(var(--columns), minmax(0, 60px));
@@ -130,6 +133,11 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+}
+
+/* Under its level, where a page without pictures says it. */
+.no-pictures .press-state {
+    display: block;
 }
 
 /* What a number gives, on a line over it (a chapter's pages). */
