@@ -72,8 +72,10 @@
 }
 .press-grid {
     display: grid;
+    --press-line: calc((100% - (var(--press-per, 8) - 1) * 2px) / var(--press-per, 8));
+
     /* Eight to a line, as the game's own; fewer only where a picture would touch the next one. */
-    grid-template-columns: repeat(auto-fill, minmax(max(76px, calc((100% - 7 * 2px) / 8)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--press-cell, 76px), var(--press-line))), 1fr));
     gap: 8px 2px;
 }
 .viewport .press-tile {
@@ -136,6 +138,22 @@
     font-size: 0.8125rem;
     line-height: 1.0625rem;
     letter-spacing: 0;
+}
+/* BoxGrid: two names beside each other never read as one ("Heart Stamp Mana Stamp"). */
+[data-narrow-tiles] .press-grid--box .press-tile__name {
+    padding: 0 2px;
+}
+/* One size for the whole grid. */
+[data-narrow-tiles] .press-grid--long .press-tile__name {
+    padding: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    letter-spacing: -0.01em;
+}
+/* The second line's room is there from the start, so nothing moves when a note says something else. */
+[data-narrow-tiles] .press-grid--wraps .press-tile__note {
+    min-height: 2.25rem;
+    white-space: normal;
 }
 .press-tile.is-bare:not(.is-open) .press-tile__art {
     opacity: 0.3;
@@ -923,6 +941,10 @@
     width: 44px;
     height: 44px;
 }
+/* Its cross is bigger than the one beside a grid, and reaches further in. */
+.press-page[data-press-sheet] .press-head__words {
+    padding-right: max(28px, calc(60px - var(--page-pad)));
+}
 @media (max-width: 480px) {
     [data-narrow-tiles] .press-tile__name {
         font-size: 0.75rem;
@@ -972,4 +994,36 @@
         transition: none;
         animation: none;
     }
+}
+/* Who did it or wears it (PressFaces.js): every character with its class, the ones who do bright. */
+.press-faces {
+    margin-top: 18px;
+}
+.viewport .press-faces .press-choices {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 6px;
+}
+.press-faces .press-choice__art {
+    margin: 0 auto;
+    opacity: 0.35;
+}
+.press-faces .press-choice.is-on .press-choice__art {
+    opacity: 1;
+}
+.press-faces .press-choice__name {
+    display: block;
+    max-width: 100%;
+    margin-top: 4px;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--c-text-muted);
+    text-overflow: ellipsis;
+}
+.press-faces .press-choice.is-on .press-choice__name {
+    color: var(--c-accent);
+}
+.press-faces .press-choice:disabled {
+    cursor: default;
 }
