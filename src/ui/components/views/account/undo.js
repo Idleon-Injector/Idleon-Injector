@@ -103,7 +103,15 @@ const undoNow = async (id) => {
     const action = actions.find((entry) => entry.id === id);
     if (!action) throw new Error("no longer in History");
     const all = action.entries.filter((entry) => !entry.undone);
-    if (!all.length) throw new Error("already undone");
+    if (!all.length) {
+        // The Undo pressed just before, whose answer never came: it went through, and nothing was saved since.
+        const lost = lastUndone.rawVal?.id === id && !lastUndone.rawVal.done && actions[0] === action;
+        if (!lost) throw new Error("already undone");
+        reloadPlaceOf(action);
+        lastUndone.val = { id, done: true };
+        changesVersion.val++;
+        return action;
+    }
     // The game may still take it: what it holds now says nothing yet.
     if (all.some((entry) => entry.waiting)) throw again("still saving");
     if (all.some((entry) => entry.undo?.waiting)) throw again("still undoing");

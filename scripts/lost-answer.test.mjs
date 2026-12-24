@@ -362,6 +362,21 @@ test("an answer cut off after its headers is a lost one", async () => {
     }
 });
 
+test("a second press after an Undo that landed unheard says it is undone, not why it can't be", async () => {
+    await save(ONE, "pressed twice");
+    const { id } = await labelled("pressed twice");
+    const back = dropConnection();
+    await assert.rejects(undoAction(id), /It may be undone/);
+    back();
+    const { reloadPlace, lastUndone } = await importRepo("src/ui/services/changeLog.js");
+    const before = reloadPlace.rawVal;
+    assert.equal((await undoAction(id)).id, id);
+    assert.equal(at(A), 1);
+    assert.notEqual(reloadPlace.rawVal, before, "the page reads the game again");
+    assert.deepEqual({ ...lastUndone.rawVal }, { id, done: true });
+    await assert.rejects(undoAction(id), /already undone/);
+});
+
 test("an Undo that landed while the connection went is marked as undone, and a newer save stays", async () => {
     await save(ONE, "before it went");
     const { id } = await labelled("before it went");
