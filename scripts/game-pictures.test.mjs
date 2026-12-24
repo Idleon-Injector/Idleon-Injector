@@ -59,6 +59,13 @@ const files = {
     "assets/data/FarmPlant42.png": picture("Plant42", 86, 78),
     "assets/data/FarmStickerM6.png": picture("Megacrop6", 40, 40),
     "assets/data/RankStar6.png": picture("Star6", 86, 22),
+    "assets/data/GamingFert.png": picture("Garden", 600, 150),
+    "assets/data/GamingMut.png": picture("Mutation", 40, 40),
+    "assets/data/Cooking_x1.png": picture("Ladle", 36, 36),
+    "assets/data/CookingF1.png": picture("Flame", 13, 16),
+    "assets/data/CookingNew.png": picture("New", 60, 30),
+    "assets/data/GemP43.png": picture("GemP43", 70, 70),
+    "assets/data/GemP53.png": picture("GemP53", 70, 70),
     "assets/data/NjUpgI16.png": picture("Ninja16", 4, 2),
     "assets/data/NjUpgI17.png": picture("Ninja17", 4, 2),
     "assets/data/NjJupg43.png": picture("Jade43", 132, 78),
@@ -99,6 +106,8 @@ const files = {
     "assets/data/Cog1B2.png": picture("Cog1B2", 36, 36),
     "assets/data/SummMob7.png": picture("SummMob7", 70, 66),
     "assets/graphics/1x/sprite-84-7.png": picture("Scripticus", 207, 156),
+    "assets/data/Dream_Cloud.png": picture("Dream_Cloud", 60, 40),
+    "assets/data/Dream_Cloud2.png": picture("Dream_Cloud2", 60, 44),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -130,6 +139,19 @@ for (const [id, letters] of [
             },
         },
     };
+// Equinox's font: its first upgrade "a" and its last "n".
+fonts[221] = {
+    font: {
+        _glyphs: { h: { 97: { tileID: 0 }, 109: { tileID: 1 }, 110: { tileID: 1 } } },
+        _tileset: {
+            __bitmapData: { image: { buffer: { __srcImage: { label: "font221" } } } },
+            __data: [
+                { x: 4, y: 6, width: 50, height: 48 },
+                { x: 60, y: 6, width: 52, height: 46 },
+            ],
+        },
+    },
+};
 // Font 106, loaded: its letters "[" (an open place) and U+20B9 (an open town).
 const loadedFonts = {
     106: {
@@ -283,6 +305,20 @@ test("Death Note skulls are letters 0 to 7 of the game's font, cut from its shee
     } finally {
         fonts[474] = { font: { _glyphs: { h: {} }, _tileset: { __bitmapData: { image: fontSheet }, __data: {} } } };
     }
+});
+
+test("Equinox's upgrades are letters a to m of the game's font, and a dream's cloud one of its two files", () => {
+    assert.deepEqual(getGamePictures("dream", ["Upg0", "Upg12", "Upg13", "Cloud", "Cloud2", "toString"]), {
+        png: "data:image/png;222x48;font221[4,6]@0,0 font221[60,6]@50,0 Dream_Cloud@102,0 Dream_Cloud2@162,0",
+        pictures: [
+            { x: 0, width: 50, height: 48 },
+            { x: 50, width: 52, height: 46 },
+            null, // the fourteenth has an empty letter
+            { x: 102, width: 60, height: 40 },
+            { x: 162, width: 60, height: 44 },
+            null,
+        ],
+    });
 });
 
 test("the world map's place dots are letters of a font the game has loaded; asking never loads it", () => {
@@ -448,6 +484,37 @@ test("a plot's rank star comes without the bar it stands on, and keeps what it c
             assert.equal(seen[row * 22 + column], column <= 14, `${column},${row}`);
 });
 
+test("what Gaming's garden levels comes without the ground it's painted on", () => {
+    // White, the grey shade under it, and dark ground.
+    const data = Uint8ClampedArray.from([255, 255, 255, 255, 127, 120, 90, 255, 40, 80, 30, 255]);
+    tiled = { data };
+    try {
+        assert.deepEqual(getGamePictures("garden", ["0", "mutation", "3", "toString"]).pictures, [
+            { x: 0, width: 105, height: 66 },
+            { x: 105, width: 27, height: 26 },
+            null,
+            null,
+        ]);
+    } finally {
+        tiled = null;
+    }
+    assert.deepEqual([data[3], data[7], data[11]], [255, 0, 0]);
+});
+
+test("the pictures only one page shows: a kitchen's upgrades and a gem shop item without one of its own", () => {
+    assert.deepEqual(getGamePictures("page", ["Cooking_x1", "CookingF1", "CookingNew", "GemP43", "GemP44", "GemP53"]), {
+        png: "data:image/png;249x70;Ladle@0,0 Flame@36,0 New@49,0 GemP43@109,0 GemP53@179,0",
+        pictures: [
+            { x: 0, width: 36, height: 36 },
+            { x: 36, width: 13, height: 16 },
+            { x: 49, width: 60, height: 30 },
+            { x: 109, width: 70, height: 70 },
+            null,
+            { x: 179, width: 70, height: 70 },
+        ],
+    });
+});
+
 test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", () => {
     for (const [kind, name, label, width, height] of [
         ["statue", "G4", "Statue4Gold", 41, 50],
@@ -607,6 +674,57 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
         delete files["assets/data/RooBars2.png"];
         delete files["assets/data/OwlBG.png"];
         for (const id of [652, 739, 336, 726]) delete fonts[id];
+    }
+});
+
+test("Gaming's signs are letters, its drawings come clean, and the Hole's letters too", () => {
+    for (const [id, letters] of [
+        [585, [0x3a, 0xa5]],
+        [675, [0x6d, 0x72]],
+        [324, [0x8a87]],
+    ])
+        fonts[id] = {
+            font: {
+                _glyphs: { h: Object.fromEntries(letters.map((letter, i) => [letter, { tileID: i }])) },
+                _tileset: {
+                    __bitmapData: { image: { buffer: { __srcImage: { label: `font${id}` } } } },
+                    __data: letters.map((_, i) => ({ x: 10 * i, y: 0, width: 24, height: 2 })),
+                },
+            },
+        };
+    files["assets/data/GamingMut.png"] = picture("Mutations", 640, 440);
+    files["assets/data/GamingRatCrown.png"] = picture("Crown", 26, 22);
+    globals.cList.HolesInfo = { 51: ["\u8a87"] };
+    // White, the screen's grey, its shadow.
+    tiled = { data: Uint8ClampedArray.from([255, 255, 255, 255, 80, 80, 80, 255, 36, 36, 36, 255]) };
+    try {
+        assert.deepEqual(getGamePictures("gaming", ["DNA", "RatKing", "Crown", "Bits", "GamingFert", "toString"]), {
+            png: "data:image/png;74x22;font585@0,0 font585[10,0]@24,0 Crown@48,0",
+            pictures: [
+                { x: 0, width: 24, height: 2 },
+                { x: 24, width: 24, height: 2 },
+                { x: 48, width: 26, height: 22 },
+                null, // a font the game doesn't have
+                null,
+                null,
+            ],
+        });
+        // A garden drawing goes without its ground, and the evolution's without the end of a word in its corner.
+        assert.equal(
+            getGamePictures("garden", ["evolve", "palette"]).png,
+            "data:image/png;94x77;Mutations[508,121]@0,0 255,0,0@0,0 -3x11@0,0"
+        );
+        // Six harp strings, C to A; the measurements by the game's own row of signs. A file of the Hole stays itself.
+        assert.deepEqual(
+            getGamePictures("hole", ["String0", "String5", "String6", "Measure0", "Measure1", "UIbuildUpg3"]).png,
+            "data:image/png;132x60;font675@0,0 font675[10,0]@24,0 font324@48,0 Schematic3@72,0"
+        );
+    } finally {
+        tiled = null;
+        delete files["assets/data/GamingMut.png"];
+        delete files["assets/data/GamingRatCrown.png"];
+        delete globals.cList.HolesInfo;
+        for (const id of [585, 675, 324]) delete fonts[id];
     }
 });
 

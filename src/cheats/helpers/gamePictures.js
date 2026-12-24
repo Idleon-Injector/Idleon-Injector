@@ -3,7 +3,7 @@
  * to the menu.
  */
 
-import { gameContext, itemDefs } from "../core/globals.js";
+import { cList, gameContext, itemDefs } from "../core/globals.js";
 import { getMonsterStill } from "./petPictures.js";
 
 // The kinds of picture that are files, each a file name start in the game's assets/data. A name is the rest of the file
@@ -83,7 +83,7 @@ const FILES = {
     // artifact n (Sailing[3][n]), treasure n (Sailing[1][n]; island i's mark is its first, 1 + 2 * i), Gaming's import n and
     // plant ("a0": a letter for its colour, then its form). hole: "UIbuildUpg3" (a schematic), "UIvillager2", "POI4" (a
     // cavern), "WellFill1", "HarpNote0", "LampUpg0" (a wish), "Jar0", "JarR0" (a rupie), "JarC0" (a collectible),
-    // "FountainCoin0", "FountainUpg0_1", "Gshape0".
+    // "FountainCoin0", "FountainUpg0_1", "Gshape0", and what no file has ("String0", "Measure0": holePicture).
     god: "DivGod",
     artifact: "Arti",
     treasure: "SailT",
@@ -111,7 +111,8 @@ const FILES = {
     // (game 146, checked 2026-12-24).
     bribe: "Bribe",
 };
-// The kinds that are a square of a bigger file: the file and the square's place and size in it. The arcade's rarer balls
+// The kinds that are a piece of a bigger file: the file, the piece's place in it, its width and its height (a square
+// without one). The arcade's rarer balls
 // stand only beside their counts in its shop; a main bar's skin is a piece of the bar, right of its health and mana,
 // clear of its lines (UImain_a is WeeklySHOP[0][0]). Checked 2026-12-22 (game 146).
 const BALLS = new Map([
@@ -120,12 +121,23 @@ const BALLS = new Map([
     ["cosmic", ["PachiShopBG", 13, 23, 18]],
     ["omega", ["PachiShopBG", 12, 58, 20]],
 ]);
+// What Gaming's garden levels: the white pictures of its Fertilizer page (0 to 2) and its mutations' own, which stand on
+// painted ground (clearGround). Checked 2026-12-23 (game 146).
+const GARDEN = new Map([
+    ["0", ["GamingFert", 48, 43, 105, 66]],
+    ["1", ["GamingFert", 244, 35, 97, 75]],
+    ["2", ["GamingFert", 437, 38, 111, 73]],
+    ["mutation", ["GamingMut", 7, 7, 27, 26]],
+    ["evolve", ["GamingMut", 508, 121, 94, 77]],
+    ["palette", ["GamingBG", 729, 367, 54, 50]],
+]);
 // rank-star: the star of a plot's rank, its tier 0 to 6, at the left end of the bar its rank is written on. The strip takes
 // the bar off (clearBar).
 const STAR_SIZE = 22;
 const PARTS = {
     "arcade-ball": (name) => BALLS.get(name),
     "main-bar": (letter) => [`UImain_${letter}`, 600, 4, 58],
+    garden: (name) => GARDEN.get(name),
     "rank-star": (tier) => (/^[0-6]$/.test(tier) ? [`RankStar${tier}`, 0, 0, STAR_SIZE] : null),
 };
 // The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
@@ -144,9 +156,29 @@ const SKULL_FONT = 474;
 // a town's two.
 const DOT_FONT = 106;
 const DOTS = { here: "'", open: "[", locked: "]", townhere: "\u00a5", townopen: "\u20b9" };
+// Equinox: an upgrade ("Upg0" to "Upg12") is a letter of font 221, "a" for the first (the 14th's letter is empty); a
+// dream's cloud is a file, and the ones from the 37th dream on have the second (checked in the code of game 146).
+const DREAM_FONT = 221;
+const DREAM_CLOUDS = { Cloud: "Dream_Cloud", Cloud2: "Dream_Cloud2" };
 // The signs the Sushi Station's screen writes as letters: beside its Bucks and its Fuel, and on a perfect sushi, each
 // [font, letter] (checked 2026-12-22, game 146).
 const SUSHI_SIGNS = { Bucks: [472, "\u7b52"], Fuel: [223, "\u501f"], Perfect: [650, "\u8077"] };
+// What World 5's Gaming screens show besides its imports and plants (gaming): signs written as letters ([font, letter]).
+// The white drawings of its upgrades are the garden kind's. Checked in the code of game 146.
+const GAMING_SIGNS = {
+    Bits: [336, "\u8ff7"],
+    DNA: [585, ":"],
+    KingToken: [585, "\uc570"],
+    RatKing: [585, "\u00a5"],
+    Nugget: [585, "'"],
+    Acorn: [585, "]"],
+    Mail: [585, "7"],
+};
+// The Hole's harp strings stand by their note in one font (C, D, E, F, G and A, as Holes[19] keeps them), and the
+// Measurer's screen draws measurement n as letter n of its own row of signs (HolesInfo[51]) in another.
+const HARP_FONT = 675;
+const HARP_NOTES = "mnopqr";
+const MEASURE_FONT = 324;
 // The clickers' upgrades (clicker) are letters of a font, a letter each in the order of the game's lists: "Orion0" is
 // Owlz[0], "Poppy0" Owlz[9], "TarPit0" Owlz[21], "Bubba0" BubbaUpg[0], "Attribute0" Bubba's first one (Spelunky[36][0]).
 // The first three have the shade of the tile the game puts them on, in the tile's own colour, which goes (clearShade).
@@ -187,7 +219,8 @@ const PAGE_FILES = (
     "ClassIcons1 ClassIcons2 ClassIcons14 ClassIcons16 ClassIcons29 ClassIcons40 ClassIcons48 ClassIcons49 " +
     "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
-    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 Coins5 ForgeB ExaltFrag SignStar2a"
+    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 Coins5 ForgeB ExaltFrag SignStar2a " +
+    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43 GemP53"
 ).split(" ");
 const TOWN = {
     Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
@@ -215,11 +248,11 @@ const filePicture = (path) => {
     return image ? { source: sourceOf(image), x: 0, y: 0, width: image.width, height: image.height } : null;
 };
 
-/** A square of a bigger file (PARTS). */
+/** A piece of a bigger file (PARTS). */
 const partPicture = (kind, name) => {
-    const [file, x, y, size] = PARTS[kind](name) ?? [];
+    const [file, x, y, width, height = width] = PARTS[kind](name) ?? [];
     const whole = file && filePicture(`assets/data/${file}.png`);
-    return whole ? { ...whole, x, y, width: size, height: size } : null;
+    return whole ? { ...whole, x, y, width, height } : null;
 };
 
 /**
@@ -282,10 +315,26 @@ const sushiPicture = (name) => {
     return letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
 };
 
+const letterOf = (font, letter) => letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
+
+/** What Gaming's screens show ("DNA"), or the crown the King Rat lost ("Crown"). */
+const gamingPicture = (name) => {
+    if (name === "Crown") return filePicture("assets/data/GamingRatCrown.png");
+    return Object.prototype.hasOwnProperty.call(GAMING_SIGNS, name) ? letterOf(...GAMING_SIGNS[name]) : null;
+};
+
+/** What the Hole's screens write as letters: a harp string by its note, or a measurement. */
+const holePicture = (name) => {
+    const [, what, n] = name.match(/^(String|Measure)(\d{1,2})$/) ?? [];
+    if (!what) return null;
+    if (what === "String") return HARP_NOTES[n] ? letterOf(HARP_FONT, HARP_NOTES[n]) : null;
+    const letter = cList.HolesInfo[51]?.[n];
+    return letter ? letterOf(MEASURE_FONT, letter) : null;
+};
+
 /** A clicker's upgrade ("Orion0") or what it makes ("Feathers"). */
 const clickerPicture = (name) => {
     const own = (list) => (Object.prototype.hasOwnProperty.call(list, name) ? list[name] : null);
-    const letterOf = (font, letter) => letterPicture(gameContext["com.stencyl.Data"].get().resources.get(font), letter);
     const [, clicker, n] = name.match(/^(Orion|Poppy|TarPit|Bubba|Attribute)(\d{1,2})$/) ?? [];
     if (clicker) {
         const { font, letters, widths } = CLICKER_UPGRADES[clicker];
@@ -357,6 +406,16 @@ const letterPicture = (resource, letter) => {
 const skullPicture = (name) =>
     /^[0-7]$/.test(name) ? letterPicture(gameContext["com.stencyl.Data"].get().resources.get(SKULL_FONT), name) : null;
 
+/** What Equinox's screen shows: an upgrade ("Upg0") or a dream's cloud ("Cloud", "Cloud2"). */
+const dreamPicture = (name) => {
+    if (Object.prototype.hasOwnProperty.call(DREAM_CLOUDS, name))
+        return filePicture(`assets/data/${DREAM_CLOUDS[name]}.png`);
+    const [, n] = name.match(/^Upg(\d|1[0-2])$/) ?? [];
+    if (!n) return null;
+    const letter = String.fromCharCode("a".charCodeAt(0) + Number(n));
+    return letterPicture(gameContext["com.stencyl.Data"].get().resources.get(DREAM_FONT), letter);
+};
+
 /** One of the world map's place dots. The game has their font loaded from the start; asking for it here never loads it. */
 const dotPicture = (name) =>
     Object.prototype.hasOwnProperty.call(DOTS, name)
@@ -389,6 +448,15 @@ const clearShade = (pen, { x, width, height }, shade) => {
     pen.putImageData(pixels, x, 0);
 };
 
+/** Takes the ground and the shade off a white picture in the strip: whatever isn't bright. */
+const clearGround = (pen, { x, width, height }) => {
+    const pixels = pen.getImageData(x, 0, width, height);
+    const { data } = pixels;
+    for (let at = 0; at < data.length; at += 4)
+        if (Math.max(data[at], data[at + 1], data[at + 2]) < 128) data[at + 3] = 0;
+    pen.putImageData(pixels, x, 0);
+};
+
 /**
  * Takes the rank's bar off a star in the strip: from the right edge inwards, whatever has about its row's colour there and
  * touches bar already taken off. The star's own greens are close to the bar's, so what it holds in stays.
@@ -415,6 +483,24 @@ const clearBar = (pen, { x, width, height }) => {
     pen.putImageData(pixels, x, 0);
 };
 
+// The kinds that aren't just a file of theirs or a piece of one. A new one needs its line here and in routes/game.js.
+const DRAWN = new Map([
+    ["mob", getMonsterStill],
+    ["skull", skullPicture],
+    ["dream", dreamPicture],
+    ["dot", dotPicture],
+    ["town", townPicture],
+    ["royal-statue", royalStatuePicture],
+    ["captain", captainPicture],
+    ["boat", boatPicture],
+    ["rift-bonus", riftBonusPicture],
+    ["clicker", clickerPicture],
+    ["gaming", gamingPicture],
+    ["hole", (name) => kindPicture("hole", name) ?? holePicture(name)],
+    ["sushi", (name) => kindPicture("sushi", name) ?? sushiPicture(name)],
+    ["page", (name) => (PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null)],
+]);
+
 /**
  * Pictures of one kind side by side on one canvas, read from the game's loaded pictures (checked 2026-12-21 at character
  * select), with each name's place on it (null for a name the game has no picture of). Only a known kind,
@@ -424,35 +510,21 @@ const clearBar = (pen, { x, width, height }) => {
  * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
  * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
  *
- * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat",
- * "rift-bonus", "clicker" or "background"
+ * @param {string} kind - a key of FILES, PARTS or DRAWN, or "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ strip?: HTMLCanvasElement, png?: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function drawGamePictures(kind, names) {
-    const known =
-        ["mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat"].includes(kind) ||
-        ["rift-bonus", "clicker", "background"].includes(kind) ||
-        Object.prototype.hasOwnProperty.call(PARTS, kind) ||
-        Object.prototype.hasOwnProperty.call(FILES, kind);
+    const has = (list) => Object.prototype.hasOwnProperty.call(list, kind);
+    const known = kind === "background" || DRAWN.has(kind) || has(PARTS) || has(FILES);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
     try {
         if (kind === "background") return names.length === 1 ? backgroundFile(names[0]) : null;
         const images = names.map((name) => {
             if (typeof name !== "string" || !NAME.test(name)) return null;
             if (kind === "item" && !Object.prototype.hasOwnProperty.call(itemDefs, name)) return null;
-            if (kind === "mob") return getMonsterStill(name);
-            if (kind === "skull") return skullPicture(name);
-            if (kind === "dot") return dotPicture(name);
-            if (kind === "town") return townPicture(name);
-            if (kind === "royal-statue") return royalStatuePicture(name);
-            if (kind === "captain") return captainPicture(name);
-            if (kind === "boat") return boatPicture(name);
-            if (kind === "rift-bonus") return riftBonusPicture(name);
-            if (kind === "clicker") return clickerPicture(name);
-            if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
+            if (DRAWN.has(kind)) return DRAWN.get(kind)(name);
             if (kind in PARTS) return partPicture(kind, name);
-            if (kind === "sushi") return kindPicture(kind, name) ?? sushiPicture(name);
             return kindPicture(kind, name);
         });
         if (!images.some(Boolean)) return null;
@@ -478,6 +550,13 @@ export function drawGamePictures(kind, names) {
                 if (place && names[i] === "ShinyFeathers") clearShade(pen, place, SHINY_FEATHERS_GROUND);
                 if (place && names[i] === "ShinyBar")
                     SHINY_BAR.widths.forEach((width, row) => pen.clearRect(place.x, SHINY_BAR.from + row, width, 1));
+            });
+        if (kind === "garden")
+            pictures.forEach((place, i) => {
+                if (!place) return;
+                clearGround(pen, place);
+                // The end of a word stands in the corner over the branch.
+                if (names[i] === "evolve") pen.clearRect(place.x, 0, 3, 11);
             });
         if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
         return { strip, pictures };
