@@ -24,14 +24,17 @@
     border-radius: 3px;
     background: #17161b;
 }
-.letters .press-tile__name {
+/* A letter has room for every name, so they're one size in a narrow window too. */
+.viewport .bribes-page .letters .press-tile__name {
     position: absolute;
     top: 21px;
     left: 24px;
     width: calc(var(--letter-w) * 1px - 124px);
     max-width: none;
     margin: 0;
+    padding: 0;
     font-size: 1.0625rem;
+    letter-spacing: 0;
     line-height: 1.3125rem;
 }
 .letters .press-tile__note {
