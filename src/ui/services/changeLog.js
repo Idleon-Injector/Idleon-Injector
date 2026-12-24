@@ -1,16 +1,16 @@
 /**
  * The change log's WebUI side (#31): which user action a save belongs to, and what it changed.
  *
- * writeVerified / writeManyVerified call startChange() before writing (it reads the old values and who is in play)
- * and finishChange() once the game read the new values back; the entries go to the server's log (/api/changes),
- * which outlives a WebUI reload. An action is one field save, one button press, or the writes after one click or key
+ * writeVerified / writeManyVerified call startChange() before writing (it reads the old values and who is in play).
+ * The entries go to the server's log (/api/changes) with the write itself, so a save whose answer gets lost is in it
+ * too, and it outlives a WebUI reload. finishChange() follows once the game read the new values back. An action is one field save, one button press, or the writes after one click or key
  * on anything else; Undo puts back all of an action's values at once.
  */
 import van from "../vendor/van-1.6.0.js";
 import { VIEWS } from "../state/constants.js";
 import { AREAS, pageTitle } from "../menu/menuModel.js";
 import { menuTree } from "../menu/pageRegistry.js";
-import { logChanges, readGgaMany } from "./api.js";
+import { readGgaMany } from "./api.js";
 
 /**
  * Where the character in play has a PlayerDATABASE field live, when that isn't the top-level key of the same name. From
@@ -268,7 +268,7 @@ const actionForWrite = () => {
 
 /**
  * Before a write: claim its action (synchronously, while the caller's code is still running) and read the old
- * values and who is in play. Resolves to what finishChange needs; never rejects, as a log can't stop a save.
+ * values and who is in play. Resolves to what the write and finishChange need; never rejects, as a log can't stop a save.
  */
 export const startChange = (rawPaths) => {
     const action = actionForWrite();
@@ -307,6 +307,7 @@ export const startChange = (rawPaths) => {
                 const owned = Boolean(saved) || active !== null;
                 entries.push({
                     path,
+                    slot: saved ? `${saved.field}${saved.rest}` : (live && savedPlaceOf(path)) || path,
                     hasBefore: Boolean(owned && read?.ok && read.value !== undefined),
                     before: read?.ok ? read.value : undefined,
                     character: saved ? saved.name : live ? active : null,
@@ -316,30 +317,55 @@ export const startChange = (rawPaths) => {
             return { action, entries };
         } catch (error) {
             console.warn("[changes] Could not read the old values; Undo won't be offered for this save.", error);
-            return { action, entries: paths.map((path) => ({ path, hasBefore: false, character: null, live: false })) };
+            return {
+                action,
+                entries: paths.map((path) => ({ path, hasBefore: false, character: null, live: false })),
+                // The injector itself didn't answer, so a write after this that can't get there either never left.
+                unreachable: !error.status && !error.timedOut,
+            };
         }
     })();
 };
 
-/** After the game read the values back: log the ones that landed (`landed[i]` false skips entry i). */
-export const finishChange = async (change, values, landed = null) => {
-    const entries = change.entries
-        .map((entry, index) => ({ ...entry, after: values[index] }))
-        .filter((_entry, index) => !landed || landed[index]);
-    if (!entries.length) return;
-    const { action } = change;
-    action.landed += entries.length;
-    try {
-        await logChanges({ id: action.id, page: action.page, label: action.label, place: action.place }, entries);
-        action.entries += entries.length;
-        // An action still running is offered when it ends (withAction); one made by a click or key, as it logs.
-        if (action.kind !== "row" && !open.has(action)) lastBulkAction.val = { action };
-        changesVersion.val++;
-        savesLogged++;
-    } catch (error) {
-        console.warn("[changes] The change log didn't take this save; it won't be in History.", error);
-    }
+// `count` more of the action's values are in the log.
+const countLogged = (action, count) => {
+    action.entries += count;
+    // An action still running is offered when it ends (withAction); one made by a click or key, as it logs.
+    if (action.kind !== "row" && !open.has(action)) lastBulkAction.val = { action };
+    changesVersion.val++;
+    savesLogged++;
 };
 
-/** Places whose shown values an undo changed: their page re-reads the game (Pages and the area views listen). */
+/**
+ * After the game answered: `landed` of the change's values are in the log since the write; the server took out those
+ * the game refused or kept differently. An open History reads it again either way.
+ */
+export const finishChange = ({ action }, landed) => {
+    action.landed += landed;
+    if (landed) countLogged(action, landed);
+    else changesVersion.val++;
+};
+
+/** The newest save nobody knows the end of: the action a page's "It may have saved." is about. */
+export let lastUnsure = null;
+/**
+ * The action the newest Undo put back (`{ id, done: true }`), or may have (`done: false`): what a page still says about
+ * it ("It may have saved.") is over, and Undo says how that went.
+ */
+export const lastUndone = van.state(null);
+
+/** After a write nobody knows the end of (`error`): it stays in the log, and its page reads what the game holds now. */
+export const keepUnsure = ({ action, entries }, error) => {
+    lastUnsure = error.action = action.id;
+    action.unsure = true;
+    countLogged(action, entries.length);
+    // With no way to reach the injector there is nothing to read; the page keeps what it shows.
+    if (!error.unreachable) reloadPlace.val = { ...action.place, unsure: true };
+};
+
+/**
+ * Places whose shown values an undo changed: their page re-reads the game (Pages and the area views listen).
+ * `unsure`: no undo, but a save nobody knows the end of; the page that made it says so itself. `after`: how the undone
+ * action's stat update went (as ggaMany's), when it has one.
+ */
 export const reloadPlace = van.state(null);

@@ -21,9 +21,11 @@ Save copies cross all three: the injected code keeps the newest cloud save's cop
 over CDP and stores it in `save-copies/` next to the injector's other runtime files, and the Web UI compares and
 restores through the server.
 
-The change log spans the Web UI and the server: the Web UI logs each page save's old and new values to the server, which
-keeps them in memory for the game session (a Web UI reload keeps them, a restart doesn't), and Undo writes the old values
-back. How is in the files under Change log and Undo below.
+The change log spans the Web UI and the server: each page save takes its old values along to the server, which
+puts them in the log before the game writes (so a save whose answer gets lost is in it too) and keeps them in memory for
+the game session (a Web UI reload keeps them, a restart doesn't), and Undo writes the old values back.
+The steps that belong to a change (stats worked out again, cached totals cleared) go to the server with the write, which
+runs them itself, after an Undo too, so they don't depend on the Web UI's connection. How is in the files under Change log and Undo below.
 
 ## Find the relevant area
 

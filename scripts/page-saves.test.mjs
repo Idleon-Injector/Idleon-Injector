@@ -350,7 +350,7 @@ test("a switch after the change log read the old values, before the game writes,
         assert.equal(ola[OLA], before);
     }));
 
-test("a save that names no character lands whoever is in play, with the request it always sent", (t) =>
+test("a save that names no character lands whoever is in play, and the request names none", (t) =>
     playing("Lumi_Alt", async () => {
         const bodies = [];
         const fetch = globalThis.fetch;
@@ -360,7 +360,10 @@ test("a save that names no character lands whoever is in play, with the request 
         });
         await writeManyVerified([{ path: `OptionsListAccount[${OLA}]`, value: 64 }]);
         assert.equal(ola[OLA], 64);
-        assert.deepEqual(bodies, [{ writes: [{ path: `gga.OptionsListAccount[${OLA}]`, value: 64 }] }]);
+        assert.deepEqual(
+            bodies.map(({ writes, character }) => ({ writes, character })),
+            [{ writes: [{ path: `gga.OptionsListAccount[${OLA}]`, value: 64 }], character: undefined }]
+        );
     }));
 
 // A write that never reached the game says why, not that the game kept its old value.

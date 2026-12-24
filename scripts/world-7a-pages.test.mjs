@@ -304,15 +304,15 @@ test("Undo from History clears the Bubba and Jelly cached totals with neither pa
 // the totals may be off, and the row (or History, or Undo all) stays usable.
 const TOTALS = "Undone. Totals may be off. Refresh.";
 
-// The game refuses the first `failing` cache clean-ups (gga/delete); returns how many were asked for, and a restore.
+// The game refuses the first `failing` cache clean-ups; returns how many were asked for, and a restore.
 const failDeletes = (failing) => {
-    const realFetch = globalThis.fetch;
+    const { evaluate } = game.runtime;
     const deletes = { count: 0 };
-    globalThis.fetch = (url, options) =>
-        String(url).endsWith("/game/gga/delete") && ++deletes.count <= failing
-            ? Promise.resolve(new Response(JSON.stringify({ error: "game busy" }), { status: 500 }))
-            : realFetch(url, options);
-    return { deletes, restore: () => (globalThis.fetch = realFetch) };
+    game.runtime.evaluate = async (request) =>
+        /^deleteGamePath\(/.test(request.expression) && ++deletes.count <= failing
+            ? { result: { value: { error: "game busy" } } }
+            : evaluate.call(game.runtime, request);
+    return { deletes, restore: () => (game.runtime.evaluate = evaluate) };
 };
 
 const bubbaRow = async () => {
@@ -519,7 +519,13 @@ test("Caves: Add all saves the list in one write, with the old list for its Undo
     button(page, "Add all").listeners.click({ preventDefault() {} });
     await until(() => gga.Spelunk[6].length > before.length, "the objects to be added");
     assert.equal(requests.slice(start).filter((request) => request.includes("/gga/write")).length, 1);
-    await until(() => requests.slice(start).some((request) => /POST .*\/changes$/.test(request)), "the log");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const [logged] = (await fetchChanges()).actions;
+    assert.deepEqual(
+        logged.entries.map((entry) => [entry.path, entry.before]),
+        [["Spelunk[6]", before]],
+        "the log"
+    );
     assert.deepEqual([...gga.Spelunk[6]].slice(0, before.length), before, "the game's objects stay first");
     gga.Spelunk[6] = before;
 });

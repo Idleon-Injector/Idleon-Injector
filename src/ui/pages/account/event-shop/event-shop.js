@@ -25,6 +25,7 @@ import {
     oneAtATime,
     unwrapH,
     useWriteStatus,
+    mayHaveSaved,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
@@ -188,7 +189,7 @@ const EventShopTab = () => {
                             () => true,
                             () => (ready.val = false)
                         );
-                    if (!read) throw new Error(`${caught.message.replace(/\.?$/, ".")} It may have saved. Refresh.`);
+                    if (!read) throw mayHaveSaved(caught);
                     throw caught;
                 } finally {
                     busy.val = false;

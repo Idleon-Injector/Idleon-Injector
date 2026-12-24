@@ -178,6 +178,14 @@ const after = (since, kind) => requests.slice(since).filter((entry) => entry.inc
 // The menu asks for its pictures by itself, on a timer of its own.
 const lastRequest = () => requests.filter((entry) => !entry.includes("/api/game/pictures")).at(-1);
 
+// Every page opened here reads again after an undo: until none of them asks for anything any more.
+const quiet = async () => {
+    for (let seen = -1; seen !== requests.length; ) {
+        seen = requests.length;
+        await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+};
+
 // Pick an outfit in a character's row; resolves once the row's save ends.
 async function pick(name, item) {
     const node = row(page, name);
@@ -1042,14 +1050,14 @@ test("an undo's stat failure belongs to the character it ran for, though another
     try {
         await undoAction(action.id);
         await until(() => held.length > 0, "the undo's stat update to wait");
+        await quiet();
         mainLive = gga.EquipmentOrder[0][15];
         gga.UserInfo[0] = "Lumi_Alt"; // she switches characters in the game, and picks attire for Alt
         const alt = row(root, "Lumi_Alt");
         const [altField] = pickerOf(alt);
         const waiting = held.length;
-        altField.listeners.change({
-            target: { value: next === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4" },
-        });
+        // One neither of them wears, so there is something to change.
+        altField.listeners.change({ target: { value: "EquipmentGown2" } });
         await until(() => held.length > waiting, "Alt's pick to read Alt in play and wait on its stat update");
         holdStats = null;
         held.splice(0).forEach((release) => release({ ok: false, message: "The game is busy" }));
@@ -1151,4 +1159,61 @@ test("a flip that answers late doesn't put its older choice on the cards after a
     assert.deepEqual([pressed(root, first), pressed(root, second)], [!before[0], !before[1]]);
     const saved = await savedOutfits();
     assert.equal(fixture.cheatStates.wide.attire, saved !== "", "the cheat follows the newer choice");
+});
+
+test("Give everyone, its answer lost: it worked, or the page says that nobody knows, and Undo puts the old attire back", async () => {
+    const root = await open();
+    const attire = () =>
+        JSON.stringify([
+            gga.EquipmentOrder[0][15],
+            ...Object.values(gga.PlayerDATABASE.h).map(({ h }) => h.EquipmentOrder[0][15]),
+        ]);
+    const other = () => (gga.EquipmentOrder[0][15] === "EquipmentGown2" ? "EquipmentGown3" : "EquipmentGown2");
+    const ask = async (item) => {
+        await giveEveryone(root, item);
+        await until(() => /\?/.test(trayLine(root)), "the question");
+    };
+
+    // The page never hears the server's answer: it asks again, and goes on as if it had come.
+    let before = attire();
+    let item = other();
+    await ask(item);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options) => {
+        const response = await realFetch(url, options);
+        if (!String(url).endsWith("/write-many")) return response;
+        globalThis.fetch = realFetch;
+        throw new TypeError("Failed to fetch");
+    };
+    let ran = commands.length;
+    await answerYes(root);
+    await until(() => commands.slice(ran).includes("wide attirestats"), "the stats to be worked out");
+    assert.equal(gga.EquipmentOrder[0][15], item);
+    assert.doesNotMatch(trayLine(root), /No answer|Failed/);
+    ran = commands.length;
+    await undoAction((await fetchChanges()).actions[0].id);
+    assert.equal(attire(), before);
+    await until(() => commands.slice(ran).includes("wide attirestats"), "the stats after the undo");
+    await quiet();
+
+    // The server never hears the game's: it says so, and the line stays through the page's own new read.
+    before = attire();
+    item = other();
+    await ask(item);
+    const { evaluate } = game.runtime;
+    game.runtime.evaluate = async (request) => {
+        if (!/^writeGamePaths\(/.test(request.expression)) return evaluate.call(game.runtime, request);
+        game.runtime.evaluate = evaluate;
+        await evaluate.call(game.runtime, request);
+        throw new Error("Target closed");
+    };
+    ran = requests.length;
+    await answerYes(root);
+    await until(() => /No answer from the game\. It may have saved\./.test(trayLine(root)), "what happened");
+    await until(() => shown(row(root, "Lumi_Third")) === shown(row(root, "Lumi_Main")), "the rows to show it");
+    await until(() => after(ran, "/computed/read").length >= 3, "the page to read again");
+    await quiet();
+    assert.match(trayLine(root), /No answer from the game\. It may have saved\./);
+    await undoAction((await fetchChanges()).actions[0].id);
+    assert.equal(attire(), before);
 });

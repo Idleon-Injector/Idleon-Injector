@@ -4,6 +4,7 @@ import {
     captureGesture,
     gestureTarget,
     labelOf,
+    lastUndone,
     releaseAction,
     undoesItself,
     withAction,
@@ -144,6 +145,7 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
     const runNow = (task, by, quiet, savedFor = subject?.(), named = label) =>
         withAction({ label: named, kind: "row" }, async (action) => {
             const outcome = await track(task, by);
+            if (held) held.action ??= outcome.error?.action;
             // No Undo beside the field's failure: it would offer to put back another write.
             if (outcome.ok && !quiet && !held && action.entries > 0 && subject?.() === savedFor) startOffer(action);
             return outcome;
@@ -267,6 +269,12 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         held = null;
         if (status.val === "error") settle(null);
     };
+
+    // Nobody knew whether it saved, and now it is undone: that is over, and the fields show what the game holds.
+    van.derive(() => {
+        const undone = lastUndone.val;
+        if (undone && held?.action === undone.id) cancel();
+    });
 
     if (subject)
         van.derive(() => {
