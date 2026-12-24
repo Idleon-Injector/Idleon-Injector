@@ -37,10 +37,11 @@
     letter-spacing: 0;
     line-height: 1.3125rem;
 }
+/* Where the mark is stamped, clear of a name of two lines. */
 .letters .press-tile__note {
     position: absolute;
+    right: 24px;
     bottom: 17px;
-    left: 24px;
 }
 .viewport .letters .press-tile.is-bare:not(.is-open) .press-tile__name {
     color: var(--c-text-body);
@@ -57,7 +58,7 @@
     border-radius: 3px;
     background: #17161b;
 }
-.bribes-page .press-head__words {
+.viewport .bribes-page .press-head__words {
     margin-top: 24px;
     padding-right: 0;
 }
