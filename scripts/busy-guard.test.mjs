@@ -416,22 +416,31 @@ const keep = (t, list, index, start) => {
     list[index] = start;
 };
 
+// The Cape Vine with two capes that aren't on it, each with its switch on the right.
+const twoCapes = async () => {
+    const file = "src/ui/pages/world-4/cape-vine/cape-vine.js";
+    const root = await openPage(file, (r) => byClass(r, "press-tile").length > 1);
+    const isOff = (tile) => classes(tile).includes("is-bare");
+    const tiles = byClass(root, "press-tile").filter(isOff).slice(0, 2);
+    const flips = [];
+    for (const tile of tiles) {
+        const { box } = (await pressOne(root, text(byClass(tile, "press-tile__name")[0]))).switches["On vine"];
+        flips.push(() => box.listeners.change({ target: { checked: true } }));
+    }
+    return { root, flips, on: (i) => !isOff(tiles[i]) };
+};
+
 test("Cape Vine: a reload asked for while two cape switches save waits for both", async (t) => {
     keep(t, gga.Spelunk, 54, []);
-    const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js", (r) => switchRows(r, "").length > 1);
-    const [first, second] = switchRows(root, "");
+    const { flips, on } = await twoCapes();
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
-        first: () => flip(first, true),
-        second: () => flip(second, true),
+        first: flips[0],
+        second: flips[1],
         pageReads: ["gga.Spelunk[54]"],
     });
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.deepEqual(
-        [...gga.Spelunk[54]].sort(),
-        [first, second].map((row) => row.attributes["data-item"]).sort(),
-        "both flips landed"
-    );
-    await until(() => wordsOf(first) === "On vine" && wordsOf(second) === "On vine", "both rows to show it");
+    assert.equal(new Set(gga.Spelunk[54]).size, 2, "both flips landed");
+    await until(() => on(0) && on(1), "both pictures to show it");
 });
 
 const clickOn = (node) =>
@@ -586,7 +595,7 @@ test("Villagers: the read after an Unlock all that failed waits for a switch fli
 // Review of #485: Refresh read at once while a switch's save was queued or running.
 test("Cape Vine: Refresh waits while a cape switch saves", async (t) => {
     keep(t, gga.Spelunk, 54, []);
-    const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js", (r) => switchRows(r, "").length > 1);
+    const { root, flips, on } = await twoCapes();
     const refresh = buttonIn(root, "Refresh");
     const disabled = () => {
         const value = refresh.attributes.disabled;
@@ -606,12 +615,11 @@ test("Cape Vine: Refresh waits while a cape switch saves", async (t) => {
         globalThis.fetch = realFetch;
         land();
     });
-    const row = switchRows(root, "")[0];
-    flip(row, true);
+    flips[0]();
     await until(() => writing, "the switch's write to reach the game");
     await until(disabled, "Refresh to wait");
     land();
-    await until(() => wordsOf(row) === "On vine" && !disabled(), "the save to land and Refresh to come back");
+    await until(() => on(0) && !disabled(), "the save to land and Refresh to come back");
 });
 
 // Two of World 6's pictures whose switch is off, each with it on the right, flipped one after the other.

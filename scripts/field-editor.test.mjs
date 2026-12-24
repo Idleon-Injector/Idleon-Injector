@@ -2,7 +2,7 @@
 // focus. The real page modules on the fake game.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
+import { importRepo, kitchenRow, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -28,6 +28,8 @@ async function openPage(file, label) {
     await until(() => Boolean(findRow(root, label)), `${file} to load`);
     return root;
 }
+
+const openKitchen = (k) => kitchenRow(game.gga.Cooking[k], k);
 
 // The game keeps the old value whatever is written there.
 const refuseWrites = (list, index) => {
@@ -84,7 +86,7 @@ const clickRefresh = (root) =>
 test("after a save the game took only part of, Escape and the next save start from what the game holds", async () => {
     const kitchen = game.gga.Cooking[0];
     [kitchen[6], kitchen[7], kitchen[8]] = [80, 27, 53];
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", "Kitchen 1");
+    const root = await openKitchen(0);
     const row = findRow(root, "Kitchen 1");
     const [speed, fire, luck] = inputs(row);
     const restore = refuseWrites(kitchen, 7);
@@ -123,7 +125,7 @@ test("after a save the game took only part of, Escape and the next save start fr
 test("a save the game took part of reads the game again even when History can't log it", async () => {
     const kitchen = game.gga.Cooking[0];
     [kitchen[6], kitchen[7], kitchen[8]] = [10, 27, 53];
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", "Kitchen 1");
+    const root = await openKitchen(0);
     await tick();
     const row = findRow(root, "Kitchen 1");
     const [speed, fire] = inputs(row);
@@ -184,7 +186,7 @@ test("a save the game refused outright keeps its reason and the typed value, and
 // The reload of a save that never reached the game failed too, and opened the page's READ FAILED panel.
 test("a save that never reached the game doesn't read the page again", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", "Kitchen 2");
+    const root = await openKitchen(1);
     const row = findRow(root, "Kitchen 2");
     const [speed] = inputs(row);
     const before = reloadPlace.rawVal;

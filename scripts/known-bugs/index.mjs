@@ -755,3 +755,23 @@ export const pressField = async (root, name, word = "", at = 0) => {
     );
     return rows.find((row) => !word || row.attributes["data-change-label"] === `${name} · ${word}`);
 };
+
+/** A kitchen's three levels as one row of fields (ValueTableRow), as the pages whose row holds several numbers have it. */
+export const kitchenRow = async (kitchen, k) => {
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const { ValueTableRow } = await importRepo("src/ui/components/views/account/EditableFieldsRow.js");
+    const { gga } = await importRepo("src/ui/services/api.js");
+    const name = `Kitchen ${k + 1}`;
+    const fields = ["Speed", "Fire", "Luck"].map((label, i) => ({
+        key: label,
+        label,
+        valueState: van.state(kitchen[6 + i]),
+        paths: [`Cooking[${k}][${6 + i}]`],
+    }));
+    const read = async () => {
+        const now = await gga(`Cooking[${k}]`);
+        return Object.fromEntries(fields.map(({ key }, i) => [key, now[6 + i]]));
+    };
+    const info = [van.tags.span({ class: "account-row__name" }, name)];
+    return van.tags.div(ValueTableRow({ name, info, fields, read }));
+};
