@@ -315,6 +315,8 @@ export function createStrip(container, { toggleMenu, openAt }) {
             cloud.lastChild.textContent = words;
             if (right - cloud.offsetWidth >= left) break;
         }
+        // In a window with no room even for the sign, only the menu says it.
+        cloud.style.visibility = right - cloud.offsetWidth >= left - FREE ? "" : "hidden";
     };
 
     const place = (next = room) => {
@@ -363,7 +365,8 @@ export function createStrip(container, { toggleMenu, openAt }) {
         if (room.place === "left") start = inBar ? Math.round(left) + BESIDE_TITLE : BESIDE_BUTTONS;
         if (room.place === "right") start = Math.round(right) - BESIDE_BUTTONS - wide;
         // A window too small for its place: as near as the title and the buttons let it.
-        start = Math.max(inBar ? Math.round(left) + BESIDE_TITLE : 0, Math.min(start, Math.round(right) - 4 - wide));
+        const last = Math.round(right) - wide - (inBar && room.place === "middle" ? lineRoom : 4);
+        start = Math.max(inBar ? Math.round(left) + BESIDE_TITLE : 0, Math.min(start, last));
         room.start = start;
         room.end = start + wide;
         strip.style.left = `${start}px`;
