@@ -514,13 +514,13 @@ test("Slab: Missing only shows what isn't in, Register all adds just those; Unre
     assert.equal(restLine(root), `All ${missing} item${missing === 1 ? "" : "s"}`);
     // The count under it stays the Slab's own.
     assert.match(text(restOf(root)), new RegExp(`${all - missing} registered`));
-    // One pressed and switched on stays until it is closed, so its switch and Undo do too.
+    // One switched on keeps its place, closed again too, until the page is read or changed for all.
     const name = text(byClass(shownTiles(pane)[0], "press-tile__name")[0]);
     flip(await oneIn(root, pane, name), true);
     await until(() => gga.Cards[1].length === before.length + 1, "it to register");
     assert.equal(shownTiles(pane).length, missing, "nothing moves under the pressed one");
     click(tileNamed(pane, name));
-    await until(() => shownTiles(pane).length === missing - 1, "it to go once it is closed");
+    assert.equal(shownTiles(pane).length, missing, "nor once it is closed");
     click(buttonNamed(restOf(root), "Register all"));
     await until(() => shownTiles(pane).length === 0, "every item registered");
     assert.equal(gga.Cards[1].length, before.length + missing);
