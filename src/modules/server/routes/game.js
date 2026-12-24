@@ -223,6 +223,7 @@ const PICTURE_KINDS = [
     "menagerie",
     "cog",
     "summon-unit",
+    "bribe",
 ];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);

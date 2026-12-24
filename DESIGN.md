@@ -505,7 +505,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
 Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
-goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
+goals). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
+number of several, everything at once) and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
@@ -557,8 +558,10 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
   level and money): small tiles on a line of their own over the grid. Set all never touches them.
 - **What is risky to change says so twice:** a small amber "!" after its name at rest (`warning`), and pressed the words
   in amber under its big name. Main level is the only one.
-- **A page about one character forgets what was typed when another is picked** (`side.forget()`, Set all's `askedFor`):
-  the pressed thing stays open with the new character's number, and an open question goes with its character.
+- **A page says whose things it shows** (`usePress`'s `whose`: the picked character, or `ACCOUNT`), and once they are
+  another's, what belongs to the last one goes by itself: a half-typed number, an open question, a number typed for Set
+  all, why a save failed. The pressed thing stays open with the new character's number.
+- **A field taken off the page saves nothing** (`autoSave.js`): only Enter, leaving it or its buttons do.
 - **A page of a few groups shows them all under each other,** each with its name and the game's own number to a line;
   with nothing pressed the right side picks which group Set all changes (`ClickerPage.js`). A thing the game draws and
   doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
@@ -568,6 +571,11 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 - **A list of sentences becomes pictures with short names** (Ballot & Meritocracy; Lumi, 2026-12-23): the game's picture,
   a name of one to three words and what it gives; the whole sentence shows once pressed. The names stand in one list in
   the page, each with words of its sentence: another sentence in its place shows in full, never under a wrong name.
+- **A picture with words in it stands big enough to read them** (Bundles; Lumi, 2026-12-24): pressed, a banner has its
+  name over it and takes the whole right side, up to the game's own size. The side gets that room from the grid
+  (`usePress({ sideWidth })`): two banners to a line where both fit, one where they don't.
+- **What is only in a picture is said in words too:** what a pack gives stands under it, a muted word on the left (Always
+  on, Also, Not given) with its lines beside it, and the search finds it by them. What isn't sure isn't said.
 - **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
   for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
   line's end (`PressSwitch`) with what it means under its word. Why a flip failed stands over that line, which keeps its
@@ -948,3 +956,17 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **"Restart to use this"** stands, in amber, only at a setting that isn't what the injector started with.
 - **An automation's settings are on its page** in the Automation section, in that page's rows.
 - **Settings' drawing** is two sliders, Raw settings' a pair of braces.
+
+### History (decided 2026-12-24)
+
+- **Three lists, one shape:** Changes, Save copies and Config history. From 1280 px the picked line's detail stands
+  beside the list, where Raw settings has its picked setting (`detailSide.js`), and stays in view while the page
+  scrolls. Nothing in the list moves. In a smaller window it opens under its line.
+- **The newest change shows there** until another is picked; what the player touches there stays when a newer one comes.
+  Save copies says to pick one: a compare reads the whole save.
+- **A line's values are drawn once it is picked,** so a full log (300 actions, thousands of values) opens at once.
+- **Undo and Undo all are as wide,** so they stand in one column. What a refused Undo says stands beside the list,
+  at its top; the line says "Not undone". A question it asks is gone once another line is picked.
+- **A key's press on a line goes on into its detail,** and Escape back to the line: its buttons stand after the whole
+  list. A copy pressed again is compared again.
+- **A line is said in the page's words** ("Wardrobe: Fiona's golden food"), never the file's key.
