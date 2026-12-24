@@ -274,12 +274,13 @@ export const onOther = (what, then) => {
     });
 };
 
-// The game's longest word gets the place it may break (a soft hyphen).
-const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo");
+// The game's longest words get the place they may break (a soft hyphen).
+const breakable = (name) =>
+    name.replace("Intellectostampo", "Intellecto\u00adstampo").replace("Wasabaisamarama", "Wasabai\u00adsamarama");
 
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
- * the tile is near the screen. `search` adds words the top bar's search finds it by.
+ * the tile is near the screen. `search` adds words the top bar's search finds it by (a function where they change).
  *
  * @param {object} opts
  * @param {ReturnType<typeof usePress>} opts.press
@@ -333,7 +334,7 @@ export const PressTile = ({
                         bare() && "is-bare"
                     ),
                 "aria-pressed": () => String(press.open.val === id),
-                "data-search": () => `${called()} ${search}`,
+                "data-search": () => `${called()} ${typeof search === "function" ? search() : search}`,
                 tabindex: "-1",
                 onclick: (e) => {
                     press.toggle(id);
@@ -368,7 +369,8 @@ export const PressGrid = ({ className = "", ...props } = {}, ...tiles) =>
     div({ ...props, class: joinClasses("press-grid", className) }, ...tiles);
 
 /**
- * What the right side starts with: the thing's picture, its name, and lines under it (`lines`: text, or functions of it).
+ * What the right side starts with: the thing's picture, its name (a function where it changes: what is in a slot), and
+ * lines under it (`lines`: text, or functions of it).
  * `warning` says first, in amber, what is risky about changing it.
  */
 export const PressHead = ({ art, name, lines = [], warning = "" }) =>
@@ -380,7 +382,9 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
             // A long character name breaks at its underscores.
             h2(
                 { class: "press-head__name account-row__name" },
-                ...name.split("_").flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
+                ...(typeof name === "function"
+                    ? [name]
+                    : name.split("_").flatMap((part, i) => (i ? ["_", wbr(), part] : [part])))
             ),
             warning ? p({ class: "press-head__line is-warning" }, warning) : null,
             ...lines.map((line, i) =>

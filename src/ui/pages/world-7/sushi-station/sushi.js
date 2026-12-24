@@ -1,7 +1,8 @@
 /**
  * World 7 › Sushi Station: one page, laid out like the game's own screen. The slots lie on the left, on their plates
- * and over their fires; the game's three tabs, the Bucks, the shakers and the Fuel stand on the right, and what is
- * pressed opens under them, so nothing on the page moves.
+ * and over their fires; the game's three tabs, the Bucks, the shakers and the Fuel lead the right side, and what is
+ * pressed shows under them (PressPage.js), over the page's cheats. Where the window has less room they are one line over
+ * the slots.
  *
  * Station and Collection are two things: the first is what lies on the slots now, the second every sushi ever made, with
  * the level and bonus it keeps. Each tab's line under the title says so.
@@ -18,10 +19,9 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { art, artReady, loadArt } from "../../../services/gamePictures.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
+import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { executeCheatAction, gga, readCList } from "../../../services/api.js";
-import { Icons } from "../../../assets/icons.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { EmptyState } from "../../../components/EmptyState.js";
 import { NumberInput } from "../../../components/NumberInput.js";
@@ -41,20 +41,37 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
-import { AllToTool, trayLabel } from "../../../components/views/account/BulkActionBar.js";
+import { AllToTool, setAllLines } from "../../../components/views/account/BulkActionBar.js";
 import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
-import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
+import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { doublerRow, useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { createBoardEditor } from "../../../components/views/account/components/BoardEditor.js";
 import { GamePicture, tabPictures } from "../../../components/views/account/components/GamePicture.js";
-import { ItemPicture, ItemSlot, widthOf } from "../../../components/views/account/components/ItemSlot.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { ItemSlot, widthOf } from "../../../components/views/account/components/ItemSlot.js";
+import {
+    ACCOUNT,
+    bigBox,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BoxGrid,
+    PressAllLine,
+    PressAmount,
+    PressFrame,
+    PressLevel,
+    PressRest,
+    PressSteps,
+    SetAllLevels,
+    useFailures,
+} from "../../../components/views/account/components/PressParts.js";
 
-const { button, div, p, span } = van.tags;
+const { div, img, p, span } = van.tags;
 
 const COLUMNS = 15;
 const ROWS = 8;
@@ -83,7 +100,7 @@ const STATES = [
 ];
 
 const RESOURCES = [
-    { key: "bucks", index: 3, name: "Bucks", does: "Buys upgrades", picture: "Bucks", formatted: true },
+    { key: "bucks", index: 3, name: "Bucks", does: "Upgrades", picture: "Bucks", formatted: true },
     { key: "salt", index: 5, name: "Salt", does: "Tier up", picture: "Button7" },
     { key: "pepper", index: 6, name: "Pepper", does: "Perfect", picture: "Button8" },
     { key: "saffron", index: 7, name: "Saffron", does: "Hour of Bucks", picture: "Button9" },
@@ -126,18 +143,24 @@ const UI_PICTURES = [
     "Perfect",
 ];
 
-// How the page lies at its list's own width (sushi.css, data-fit): the side beside the slots, over them in one line, or
-// a phone's lines. A slot is never narrower than a finger needs: where the station's columns would be, it is turned.
-const WIDE = { from: 1000, side: 276 + 56 };
-const STRIP = 640;
-const CELL = { most: 72, least: 44 };
+// Where the game's tabs and numbers stand (sushi.css, data-fit): on the right side over what is pressed, or in one line
+// over the slots, on a phone in two. A slot is never narrower than a finger needs: where the station's columns would be,
+// it is turned.
+const TALL = 940;
+const STRIP = 560;
+const CELL = { most: 104, least: 44 };
 // A turned station's fires stand at its lines' ends, in a narrow column of their own.
 const FIRE_COLUMN = 28;
+/** A sushi's picture in the collection. */
+const BOX = [92, 80];
+/** A sushi stands small in the middle of its picture, whose empty edges the box may cut: it is drawn in bigger steps. */
+const sushiAt = (index, box) => pictureIn(`sushi:${index}`, box, box[0] >= 120 ? 3 : 2);
 
+const stateOf = (raw) => Math.min(1, toInt(raw ?? -1, { min: -1 }));
 const readSushi = (raw) => {
     const [state, xp, level] = raw.map((values) => toIndexedArray(values ?? []));
     return (index) => ({
-        state: Math.min(1, toInt(state[index] ?? -1, { min: -1 })),
+        state: stateOf(state[index]),
         xp: toNum(xp[index]),
         level: toInt(level[index], { min: 0 }),
     });
@@ -166,53 +189,29 @@ const upgradesOf = (rawDefinitions, rawOrder) => {
         .sort((a, b) => place(a) - place(b));
 };
 
-/**
- * A grid of slots under the arrow keys: Tab reaches one slot, the last one used, and an arrow goes to the nearest one
- * that way, however the grid lies.
- */
-const arrowGrid = () => {
-    const nodes = [];
-    let stop = null;
-    const usable = (node) => !node.disabled && !node.hidden;
-    const moveTab = (node) => {
-        if (stop) stop.tabIndex = -1;
-        stop = node;
-        node.tabIndex = 0;
-    };
+/** The arrow keys on the slots go to the nearest one that way, however the grid lies (turned, its lines are its columns). */
+const toNearest = (e) => {
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!way) return;
+    e.preventDefault();
+    e.stopPropagation(); // PressSide's own keys go line by line
     const middle = (node) => {
         const box = node.getBoundingClientRect();
         return [box.left + box.width / 2, box.top + box.height / 2];
     };
-    return {
-        add: (node) => (nodes.push(node), node),
-        props: {
-            tabIndex: -1,
-            onfocus: (e) => moveTab(e.currentTarget),
-            onkeydown: (e) => {
-                const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-                if (!way) return;
-                e.preventDefault();
-                const from = middle(e.currentTarget);
-                const [next] = nodes
-                    .filter((node) => node !== e.currentTarget && usable(node))
-                    .map((node) => {
-                        const by = middle(node).map((at, axis) => at - from[axis]);
-                        const along = by[0] * way[0] + by[1] * way[1];
-                        const aside = Math.abs(by[0] * way[1]) + Math.abs(by[1] * way[0]);
-                        return { node, along, cost: along + 3 * aside };
-                    })
-                    .filter(({ along }) => along > 4)
-                    .sort((a, b) => a.cost - b.cost);
-                next?.node.focus();
-            },
-        },
-        /** Tab needs a slot that is there: the first one, until another is used. */
-        settle: () => {
-            if (stop && usable(stop)) return;
-            const first = nodes.find(usable);
-            if (first) moveTab(first);
-        },
-    };
+    const from = middle(e.currentTarget);
+    const [next] = [...e.currentTarget.parentNode.childNodes]
+        .filter((node) => node !== e.currentTarget && node.nodeName.toLowerCase() === "button")
+        .filter((node) => !node.disabled && !node.hidden)
+        .map((node) => {
+            const by = middle(node).map((at, axis) => at - from[axis]);
+            const along = by[0] * way[0] + by[1] * way[1];
+            const aside = Math.abs(by[0] * way[1]) + Math.abs(by[1] * way[0]);
+            return { node, along, cost: along + 3 * aside };
+        })
+        .filter(({ along }) => along > 4)
+        .sort((a, b) => a.cost - b.cost);
+    next?.node.focus();
 };
 
 function SushiStation() {
@@ -228,16 +227,17 @@ function SushiStation() {
     const activeId = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeId);
     const stationPictures = picturesOf("station", { kind: "sushi" });
-    const collectionPictures = picturesOf("collection", { kind: "sushi" });
     const upgradePictures = picturesOf("upgrades", { kind: "sushi", box: 48, size: 40 });
     const { shown } = stationPictures;
     const Picture = (name, sizes) => GamePicture({ kind: "sushi", name, shown, ...sizes });
 
-    const slots = Array.from({ length: COLUMNS * ROWS }, () => ({
+    // What is pressed: "slot:4" or "sushi:12". Why a save failed is said on its picture too, once another is pressed.
+    const press = usePress({ whose: ACCOUNT });
+    const failures = useFailures(press);
+    const slots = Array.from({ length: COLUMNS * ROWS }, (_, index) => ({
         tier: van.state(0),
         plate: van.state(-1),
-        // Why its last save failed: said on the slot too, once its card is closed.
-        failure: van.state(""),
+        failure: failures.of(`slot:${index}`),
     }));
     const fires = Array.from({ length: COLUMNS }, () => van.state(-1));
     const resources = new Map(RESOURCES.map(({ key }) => [key, van.state(0)]));
@@ -250,22 +250,23 @@ function SushiStation() {
     // ── How it lies ──────────────────────────────────────────────────────────
 
     const width = van.state(0);
+    const tall = van.state(true);
     const fit = van.derive(() =>
-        !width.val || width.val >= WIDE.from ? "wide" : width.val >= STRIP ? "strip" : "phone"
+        !press.sheet.val && tall.val ? "wide" : !width.val || width.val >= STRIP ? "strip" : "phone"
     );
     // The columns and lines the station shows: outer ones with no slot and no fire take no room.
     const extent = van.state({ left: 0, right: COLUMNS - 1, top: 0, bottom: ROWS - 1 });
     const board = van.derive(() => {
         const { left, right, top, bottom } = extent.val;
         const [columns, lines] = [right - left + 1, bottom - top + 1];
-        // Beside the slots: a scrollbar's room, kept so one that comes or goes changes no slot, and off a phone their
-        // first and last picture's room to the edge.
+        // A scrollbar's room, kept so one that comes or goes changes no slot, and off a phone the first and last
+        // picture's room to the edge.
         const edge = fit.val === "phone" ? 8 : 38;
-        const room = (width.val || 1200) - (fit.val === "wide" ? WIDE.side : 0) - edge;
+        const room = (width.val || 1200) - edge;
         const turned = room / columns < CELL.least;
         const across = turned ? lines : columns;
         const cell = Math.min(CELL.most, Math.floor((room - (turned ? FIRE_COLUMN : 0)) / across));
-        const picture = Math.max(26, Math.min(52, cell - (turned ? 8 : 14)));
+        const picture = Math.max(26, cell - (turned ? 8 : cell > 80 ? 24 : 14));
         return { turned, across, cell, picture, fire: turned ? FIRE_COLUMN : picture + 4 };
     });
     const place = (column, line) => {
@@ -291,108 +292,79 @@ function SushiStation() {
         if (JSON.stringify(next) !== JSON.stringify(extent.val)) extent.val = next;
     };
 
-    // ── What was pressed: its card ───────────────────────────────────────────
+    // ── What was pressed ─────────────────────────────────────────────────────
 
-    const Card = ({ picture, name, sub, row }) => {
-        const head = div(
-            { class: "sushi-card__head" },
-            span({ class: "sushi-card__picture" }, picture),
-            div(
-                { class: "account-row__name-group" },
-                span({ class: "account-row__name" }, name),
-                span({ class: "account-row__sub-label" }, sub)
-            )
-        );
-        return row(head);
-    };
+    const BigSushi = (which) => img({ alt: "", src: () => (which() < 0 ? NOTHING : sushiAt(which(), bigBox(press))) });
 
-    const SlotCard = (index) => {
+    const SlotDetail = (index) => {
         const { tier, plate, failure } = slots[index];
         const path = `Sushi[0][${index}]`;
-        const fire = fires[index % COLUMNS];
-        const Note = (about) => () =>
-            about()?.does ? p({ class: "sushi-card__note" }, `${about().name}: ${about().does}`) : p({ hidden: true });
-        const row = Card({
-            picture: () =>
-                tier.val
-                    ? ItemPicture(String(tier.val - 1), { box: 48, size: 42, most: 50 }, "sushi")
-                    : span({ hidden: true }),
+        const about = (what) => (what?.does ? `${what.name}: ${what.does}` : "");
+        return PressLevel({
+            art: BigSushi(() => tier.val - 1),
             name: () => (tier.val ? nameOf(tier.val) : "Empty slot"),
-            sub: () => [`Slot ${index + 1}`, plateOf(plate.val)?.name].filter(Boolean).join(" · "),
-            row: (head) =>
-                ClampedLevelRow({
-                    valueState: tier,
-                    writePath: path,
-                    // Saved and read back as the game holds it: one less, -1 for an empty slot.
-                    write: (next) => inTurn(async () => Number(await writeVerified(path, next - 1)) + 1),
-                    max: () => maxTier.val,
-                    integerMode: "round",
-                    renderInfo: () => head,
-                    renderBadge: () => "Tier",
-                    inputProps: { "aria-label": `Slot ${index + 1} tier` },
-                    renderExtraActions: ({ applyValue }) =>
-                        ActionButton({
-                            label: "Empty",
-                            disabled: () => tier.val === 0,
-                            onClick: (e) => {
-                                e.preventDefault();
-                                void applyValue(0);
-                            },
-                        }),
-                    more: false,
-                    failure,
+            lines: [
+                `Slot ${index + 1}`,
+                () => about(plateOf(plate.val)),
+                () => about(fireOf(fires[index % COLUMNS].val)),
+            ],
+            word: "Tier",
+            valueState: tier,
+            writePath: path,
+            // Saved and read back as the game holds it: one less, -1 for an empty slot.
+            write: (next) => inTurn(async () => Number(await writeVerified(path, next - 1)) + 1),
+            max: () => maxTier.val,
+            integerMode: "round",
+            inputProps: { "aria-label": `Slot ${index + 1} tier` },
+            extra: ({ applyValue }) =>
+                ActionButton({
+                    label: "Empty",
+                    className: "sushi-empty",
+                    disabled: () => tier.val === 0,
+                    onClick: (e) => {
+                        e.preventDefault();
+                        void applyValue(0);
+                    },
                 }),
+            failure,
         });
-        return div(
-            { class: "sushi-card" },
-            row,
-            div(
-                { class: "sushi-card__notes" },
-                Note(() => plateOf(plate.val)),
-                Note(() => fireOf(fire.val))
-            )
-        );
     };
 
-    const SushiCard = (index) => {
+    const SushiDetail = (index) => {
         const entry = sushi.val.find((each) => each.index === index);
-        const fields = [
-            {
-                key: "state",
+        const [state, xp, level] = [5, 6, 7].map((part) => `Sushi[${part}][${index}]`);
+        // Each number saves by itself, so the ones the game changed meanwhile stay as they are.
+        const save = (path) => (next) => inTurn(() => writeVerified(path, next));
+        return div(
+            { class: "press-lines sushi-lines" },
+            PressHead({
+                art: BigSushi(() => index),
+                name: entry.name,
+                lines: [entry.bonus, `Tier ${index + 1}`].filter(Boolean),
+            }),
+            PressSteps({
+                thing: entry.name,
                 label: "State",
                 steps: STATES,
-                min: -1,
                 valueState: entry.state,
-                paths: [`Sushi[5][${index}]`],
-            },
-            { key: "level", label: "Level", valueState: entry.level, paths: [`Sushi[7][${index}]`] },
-            {
-                key: "xp",
+                failure: failures.of(`sushi:${index}`, "state"),
+                save: save(state),
+                read: async () => stateOf(await gga(state)),
+            }),
+            PressAmount({
+                thing: entry.name,
+                label: "Level",
+                valueState: entry.level,
+                write: save(level),
+                failure: failures.of(`sushi:${index}`, "level"),
+            }),
+            PressAmount({
+                thing: entry.name,
                 label: "Knowledge XP",
-                formatted: true,
+                float: true,
                 valueState: entry.xp,
-                paths: [`Sushi[6][${index}]`],
-            },
-        ];
-        return div(
-            { class: "sushi-card sushi-card--sushi number-fits" },
-            Card({
-                picture: ItemPicture(String(index), { box: 48, size: 42, most: 50 }, "sushi"),
-                name: entry.name,
-                sub: [`Tier ${index + 1}`, entry.bonus].filter(Boolean).join(" · "),
-                row: (head) =>
-                    ValueTableRow({
-                        name: entry.name,
-                        info: head,
-                        fields,
-                        // Only what the player changed is written; the rest shows what the game holds by then.
-                        read: async () => {
-                            const raw = await Promise.all(fields.map((field) => gga(field.paths[0])));
-                            return readSushi([[raw[0]], [raw[2]], [raw[1]]])(0);
-                        },
-                        runWrite: inTurn,
-                        failure: entry.failure,
-                    }),
+                write: save(xp),
+                failure: failures.of(`sushi:${index}`, "xp"),
             }),
             AddXp(entry)
         );
@@ -428,75 +400,42 @@ function SushiStation() {
                     }),
                 { onError: (caught) => (said.val = { text: saveFailureReason(caught), failed: true }) }
             );
-        return div(
-            { class: "sushi-card__make" },
-            span({ class: "sushi-card__word" }, "XP as if you made"),
-            NumberInput({
-                value: times,
-                mode: "int",
-                "aria-label": `How many ${entry.name} the XP is for`,
-                oninput: (e) => (times.val = e.target.value),
-                onDecrement: () => step(-1),
-                onIncrement: () => step(1),
-            }),
-            ActionButton({ label: "Add Knowledge XP", status, onClick: add }),
-            span(
-                { class: () => `sushi-card__said${said.val.failed ? " is-failed" : ""}`, role: "status" },
+        const row = AccountRow({
+            rowClass: "press-values press-field sushi-make",
+            info: span({ class: "press-field__word" }, "XP as if you made"),
+            controls: [
+                NumberInput({
+                    value: times,
+                    mode: "int",
+                    "aria-label": `How many ${entry.name} the XP is for`,
+                    oninput: (e) => (times.val = e.target.value),
+                    onDecrement: () => step(-1),
+                    onIncrement: () => step(1),
+                }),
+                ActionButton({ label: "Add XP", status, onClick: add }),
+            ],
+        });
+        row.append(
+            p(
+                { class: () => `sushi-make__said${said.val.failed ? " is-failed" : ""}`, role: "status" },
                 () => said.val.text
             )
         );
+        return row;
     };
-
-    const editor = createBoardEditor({
-        id: "sushi-card",
-        titled: false,
-        title: (key) => {
-            const [kind, index] = key.split(":");
-            return kind === "slot"
-                ? `Slot ${Number(index) + 1}`
-                : sushi.val.find((entry) => entry.index === Number(index)).name;
-        },
-        row: (key) => {
-            const [kind, index] = key.split(":");
-            return kind === "slot" ? SlotCard(Number(index)) : SushiCard(Number(index));
-        },
-    });
-    editor.panel.classList.add("board-card");
-    // Where the card lies over the slots it needs a way out beside the pressed one, which may be scrolled away.
-    const close = () => {
-        const square = list.querySelector(`[data-square="${editor.picked.val}"]`);
-        editor.close();
-        square?.focus({ preventScroll: true });
-    };
-    editor.panel.prepend(
-        button(
-            { type: "button", class: "sushi-card__close btn-quiet", "aria-label": "Close", onclick: close },
-            Icons.Close()
-        )
-    );
-
-    const press = (key) => ({
-        ...editor.squareProps(key),
-        onclick: (e) => {
-            const node = e.currentTarget;
-            hideTooltip(node);
-            editor.toggle(key, e);
-            // Once the card stands: a slot it would lie over comes out from under it (sushi.css keeps its height free).
-            setTimeout(() => {
-                if (editor.picked.val !== key || fit.val === "wide") return;
-                list.style.setProperty("--card-height", `${editor.panel.offsetHeight}px`);
-                node.scrollIntoView({ block: "nearest" });
-            });
-        },
-    });
-
-    // The card says it all for its own square. Over the slots it has scrolled them, and what comes to lie under the
-    // finger says nothing either.
-    const tells = (key) => editor.picked.val !== key && !(editor.picked.val && fit.val !== "wide");
 
     // ── Station ──────────────────────────────────────────────────────────────
 
-    const slotGrid = arrowGrid();
+    const pressedBy = (key) => ({
+        tabIndex: -1,
+        "aria-pressed": () => String(press.open.val === key),
+        onclick: (e) => {
+            hideTooltip(e.currentTarget);
+            press.toggle(key);
+            // From the keyboard the keys go on in what it opened.
+            if (e.detail === 0 && press.open.rawVal === key) press.enter?.();
+        },
+    });
     const Slot = ({ tier, plate, failure }, index) => {
         const [column, line] = [index % COLUMNS, Math.floor(index / COLUMNS)];
         const says = () => (tier.val ? nameOf(tier.val) : "Empty");
@@ -510,10 +449,10 @@ function SushiStation() {
                 return { box, size: box - 4, most: box + 2 };
             },
             state: () => (plate.val === -1 ? "closed" : "open"),
-            selected: () => editor.picked.val === `slot:${index}`,
+            selected: () => press.open.val === `slot:${index}`,
             props: {
-                ...slotGrid.props,
-                ...press(`slot:${index}`),
+                ...pressedBy(`slot:${index}`),
+                onkeydown: toNearest,
                 disabled: () => plate.val === -1,
                 hidden: () => !inExtent(column, line),
                 style: () => `--at: ${place(column, line)}`,
@@ -539,9 +478,14 @@ function SushiStation() {
             node,
             () => [tier.val && says(), plateOf(plate.val)?.name, failure.val].filter(Boolean).join(" · "),
             "top",
-            () => tells(`slot:${index}`)
+            () => press.open.val !== `slot:${index}`
         );
-        return slotGrid.add(node);
+        // What the page's keys and its search know it by (PressPage.js), as Storage's slots.
+        const tile = { node, picture: "", near: van.state(true) };
+        press.tiles.set(`slot:${index}`, tile);
+        press.watch(node, tile);
+        node.addEventListener("searchfound", () => (press.open.val = `slot:${index}`));
+        return node;
     };
     // The fire under a column (at its end, where the station is turned), read only as in the game's shop.
     const Fire = (fire, column) => {
@@ -597,44 +541,28 @@ function SushiStation() {
 
     // ── Collection ───────────────────────────────────────────────────────────
 
-    const sushiGrid = arrowGrid();
-    const collection = div({ class: "sushi-collection" });
+    const collection = BoxGrid({ box: BOX, longWords: true, className: "sushi-collection" });
     const reconcileCollection = createStaticRowReconciler(collection);
+    const wordOf = (entry) => STATES.find((step) => step.value === entry.state.val).label;
     const Sushi = (entry) => {
         const key = `sushi:${entry.index}`;
-        const tier = `Tier ${entry.index + 1}`;
-        const word = () => STATES.find((step) => step.value === entry.state.val).label;
-        const node = ItemSlot({
-            kind: "sushi",
-            item: () => String(entry.index),
-            name: () => entry.name,
-            amount: () => (entry.state.val === -1 ? "" : `Lv ${entry.level.val}`),
-            picture: () => ({ box: 48, size: 44, most: 50 }),
-            selected: () => editor.picked.val === key,
-            props: {
-                ...sushiGrid.props,
-                ...press(key),
-                "data-state": () => String(entry.state.val),
-                "data-failed": () => String(Boolean(entry.failure.val)),
-                "data-search": () => `${entry.name} ${tier} ${entry.bonus} ${word()}`,
-                "aria-label": () =>
-                    [entry.name, tier, word(), entry.state.val !== -1 && `level ${entry.level.val}`, entry.failure.val]
-                        .filter(Boolean)
-                        .join(", "),
-            },
+        const node = PressTile({
+            press,
+            id: key,
+            name: entry.name,
+            note: () => (entry.state.val === -1 ? "Not made" : `Lv ${entry.level.val.toLocaleString("en-US")}`),
+            art: () => sushiAt(entry.index, BOX),
+            search: () => `Tier ${entry.index + 1} ${entry.bonus} ${wordOf(entry)}`,
+            failed: () => failures.on(key),
+            bare: () => entry.state.val === -1,
         });
-        node.append(
-            span({ class: "sushi-perfect", "aria-hidden": "true", hidden: () => entry.state.val !== 1 }, () =>
+        // The game's own mark of a Perfect one, on its picture's corner.
+        node.querySelector(".press-tile__art").append(
+            span({ class: "sushi-perfect", hidden: () => entry.state.val !== 1 }, () =>
                 Picture("Perfect", { box: 18, size: 17 })
             )
         );
-        withTooltip(
-            node,
-            () => [entry.name, tier, entry.state.val !== 0 && word(), entry.failure.val].filter(Boolean).join(" · "),
-            "top",
-            () => tells(key)
-        );
-        entry.node = sushiGrid.add(node);
+        entry.node = node;
         return node;
     };
 
@@ -661,11 +589,6 @@ function SushiStation() {
                     })
                 ),
         });
-    const madeLabel = () => {
-        const lines = shownSushi();
-        if (isSearching()) return `${lines.length} matching sushi`;
-        return `${lines.filter((entry) => entry.state.val >= 0).length} of ${lines.length} made`;
-    };
 
     // ── Upgrades ─────────────────────────────────────────────────────────────
 
@@ -688,13 +611,79 @@ function SushiStation() {
             ],
             ...doublerRow(entry, doublers, upgradePictures.rowClass),
         }));
-    const upgradesLabel = () => {
-        const n = upgrades.val.filter((entry) => shownBySearch(entry.node)).length;
-        const doubled = doublersRead.val
-            ? `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`
-            : "couldn't read the 2×, Refresh tries again";
-        return `${trayLabel(n, (count) => (count === 1 ? "upgrade" : "upgrades"))} · ${doubled}`;
-    };
+    const upgradeWord = (n) => (n === 1 ? "upgrade" : "upgrades");
+    const shownUpgrades = () => upgrades.val.filter((entry) => shownBySearch(entry.node));
+    const capped = () => shownUpgrades().filter(({ maxLevel }) => maxLevel !== null);
+    const upgradeBulk = useWriteStatus();
+    const UpgradeTools = (ask) => [
+        SetAllLevels({
+            press,
+            ask,
+            word: upgradeWord,
+            bulk: upgradeBulk,
+            disabled: () => loading.val,
+            lines: () => setAllLines(upgradeRows),
+        }),
+        ActionButton({
+            label: "Max all",
+            status: upgradeBulk.status,
+            disabled: () => loading.val || !capped().length,
+            onClick: async (e) => {
+                e.preventDefault();
+                const { ok, cancelled } = await upgradeBulk.run(() =>
+                    runBulkSet({
+                        entries: capped(),
+                        getTargetValue: ({ maxLevel }) => maxLevel,
+                        getValueState: ({ level }) => level,
+                        getPath: ({ index }) => `Sushi[2][${index}]`,
+                    })
+                );
+                // Some of it may have landed: the page shows what the game holds.
+                if (!ok && !cancelled) await load();
+            },
+        }),
+    ];
+
+    // ── Nothing pressed: all of the open tab's ───────────────────────────────
+
+    const openSlots = () => slots.filter(({ plate }) => plate.val !== -1);
+    const filled = () => openSlots().filter(({ tier }) => tier.val);
+    const highest = (tiers) => [...new Set(tiers)].sort((a, b) => b - a);
+    const made = () => shownSushi().filter((entry) => entry.state.val !== -1);
+    const restOf = (id, opts) => PressRest({ press, activeId, hidden: () => activeId.val !== id, ...opts });
+    const rest = div(
+        restOf("station", {
+            things: openSlots,
+            stack: () => highest(filled().map(({ tier }) => tier.val)),
+            artOf: (tier, box) => sushiAt(tier - 1, box),
+            word: (n) => (n === 1 ? "slot" : "slots"),
+            where: () => `${filled().length} with sushi`,
+            tools: () => [],
+            hidden: () => activeId.val !== "station" || !hasStation(),
+        }),
+        restOf("upgrades", {
+            things: shownUpgrades,
+            picture: ({ index }) => `sushi:Upg${index}`,
+            word: upgradeWord,
+            where: () =>
+                doublersRead.val
+                    ? `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`
+                    : "Couldn't read the 2×. Refresh tries again.",
+            fieldWord: "Level",
+            className: "press-pair",
+            busy: () => upgradeBulk.status.val === "loading",
+            tools: UpgradeTools,
+        }),
+        restOf("collection", {
+            things: shownSushi,
+            stack: () => made().reverse(),
+            artOf: ({ index }, box) => sushiAt(index, box),
+            word: () => "sushi",
+            where: () => `${made().length} made`,
+            busy: inTurn.busy,
+            tools: (ask) => [div({ class: "press-steps-all sushi-states" }, AllTo(ask))],
+        })
+    );
 
     // ── The game's right side: its tabs, Bucks, shakers and Fuel ─────────────
 
@@ -760,7 +749,6 @@ function SushiStation() {
                         state: van.state(-1),
                         level: van.state(0),
                         xp: van.state(0),
-                        failure: van.state(""),
                     }
             );
             const knownUpgrades = new Map(upgrades.val.map((entry) => [entry.index, entry]));
@@ -772,13 +760,9 @@ function SushiStation() {
             await Promise.all([
                 loadArt("sushi", UI_PICTURES),
                 stationPictures.load([...new Set([...onSlots, ...pictures])]),
-                collectionPictures.load(pictures),
+                loadArt("sushi", pictures),
                 upgradePictures.load(nextUpgrades.map((entry) => `Upg${entry.index}`)),
             ]);
-            // With none from the game, only the first ones were asked for: a slot says its sushi's name once it knows
-            // there's no picture of it.
-            if (!shown.val) await loadArt("sushi", pictures);
-
             sushi.val = next;
             upgrades.val = nextUpgrades;
             maxTier.val = named.length ? named[named.length - 1].index + 1 : 0;
@@ -795,12 +779,7 @@ function SushiStation() {
 
             reconcileCollection(next.map((entry) => entry.rawName).join("|"), () => next.map(Sushi));
             reconcileUpgrades(nextUpgrades.map((entry) => entry.rawName).join("|"), () => nextUpgrades.map(UpgradeRow));
-            const [kind, index] = (editor.picked.val ?? "").split(":");
-            if (kind === "slot" && slots[index].plate.val === -1) editor.close();
-            requestAnimationFrame(() => {
-                slotGrid.settle();
-                sushiGrid.settle();
-            });
+            if (press.open.val?.startsWith("slot:") && slots[press.open.val.slice(5)].plate.val === -1) press.close();
         });
     load();
 
@@ -817,37 +796,54 @@ function SushiStation() {
             Picture(tab.picture, { box: 56, size: 48, most: 72 }),
             span({ class: "sushi-tab__word" }, tab.label),
         ],
-        onTab: editor.close,
+        onTab: press.close,
         busy: inTurn.busy,
-        tools: toolsPerTab({ collection: AllTo }),
-        toolsOn: (id) => id === "collection",
-        toolsLabel: ({ val: id }) => (id === "collection" ? madeLabel() : upgradesLabel()),
-        setAll: { word: (n) => (n === 1 ? "upgrade" : "upgrades") },
     });
-    // The list's own tabs lead the right side, as the game has them; the slots and their tray stand beside it.
+    list.querySelector(".tabbed-list__head").append(
+        div({ hidden: () => activeId.val === "station" }, PressAllLine(press))
+    );
+    const side = PressSide({
+        press,
+        list,
+        name: "Sushi",
+        rest,
+        detail: (id) => {
+            const [kind, index] = id.split(":");
+            return kind === "slot" ? SlotDetail(Number(index)) : SushiDetail(Number(index));
+        },
+    });
+
+    // The list's own tabs lead the game's part, as the game has them: over what is pressed, or in a line over the slots.
     const [bucks, salt, pepper, saffron, fuel] = RESOURCES.map(Resource);
-    const side = div(
-        { class: "sushi-side" },
+    const own = div(
+        { class: "sushi-side", "data-fit": () => fit.val },
         list.querySelector(".tabbed-list__tabs"),
         bucks,
         div({ class: "sushi-shakers number-fits" }, salt, pepper, saffron),
         fuel
     );
-    const main = editor.closesOnEscape(div({ class: "sushi-main" }, ...list.childNodes));
-    list.append(side, main, editor.closesOnEscape(editor.panel));
-    new ResizeObserver(() => list.clientWidth && (width.val = widthOf(list))).observe(list);
+    van.derive(() => (fit.val === "wide" ? side : list).prepend(own));
+    new ResizeObserver(() => {
+        if (!list.clientWidth) return;
+        width.val = widthOf(list);
+        tall.val = window.innerHeight >= TALL;
+    }).observe(list);
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container sushi-page",
+    return PressFrame({
+        rootClass: "tab-container scroll-container press-page sushi-page",
         title: "Sushi Station",
         automation: { page: "automation.sushi" },
         description: () => TABS.find((tab) => tab.id === activeId.val).says,
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        reads: "the station",
+        load: () => {
+            failures.clear();
+            return load();
+        },
+        busy: () => upgradeBulk.status.val === "loading",
         state: { loading, error },
-        loadingText: "Reading the station",
-        errorTitle: "Couldn't read the station",
-        initialWrapperClass: "account-list",
-        body: div({ class: "account-list account-list--tabbed", "data-fit": () => fit.val }, list),
+        pictures: shown,
+        list,
+        side,
     });
 }
 
