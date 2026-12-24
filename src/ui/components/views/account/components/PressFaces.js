@@ -4,7 +4,7 @@
  */
 import van from "../../../../vendor/van-1.6.0.js";
 import { gga, readGgaEntries } from "../../../../services/api.js";
-import { loadArt } from "../../../../services/gamePictures.js";
+import { art, loadArt } from "../../../../services/gamePictures.js";
 import { pictureIn } from "./PressPage.js";
 import { PressPick } from "./PressParts.js";
 
@@ -31,8 +31,9 @@ export const readPeople = async () => {
         ...each,
         picture: String(entries[each.name]?.h?.CharacterClass ?? entries[each.name]?.CharacterClass ?? 1),
     }));
-    await loadArt("class", [...new Set(people.map(({ picture }) => picture))]);
-    return people;
+    await loadArt("class", ["1", ...people.map(({ picture }) => picture)]);
+    // A class the game has no picture for (0, or one newer than the menu knows) is the figure too.
+    return people.map((each) => (art.get(`class:${each.picture}`) ? each : { ...each, picture: "1" }));
 };
 
 /** `people`: readPeople's; `on(number)`, `save(number)` and the rest as PressPick's. */
