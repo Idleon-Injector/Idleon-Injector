@@ -129,7 +129,7 @@ test("tiles made again leave nothing of the old ones following the page", async 
     const following = async (times) => {
         for (let i = 0; i < times; i++) await levels.show([{ things: [salt(0, 1, { name: `Salt ${times}-${i}` })] }]);
         // What VanJS keeps for good follows no node.
-        return levels.press.room._listeners.filter(({ _dom }) => !_dom?.nodeType).length;
+        return levels.press.room._listeners.filter(({ _dom }) => _dom && !_dom.nodeType).length;
     };
     const once = await following(1);
     assert.equal(await following(8), once);
