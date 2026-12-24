@@ -25,8 +25,7 @@ import {
 const { div } = van.tags;
 
 const CHEAT = "automation refinery";
-const DESCRIPTION =
-    "Full salt bars claimed so the salts rank up. At its stop-at, a salt goes on auto-refine until you turn that off in the game.";
+const DESCRIPTION = "Claims full salt bars, so the salts rank up.";
 // The refinery menu's three tabs, three salts each.
 const TABS = ["Combustion", "Synthesis", "Polymerization"];
 const WORDS = ["salt", "salts"];
@@ -77,7 +76,10 @@ const RefineryAutomationTab = () => {
                 () => (shut() ? "Not unlocked yet" : `Rank ${formatNumber(now().rank)}`),
                 () => (shut() ? "" : `Bar ${formatNumber(Math.floor(now().charge))} of ${formatNumber(now().cap)}`),
             ],
-            waits: () => (stopAt.val !== null && now().rank >= stopAt.val ? "At its stop rank." : ""),
+            waits: () =>
+                stopAt.val !== null && now().rank >= stopAt.val
+                    ? "At its stop rank it goes on auto-refine, until you turn that off in the game."
+                    : "",
         });
     };
 

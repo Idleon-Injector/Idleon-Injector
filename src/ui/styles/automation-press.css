@@ -220,13 +220,20 @@
 .press-side .auto-main .automation-row__status {
     min-height: 2.5rem;
 }
+.press-side .auto-main .press-switch__note {
+    min-height: calc(2.5rem + 10px);
+}
 .auto-settings {
     grid-row: 6;
     grid-column: 1 / -1;
     margin-top: 16px;
 }
-.auto-settings > .press-field ~ .press-switch {
+/* A grey line belongs to what is over it: the next setting stands clearly further away. */
+.auto-settings > .press-switch ~ .press-switch {
     margin-top: 12px;
+}
+.auto-settings > .press-field + .press-switch {
+    margin-top: 18px;
 }
 .viewport .auto-press .auto-rest .tabbed-list__tools-row:not(.tabbed-list__answer) {
     display: block;
@@ -292,6 +299,7 @@
 .auto-press .auto-rest .tabbed-list__tool-label {
     display: block;
     min-width: 46px;
+    padding: 0;
     font-size: 0.875rem;
     color: var(--c-text-muted);
 }
@@ -377,6 +385,9 @@
     grid-template-rows: 40px minmax(28px, auto);
     grid-template-columns: clamp(88px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr) auto;
     margin-top: 10px;
+}
+.viewport .press-values.auto-field + .auto-field {
+    margin-top: 28px;
 }
 .auto-field .auto-field__note {
     grid-row: 2;

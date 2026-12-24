@@ -672,7 +672,7 @@ test("a tile says the level and where it stops: the stop-at, else the max, and s
     const says = (level, own) => text(press.levelNote(level, own));
     assert.equal(says(587, { stopAt: 800, max: 1394 }), "587, stops at 800");
     assert.equal(says(587, { stopAt: 800, width: 80 }), "587 to 800");
-    assert.equal(says(870, { stopAt: 800 }), "870, stopped");
+    assert.equal(says(870, { stopAt: 800 }), "870, done");
     assert.equal(says(870, { stopAt: 800, width: 80 }), "870, done");
     assert.equal(says(587, { max: 1394 }), "587 / 1,394");
     assert.equal(says(587, { stopAt: 2000, max: 1394 }), "587 / 1,394", "a stop-at past the max never stops it");

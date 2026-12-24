@@ -64,7 +64,7 @@ const GamingAutomationTab = () => {
     const upgrades = new Map(); // id -> state of the game's row
     const page = useAutomationPress();
     const top = page.group("top", { small: true });
-    const garden = page.group("garden", { nine: true, box: [72, 64] });
+    const garden = page.group("garden", { nine: true, box: [106, 76] });
     const imports = page.group("imports", { nine: true });
     const bought = () => [...garden.things(), ...imports.things()];
     const body = div(
@@ -111,6 +111,7 @@ const GamingAutomationTab = () => {
             name,
             picture: pictureOf(id),
             scale: id === "mutation" ? 3 : null, // a small file, drawn as big as the others
+            whole: !isImport({ id }), // the garden's wide signs
             state: upgrades.get(id),
             price: (cost) => `${costText(cost)} bits`,
         });
