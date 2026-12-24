@@ -30,7 +30,7 @@ const bonusRaw = (raw, index) =>
 const upgradeBonus = (raw, index, number = null) =>
     bonusText(number === null ? bonusRaw(raw, index).replace("{x", "}x") : bonusRaw(raw, index), number);
 const whatItDoes = (raw, index) => {
-    if (index === 0) return "";
+    if (index === 0) return "The game's own name for it. Each level gives 1% Breeding EXP.";
     const { short, more } = upgradeWords(raw);
     return [short && !/[.!?]$/.test(short) ? `${short}.` : short, more].filter(Boolean).join(" ");
 };
