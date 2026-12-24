@@ -148,7 +148,8 @@ export const loadPictures = (keys) => {
  * @param {boolean} [opts.reset] whether there is a Reset all
  * @param {{ word: *, write?: Function, pick?: Node, of?: Function }} [opts.setAll] for things without a max: the word
  *   before its field ("Level"), how one saves where its `path` won't do, and where the things are of two kinds, the pick
- *   of which it sets and `of(thing)`, whether a thing is one of them
+ *   of which it sets and `of(thing)`, whether a thing is one of them;
+ *   `isLevel: false` and `sets(n)`, what its question counts, where the number is no level ("Lower 3 charges to 1?")
  * @param {(thing: *, level: number) => *} [opts.note] what a tile says under its name, instead of "12 / 100"
  * @param {(thing: *, level: number) => boolean} [opts.bare] whether its tile stands back
  * @param {(thing: *) => boolean} [opts.hidden] whether its tile waits unseen (PressTile's)
@@ -278,7 +279,8 @@ export const usePressLevels = ({
                 SetAllLevels({
                     press,
                     ask,
-                    word,
+                    word: setAll.sets ?? word,
+                    isLevel: () => setAll.isLevel ?? true,
                     bulk,
                     disabled: () => unread() || !acts().length,
                     lines: () =>
