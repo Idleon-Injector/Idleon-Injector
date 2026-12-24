@@ -25,10 +25,9 @@ const pages = await Promise.all(pageFiles().map(loadPage));
 const NO_LINES = {
     "automation pages switch what other pages list": /^automation\./,
     "the player's own things": /^account\.(player|attire-rack|wardrobe|storage-tabs)$/,
-    "single numbers and settings, named in the code":
-        /^(account\.(orion|poppy)|w4\.(rift|breeding\.arena)|w7\.button)$/,
+    "single numbers and settings, named in the code": /^(account\.(orion|poppy)|w4\.(rift|breeding\.arena))$/,
     "rows named by their place (a kitchen, a printer, a yard slot)":
-        /^(w1\.(anvil|forge)|w3\.(printer|traps|worship)|w4\.(cooking\.tables|breeding\.(eggs|fenceyard|territory))|w7\.research\.grid)$/,
+        /^(w1\.(anvil|forge)|w3\.(printer|traps|worship)|w4\.(cooking\.tables|breeding\.(eggs|fenceyard|territory)))$/,
     "the same four cauldrons, or mobs Death Note has": /^w2\.(cauldrons|killroy)$/,
     "items, found by what drops them": /^w5\.slab$/,
 };
@@ -72,7 +71,7 @@ for (const page of pages.filter(({ id, lines }) => lines && id !== "account.map"
                 tabRequest.val = { page: page.id, tab: page.tabs[0].id, pick };
                 await new Promise(setImmediate);
             }
-            const rows = ["account-row", "item-slot"]
+            const rows = ["account-row", "item-slot", "press-tile"]
                 .flatMap((name) => byClass(node, name))
                 // `data-search` finds a row by words it doesn't show, as the page's own search does.
                 .map((row) => words(`${text(row)} ${row.attributes?.["data-search"] ?? ""}`));

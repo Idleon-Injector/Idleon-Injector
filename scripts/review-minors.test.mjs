@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { importRepo, loadUi, pathsRead, pressDim, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pressDim, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -84,37 +84,47 @@ test("upgrade vault: Max all waits while the vault is read again", async () => {
     await until(() => !attrOf(button(root, "Max all"), "disabled"), "Max all once the vault is read");
 });
 
+// What changes everything at once stands first on the right.
+const restLine = (root) => text(byClass(root, "press-side__one")[0]);
+const setAll = (root, value) => {
+    const tool = byClass(root, "account-setall-row")[0];
+    type(inputs(tool)[0], value);
+    click(button(tool, "Set all"));
+};
+const tilesShow = (r) => byClass(r, "press-tile").length > 3;
+const openTab = (root, label) =>
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === label)
+        .listeners.click();
+
 test("clam work: Set all refuses a number too big to stay whole, and writes nothing", async () => {
     const before = gga.Menagerie[0][8];
-    const root = await openPage("src/ui/pages/world-7/clam-work/clam-work.js", (r) =>
-        Boolean(byClass(r, "account-setall-row")[0])
-    );
+    const root = await openPage("src/ui/pages/world-7/clam-work/clam-work.js", tilesShow);
     const since = requests.length;
-    type(inputs(byClass(root, "account-setall-row")[0])[0], "9007199254740992");
-    click(button(byClass(root, "account-setall-row")[0], "Set all"));
+    setAll(root, "9007199254740992");
     await wait(30);
     const yes = byClass(root, "tabbed-list__yes")[0];
-    if (/\?|max under/.test(trayLine(root)) && yes) click(yes);
-    await until(() => /^Whole numbers only/.test(trayLine(root)), "the refusal on the tray's line");
+    if (yes && !yes.attributes.hidden) click(yes);
+    await until(() => /Whole numbers only/i.test(restLine(root)), "the refusal beside Set all");
     assert.equal(gga.Menagerie[0][8], before);
     assert.ok(!requests.slice(since).some((entry) => /write/.test(entry)), "nothing written");
 });
 
-test("menagerie: Set all reads the page again after its write, so the Lumi rate and missions follow", async () => {
-    const root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", (r) =>
-        Boolean(byClass(r, "account-setall-row")[0])
-    );
+test("menagerie: after Set all the game is asked again, so the Lumi rate and missions follow", async () => {
+    const root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", tilesShow);
+    openTab(root, "Boosts");
+    await until(() => /All 25 boosts/.test(restLine(root)), "the boosts' own tools");
+    gga.Menagerie[3].fill(0);
+    click(button(root, "Refresh"));
+    const levels = () => byClass(root, "press-tile").filter((tile) => /Lv 0$/.test(text(tile))).length;
+    await until(() => levels() === 25 && !attrOf(button(root, "Refresh"), "disabled"), "the boosts at 0");
     const since = requests.length;
-    type(inputs(byClass(root, "account-setall-row")[0])[0], 5);
-    click(button(byClass(root, "account-setall-row")[0], "Set all"));
-    const asked = () => /\?|max under/.test(trayLine(root));
-    await until(() => gga.Menagerie[0][2] === 5 || asked(), "the Set all write or its question");
-    if (asked()) click(byClass(root, "tabbed-list__yes")[0]);
-    await until(() => gga.Menagerie[0][2] === 5, "the Set all write");
+    setAll(root, 5);
+    await until(() => gga.Menagerie[3].slice(0, 25).every((level) => level === 5), "the Set all write");
     const wrote = requests.findIndex((entry, i) => i >= since && /write/.test(entry));
     await until(
         () => requests.slice(wrote).some((entry) => /computed\/read/.test(entry)),
-        "the page to read the game again"
+        "the game to be asked again"
     );
 });
 
@@ -124,42 +134,40 @@ test("menagerie: the page opens when the game can't work out the Lumi rate, and 
         String(options?.body).includes("LumiGainRate")
             ? new Response(JSON.stringify({ error: "Computed helper threw (menagerie.LumiGainRate)" }), { status: 500 })
             : realFetch(url, options);
+    const rate = (root) => text(byClass(root, "amount-left")[0]);
     let root;
     try {
-        root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", (r) =>
-            Boolean(byClass(r, "account-setall-row")[0])
+        root = await openPage("src/ui/pages/world-7/menagerie/menagerie.js", tilesShow);
+        await until(() => rate(root) === "Couldn't read Lumi per hour", "it to say so");
+        const mission = byClass(root, "press-tile").find((tile) =>
+            /^Done /.test(text(byClass(tile, "press-tile__note")[0]))
         );
-        assert.equal(text(byClass(root, "amount-left")[0]), "Couldn't read Lumi per hour");
-        assert.ok(inputs(root).length > 10, "the rows to edit");
+        const { one } = await pressOne(root, text(byClass(mission, "press-tile__name")[0]));
+        await until(() => /Now at/.test(text(one)), "a mission's progress, which the game did say");
     } finally {
         globalThis.fetch = realFetch;
     }
     click(button(root, "Refresh"));
-    await until(() => /^\d.* Lumi per hour$/.test(text(byClass(root, "amount-left")[0])), "the rate after a Refresh");
+    await until(() => /^\d.* Lumi per hour$/.test(rate(root)), "the rate after a Refresh");
 });
 
 test("research grid: a square's Also bonus shows after its first line, and Well Dressed isn't cut at (i.e.", async () => {
-    const tiles = (root) => byClass(root, "research-grid-tile");
-    const root = await openPage("src/ui/pages/world-7/research/grid.js", (r) => tiles(r).length > 3);
-    const bonusOf = async (square) => {
-        click(tiles(root).find((tile) => tile.attributes["data-square"] === square));
-        const shown = () =>
-            byClass(root, "board-editor__square").find((node) => !node.attributes.hidden) ??
-            byClass(root, "board-editor")[0];
-        await until(() => byClass(shown(), "account-row__bonus")[0], `square ${square}'s row`);
-        return text(byClass(shown(), "account-row__bonus")[0]);
+    const root = await openPage("src/ui/pages/world-7/research/grid.js", tilesShow);
+    const wordsOf = async (square) => {
+        const name = String(gga.CustomLists.h.ResGridSquares[square][0]).replace(/_/g, " ");
+        const { one } = await pressOne(root, name);
+        return byClass(one, "press-head__line").map(text).filter(Boolean);
     };
-    assert.equal(
-        await bonusOf(31),
-        "Raises the minimum possible Roll by +1 for each failed Roll · Research EXP Gain %",
-        "Smart Eye"
+    const smartEye = (await wordsOf(31)).join(" ");
+    assert.match(smartEye, /Raises the minimum possible Roll by \+1 for each failed Roll/);
+    assert.match(smartEye, /Research EXP Gain/, "its Also");
+    const nightmares = (await wordsOf(86)).join(" ");
+    assert.match(nightmares, /Unlocks new dreams to complete at the Equinox Valley in World 3!/);
+    assert.match(nightmares, /Equinox Bar Fill Rate/, "its Also after an @");
+    assert.match(
+        (await wordsOf(172)).join(" "),
+        /The first MISC Bonus on your Attire Equipment \(Clothing\) gives .*more bonus/
     );
-    assert.equal(
-        await bonusOf(86),
-        "Unlocks new dreams to complete at the Equinox Valley in World 3! · Boosts Equinox Bar Fill Rate",
-        "Equinox Nightmares, its Also after an @"
-    );
-    assert.equal(await bonusOf(172), "The first MISC Bonus on your Attire Equipment (Clothing) gives more bonus!");
 });
 
 test("event shop: a Refresh that reads a shorter catalog leaves the dropped item out of the count", async (t) => {
@@ -183,11 +191,10 @@ test("trophies: a trophy added shows in the gallery when the read after its save
         globalThis.fetch = realFetch;
         gga.Spelunk[16] = kept;
     });
-    const root = await openPage("src/ui/pages/world-7/gallery/1-trophy.js", (r) =>
-        elements(r).some((node) => node.attributes.role === "switch")
-    );
+    const root = await openPage("src/ui/pages/world-7/gallery/1-trophy.js", tilesShow);
     const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
-    const box = elements(root).find((node) => node.attributes.role === "switch" && !isOn(node));
+    const off = byClass(root, "press-tile").find((tile) => /Not in$/.test(text(tile)));
+    const { box } = (await pressOne(root, text(byClass(off, "press-tile__name")[0]))).switches["In gallery"];
     let wrote = false;
     globalThis.fetch = async (url, options) => {
         const path = options?.body ? JSON.parse(options.body).path : null;

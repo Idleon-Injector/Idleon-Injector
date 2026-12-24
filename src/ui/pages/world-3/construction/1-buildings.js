@@ -12,7 +12,8 @@
  *
  * When setting a building level, write both TowerInfo[i] and TowerInfo[i + 27].
  *
- * One list in the game's order, in its three kinds; Max all sits in the tray and acts on the buildings the top bar's search shows.
+ * A grid in the game's order, in its three kinds. A pressed building shows on the right with its level; with none pressed
+ * the same place maxes the ones the top bar's search shows (components/PressLevels.js). The Cogs tab has no right side.
  */
 
 /*
@@ -50,23 +51,19 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage, whenLeft, whenShown } from "../../../menu/menuModel.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { EmptyState } from "../../../components/EmptyState.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { PressFrame } from "../../../components/views/account/components/PressParts.js";
+import { usePressLevels } from "../../../components/views/account/components/PressLevels.js";
 import {
     buildNodes,
     bonusText,
     cleanName,
     joinClasses,
-    createStaticRowReconciler,
     largeFormatter,
     largeParser,
     oneAtATime,
@@ -1411,226 +1408,170 @@ const buildingBonus = (index, description) => {
     return (first.charAt(0).toUpperCase() + first.slice(1)).replace(/[.!]$/, "");
 };
 
-const BuildingRow = ({ index, name, bonus, maxLevel, levelState, inTurn, splitByRow, pictures }) =>
-    ClampedLevelRow({
-        valueState: levelState,
-        max: maxLevel,
-        // In turn with Max all, so neither writes one copy over the other's.
-        write: (nextLevel) =>
-            inTurn(async () => {
-                // Both in one call to the game, so a dropped connection can't leave the level and its pending copy
-                // apart. The game still writes them one by one: if it refuses one, the other stays written (History
-                // lists it, and the row says why), and the row keeps the old level (see load), so the same save
-                // writes both again. ponytail: an all-or-nothing write needs the game's writePaths to put it back.
-                try {
-                    await writeManyVerified([
-                        { path: `TowerInfo[${index}]`, value: nextLevel },
-                        { path: `TowerInfo[${index + BUILDING_COUNT}]`, value: nextLevel },
-                    ]);
-                } catch (error) {
-                    if (error.results?.some((result) => result.ok)) splitByRow.add(index);
-                    throw error;
-                }
-                splitByRow.delete(index);
-                return nextLevel;
-            }),
-        renderInfo: () => [pictures.of(String(index)), RowTitles({ bonus, name })],
-        rowClass: pictures.rowClass,
-        maxAction: true,
-    });
-
-const ConstructionBuildingsTab = () => {
-    // Row saves and Max all write one at a time: a row saved while Max all runs saves after it, and Max all waits for
-    // a row save that started before it. A reload waits for them.
+/** The Buildings tab: its grid and right side, on the list `listOf` puts it in. `on` says whether its tab is open. */
+const useBuildings = ({ listOf, on }) => {
+    // Saves and Max all write one at a time: a level saved while Max all runs saves after it, and Max all waits for
+    // a save that started before it. A reload waits for them.
     const inTurn = oneAtATime();
     const { loading, error, run } = useAccountLoad({ label: "Construction Buildings", busy: inTurn.busy });
-    const { status: bulkStatus, run: runMaxAll } = useWriteStatus();
-    const levelStates = Array.from({ length: BUILDING_COUNT }, () => van.state(0));
-    // The buildings whose last row save the game took only in part.
-    const splitByRow = new Set();
-    const rowList = div({ class: "account-page-pane" });
-    const buildings = van.state([]);
-    // ConTowerB<index>, the building as it stands on the game's list.
-    const pictures = rowPictures({ kind: "building" });
-    const rowOf = new Map();
-    const reconcileRows = createStaticRowReconciler(rowList);
+    // The buildings whose last save the game took only in part.
+    const splitBySave = new Set();
 
-    const load = async () =>
+    const save = ({ index }, level) =>
+        inTurn(async () => {
+            // Both in one call to the game, so a dropped connection can't leave the level and its pending copy
+            // apart. The game still writes them one by one: if it refuses one, the other stays written (History
+            // lists it, and the page says why), and the field keeps the old level (see load), so the same save
+            // writes both again. ponytail: an all-or-nothing write needs the game's writePaths to put it back.
+            try {
+                await writeManyVerified([
+                    { path: `TowerInfo[${index}]`, value: level },
+                    { path: `TowerInfo[${index + BUILDING_COUNT}]`, value: level },
+                ]);
+            } catch (error) {
+                if (error.results?.some((result) => result.ok)) splitBySave.add(index);
+                throw error;
+            }
+            splitBySave.delete(index);
+            return level;
+        });
+    // Max all runs on one press; a level above the max comes down to it.
+    const saveAll = (entries, targetOf) =>
+        inTurn(async () => {
+            // Planned from the game at its turn, so a level saved before it is in what it plans from.
+            const fresh = toIndexedArray(await gga("TowerInfo"));
+            await runBulkSet({
+                entries,
+                getTargetValue: targetOf,
+                getValueState: ({ index }) => shown.levels(index),
+                // Each copy only where the game holds another value; a building already there shows it.
+                getWrites: ({ entry, targetValue, valueState }) => {
+                    const writes = [entry.index, entry.index + BUILDING_COUNT]
+                        .filter((at) => toNum(fresh[at]) !== targetValue)
+                        .map((at) => ({ path: `TowerInfo[${at}]`, value: targetValue }));
+                    if (!writes.length) valueState.val = targetValue;
+                    return writes;
+                },
+            });
+        });
+
+    const load = () =>
         run(async () => {
-            const buildingRows = await readLevelDefinitions({
+            const rows = await readLevelDefinitions({
                 levelsPath: "TowerInfo",
                 definitionsPath: "TowerInfo",
                 selectDefinitions: (_, definitions) => definitions.slice(0, BUILDING_COUNT),
                 mapEntry: ({ definition, rawLevel, levels, index }) => ({
                     index,
                     name: cleanName(definition[0], `Building ${index + 1}`),
-                    bonus: buildingBonus(index, definition[1]),
+                    lines: [buildingBonus(index, definition[1])].filter(Boolean),
                     baseMax: toNum(definition[8]),
                     level: toNum(rawLevel),
                     pending: toNum(levels[index + BUILDING_COUNT]),
                 }),
             });
-            const computedResults = await readComputedMany(
+            const extra = await readComputedMany(
                 "workbench",
                 "ExtraMaxLvAtom",
-                buildingRows.map((building, i) => [building.baseMax, i])
+                rows.map((building, i) => [building.baseMax, i])
             );
-
-            const next = buildingRows.map((building, i) => {
-                if (!computedResults[i]?.ok) {
-                    throw new Error(`ExtraMaxLvAtom failed for building ${i}`);
-                }
-                const extraMax = toNum(computedResults[i].value);
-                return { ...building, extraMax, maxLevel: building.baseMax + extraMax };
+            const buildings = rows.map(({ baseMax, pending, ...building }, i) => {
+                if (!extra[i]?.ok) throw new Error(`ExtraMaxLvAtom failed for building ${i}`);
+                const { index, level } = building;
+                // A building whose save left its two copies apart (the game took one and refused the other) keeps the
+                // copy the field showed, the one the save didn't change, so saving the new level again writes both, as
+                // Liquid does. Max all plans from the game, so its own split shows the level and the next one ends it.
+                // ponytail: lost when the tab opens again; a split found then shows the level.
+                const kept = splitBySave.has(index) && pending !== level && toNum(shown.levels(index).val) === pending;
+                return {
+                    ...building,
+                    level: kept ? pending : level,
+                    // ConTowerB<index>, the building as it stands on the game's list.
+                    picture: `building:${index}`,
+                    max: baseMax + toNum(extra[i].value),
+                };
             });
-
-            await pictures.load(next.map((building) => String(building.index)));
-            // One list in three quiet groups, like the Anvil's.
-            reconcileRows(next.map((building) => `${building.name}:${building.maxLevel}`).join("|"), () =>
-                GROUPS.map((group, g) =>
-                    AccountSection({
-                        title: group.title,
-                        body: next
-                            .filter((building) => groupOf(building.index) === g)
-                            .map((building) => {
-                                const row = BuildingRow({
-                                    index: building.index,
-                                    name: building.name,
-                                    bonus: building.bonus,
-                                    maxLevel: building.maxLevel,
-                                    levelState: levelStates[building.index],
-                                    inTurn,
-                                    splitByRow,
-                                    pictures,
-                                });
-                                rowOf.set(building.index, row);
-                                return row;
-                            }),
-                    })
-                )
+            await shown.show(
+                GROUPS.map(({ title }, g) => ({ title, things: buildings.filter(({ index }) => groupOf(index) === g) }))
             );
-
-            // A building whose row save left its two copies apart (the game took one and refused the other) keeps
-            // the copy the row showed, the one the save didn't change, so saving the new level again writes both, as
-            // Liquid does. Max all plans from the game, so its own split shows the level and the next Max all ends it.
-            // ponytail: lost when the tab opens again; a split found then shows the level.
-            for (let i = 0; i < BUILDING_COUNT; i++) {
-                const { level, pending } = next[i] ?? {};
-                const kept = splitByRow.has(i) && pending !== level && toNum(levelStates[i].val) === pending;
-                levelStates[i].val = toNum(kept ? pending : level);
-            }
-            buildings.val = next;
         });
 
-    // The buildings Max all acts on: every one, or the ones the top bar's search shows.
-    const shown = () => buildings.val.filter((building) => shownBySearch(rowOf.get(building.index)));
-    const buildingWord = (n) => `building${n === 1 ? "" : "s"}`;
-
-    // Max all runs on one press; a level above the max comes down to it.
-    const doMaxAll = async () => {
-        const entries = shown();
-        const result = await runMaxAll(() =>
-            inTurn(async () => {
-                // Planned from the game at its turn, so a row saved before it is in what it plans from.
-                const fresh = toIndexedArray(await gga("TowerInfo"));
-                await runBulkSet({
-                    entries,
-                    getTargetValue: (building) => building.maxLevel,
-                    getValueState: (building) => levelStates[building.index],
-                    // Each copy only where the game holds another value; a building already there shows it.
-                    getWrites: ({ entry, targetValue, valueState }) => {
-                        const writes = [entry.index, entry.index + BUILDING_COUNT]
-                            .filter((at) => toNum(fresh[at]) !== targetValue)
-                            .map((at) => ({ path: `TowerInfo[${at}]`, value: targetValue }));
-                        if (!writes.length) valueState.val = targetValue;
-                        return writes;
-                    },
-                });
-            })
-        );
-        // Some of it may have landed: the rows show what the game holds.
-        if (!result.ok && !result.cancelled) await load();
-    };
-
+    const shown = usePressLevels({
+        one: "Building",
+        word: (n) => `building${n === 1 ? "" : "s"}`,
+        // One line for each kind, or as many as their names fit in.
+        across: [9, 5, 3],
+        reset: false,
+        save: saveAll,
+        row: (building) => ({ write: (level) => save(building, level) }),
+        state: { loading, error },
+        reload: load,
+        listOf: (body, line) => listOf(body, line, error),
+        on,
+    });
     load();
-
-    // The buildings as the Buildings tab's rows and tray; the Workbench page reads them with the cog board.
-    return {
-        node: rowList,
-        load,
-        loading,
-        error,
-        tools: () =>
-            div(
-                { class: "tabbed-list__tool-group" },
-                ActionButton({
-                    label: "Max all",
-                    status: bulkStatus,
-                    disabled: () => loading.val || !shown().length,
-                    onClick: (e) => {
-                        e.preventDefault();
-                        return doMaxAll();
-                    },
-                })
-            ),
-        toolsLabel: () => {
-            const n = shown().length;
-            return isSearching() ? `${n} matching ${buildingWord(n)}` : `All ${n} ${buildingWord(n)}`;
-        },
-    };
+    return { ...shown, load, loading, error };
 };
 
-// The Workbench, as the game calls it: the buildings and the cog board as tabs on one page. The board is still as it
-// was; its own pass comes later.
+// The Workbench, as the game calls it: the buildings and the cog board as tabs on one page.
 const PAGE_ID = "w3.construction.buildings";
 
 const WorkbenchTab = () => {
-    const buildings = ConstructionBuildingsTab();
+    const activeId = van.state("buildings");
     const cogs = CogsTab();
     // Leaving the page closes the cog editor, so it opens again on the board as left.
     whenLeft(PAGE_ID, cogs.close);
     // Shown again, the board may be another one: Automation arranges it from its own page.
     whenShown(PAGE_ID, cogs.load);
-    const loading = van.derive(() => buildings.loading.val || cogs.loading.val);
     // The page fails only when both reads do; one that fails says so in its own tab, and the other tab still works.
-    const error = van.derive(() => (buildings.error.val && cogs.error.val) || "");
-    const load = () => Promise.all([buildings.load(), cogs.load()]);
-    const activeId = van.state("buildings");
-    const pane = (part, title) =>
+    const error = van.state("");
+    const pane = (failed, title, ...nodes) =>
         div(
-            () =>
-                part.error.val && !error.val
-                    ? EmptyState({ failed: true, title, subtitle: part.error.val })
-                    : div({ hidden: true }),
-            part.node
+            () => {
+                const why = failed();
+                return why && !error.val ? EmptyState({ failed: true, title, subtitle: why }) : div({ hidden: true });
+            },
+            ...nodes
         );
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Construction",
-        // Its tabs go by the same ids: the link opens the one open here.
-        automation: { page: "automation.construction", tab: () => activeId.val },
-        description: "Building levels, each up to its max with the Workbench's extra levels, and the cog board.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the workbench",
-        errorTitle: "Couldn't read the workbench",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
+    const buildings = useBuildings({
+        on: () => activeId.val === "buildings",
+        listOf: (body, line, unread) =>
             TabbedList({
                 name: "Workbench",
                 activeId,
                 tabs: [
-                    { id: "buildings", label: "Buildings", content: pane(buildings, "Couldn't read the buildings") },
-                    { id: "cogs", label: "Cogs", content: pane(cogs, "Couldn't read the cog board") },
+                    {
+                        id: "buildings",
+                        label: "Buildings",
+                        content: pane(() => unread.val, "Couldn't read the buildings", line, body),
+                    },
+                    {
+                        id: "cogs",
+                        label: "Cogs",
+                        content: pane(() => cogs.error.val, "Couldn't read the cog board", cogs.node),
+                    },
                 ],
                 // The cog editor belongs to the Cogs tab: leaving the tab closes it.
                 onTab: (tabId) => tabId !== "cogs" && cogs.close(),
-                tools: buildings.tools,
-                toolsLabel: buildings.toolsLabel,
-                toolsOn: (tabId) => tabId === "buildings",
-            })
-        ),
+            }),
+    });
+    van.derive(() => (error.val = (buildings.error.val && cogs.error.val) || ""));
+    const loading = van.derive(() => buildings.loading.val || cogs.loading.val);
+    return PressFrame({
+        title: "Construction",
+        // Its tabs go by the same ids: the link opens the one open here.
+        automation: { page: "automation.construction", tab: () => activeId.val },
+        description: "Building levels, each up to its max with the Workbench's extra levels, and the cog board.",
+        reads: "the workbench",
+        // Only the player's own Refresh takes back what failed.
+        load: () => {
+            buildings.failures.clear();
+            return Promise.all([buildings.load(), cogs.load()]);
+        },
+        state: { loading, error },
+        pictures: buildings.pictures,
+        list: buildings.list,
+        side: buildings.side,
     });
 };
 

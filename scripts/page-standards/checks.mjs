@@ -37,8 +37,6 @@ export const KNOWN_BREAKS = {};
 export const NOT_LISTS = new Set([
     // Emperor tries, Showdowns won and Entries: three different things, no one number fits them all.
     "world-6/emperor/emperor.js",
-    // The Button's presses done and insta skips.
-    "world-7/the-button/button.js",
 ]);
 
 const root = new URL("../../", import.meta.url);
